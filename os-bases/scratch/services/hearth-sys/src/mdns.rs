@@ -438,12 +438,38 @@ pub fn printer_line(s: &Service) -> Option<String> {
     Some(format!("network {}://{host}:{}/{rp} \"{model}\" \"{info}\" \"{id}\" \"{place}\"", if s.kind.starts_with("_ipps") { "ipps" } else { "ipp" }, s.port))
 }
 
+/// Printers on a USB cable, as CUPS wants them, from the list usb-printers keeps ([{"name":"HP DeskJet","maker":"HP","model":"DeskJet","port":60000}]).
+/// Read by hand: this file is also in the C library's name lookup, which has no JSON.
+pub fn usb_printers(list: &str) -> Vec<String> {
+    let clean = |x: &str| x.chars().map(|c| if c == '"' || c == '\\' || c == ';' || c == ':' || c.is_control() { ' ' } else { c }).collect::<String>().trim().to_string();
+    let word = |o: &str, k: &str| -> String {
+        let Some(rest) = o.split_once(&format!("\"{k}\":")).map(|x| x.1) else { return String::new() };
+        let Some(r) = rest.strip_prefix('"') else { return rest.split([',', '}']).next().unwrap_or("").trim().to_string() };
+        let (mut out, mut it) = (String::new(), r.chars());
+        while let Some(c) = it.next() {
+            match c {
+                '"' => break,
+                '\\' => out.extend(it.next()),
+                c => out.push(c),
+            }
+        }
+        out
+    };
+    list.split_inclusive('}').filter(|o| o.contains("\"port\":")).filter_map(|o| {
+        let port: u16 = word(o, "port").parse().ok()?;
+        let (name, maker, model) = (clean(&word(o, "name")), clean(&word(o, "maker")), clean(&word(o, "model")));
+        Some(format!("direct ipp://localhost:{port}/ipp/print \"{name}\" \"{name} (USB)\" \"MFG:{};MDL:{};CMD:PWGRaster;\" \"\"", if maker.is_empty() { "USB" } else { &maker }, if model.is_empty() { "Printer" } else { &model }))
+    }).collect()
+}
+
 /// CUPS's own helper asks every backend for its printers: this one's are the network's. One that has both kinds of place is
 /// listed once, with the safer.
 pub fn cups_backend(args: &[String]) -> Result<(), String> {
     if !args.is_empty() {
         return Err("this only finds printers; ipp prints".into());
     }
+    // On a USB cable first (programs/handy: usb-printers gives each a door on this PC).
+    usb_printers(&std::fs::read_to_string("/run/hearth/usb-printers.json").unwrap_or_default()).iter().for_each(|l| println!("{l}"));
     let mut seen = BTreeSet::new();
     let mut all = browse(&["_ipps._tcp", "_ipp._tcp"], Duration::from_secs(4)).map_err(|e| e.to_string())?;
     all.sort_by_key(|s| !s.kind.starts_with("_ipps"));
@@ -457,13 +483,123 @@ pub fn cups_backend(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// For the checks only: answers for a pretend printer (NAME PORT) until it's ended, as a real one's own announcing does.
+/// What a PC that shares folders says about itself: the answers to one message's questions, for `host` (without .local).
+fn about_me(b: &[u8], host: &str, me: &[Ipv4Addr]) -> Vec<(String, u16, Vec<u8>)> {
+    let (mine, kind, all) = (format!("{host}.local"), "_smb._tcp.local", "_services._dns-sd._udp.local");
+    let full = format!("{}.{kind}", escape(host.as_bytes()));
+    let mut out = Vec::new();
+    if b.len() < 12 || b[2] & 0x80 != 0 {
+        return out;
+    }
+    let mut i = 12;
+    let name = |n: &str| {
+        let mut d = Vec::new();
+        put_name(&mut d, n);
+        d
+    };
+    let srv = || {
+        let mut d = vec![0, 0, 0, 0];
+        d.extend(445u16.to_be_bytes());
+        put_name(&mut d, &mine);
+        d
+    };
+    for _ in 0..u16_at(b, 4).unwrap_or(0).min(64) {
+        let Some((q, at)) = name_at(b, i) else { break };
+        i = at + 4;
+        let any = u16_at(b, at) == Some(255);
+        let k = |want: u16| any || u16_at(b, at) == Some(want);
+        if k(PTR) && q.eq_ignore_ascii_case(kind) {
+            out.push((q, PTR, name(&full)));
+            // The rest comes along, so nobody has to ask again.
+            out.push((full.clone(), SRV, srv()));
+            out.push((full.clone(), TXT, vec![0]));
+            me.iter().for_each(|a| out.push((mine.clone(), A, a.octets().to_vec())));
+        } else if k(PTR) && q.eq_ignore_ascii_case(all) {
+            out.push((q, PTR, name(kind)));
+        } else if q.eq_ignore_ascii_case(&full) {
+            if k(SRV) {
+                out.push((full.clone(), SRV, srv()));
+            }
+            if k(TXT) {
+                out.push((full.clone(), TXT, vec![0]));
+            }
+        } else if k(A) && q.eq_ignore_ascii_case(&mine) {
+            me.iter().for_each(|a| out.push((mine.clone(), A, a.octets().to_vec())));
+        }
+    }
+    out
+}
+
+fn reply(records: Vec<(String, u16, Vec<u8>)>) -> Vec<u8> {
+    let mut out = vec![0, 0, 0x84, 0, 0, 0, 0, records.len() as u8, 0, 0, 0, 0];
+    for (q, k, d) in records {
+        put_name(&mut out, &q);
+        out.extend(k.to_be_bytes());
+        out.extend([0, 1, 0, 0, 0, 120]);
+        out.extend((d.len() as u16).to_be_bytes());
+        out.extend(d);
+    }
+    out
+}
+
+/// `hearth-sys share-name PIDFILE`: while this PC shares folders, its name (NAME.local) and that it shares are answered on the home
+/// network, so other PCs, Macs and phones find it. Ends when the program in PIDFILE (Samba) has ended; nothing else runs it.
+pub fn share_name(args: &[String]) -> Result<(), String> {
+    let [pid] = args else { return Err("share-name PIDFILE".into()) };
+    let sharing = || std::fs::read_to_string(pid).ok().and_then(|p| p.trim().parse::<u32>().ok()).is_some_and(|p| std::path::Path::new(&format!("/proc/{p}")).exists());
+    let begun = Instant::now();
+    while !sharing() {
+        if begun.elapsed() > Duration::from_secs(30) {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let mut b = vec![0u8; 9000];
+    while sharing() {
+        // Made anew when the networks change (another address, a cable plugged in).
+        let (s, all) = socket().map_err(|e| e.to_string())?;
+        let known: Vec<_> = all.iter().map(|x| (x.1, x.2)).collect();
+        s.set_read_timeout(Some(Duration::from_secs(20))).map_err(|e| e.to_string())?;
+        let me: Vec<Ipv4Addr> = all.iter().map(|x| x.2).collect();
+        let mut looked = Instant::now();
+        loop {
+            if looked.elapsed() > Duration::from_secs(20) {
+                looked = Instant::now();
+                if !sharing() || interfaces().iter().map(|x| (x.1, x.2)).collect::<Vec<_>>() != known {
+                    break;
+                }
+            }
+            let Ok((n, from)) = s.recv_from(&mut b) else { continue };
+            let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default().trim().split('.').next().unwrap_or("").to_string();
+            let records = about_me(&b[..n], &host, &me);
+            if host.is_empty() || records.is_empty() {
+                continue;
+            }
+            // Somebody asking from a port of their own gets the answer there too (RFC 6762, 6.7).
+            if from.port() != PORT {
+                let mut m = reply(records.clone());
+                m[..2].copy_from_slice(&b[..2]);
+                let _ = s.send_to(&m, from);
+            }
+            send(&s, &all, &reply(records));
+        }
+    }
+    Ok(())
+}
+
+/// For the checks only: answers for a pretend printer (NAME PORT) until it's ended, as a real one's own announcing does; with a third
+/// word (_uscan._tcp) for a pretend scanner.
 pub fn pretend(args: &[String]) -> Result<(), String> {
-    let [name, port] = args else { return Err("pretend-printer NAME PORT".into()) };
+    let (name, port, scans) = match args {
+        [n, p] => (n, p, false),
+        [n, p, k] => (n, p, k == "_uscan._tcp"),
+        _ => return Err("pretend-printer NAME PORT [_uscan._tcp]".into()),
+    };
     let port: u16 = port.parse().map_err(|_| "a port")?;
     let (s, all) = socket().map_err(|e| e.to_string())?;
     let me = all.first().ok_or("no network")?.2;
-    let (host, kind, full) = ("street-printer.local", "_ipp._tcp.local", format!("{}._ipp._tcp.local", escape(name.as_bytes())));
+    let kind = if scans { "_uscan._tcp.local" } else { "_ipp._tcp.local" };
+    let (host, full) = (if scans { "street-scanner.local" } else { "street-printer.local" }, format!("{}.{kind}", escape(name.as_bytes())));
     let mut b = vec![0u8; 9000];
     loop {
         let (n, _) = s.recv_from(&mut b).map_err(|e| e.to_string())?;
@@ -485,7 +621,8 @@ pub fn pretend(args: &[String]) -> Result<(), String> {
                     put_name(&mut d, host);
                 }
                 TXT if q == full => {
-                    for t in ["txtvers=1", "rp=ipp/print", "ty=Pretend Office 9", "pdl=application/pdf,image/pwg-raster,image/urf", "note=Den"] {
+                    let t: &[&str] = if scans { &["txtvers=1", "rs=eSCL", "ty=Pretend Scan 3", "pdl=image/jpeg"] } else { &["txtvers=1", "rp=ipp/print", "ty=Pretend Office 9", "pdl=application/pdf,image/pwg-raster,image/urf", "note=Den"] };
+                    for t in t {
                         d.push(t.len() as u8);
                         d.extend(t.bytes());
                     }
@@ -495,18 +632,9 @@ pub fn pretend(args: &[String]) -> Result<(), String> {
             }
             records.push((q, kind_asked, d));
         }
-        if records.is_empty() {
-            continue;
+        if !records.is_empty() {
+            send(&s, &all, &reply(records));
         }
-        let mut out = vec![0, 0, 0x84, 0, 0, 0, 0, records.len() as u8, 0, 0, 0, 0];
-        for (q, k, d) in records {
-            put_name(&mut out, &q);
-            out.extend(k.to_be_bytes());
-            out.extend([0, 1, 0, 0, 0, 120]);
-            out.extend((d.len() as u16).to_be_bytes());
-            out.extend(d);
-        }
-        send(&s, &all, &out);
     }
 }
 
@@ -587,6 +715,30 @@ mod tests {
         s.txt.insert("ty".into(), "Evil\" \"x\n".into());
         assert_eq!(printer_line(&s).unwrap().lines().count(), 1);
         assert!(!printer_line(&s).unwrap().contains("Evil\""));
+    }
+
+    #[test]
+    fn a_printer_on_a_cable() {
+        let l = usb_printers(r#"[{"maker":"HP","model":"DeskJet \"3700\"","name":"HP DeskJet \"3700\"","port":60000},{"maker":"","model":"Printer","name":"Printer","port":60001}]"#);
+        assert_eq!(l[0], "direct ipp://localhost:60000/ipp/print \"HP DeskJet  3700\" \"HP DeskJet  3700 (USB)\" \"MFG:HP;MDL:DeskJet  3700;CMD:PWGRaster;\" \"\"");
+        assert_eq!(l.len(), 2);
+        assert!(usb_printers("").is_empty() && usb_printers("[]").is_empty() && usb_printers("[{\"port\":\"x").is_empty());
+    }
+
+    #[test]
+    fn a_pc_that_shares_is_found() {
+        let me = [Ipv4Addr::new(192, 168, 1, 7)];
+        let ask = |n: &str, k: u16| about_me(&question(&[(n.into(), k)]), "Living-Room", &me);
+        let mut f = Found::default();
+        for r in answers(&reply(ask("_smb._tcp.local", PTR))) {
+            f.add(r, &["_smb._tcp"]);
+        }
+        let all = f.all();
+        assert_eq!((all.len(), all[0].host.as_str(), all[0].port), (1, "Living-Room.local", 445));
+        assert_eq!(all[0].addrs.iter().next().unwrap().to_string(), "192.168.1.7");
+        assert_eq!(ask("living-room.local", A).len(), 1);
+        assert!(ask("other.local", A).is_empty() && ask("_ipp._tcp.local", PTR).is_empty() && about_me(&[0; 5], "x", &me).is_empty());
+        assert!(about_me(&reply(ask("_smb._tcp.local", PTR)), "Living-Room", &me).is_empty(), "an answer isn't a question");
     }
 
     #[test]

@@ -1,0 +1,16 @@
+# Hearth from scratch: programs Hearth OS on Debian has that somebody missed here (../../PARITY.md), after 58-programs. The same lines as ../list.
+# --- a Windows USB stick (Disks splits Windows' big file, too big for the stick's kind of drive)
+wimlib           1.14.4  https://wimlib.net/downloads/wimlib-1.14.4.tar.gz 3633db2b6c8b255eb86d3bf3df3059796bd1f08e50b8c9728c7eb66662e51300 pr-tidy --without-ntfs-3g --without-fuse
+# --- OpenVPN, for Settings › VPN (WireGuard is NetworkManager's own)
+libcap-ng        0.8.5   https://people.redhat.com/sgrubb/libcap-ng/libcap-ng-0.8.5.tar.gz 3ba5294d1cbdfa98afaacfbc00b6af9ed2b83e8a21817185dfd844cc8c7ac6ff pr-tidy --without-python3
+openvpn          2.6.14  https://github.com/OpenVPN/openvpn/releases/download/v2.6.14/openvpn-2.6.14.tar.gz                    9eb6a6618352f9e7b771a9d38ae1631b5edfeed6d40233e243e602ddf2195e7a pr-tidy --disable-dco --disable-lzo --disable-lz4 --enable-comp-stub --disable-plugins --disable-unit-tests
+networkmanager-openvpn 1.12.3 https://download.gnome.org/sources/NetworkManager-openvpn/1.12/NetworkManager-openvpn-1.12.3.tar.xz 4bda1c8559bb8c35f6f131c09edae90cdfccd0314e8b8cb98ac55e09b6005adc pr-tidy --without-gnome --disable-more-warnings
+# --- another computer in the terminal, copying to one, and its files as a folder (Phone link shows the phone's that way)
+openssh          10.0p1  https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.0p1.tar.gz 021a2e709a0edf4250b1256bd5a9e500411a90dddabea830ed59cef90eb9d85c pr-ssh
+rsync            3.4.1   https://download.samba.org/pub/rsync/src/rsync-3.4.1.tar.gz 2924bcb3a1ed8b551fc101f740b9f0fe0a202b115027647cf69850d65fd88c52 pr-tidy --without-included-zlib --disable-xxhash --disable-lz4 --disable-md2man --disable-roll-simd
+sshfs            3.7.3   https://github.com/libfuse/sshfs/releases/download/sshfs-3.7.3/sshfs-3.7.3.tar.xz 5218ce7bdd2ce0a34137a0d7798e0f6d09f0e6d21b1e98ee730a18b0699c2e99 meson
+# --- gaming mice, for the Store's Mouse
+libunistring     1.3     https://ftp.gnu.org/gnu/libunistring/libunistring-1.3.tar.xz                                          f245786c831d25150f3dfb4317cda1acc5e3f79a5da4ad073ddca58886569527 pr-tidy
+libratbag        0.18    https://github.com/libratbag/libratbag/archive/refs/tags/v0.18.tar.gz                                 8a7f8bf00c21ef5ad534e2804ed537f2fc6521a3932dd822c438e561a85a1bcd meson -Dtests=false -Dsystemd=false -Dlogind-provider=elogind -Ddocumentation=false -Ddbus-root-dir=/usr/share/dbus-1 -Dudev-dir=/usr/lib/udev
+# --- the small editor most guides for the terminal use
+nano             8.3     https://mirrors.kernel.org/gnu/nano/nano-8.3.tar.xz                                                    551b717b2e28f7e90f749323686a1b5bbbd84cfa1390604d854a3ca3778f111e pr-tidy --disable-nls --disable-libmagic --enable-utf8

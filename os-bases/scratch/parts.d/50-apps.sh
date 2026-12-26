@@ -14,7 +14,9 @@ ap_dir usr/lib/gstreamer-1.0 usr/lib/gdk-pixbuf-2.0 usr/lib/gtk-3.0 usr/lib/gio 
   usr/share/flatpak usr/share/xdg-desktop-portal usr/share/defaults usr/share/gnupg etc/flatpak etc/gtk-3.0
 # (only what's this part's: the other parts took some of theirs out again on purpose)
 mkdir -p "$root/usr/libexec" "$root/etc/profile.d" "$root"/usr/share/dbus-1/{services,system-services,system.d} "$root"/usr/share/polkit-1/{actions,rules.d}
-for f in "$sys"/usr/libexec/{xdg-,flatpak-,at-spi,gstreamer-1.0,webkit2gtk,dbus-daemon-launch-helper,gpg,keyboxd,scdaemon,revokefs}*; do [ -e "$f" ] && cp -a "$f" "$root/usr/libexec/"; done
+# (gio-launch-desktop: GLib starts every app through it. Without it "Open with", gtk-launch and a browser's downloads did nothing.)
+[ -x "$sys/usr/libexec/gio-launch-desktop" ] || ap_warn "gio-launch-desktop isn't built (GLib): no program can open another"
+for f in "$sys"/usr/libexec/{gio-launch-desktop,xdg-,flatpak-,at-spi,gstreamer-1.0,webkit2gtk,dbus-daemon-launch-helper,gpg,keyboxd,scdaemon,revokefs}*; do [ -e "$f" ] && cp -a "$f" "$root/usr/libexec/"; done
 for d in dbus-1/services dbus-1/system-services dbus-1/system.d polkit-1/actions polkit-1/rules.d; do for f in "$sys/usr/share/$d"/*{lat,ortal,a11y,atspi}*; do [ -f "$f" ] && cp -a "$f" "$root/usr/share/$d/"; done; done
 [ -f "$sys/etc/profile.d/flatpak.sh" ] && cp -a "$sys/etc/profile.d/flatpak.sh" "$root/etc/profile.d/"
 rm -rf "$root/usr/libexec/installed-tests" "$root/usr/share/glib-2.0/codegen" "$root/usr/share/icons/Adwaita/cursors.src"
@@ -81,6 +83,10 @@ while read -r b dir p k start; do
     s="$root/usr/share/nimbus/desktop"; [ -e "$s/shell/$b" ] || install -Dm755 "$ap_kept/$b" "$s/shell/$b"
     [ -e "$s/theme/palettes.json" ] || install -Dm644 "$ap_repo/hosts/linux/desktop/theme/palettes.json" "$s/theme/palettes.json"
     ap_in+=("$b"); continue
+  fi
+  if [ "$start" = nimbus ]; then
+    install -Dm755 "$ap_kept/$b" "$root/usr/lib/nimbus/nimbus"
+    install -m755 "$here/apps/nimbus-start" "$root/bin/nimbus"; ap_in+=("nimbus"); echo "nimbus $k" >> "$root/usr/share/hearth/checks/apps.txt"; continue
   fi
   rm -f "$root/bin/$b"
   if [ "$start" = part ]; then

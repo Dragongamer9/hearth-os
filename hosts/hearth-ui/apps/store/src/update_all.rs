@@ -32,8 +32,15 @@ pub fn order(id: &str) -> u8 {
 
 pub fn run() -> i32 {
     let (mut a, _) = App::new();
-    if check::refresh_catalog(&a.cat) {
-        a.cat = catalog::load();
+    // (asked again when nobody answers: "nothing to update" off an old list isn't true)
+    for wait in [0, 3, 8] {
+        std::thread::sleep(std::time::Duration::from_secs(wait));
+        if let Some(newer) = check::ask_catalog(&a.cat) {
+            if newer {
+                a.cat = catalog::load();
+            }
+            break;
+        }
     }
     a.read_installed();
     let mut offers = a.part_offers();
@@ -72,6 +79,7 @@ pub fn run() -> i32 {
                 updated += 1;
                 let note = match e.id.as_str() {
                     "mantel" | "mantel-rust" => "Used from your next sign-in",
+                    "hearth-session" if crate::signin_waits() => "Installed, not used yet: press Set up sign-in… once on its Store page",
                     "hearth-link" | "hearth-session" => "Used after the next restart",
                     "hearth-boot-checks" => "Downloaded: turn it on on its Store page (then used from the next restart)",
                     _ => "Used from its next start",

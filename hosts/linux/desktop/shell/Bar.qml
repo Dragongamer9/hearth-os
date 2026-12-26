@@ -381,7 +381,7 @@ PanelWindow {
             // Network, from NetworkManager when it changes (1.16: NetBtWatch.qml, no polling)
             BarButton {
                 id: net
-                readonly property string kind: NetBtWatch.netKind     // wifi | ethernet | ""
+                readonly property string kind: NetBtWatch.netKind     // wifi | ethernet | mobile | ""
                 readonly property string name: NetBtWatch.netName
                 // 1.14: the speed, down and up (Settings › Bar and dock › Network speed in the bar; NetSpeed.qml).
                 readonly property bool showSpeed: Settings.netSpeed
@@ -395,7 +395,7 @@ PanelWindow {
                     { label: "Quick Access", icon: "menu", run: () => bar.quickRequested() }
                 ])
                 StatusLabel {
-                    icon: net.kind === "wifi" ? "network-wireless-signal-good-symbolic" : net.kind === "ethernet" ? "network-wired-symbolic" : "network-offline-symbolic"
+                    icon: net.kind === "wifi" ? "network-wireless-signal-good-symbolic" : net.kind ? "network-wired-symbolic" : "network-offline-symbolic"
                     label: net.showSpeed && !bar.portrait ? NetSpeed.text : ""
                 }
             }

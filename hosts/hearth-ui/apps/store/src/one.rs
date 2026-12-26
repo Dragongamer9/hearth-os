@@ -105,6 +105,11 @@ pub struct One {
     pub hub_new: BTreeMap<String, Option<Pick>>,
     pub hub_have: Vec<(String, String)>,
     pub find: String,
+    /// The bar's search box opened from its icon, and whether the bar has only the icon now (bar.rs, as last drawn).
+    pub find_open: bool,
+    pub find_icon: std::cell::Cell<bool>,
+    /// The tabs as one button (a very narrow window): its four are shown under it.
+    pub src_open: bool,
     pub find_filter: String,
     pub lib_filter: String,
     pub work: BTreeMap<String, Work>,
@@ -126,6 +131,8 @@ pub struct One {
 #[derive(Debug, Clone)]
 pub enum M {
     Src(Src),
+    SrcMenu,
+    FindOpen,
     Load,
     FlatPopular(Vec<FlatApp>),
     FlatCat(String),
@@ -332,8 +339,17 @@ pub fn plain_error(e: &str) -> String {
 
 pub fn update(a: &mut App, m: M) -> Task<Msg> {
     match m {
+        M::SrcMenu => a.one.src_open = !a.one.src_open,
+        M::FindOpen => {
+            a.one.find_open = !a.one.find_open;
+            if a.one.find_open {
+                return iced::widget::operation::focus(FIND_ID);
+            }
+        }
         M::Src(s) => {
             a.one.src = s;
+            a.one.src_open = false;
+            a.one.find_open = false;
             let p = match s {
                 Src::All => Page::Home,
                 Src::Hearth => Page::Apps,
@@ -557,6 +573,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 a.one.find.clear();
                 return open_target(a, tg);
             }
+            a.one.find_open = false;
             go(a, Page::Find(w.clone()));
             a.one.find_filter.clear();
             a.search = w.clone();
@@ -840,7 +857,7 @@ fn source_surface(p: Pal, tint: Color, ink: Color, radius: f32, line: Option<(Co
     glow_box(tint, radius, line, None, Some((p, ink)))
 }
 
-fn search_style(p: Pal, accent: Color) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+pub fn search_style(p: Pal, accent: Color) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     move |theme, status| {
         if p.glass_alpha().is_some() {
             let mut style = ui::field_style(p)(theme, status);
@@ -982,13 +999,17 @@ fn hub_action<'a>(a: &App, app: &HubApp) -> E<'a, Msg> {
 fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
     let p = a.p;
     let st = a.state(e);
+    if e.kind == hearth_store::catalog::Kind::Steam && a.part_busy.contains(&e.id) {
+        let far = a.steam_far.lock().map(|g| g.0).unwrap_or(0.0);
+        return look::chip(&p, format!("Getting it: {:.0} %", far * 100.0), Chip::Up);
+    }
     match &st {
         State::Ready(..) => upd_btn(a.p, view::primary(e, &st)),
         // a built-in one is "Installed" only when it's really on this PC (red flag 18; looked at live)
         State::BuiltIn if e.here == hearth_store::catalog::Here::Yes => installed_chip(&p),
         State::BuiltIn => look::chip(&p, view::built_word(e), Chip::Built),
         State::UpToDate(_) => installed_chip(&p),
-        State::Coming => look::chip(&p, "Coming", Chip::Coming),
+        State::Coming => look::chip(&p, view::coming_word(e), Chip::Coming),
         State::Get(_) => get_btn(a.p, look::accent(), a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
     }
 }
@@ -1036,7 +1057,7 @@ pub fn frame<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
     let page = scrollable(container(body).padding(look::pad(z(20.0), z(56.0), z(40.0), z(56.0))).width(Length::Fill)).height(Length::Fill);
     // its two parts (view::BLOCKS "front"), and the Store's panes where they were dragged in
     crate::view::studio_values(a);
-    let mut items: Vec<(&'static str, E<'a, Msg>)> = vec![("bar", hearth_ui::studio::made(&a.describe, "front", "bar", || top_bar(a))), ("page", page.into())];
+    let mut items: Vec<(&'static str, E<'a, Msg>)> = vec![("bar", hearth_ui::studio::made(&a.describe, "front", "bar", || crate::bar::top_bar(a))), ("page", page.into())];
     for (id, which) in [("pane:updates", "updates"), ("pane:yours", "yours"), ("pane:new", "new")] {
         if a.describe.wants_pane(which) {
             items.push((id, crate::view::store_pane(a, which)));
@@ -1056,76 +1077,6 @@ pub fn here_src(a: &App) -> Src {
     }
 }
 
-fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
-    let p = a.p;
-    let tn = tone(&p);
-    let here = here_src(a);
-    let mark = row![look::mark(z(44.0)), title2("Hearth Store", f(24.0), tn.text)].spacing(z(14.0)).align_y(iced::Center);
-    let mut sw = Row::new().spacing(z(4.0)).align_y(iced::Center);
-    for s in [Src::All, Src::Hearth, Src::Flat, Src::Image] {
-        let on = s == here;
-        let mut lab = Row::new().spacing(z(9.0)).align_y(iced::Center);
-        if s != Src::All {
-            lab = lab.push(container(Space::new()).width(Length::Fixed(z(10.0))).height(Length::Fixed(z(10.0))).style(look::bx(s.colour(), z(5.0), None)));
-        }
-        lab = lab.push(tm(s.word(), f(18.0), if on { tn.text } else { Pal::mix(tn.text, tn.muted, 0.35) }));
-        let under = container(Space::new()).width(Length::Fill).height(Length::Fixed(2.0)).style(look::bx(if on { s.colour() } else { Color::TRANSPARENT }, 1.0, None));
-        let item = container(column![container(lab).padding(look::pad(z(10.0), z(20.0), z(8.0), z(20.0))), under]).width(Length::Shrink).style(look::bx(if on { Pal::a(Color::WHITE, 0.07) } else { Color::TRANSPARENT }, z(10.0), None));
-        sw = sw.push(click(item, Some(Msg::One(M::Src(s)))));
-    }
-    // (as wide as its words: the line under each made it share the bar with the search, and at 125 % the names ran into each other)
-    let switcher = container(sw).width(Length::Shrink).padding(z(6.0)).style(look::bx(Pal::a(Color::WHITE, 0.03), z(14.0), Some((tn.line, 1.0))));
-    let field = text_input("Search every store at once", &a.one.find)
-        .id(FIND_ID)
-        .on_input(|s| Msg::One(M::Find(s)))
-        .on_submit(Msg::One(M::FindGo))
-        .size(f(17.0))
-        .padding(0.0)
-        .style(search_style(a.p, accent()));
-    let key = container(t("Ctrl K", f(13.0), tn.muted)).padding(look::pad(1.0, z(8.0), 1.0, z(8.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
-    let search = container(row![ui::glyph(G::Search, tn.muted, z(16.0), 1.6), field.width(Length::Fill), key].spacing(z(12.0)).align_y(iced::Center))
-        .padding(look::pad(z(13.0), z(18.0), z(13.0), z(18.0)))
-        .width(Length::Fill)
-        .style(ui::surface(a.p, Pal::a(Color::WHITE, 0.04), z(12.0), Some((tn.line, 1.0))));
-    let n = updates_count(a);
-    let mut lib = Row::new().spacing(z(10.0)).align_y(iced::Center).push(ui::glyph(G::List, tn.text, z(18.0), 1.6)).push(tm("Library", f(18.0), tn.text));
-    if n > 0 {
-        lib = lib.push(container(tb(n.to_string(), f(13.0), look::ink())).center_x(Length::Fixed(z(26.0))).center_y(Length::Fixed(z(26.0))).style(look::bx(look::accent(), z(13.0), None)));
-    }
-    let lib = click(container(lib).padding(look::pad(z(8.0), z(10.0), z(8.0), z(10.0))), Some(Msg::One(M::Library)));
-    let gear = click(container(ui::glyph(G::Gear, tn.text, z(18.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::Go(Page::Settings)));
-    let editing = a.describe.open || a.describe.studio_editing();
-    let edit: E<'a, Msg> = if editing {
-        hearth_ui::describe::editing::<Msg>(&p)
-    } else {
-        click(container(ui::glyph(G::Pencil, tn.muted, z(16.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::EditAt("front", None)))
-    };
-    let wbtn = |g: G, m: Msg| -> E<'static, Msg> { click(container(ui::glyph(g, tn.muted, 10.0, 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(m)) };
-    let drag = |e: E<'a, Msg>| -> E<'a, Msg> { mouse_area(e).on_press(Msg::Drag).on_double_click(Msg::Maximize).into() };
-    // the whole band moves the window (its empty parts: the gaps and around the controls), not only the name
-    let band = container(
-        row![
-            drag(container(mark).padding(look::pad(0.0, z(18.0), 0.0, 0.0)).into()),
-            switcher,
-            gap(z(26.0), 1.0),
-            search,
-            gap(z(36.0), 1.0),
-            lib,
-            gap(z(30.0), 1.0),
-            gear,
-            edit,
-            gap(z(28.0), 1.0),
-            wbtn(G::Minimize, Msg::Minimize),
-            wbtn(G::Maximize, Msg::Maximize),
-            wbtn(G::Close, Msg::Close),
-        ]
-        .align_y(iced::Center),
-    )
-    .padding(look::pad(z(16.0), z(30.0), z(16.0), z(30.0)))
-    .width(Length::Fill);
-    ui::drag_band(band, Msg::Drag, Msg::Maximize)
-}
-
 // ------------------------------------------------------------------ 1. Home
 
 const SUGGEST: &[&str] = &["Minecraft", "Discord", "OBS Studio", "Heroic", "a 3D printer slicer"];
@@ -1134,7 +1085,7 @@ pub fn home(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
     let head = column![
-        title("What do you want on this PC?", f(80.0), tn.text),
+        title("What do you want on this PC?", f(80.0), tn.text).align_x(iced::alignment::Horizontal::Center),
         t("Hearth's own apps, every Flatpak on Flathub and the AppImages on AppImageHub, searched together. Get it with one button; every update comes back here.", f(21.0), tn.muted)
             .align_x(iced::alignment::Horizontal::Center)
             .width(Length::Fixed(z(980.0))),
@@ -1722,7 +1673,9 @@ pub fn find<'a>(a: &'a App, word: &'a str) -> E<'a, Msg> {
     ]
     .spacing(z(10.0));
     // best match: the Flatpak first when it comes both ways
-    let best: Option<E<Msg>> = flat.first().map(|fl| {
+    // (Steam where Hearth gets it from Valve itself: that one, not Flathub's copy of it)
+    let ours = hearth.iter().any(|e| e.kind == hearth_store::catalog::Kind::Steam && e.name.to_lowercase() == w);
+    let best: Option<E<Msg>> = flat.first().filter(|_| !ours).map(|fl| {
         let twin = hubs.iter().find(|h| h.name.eq_ignore_ascii_case(&fl.name)).copied();
         let why = if twin.is_some() { "It comes both ways; the Flatpak is first because it's sandboxed and updates with everything else." } else { "The closest match on Flathub." };
         let mut btns = Row::new().spacing(z(12.0)).push(get_btn(a.p, COBALT, "Get the Flatpak", false, Some(Msg::One(M::OpenFlat(fl.id.clone())))));
@@ -1766,6 +1719,12 @@ pub fn find<'a>(a: &'a App, word: &'a str) -> E<'a, Msg> {
 
 // ------------------------------------------------------------------ 7. Library
 
+/// The coloured parts of "Space used", in thousandths: none for what takes nothing, a sliver for what takes very little.
+pub fn space_shares(v: [f64; 3]) -> [u16; 3] {
+    let total: f64 = v.iter().sum();
+    v.map(|x| if x <= 0.0 { 0 } else { ((x / total) * 1000.0).round().max(1.0) as u16 })
+}
+
 pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let p = a.p;
     let tn = tone(&p);
@@ -1775,7 +1734,9 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let flat_shared: Vec<&fh::Update> = a.one.flat_ups.iter().filter(|u| u.shared).collect();
     let hub_ups = hub_updates(a);
     let n_up = hearth_ups.len() + parts.len() + a.one.flat_ups.len() + hub_ups.len();
-    let n_apps = a.inst.len() + a.one.flat_have.len() + a.one.hub_have.len();
+    // Hearth's apps you got here: AppImages, and its own Store apps (Forge, Tailscale...). Built-in ones are under Hearth parts.
+    let mine: Vec<&hearth_store::catalog::Entry> = a.cat.apps.iter().filter(|e| a.got(e)).collect();
+    let n_apps = mine.len() + a.one.flat_have.len() + a.one.hub_have.len();
     let checked = if a.one.last_check > 0 { format!("checked {}", view::ago_pub(a, a.one.last_check)) } else { "not checked yet".into() };
     let head = row![
         column![title("Library", f(72.0), tn.text), t(format!("{n_apps} apps, {n_up} updates, {checked}."), f(19.0), tn.muted)].spacing(z(10.0)),
@@ -1789,7 +1750,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let filters = row![
         pill(&p, "Updates", Some(n_up), lf.is_empty(), Msg::One(M::LibFilter(String::new()))),
         pill(&p, "Everything", Some(n_apps), lf == "all", Msg::One(M::LibFilter("all".into()))),
-        pill(&p, "Hearth", Some(a.inst.len()), lf == "hearth", Msg::One(M::LibFilter("hearth".into()))),
+        pill(&p, "Hearth", Some(mine.len()), lf == "hearth", Msg::One(M::LibFilter("hearth".into()))),
         pill(&p, "Flatpak", Some(a.one.flat_have.len()), lf == "flat", Msg::One(M::LibFilter("flat".into()))),
         pill(&p, "AppImage", Some(a.one.hub_have.len()), lf == "hub", Msg::One(M::LibFilter("hub".into()))),
     ]
@@ -1831,8 +1792,8 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
         }
     } else {
         if lf == "all" || lf == "hearth" {
-            for e in a.cat.apps.iter().filter(|e| a.inst.contains_key(&e.id)) {
-                let v = a.inst.get(&e.id).map(|i| short(&i.version)).unwrap_or_default();
+            for &e in &mine {
+                let v = a.inst.get(&e.id).map(|i| &i.version).or(a.parts.get(&e.id).map(|h| &h.version)).map(|v| short(v)).unwrap_or_default();
                 rows = rows.push(line(Src::Hearth, e.name.clone(), v, hearth_action(a, e)));
             }
         }
@@ -1866,10 +1827,16 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     // space per store
     let flat_bytes: f64 = a.one.flat_have.iter().map(|h| parse_size(&h.size)).sum();
     let hub_bytes: f64 = a.one.hub_have.iter().map(|(s, _)| std::fs::metadata(hub::file_for(s)).map(|m| m.len() as f64).unwrap_or(0.0)).sum();
-    let hearth_bytes: f64 = a.inst.values().map(|i| i.size as f64).sum();
-    let total = (flat_bytes + hub_bytes + hearth_bytes).max(1.0);
-    let seg = |c: Color, v: f64| -> E<'a, Msg> { container(Space::new()).width(Length::FillPortion(((v / total) * 1000.0).round().max(1.0) as u16)).height(Length::Fixed(z(12.0))).style(look::bx(c, 3.0, None)).into() };
-    let bar = row![seg(EMBER, hearth_bytes), seg(COBALT, flat_bytes), seg(JADE, hub_bytes)].spacing(2.0);
+    let hearth_bytes: f64 = mine.iter().map(|e| a.inst.get(&e.id).map(|i| i.size).or(e.part.as_ref().map(|p| p.size)).unwrap_or(0) as f64).sum();
+    let seg = |c: Color, w: u16| -> E<'a, Msg> { container(Space::new()).width(Length::FillPortion(w)).height(Length::Fixed(z(12.0))).style(look::bx(c, 3.0, None)).into() };
+    let shares = space_shares([hearth_bytes, flat_bytes, hub_bytes]);
+    let mut bar = Row::new().spacing(2.0);
+    for (c, w) in [EMBER, COBALT, JADE].into_iter().zip(shares).filter(|(_, w)| *w > 0) {
+        bar = bar.push(seg(c, w));
+    }
+    if shares == [0; 3] {
+        bar = bar.push(seg(tn.line, 1)); // nothing here yet: an empty bar
+    }
     let gb = |v: f64| if v >= 1e9 { format!("{:.1} GB", v / 1e9) } else { format!("{} MB", (v / 1e6).round() as u64) };
     side = side.push(side_card(a, column![
         title2("Space used", f(22.0), tn.text),
@@ -1904,6 +1871,13 @@ pub fn parse_size(s: &str) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn space_used_shows_only_what_takes_space() {
+        assert_eq!(space_shares([0.0; 3]), [0; 3], "a new PC: an empty bar, never three equal parts");
+        assert_eq!(space_shares([3e9, 1e9, 0.0]), [750, 250, 0]);
+        assert_eq!(space_shares([5e9, 1.0, 0.0]), [1000, 1, 0]);
+    }
 
     #[test]
     fn letters_and_sizes() {
@@ -2147,6 +2121,7 @@ pub fn pad_frame(a: &App) -> E<'_, Msg> {
         Page::Find(w) => find(a, w),
         _ => home(a),
     };
+    let body = view::with_signin_strip(a, body);
     // Looking for updates and every update under way, on top (as with the mouse).
     let body: E<Msg> = match crate::w11::updating_strip(a) {
         Some(strip) => column![container(strip).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),
@@ -2161,7 +2136,7 @@ pub fn pad_frame(a: &App) -> E<'_, Msg> {
     let hints = look::hints(&p, vec![look::hint(&p, "A", first), look::hint(&p, "B", "Back"), look::hint(&p, "X", "About it"), look::hint(&p, "Y", "Search")], vec![look::hint2(&p, "LB", "RB", "Everything, Hearth, Flatpak, AppImage")]);
     let col = here_src(a).colour();
     let page = scrollable(container(body).padding(look::pad(z(20.0), z(56.0), z(40.0), z(56.0))).width(Length::Fill)).height(Length::Fill);
-    container(with_glow(col, column![top_bar(a), page, hints].into())).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
+    container(with_glow(col, column![crate::bar::top_bar(a), page, hints].into())).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
 }
 
 fn flatpak_pad(a: &App) -> E<'_, Msg> {

@@ -76,7 +76,7 @@ Scope {
                 else { rustServer.command = ["hearth-settings-app", "--page", p]; rustServer.next = ""; rustServer.running = true; }
             } else if (!rustSettings.running) startRust(p);
             else if (!p) {      // only "Settings": the one that's open comes to the front, on the page it's on
-                const w = ToplevelManager.toplevels.values.find(x => /hearth-settings/.test(x.appId || ""));
+                const w = WinList.toplevels.values.find(x => /hearth-settings/.test(x.appId || ""));
                 if (w) w.activate(); else { rustSettings.next = "home"; rustSettings.running = false; }
             }
             else { rustSettings.next = p || "home"; rustSettings.running = false; }

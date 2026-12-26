@@ -1,0 +1,19 @@
+# Do the apps this branch changed still build (Remap)? A check only, nothing is kept. Free machine.
+name: Hearth from scratch, the apps changed for it
+on:
+  push:
+    branches: ['hearth/scratch-parity']
+    paths: ['.github/workflows/scratch-parity-apps.yml']
+permissions: { contents: read }
+concurrency: { group: scratch-parity-apps, cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq pkg-config libxkbcommon-dev libwayland-dev libfontconfig-dev libasound2-dev libudev-dev libdbus-1-dev libpipewire-0.3-dev clang >/dev/null
+          for a in remap; do cd "$GITHUB_WORKSPACE/hosts/hearth-ui/apps/$a"; cargo test > /tmp/l 2>&1 || { grep -A14 '^error\|panicked\|FAILED' /tmp/l | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$a::/"; echo; exit 1; }
+            grep 'test result' /tmp/l | sed "s/^/::notice title=$a::/"; done
+# try 3 (Task Manager's memory page built in 51963745665)

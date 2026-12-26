@@ -199,7 +199,8 @@ def install(progress=lambda pct, what: None, rel=None):
     """Download, check and unpack the newest Chrome beside the one you have, then swap them; its menu entry and launcher."""
     if os.uname().machine != 'x86_64':
         raise Fail('Google Chrome for Linux is only made for x86-64 PCs')
-    if not shutil.which('dpkg-deb'):
+    import hearth_deb
+    if not hearth_deb.can(shutil.which):
         raise Fail('dpkg-deb isn\'t on this PC')
     progress(3, 'Checking Google\'s signed package list')
     rel = rel or newest()
@@ -213,7 +214,7 @@ def install(progress=lambda pct, what: None, rel=None):
             raise Fail('Chrome\'s download doesn\'t match Google\'s signed checksum: not installed')
         progress(88, 'Unpacking')
         x = os.path.join(tmp, 'x')
-        code, out = run(['dpkg-deb', '-x', deb, x], 600)
+        code, out = run(hearth_deb.unpack_cmd(deb, x, shutil.which), 600)
         if code != 0 or not os.path.isfile(program(x)):
             raise Fail('Chrome couldn\'t be unpacked: ' + out.strip()[-160:])
         dest = os.path.join(ROOT, re.sub(r'[^\w.+-]', '_', rel['version'])[:60] or 'chrome')

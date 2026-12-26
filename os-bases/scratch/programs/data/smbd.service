@@ -1,0 +1,17 @@
+# Shared folders for other PCs (Samba), in systemd's own words because Hearth's helpers for sharing add to it (smbd.service.d). Off until
+# a folder is shared (Files, or Settings, Home server).
+[Unit]
+Description=Shared folders (Samba)
+After=network.service
+Wants=hearth-share-name.service
+
+[Service]
+Type=simple
+ExecStartPre=/bin/mkdir -p /run/samba /var/lib/samba/private /var/cache/samba /var/log/samba
+ExecStart=/bin/smbd --foreground --no-process-group
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

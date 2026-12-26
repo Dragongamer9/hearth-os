@@ -14,7 +14,8 @@ echo "$@" >> "%(d)s/asked"
 case "$1" in
   status) echo '{"running": {"entry": "g2", "slot": "a", "title": "Mantel 9", "made": 1766500000, "parts": []}, "main": null, "before": {"entry": "a", "slot": "a", "title": "", "made": 0, "parts": []}, "waiting": %(w)s, "failed": null, "versions": {}}' ;;
   updates) echo '[{"id": "mesa", "name": "Graphics drivers", "version": "2", "newer": true}, {"id": "kernel", "name": "Kernel", "version": "1", "newer": false}]' ;;
-  install) echo "result: {}" ;;
+  install) echo 'stage: {"stage": "download", "pct": 41.5, "text": "Getting Mesa: 41 of 100 MB"}'; echo 'stage: {broken'
+     [ -e "%(d)s/nonet" ] && { echo "error: Mesa couldn't be downloaded: nothing more arrives"; exit 1; }; echo "result: {}" ;;
   back) [ -e "%(d)s/noback" ] && { echo "error: there is no Hearth before this one"; exit 1; }; echo "result: {}" ;;
 esac
 '''
@@ -49,6 +50,14 @@ class ScratchUpdates(unittest.TestCase):
         self.assertEqual(self.last(self.ask('m.update_check()'))['available']['version'], 'Graphics drivers 2')
         self.last(self.ask('m.update()'))
         self.assertIn('install mesa', open(os.path.join(self.d, 'asked')).read().splitlines())
+
+    def test_a_download_says_how_far_it_is_and_why_it_stopped(self):
+        r = self.ask('m.update()')
+        self.assertIn('Getting Mesa: 41 of 100 MB', r.stdout)
+        open(os.path.join(self.d, 'nonet'), 'w').close()
+        r = self.ask('m.update()')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("nothing more arrives", r.stdout + r.stderr)
 
     def test_waiting_for_a_restart(self):
         self.fake('{"entry": "g3", "slot": "a", "title": "Graphics drivers 2", "made": 1766600000, "parts": []}')

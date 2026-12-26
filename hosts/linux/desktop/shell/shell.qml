@@ -1,5 +1,8 @@
 //@ pragma UseQApplication
 //@ pragma IconTheme Adwaita
+//@ pragma Env QT_NO_XDG_DESKTOP_PORTAL = 1
+// (Qt asks at its start whether the portal can pick a color, which Mantel never uses: that woke the portals, GTK's, GVfs and the accessibility
+// bus on every desktop. Only this program has it: what Mantel starts gets the environment from before.)
 
 // Hearth Desktop Mode: taskbar, wallpaper, app launcher, notifications, Quick Access, the Hearth menu and
 // on-screen keyboard, controller support and touch gestures, on top of labwc.
@@ -39,6 +42,7 @@ ShellRoot {
                     primary: MainScreen.isMain(modelData)
                     menu: popMenu
                     dialog: deskDialog
+                    addIcons: addIconsLoader
                     settingsApp: settings
                     filesApp: files
                 }
@@ -399,8 +403,18 @@ ShellRoot {
         function shown(): bool { return !!overview.item && overview.item.shown; }
     }
     DeskDialog { id: deskDialog }
+    // Desktop › right-click › Add icons… (made when first opened)
+    Loader { id: addIconsLoader; active: false; source: "AddIcons.qml" }
+    IpcHandler {
+        target: "addicons"
+        function open(): void { if (DeskState.mainDesktop) DeskState.mainDesktop.showAddIcons(); }
+        function press(id: string): void { const a = addIconsLoader.item; if (a) a.press(a.tiles.find(t => t.id === id)); }
+        function state(): string { const a = addIconsLoader.item; return JSON.stringify(a ? { shown: a.shown, tiles: a.tiles.length, on: Object.keys(a.placed), problem: a.problem } : { shown: false }); }
+        function menu(): void { if (DeskState.mainDesktop) DeskState.mainDesktop.backgroundMenu(700, 300); }
+        function close(): void { if (addIconsLoader.item) addIconsLoader.item.close(); popMenu.close(); }
+    }
     NotifySheet { id: calendar }   // the Mantel overhaul (desk-07, hand-5): notifications and Today in one sheet (ClockPanel.qml before it)
-    Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown }
+    Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown || (!!addIconsLoader.item && addIconsLoader.item.shown) }
     // ---- end taskbar & desktop
     Notifications {}
     SessionRestore {}

@@ -343,7 +343,7 @@ pub fn backups<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let mut rs = Rows::new();
     rs.add(words(p, "Back up your shared folders to a backup drive, another Hearth device or the cloud, encrypted with your password. Restoring always goes to a new folder: nothing is ever written over your files."));
     if has(stv, "tools") && !b(stv, "tools.restic") {
-        rs.add(words_c("restic (backups) isn't on this PC yet: it comes with the Hearth OS update that brings it. What you set up here is kept.", p.flame));
+        rs.add(words_c(from_store("restic", "restic (backups) isn't on this PC yet: it comes with the Hearth OS update that brings it. What you set up here is kept."), p.flame));
     }
     if nf(cfg, "lightMode") && b(stv, "playing") {
         rs.add(words_c("You're playing: backups wait until you stop (Light mode, on the Overview page).", p.flame));
@@ -500,7 +500,7 @@ pub fn backups<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
 
     rs.add(h(p, "Folders kept the same on your Hearth devices"));
     if sync.is_object() && !b(sync, "installed") {
-        rs.add(words(p, "Syncthing (folder sync) isn't on this PC yet: it comes with the Hearth OS update that brings it."));
+        rs.add(words(p, from_store("Syncthing", "Syncthing (folder sync) isn't on this PC yet: it comes with the Hearth OS update that brings it.")));
     }
     if b(sync, "installed") {
         let id = s(sync, "id");

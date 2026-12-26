@@ -253,7 +253,9 @@ pub mod tests {
     pub fn sample_dir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("hp-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        std::env::set_var("HEARTH_PHOTOS_CACHE", d.join("cache"));
+        // One cache for every test, beside their folders: it's the whole program's setting, so in the last test's own folder
+        // another test wrote into it while that folder was being removed ("Directory not empty", Dec 24, 2026).
+        std::env::set_var("HEARTH_PHOTOS_CACHE", std::env::temp_dir().join(format!("hp-cache-{}", std::process::id())));
         d
     }
 

@@ -124,6 +124,22 @@ class Backend(unittest.TestCase):
         self.m.list_games(run=fake_run, now=1100 + self.m.RESCAN_EVERY + 1, finder=finder)
         self.assertEqual(len(calls), 4, "Hearth's library file changed")
 
+    def test_hearth_from_scratch_answers_with_hearth_library(self):
+        # No nimbus there: hearth-library gives the list, and it's what the shortcuts run.
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd[0])
+            return subprocess.CompletedProcess(cmd, 0, json.dumps([{'id': 'gog:1', 'title': 'A game', 'source': 'gog'}]) + '\n', '')
+        r = self.m.list_games(run=fake_run, force=True, finder=lambda n: '/usr/bin/hearth-library' if n == 'hearth-library' else None)
+        self.assertEqual((r['ok'], calls), (True, ['/usr/bin/hearth-library']))
+        mine = json.dumps([g for g in r['games'] if g['id'] == 'gog:1'])
+        self.assertIn('/usr/bin/hearth-library', mine)
+        self.assertNotIn('/usr/bin/nimbus', mine)
+        # Hearth OS on Debian has nimbus: that one, as before
+        self.m.list_games(run=fake_run, force=True, finder=lambda n: '/usr/bin/' + n)
+        self.assertEqual(calls[-1], '/usr/bin/nimbus')
+
     def test_list_errors(self):
         self.assertFalse(self.m.list_games(finder=lambda n: None, force=True)['ok'])
         bad = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, 'garbage', 'boom /home/secret/path')

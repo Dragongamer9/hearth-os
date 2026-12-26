@@ -35,10 +35,11 @@ object SendToTv {
 
     fun handle(ctx: Context, it: JSONObject) {
         val kind = it.optString("kind"); val from = it.optString("from").ifBlank { "your PC" }
+        if (!allowed(TvApp.app.settings.read())) { Logs.add("send to tv: a $kind from $from, not taken (Send to TV is off)"); return }
         Logs.add("send to tv: a $kind from $from")
         when (kind) {
             "link" -> Theater.add(ctx, it.optString("url"), "pc", play = true, by = from, title = it.optString("title"))
-            "file", "media" -> deliver(JSONObject().put("type", "sent").put("item", it))
+            "file", "media" -> arrive(from, it.optString("title").ifBlank { it.optJSONObject("file")?.optString("name").orEmpty() }, JSONObject().put("type", "sent").put("item", it))
             // PC Remote Play's "Play on <TV>": one of your PCs, played here with Hearth Stream (StreamActivity).
             "stream" -> {
                 val pc = it.optJSONObject("stream")?.optString("pc").orEmpty()
@@ -50,8 +51,22 @@ object SendToTv {
         front(ctx)
     }
 
+    /** Settings › Your devices › Allow "Send to TV" (on unless turned off). */
+    fun allowed(settings: JSONObject): Boolean = settings.optJSONObject("link")?.optBoolean("sendTo", true) ?: true
+
+    /** Quick settings' Quiet: what's sent waits in Notifications, nothing comes to the front by itself. */
+    fun quiet(): Boolean = TvApp.app.settings.read().optBoolean("quiet", false)
+
+    /** Plays it now, or keeps it in Notifications while Quiet is on; listed there either way. */
+    fun arrive(from: String, title: String, event: JSONObject) {
+        val held = quiet()
+        SentItems.add(from, title, held, event)
+        if (held) MainActivity.emit(JSONObject().put("type", "held")) else deliver(event)
+    }
+
     /** Hearth TV in front (it's the home screen; singleTask, so the page and its player stay as they are). */
     fun front(ctx: Context) {
+        if (quiet()) return
         try { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sent", true)) }
         catch (e: Exception) { Logs.add("send to tv: couldn't come to the front: $e") }
     }

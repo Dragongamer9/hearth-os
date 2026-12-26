@@ -8,6 +8,7 @@
 # Each part starts from fresh copies of the drives, the stick and the PC's settings, and all of them are run and reported, whatever the
 # others said.
 #   73-other-systems-drives.sh OUT      (PARTS="try safe": only these; all: try safe stopped cut crash noswitch install installed)
+#   STICK_IMG=FILE: a finished USB image instead of one made here (it's used up): only the test's own words are added to its start line.
 set -euo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; from="$PWD"
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ntfs-3g btrfs-progs exfatprogs lvm2 mdadm bcache-tools dosfstools python3-virt-firmware tesseract-ocr netpbm >/dev/null
@@ -82,8 +83,14 @@ PY
 }
 
 cd "$w"; fail=0; done_=()
+if [ -n "${STICK_IMG:-}" ]; then
+  mv "$STICK_IMG" kept/stick.img; truncate -s +4G kept/stick.img     # (a stick is bigger than the image: its data partition fills it at the first start)
+  mcopy -n -i kept/stick.img@@1M ::/hearth/a/cmdline line.was
+  echo "$(tr -d '\0\n' < line.was) console=ttyS0 hearth.test.shell=ttyS1" > line.new; mcopy -o -i kept/stick.img@@1M line.new ::/hearth/a/cmdline; rm line.was
+else
 mksquashfs "$out/root" system.sqfs -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -wildcards -e 'usr/share/hearth/proton/GE-*' 'usr/share/hearth/layers/*'
 SYSTEM="$w/system.sqfs" HEARTH_REAL=1 DATA_MIB=2048 "$here/disk.sh" "$out" kept/stick.img 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1'
+fi
 fresh() { local f; for f in "$w"/kept/*.img; do cp --sparse=always "$f" "$w/$(basename "$f")"; done; }
 use() { local how="$1" stick="$2" v="$3"; shift 3; timeout 1500 python3 "$here/session/own_drives.py" "$how" "$stick" nvme.img sata.img "$v" "$@" || red "$how: see above"; }
 line() { # changes the stick's start line: WORDS-TO-TAKE-OUT(sed) MORE
@@ -111,7 +118,7 @@ fresh; cp /usr/share/OVMF/OVMF_VARS_4M.fd kept/settled.fd; use settle stick.img 
 # no Hearth in it at all (the firmware makers' shell, which turns it off): what that leaves is what Hearth's start has to leave too.
 sudo apt-get install -y -qq efi-shell-x64 >/dev/null; shell="$(dpkg -L efi-shell-x64 | grep -iE 'shellx64\.efi$' | head -1)"; [ -s "$shell" ] || wrong "there's no shell to compare with"
 cp --sparse=always kept/stick.img shell.img; mcopy -o -i shell.img@@1M "$shell" ::/EFI/BOOT/BOOTX64.EFI; printf 'reset -s\r\n' > startup.nsh; mcopy -o -i shell.img@@1M startup.nsh ::/startup.nsh
-cp kept/settled.fd kept/plain.fd; use control shell.img kept/plain.fd
+cp kept/settled.fd kept/plain.fd; use control shell.img kept/plain.fd; rm -f shell.img
 variables kept/settled.fd > v.before; variables kept/plain.fd > v.after; echo "what the firmware itself writes when only the screen changes, with no Hearth there:"; diff v.before v.after | cut -c1-60 || true
 ! cmp -s v.before v.after || wrong "the firmware by itself writes nothing: then what these parts change is Hearth's"
 

@@ -21,6 +21,7 @@ everywhere else (the driver decides, as before). Off and On are yours. Settings 
 (docs/SETTINGS-PERSISTENCE.md): the file is written only by `set`; a file that can't be read is left as it is and
 Auto is used.
 """
+import errno
 import glob
 import json
 import os
@@ -124,12 +125,25 @@ def load_saved():
 
 
 # ------------------------------------------------------------------ putting it in place
+def switch_now(p):
+    """(the switch's number or None, whether the driver says no screen here has PSR: i915 then answers "no such device",
+    as on the HP Chromebook "Bloog", whose page said "couldn't read the graphics driver's switch")."""
+    try:
+        with open(p, encoding='utf-8', errors='replace') as f:
+            return num(f.read()), False
+    except OSError as e:
+        return None, e.errno == errno.ENODEV
+
+
 def put(on, files):
     """Each switch to the driver's own choice (on) or off. Returns (done, problem). Other debug bits are kept, and
     "on" only lifts an off that's there (it never changes a value someone else set)."""
     done, problem = 0, ''
     for p in files:
-        cur = num(read(p))
+        cur, no_psr = switch_now(p)
+        if no_psr:
+            done += 1            # nothing to turn on or off there
+            continue
         if cur is None:
             problem = "couldn't read the graphics driver's switch"
             continue
@@ -171,6 +185,7 @@ def apply(wait=WAIT_FOR_DRIVER):
                             "lockdown); the start option i915.enable_psr=0 would do it instead")
         write_run(state)
         return state
+    state['noPsr'] = all(switch_now(p)[1] for p in files)
     done, problem = put(on, files)
     state['applied'] = done == len(files) and not problem
     state['problem'] = problem or bad
@@ -233,7 +248,7 @@ def status():
     screens = intel_screens()
     on, by = decide(chosen, screens)
     run = read_run()
-    st = {'supported': bool(screens), 'screens': screens, 'choice': chosen,
+    st = {'supported': bool(screens) and not run.get('noPsr'), 'screens': screens, 'choice': chosen,
           'wanted': on, 'by': by, 'knownStall': any(s['knownStall'] for s in screens), 'inUse': run,
           'problem': bad, 'settings': SETTINGS}
     st['line'] = line(st)

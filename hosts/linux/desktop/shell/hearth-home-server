@@ -82,6 +82,7 @@ everything again.
   hearth-home-server pictures-install | pictures-update     ComfyUI into ~/ComfyUI (only when asked), in its own unit
   hearth-home-server pictures-remove [models sure really-sure]   the app goes; models (unless both confirmations), your
                                                 pictures and workflows stay
+  hearth-home-server ltx-install | ltx-remove   LTX-2.5 (video with sound) for that ComfyUI, 12 GB Nvidia cards and up
   hearth-home-server video-install [i2v-only] | video-remove   Wan 2.2 video for that ComfyUI (the GGUF loader, the
                                                 14B models sized by the graphics card, checked by sha256); remove takes
                                                 away only what Hearth put there
@@ -3013,6 +3014,8 @@ def fetch_file(f, dest, progress=lambda done: None, opener=None):
     if have_b < f['size']:
         url = '%s/%s/resolve/main/%s' % (HF, f['repo'], f['path'])
         req = urllib.request.Request(url, headers={'User-Agent': 'hearth-os', **({'Range': 'bytes=%d-' % have_b} if have_b else {})})
+        if f.get('key'):
+            req.add_unredirected_header('Authorization', 'Bearer ' + f['key'])     # only to huggingface.co, never where it sends the download
         with (opener or urllib.request.urlopen)(req, timeout=120) as r:
             if have_b and getattr(r, 'status', 200) != 206:
                 have_b = 0           # the server sent it all again: start over
@@ -3028,6 +3031,42 @@ def fetch_file(f, dest, progress=lambda done: None, opener=None):
         os.remove(part)
         raise Fail('%s didn\'t match its checksum: it was removed, try again' % f['name'])
     os.replace(part, dest)
+
+
+def video_get(name, d, missing, placed, step, fetch):
+    """Each missing file into its models folder: your own copy in your bucket first, else its maker, always checked.
+    What Hearth put there so far (PLACED and these) is kept in NAME's state, so Remove takes only that."""
+    total = sum(f['size'] for f in missing) or 1
+    base = [0]
+    for i, f in enumerate(missing):
+        folder = os.path.join(d, 'models', f['folder'])
+        os.makedirs(folder, exist_ok=True)
+        label = 'downloading %s (%d of %d)' % (f['name'], i + 1, len(missing))
+        last = [0.0]
+
+        def prog(done, f=f, label=label):
+            if time.time() - last[0] > 5:
+                last[0] = time.time()
+                step(label, 8 + int(90 * (base[0] + done) / total))
+        step(label, 8 + int(90 * base[0] / total))
+        dest = os.path.join(folder, f['name'])
+        ms = model_store()
+        if ms:
+            # your own copy in your R2 bucket first (Settings › Hearth › AI › Model storage), checked against the
+            # same SHA-256 Hugging Face publishes; else Hugging Face as before
+            done = [0]
+
+            def r2prog(n, prog=prog):
+                done[0] += n
+                prog(done[0])
+            ms.get('hf/%s/main/%s' % (f['repo'], f['path']), dest, {'sha256': f['sha256'], 'size': f['size']},
+                   lambda f=f, dest=dest, prog=prog: fetch(f, dest, prog), r2prog)
+        else:
+            fetch(f, dest, prog)
+        base[0] += f['size']
+        placed.append(os.path.join('models', f['folder'], f['name']))
+        ai_state_set(name, files=sorted(set(placed)))
+    return placed
 
 
 def video_job(i2v_only=False, listing=hf_list, fetch=fetch_file):
@@ -3071,36 +3110,7 @@ def video_job(i2v_only=False, listing=hf_list, fetch=fetch_file):
             code, out = pip(d, ['install', '-r', os.path.join(node, 'requirements.txt')], 1800)
             if code != 0:
                 raise Fail('The GGUF loader\'s requirements didn\'t install: ' + out.strip()[-200:])
-        total = sum(f['size'] for f in missing) or 1
-        base = [0]
-        for i, f in enumerate(missing):
-            folder = os.path.join(d, 'models', f['folder'])
-            os.makedirs(folder, exist_ok=True)
-            label = 'downloading %s (%d of %d)' % (f['name'], i + 1, len(missing))
-            last = [0.0]
-
-            def prog(done, f=f, label=label):
-                if time.time() - last[0] > 5:
-                    last[0] = time.time()
-                    step(label, 8 + int(90 * (base[0] + done) / total))
-            step(label, 8 + int(90 * base[0] / total))
-            dest = os.path.join(folder, f['name'])
-            ms = model_store()
-            if ms:
-                # your own copy in your R2 bucket first (Settings › Hearth › AI › Model storage), checked against the
-                # same SHA-256 Hugging Face publishes; else Hugging Face as before
-                done = [0]
-
-                def r2prog(n, prog=prog):
-                    done[0] += n
-                    prog(done[0])
-                ms.get('hf/%s/main/%s' % (f['repo'], f['path']), dest, {'sha256': f['sha256'], 'size': f['size']},
-                       lambda f=f, dest=dest, prog=prog: fetch(f, dest, prog), r2prog)
-            else:
-                fetch(f, dest, prog)
-            base[0] += f['size']
-            placed.append(os.path.join('models', f['folder'], f['name']))
-            ai_state_set(name, files=sorted(set(placed)))
+        placed = video_get(name, d, missing, placed, step, fetch)
         ai_state_set(name, installing=False, progress=100, step='', error='', quant=quant, vram=vram, i2vOnly=bool(i2v_only),
                      files=sorted(set(placed)), expected=[os.path.join('models', f['folder'], f['name']) for f in files],
                      at=int(time.time()))
@@ -3147,6 +3157,159 @@ def video_view(d=None, st=None):
             'installing': bool(s.get('installing')) and time.time() - (s.get('started') or 0) < 4 * 3600,
             'progress': s.get('progress', 0), 'step': s.get('step', ''), 'error': s.get('error', ''),
             'quant': s.get('quant') or '', 'vram': s.get('vram') or 0, 'i2vOnly': bool(s.get('i2vOnly')), 'files': len(files)}
+
+
+# ------------------------------------------------------------------ AI video with sound (LTX-2.5 in ComfyUI)
+#
+# The same page, beside Wan 2.2 (the owner, Dec 25, 2026): Lightricks' LTX-2.5, which makes the picture and its sound
+# together. ComfyUI runs it by itself (from 0.32), so there's no extra node. Its smallest official set, NVFP4 for the
+# video part, tried by others on a 12 GB card with 32 GB of memory; about 37 GB. Its makers ask you to accept their
+# terms on Hugging Face first: your bucket's copy needs nothing, else the Hugging Face key you gave Hearth Forge is used
+# (from the password store, never printed or kept).
+
+LTX_REPO = 'Lightricks/LTX-2.5'
+LTX_PAGE = HF + '/' + LTX_REPO
+LTX_FILES = (('diffusion_models/ltx-2.5-22b-distilled-transformer-nvfp4.safetensors', 'diffusion_models'),
+             ('text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors', 'text_encoders'),
+             ('vae/ltx-2.5-video-vae-bf16.safetensors', 'vae'),
+             ('vae/ltx-2.5-audio-vae-bf16.safetensors', 'vae'),
+             ('latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors', 'latent_upscale_models'))
+LTX_COMFY = (0, 32, 0)
+
+
+def ltx_list(repo, folder, asked={}):
+    """A folder's files, from the listing that names a locked model's checksums too (hf_list's leaves those out)."""
+    ms = model_store()
+    if ms is None:
+        return hf_list(repo, folder)
+    if repo not in asked or time.time() - asked[repo][0] > 60:
+        asked[repo] = (time.time(), ms.hf_list(repo, 'main', hf_key())[1])
+    return [f for f in asked[repo][1] if f['path'].startswith(folder + '/')]
+
+
+def ltx_files(listing=None):
+    """[{repo, path, folder, name, size, sha256}]: only these files, with Hugging Face's own sizes and checksums."""
+    listing = listing or ltx_list
+    want, lists = [], {}
+    for path, folder in LTX_FILES:
+        where = path.rsplit('/', 1)[0]
+        if where not in lists:
+            lists[where] = listing(LTX_REPO, where)
+        hits = [f for f in lists[where] if f['path'] == path]
+        if len(hits) != 1:
+            raise Fail('Hugging Face doesn\'t list %s the way Hearth expects: nothing was downloaded' % path)
+        f = dict(hits[0], repo=LTX_REPO, folder=folder, name=path.rsplit('/', 1)[-1])
+        if not re.fullmatch(r'[0-9a-f]{64}', f['sha256']) or f['size'] <= 0:
+            raise Fail('Hugging Face gave no checksum for %s: nothing was downloaded' % f['name'])
+        want.append(f)
+    return want
+
+
+def memory_gb():
+    try:
+        with open('/proc/meminfo') as fh:
+            return round(int(re.search(r'^MemTotal:\s+(\d+)', fh.read(), re.M).group(1)) / (1 << 20), 1)
+    except (OSError, AttributeError):
+        return 0
+
+
+def ltx_cant(d=None):
+    """Why LTX-2.5 can't run on this PC, in plain words, or ''."""
+    if not have('nvidia-smi'):
+        return 'LTX-2.5 needs an Nvidia graphics card: the version sized for home PCs is made for those'
+    vram = gpu_vram_gb()
+    if vram < 11.5:
+        return 'LTX-2.5 needs a graphics card with at least 12 GB of memory (this one has %s GB)' % (vram or 'an unknown amount of')
+    ram = memory_gb()
+    if ram and ram < 23:
+        return 'LTX-2.5 needs about 32 GB of memory in the PC, because it\'s bigger than the graphics card (this PC has %d GB)' % round(ram)
+    try:
+        with open(os.path.join(d or comfy_dir(), 'comfyui_version.py')) as fh:
+            v = re.search(r'__version__\s*=\s*["\'](\d+)\.(\d+)\.(\d+)', fh.read(4096))
+        if v and tuple(int(x) for x in v.groups()) < LTX_COMFY:
+            return 'LTX-2.5 needs a newer ComfyUI: press Update ComfyUI on this page first'
+    except OSError:
+        pass
+    return ''
+
+
+def hf_key():
+    """The Hugging Face key you gave Hearth Forge, from the password store, or ''. Never printed or kept."""
+    if not have('secret-tool'):
+        return ''
+    code, out = cmd(['secret-tool', 'lookup', 'hearth-app', 'forge', 'key', 'huggingface'], 20)
+    return out.strip() if code == 0 and re.fullmatch(r'\S{8,200}', out.strip()) else ''
+
+
+def ltx_fetch(f, dest, progress=lambda done: None, opener=None):
+    """fetch_file with your key, and what to do when its makers haven't let you in."""
+    import urllib.error
+    key = hf_key()
+    try:
+        fetch_file(dict(f, key=key), dest, progress, opener)
+    except urllib.error.HTTPError as e:
+        if e.code not in (401, 403):
+            raise
+        raise Fail('LTX-2.5\'s makers ask you to accept their terms first: open its page, accept them, then '
+                   + ('try again (your key hasn\'t been let in yet)' if key else 'add your Hugging Face key in Hearth Forge › Settings and try again'))
+
+
+def ltx_job(listing=None, fetch=ltx_fetch):
+    """The download itself, in its own unit, like Wan 2.2's."""
+    name = 'comfyltx'
+    d = comfy_dir()
+    step = lambda s, pct: ai_state_set(name, step=s, progress=pct)
+    try:
+        if not comfy_installed(d):
+            raise Fail('Install AI pictures (ComfyUI) first')
+        why = ltx_cant(d)
+        if why:
+            raise Fail(why)
+        step('looking up the files', 2)
+        files = ltx_files(listing)
+        path = lambda f: os.path.join(d, 'models', f['folder'], f['name'])
+        missing = [f for f in files if not os.path.isfile(path(f))]
+        need = sum(f['size'] - (os.path.getsize(path(f) + '.part') if os.path.isfile(path(f) + '.part') else 0) for f in missing)
+        if free_gb(me()[1]) < need / (1 << 30) + 2:
+            raise Fail('Not enough free space in your Home: LTX-2.5 needs about %d GB more' % (need // (1 << 30) + 2))
+        placed = video_get(name, d, missing, list((ai_state().get(name) or {}).get('files') or []), step, fetch)
+        ai_state_set(name, installing=False, progress=100, step='', error='', files=sorted(set(placed)),
+                     expected=[os.path.join('models', f['folder'], f['name']) for f in files], at=int(time.time()))
+        if unit_active(AI_UNITS['comfyui'], user=True):
+            cmd(['systemctl', '--user', 'restart', AI_UNITS['comfyui']], 30)     # its lists of models are read at start
+        return {'installed': True}
+    except Fail as e:
+        ai_state_set(name, installing=False, error=str(e)[:300])
+        raise
+    except OSError as e:
+        ai_state_set(name, installing=False, error=('Download stopped: %s (try again: it carries on where it stopped)' % e)[:300])
+        raise Fail('Download stopped: %s' % e)
+
+
+def ltx_remove():
+    """Takes away only the files Hearth put there for it (and what a stopped download left)."""
+    d = comfy_dir()
+    placed = (ai_state().get('comfyltx') or {}).get('files') or []
+    ours = {os.path.join('models', folder, path.rsplit('/', 1)[-1]) for path, folder in LTX_FILES}
+    gone = 0
+    for rel in ours:
+        for p in ([os.path.join(d, rel)] if rel in placed else []) + [os.path.join(d, rel) + '.part']:
+            if os.path.isfile(p) and not os.path.islink(p):
+                os.remove(p)
+                gone += 1
+    ai_state_set('comfyltx', files=[], expected=[], progress=0, step='', error='')
+    return {'removed': gone}
+
+
+def ltx_view(d=None, st=None):
+    d = d or comfy_dir()
+    s = (st if st is not None else ai_state()).get('comfyltx') or {}
+    expected = s.get('expected') or []
+    there = bool(expected) and all(os.path.isfile(os.path.join(d, f)) for f in expected)
+    return {'installed': there,
+            'installing': bool(s.get('installing')) and time.time() - (s.get('started') or 0) < 4 * 3600,
+            'progress': s.get('progress', 0), 'step': s.get('step', ''), 'error': s.get('error', ''),
+            'cant': '' if there else ltx_cant(d), 'page': LTX_PAGE}
 
 
 def kokoro_job():
@@ -3353,6 +3516,7 @@ def home_ai_view(data=None, deep=True):
               'url': 'http://%s:%d' % (ts_dns, KOKORO_PORT) if ts_dns else '', 'local': 'http://localhost:%d' % KOKORO_PORT})
     if deep:
         p['video'] = video_view(d, st)
+        p['ltx'] = ltx_view(d, st)
         p['existing'] = is_comfy(d) and not (st.get('comfyui') or {}).get('hearthMade')
         p['owner'] = owner_comfy()
         p['git'] = have('git')
@@ -4360,6 +4524,17 @@ def main(argv):
             res = video_job(i2v_only=len(a) == 2)
         elif a == ['video-remove']:
             res = video_remove()
+        elif a == ['ltx-install']:
+            if not comfy_installed():
+                raise Fail('Install AI pictures (ComfyUI) first')
+            why = ltx_cant()
+            if why:
+                raise Fail(why)
+            res = start_job('comfyltx', ['ltx-job'])
+        elif a == ['ltx-job']:
+            res = ltx_job()
+        elif a == ['ltx-remove']:
+            res = ltx_remove()
         elif a == ['pictures-takeover']:
             res = comfy_takeover()
         elif a == ['pictures-giveback']:

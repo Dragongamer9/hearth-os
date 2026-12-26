@@ -2,6 +2,7 @@ package dev.hearthos.tv
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.os.Build
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
@@ -33,5 +34,15 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
-    override fun onServiceConnected() { Logs.add("home button: Hearth TV catches Home") }
+    override fun onServiceConnected() { here = this; Logs.add("home button: Hearth TV catches Home") }
+
+    override fun onUnbind(intent: Intent?): Boolean { here = null; return super.onUnbind(intent) }
+
+    companion object {
+        @Volatile private var here: HomeButtonService? = null
+        fun on() = here != null
+        /** The sleep timer turns the TV off the way its power button does (Android 9 and up). */
+        fun canSleep() = Build.VERSION.SDK_INT >= 28 && here != null
+        fun sleep(): Boolean = Build.VERSION.SDK_INT >= 28 && here?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
+    }
 }

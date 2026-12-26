@@ -67,6 +67,8 @@ pub struct Service {
     pub name: String,
     pub description: String,
     pub kind: Kind,
+    /// Whether it's wanted at all, by its own check (ExecCondition=): 1 to 254 is "not now", and nothing is wrong.
+    pub check: Vec<Exec>,
     pub pre: Vec<Exec>,
     pub run: Vec<Exec>,
     pub post: Vec<Exec>,
@@ -83,6 +85,8 @@ pub struct Service {
     pub remain: bool,
     pub user: String,
     pub group: String,
+    /// More groups it's in (SupplementaryGroups=: an AI engine and the graphics card).
+    pub groups: Vec<String>,
     pub env: Vec<(String, String)>,
     pub env_files: Vec<(String, bool)>,
     pub dir: String,
@@ -94,6 +98,10 @@ pub struct Service {
     pub stop_wait: Duration,
     pub start_limit: Option<Duration>,
     pub ok_codes: Vec<i32>,
+    /// It ended on purpose with one of these: not started again (RestartPreventExitStatus=).
+    pub no_restart: Vec<i32>,
+    /// Started again at most this many times in this long, then it has failed (StartLimitBurst=, StartLimitIntervalSec=).
+    pub tries: Option<(usize, Duration)>,
     pub autostart: bool,
     /// Where it was read from.
     pub path: PathBuf,
@@ -105,6 +113,7 @@ impl Service {
             name: name.to_string(),
             description: name.to_string(),
             kind: Kind::Simple,
+            check: vec![],
             pre: vec![],
             run: vec![],
             post: vec![],
@@ -121,6 +130,7 @@ impl Service {
             remain: false,
             user: String::new(),
             group: String::new(),
+            groups: vec![],
             env: vec![],
             env_files: vec![],
             dir: String::new(),
@@ -132,6 +142,8 @@ impl Service {
             stop_wait: Duration::from_secs(10),
             start_limit: None,
             ok_codes: vec![],
+            no_restart: vec![],
+            tries: None,
             autostart: true,
             path: PathBuf::new(),
         }
@@ -322,6 +334,7 @@ impl State {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Phase {
+    Check,
     Pre,
     Main,
     Post,
@@ -350,6 +363,8 @@ struct Running {
     probe: Option<Child>,
     next_probe: Instant,
     restarts: u32,
+    /// When it was started again lately (Service::tries).
+    again: VecDeque<Instant>,
     group: u32,
 }
 
@@ -373,6 +388,7 @@ impl Running {
             probe: None,
             next_probe: Instant::now(),
             restarts: 0,
+            again: VecDeque::new(),
             group: 0,
         }
     }
@@ -428,6 +444,8 @@ impl Scope {
             units: vec![
                 format!("{conf}/systemd/user").into(),
                 "/etc/systemd/user".into(),
+                // what programs beside the system bring (extras.rs)
+                "/run/systemd/user".into(),
                 format!("{runtime}/systemd/user").into(),
                 format!("{home}/.local/share/systemd/user").into(),
                 "/usr/lib/systemd/user".into(),
@@ -448,6 +466,8 @@ pub struct Manager {
     services: BTreeMap<String, Service>,
     running: BTreeMap<String, Running>,
     timers: BTreeMap<String, Timer>,
+    /// systemd-run --on-active: services that start once, at that moment.
+    later: BTreeMap<String, (Instant, Service)>,
     pub env: BTreeMap<String, String>,
     pub log: Vec<String>,
     last_rotate: Instant,
@@ -484,6 +504,7 @@ impl Manager {
             services: services.into_iter().map(|s| (s.name.clone(), s)).collect(),
             running: BTreeMap::new(),
             timers: BTreeMap::new(),
+            later: BTreeMap::new(),
             env: BTreeMap::new(),
             log: Vec::new(),
             last_rotate: Instant::now(),
@@ -658,6 +679,7 @@ impl Manager {
             _ => {}
         }
         r.next_start = None;
+        r.again.clear();
         r.set(State::Waiting);
         for c in &s.conflicts {
             if self.running.get(c).is_some_and(|r| !matches!(r.state, State::Off | State::Failed)) {
@@ -680,6 +702,7 @@ impl Manager {
             if let Some(t) = self.timers.get_mut(unit) {
                 t.active = false;
             }
+            self.later.remove(unit.trim_end_matches(".timer"));
             return Ok(());
         }
         if unit.ends_with(".target") {
@@ -772,12 +795,45 @@ impl Manager {
         }
     }
 
+    /// Nothing made on the spot has this name already, running or waiting for its time.
+    fn free(&self, n: &str) -> Result<(), String> {
+        if self.later.contains_key(n) {
+            return Err(format!("Unit {n}.timer was already loaded or has a fragment file."));
+        }
+        if self.running.get(n).is_some_and(|r| !matches!(r.state, State::Off | State::Failed | State::Done)) {
+            return Err(format!("Unit {n}.service was already loaded or has a fragment file."));
+        }
+        Ok(())
+    }
+
+    /// systemd-run --on-active: the same, once, that much later. `systemctl stop NAME.timer` before then calls it off.
+    pub fn run_later(&mut self, s: Service, wait: Duration) -> Result<(), String> {
+        self.free(&s.name)?;
+        self.later.insert(s.name.clone(), (Instant::now() + wait, s));
+        Ok(())
+    }
+
+    /// How long until the next of those starts.
+    pub fn soonest(&self) -> Option<Duration> {
+        self.later.values().map(|(at, _)| at.saturating_duration_since(Instant::now())).min()
+    }
+
+    fn run_due(&mut self) {
+        let now = Instant::now();
+        let due: Vec<String> = self.later.iter().filter(|(_, (at, _))| *at <= now).map(|(n, _)| n.clone()).collect();
+        for n in due {
+            if let Some((_, s)) = self.later.remove(&n) {
+                if let Err(e) = self.run_now(s) {
+                    self.log.push(format!("{n}: {e}"));
+                }
+            }
+        }
+    }
+
     /// systemd-run: a service made on the spot; forgotten once it's over.
     pub fn run_now(&mut self, mut s: Service) -> Result<(), String> {
         let n = s.name.clone();
-        if self.running.get(&n).is_some_and(|r| !matches!(r.state, State::Off | State::Failed | State::Done)) {
-            return Err(format!("Unit {n}.service was already loaded or has a fragment file."));
-        }
+        self.free(&n)?;
         s.path = PathBuf::new();
         self.running.remove(&n);
         self.services.insert(n.clone(), s);
@@ -893,13 +949,13 @@ impl Manager {
 
     pub fn info(&mut self, unit: &str) -> Info {
         if unit.ends_with(".timer") || unit.ends_with(".target") {
-            let on = if unit.ends_with(".timer") { self.timers.get(unit).is_some_and(|t| t.active) } else { true };
+            let on = if unit.ends_with(".timer") { self.timers.get(unit).is_some_and(|t| t.active) || self.later.contains_key(unit.trim_end_matches(".timer")) } else { true };
             let path = self.unit_file(unit).unwrap_or_default();
             let there = !path.as_os_str().is_empty();
             return Info {
                 name: unit.into(),
                 description: units::sections(&std::fs::read_to_string(&path).unwrap_or_default()).one("Unit", "Description").unwrap_or_else(|| unit.into()),
-                load: if there || unit.ends_with(".target") { "loaded" } else { "not-found" },
+                load: if there || on || unit.ends_with(".target") { "loaded" } else { "not-found" },
                 state: if on { State::On } else { State::Off },
                 pid: 0,
                 enabled: self.enabled(unit),
@@ -962,6 +1018,7 @@ impl Manager {
     pub fn loaded(&self) -> Vec<String> {
         let mut v: Vec<String> = self.running.keys().map(|n| format!("{n}.service")).collect();
         v.extend(self.timers.iter().filter(|(_, t)| t.active).map(|(n, _)| n.clone()));
+        v.extend(self.later.keys().map(|n| format!("{n}.timer")));
         v
     }
 
@@ -1055,6 +1112,9 @@ impl Manager {
         for (k, v) in &s.env {
             env.insert(k.clone(), v.clone());
         }
+        if !s.run_dirs.is_empty() {
+            env.insert("RUNTIME_DIRECTORY".into(), s.run_dirs.join(":"));
+        }
         if s.ready == Ready::Notify {
             env.insert("NOTIFY_SOCKET".into(), self.notify_path(&s.name).display().to_string());
         }
@@ -1075,7 +1135,8 @@ impl Manager {
         let gid = if s.group.is_empty() { None } else { accounts::group(&s.group) };
         let nice = s.nice;
         // Everything the child needs is worked out here: after fork only plain system calls are safe.
-        let ids = who.map(|w| (w.uid, gid.unwrap_or(w.gid), w.groups));
+        let more: Vec<u32> = s.groups.iter().filter_map(|g| accounts::group(g)).collect();
+        let ids = who.map(|w| (w.uid, gid.unwrap_or(w.gid), w.groups.into_iter().chain(more).collect::<Vec<_>>()));
         let cgroup = if self.scope.system { crate::cgroup::procs(&s.name) } else { None };
         unsafe {
             cmd.pre_exec(move || {
@@ -1163,7 +1224,7 @@ impl Manager {
         r.background = None;
         r.why.clear();
         r.killed = false;
-        r.queue = s.pre.iter().map(|e| (Phase::Pre, e.clone())).chain(s.run.iter().map(|e| (Phase::Main, e.clone()))).collect();
+        r.queue = s.check.iter().map(|e| (Phase::Check, e.clone())).chain(s.pre.iter().map(|e| (Phase::Pre, e.clone()))).chain(s.run.iter().map(|e| (Phase::Main, e.clone()))).collect();
         r.set(State::Starting);
         self.advance(name);
     }
@@ -1240,7 +1301,19 @@ impl Manager {
         r.code = code;
         r.why = why.to_string();
         r.notify = None;
-        let again = s.restart == Restart::Always || (s.restart == Restart::OnFailure && !good);
+        let mut again = (s.restart == Restart::Always || (s.restart == Restart::OnFailure && !good)) && !s.no_restart.contains(&code);
+        if let (true, Some((most, within))) = (again && !(s.kind == Kind::Oneshot && good), s.tries) {
+            while r.again.front().is_some_and(|t| t.elapsed() > within) {
+                r.again.pop_front();
+            }
+            if r.again.len() + 1 >= most {
+                again = false;
+                r.why = format!("{why}; it stopped {} times in a short while, so it isn't started again", r.again.len() + 1);
+                self.log.push(format!("{name}: {}", r.why));
+            } else {
+                r.again.push_back(Instant::now());
+            }
+        }
         if again && !(s.kind == Kind::Oneshot && good) {
             r.restarts += 1;
             let wait = r.wait.max(s.restart_wait);
@@ -1386,6 +1459,7 @@ impl Manager {
     /// Notices services that stopped and starts them (again) when it's time. Call often.
     pub fn tick(&mut self) {
         self.run_timers();
+        self.run_due();
         // More than one round, so a chain of quick starts doesn't take a tick each.
         for _ in 0..4 {
             let mut moved = false;
@@ -1427,7 +1501,8 @@ impl Manager {
             }
             State::Starting => {
                 let r = self.running.get_mut(name).unwrap();
-                if let Some((_, c, ignore)) = &mut r.helper {
+                if let Some((phase, c, ignore)) = &mut r.helper {
+                    let check = matches!(phase, Phase::Check);
                     match c.try_wait() {
                         Ok(None) => {
                             if s.start_limit.is_some_and(|l| r.since.elapsed() > l) {
@@ -1441,6 +1516,11 @@ impl Manager {
                             r.helper = None;
                             if good {
                                 self.advance(name);
+                            } else if check && st.code().is_some_and(|c| (1..255).contains(&c)) {
+                                r.queue.clear();
+                                r.why = "its own check says it isn't wanted now".into();
+                                r.set(State::Off);
+                                self.log.push(format!("{name}: not needed here (its own check says so)"));
                             } else {
                                 self.ended(name, false, code(st), &st.to_string());
                             }
@@ -1537,6 +1617,7 @@ impl Manager {
         for t in self.timers.values_mut() {
             t.active = false;
         }
+        self.later.clear();
         loop {
             let up: Vec<String> = self.running.iter().filter(|(_, r)| !matches!(r.state, State::Off | State::Failed)).map(|(n, _)| n.clone()).collect();
             if up.is_empty() || begun.elapsed() > limit {
@@ -1734,6 +1815,49 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// A switch in Settings that's off (the file index, the G15's screen) is asked by the service itself: off isn't an error, and a
+    /// program that can't run isn't started for ever.
+    #[test]
+    fn a_service_asks_whether_its_wanted_and_gives_up_when_it_only_fails() {
+        let d = place("check");
+        let mut m = manager(&d);
+        let sh = |t: &str| Exec { argv: vec!["/bin/sh".into(), "-c".into(), t.replace("DIR", &d.display().to_string())], ignore: false };
+        let mut s = Service::new("wanted");
+        s.autostart = false;
+        s.check = vec![sh("[ -e DIR/on ]")];
+        s.run = vec![sh("echo x >> DIR/ran; exec sleep 60")];
+        s.restart = Restart::OnFailure;
+        m.services.insert("wanted".into(), s);
+        m.start_unit("wanted").unwrap();
+        until(&mut m, "it isn't wanted", |m| m.state("wanted") == State::Off);
+        assert!(!d.join("ran").exists());
+        std::fs::write(d.join("on"), "").unwrap();
+        m.start_unit("wanted").unwrap();
+        until(&mut m, "it runs now", |m| m.state("wanted") == State::On && d.join("ran").exists());
+
+        let mut s = Service::new("broken");
+        s.autostart = false;
+        s.run = vec![sh("echo x >> DIR/tries; exit 1")];
+        s.restart = Restart::OnFailure;
+        s.restart_wait = Duration::from_millis(10);
+        s.tries = Some((3, Duration::from_secs(60)));
+        let mut own = s.clone();
+        own.name = "own-end".into();
+        own.run = vec![sh("echo x >> DIR/once; exit 3")];
+        own.no_restart = vec![3];
+        m.services.insert("broken".into(), s);
+        m.services.insert("own-end".into(), own);
+        m.start_unit("broken").unwrap();
+        m.start_unit("own-end").unwrap();
+        until(&mut m, "both have failed for good", |m| m.state("broken") == State::Failed && m.state("own-end") == State::Failed);
+        let lines = |f: &str| std::fs::read_to_string(d.join(f)).unwrap().lines().count();
+        assert_eq!((lines("tries"), lines("once")), (3, 1));
+        m.start_unit("broken").unwrap();
+        until(&mut m, "asked for again, it's tried again", |m| lines("tries") == 6 && m.state("broken") == State::Failed);
+        m.stop_all(Duration::from_secs(5));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn enable_makes_systemds_links_and_hearths_own_can_be_turned_off() {
         let d = place("enable");
@@ -1754,6 +1878,39 @@ mod tests {
         assert_eq!(m.enabled("x"), "masked");
         m.mask("x", false).unwrap();
         assert_eq!(m.enabled("x"), "disabled");
+        m.stop_all(Duration::from_secs(5));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Until Dec 26, 2026 --on-active was passed over and the program ran at once: "Restart and keep games" lost its safety net,
+    /// and a charger's first change (before the rest had come) was the only one looked at.
+    #[test]
+    fn on_active_waits_runs_once_and_can_be_called_off() {
+        let d = place("later");
+        let mut m = manager(&d);
+        let make = |name: &str| {
+            let mut s = Service::new(name);
+            s.run = vec![Exec { argv: vec!["/bin/sh".into(), "-c".into(), format!("echo x >> {}/{name}", d.display())], ignore: false }];
+            s.autostart = false;
+            s
+        };
+        let ran = |name: &str| std::fs::read_to_string(d.join(name)).unwrap_or_default().lines().count();
+        m.run_later(make("plug"), Duration::from_millis(400)).unwrap();
+        m.run_later(make("off"), Duration::from_millis(400)).unwrap();
+        assert!(m.run_later(make("plug"), Duration::from_millis(400)).is_err(), "one name, one wait");
+        assert!(m.run_now(make("plug")).is_err());
+        assert_eq!(m.info("plug.timer").state, State::On);
+        assert!(m.soonest().unwrap() <= Duration::from_millis(400));
+        m.stop_unit("off.timer").unwrap();
+        m.tick();
+        assert_eq!(ran("plug"), 0, "not before its time");
+        until(&mut m, "it runs", |_| ran("plug") == 1);
+        std::thread::sleep(Duration::from_millis(500));
+        m.tick();
+        assert_eq!((ran("plug"), ran("off"), m.soonest()), (1, 0, None));
+        until(&mut m, "it's over", |m| m.state("plug") == State::Off);
+        m.run_later(make("plug"), Duration::ZERO).unwrap();
+        until(&mut m, "again, for the next charger", |_| ran("plug") == 2);
         m.stop_all(Duration::from_secs(5));
         std::fs::remove_dir_all(&d).unwrap();
     }

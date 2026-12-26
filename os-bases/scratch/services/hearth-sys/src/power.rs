@@ -3,8 +3,13 @@
 //!   energy_performance_preference   the processor's (AMD's and Intel's P-state drivers)
 //! Whatever is there is used, both when both are. A PC with neither has only Balanced, so nothing is offered that
 //! would do nothing. The mode is kept (power-mode); a program can hold another one while it runs.
+//! Until somebody picks one, nothing is written: the PC stays at what its maker or another system set (some firmware keeps it
+//! after the power is off), and that's what is shown. What was there before the first change is in /run/hearth/power-before: it's put
+//! back when a program lets go and nobody picked one, and from the USB stick when the PC turns off (hearth-init). From the stick only a
+//! mode picked since it started counts.
 
 use crate::{auth, store};
+use hearth_init::keep;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -69,7 +74,32 @@ impl Switches {
         }
     }
 
+    /// The mode the PC is in now, by its own words.
+    pub fn now(&self) -> &'static str {
+        let at = self.platform.as_ref().map(|(p, _)| store::read(p)).unwrap_or_default();
+        let epp = self.epp.first().map(|p| store::read(p)).unwrap_or_default();
+        MODES
+            .into_iter()
+            .find(|m| platform_words(m).contains(&at.as_str()))
+            .or_else(|| MODES.into_iter().find(|m| epp_word(m) == epp))
+            .unwrap_or("balanced")
+    }
+
+    /// What's set now, before Hearth changes any of it (once: the first change).
+    fn remember(&self) -> Result<(), String> {
+        let f = before();
+        if f.exists() {
+            return Ok(());
+        }
+        let mut all: Vec<PathBuf> = self.platform.iter().map(|(p, _)| p.clone()).chain(self.epp.iter().cloned()).collect();
+        // (last: the processor takes a preference only while its governor is still "you decide")
+        all.extend(self.epp.iter().map(|p| p.with_file_name("scaling_governor")));
+        let lines: String = all.iter().map(|p| (p, store::read(p))).filter(|(_, v)| !v.is_empty()).map(|(p, v)| format!("{}={v}\n", p.display())).collect();
+        std::fs::create_dir_all(store::at("/run/hearth")).and_then(|_| std::fs::write(&f, lines)).map_err(|e| format!("what was set before can't be written down ({e})"))
+    }
+
     pub fn apply(&self, mode: &str) -> Result<(), String> {
+        self.remember()?;
         let mut wrong = Vec::new();
         let mut put = |p: &PathBuf, v: &str| {
             if let Err(e) = std::fs::write(p, v) {
@@ -112,25 +142,53 @@ pub struct State {
 #[derive(Clone, Default)]
 pub struct Shared(Arc<Mutex<State>>);
 
-fn chosen() -> String {
+fn before() -> PathBuf {
+    store::at(keep::POWER_BEFORE)
+}
+
+/// There once a mode was picked since this start.
+fn picked() -> PathBuf {
+    store::at("/run/hearth/power-picked")
+}
+
+/// What the person picked, if they did and this PC has it.
+fn chosen() -> Option<String> {
+    if store::at(keep::FROM_STICK).exists() && !picked().exists() {
+        return None;
+    }
     let good = |t: &str| MODES.contains(&t.trim());
-    let m = store::read_checked(&store::file("power-mode"), good).ok().flatten().map(|t| t.trim().to_string()).unwrap_or_else(|| "balanced".into());
-    if Switches::find().modes().contains(&m.as_str()) { m } else { "balanced".into() }
+    let m = store::read_checked(&store::file("power-mode"), good).ok().flatten().map(|t| t.trim().to_string())?;
+    let has = Switches::find().modes().contains(&m.as_str());
+    has.then_some(m)
+}
+
+/// The mode the person picked, or what was there before a program held another one.
+fn settle() -> Result<(), String> {
+    let s = Switches::find();
+    match chosen() {
+        Some(m) if s.modes().len() > 1 => s.apply(&m),
+        None if before().exists() => {
+            let wrong = keep::put_power_back(&before());
+            let _ = std::fs::remove_file(before());
+            if wrong.is_empty() { Ok(()) } else { Err(wrong.join("; ")) }
+        }
+        _ => Ok(()),
+    }
 }
 
 pub fn at_start() -> Result<(), String> {
-    let s = Switches::find();
-    if s.modes().len() > 1 { s.apply(&chosen()) } else { Ok(()) }
+    settle()
 }
 
 impl Shared {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
-    /// What's in use: a hold on Battery saver wins, then one on Performance, then what the person chose.
+    /// What's in use: a hold on Battery saver wins, then one on Performance, then what the person chose, then what
+    /// the PC is at by itself.
     fn active(&self) -> String {
         let s = self.lock();
-        ["power-saver", "performance"].iter().find(|m| s.holds.iter().any(|h| h.mode == **m)).map(|m| m.to_string()).unwrap_or_else(chosen)
+        ["power-saver", "performance"].iter().find(|m| s.holds.iter().any(|h| h.mode == **m)).map(|m| m.to_string()).or_else(chosen).unwrap_or_else(|| Switches::find().now().into())
     }
     fn set(&self, mode: &str) -> Result<(), String> {
         let sw = Switches::find();
@@ -140,7 +198,8 @@ impl Shared {
         sw.apply(mode)?;
         // Choosing one yourself ends what programs held.
         self.lock().holds.clear();
-        store::write(&store::file("power-mode"), &format!("{mode}\n"))
+        store::write(&store::file("power-mode"), &format!("{mode}\n"))?;
+        std::fs::write(picked(), "").map_err(|e| format!("couldn't write down that it was picked ({e})"))
     }
     fn hold(&self, mode: String, reason: String, app: String, who: String) -> Result<u32, String> {
         if mode != "power-saver" && mode != "performance" {
@@ -171,7 +230,7 @@ impl Shared {
             n != s.holds.len()
         };
         if gone {
-            Switches::find().apply(&self.active())?;
+            if self.lock().holds.is_empty() { settle()? } else { Switches::find().apply(&self.active())? }
         }
         Ok(gone)
     }
@@ -327,7 +386,54 @@ mod tests {
         assert!(sh.release(|h| h.cookie != c).unwrap());
         assert_eq!(sh.active(), "performance");
         assert!(sh.set("turbo").is_err());
-        std::env::remove_var("HEARTH_SYS_ROOT");
         std::fs::remove_dir_all(d3).unwrap();
+
+        // Nobody picked a mode: nothing is written at the start, and what the PC is at is what's shown.
+        let d4 = pc(Some("quiet balanced performance"), true);
+        std::env::set_var("HEARTH_SYS_ROOT", &d4);
+        let (profile, cpu) = (d4.join("sys/firmware/acpi/platform_profile"), d4.join("sys/devices/system/cpu/cpufreq/policy0"));
+        let all = || [profile.clone(), cpu.join("energy_performance_preference"), cpu.join("scaling_governor")].map(|p| store::read(&p));
+        std::fs::write(&profile, "quiet\n").unwrap();
+        let was = all();
+        at_start().unwrap();
+        assert_eq!(all(), was, "the start changed it");
+        assert!(!before().exists());
+        let sh = Shared::default();
+        assert_eq!(sh.active(), "power-saver", "what the PC is at");
+        // A program holds one and lets go: what was there is there again.
+        let c = sh.hold("performance".into(), "test".into(), "app".into(), ":1.6".into()).unwrap();
+        assert_eq!(all(), ["performance", "performance", "powersave"]);
+        assert!(sh.release(|h| h.cookie != c).unwrap());
+        assert_eq!(all(), was);
+        assert_eq!(sh.active(), "power-saver");
+        // One that ended while something was held (hearth-sys stopped): put back at its next start.
+        sh.hold("performance".into(), "test".into(), "app".into(), ":1.7".into()).unwrap();
+        at_start().unwrap();
+        assert_eq!(all(), was);
+        // Picked: that one's set at the next start.
+        let sh = Shared::default();
+        sh.set("performance").unwrap();
+        std::fs::write(&profile, "quiet\n").unwrap();
+        at_start().unwrap();
+        assert_eq!(all()[0], "performance");
+        // From the USB stick a mode picked another time isn't set, and one picked now is undone when the PC turns off.
+        for f in [before(), picked()] {
+            std::fs::remove_file(f).unwrap();
+        }
+        std::fs::write(store::at(keep::FROM_STICK), "sda\n").unwrap();
+        for (p, v) in [profile.clone(), cpu.join("energy_performance_preference"), cpu.join("scaling_governor")].iter().zip(&was) {
+            std::fs::write(p, v).unwrap();
+        }
+        at_start().unwrap();
+        assert_eq!(all(), was, "the stick set a mode by itself");
+        let sh = Shared::default();
+        assert_eq!(sh.active(), "power-saver");
+        sh.set("performance").unwrap();
+        at_start().unwrap();
+        assert_eq!((all()[0].as_str(), sh.active().as_str()), ("performance", "performance"));
+        assert!(keep::put_power_back(&before()).is_empty());
+        assert_eq!(all(), was, "not put back");
+        std::env::remove_var("HEARTH_SYS_ROOT");
+        std::fs::remove_dir_all(d4).unwrap();
     }
 }

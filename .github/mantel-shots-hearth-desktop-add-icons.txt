@@ -1,0 +1,16 @@
+# Right-click, Add icons (Dec 24, 2026). ai- at 1920x1080, hh- at 150 %, hd- a 1280x800 handheld.
+pop-clear=notify unpopAll
+ai-1-menu=addicons menu
+ai-1-close=addicons close
+ai-2-open=addicons open
+ai-3-one=addicons press place:downloads
+ai-3-two=addicons press place:trash
+ai-3-three=addicons press hearth-browser
+ai-3-four=addicons press hearth-notes
+ai-3-added=addicons state
+ai-4-desktop=addicons close
+hh-ai-open=addicons open
+hh-ai-close=addicons close
+hd-ai-open=addicons open
+hd-ai-close=addicons close
+# solid card, Hearth's own Trash

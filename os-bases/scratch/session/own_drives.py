@@ -102,6 +102,17 @@ def nothing_started(pc):
     check('its start-up partition isn\'t open', 'WINESP' not in t and 'nvme0n1p1 ' not in t, t)
 
 
+def only_whats_needed(pc):
+    """What the Store and the other programs could start waits until somebody turns it on: nothing of it may run by itself from the stick."""
+    t = pc.run('ps -eo comm=')[0].split('\n')
+    extra = sorted({x.strip() for x in t} & {'tailscaled', 'podman', 'conmon', 'syncthing', 'restic', 'rclone', 'ludusavi', 'ollama', 'jellyfin', 'smbd', 'wsdd', 'fprintd', 'fwupd', 'hearth-ai'})
+    check('nothing of the Store\'s, of sharing or of backups runs by itself', not extra, extra)
+    t = pc.run('[ ! -x /bin/hearth-extra ] || hearth-extra status')[0].strip()
+    check('no program beside the system is there', t in ('', '{}'), t)
+    say('running services: ' + pc.run('systemctl list-units --type=service --state=running --no-legend --plain | cut -d" " -f1')[0].replace('\n', ' '))
+    say('timers: ' + pc.run('systemctl list-timers --no-legend 2>/dev/null')[0].replace('\n', ' | ')[:900])
+
+
 def settle():
     """Once to the menu and off: the firmware has written down what it found in this PC, before the variables are compared."""
     img, nvme, sata, vars_ = A
@@ -216,10 +227,25 @@ def hunt(pc, drive):
     say('EXPLAIN the write that "worked" in 51939444226 is ' + ('EXPLAINED: the name was gone for a moment, and dd made an ordinary file in memory' if n('OLD', 'an ordinary file') > 0 else 'NOT EXPLAINED: it did not happen again'))
 
 
+def clocks(pc):
+    """How far the running clock and the PC's own (the one that runs while it's off) are from the real time, in seconds."""
+    t = pc.run('date +%s; cat /sys/class/rtc/rtc0/since_epoch')[0].split()
+    return [int(x) - time.time() for x in t] if len(t) == 2 and all(x.isdigit() for x in t) else None
+
+
+def own_clock(pc, when):
+    c = clocks(pc)
+    check('%s: the PC\'s own clock is as far off as it was' % when, c and abs(c[1] + CLOCK_OFF) < 60, c)
+
+
+CLOCK_OFF = 5 * 3600 + 1800     # Windows keeps a PC's own clock on local time: hours from what Hearth would write there
+
+
 def try_stick():
     img, nvme, sata, vars_ = A
 
-    pc = Pc('try', stick(img, vars_) + own(nvme, sata), [], gl=GL, memory=6144, typed=True)
+    off_by = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() - CLOCK_OFF))
+    pc = Pc('try', stick(img, vars_) + own(nvme, sata) + ['-rtc', 'base=' + off_by], [], gl=GL, memory=6144, typed=True)
     pick(pc, 1, 'Try Hearth OS from this USB stick')
     must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
     must(pc, 'the first start\'s page is on the screen, not the installer', pc.until('[ -e /run/hearth/started-ok ] && ls /run/user/*/hearth-greeter-ready', 200), pc.run('tail -20 /run/log/login.log')[0])
@@ -261,16 +287,39 @@ def try_stick():
     pc.key('ret')
     must(pc, 'signed up, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 200), pc.run('tail -20 /run/log/login.log')[0])
     time.sleep(12)
+    pc.first_question()
+    pc.browser_question()
     me = pc.run('sed -n "s/^\\([^:]*\\):x:1000:.*/\\1/p" /etc/passwd')[0]
     d = table(pc)
     check('all seven drives with files are there, read-only, and it says why', len(d) == 7 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
     nothing_started(pc)
+    only_whats_needed(pc)
+    # What a PC keeps besides its drives: its own clock, its power mode, a handheld's buttons.
+    end = time.time() + 240
+    while time.time() < end and not (clocks(pc) and abs(clocks(pc)[0]) < 5):
+        time.sleep(5)
+    c = clocks(pc)
+    check('the running clock is right, from the internet', c and abs(c[0]) < 5, (c, pc.run('timedatectl; tail -20 /run/log/system.log')[0]))
+    own_clock(pc, 'and')
+    check('ntp-daemon, which has the kernel copy the time to it, isn\'t running', pc.run('pgrep -x ntp-daemon')[1] == 1)
+    check('no power mode was set by itself', pc.run('[ ! -e /run/hearth/power-before ] && [ ! -e /run/hearth/power-picked ]')[1] == 0, pc.run('head /run/hearth/power-*')[0])
+    t = pc.run('timeout 20 /usr/lib/hearth/handheld-start --anyway; pgrep -f /bin/hhd')
+    check('Handheld Daemon doesn\'t start, on a handheld either', 'running from the USB stick' in t[0] and t[1] == 1, t)
     check('two with the same number have a letter and a folder each', len({x['path'] for x in d.values()}) == 7 and len([x for x in d.values() if x['fs'] == 'ntfs3']) == 2, d)
     # Every file on them read, as the person would, and written to, as nobody can.
     t = pc.run('for d in /run/media/%s/*; do find $d -type f -exec cat {} + > /dev/null 2>&1; ls -laR $d > /dev/null; touch $d/new && echo "WROTE $d"; rm -rf $d/hello.txt; [ -e $d/hello.txt ] || echo "GONE $d"; done; sync' % me, 120)
     check('files on them can be read, not written or deleted', 'WROTE' not in t[0] and 'GONE' not in t[0], t[0])
     e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus HOME=/home/%s; for v in PATH WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_DATA_DIRS LANG; do x=$(tr "\\0" "\\n" < /proc/$(pgrep -x quickshell | head -1)/environ | grep "^$v="); [ -z "$x" ] || export "$x"; done; ' % me
     as_me = lambda c: "timeout -k 3 50 su -s /bin/sh -c '%s' %s" % ((e + c).replace("'", "'\\''"), me)
+    # Hearth's own services (parity/services.list): the ones that write, swap, trim or check stay off here, asked for by hand too.
+    quiet = [l.split()[1] for l in pc.run('grep "^stick " /usr/share/hearth/checks/services.list')[0].splitlines()]
+    if check('the list of services that stay off here is in the system', len(quiet) > 10, quiet):
+        t = pc.run('for u in %s; do if [ -e /usr/lib/systemd/system/$u ]; then echo "$u $(systemctl is-active $u)"; systemctl start $u; sleep 0.5; echo "$u $(systemctl is-active $u) $(systemctl is-failed $u)"; fi; done; hearth-diskguard status 2>/dev/null; '
+                   'python3 /usr/libexec/nimbus/hearth-memory swapfile 1; ls /var/lib/swap /var/lib/hearth/space-reserve 2>&1' % ' '.join(quiet), 120)[0] + '\n'
+        t += pc.run(as_me('for u in %s; do if [ -e /usr/lib/systemd/user/$u ]; then echo "$u $(systemctl --user is-active $u)"; systemctl --user start $u; sleep 0.5; echo "$u $(systemctl --user is-active $u) $(systemctl --user is-failed $u)"; fi; done' % ' '.join(quiet)), 120)[0]
+        said = [l.split() for l in t.splitlines() if '.service ' in l]
+        check('and none of them runs from the stick, asked for or not', len(said) == 2 * len(quiet) and all(w[1] == 'inactive' and 'failed' not in w for w in said), t.replace('\n', ' | '))
+        check('nor is there a swap file, or room set aside', 'USB stick' in t and 'swapfile' not in pc.run('ls /var/lib/swap')[0] and pc.run('test -e /var/lib/hearth/space-reserve')[1] != 0 and '/swap' not in pc.run('cat /proc/swaps')[0], t)
     # Closed and opened by hand (what Files and Settings do): the same rules.
     for name, x in d.items():
         a = pc.run('udisksctl unmount -b %s' % x['device'])
@@ -280,7 +329,8 @@ def try_stick():
     pc.run(as_me('setsid /usr/bin/hearth-files-app "%s" >/tmp/files.log 2>&1 &' % d.get('GAMES', {}).get('path', '')))
     time.sleep(12)
     pc.picture('hearth-scratch-own-files', close=True)
-    check('Files has the drive open and says it\'s read-only, and why', pc.shows('hello') and pc.shows('read-only', 'USB stick'), pc.words[:500])
+    check('nothing says the stick is full: it isn\'t', 'full' not in pc.words.lower().split() and 'nearly' not in pc.words.lower(), pc.words[:1500])
+    check('Files has the drive open and says it\'s read-only, and why', pc.shows('hello') and pc.shows('read-only') and pc.shows('running from the USB'), pc.words[:1500])
 
     for n in (1, 2):
         pc.run('(sleep 1; loginctl suspend) &')
@@ -319,6 +369,7 @@ def try_stick():
     x = table(pc).get('LATER', {})
     check('a stick plugged in for the first time is read-only too', x and x['readOnly'] and pc.run('echo hi > %s/hi.txt' % x['path'])[1] != 0, x)
     hunt(pc, other)
+    own_clock(pc, 'after two sleeps, before it turns off')
     pc.run('for d in /run/media/%s/*; do fuser -k $d; done 2>/dev/null; pkill -f hearth-files-app' % me)
     off(pc)
     finish(pc)
@@ -367,7 +418,11 @@ def safe():
     pc.type(PASSWORD)
     time.sleep(1)
     pc.key('ret')
-    check('the desktop too', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 240), pc.run('tail -20 /run/log/login.log')[0])
+    if not check('the desktop too', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 240), pc.run('tail -20 /run/log/login.log; tail -20 /run/log/greeter.log')[0]):
+        # (once the first page said the name was missing though it was there: is pressing it again the way out? The part stays wrong all the same.)
+        pc.picture('hearth-scratch-own-safe-first-press')
+        pc.key('ret')
+        check('and pressing it again gets there', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 240), pc.run('tail -20 /run/log/greeter.log')[0])
     time.sleep(10)
     check('and can be seen', pc.picture('hearth-scratch-own-safe-desktop') > 8)
     off(pc)
@@ -478,6 +533,7 @@ def install():
 def installed():
     out, data, nvme, sata = A
     line = 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'
+    # (the system is all in this PC's memory: pc.py measures it and gives it enough)
     start = lambda tag, n, s: Pc(tag, ['-kernel', out + '/bzImage', '-initrd', out + '/initramfs.cpio.gz', '-append', line, '-no-reboot'] + own(n, s), [data], gl=False, memory=6144, typed=True)
     pc = start('own1', nvme, sata)
     must(pc, 'it starts', pc.listen(), pc.console()[-3000:])

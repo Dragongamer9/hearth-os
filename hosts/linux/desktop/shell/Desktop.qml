@@ -27,6 +27,7 @@ PanelWindow {
     property bool primary: false           // icons go on the main screen only
     property var menu: null                // PopMenu
     property var dialog: null              // DeskDialog
+    property var addIcons: null            // the Loader of AddIcons.qml (shell.qml)
     property var settingsApp: null
     property var filesApp: null
 
@@ -152,8 +153,15 @@ PanelWindow {
         if (e.dir || e.launcher) return "";
         return /^image\/(png|jpeg|gif|webp|bmp|svg)/.test(e.mime || "") && e.size < 25 * 1024 * 1024 ? fileUrl(e.path) : "";
     }
+    // The apps and folders you can put here (AddIcons.qml), made the first time it's opened.
+    function showAddIcons() {
+        if (!addIcons) return;
+        addIcons.active = true;
+        if (addIcons.item) addIcons.item.open(screen);
+    }
     function openEntry(e) {
         if (!e) return;
+        if (e.place && filesApp) return filesApp.open(e.place);
         if (e.launcher) DeskState.call(["launch", e.path], (r, err) => { if (err) say(err); });
         else if (e.dir && filesApp) filesApp.open(e.path);
         else DeskState.files(["open", e.path], (r, err) => { if (err) say(err); });
@@ -378,6 +386,7 @@ PanelWindow {
             run: () => DeskState.call(["arrange", String(cols), String(rows), s[0]], (r, err) => { if (err) say(err); else DeskState.sortBy = s[0]; refresh(); })
         }));
         const list = [
+            { label: "Add icons…", short: "Add icons", icon: "grid", group: "New", enabled: !noDir && !!addIcons, run: () => showAddIcons() },
             { label: "New folder", icon: "plus", shortcut: "Ctrl+Shift+N", quick: true, enabled: !noDir, run: () => newFolder() },
             { label: "New document", icon: "file", group: "New", enabled: !noDir, sub: docs },
             { label: "Paste", icon: "clipboard", shortcut: "Ctrl+V", quick: true, enabled: !noDir, run: () => paste() },

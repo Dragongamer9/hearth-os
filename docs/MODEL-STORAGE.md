@@ -62,6 +62,7 @@ it's already there. It runs only on GitHub's own machines, only writes to `heart
 | Hearth Forge | every model's Hugging Face files, the repos its config names, a maker's GitHub release files | `hf/<repo>/<commit>/<path>`, `github/<owner>/<repo>/<tag>/<name>` |
 | Colibri (uncensored GGUF builds) | each build's GGUF files | `hf/<repo>/<revision>/<path>` |
 | AI pictures › Video (Wan 2.2) | the four 14B files and the two shared ones | `hf/<repo>/main/<path>` |
+| AI pictures › Video with sound (LTX-2.5) | its five files | `hf/Lightricks/LTX-2.5/main/<path>` |
 | Ollama (AI chat, Ithil) | every layer of the model, and its manifest | `ollama/<namespace>/<model>/<digest>`, `ollama/<namespace>/<model>/manifests/<tag>.json` |
 | Voice Studio | OmniVoice and faster-whisper's large-v3 turbo | `hf/<repo>/<commit>/<path>` |
 | Hearth Listen | whisper.cpp's models | `hf/ggerganov/whisper.cpp/main/ggml-<id>.bin` |

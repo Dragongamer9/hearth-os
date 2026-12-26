@@ -9,6 +9,8 @@ while read -r n kind _; do
   case "$n" in ''|'#'*) continue ;; esac
   [ "$kind" = have ] && [ ! -e "$root/bin/$n" ] && [ ! -L "$root/bin/$n" ] && { echo "$n isn't in the system"; bad=1; }
 done < "$here/qt/programs.list"
+# Every helper that's a script may be run (Home server's drives said "Not allowed" when one couldn't).
+while read -r f; do [ -x "$f" ] || { echo "${f#"$root"} can't be run"; bad=1; }; done < <(find "$root/usr/libexec" "$root/usr/share/nimbus/desktop" -type f -exec sh -c 'for f; do [ "$(head -c2 "$f" | tr -d "\0")" != "#!" ] || echo "$f"; done' _ {} +)
 # Nothing in the system still needs a library that isn't there (Qt, its plug-ins, Python's modules, every program).
 need="$(find "$root/bin" "$root/usr/lib" -type f \( -perm -u+x -o -name '*.so*' \) -exec sh -c 'for f; do readelf -d "$f" 2>/dev/null | sed -n "s|.*(NEEDED).*\[\(.*\)\]|\1 $f|p"; done' _ {} + | sort -u)"
 have="$(find "$root/usr/lib" "$root/lib" -name '*.so*' -printf '%f\n' | sort -u)"

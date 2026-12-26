@@ -164,7 +164,7 @@ SetPage {
         model: page.phase === "setup" && page.mode === "whole" && page.drives ? page.drives : []
         delegate: SetRow {
             required property var modelData
-            readonly property string why: modelData.live ? "The USB stick Hearth is running from" : modelData.tooSmall ? "Too small (Hearth needs 69 GB, 64 GiB)" : ""
+            readonly property string why: modelData.live ? "The USB stick Hearth is running from" : modelData.tooSmall ? "Too small (Hearth needs 31 GB)" : ""
             interactive: why === ""
             chevron: false
             icon: modelData.dev === page.disk ? "check" : "display"

@@ -18,11 +18,16 @@ bash "$here/games/tests/lavapipe.sh" "$out" "$t"
 curl -fsSL -o "$t/steam-launcher.tar.gz" "$(conf steam.url)"; got="$(sha256sum "$t/steam-launcher.tar.gz" | cut -d' ' -f1)"; want="$(conf steam.sha256)"
 if [ "$want" = first ]; then echo "::notice title=Not checked yet::Steam's launcher $(conf steam.version): sha256 $got (write it into games/versions.conf)"; elif [ "$want" != "$got" ]; then echo "Steam's launcher isn't what was recorded ($got)"; exit 1; fi
 echo "$got" > "$t/steam.sha256"
+[ "$(stat -c %s "$t/steam-launcher.tar.gz")" = "$(conf steam.size)" ] || { echo "WRONG: Steam's launcher is $(stat -c %s "$t/steam-launcher.tar.gz") bytes, games/versions.conf says $(conf steam.size)"; exit 1; }
+# Every controller Valve's own rules give Steam (in its launcher) is one Hearth's rules give it too.
+mkdir -p "$w/launcher"; tar xzf "$t/steam-launcher.tar.gz" -C "$w/launcher" --strip-components=1
+python3 "$here/games/tests/pads.py" "$w/launcher/subprojects/steam-devices/60-steam-input.rules" "$here/games/60-hearth-controllers.rules" || exit 1
 chmod -R a+rX "$w/drive"; truncate -s 5G "$w/drive.img"; mkfs.ext4 -q -L GAMESTEST -d "$w/drive" "$w/drive.img"
 # The system as it is, read-only, plus the test's own service.
 printf 'run = /bin/sh /usr/share/hearth/games-in-vm.sh\nrestart = never\n' > "$w/zz.service"
 mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet \
-  -p "etc/hearth/services/zz-gamestest.service f 644 0 0 cat $w/zz.service" -p "usr/share/hearth/games-in-vm.sh f 755 0 0 cat $here/games/tests/in-vm.sh" >/dev/null
+  -p "etc/hearth/services/zz-gamestest.service f 644 0 0 cat $w/zz.service" -p "usr/share/hearth/games-in-vm.sh f 755 0 0 cat $here/games/tests/in-vm.sh" \
+  -p "usr/share/hearth/libs32.py f 755 0 0 cat $here/games/tests/libs32.py" >/dev/null
 # A disk with a data partition of its own to hold Steam and Wine's folders.
 truncate -s 14G "$w/data.img"; printf 'label: gpt\nname="HEARTH-DATA", type=0FC63DAF-8483-4772-8E79-3D69D8477DE4\n' | sfdisk -q "$w/data.img"
 mkfs.ext4 -q -L HEARTH-DATA -E offset=1048576 "$w/data.img" $((14 * 1024 * 1024 - 2048))k

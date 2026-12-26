@@ -496,6 +496,11 @@
    "video": {
     "installed": false
    },
+   "ltx": {
+    "installed": false,
+    "cant": "",
+    "page": "https://huggingface.co/Lightricks/LTX-2.5"
+   },
    "pause": true,
    "torch": "2.8.0",
    "gpu": "RTX 5070"

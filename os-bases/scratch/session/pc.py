@@ -40,10 +40,30 @@ def straight(ppm):
         open(ppm, 'wb').write(data[:m.end()] + b''.join(data[m.end() + i * full:m.end() + i * full + row] for i in range(tall)))
 
 
+def room(boot, memory):
+    """A PC started from the start-up image keeps the whole system in memory, and the kernel gives it half of that: too little, and it starts
+    with the end of the system missing and says so in one line of the kernel's (run 51992279194: no drive was opened, and nobody knew why).
+    So it's measured, said, given what it needs, and it stops here when this machine hasn't got that."""
+    if '-initrd' not in boot:
+        return memory
+    root = os.path.join(os.path.dirname(boot[boot.index('-initrd') + 1]), 'root')
+    if not os.path.isdir(root):
+        return memory
+    t = subprocess.run(['sudo', 'du', '-sm', '--exclude=GE-*', '--exclude=layers', root], capture_output=True, text=True).stdout.split()
+    size = int(t[0]) if t and t[0].isdigit() else 0
+    needs = 2 * size + 2048
+    have = next(int(l.split()[1]) >> 10 for l in open('/proc/meminfo') if l.startswith('MemTotal'))
+    say('the system is %d MB, all of it in the virtual PC\'s memory: it gets %d MB' % (size, max(memory, needs)))
+    if max(memory, needs) > have - 1024:
+        raise SystemExit('WRONG: the system is %d MB and a virtual PC that keeps it in memory needs %d MB: this machine has %d. This part has to start from a drive instead' % (size, needs, have))
+    return max(memory, needs)
+
+
 class Pc:
-    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False):
+    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False, sound='none,id=snd'):
         """plain: an ordinary screen that needs no driver of its own. deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
-        gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
+        gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from. sound: where
+        what it plays goes ("wav,id=snd,path=FILE": into a file)."""
         self.tag = tag
         self.inside = False
         self.red = 0
@@ -51,15 +71,18 @@ class Pc:
         for f in ('mon.sock', 'sh.sock', 'con.sock'):
             if os.path.exists(f):
                 os.remove(f)
+        memory = room(boot, memory)
         accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
-        card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci'] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci']
+        # (PC_SIZE=1920x1080 in the environment: the screen's own size, instead of QEMU's 1280x800)
+        size = ',xres=%s,yres=%s' % tuple(os.environ['PC_SIZE'].split('x')) if os.environ.get('PC_SIZE') else ''
+        card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci' + size] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci' + size]
         if plain:
             card = ['-display', 'none', '-vga', 'std']
         disks = [w for d in drives for w in ('-drive', 'file=%s,format=raw,if=virtio,discard=unmap' % d)]
         self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
             '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci'] + (['-chardev', 'socket,id=con,path=con.sock,server=on,wait=off,logfile=console-%s.log' % tag, '-serial', 'chardev:con'] if deaf else ['-serial', 'stdio'] if typed else ['-serial', 'file:console-%s.log' % tag]) + [
             '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
-            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
+            '-nic', 'user,model=virtio-net-pci', '-audiodev', sound, '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
         self.mon = self.connect('mon.sock')
         self.sh = self.connect('sh.sock')
         # (Each letter takes a place in the socket: after a few hundred that nobody reads the serial line stands still.)
@@ -189,12 +212,47 @@ class Pc:
         say('picture %s.png (%d different colours looked at, %d dots of red); on it: %s' % (name, colours, self.red, self.words[:2600 if close else 700]))
         return colours
 
+    def first_question(self, name='hearth-scratch-first-question', limit=60):
+        """Somebody new is asked "How do you want your desktop?" (FirstStart.qml, as on Debian): answered with Enter, Hearth OS Mantel."""
+        end = time.time() + limit
+        there = False
+        while time.time() < end and not there:
+            self.picture(name)
+            there = self.shows('want your desktop')
+            if not there:
+                time.sleep(3)
+        if not check('somebody new is asked how they want their desktop', there, self.words[:300]):
+            return
+        self.key('ret')
+        time.sleep(2)
+        self.picture('first-answered')
+        gone = not shutil.which('tesseract') or 'want your desktop' not in self.words.lower()
+        check('Enter picks Hearth OS Mantel, and the desktop is there', gone, self.words[:300])
+
+    def browser_question(self, limit=100):
+        """Then, a while later, "Pick your browser": closed as it is, before anything is opened under it."""
+        end = time.time() + limit
+        while time.time() < end:
+            self.picture('second-question')
+            if self.shows('Pick your browser'):
+                self.key('esc')
+                time.sleep(2)
+                return
+            time.sleep(5)
+
     def shows(self, *words):
         """Whether the last picture has one of these words on it."""
         return not shutil.which('tesseract') or any(w.lower() in self.words.lower() for w in words)
 
     def listen(self):
         """The shell answers (again): after a start or a restart."""
+        ok = self.answers()
+        if os.path.exists('console-%s.log' % self.tag) and 'Initramfs unpacking failed' in self.console():
+            check('the whole system fits in the virtual PC\'s memory', False, 'the kernel: Initramfs unpacking failed. The end of the system is missing, so nothing after this means anything')
+            return False
+        return ok
+
+    def answers(self):
         if self.idle:
             self.idle = False
             self.idler.join()
@@ -203,7 +261,9 @@ class Pc:
         while time.time() < end:
             if self.p.poll() is not None:
                 return False
-            self.sh.sendall(b"stty -echo 2>/dev/null; bind 'set enable-bracketed-paste off' 2>/dev/null; PS1= PS2=; echo '@@''READY'\n")
+            # (A shell that starts while this is on its way hears only the end of the line. One piece, so that end is no command: it said READY with
+            # what's typed still shown once, and every answer after it had the question in it: run 51962992625.)
+            self.sh.sendall(b"{ stty -echo 2>/dev/null && bind 'set enable-bracketed-paste off' 2>/dev/null; stty -echo && PS1= PS2= && echo '@@''READY'; }\n")
             self.sh.settimeout(3)
             try:
                 while b'@@READY' not in self.buf:
@@ -229,16 +289,33 @@ class Pc:
         mark = '@@%d' % random.randint(10 ** 6, 10 ** 7)
         self.sh.setblocking(True)
         self.sh.settimeout(limit)
-        self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
         buf = b''
         try:
+            self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
             while not re.search(mark.encode() + rb'=\d+\r?\n', buf):      # (the whole number: half of one left the rest for the next answer)
-                buf += self.sh.recv(65536)
-        except socket.timeout:
+                more = self.sh.recv(65536)
+                if not more:        # (the virtual PC is off: nothing more comes, ever)
+                    return buf.decode(errors='replace'), 125
+                buf += more
+        except (socket.timeout, OSError):
             return buf.decode(errors='replace'), 124
+        except OSError:
+            return buf.decode(errors='replace'), 125
         t = buf.decode(errors='replace').replace('\r', '')
         m = re.search(mark + r'=(\d+)\n', t)
         return t[:m.start()].strip(), int(m[1])
+
+    def let_it(self, seconds):
+        """Waits while it restarts, reading what the shell's line says: the firmware writes there too, and stops when nobody reads."""
+        end = time.time() + seconds
+        self.sh.setblocking(True)
+        while time.time() < end:
+            self.sh.settimeout(max(end - time.time(), 0.1))
+            try:
+                if not self.sh.recv(65536):
+                    return
+            except OSError:
+                return
 
     def until(self, cmd, limit, every=1.0):
         end = time.time() + limit

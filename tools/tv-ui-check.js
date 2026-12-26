@@ -22,7 +22,7 @@ function fileFor(url) {
   if (p.startsWith('/test/') && !p.includes('..')) return path.join(__dirname, 'tv-pointer', p.slice('/test/'.length));
   return null;
 }
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const f = fileFor(req.url);
   if (!f || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
@@ -37,10 +37,15 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
   await new Promise((r) => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, timezoneId: 'America/Chicago' });
   const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errors.push(m.text()); });
+  const newTv = async (settings) => {   // a pretend TV with these settings already saved
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errors.push(m.text()); });
+    await p.goto(base + '/assets/tv/index.html?s=' + encodeURIComponent(JSON.stringify(settings || {}))); await p.waitForTimeout(1500);
+    return p;
+  };
 
   // A pretend Jellyfin on http://jf.test with a few shows and movies (pictures: Hearth's wallpapers).
   const item = (id, type, name, extra) => Object.assign({ Id: id, Type: type, Name: name, ProductionYear: 2010, Overview: '[Summary from your library]', RunTimeTicks: 15 * 60 * 1e7, BackdropImageTags: ['b'], ImageTags: { Primary: 'p' }, UserData: { PlayedPercentage: 0, Played: false }, DateCreated: new Date().toISOString(), MediaStreams: [{ Type: 'Video', Width: 3840, VideoRange: 'SDR' }] }, extra || {});
@@ -53,7 +58,7 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
   ];
   const eps = [1, 3, 4].map((n, i) => item('ep' + n, 'Episode', ['The Gay Caballero', 'Rustling', '[Episode 4]'][i], { IndexNumber: n, ParentIndexNumber: 1, SeriesId: 'show1', SeriesName: 'The Cisco Kid', SeasonId: 's1', RunTimeTicks: 26 * 60 * 1e7, UserData: { PlayedPercentage: [100, 30, 0][i], Played: i === 0 } }));
   const pics = { show1: W('slate-dusk'), mov1: W('slate-nebula'), mov2: B('hearth-peaks'), mov3: W('slate-contours'), ep1: B('hearth-cabin'), ep3: W('slate-ridges'), ep4: B('hearth-lanterns') };
-  await page.route('http://jf.test/**', (route) => {
+  await ctx.route('http://jf.test/**', (route) => {
     const u = new URL(route.request().url()), p = u.pathname;
     const json = (o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(o) });
     if (p.includes('/Images/')) { const id = p.split('/')[2]; return route.fulfill({ status: 302, headers: { Location: base + (pics[id] || W('slate-horizon')) } }); }
@@ -69,9 +74,12 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
     return json({});
   });
 
+  await ctx.route('https://api.open-meteo.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ current: { temperature_2m: 38.2, weather_code: 0 } }) }));
+
   // A pretend TV: what Bridge.kt answers.
-  await page.addInitScript((wp) => {
-    const S = { setupDone: false }, ST = { media: { shared: { app: 'jellyfin', server: 'http://jf.test', token: 't', userId: 'u', name: 'Nvidia PC', user: 'Dragongamer9' } }, profile: 'p1' };
+  await ctx.addInitScript((wp) => {
+    if (location.pathname !== '/assets/tv/index.html') return;
+    const S = Object.assign({ setupDone: false }, JSON.parse(new URLSearchParams(location.search).get('s') || '{}')), ST = { media: { shared: { app: 'jellyfin', server: 'http://jf.test', token: 't', userId: 'u', name: 'Nvidia PC', user: 'Dragongamer9' } }, profile: 'p1' };
     const apps = [['com.netflix.ninja', 'Netflix'], ['com.google.android.youtube.tv', 'YouTube'], ['com.disney.disneyplus', 'Disney+'], ['com.amazon.amazonvideo.livingroom', 'Prime Video'], ['com.hulu.livingroomplus', 'Hulu'], ['com.spotify.tv.android', 'Spotify'], ['org.jellyfin.androidtv', 'Jellyfin'], ['com.plexapp.android', 'Plex'], ['org.videolan.vlc', 'VLC'], ['com.google.android.youtube.tvmusic', 'YouTube Music'], ['com.android.vending', 'Play Store'], ['com.tcl.tv', 'Live TV']].map(([pkg, label]) => ({ pkg, label, version: '1.0' }));
     const theater = [
       { id: 'a', title: 'Big Buck Bunny', site: 'youtube.com', len: '9:56', kind: 'Videos', image: wp + '/hearth-peaks.jpg', pct: 60, yt: 'aqz-KE-bpKQ', url: 'https://youtu.be/aqz-KE-bpKQ' },
@@ -80,6 +88,10 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
       { id: 'd', title: 'Space and astronomy', site: 'youtube.com · 24 videos', len: 'Playlist', kind: 'Playlists', image: wp + '/hearth-lanterns.jpg', url: 'https://youtube.com/playlist?list=x' }
     ];
     const later = (id, v) => setTimeout(() => window.hearthTV.done(id, v), 30);
+    // What the PC answers over Hearth Link (settings.remote): its files with the weather's place, and its 3D printer.
+    const onPc = (c) => c[0] === 'sh' ? '\n==hearth==\n' + JSON.stringify({ w1: { block: 'weather', place: 'Austin', lat: 30.27, lon: -97.74 } }) + '\n==hearth==\n{}\n==hearth==\n'
+      : c[2] === 'list' ? JSON.stringify({ ok: true, printers: [{ id: 'p', name: 'Adventurer 5M', kind: 'ad5m' }] })
+        : JSON.stringify({ ok: true, state: 'printing', stateText: 'Printing', file: 'Lantern.gcode', progress: 62.4, left: 38 * 60 });
     window.HearthTVNative = {
       settings: () => JSON.stringify(S), settingsMerge: (p) => { Object.assign(S, JSON.parse(p)); return JSON.stringify(S); }, settingsEvent: () => '',
       state: () => JSON.stringify(ST), stateMerge: (p) => { Object.assign(ST, JSON.parse(p)); return JSON.stringify(ST); },
@@ -92,8 +104,8 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
       controllers: () => JSON.stringify([{ name: 'TCL remote', pad: false }, { name: 'Xbox Wireless Controller', pad: true }]),
       theater: () => JSON.stringify(theater), theaterSave: () => {}, theaterAdd: () => {}, openViewer: () => {},
       addPage: () => JSON.stringify({ ok: false }), voice: () => true,
-      link: (id, cmd) => later(id, cmd === 'status' ? { ok: true, data: { name: 'Living room TV', peers: [{ id: '1', name: 'Nvidia-PC', online: true, lan: true }, { id: '2', name: 'ROG Ally', online: false, lastSeen: Date.now() - 3600e3 }], nearby: [] } } : cmd === 'pair.open' ? { ok: true, data: { code: '482913' } } : { ok: true, data: {} }),
-      linkAvailable: () => true, wake: () => true, findJellyfin: (id) => later(id, [{ Name: 'Nvidia-PC', Address: 'http://jf.test' }]),
+      link: (id, cmd, args) => later(id, cmd === 'status' ? { ok: true, data: { name: 'Living room TV', peers: [{ id: '1', name: 'chris-hearth', kind: 'desktop', online: true, lan: true, canWake: true }, { id: '2', name: 'ROG Ally', kind: 'handheld', online: false, canWake: true, lastSeen: Date.now() - 3600e3 }, { id: '3', name: 'Truck', kind: 'truck', online: false, lastSeen: Date.now() - 2 * 3600e3 }], nearby: [] } } : cmd === 'settings.remote' ? { ok: true, data: { code: 0, err: '', out: onPc(JSON.parse(args).cmd) } } : cmd === 'pair.open' ? { ok: true, data: { code: '482913' } } : { ok: true, data: {} }),
+      linkAvailable: () => true, streamPc: (id, name) => { window.__played = [id, name]; }, wake: () => true, findJellyfin: (id) => later(id, [{ Name: 'Nvidia-PC', Address: 'http://jf.test' }]),
       learnMac: (id) => later(id, ''), frameRate: () => {}, version: () => '1.0',
       device: () => JSON.stringify({ model: 'Smart TV Pro', maker: 'TCL', build: '[build]', android: '12', sdk: 31 }),
       updateCheck: (id) => later(id, { current: '1.0', latest: '1.0', newer: false }), updateInstall: (id) => later(id, { ok: true }),
@@ -101,8 +113,7 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
     };
   }, base + '/assets/tv/theme/backgrounds');
 
-  await page.goto(base + '/assets/tv/index.html');
-  await page.waitForTimeout(1500);
+  let page = await newTv();
   const shot = async (name, wait) => { await page.waitForTimeout(wait || 700); await page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 80 }); console.log('shot', name); };
   const ev = (code) => page.evaluate(code);
 
@@ -134,17 +145,18 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
     await shot('8-settings-' + p.toLowerCase().replace(/ /g, '-'), 900);
   }
   // Settings › Remote and controllers › Pointer on websites, the Pointer size row chosen.
-  await ev("hearthTV.go('settings', 'Remote and controllers'); hearthTV.screens.settings.act('page', 'Remote and controllers')"); await page.waitForTimeout(400);
-  await ev("(function(){var b=[].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer size/.test(x.textContent)})[0]; if(!b) throw new Error('no Pointer size row'); hearthTV.render(b.getAttribute('data-key'))})()");
+  await ev("hearthTV.go('settings', 'Theater')"); await page.waitForTimeout(400);
+  await ev("(function(){var b=[].slice.call(document.querySelectorAll('.setmain .hrow')).filter(function(x){return /Pointer size/.test(x.textContent)})[0]; if(!b) throw new Error('no Pointer size row'); hearthTV.render(b.getAttribute('data-key'))})()");
   await shot('10-pointer-settings');
   for (const want of ['Pointer on websites', 'Start websites in pointer mode', 'Pointer speed', 'Pointer size']) {
     if (!(await ev(`document.body.textContent.includes(${JSON.stringify(want)})`))) errors.push('settings: no "' + want + '"');
   }
-  await ev("hearthTV.screens.settings.act('row', [].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer speed/.test(x.textContent)})[0].getAttribute('data-arg'))"); await page.waitForTimeout(200);
-  if (!(await ev("hearthTV.settings.pointer.speed === 'fast'"))) errors.push('settings: Pointer speed did not go Normal › Fast');
-  await ev("hearthTV.screens.settings.act('row', [].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer speed/.test(x.textContent)})[0].getAttribute('data-arg'))");
-  await ev("hearthTV.screens.settings.act('row', [].slice.call(document.querySelectorAll('.srow')).filter(function(x){return /Pointer speed/.test(x.textContent)})[0].getAttribute('data-arg'))");
-  if (!(await ev("hearthTV.settings.pointer.speed === 'normal'"))) errors.push('settings: Pointer speed did not come back to Normal');
+  // Pointer speed is a drop-down: Fast, then Normal again, with the remote.
+  for (const [name, val] of [['Fast', 'fast'], ['Normal', 'normal']]) {
+    await ev("hearthTV.focus('s-pointer-speed')"); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+    await ev(`hearthTV.focus([].slice.call(document.querySelectorAll('#layer [data-f]')).filter(function(x){return x.textContent.indexOf('${name}') === 0})[0].getAttribute('data-key'))`); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+    if (!(await ev(`hearthTV.settings.pointer.speed === '${val}'`))) errors.push(`settings: Pointer speed did not go to ${name}`);
+  }
   // Opening a website hands the viewer the look's colours for the pointer.
   await ev("window.__viewer = null; HearthTVNative.openViewer = function (u, t, l) { window.__viewer = [u, t, l]; }; hearthTV.theaterPlay(hearthTV.json('theater')[1])");
   const viewer = await ev('window.__viewer');
@@ -153,6 +165,83 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
   await ev("hearthTV.back(); hearthTV.set('look','hearth'); hearthTV.applyLook(); hearthTV.go('home')"); await shot('looks-hearth-warm', 1500);
   await ev("hearthTV.set('look','gaming'); hearthTV.set('sub','inferno'); hearthTV.applyLook(); hearthTV.render()"); await shot('looks-gaming-inferno', 900);
   await ev("hearthTV.set('look','steam'); hearthTV.set('sub',''); hearthTV.applyLook(); hearthTV.play({id:'mov1',kind:'movie',title:'Sintel',mins:15,pct:0,year:2010,tags:['4K']})"); await shot('player', 1200);
+
+  // ---------- Hearth's looks (docs/mockups/hearth-tv-match-hearth): every screen in each one, nothing cut off, and the
+  // remote alone reaches every control and the bar.
+  const T0 = { setupDone: true, hearthMoved: true, followPc: false, profiles: [{ id: 'p1', name: 'Chris', color: 'steam', kids: false }], home: { rotate: 0 } };
+  /** Text that doesn't fit where it's drawn (an ellipsis on a title is fine), and controls off the screen. */
+  const cutOff = () => page.evaluate(() => {
+    const bad = [], vis = (e) => e.getClientRects().length > 0;
+    for (const e of document.querySelectorAll('#stage .btn, #stage .hplace, #stage .hsec, #stage .hpanel:not(.hero), #stage .dialog, #stage .hdrop, #stage .chip, #stage .hflame, #stage .hello b')) {
+      if (!vis(e)) continue;
+      if (e.scrollWidth > e.clientWidth + 2 || (e.scrollHeight > e.clientHeight + 2 && !e.matches('.hflame'))) bad.push('"' + (e.innerText || e.getAttribute('aria-label') || e.className).slice(0, 40).replace(/\n/g, '/') + '" by ' + (e.scrollWidth - e.clientWidth) + ' x ' + (e.scrollHeight - e.clientHeight));
+    }
+    for (const e of document.querySelectorAll('.hbar [data-f], #layer [data-f]')) { const b = e.getBoundingClientRect(); if (b.width && !e.closest('[data-scrolly]') && (b.left < -1 || b.top < -1 || b.right > 1921 || b.bottom > 1081)) bad.push('off the screen: ' + (e.innerText || e.getAttribute('aria-label'))); }
+    return bad;
+  });
+  /** Every control the arrows can't get to, starting where the page starts. */
+  const unreached = () => page.evaluate(() => {
+    const T = hearthTV, sc = T.layer ? '#layer' : '#app', all = [...document.querySelectorAll(sc + ' [data-f]')].filter((e) => e.offsetParent !== null).map((e) => e.getAttribute('data-key'));
+    document.querySelectorAll('[data-scrolly], .row-scroll').forEach((e) => { e.style.scrollBehavior = 'auto'; });
+    const start = T.focusKey(), seen = new Set([start]), q = [start];
+    while (q.length) { const k = q.shift(); for (const d of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { T.focus(k); document.dispatchEvent(new KeyboardEvent('keydown', { key: d, bubbles: true })); const n = T.focusKey(); if (n && !seen.has(n)) { seen.add(n); q.push(n); } } }
+    T.focus(start);
+    return all.filter((k) => !seen.has(k)).concat(!T.layer && document.querySelector('.hbar') && ![...seen].some((k) => /^bar-/.test(k)) ? ['the bar'] : []);
+  });
+  const LOOKSHOTS = [
+    ['home', "hearthTV.home()", 1200], ['home-further-down', "hearthTV.focus('k0'); hearthTV.focus('app1')", 900],
+    ['inputs', "hearthTV.home(); hearthTV.showInputs()"], ['profiles', "hearthTV.close(); hearthTV.showProfiles()"], ['pin', "hearthTV.close(); hearthTV.askPin(function(){})"], ['menu', "hearthTV.close(); hearthTV.hearthMenu()"],
+    ['device', "hearthTV.close(); hearthTV.screens.home.act('device', '1')"], ['printer', "hearthTV.close(); hearthTV.screens.home.act('printer')"],
+    ['apps', "hearthTV.close(); hearthTV.go('apps')"], ['media', "hearthTV.go('media')", 1200], ['media-music', "hearthTV.go('media', {kind:'Music'})", 1000],
+    ['details', "hearthTV.screens.media.act('kind','All'); hearthTV.screens.media.act('open','i1')"], ['show', "hearthTV.go('show','show1')", 1300], ['subtitles', "hearthTV.subtitlesPanel()"],
+    ['theater', "hearthTV.close(); hearthTV.go('theater')"], ['theater-options', "hearthTV.screens.theater.menu('a')"], ['games', "hearthTV.close(); hearthTV.go('games')"],
+    ['browser', "hearthTV.setState({sites:[{url:'https://example.com',name:'example.com'},{url:'https://duckduckgo.com/?q=tacos',name:'tacos',search:true}]}); hearthTV.go('browser')"], ['typing', "hearthTV.screens.browser.act('type')"], ['store', "hearthTV.close(); hearthTV.go('store')"],
+    ['search', "hearthTV.go('search'); hearthTV.screens.search.act('k','s'); hearthTV.screens.search.act('k','i')", 1200], ['settings', "hearthTV.go('settings')"],
+    ['screensaver', "hearthTV.set('saver', {after:10, pictures:'wallpapers', clock:true}); hearthTV.go('screensaver')", 1000], ['player', "hearthTV.back(); hearthTV.play({id:'mov1',kind:'movie',title:'Sintel',mins:15,pct:0,year:2010,tags:['4K']})", 900]
+  ];
+  // Arcade and Glass (the approved pictures), Solid, one of the palettes from before ("own"), and Arcade in light.
+  const SETS = [['arcade', { hearthLook: 'arcade' }], ['glass', { hearthLook: 'glass' }], ['solid', { hearthLook: 'solid' }], ['own', { hearthLook: 'own', look: 'hearth' }], ['arcade-light', { hearthLook: 'arcade', mode: 'light' }], ['glass-light', { hearthLook: 'glass', mode: 'light' }]];
+  const only = (process.env.TV_LOOKS || '').split(',').filter(Boolean);
+  for (const [name, set] of SETS) {
+    if (only.length && !only.includes(name)) continue;
+    page = await newTv(Object.assign({}, T0, set));
+    for (const [what, code, wait] of LOOKSHOTS) {
+      if (/light|own/.test(name) && !/^(home|media|show|settings|menu|store|inputs|search)$/.test(what)) { await ev(code); await page.waitForTimeout(150); continue; }
+      await ev(code); await shot('look-' + name + '-' + what, wait);
+      for (const b of await cutOff()) errors.push(name + ' ' + what + ': cut off: ' + b);
+      if (name === 'arcade' && !/screensaver|player/.test(what)) { const u = await unreached(); if (u.length) errors.push(what + ': the remote can\'t reach ' + u.join(', ')); }
+    }
+    const f = await page.evaluate(() => Promise.all(['600 20px "Chakra Petch"', '600 20px Inter'].map((x) => document.fonts.load(x))).then((l) => l.every((y) => y.length > 0)));
+    if (!f) errors.push(name + ': the fonts in the app didn\'t load');
+    await page.close();
+  }
+
+  // Hearth's look comes up once on a TV that had another; one press puts it back; it never comes up by itself again.
+  page = await newTv({ setupDone: true, look: 'gaming', sub: 'inferno', accent: '#4ae06a', wallpaper: 'builtin:slate-dusk', pins: { p1: [] }, homeApps: ['com.hulu.livingroomplus'] });
+  await shot('move-1-first-time', 900);
+  let st = await ev("({ look: document.documentElement.getAttribute('data-look'), layer: hearthTV.layer && hearthTV.layer.id, raw: hearthTV.raw })");
+  if (st.look !== 'arcade' || st.layer !== 'hearthNew') errors.push('move: Arcade and its note should come up once: ' + JSON.stringify(st));
+  if (st.raw.look !== 'gaming' || st.raw.sub !== 'inferno' || st.raw.homeApps.length !== 1) errors.push('move: something the TV had was changed: ' + JSON.stringify(st.raw));
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await shot('move-2-back-to-before', 700);
+  st = await ev("({ look: document.documentElement.getAttribute('data-look'), s: hearthTV.settings, acc: getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() })");
+  if (st.look !== 'own' || st.s.accent !== '#4ae06a' || st.s.wallpaper !== 'builtin:slate-dusk' || st.acc !== '#4ae06a' || st.s.styleBefore) errors.push('move: one press didn\'t put the look back: ' + JSON.stringify(st));
+  await page.close();
+  page = await newTv({ setupDone: true, hearthMoved: true, hearthLook: 'own', look: 'gaming' });
+  if (await ev("hearthTV.layer || document.documentElement.getAttribute('data-look') !== 'own'")) errors.push('move: Hearth\'s look came up again by itself');
+  // The home: the first HDMI's tile switches to it, Play a PC plays it, Back goes to the bar.
+  await ev("window.__in = null; HearthTVNative.inputSwitch = function (id) { window.__in = id; return true; }; hearthTV.focus('tile6')"); await page.keyboard.press('Enter');
+  if (await ev('window.__in') !== 'h1') errors.push('home: the HDMI tile didn\'t switch to HDMI 1');
+  await ev("hearthTV.focus('tile2')"); await page.keyboard.press('Enter'); await page.waitForTimeout(200); await page.keyboard.press('Enter');
+  if (JSON.stringify(await ev('window.__played')) !== '["1","chris-hearth"]') errors.push('games: OK on a PC that\'s on didn\'t play it');
+  await ev('hearthTV.home()'); await page.keyboard.press('Escape');
+  if (await ev('hearthTV.focusKey()') !== 'bar-home') errors.push('home: Back didn\'t go to the bar');
+  // Kids: no Games, Browser, Store or settings on the home or the bar.
+  await page.close(); page = await newTv(Object.assign({}, T0, { profiles: [{ id: 'p1', name: 'Kid', kids: true }] })); await shot('kids-home', 700);
+  if (await ev("/Play a PC|Games|Browser|Hearth Store/.test(document.getElementById('app').textContent) || !!document.querySelector('[data-key=gear]')")) errors.push('kids: something for grown-ups is on the home');
+  // The banner off: the card is as wide as the page.
+  await page.close(); page = await newTv(Object.assign({}, T0, { home: { hero: false, rotate: 0 } })); await shot('home-without-the-banner', 900);
+  for (const b of await cutOff()) errors.push('home without the banner: cut off: ' + b);
+  await page.close();
 
   // The remote's pointer on a website: pointer.html over a pretend video site, stacked as ViewerActivity stacks them.
   // A stand-in for ViewerActivity (HearthPointerNative): OK's press and release are a click, or a long-press (the
@@ -225,6 +314,6 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
   await pctx.close();
 
   await browser.close(); server.close();
-  if (errors.length) { console.log('::error title=Hearth TV page::' + errors.slice(0, 15).join(' | ').slice(0, 3900)); process.exit(1); }
+  if (errors.length) { if (!process.env.CI) console.log(errors.join('\n')); console.log('::error title=Hearth TV page::' + errors.slice(0, 15).join(' | ').slice(0, 3900)); process.exit(1); }
   console.log('::notice title=Hearth TV page::' + fs.readdirSync(OUT).length + ' pictures, no page errors');
 })().catch((e) => { console.log('::error title=Hearth TV page::' + e.message); process.exit(1); });

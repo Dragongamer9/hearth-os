@@ -1024,6 +1024,35 @@ init_rootmenu(void)
 	}
 }
 
+/*
+ * Firebox: "Float on top as a small video" goes right below "Keep on top" of the client-menu in menu.xml. Added here
+ * and not there: stock labwc reads the same file and doesn't know the action, so its menu would have a dead item.
+ */
+static void
+add_floating_video_item(struct menu *menu)
+{
+	const char *label = "Float on top as a small video";
+	struct menuitem *item, *after = NULL;
+	wl_list_for_each(item, &menu->menuitems, link) {
+		if (!item->text) {
+			continue;
+		}
+		if (!strcmp(item->text, label)) {
+			return;
+		}
+		if (!strcmp(item->text, "Keep on top")) {
+			after = item;
+		}
+	}
+	if (!after) {
+		return;
+	}
+	item = item_create(menu, label, NULL, false);
+	item_add_action(item, "ToggleFloatingVideo");
+	wl_list_remove(&item->link);
+	wl_list_insert(&after->link, &item->link);
+}
+
 static void
 init_windowmenu(void)
 {
@@ -1052,6 +1081,8 @@ init_windowmenu(void)
 
 		item = item_create(menu, _("Close"), NULL, false);
 		item_add_action(item, "Close");
+	} else {
+		add_floating_video_item(menu);
 	}
 
 	if (wl_list_length(&rc.workspace_config.workspaces) == 1) {

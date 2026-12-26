@@ -1,0 +1,66 @@
+# Hearth from scratch used for a day, in a virtual PC (os-bases/scratch/qt/life.sh), on the system a run of scratch-base.yml built
+# (RUN). By hand, or when this file changes on its branch. Pictures: the branch ci/scratch-everyday-PART (each at full size, and four to a sheet).
+name: Hearth from scratch, a first day
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-everyday']
+    paths: ['.github/workflows/scratch-everyday.yml']
+permissions: { contents: write, actions: read }
+env: { RUN: "51926250046", OVER_RUN: "" }   # 10: the caught-up system, with this branch's fixes over it
+jobs:
+  over:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: What changed here since RUN
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          # (OVER_RUN: the fixes as another run of this workflow built them, when only the test changed since)
+          [ -z "$OVER_RUN" ] || { gh run download "$OVER_RUN" -n everyday-over; ls -la over.tar; exit 0; }
+          from="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha)"
+          bash os-bases/scratch/qt/life-over.sh make "$from" over > over.log 2>&1 || { { grep -aE -A9 '^error|panicked|FAILED|rror:' over.log | tail -60; echo; tail -8 over.log; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=over::/'; exit 1; }
+          grep -aE 'test result|^(bin|usr)/' over.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=over::/'; mkdir -p over; tar -cf over.tar over
+      - uses: actions/upload-artifact@v4
+        with: { name: everyday-over, path: over.tar, retention-days: 3 }
+  day:
+    needs: over
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        what: ["basics", "first web", "changes full", "store crash", "browser", "rows doubles", "unheard unheard unheard", "unheard unheard unheard new-boot"]
+    name: "day: ${{ matrix.what }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system RUN built
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+          gh run download "$GITHUB_RUN_ID" -n everyday-over && tar -xf over.tar
+          bash -x os-bases/scratch/qt/life-over.sh put out over > put.log 2>&1 || { tail -25 put.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=put::/'; exit 1; }
+      - name: Used
+        env: { WHAT: "${{ matrix.what }}", LIFE_SECONDS: "17000" }
+        run: |
+          # new-boot: hearth-boot as hearth/scratch-boot-update has it, tried in the case that made it stop
+          [ "${WHAT% new-boot}" = "$WHAT" ] || { WHAT="${WHAT% new-boot}"; git fetch -q --depth=1 origin a2b388ab20a71e9c4496306547c9a03c06c07358; mkdir newer; git archive FETCH_HEAD os-bases/scratch | tar -x -C newer
+            rustup target add x86_64-unknown-uefi; cargo build -q --release --manifest-path newer/os-bases/scratch/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir newer/target; export BOOT_EFI="$PWD/newer/target/x86_64-unknown-uefi/release/hearth-boot.efi"; ls -la "$BOOT_EFI"; }
+          c=0; bash os-bases/scratch/qt/life.sh out $WHAT > used.log 2>&1 || c=1
+          tail -c 400000 used.log | sed 's/^::/ ::/'
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
+          grep -aE '^\[ *[0-9]+ s\] WRONG|^WRONG|Traceback|Error' used.log | cut -c1-1500 | head -40 | note error "wrong"
+          exit $c
+      - name: The pictures and what was said, on ci/scratch-everyday-PART
+        if: ${{ !cancelled() }}
+        env: { WHAT: "${{ matrix.what }}" }
+        run: |
+          part="${WHAT// /-}"; mkdir -p /tmp/pics/sheets; cd /tmp/pics; git init -q -b pics
+          i=0; set --; name=
+          sheet() { [ $# -eq 0 ] || montage -label '%t' "$@" -tile 2x2 -geometry 960x540+4+4 -pointsize 16 -background '#202020' -fill white -quality 85 "sheets/$(printf %03d $i).jpg"; i=$((i + 1)); }
+          for f in $(ls -tr "$GITHUB_WORKSPACE"/hearth-scratch-day-*.png); do n="$(basename "${f#*hearth-scratch-day-}" .png).jpg"; convert "$f" -quality 90 "$n"; set -- "$@" "$n"; [ $# -lt 4 ] || { sheet "$@"; set --; }; done; sheet "$@"
+          tr -d '\r' < "$GITHUB_WORKSPACE/used.log" > said.txt; cp "$GITHUB_WORKSPACE"/console-day-*.log . 2>/dev/null
+          git add -A; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Hearth from scratch, a first day: $WHAT ($GITHUB_RUN_ID, on $RUN)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/ci/scratch-everyday-$part"

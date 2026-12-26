@@ -4,6 +4,8 @@ import sys
 sys.dont_write_bytecode = True
 import importlib.machinery
 import importlib.util
+import json
+import types
 import os
 import pathlib
 import tempfile
@@ -202,6 +204,40 @@ class Account(unittest.TestCase):
                 self.assertIn('sam::', open(f'{d}/etc/shadow').read(), 'no password: empty field')
         finally:
             H.os.lchown = orig
+
+
+class SmallDrives(unittest.TestCase):
+    """The owner's 63 GB Chromebook was refused ("Too small: Hearth OS needs at least 69 GB", Dec 24, 2026), though a
+    new Hearth OS takes about 19 GB: a whole drive can be 32 GB, installing next to another system still needs 64 GiB."""
+
+    def look(self, size):
+        orig = H.sh, H.live_disk
+        tree = json.dumps({'blockdevices': [{'name': 'mmcblk0', 'path': '/dev/mmcblk0', 'type': 'disk', 'size': size, 'tran': 'mmc'}]})
+        H.sh = lambda *a, **k: types.SimpleNamespace(stdout=tree, returncode=0)
+        H.live_disk = lambda: '/dev/sda'
+        try:
+            d, = H.disks()
+        finally:
+            H.sh, H.live_disk = orig
+        return d['tooSmall'], d['small']
+
+    def test_whole_drives(self):
+        self.assertEqual(self.look(62_537_072_640), (False, True))     # the Chromebook's "63 GB"
+        self.assertEqual(self.look(31_268_536_320), (False, True))     # sold as 32 GB
+        self.assertEqual(self.look(15_931_539_456), (True, False))     # sold as 16 GB
+        self.assertEqual(self.look(256_060_514_304), (False, False))
+        self.assertEqual(H.NEED_WHOLE, '31 GB')
+
+    def test_next_to_another_system_still_needs_64(self):
+        with self.assertRaises(H.Fail):
+            H.check_plan({**GOOD, 'mode': 'beside', 'give': 32 * H.GIB})
+
+    def test_every_page_says_the_same(self):
+        root = pathlib.Path(__file__).resolve().parents[3]
+        for page in ('ui/installer.html', 'ui/index.html', 'hosts/linux/desktop/shell/SetInstall.qml'):
+            text = (root / page).read_text()
+            self.assertNotRegex(text, r'Too small[^\n]{0,40}69 GB', page)
+            self.assertRegex(text, r'Too small[^\n]{0,40}31 GB', page)
 
 
 class Plan(unittest.TestCase):

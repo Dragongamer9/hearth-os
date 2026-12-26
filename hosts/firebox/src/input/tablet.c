@@ -18,6 +18,7 @@
 #include "input/cursor.h"
 #include "input/tablet-pad.h"
 #include "labwc.h"
+#include "motion.h"
 #include "idle.h"
 #include "action.h"
 #include "view.h"
@@ -245,7 +246,7 @@ tablet_get_coords(struct drawing_tablet *tablet, struct drawing_tablet_tool *too
 
 	double sx, sy;
 	struct wlr_scene_node *node =
-		wlr_scene_node_at(&server.scene->tree.node, lx, ly, &sx, &sy);
+		motion_node_at(lx, ly, &sx, &sy);
 
 	/* find the surface and return it if it accepts tablet events */
 	struct wlr_surface *surface = lab_wlr_surface_from_node(node);

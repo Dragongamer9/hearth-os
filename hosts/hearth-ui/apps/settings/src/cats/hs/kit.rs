@@ -873,7 +873,7 @@ pub fn pinpad<'a>(p: &Pal, st: &St, key: &str, hint: &str, min: usize, max: usiz
         let fg = if m.is_some() { p.text } else { p.muted };
         let c = container(tm(label.to_string(), sz(16.0), fg)).center_x(Length::Fixed(sz(58.0))).center_y(Length::Fixed(sz(40.0))).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.06), p.r(8.0), None));
         match m {
-            Some(x) => mouse_area(c).on_press(x).interaction(mouse::Interaction::Pointer).into(),
+            Some(x) => crate::widgets::tappable(&p, p.r(8.0), label, "", true, c, x),
             None => c.into(),
         }
     };
@@ -1227,6 +1227,7 @@ impl<'a, M: Clone + Send + 'static> R<'a, M> {
         let p = *p;
         let tone = if self.danger { Some(p.danger) } else { None };
         let note = crate::widgets::pc_note(&p, &self.title);
+        let (name, line_under) = (self.title.clone(), self.sub.clone());
         let mut title_row = Row::new().spacing(8.0).align_y(iced::Center).push(tm(self.title, sz(15.0), if self.danger { p.danger } else { p.text }));
         if !self.badge.is_empty() {
             title_row = title_row.push(chip(self.badge.clone(), p.accent, p.ink));
@@ -1262,7 +1263,7 @@ impl<'a, M: Clone + Send + 'static> R<'a, M> {
             .width(Length::Fill)
             .style(ui::boxed(bg, p.r(10.0), None));
         match self.on {
-            Some(m) => mouse_area(boxr).on_press(m).interaction(mouse::Interaction::Pointer).into(),
+            Some(m) => crate::widgets::tappable(&p, p.r(10.0), &name, &line_under, false, boxr, m),
             None => boxr.into(),
         }
     }
@@ -1278,11 +1279,12 @@ pub fn choices<'a, M: Clone + Send + 'static>(p: &Pal, items: Vec<(String, bool,
     let mut r = Row::new().spacing(6.0);
     for (label, on, msg) in items {
         let fg = if on { p.ink } else if msg.is_some() { p.text } else { p.muted };
+        let name = label.clone();
         let cell = container(t1(label, sz(13.0), fg).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER }))
             .padding(Padding { top: sz(6.0), right: 14.0, bottom: sz(6.0), left: 14.0 })
             .style(crate::widgets::accent_surface(p.to_owned(), if on { p.accent } else { Pal::mix(p.panel, p.bg, 0.4) }, if on { p.ink } else { p.text }, p.r(6.0), None));
         r = r.push(match msg {
-            Some(m) if !on => E::from(mouse_area(cell).on_press(m).interaction(mouse::Interaction::Pointer)),
+            Some(m) if !on => crate::widgets::tappable(&p, p.r(6.0), &name, "", true, cell, m),
             _ => cell.into(),
         });
     }
@@ -1314,6 +1316,16 @@ pub fn opts<M: Clone + Send + 'static>(list: &[(&str, &str, bool)], cur: &str, f
 }
 
 /// Plain words on the page (the intro under the title, a note).
+/// A program that isn't on this PC and where it comes from: the Hearth Store on Hearth from scratch (which puts it beside the
+/// system: hearth-extra), else what the page always said.
+pub fn from_store(name: &str, else_: &str) -> String {
+    from_store_at(std::path::Path::new("/usr/bin/hearth-extra").exists(), name, else_)
+}
+
+fn from_store_at(there: bool, name: &str, else_: &str) -> String {
+    if there { format!("{name} isn't on this PC yet: get it in the Hearth Store (search for {name}). What you chose here is kept.") } else { else_.to_string() }
+}
+
 pub fn words<'a, M: 'a>(p: &Pal, s: impl Into<String>) -> E<'a, M> {
     container(t(s.into(), sz(13.0), p.muted)).padding(Padding { top: 2.0, right: 4.0, bottom: 6.0, left: 4.0 }).width(Length::Fill).into()
 }

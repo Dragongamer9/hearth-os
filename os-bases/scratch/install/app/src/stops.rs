@@ -182,17 +182,32 @@ pub fn stop<'a>(el: impl Into<Element<'a, Msg>>, name: impl Into<String>, kind: 
         r.list.push(Stop { name: name.clone(), kind, layer, scroll });
     });
     let (scroll, layer) = R.with_borrow(|r| (r.scroll, r.layer));
-    Element::new(Mark { inner: el.into(), name, scroll, area: false, layer })
+    Element::new(Mark { inner: el.into(), name, scroll, area: false, layer, grows: None })
 }
+
+/// A stop that's a little bigger while it has the focus (`on`), the page's way: 1.04 is 4 %. Only how it's drawn: what's around
+/// it stays where it is.
+pub fn grows<'a>(el: impl Into<Element<'a, Msg>>, name: impl Into<String>, kind: Kind, on: bool, to: f32) -> Element<'a, Msg> {
+    let name = name.into();
+    R.with_borrow_mut(|r| {
+        let (layer, scroll) = (r.layer, r.scroll);
+        r.list.push(Stop { name: name.clone(), kind, layer, scroll });
+    });
+    let (scroll, layer) = R.with_borrow(|r| (r.scroll, r.layer));
+    Element::new(Mark { inner: el.into(), name, scroll, area: false, layer, grows: Some((on, to)) })
+}
+
+/// How long it takes (the page's .18s).
+const GROW: f32 = 0.18;
 
 /// Notes where something is that only the mouse uses (a test finds it by its name); no key or controller goes to it.
 pub fn noted<'a>(el: impl Into<Element<'a, Msg>>, name: &str) -> Element<'a, Msg> {
-    Element::new(Mark { inner: el.into(), name: name.into(), scroll: None, area: false, layer: u8::MAX })
+    Element::new(Mark { inner: el.into(), name: name.into(), scroll: None, area: false, layer: u8::MAX, grows: None })
 }
 
 /// Notes where a scrolling area is.
 pub fn area<'a>(el: impl Into<Element<'a, Msg>>, id: &'static str) -> Element<'a, Msg> {
-    Element::new(Mark { inner: el.into(), name: String::new(), scroll: Some(id), area: true, layer: 0 })
+    Element::new(Mark { inner: el.into(), name: String::new(), scroll: Some(id), area: true, layer: 0, grows: None })
 }
 
 /// Goes around everything: each event is handled where the mouse or the finger was when it happened. iced hands on what came in
@@ -267,10 +282,27 @@ struct Mark<'a> {
     scroll: Option<&'static str>,
     area: bool,
     layer: u8,
+    grows: Option<(bool, f32)>,
 }
 
+/// What's pressed on it, and how far it has grown (0 to 1) and when that was last looked at.
 #[derive(Default)]
-struct Held(Option<(Point, bool)>);
+struct Held(Option<(Point, bool)>, f32, Option<std::time::Instant>);
+
+impl Held {
+    /// Goes on growing (or back), up to `now`. Whether it isn't there yet.
+    fn grow(&mut self, on: bool, now: std::time::Instant, reduced: bool) -> bool {
+        let to = if on { 1.0 } else { 0.0 };
+        if self.1 == to {
+            self.2 = None;
+            return false;
+        }
+        let gone = self.2.map(|t| now.saturating_duration_since(t).as_secs_f32()).unwrap_or(0.0);
+        self.2 = Some(now);
+        self.1 = if reduced { to } else if on { (self.1 + gone / GROW).min(1.0) } else { (self.1 - gone / GROW).max(0.0) };
+        self.1 != to
+    }
+}
 
 impl Widget<Msg, Theme, Renderer> for Mark<'_> {
     fn size(&self) -> Size<Length> {
@@ -300,7 +332,15 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
     fn draw(&self, tree: &Tree, renderer: &mut Renderer, theme: &Theme, style: &renderer::Style, layout: Layout<'_>, cursor: mouse::Cursor, viewport: &Rectangle) {
         let b = layout.bounds();
         note(&self.name, self.area, self.scroll, b, viewport);
-        self.inner.as_widget().draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
+        let grown = self.grows.map_or(0.0, |g| hearth_ui::motion::ease(tree.state.downcast_ref::<Held>().1) * (g.1 - 1.0));
+        if grown > 0.0 {
+            use iced::advanced::Renderer as _;
+            let c = b.center();
+            let t = iced::Transformation::translate(c.x, c.y) * iced::Transformation::scale(1.0 + grown) * iced::Transformation::translate(-c.x, -c.y);
+            renderer.with_transformation(t, |r| self.inner.as_widget().draw(&tree.children[0], r, theme, style, layout, cursor, viewport));
+        } else {
+            self.inner.as_widget().draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
+        }
     }
     fn update(&mut self, tree: &mut Tree, event: &Event, layout: Layout<'_>, cursor: mouse::Cursor, renderer: &Renderer, clipboard: &mut dyn Clipboard, shell: &mut Shell<'_, Msg>, viewport: &Rectangle) {
         note(&self.name, self.area, self.scroll, layout.bounds(), viewport);
@@ -316,6 +356,11 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
         .map(|delta| Event::Mouse(mouse::Event::WheelScrolled { delta }));
         let event = across.as_ref().unwrap_or(event);
         self.inner.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
+        if let (Some((on, _)), Event::Window(iced::window::Event::RedrawRequested(now))) = (self.grows, event) {
+            if tree.state.downcast_mut::<Held>().grow(on, *now, hearth_ui::motion::reduced()) {
+                shell.request_redraw();
+            }
+        }
         if self.area || R.with_borrow(|r| r.layer != self.layer) {
             return;
         }
@@ -367,6 +412,19 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_control_with_the_focus_grows_and_then_rests() {
+        let (mut h, t) = (Held::default(), std::time::Instant::now());
+        let at = |ms: u64| t + std::time::Duration::from_millis(ms);
+        assert!(!h.grow(false, at(0), false), "without the focus nothing is drawn again");
+        assert!(h.grow(true, at(0), false) && h.1 == 0.0);
+        assert!(h.grow(true, at(90), false) && (h.1 - 0.5).abs() < 0.02);
+        assert!(!h.grow(true, at(200), false) && h.1 == 1.0);
+        assert!(!h.grow(true, at(5000), false), "and at rest nothing is drawn again");
+        assert!(h.grow(false, at(5000), false) && h.grow(false, at(5090), false) && !h.grow(false, at(5300), false) && h.1 == 0.0);
+        assert!(!h.grow(true, at(6000), true) && h.1 == 1.0, "Reduce motion: at once");
+    }
 
     #[test]
     fn moving_goes_the_way_you_press() {

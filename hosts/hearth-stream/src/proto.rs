@@ -71,6 +71,9 @@ pub enum Msg {
     Pad { buttons: u32, lt: u8, rt: u8, lx: i16, ly: i16, rx: i16, ry: i16 },
     /// Host → player: the controller's rumble (0..65535 each).
     Rumble { low: u16, high: u16 },
+    /// Host → player: a game has the mouse on the PC now (true: it hides the pointer to look around), the pointer shows
+    /// (false), or it can't tell (null). A player from before Dec 24, 2026 skips it.
+    Pointer { game: Option<bool> },
     /// Either way: the end, on purpose.
     Bye,
 }
@@ -119,6 +122,8 @@ mod tests {
             Msg::Keyframe,
             Msg::Pad { buttons: 0x1000, lt: 0, rt: 255, lx: -32768, ly: 32767, rx: 0, ry: 0 },
             Msg::Text { s: "héllo".into() },
+            Msg::Pointer { game: Some(true) },
+            Msg::Pointer { game: None },
             Msg::Pong { ms: 5, us: Some(1_765_000_000_000_000) },
             Msg::Pong { ms: 6, us: None },
             Msg::Timing { capture_us: 2100, encode_us: 3300, send_us: 150, frames: 60 },

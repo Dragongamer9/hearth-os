@@ -144,11 +144,6 @@ var ENTRIES = [
 "i": "palette"
 },
 {
-"t": "Screen reader (Orca)",
-"p": "accessibility",
-"i": "vol"
-},
-{
 "t": "Sticky keys",
 "p": "accessibility",
 "i": "kbd"
@@ -262,6 +257,11 @@ var ENTRIES = [
 "t": "Reduce motion",
 "p": "accessibility",
 "d": "Still wallpapers and fewer animations (animated ones also hold still on battery and behind fullscreen games)",
+"i": "motion"
+},
+{
+"t": "Window animations",
+"p": "accessibility",
 "i": "motion"
 },
 {
@@ -1211,6 +1211,12 @@ var ENTRIES = [
 {
 "t": "Display orientation",
 "p": "display",
+"i": "restart"
+},
+{
+"t": "Turn the screen by itself",
+"p": "display",
+"d": "The built-in screen turns the way you hold this PC",
 "i": "restart"
 },
 {
@@ -2738,6 +2744,34 @@ var ENTRIES = [
 "t": "Remove video (Wan 2.2)",
 "p": "hs-services",
 "d": "Only what Hearth downloaded for it goes (and the GGUF loader, if Hearth got it). Your own models, LoRAs and pictures stay",
+"i": "trash"
+},
+{
+"t": "Add video with sound (LTX-2.5)",
+"p": "hs-services",
+"i": "film"
+},
+{
+"t": "LTX-2.5's terms",
+"p": "hs-services",
+"d": "Its makers ask you to accept these on Hugging Face before it downloads from them. Free unless a company makes $10 million a year or more. A copy in your own bucket needs nothing",
+"i": "open"
+},
+{
+"t": "Video with sound (LTX-2.5) won't run here",
+"p": "hs-services",
+"i": "film"
+},
+{
+"t": "Video with sound: LTX-2.5",
+"p": "hs-services",
+"d": "Text to video and picture to video. In ComfyUI: Workflow › Browse Templates › Video › LTX-2.5, and pick the file ending in nvfp4 in Load Diffusion Model. Short clips at 960 × 512 first: longer and bigger ones take much longer",
+"i": "film"
+},
+{
+"t": "Remove video with sound (LTX-2.5)",
+"p": "hs-services",
+"d": "Only what Hearth downloaded for it goes. Wan 2.2, your own models and your videos stay",
 "i": "trash"
 },
 {
@@ -5562,12 +5596,6 @@ var ENTRIES = [
 "p": "usb-devices",
 "d": "Its name and what kind it is, once per device",
 "i": "bell"
-},
-{
-"t": "USBGuard is on",
-"p": "usb-devices",
-"d": "A device it blocks asks you first: Allow once or Allow always below",
-"i": "shield"
 },
 {
 "t": "Zoom",

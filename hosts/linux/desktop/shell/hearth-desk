@@ -22,6 +22,9 @@
   hearth-desk clipboard                     what's on the clipboard: files ({paths, cut}) or a picture ({image})
   hearth-desk paste-image                   save the picture on the clipboard to the desktop
   hearth-desk desktop-shortcut ID           put an app (its .desktop id) on the desktop
+  hearth-desk desktop-added                 which apps and places are on the desktop, and the places there are
+  hearth-desk desktop-add ID                put an app, or a place ("place:downloads"), on the desktop, once
+  hearth-desk desktop-remove ID             take it off again (to the Trash)
   hearth-desk recent ID                     an app was opened from the app menu (its Recent row, newest first)
   hearth-desk mute-app NAME on|off          no pop-ups from this app (its notifications still go to the history)
 
@@ -385,6 +388,8 @@ def desktop_items(d, by='name'):
                 e['label'] = fields.get('Name') or name[:-8]
                 e['icon'] = fields.get('Icon', '')
                 e['launcher'] = True
+                if fields.get('X-Hearth-Place') and fields.get('URL', '').startswith('/'):
+                    e['place'] = fields['URL']
         out.append(e)
     out.sort(key=sort_key(by))
     return out
@@ -623,6 +628,80 @@ def desktop_shortcut(app_id):
     return {'ok': True, 'path': target, 'name': os.path.basename(target)}
 
 
+# ---------------------------------------------------------------------- Add icons… (AddIcons.qml)
+PLACES = (('home', 'Home', 'user-home', None), ('downloads', 'Downloads', 'folder-download', 'DOWNLOAD'),
+          ('documents', 'Documents', 'folder-documents', 'DOCUMENTS'), ('pictures', 'Pictures', 'folder-pictures', 'PICTURES'),
+          ('music', 'Music', 'folder-music', 'MUSIC'), ('videos', 'Videos', 'folder-videos', 'VIDEOS'),
+          ('trash', 'Trash', 'user-trash', None))
+
+
+def places():
+    """[(id, name, icon, folder)] of your folders that are really there, and the Trash."""
+    dirs, out = hf().user_dirs(), []
+    for pid, name, icon, key in PLACES:
+        path = home() if pid == 'home' else os.path.join(hf().home_trash(), 'files') if pid == 'trash' else dirs.get(key) or os.path.join(home(), name)
+        if pid not in ('home', 'trash') and (not os.path.isdir(path) or os.path.realpath(path) == os.path.realpath(home())):
+            continue
+        out.append(('place:' + pid, name, icon, path))
+    return out
+
+
+def on_desktop():
+    """{app id or place: its launcher on the desktop}: read from the folder each time, never remembered."""
+    d, out = desktop_dir(), {}
+    if not d or not os.path.isdir(d):
+        return out
+    for name in sorted(os.listdir(d)):
+        p = os.path.join(d, name)
+        if not name.endswith('.desktop') or name.startswith('.') or not os.path.isfile(p):
+            continue
+        f = hf().parse_desktop(p) or {}
+        key = f.get('X-Hearth-Place')
+        out.setdefault('place:' + key if key else f.get('X-Hearth-App') or name[:-8], p)
+    return out
+
+
+def desktop_added():
+    if not desktop_dir():
+        raise Fail("Your Desktop folder is set to your home folder, so Hearth doesn't add things there")
+    return {'added': sorted(on_desktop()), 'places': [{'id': i, 'name': n, 'icon': c} for i, n, c, _ in places()]}
+
+
+def desktop_add(what):
+    if what in on_desktop():
+        return {'ok': True, 'already': True}
+    if not what.startswith('place:'):
+        r = desktop_shortcut(what)
+        app = what[:-8] if what.endswith('.desktop') else what
+        if r['name'] != app + '.desktop':        # its file has another name: say whose it is
+            with open(r['path'], encoding='utf-8', errors='surrogateescape') as f:
+                text = f.read()
+            hf_text = text.replace('[Desktop Entry]\n', '[Desktop Entry]\nX-Hearth-App=' + app + '\n', 1)
+            with open(r['path'], 'w', encoding='utf-8', errors='surrogateescape') as f:
+                f.write(hf_text)
+        return r
+    d = desktop_dir()
+    if not d:
+        raise Fail("Your Desktop folder is set to your home folder, so Hearth doesn't add things there")
+    found = next((p for p in places() if p[0] == what), None)
+    if not found:
+        raise Fail("That folder isn't on this PC")
+    os.makedirs(d, exist_ok=True)
+    _, name, icon, path = found
+    target = unique_path(d, name, '.desktop')
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o755)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write('[Desktop Entry]\nType=Link\nName=%s\nIcon=%s\nURL=%s\nX-Hearth-Place=%s\n' % (name, icon, path, what[6:]))
+    return {'ok': True, 'path': target, 'name': os.path.basename(target)}
+
+
+def desktop_remove(what):
+    p = on_desktop().get(what)
+    if p:
+        hf().trash([p])
+    return {'ok': True}
+
+
 # ---------------------------------------------------------------------- the clipboard (files and pictures)
 # Files go on the clipboard as text/uri-list (wl-copy), which Dolphin, Nautilus, Thunar, browsers and Hearth Files
 # all paste. A cut is remembered here ($XDG_RUNTIME_DIR/hearth-cut): pasting the same files on the desktop moves
@@ -813,7 +892,7 @@ USAGE = ('usage: hearth-desk state | pin ID | unpin ID | pins-order ID... | set 
          'set-sort name|type|size|date | icons COLS ROWS | place NAME COL ROW COLS ROWS | '
          'place-many COLS ROWS NAME COL ROW... | same-device DEST PATH... | arrange COLS ROWS [SORT] | '
          'new-folder [NAME] | templates | new-file [TEMPLATE] | launch PATH | clip-copy [--cut] PATH... | clipboard | '
-         'pasted | paste-image | desktop-shortcut ID | recent ID | mute-app NAME on|off')
+         'pasted | paste-image | desktop-shortcut ID | desktop-added | desktop-add ID | desktop-remove ID | recent ID | mute-app NAME on|off')
 
 
 def num(v):
@@ -872,6 +951,12 @@ def cmd(argv):
         out = paste_image()
     elif c == 'desktop-shortcut' and len(rest) == 1:
         out = desktop_shortcut(rest[0])
+    elif c == 'desktop-added' and not rest:
+        out = desktop_added()
+    elif c == 'desktop-add' and len(rest) == 1:
+        out = desktop_add(rest[0])
+    elif c == 'desktop-remove' and len(rest) == 1:
+        out = desktop_remove(rest[0])
     elif c == 'recent' and len(rest) == 1:
         out = note_recent(rest[0])
     elif c == 'mute-app' and len(rest) == 2:

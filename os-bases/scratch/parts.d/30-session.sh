@@ -7,13 +7,14 @@ srel="$out/target/x86_64-unknown-linux-musl/release"
 [ -e "$root/usr/sbin" ] || ln -sfn ../bin "$root/usr/sbin"
 mkdir -p "$root"/{var/{log,cache,spool,tmp},opt,usr/local,usr/lib/hearth,usr/libexec/hearth,usr/share/hearth,etc/{hearth,pam.d,sudoers.d,security,polkit-1/rules.d,nimbus},dev/{pts,shm}}
 # --- Hearth's own (init/src/bin): the login screen's runner, what's around your desktop, accounts, systemctl's shape
-for b in hearth-ctl hearth-login hearth-session hearth-people hearth-syslog; do install -m755 "$srel/$b" "$root/bin/$b"; done
+for b in hearth-ctl hearth-login hearth-session hearth-people hearth-syslog hearth-crash; do install -m755 "$srel/$b" "$root/bin/$b"; done
 for n in systemctl journalctl systemd-run systemd-cat runuser; do ln -sf hearth-ctl "$root/bin/$n"; done
 for n in poweroff reboot halt shutdown; do ln -sf ../bin/hearth-ctl "$root/sbin/$n"; ln -sf hearth-ctl "$root/bin/$n"; ln -sf /bin/hearth-ctl "$root/usr/lib/hearth/$n"; done
 
-# --- programs from the C groundwork
+# --- programs from the C groundwork (not PAM's unix_update: it's only for SELinux, which Hearth doesn't have; passwd is root's own program here and
+# writes the new password itself: checks.d/30-session.sh changes one as the person)
 for b in loginctl elogind-inhibit pkexec pkaction pkcheck pkttyagent useradd userdel usermod groupadd groupdel groupmod groupmems gpasswd passwd chpasswd chage chsh chfn newgrp \
-  newuidmap newgidmap vipw pwck grpck unix_chkpwd unix_update mkhomedir_helper pam_timestamp_check faillock getfacl setfacl Xwayland xkbcomp cvt dbus-run-session dbus-update-activation-environment dbus-launch bash seatd; do
+  newuidmap newgidmap vipw pwck grpck unix_chkpwd mkhomedir_helper pam_timestamp_check faillock getfacl setfacl Xwayland xkbcomp cvt dbus-run-session dbus-update-activation-environment dbus-launch bash seatd; do
   f=""; for d in bin sbin lib/udev libexec; do [ -f "$sys/usr/$d/$b" ] && f="$sys/usr/$d/$b" && break; done
   if [ -n "$f" ]; then rm -f "$root/bin/$b"; install -m755 "$f" "$root/bin/$b"; "$sstrip" "$root/bin/$b" 2>/dev/null || true; else echo "::warning title=Signing in::$b isn't in the C groundwork"; fi
 done
@@ -80,7 +81,7 @@ mkdir -p "$root/etc/hearth/user-services" "$root/usr/lib/tmpfiles.d"
 cp "$here"/services/user/dbus.service "$root/etc/hearth/user-services/"
 # The rest of what starts with your session comes after its message bus.
 for f in "$root"/etc/hearth/user-services/*.service; do [ "$(basename "$f")" = dbus.service ] || grep -q '^after *=' "$f" || printf 'after = dbus\n' >> "$f"; done
-printf 'd /var/lib/hearth-greeter 0750 greeter greeter -\nd /var/lib/polkit 0700 polkitd polkitd -\nd /run/lock 1777 root root -\nd /tmp/.X11-unix 1777 root root -\nd /tmp/.ICE-unix 1777 root root -\n' > "$root/usr/lib/tmpfiles.d/hearth-session.conf"
+printf 'd /var/lib/hearth-greeter 0750 greeter greeter -\nd /var/lib/polkit 0700 polkitd polkitd -\nd /run/lock 1777 root root -\nd /tmp/.X11-unix 1777 root root -\nd /tmp/.ICE-unix 1777 root root -\n' > "$root/usr/lib/tmpfiles.d/hearth-signin.conf"
 
 # --- bash is /bin/bash and /bin/sh: nimbus-session, Mantel's helpers and Steam's scripts are written for it. brush stays as brush.
 ln -sf bash "$root/bin/sh"

@@ -7,6 +7,7 @@ every screen is used, Hearth is really installed on the drive; with the keyboard
 
 It steers by what the installer says of itself in a test's virtual PC (/run/log/installer.log): "at SCREEN focus NAME", which
 controls can be reached ("here ..."), and where each one is ("stop NAME x y width height area")."""
+import array
 import os
 import random
 import re
@@ -268,6 +269,31 @@ def every_notch(app):
     check('every notch of the wheel moves the page', all(abs(int(s.rsplit(' ', 1)[1])) == 240 for s in said), ' | '.join(said))
 
 
+def heard():
+    """What came out of the virtual PC's sound card: how many of the installer's two sounds, by how high they are."""
+    try:
+        raw = open('installer-sound.wav', 'rb').read()[44:]
+    except OSError:
+        return {}
+    left = array.array('h', raw[:len(raw) // 4 * 4])[::2]
+    out, i, n = {'moving': 0, 'choosing': 0, 'other': 0}, 0, len(left)
+    while i < n:
+        if abs(left[i]) < 2:
+            i += 1
+            continue
+        end = quiet = i
+        while end < n and end - quiet < 400:        # 9 ms of nothing ends it
+            quiet = end if abs(left[end]) >= 2 else quiet
+            end += 1
+        part = left[i:quiet + 1]
+        if len(part) > 300:
+            ups = [k for k in range(1, len(part)) if part[k - 1] < 0 <= part[k]]
+            high = 44100 * (len(ups) - 1) / (ups[-1] - ups[0]) if len(ups) > 4 else 0
+            out['moving' if abs(high - 1400) < 110 else 'choosing' if abs(high - 880) < 70 else 'other'] += 1
+        i = end
+    return out
+
+
 def finish(pc):
     if pc.p.poll() is None:
         for f in ('/run/log/login.log', '/run/log/greeter.log', '/run/log/installer.log'):
@@ -294,7 +320,7 @@ GL = os.path.exists('/dev/dri/renderD128')
 
 # ---------------------------------------------------------------- the stick (a card that can't draw in 3D: the harder one)
 screen = ['-no-reboot', '-global', 'virtio-gpu-device.xres=%d' % SIZE[0], '-global', 'virtio-gpu-device.yres=%d' % SIZE[1]]
-pc = Pc('stick', FIRMWARE + screen, [STICK, DRIVE, HANDS], gl=False, memory=4096)
+pc = Pc('stick', FIRMWARE + screen, [STICK, DRIVE, HANDS], gl=False, memory=4096, sound='wav,id=snd,path=installer-sound.wav')
 if not check('the stick starts', pc.listen()):
     print(open('console-stick.log', errors='replace').read()[-6000:])
     finish(pc)
@@ -464,6 +490,7 @@ m = re.search(r'sam:(\$6\$([^$\s]+)\$\S+)', t)
 hashed = m and subprocess.run(['openssl', 'passwd', '-6', '-salt', m[2], password], capture_output=True, text=True).stdout.strip()
 check('the password that was typed is the person\'s, hashed', m and hashed == m[1], re.sub(r'\$6\$\S+', '(a hash)', t))
 check('the time zone that was picked is there', re.search('^%s$' % ZONE, t, re.M), re.sub(r'\$6\$\S+', '(a hash)', t))
+ASKED = pc.run('grep "^sound " /run/log/installer.log | sort | uniq -c | tr "\\n" " "')[0]
 if HOW == 'pad':
     app.do('restart')
 else:
@@ -475,6 +502,10 @@ try:
     check('%s on the last page does that' % ('Restart now' if HOW == 'pad' else 'Turn off'), True)
 except subprocess.TimeoutExpired:
     must(pc, '%s on the last page does that' % ('Restart now' if HOW == 'pad' else 'Turn off'), False)
+SOUNDS = heard()
+say('sounds that came out of it: %s; asked for: %s' % (SOUNDS, ASKED))
+check('choosing something is heard', SOUNDS.get('choosing', 0) >= 5, SOUNDS)
+check('moving is heard' if not app.points else 'a %s that goes straight to things makes no sound for moving' % HOW, (SOUNDS.get('moving', 0) >= 10) == (not app.points), SOUNDS)
 if HOW != 'keys':
     finish(pc)
 

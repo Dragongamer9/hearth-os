@@ -15,7 +15,7 @@ SetPage {
     property string device: ""     // the Wi-Fi device (wlan0)
     property var props: ({})       // Properties: {IP4.ADDRESS, IP4.GATEWAY, IP4.DNS, GENERAL.HWADDR, IP6.ADDRESS}
     property bool showProps: false
-    property bool forgetAsk: false // Forget asks once more first
+    property string forgetAsk: ""  // the saved network Forget asks about once more
     property bool hiddenOpen: false
     // The network you're on. The scan's IN-USE mark is the first answer; NetworkManager's own active connection on the
     // Wi-Fi device (activeSsid) backs it up, so the page never says "Not connected" while the bar says connected
@@ -32,7 +32,7 @@ SetPage {
     // A short list (the network you're on, saved ones, then the strongest others, up to 6); the rest behind
     // "Show all networks". Folds closed again when you leave the page.
     property bool showAll: false
-    onVisibleChanged: if (!visible) { showAll = false; showProps = false; forgetAsk = false; hiddenOpen = false; }
+    onVisibleChanged: if (!visible) { showAll = false; showProps = false; forgetAsk = ""; hiddenOpen = false; }
     readonly property var firstNets: nets.filter(n => n.inUse || saved.includes(n.ssid) || busy === n.ssid)
     readonly property var otherNets: nets.filter(n => !(n.inUse || saved.includes(n.ssid) || busy === n.ssid))
     readonly property var shownNets: showAll ? firstNets.concat(otherNets) : firstNets.concat(otherNets.slice(0, Math.max(0, 6 - firstNets.length)))
@@ -130,9 +130,11 @@ SetPage {
     function band(f) { return f >= 5925 ? "6 GHz" : f >= 4900 ? "5 GHz" : f > 0 ? "2.4 GHz" : ""; }
     function signalWord(s) { return s > 75 ? "Excellent signal" : s > 50 ? "Good signal" : s > 25 ? "Fair signal" : "Weak signal"; }
     function disconnect(n) { page.run(["nmcli", "connection", "down"].concat(page.savedIds[n.ssid] ? ["uuid", page.savedIds[n.ssid]] : ["id", n.ssid]), "Disconnected from " + n.ssid); }
+    function forgetText(ssid) { return "Forget " + ssid + "? This device won't join it by itself any more, and you'll need its password again."; }
+    readonly property var away: saved.filter(s => !nets.some(n => n.ssid === s) && !(current && current.ssid === s))   // saved, not in reach
     // Forget: the saved connection is removed (its password too); asked once more first.
     function forget(n) {
-        forgetAsk = false; showProps = false;
+        forgetAsk = ""; showProps = false;
         if (savedIds[n.ssid]) run(["nmcli", "connection", "delete", "uuid", savedIds[n.ssid]], "Forgot " + n.ssid);
         else run(["nmcli", "connection", "delete", "id", n.ssid], "Forgot " + n.ssid);
     }
@@ -141,7 +143,7 @@ SetPage {
         const name = ssid.trim();
         if (!name) return;
         busy = name; message = ""; hiddenOpen = false;
-        if (pw) run(["nmcli", "--ask", "device", "wifi", "connect", name, "hidden", "yes"], "Connected to " + name, pw);
+        if (pw) run(["sh", Quickshell.shellDir + "/hearth-wifi-join"].concat(savedIds[name] ? ["--saved", savedIds[name]] : [name, "hidden", "yes"]), "Connected to " + name, pw, name);
         else run(["nmcli", "device", "wifi", "connect", name, "hidden", "yes"], "Connected to " + name);
     }
 
@@ -149,22 +151,57 @@ SetPage {
         id: action
         property string okText
         property string psk: ""
-        // The password goes to nmcli --ask on its stdin, then stdin closes. It used to go through Process.environment,
+        // The password goes to hearth-wifi-join (nmcli --ask) on its stdin, then stdin closes. It used to go through Process.environment,
         // which can't take a JavaScript object on Hearth's Debian (Qt 6.8): nmcli got an empty password and joining a
         // network with one failed.
         stdinEnabled: action.psk !== ""
         onStarted: { if (action.psk !== "") { action.write(action.psk + "\n"); action.psk = ""; } }
-        stdout: StdioCollector {}
+        property string joining: ""       // the network being joined, whether a password was typed, and whether it was saved before
+        property bool typed: false
+        property bool wasSaved: false
+        stdout: StdioCollector { id: actOut }
         stderr: StdioCollector { id: actErr }
-        onExited: code => { action.psk = ""; page.busy = ""; page.message = code === 0 ? action.okText : (actErr.text.trim().split("\n").pop() || "That didn't work"); page.refresh(); }
+        onExited: code => {
+            const who = action.joining;
+            action.psk = ""; action.joining = ""; page.busy = "";
+            if (code === 0) page.message = action.okText;
+            else {
+                const f = page.joinFailed(actOut.text + "\n" + actErr.text, action.typed);
+                page.message = f.why;
+                // Asked again right away; and one that never joined isn't kept as saved with its wrong password.
+                if (f.again && who) {
+                    if (page.nets.some(n => n.ssid === who)) page.asking = who; else page.hiddenOpen = true;
+                    if (!action.wasSaved) { drop.ssid = who; drop.running = true; return; }
+                }
+            }
+            page.refresh();
+        }
     }
-    function run(cmd, okText, psk) { if (action.running) return; action.okText = okText; action.psk = psk || ""; action.command = cmd; action.running = true; }
+    // NetworkManager's reason (all it said) in plain words, and whether it's the password that has to be typed again.
+    function joinFailed(said, typed) {
+        const lines = said.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").replace(/[\x00-\x08\x0b-\x1f]/g, "\n").split("\n").map(l => l.trim()).filter(l => l);
+        const l = lines.join("\n").toLowerCase();
+        const why = (lines.filter(x => x.indexOf("Error: ") === 0).pop() || lines[lines.length - 1] || "").replace(/^Error: /, "");
+        if (/no network with ssid|network could not be found/.test(l)) return { why: "That network isn't in reach right now. Move closer, or look again in a moment.", again: false };
+        if (/ip configuration could not be reserved/.test(l)) return { why: "The network let this PC in but gave it no address. Try again, or restart the router.", again: false };
+        if (/secrets were required|802-11-wireless-security|no secrets|passwords or encryption keys are required/.test(l)) return { why: "That password didn't work. Type it again.", again: true };
+        if (typed) return { why: "Couldn't join. Check the password and type it again.", again: true };
+        return { why: why || "That didn't work. Try again in a moment.", again: false };
+    }
+    Process {
+        id: drop
+        property string ssid: ""
+        // By the network's own name and only while it isn't joined (NetworkManager may still be trying it): another connection may have the same one.
+        command: ["sh", "-c", 'nmcli -t -f UUID,TYPE,STATE connection show | while IFS=: read -r u t a; do case "$t:$a" in *wireless*:activated) ;; *wireless*) [ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$u" 2>/dev/null)" = "$1" ] && nmcli connection delete uuid "$u" ;; esac; done', "drop", ssid]
+        onExited: page.refresh()
+    }
+    function run(cmd, okText, psk, who) { if (action.running) return; action.joining = who || ""; action.typed = !!psk; action.wasSaved = saved.includes(who || ""); action.okText = okText; action.psk = psk || ""; action.command = cmd; action.running = true; }
     function connect(n, pw) {
         busy = n.ssid; asking = ""; message = "";
         // The password goes to nmcli on its input (it asks for it with --ask): on its command line every account on
         // the device could see it (ps, /proc).
-        if (pw) run(["nmcli", "--ask", "device", "wifi", "connect", n.ssid], "Connected to " + n.ssid, pw);
-        else if (savedIds[n.ssid]) run(["nmcli", "connection", "up", "uuid", savedIds[n.ssid]], "Connected to " + n.ssid);
+        if (pw) run(["sh", Quickshell.shellDir + "/hearth-wifi-join"].concat(savedIds[n.ssid] ? ["--saved", savedIds[n.ssid]] : [n.ssid]), "Connected to " + n.ssid, pw, n.ssid);
+        else if (savedIds[n.ssid]) run(["nmcli", "connection", "up", "uuid", savedIds[n.ssid]], "Connected to " + n.ssid, "", n.ssid);
         else run(["nmcli", "device", "wifi", "connect", n.ssid], "Connected to " + n.ssid);
     }
     function bars(s) { return s > 75 ? "▂▄▆█" : s > 50 ? "▂▄▆" : s > 25 ? "▂▄" : "▂"; }
@@ -207,17 +244,17 @@ SetPage {
                     spacing: 8
                     SetButton { icon: "info"; text: page.showProps ? "Hide properties" : "Properties"; onActivated: { page.showProps = !page.showProps; if (page.showProps) details.running = true; } }
                     SetButton { text: "Disconnect"; onActivated: if (page.current) page.disconnect(page.current) }
-                    SetButton { visible: !!page.current && page.saved.includes(page.current.ssid); icon: "trash"; text: "Forget"; ghost: true; onActivated: page.forgetAsk = true }
+                    SetButton { visible: !!page.current && page.saved.includes(page.current.ssid); icon: "trash"; text: "Forget"; ghost: true; onActivated: page.forgetAsk = page.current.ssid }
                 }
             }
             // Forget, asked once more
             RowLayout {
-                visible: page.forgetAsk
+                visible: !!page.current && page.forgetAsk === page.current.ssid
                 Layout.fillWidth: true
                 spacing: 8
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.current ? "Forget " + page.current.ssid + "? This device won't join it by itself any more, and you'll need its password again." : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.current ? page.forgetText(page.current.ssid) : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
                 SetButton { text: "Forget"; primary: true; onActivated: if (page.current) page.forget(page.current) }
-                SetButton { text: "Cancel"; ghost: true; onActivated: page.forgetAsk = false }
+                SetButton { text: "Cancel"; ghost: true; onActivated: page.forgetAsk = "" }
             }
             // Properties (only read)
             GridLayout {
@@ -269,6 +306,10 @@ SetPage {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 8
+                readonly property bool canForget: !netItem.modelData.inUse && page.saved.includes(netItem.modelData.ssid) && page.busy !== netItem.modelData.ssid
+                RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
                 SetRow {
                     icon: "wifi"
                     title: netItem.modelData.ssid
@@ -282,12 +323,23 @@ SetPage {
                         else page.connect(n, "");
                     }
                 }
+                SetButton { visible: netItem.canForget; icon: "trash"; text: "Forget"; ghost: true; onActivated: page.forgetAsk = netItem.modelData.ssid }
+                }
+                RowLayout {
+                    visible: netItem.canForget && page.forgetAsk === netItem.modelData.ssid
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 52
+                    spacing: 8
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.forgetText(netItem.modelData.ssid); color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+                    SetButton { text: "Forget"; primary: true; onActivated: page.forget(netItem.modelData) }
+                    SetButton { text: "Cancel"; ghost: true; onActivated: page.forgetAsk = "" }
+                }
                 RowLayout {
                     visible: page.asking === netItem.modelData.ssid
                     Layout.fillWidth: true
                     Layout.leftMargin: 52
                     spacing: 8
-                    SetField { id: pw; placeholder: "Password for " + netItem.modelData.ssid; secret: true; onSubmitted: t => page.connect(netItem.modelData, t) }
+                    SetField { id: pw; onVisibleChanged: if (visible) Qt.callLater(() => pw.focusInput()); placeholder: "Password for " + netItem.modelData.ssid; secret: true; onSubmitted: t => page.connect(netItem.modelData, t) }
                     SetRow { Layout.preferredWidth: 140; Layout.fillWidth: false; title: "Connect"; chevron: false; onActivated: page.connect(netItem.modelData, pw.text) }
                 }
             }
@@ -297,6 +349,31 @@ SetPage {
             icon: "wifi"; chevron: false
             title: page.showAll ? "Show fewer networks" : "Show all networks (" + (page.nets.length - page.shownNets.length) + " more)"
             onActivated: page.showAll = !page.showAll
+        }
+        // ---- saved ones that aren't in reach: they can be forgotten too
+        Repeater {
+            model: page.on ? page.away : []
+            delegate: ColumnLayout {
+                id: awayItem
+                required property string modelData
+                Layout.fillWidth: true
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    SetRow { icon: "wifi"; title: awayItem.modelData; sub: "Saved, not in reach"; chevron: false; interactive: false }
+                    SetButton { icon: "trash"; text: "Forget"; ghost: true; onActivated: page.forgetAsk = awayItem.modelData }
+                }
+                RowLayout {
+                    visible: page.forgetAsk === awayItem.modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 52
+                    spacing: 8
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.forgetText(awayItem.modelData); color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+                    SetButton { text: "Forget"; primary: true; onActivated: page.forget({ ssid: awayItem.modelData }) }
+                    SetButton { text: "Cancel"; ghost: true; onActivated: page.forgetAsk = "" }
+                }
+            }
         }
         // ---- a network that doesn't say its name
         SetRow {

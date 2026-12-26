@@ -26,7 +26,7 @@ chooser have no window of their own to open (one opens when somebody connects; t
 | Hearth Settings | `hearth-settings-app` | Rust (iced) | Mantel's helpers (Python) | in; opens |
 | Hearth Store | `hearth-store-app` | Rust (iced) | curl, Flatpak, `hearth-part` (Python) | in; opens |
 | Task Manager, Resource Monitor | `hearth-task-manager`, `hearth-resmon-app` | Rust (iced) |  | in; opens |
-| Hearth Notes | `hearth-notes-app` | Rust (iced) | git for syncing (not in the system yet) | in; opens |
+| Hearth Notes | `hearth-notes-app` | Rust (iced) | git for syncing (in; signing in to GitHub not tried) | in; opens |
 | Capture | `hearth-capture-app` (and Mantel's own) | Rust (iced), QML | grim, slurp | in; opens |
 | System Restore, Reliability history | `hearth-system-restore`, `hearth-reliability-history` | Rust (iced) | the slots (install part) | in; opens |
 | Server mode, Hearth Ideas, Family and friends, G15 | `hearth-server-app`, `hearth-ideas-app`, `hearth-family-app`, `hearth-g15-app` | Rust (iced) |  | in; opens |
@@ -47,7 +47,7 @@ published build); **Reader** is KDE's Okular (KDE's libraries; Documents opens t
 as a `.deb`; **Hearth's own Game Mode** (`hosts/hearth-rs`) is archived on Debian too (Steam's Game Mode is the games part's).
 
 **Not in the system yet**, so what needs them says so or stays empty: a password store (GNOME Keyring: Passwords & Keys, Contacts' and
-Calendar's accounts), git (Hearth Notes' syncing), gpu-screen-recorder (Recorder uses wf-recorder), libheif (Photos' HEIC pictures from phones), a dictionary, 7-Zip, fio,
+Calendar's accounts), gpu-screen-recorder (Recorder uses wf-recorder), libheif (Photos' HEIC pictures from phones), a dictionary, 7-Zip, fio,
 glmark2 and vkmark (some of Benchmark's tests), and GVfs (shared folders in Files).
 
 ## The web view

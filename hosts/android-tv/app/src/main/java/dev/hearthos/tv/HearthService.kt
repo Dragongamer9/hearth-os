@@ -48,6 +48,7 @@ class HearthService : Service() {
             .setSmallIcon(android.R.drawable.star_on).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
         Link.start(this)
+        PcFollow.start(this)
         // Send to TV: what a Hearth PC sends over Hearth Link (SendToTv) and what a phone shares (LocalServer /send).
         SendToTv.start(this)
         LocalServer.onAdd = { url, play, by ->

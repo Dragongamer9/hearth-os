@@ -25,6 +25,11 @@ master, gamescope) can turn a screen on, so nothing outside gamescope can draw o
    Hearth Cooler Screen is on, "Show the cooler screen in Game Mode" isn't off, a cooler's screen is connected, all three
    programs are there and `gamescope --version` runs. Otherwise Steam Game Mode starts exactly as before.
 
+4. `gamescope-no-surface.patch`: gamescope stopped ("Assertion `surface' failed" in wlroots) when it gave the keyboard or
+   the pointer to a window that had just gone, and Game Mode fell over (Dec 24, 2026). With the patch it goes on. A PC
+   keeps the system's gamescope until that very crash happens there (`~/.local/state/hearth/gamescope-no-surface`); from
+   then on it uses Hearth's, with or without a cooler's screen, by the same guard as below.
+
 **Red flag 2 (Game Mode always comes up).** If Hearth's gamescope ends with an error within 20 seconds, the session marks
 that copy failed (`~/.local/state/hearth/cooler-gamescope-failed`) and starts Steam Game Mode again at once with the
 system's gamescope; a crash later (abort, fault) is marked too. A marked copy is never used again; Hearth Cooler Screen

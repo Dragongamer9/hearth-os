@@ -53,11 +53,13 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
 - **Services** (`init/src/services.rs`): order (`after`, `needs`), readiness (`ready = path`, `bus`, `notify`), oneshots, `user =`, a control
   group each, and a log each in `/run/log` (put aside over 2 MB). hearth-init runs the PC's (`/etc/hearth/services`), `hearth-session` yours
   (`/etc/hearth/user-services`: the message bus, sound). Both read systemd's unit files and timers too (`units.rs`, `timers.rs`; not sockets,
-  paths or its sandboxing), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
+  paths or its sandboxing; `systemd-run --on-active` waits as it should, `--on-calendar` is refused), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
   own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
 - **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
   (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
-  only once the login screen or the desktop is really there: it says so, and a look at the screen itself (grim) finds more than one color on it. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
+  only once the login screen or the desktop is really there: it says so, and a look at the screen itself (grim) finds more than one color on it. A start
+  straight into Game Mode counts when gamescope's own picture has something on it, or, when there's no picture yet (Steam downloading itself),
+  once gamescope has run for a minute without a break with its display answering and Steam's program there. How signing in goes is `/etc/hearth/signin.json` (auto, start, always).
 - **The installer** (`hearth.installer=1`, the USB stick) opens in place of the login screen: its window manager is the `greeter` account's, the app
   itself root's, because it writes disks.
 - **Accounts** are the usual `/etc` files, kept on the data partition. With none yet, the first start's page (`session/first-start`) makes one, through a
@@ -71,6 +73,8 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   sign-in and the installer are never on it while there's another screen, one that comes late too (`tests.d/74-two-screens.sh`).
 - **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`; the log says what's written on each picture);
   `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
+  `tests.d/35-first-day.sh` is the least a first day needs, on a PC that starts from its own drive at 1920x1080; the long parts
+  (`qt/life.sh`) run in `scratch-everyday.yml`, on the same built system.
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Installing, updating and starting (the install part, Dec 23, 2026)
@@ -81,13 +85,24 @@ squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: dis
 at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
 disk it started from, so a stick and a PC with Hearth on both are never mixed up.
 
+**How it's packed** (`pack.sh`, one place for the drive, the stick and the Store): zstd since Dec 26, 2026, xz before. In a virtual PC, reading the
+browser's files once from a drive took 0.9 s in place of 17.5 s, and its first window 20 to 23 s in place of more than 25, for about 7 % more room. A PC with an xz system updates to it and goes back (`tests.d/77`); `disk.sh` stops when the system wouldn't fit a 32 GB drive.
+
 **Starting**: hearth-boot (`boot/`) starts an *entry*, a folder in `\hearth`: `a`, `b`, or `g1`, `g2`... (a slot with Store updates on
 top, with its own kernel when an update brought one). What starts next is in `\hearth\state` (`state/`, shared by hearth-boot,
 hearth-init and hearth-update): one disk sector with a sum, written over in place, the backup first, so a power cut leaves one
 whole copy. An update gets one try. It's kept only when something makes `/run/hearth/started-ok` (the sign-in screen or the
 desktop is really on the screen); otherwise the next start goes back. A main one that doesn't get to the screen twice goes back to
 the one before it. The start menu shows when a key is held, when asked for (`hearth-update menu`), or after a failed start.
-**Secure Boot has to be off**: nothing here is signed with a key firmware knows.
+**Secure Boot has to be off**: nothing here is signed with a key firmware knows ("Secure Boot" below says what it would take).
+Opening the start menu says nothing about Hearth: Windows started from it, or the PC turned off there, isn't a start that failed.
+
+**hearth-boot updates itself** by the same rules (`init/src/loader.rs`, `newer_one` in `boot/`). The one the installer put where the firmware
+looks is **never written over**. A newer one goes beside it (`\hearth\boot\g1.efi`, with its size and CRC), and the first one starts it in its place: one try,
+kept once Hearth is on the screen, back to the one before when it's damaged, ends, hangs (the firmware's watchdog restarts the PC after a minute) or
+never gets there. Which one is in `\hearth\loader`, written the way `\hearth\state` is. It needs nothing of the firmware (no BootNext), so it's the same on a
+Chromebook. A mistake inside hearth-boot counts as a failed start: the PC starts again only while there's something before it to go to, else it's
+turned off, so it never goes round for ever; and it says nothing through a console that refused a line. The price: the first one stays for good, so what it does is little and must stay right. `hearth-update boot FILE | back`, or the Store's part `hearth-boot`.
 
 **Before anything else runs** (`init/src/early.rs`): the data partition is checked and repaired (e2fsck) and opened, this start's
 updates go on top of the slot (overlay) and hearth-init starts again from there; then `/etc` with this PC's changes on top
@@ -101,7 +116,7 @@ listed in the Store's signed list under `"layers"` (`id`, `name`, `version`, `os
 list's signature and each file's size and SHA-256 are checked; all of them need a restart, which is never done by itself.
 `hearth-update updates | install | remove | back | cancel | status --json`. A whole new system goes into the other slot
 (`apply`), and Store updates newer than what it comes with stay on top. `/usr/share/hearth/parts.json` says what the system came
-with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so nothing built for Debian is ever put in.
+with. This system's `os` in the list is `scratch` (`/usr/share/nimbus/version`), so no part of the system built for Debian is ever put in.
 
 **A PC whose firmware keeps no start-up list** (a Chromebook with MrChromebox's RW_LEGACY): the install goes on without an entry of its own, and the
 firmware finds `EFI\BOOT\BOOTX64.EFI` on the drive by itself. Built-in storage (`/dev/mmcblk0`) is a drive like any other, but isn't erased
@@ -113,11 +128,21 @@ screen rotation, Bluetooth controllers paired by themselves, the language button
 `docs/mockups/checklists/installer-from-scratch.md`. Making Windows smaller isn't in it: it uses space that's free already. In a
 test's virtual PC only, it also says in its log where its controls are (`stops.rs`, `telling`).
 
-**Not done**: updating hearth-boot itself (it needs a try of its own through the firmware's BootNext, or a bad one could stop a PC
-starting); a page in the Store and Settings for system parts (hearth-update gives them the JSON); building and publishing
-layers (nothing is published); Recovery (put Hearth back, keeping your files).
+**An install that was stopped halfway** (the power) leaves partitions named `HEARTH-UNFINISHED-...`; the next install takes their place, and nothing takes
+them for a Hearth. Two drives that look the same (no serial number) are told apart by where they're plugged in and what's on them, and a drive that's picked stays
+that drive when the list changes on the screen.
 
-Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`); `tests.d/72-install-screens.sh`, which installs by
+**Publishing an update**: `.github/workflows/scratch-publish.yml`, by hand, from a whole run that passed, with the owner's number. Without "publish" it only makes
+the files and what would go into the list (`publish/publish.py`, checked by `tools/store-check.py`). With it, only from main: a GitHub release, the `store` branch's
+list, and the website's workflow signs it, as for every other quick update. **Never run yet**: nothing for this system is published, so a real PC finds no updates.
+
+**Not done**: a page in the Store and Settings for system parts (hearth-update gives them the JSON); parts other than `hearth-boot` made ready one by one (kernel,
+Mesa...: today that's a whole system); Recovery (put Hearth back, keeping your files).
+
+Tests, in virtual PCs (`install/vm.sh`): `tests.d/70-install.sh`; `71-updates.sh` (parts, power cuts); `76-start-program.sh` (hearth-boot: newer ones that
+don't work; every moment the power can go, on a drive that loses what it hadn't written: `install/powercut.py`); `77-updates-whole.sh` (from an older system to a newer
+one and back from a pretend hearthos.fun on a bad line, looking at everything of the person's each time); `75-install-drives.sh` (beside another Linux on NVMe, SATA, USB and
+eMMC, its partitions byte for byte the same, and every refusal); `tests.d/72-install-screens.sh`, which installs by
 using the installer with a keyboard, a controller, a finger and a mouse, each alone (`session/drive_install.py`, `install/test/hands.rs`); and the
 quick workflows `scratch-install-quick.yml`, `scratch-install-app.yml` (pictures beside the page) and `scratch-install-use.yml`.
 
@@ -189,8 +214,8 @@ because it uses the session part's PAM and polkit).
 - **`out/bin/hearth-python3`** runs Hearth's own Python on the build machine (Hearth's glibc is the build machine's version): use it to build
   Python modules.
 - **Quickshell** has the Debian edition's options (no Hyprland, no i3, no crash handler), and no X11.
-- **Programs**: `qt/programs.list` has every program Mantel and its helpers start: there (`have`), another part's, or missing and what that
-  means. `qt/programs.py` reads them from the source; the test fails when Mantel starts using one that isn't on the list.
+- **Programs**: `qt/programs.list` has every program Mantel, Settings, Files and their helpers start, and what's true of it: in the system,
+  done by another, or not there and said so by the control. `programs/README.md` (part 58).
 - **Fonts**: `qt/fonts.list` (font files as their makers release them, pinned and checked). Prebuilt: fonts are drawn, not compiled.
 - **Checked** in the started system (`checks.d/10-qt.sh`): the programs run, Python has what the helpers import, all of Mantel's QML files (but the one
   that wants QtMultimedia) load, a window is drawn with OpenGL, and Mantel itself comes up (picture: hearth-scratch-mantel.png). `qt/desk.py` starts the
@@ -205,8 +230,8 @@ because it uses the session part's PAM and polkit).
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
-- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd), fingerprints
-  (fprintd).
+- **Not here yet**, and Settings says so where it matters: firmware updates (fwupd: begun on the branch hearth/scratch-firmware).
+  Hibernating isn't offered (`programs/README.md` says why).
 
 ### Saved passwords (part 55, `keyring/`)
 
@@ -227,7 +252,9 @@ written for it. The window that asks for a password is GNOME's too (gcr).
 - **Speakers**: `modules.rs` asks for the sound processor's driver (SOF) on a Chromebook's own firmware, whoever its maker is; its firmware,
   wiring and profiles (Dialog and Realtek headphones) are in `firmware.list` and checked by name in `firmware.sh`.
 - **Touchscreen**: `touch.rs`: several are listed on one power pin, so they're tried one at a time, at start and after a sleep.
-- **For Hearth OS on Debian**: the same as files, `devices/for-debian/`. What the board is made of: `devices/parts/hp-blooguard.txt`.
+- **The charger**: Linux 6.19 to 7.3.4 stopped dead when it went in or out on some of these (CVE-2026-99581). Hearth from scratch's
+  kernel (7.3.11) has the fix, so the driver stays in; Hearth OS on Debian keeps it off (`hearth-machine-fit`).
+- **For Hearth OS on Debian**: `hearth-machine-fit` does the sound and the touchscreen there since Dec 24, 2026; `devices/for-debian/` was the first try. What the board is made of: `devices/parts/hp-blooguard.txt`.
 - **Not tried on the real one yet**: all of it.
 
 ## Games (the games part)
@@ -236,32 +263,57 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   own, so the 64-bit one is never built again for it; libraries in `/usr/lib32`, the loader at `/lib/ld-linux.so.2`. Mesa (radv, anv,
   NVK, zink, iris), the Vulkan loader, libglvnd, X11, Wayland, ALSA, PulseAudio's and PipeWire's client libraries.
 - **OpenGL and Vulkan for both kinds of window**: Mesa is built for X11 and Wayland behind libglvnd, so Nvidia's own driver can sit beside it.
-- **Steam is never in the system** (red flag 15): `hearth-steam get` (for the Hearth Store's Steam page to run: that page isn't wired to it yet) downloads Valve's launcher from
-  Valve, checks it and sets it up in the person's folder; `run`, `status`, `check` and `remove` (games and saves stay) are the rest. Hearth
-  never signs in to it. `/bin/bash` is GNU's, because Valve's scripts are written for it.
+- **Steam is never in the system** (red flag 15). Its page is in the Hearth Store (`hosts/hearth-ui/apps/store/src/steam.rs`), only on a system
+  with `/usr/share/hearth/steam-from-valve` (this one; Hearth OS on Debian comes with Steam and shows no such page). **Get** runs
+  `hearth-steam get`: Valve's launcher from Valve, checked, set up in the person's folder, with how far it is; what goes wrong is said in
+  plain words, with Try again. `steam.sh` goes in last, so a Steam that's half there never counts as installed. `run`, `status`, `check` and
+  `remove` are the rest: uninstalling closes Steam first and leaves games, saves and Steam's settings. Hearth never signs in to it.
+  `/bin/bash` is GNU's, because Valve's scripts are written for it.
 - **Proton**: the GE-Proton Hearth OS has built in, the same release and checksum (`games/versions.conf`), started by hearth-proton-run:
   offline and without Steam. Ready-made: it only exists that way (Steam and Nvidia's driver too).
 - **gamescope** with Hearth's change for a cooler's screen; Game Mode itself is nimbus-session's, which goes back to the desktop when
   Steam or gamescope can't run.
 - **gamescope goes on when nothing has the keyboard** (`recipes/patches/gamescope-no-surface.patch`): it stopped with an assert when the
   keyboard or the pointer went to a window without a surface. `games/tests/xnosurface.c` makes that happen in the test. gamescope 3.16.22,
-  which Debian has, has the same code, and the patch fits it too; it isn't used there.
+  which Debian has, has the same code: Hearth OS there has the same patch in the Session part's gamescope (`hosts/gamescope-hearth`).
 - **The first sign-in to Steam is in Desktop Mode**: `/usr/share/nimbus/steam-sign-in-first` tells nimbus-session so. With nobody signed in,
-  Game Mode isn't started; Mantel's card says to sign in first and opens Steam. Hearth OS on Debian doesn't have that file, and signs in on
-  Steam's own big screen as before.
-- **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's.
+  Game Mode isn't started; Mantel's card says to sign in first and opens Steam (or, without Steam, opens its page in the Store). Hearth OS on
+  Debian doesn't have that file, and signs in on Steam's own big screen as before.
+- **Starting straight into Game Mode**: Settings' "Start in", the same line of `session.conf` as on Debian (`NIMBUS_START_MODE`); here it's
+  Desktop Mode until you pick it. No Steam, nobody signed in, or gamescope failing: the desktop, with the reason. `hearth-login` looks at
+  gamescope's own picture, so such a start counts as a good one (an update being tried is kept) and isn't taken for an empty screen, which
+  it ended after 150 seconds before.
+- **Controllers**: `games/60-hearth-controllers.rules` (udev, logind): the person signed in may use pads' raw side; never a keyboard's. Every
+  controller in Valve's own rules (in Steam's launcher) is in it: `games/tests/pads.py` compares them. A handheld's buttons are Handheld
+  Daemon's, the same version as on Debian.
 - **Nvidia's own driver**: a layer that goes on top only on a PC with a card it's for ("Real PCs" below).
-- **GameMode and MangoHud** (not built): Hearth Store parts for later; nimbus-session already uses mangoapp when it's there.
+- **MangoHud with mangoapp, and GameMode** (`recipes/list.d/52-games-overlay.list`, `parts.d/51-games-overlay.sh`), 64-bit and 32-bit.
+  nimbus-session starts gamescope with mangoapp when it's there: that's Steam's performance overlay in Game Mode. MangoHud goes into a
+  game only when it's asked (`MANGOHUD=1`, `mangohud`); GameMode is started by the message bus when a game asks for it.
+- **Decky Loader with Hearth Sync, Hearth Link and Hearth Music** (`parts.d/52-decky.sh`): the same release and checksum as on Debian, the same
+  service (`hearth-decky@NAME`), run only while Steam's Game Mode is. A person may start and stop their own, and nothing else of the PC's,
+  without a password while they're in front of it (`init/src/control.rs`, the same rule as `49-hearth-decky.rules`). When it doesn't start,
+  Steam goes on without it. It only exists ready-made; it runs as root, as it does on Debian.
+- **`hearth-library`** (`games/library`, Rust): Hearth's own list of your games for Hearth Sync, which `nimbus` answers on Debian. Cloud games
+  aren't on it: they need Hearth's older Game Mode, which isn't here.
+- **The 32-bit libraries** are those Valve's own list asks of a system (`steam-libs-i386`, checked in `checks.d/40-games.sh`), but
+  NetworkManager's, and what Proton's own parts are linked to; `games/tests/libs32.py` reads every 32-bit file of Steam's and Proton's for
+  that. Three parts of Proton (speech, video streamed off the internet, GStreamer's 3D effects) only find theirs in Steam's own box, which is
+  where Steam starts Proton: a 32-bit Windows program started without Steam goes on without them.
 - **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card brought by the test:
   Vulkan draws in 64-bit and 32-bit, gamescope runs an X11 program, Proton runs a 64-bit and a 32-bit Windows program that draw with
-  DXVK, Steam sets itself up, updates itself and shows its sign-in window, and its big screen in gamescope), `tests.d/41-games-mode.sh`
-  (Game Mode and back with a stand-in for Steam: no Steam, nobody signed in, gamescope failing, and two runs that work, with sound, a
-  controller and "Switch to Desktop" while Steam doesn't close: the desktop is back each time)
+  DXVK, MangoHud and GameMode with both kinds of program, Steam sets itself up, updates itself and shows its sign-in window with Decky Loader
+  beside it, its big screen in gamescope, and it's taken off again), `tests.d/41-games-mode.sh`
+  (Steam's page in the Store with the keyboard: offline, Try again, got from Valve, uninstalled; then Game Mode and back with a stand-in for
+  Steam: no Steam, nobody signed in, gamescope failing, and two runs that work, with sound, a controller, the overlay's numbers on the
+  screen, Decky Loader with the three plugins loaded and then one that doesn't start, and "Switch to Desktop" while Steam doesn't close:
+  the desktop is back each time; then a PC that starts straight into Game Mode, and the starts where it can't)
   and `tests.d/45-games-nvidia.sh` (the kernel takes Nvidia's module).
 - **Only a real PC can show**: gamescope on a real screen (the tests run it without one), games on radv, anv and NVK, controllers'
-  rights, and a game started from Steam, its overlay in the game, cloud saves and Steam Input (all need somebody signed in; nobody signs
-  in here).
-- **Not here yet, on Debian it is**: Decky Loader with Hearth Sync, Hearth Music and Hearth Link in Steam, and MangoHud's overlay (mangoapp).
+  rights, and a game started from Steam, its overlay in the game, cloud saves, Steam Input, and what Decky's plugins show inside Steam (all need
+  somebody signed in; nobody signs in here).
+- **Not here yet, on Debian it is**: a handheld's memory card is opened as a drive, but isn't given to Steam as a library by itself
+  (`hearth-game-card`).
 - Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
   `/usr` back, and gamescope's stops when it didn't work.
 - Proton needs a display: without one, the test's Windows programs hung in Direct3D until they were stopped.
@@ -286,6 +338,57 @@ restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, n
 - **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
 - `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
 
+## The Hearth Store (the store part, `apps/STORE.md`)
+
+Every item in the live list, how it's put in here, and what it lacked, is in `apps/STORE.md`. In short:
+
+- **Hearth's apps from the Store** (`hearth-part`, your home folder): the copies made for Hearth OS on Debian are used here too, but only after
+  every library and version they ask for was looked up in this system (`init/src/elf.rs`). One that can't start is refused with the reason, isn't
+  offered again, and what was there stays. `apps/also-for.json` says which Hearth OS versions count, what the built-in copies are as new
+  as (**bring that up to date with every merge from bughunt**), what a copy must know to work here, and what can't work here with what to use instead.
+- **Programs for the whole PC** (`hearth-extra`, `init/src/extras.rs`, `apps/extras.json`): what Debian has in its image or gets with apt, and
+  isn't here: Tailscale, Podman, Syncthing, Ludusavi, restic, rclone, and Hearth AI from its `.deb`. They go *beside* the read-only system
+  (`/data/system/extras`), with the administrator's password, through the same `hearth-admin system-part-install` the Store has for system parts.
+  Nothing of them is used before the screen is up, none can take the place of a program the system has, and one that stops the PC
+  within a minute, two starts in a row, is left off and said. System updates leave them alone and ask again whether they can run.
+  Taking one off leaves nothing (`remove`), and `back` is the version before.
+- **`.deb` and `.rpm` files**: opening one says it's for another system, and what to use instead. There's no button to install it.
+- **Home server** (Ollama, Jellyfin, Podman's apps, the AI engines): their services are in, off until turned on. Sharing folders with Windows
+  PCs is the programs part's (Samba); drive health (smartctl) and UPSes (nut) aren't here yet.
+- **`.hearth`**, Hearth's own package: designed on `hearth-extra` in `apps/HEARTH-PACKAGE.md`, not built (the owner wants pictures first).
+- **Tried** by `checks.d/57-store.sh` and `tests.d/52-store.sh`: real items from the live list, over the internet, in the started system.
+
+## Secure Boot (not done: what it would take, Dec 26, 2026)
+
+Today it has to be off. The firmware only starts what's signed with a key it knows, and it knows Microsoft's. Nobody has made or handled any key for this.
+
+**Way 1, for everybody: Microsoft signs a small first program (shim).** What a PC in a shop needs.
+1. The owner registers a company or himself with Microsoft's Hardware Dev Center. That takes an **EV code signing certificate** in his name (from a certificate company,
+   on a hardware token or in a cloud key store; paid each year) and proof of who he is. Only he can do this.
+2. He makes **Hearth's own signing key**, kept offline on a hardware token (a YubiKey or an HSM), and says where it lives and who can use it. The certificate that goes
+   with it is built into shim. This key is the crown: whoever has it can sign something every such PC starts.
+3. shim (its source, unchanged, built so others get the same bytes) goes to the **shim review board** (rhboot/shim-review), with answers about how the key is kept, which
+   kernel and patches, and how bad ones are taken back (SBAT). Expect questions and weeks. Then Microsoft signs it.
+   Since the end of June 2026 that's only with its newer certificate (Microsoft UEFI CA 2023), so a PC whose firmware never got that one won't start it: a check
+   to make before anybody moves. (Sources: [Microsoft's page on submitting UEFI files](https://learn.microsoft.com/windows-hardware/drivers/dashboard/file-signing-reqs),
+   [Debian on the new certificates](https://wiki.debian.org/SecureBoot/CAChanges).)
+4. `EFI\BOOT\BOOTX64.EFI` becomes shim, and hearth-boot the program it starts (`grubx64.efi` to it).
+
+**Way 2, for his own PCs: his own key in the firmware.** No Microsoft, no money: he makes the three keys (PK, KEK, db) on his PC, and puts them in each PC's firmware settings by hand
+("setup mode"). Microsoft's stay beside them, or Windows and some graphics cards' own firmware stop working. A step a person has to do at each PC; not for others.
+
+**What has to be built, for either** (none of it is there):
+- hearth-boot signed, and checking what *it* starts: today it hands the kernel to the firmware from memory, which refuses an unsigned one; with shim it has to ask shim's
+  protocol (`MokManager` for people's own keys), also for a newer hearth-boot (`\hearth\boot\g1.efi`).
+- Each kernel signed, and hearth-boot's start line and microcode covered too (a unified image: kernel, line and microcode in one signed file), or somebody could change the line.
+- The kernel then in lockdown, so every driver signed: ours are (a key made in each build), Nvidia's too. A Store kernel brings its own.
+- The system itself checked at start (dm-verity over the slot and each layer, its root hash in the signed file), or signing the kernel protects little.
+- An SBAT number in each signed file, and a plan for taking a bad one back.
+- **Signing on a machine that isn't GitHub's**, or with a hosted key that only signs when the owner says so: the key must never be a repository secret a branch can read.
+- Tests: OVMF with Secure Boot on and *test* keys made in the run: ours starts, a changed byte anywhere doesn't, a taken-back one doesn't, and the fallbacks still work.
+
+**What the owner would have to decide**: way 1, way 2 or neither for now; and for way 1, the certificate, where the key lives, and who may ask for a signature.
+
 ## What's Rust
 
 Everything Hearth writes, and the Rust versions of standard parts where they're good: uutils coreutils, sudo-rs.
@@ -304,16 +407,25 @@ closed properly: a Windows that's asleep (Fast Startup is that too; its other dr
 journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
 without playing the journal back. One Hearth itself had open when the power went is its own to put right. Start-up, recovery and swap
 partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. `tests.d/73-other-systems-drives.sh`
-compares every byte of a PC's two drives and its UEFI variables. An XFS drive always opens read-only (how it was
+compares every byte of a PC's two drives and its UEFI variables. The finished USB image goes through all of its parts from the stick too (all but "installed", which needs no stick), and
+is looked into (`install/usb-check.sh`), before it's handed out. An XFS drive always opens read-only (how it was
 left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
+
+**What a PC keeps besides its drives** is left alone from the stick too. Its own clock is never written (Windows keeps it on local time):
+hearth-sys sets only the running one, and doesn't start ntp-daemon, which has the kernel copy the time to it (`timedate.rs`). No power mode is
+set by itself; one you pick is put back when the PC turns off or restarts, not when its power is cut (some makers' firmware keeps it).
+Handheld Daemon doesn't start: it writes a handheld's button settings into the handheld, so the pad works the plain way. `tests.d/73` starts
+the stick on a PC whose clock is hours off and looks at all three; the power mode's way back is tested on a made-up `/sys` (a virtual PC has
+no such switch).
 
 **Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by
 the kernel before anything else runs (`init/src/keep.rs` says what that stops): files on them can be opened and copied, not changed.
-So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (run 51671333714 and older) did **not** do
+So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (runs 51671333714 and 51684522956, and older) did **not** do
 that: they opened every drive for writing. Don't use those on a PC with something on it.
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
    It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
+   One named **DO-NOT-USE-on-a-PC-no-drive-lock** is from before Hearth kept its hands off the PC's own drives: never put that on a stick.
 2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
    Nothing needs unpacking first except the zip.
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,
@@ -392,7 +504,7 @@ stick writes "Hearth log N.txt" there every ten seconds until Hearth is on the s
 taken out. Nothing is sent: open the stick on another PC and attach the newest file (`tests.d/65-logs-on-the-stick.sh`).
 
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
-without logind. Turning off for good while keeping what's open (hibernating) isn't done.
+without logind. Hibernating isn't offered (`programs/README.md`).
 
 **The screen goes and comes back** (a TV switched off and on, a cable): the desktop and what was open on it are there again
 (`ScreenBack.qml` in Mantel; `tests.d/79-screen-back.sh`, with sleeping, on Firebox and on labwc). Not tried: Game Mode (gamescope has no screen in
@@ -402,7 +514,7 @@ the virtual PCs), and any real graphics card. The virtual 3D card is black after
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 
-**Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
+**Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`), not from the USB stick.
 **Known gap**: on a Legion Go and Go S it sets the power limits through a driver from outside Linux, `acpi_call`, which the Debian edition has
 and this doesn't: there the power slider can't do anything yet (its log says the driver couldn't be loaded).
 

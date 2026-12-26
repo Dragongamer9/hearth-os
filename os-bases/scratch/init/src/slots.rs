@@ -60,15 +60,32 @@ pub fn running(cmdline: &str) -> Option<String> {
     word("hearth.entry=").or_else(|| word("hearth.slot="))
 }
 
+/// The files of the state that says which Hearth starts (hearth_bootstate::LOADER's say which start program).
+const STATE: [&str; 2] = ["state", "state.bak"];
+
 pub fn read(dir: &Path) -> Option<State> {
+    read_as(dir, STATE)
+}
+
+pub fn read_as(dir: &Path, files: [&str; 2]) -> Option<State> {
     let one = |f: &str| std::fs::read(dir.join(f)).ok().and_then(|b| State::parse(&String::from_utf8_lossy(&b)));
-    State::pick(one("state"), one("state.bak"))
+    State::pick(one(files[0]), one(files[1]))
 }
 
 /// Writes both copies in place, the backup first, each on the disk before the next.
 pub fn write(dir: &Path, s: &State) -> std::io::Result<()> {
+    write_as(dir, STATE, s)
+}
+
+pub fn write_as(dir: &Path, files: [&str; 2], s: &State) -> std::io::Result<()> {
+    // Everything the state may name is on the disk itself first, not only on its way there. (syncfs alone hands a FAT partition's
+    // changes to the drive without telling it to keep them: the drive could then keep the state and lose the file it names. A folder's
+    // fsync has the drive write out what it has. install/powercut.py tries every order.)
+    let d = std::fs::File::open(dir)?;
+    unsafe { libc::syncfs(std::os::fd::AsRawFd::as_raw_fd(&d)) };
+    let _ = d.sync_all();
     let bytes = s.clone().sealed();
-    for f in ["state.bak", "state"] {
+    for f in [files[1], files[0]] {
         let mut h = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(dir.join(f))?;
         h.seek(SeekFrom::Start(0))?;
         h.write_all(&bytes)?;

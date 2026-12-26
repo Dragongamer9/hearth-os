@@ -38,6 +38,10 @@ struct output {
 	 * disconnected and connected again.
 	 */
 	uint64_t id_bit;
+
+	/* Firebox (motion.c): when the last animated frame was, and how many came late in a row */
+	int64_t motion_last;
+	int motion_late;
 };
 
 #undef LAB_NR_LAYERS

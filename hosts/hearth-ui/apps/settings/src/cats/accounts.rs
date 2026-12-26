@@ -756,7 +756,7 @@ fn users(a: &App) -> E<'_> {
         let removable = can_manage && !me_ && !player;
         let kind = if player { "Multi-seat player" } else if kit::b_of(x, "admin") { "Administrator" } else { "Standard account" };
         let row_ = container(row![avatar(&p, &full, &kit::s_of(x, "picture"), 38.0), column![ts(format!("{full}{}", if me_ { "  (you)" } else { "" }), sz(15.0), p.text), t(format!("{name} · {kind}"), sz(12.0), p.muted)].spacing(3.0).width(Length::Fill), if removable { E::from(ui::glyph(G::Chevron, p.muted, 14.0, 2.0)) } else { Space::new().into() }].spacing(14.0).align_y(iced::Center)).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None));
-        c = c.push(if removable { E::from(iced::widget::mouse_area(row_).on_press(Msg::Pick(name.clone())).interaction(iced::mouse::Interaction::Pointer)) } else { row_.into() });
+        c = c.push(if removable { E::from(crate::widgets::tappable(&p, p.r(10.0), &name, kind, false, row_, Msg::Pick(name.clone()))) } else { row_.into() });
         if st.picked == name && st.confirm.is_empty() {
             let adm = kit::b_of(x, "admin");
             c = c.push(indent(column![
@@ -909,7 +909,7 @@ fn online(a: &App) -> E<'_> {
         let used: Vec<String> = USES.iter().filter(|u| kit::b_of(&usev, u.0)).map(|u| u.2.to_lowercase()).collect();
         let sub = format!("{kl}{} · used for {}", if !user.is_empty() && !name.contains(&user) { format!(" · {user}") } else { String::new() }, if used.is_empty() { "nothing yet".to_string() } else { used.join(", ") });
         let open = one || st.open_acct == id;
-        c = c.push(iced::widget::mouse_area(irow(&p, icon, name.clone(), sub, E::from(row![chip(&p, "Signed in", Kind::Ok), ui::glyph(if open { G::Down } else { G::Chevron }, p.muted, 14.0, 2.0)].spacing(10.0).align_y(iced::Center)))).on_press(Msg::AcctOpen(id.clone())).interaction(iced::mouse::Interaction::Pointer));
+        c = c.push(crate::widgets::tappable(&p, p.r(10.0), &name, "", false, irow(&p, icon, name.clone(), sub, E::from(row![chip(&p, "Signed in", Kind::Ok), ui::glyph(if open { G::Down } else { G::Chevron }, p.muted, 14.0, 2.0)].spacing(10.0).align_y(iced::Center))), Msg::AcctOpen(id.clone())));
         if open {
             let mut inner = Column::new().spacing(8.0);
             for (u, ic, title, s) in USES.iter().filter(|u| kit::b_of(&can, u.0)) {
@@ -927,7 +927,7 @@ fn online(a: &App) -> E<'_> {
     for (k, ic, title, sub) in KINDS {
         let needs = (*k == "google" || *k == "microsoft") && st.prov.get(*k).map(|x| !kit::b_of(x, "ready")).unwrap_or(false);
         let right = row![if needs { chip(&p, "Needs setting up", Kind::Off) } else { E::from(Space::new()) }, ui::glyph(if st.adding == *k { G::Down } else { G::Chevron }, p.muted, 14.0, 2.0)].spacing(10.0).align_y(iced::Center);
-        c = c.push(iced::widget::mouse_area(irow(&p, *ic, *title, *sub, E::from(right))).on_press(Msg::Form(k.to_string())).interaction(iced::mouse::Interaction::Pointer));
+        c = c.push(crate::widgets::tappable(&p, p.r(10.0), title, sub, false, irow(&p, *ic, *title, *sub, E::from(right)), Msg::Form(k.to_string())));
     }
     if !st.adding.is_empty() {
         let k = st.adding.as_str();

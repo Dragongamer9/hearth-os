@@ -162,23 +162,34 @@ def unroll(d, prefix=''):
 
 
 # ---------------------------------------------------------------------- controllers
+# What HHD calls a controller's emulation mode: controller_mode on most handhelds, xinput on the Legion Go
+# (controllers.legion_go.xinput) and Legion Go S (controllers.legion_gos.xinput).
+MODE_KEYS = ('controller_mode', 'xinput')
+
+
+def mode_key(val):
+    """The name of this controller's emulation mode setting, or None (not a controller HHD emulates)."""
+    return next((k for k in MODE_KEYS if isinstance(val, dict) and isinstance(val.get(k), dict) and 'mode' in val[k]), None)
+
+
 def controllers(st, sets=None):
-    """The handheld controllers HHD manages: [{key, name, mode, modes, children, nintendo, swapXbox}].
+    """The handheld controllers HHD manages: [{key, name, modeKey, mode, modes, children, nintendo, swapXbox}].
     key is the part after 'controllers.' (rog_ally, legion_go, handheld...); modes are the emulation types this
     device offers (from HHD's settings tree), children the options of each."""
     sets = sets or {}
     out = []
     for key, val in sorted((st.get('controllers') or {}).items()):
-        if not isinstance(val, dict) or not isinstance(val.get('controller_mode'), dict):
+        mk = mode_key(val)
+        if not mk:
             continue
         dset = ((sets.get('controllers') or {}).get(key) or {})
-        modes_tree = (((dset.get('children') or {}).get('controller_mode') or {}).get('modes') or {})
-        modes = list(modes_tree) or [m for m in val['controller_mode'] if m != 'mode']
+        modes_tree = (((dset.get('children') or {}).get(mk) or {}).get('modes') or {})
+        modes = list(modes_tree) or [m for m in val[mk] if m != 'mode']
         children = {m: list(((modes_tree.get(m) or {}).get('children') or {})) for m in modes}
         for m in modes:
-            if not children[m] and isinstance(val['controller_mode'].get(m), dict):
-                children[m] = list(val['controller_mode'][m])
-        out.append({'key': key, 'name': dset.get('title') or key.replace('_', ' ').title(), 'mode': val['controller_mode'].get('mode'),
+            if not children[m] and isinstance(val[mk].get(m), dict):
+                children[m] = list(val[mk][m])
+        out.append({'key': key, 'name': dset.get('title') or key.replace('_', ' ').title(), 'modeKey': mk, 'mode': val[mk].get('mode'),
                     'modes': modes, 'children': children, 'nintendo': val.get('nintendo_mode'), 'swapXbox': val.get('swap_xbox')})
     return out
 
@@ -242,10 +253,12 @@ def set_mode(name):
 # colour). Fan: only "full speed" (a fan curve is HHD's to edit).
 EXTRAS = [
     (r'^controllers\.[^.]+\.imu$', 'controller', 'Motion controls (gyro)', 'Games that support gyro aiming can use it'),
-    (r'^controllers\.[^.]+\.controller_mode\.(?P<mode>[^.]+)\.paddles_as$', 'controller', 'Back buttons', 'What the extra buttons on the back do'),
-    (r'^controllers\.[^.]+\.controller_mode\.(?P<mode>[^.]+)\.noob_mode$', 'controller', 'Back buttons as keyboard', 'Left back button opens the keyboard'),
+    (r'^controllers\.[^.]+\.imu\.mode$', 'controller', 'Motion controls (gyro)', 'Which side of the controller games read the gyro from'),
+    (r'^controllers\.[^.]+\.(?:controller_mode|xinput)\.(?P<mode>[^.]+)\.paddles_as$', 'controller', 'Back buttons', 'What the extra buttons on the back do'),
+    (r'^controllers\.[^.]+\.(?:controller_mode|xinput)\.(?P<mode>[^.]+)\.noob_mode$', 'controller', 'Back buttons as keyboard', 'Left back button opens the keyboard'),
     (r'^controllers\.[^.]+\.swap_xbox$', 'controller', 'Swap Guide and Quick Access buttons', 'For a handheld whose Guide button is in an awkward place'),
     (r'^controllers\.[^.]+\.swap_armory$', 'controller', 'Swap the side buttons with View and Menu', ''),
+    (r'^controllers\.[^.]+\.swap_legion(?:_v2)?$', 'controller', 'Swap the Legion buttons with View and Menu', ''),
     (r'^controllers\.[^.]+\.swap_guide$', 'controller', 'Swap Guide with View and Menu', ''),
     (r'^tdp\.[^.]+\.fan_full_speed$', 'fan', 'Fan at full speed', 'Cooler and louder; the power limit still applies'),
     (r'^rgb\.[^.]+\.mode\.mode$', 'lights', 'Lights', 'The lights around the sticks'),
@@ -305,7 +318,7 @@ def extras(st, sets):
             if not m:
                 continue
             mode = m.groupdict().get('mode')
-            if mode and u.get(key.split('.controller_mode.')[0] + '.controller_mode.mode') != mode:
+            if mode and u.get('.'.join(key.split('.')[:3]) + '.mode') != mode:
                 continue   # back buttons of an emulation mode that isn't in use
             node = setting_node(sets, key)
             c = control(key, node, u[key]) if node else None

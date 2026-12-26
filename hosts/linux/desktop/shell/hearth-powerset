@@ -22,6 +22,8 @@ SYS = os.environ.get('HEARTH_POWERSET_SYS', '/sys')
 PROC = os.environ.get('HEARTH_POWERSET_PROC', '/proc')
 ETC = os.environ.get('HEARTH_POWERSET_ETC', '/etc')
 PROVEN = '/var/lib/hearth/hibernate-proven'
+# A system that can't bring a hibernated PC back says so here, in one sentence (Hearth from scratch): then it's never offered.
+NEVER = os.environ.get('HEARTH_NO_HIBERNATE', '/usr/share/nimbus/no-hibernate')
 LID_KEYS = ('HandleLidSwitch', 'HandleLidSwitchExternalPower', 'HandleLidSwitchDocked')
 LID_ACTIONS = ('suspend', 'hibernate', 'lock', 'poweroff', 'ignore')
 PATH_RE = re.compile(r'^/org/freedesktop/UPower/devices/[A-Za-z0-9_]{1,80}$')
@@ -148,7 +150,9 @@ def hibernate_check(sysfs=None, proc=None, can=None):
     used = max(0, mi.get('MemTotal', 0) - mi.get('MemAvailable', 0)) + sum(u for _, _, u in disk_swaps(proc))
     swap = sum(s for _, s, _ in disk_swaps(proc))
     r = {'can': False, 'why': '', 'proven': os.path.exists(PROVEN), 'swap': swap, 'needed': used, 'memory': mi.get('MemTotal', 0)}
-    if 'disk' not in read(os.path.join(sysfs, 'power', 'state')).split():
+    if read(NEVER).strip():
+        r['why'] = read(NEVER).strip()
+    elif 'disk' not in read(os.path.join(sysfs, 'power', 'state')).split():
         r['why'] = "This PC's firmware or kernel doesn't offer hibernation"
     elif re.search(r'\[(integrity|confidentiality)\]', read(os.path.join(sysfs, 'kernel', 'security', 'lockdown'))):
         r['why'] = 'Secure Boot locks hibernation away on this PC (the kernel is in lockdown)'

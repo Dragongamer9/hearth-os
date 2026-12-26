@@ -6,15 +6,26 @@
 #   VARS      a file for the firmware's own settings (its start-up list), kept between starts.
 #   MMC=1     the disk is built-in storage (/dev/mmcblk0) instead of a virtual PC's own kind of disk. QEMU's firmware can't start
 #             from that, so KERNEL (a file) and APPEND (its start line) say what starts.
+#   WRITES=FILE  every write the virtual PC makes to the disk is kept there, in order (install/powercut.py reads it).
 #   SECONDS_MOST=N  how long it may take (420).
 set -uo pipefail
 disk="$1"; log="$2"; second=()
 [ -n "${3:-}" ] && second=(-drive file="$3",format=raw,if=virtio,readonly=on)
 vars="${VARS:-$(mktemp)}"; [ -s "$vars" ] || cp /usr/share/OVMF/OVMF_VARS_4M.fd "$vars"
 first=(-drive file="$disk",format=raw,if=virtio)
+if [ -n "${WRITES:-}" ]; then
+  : > "$WRITES"
+  first=(-blockdev "driver=blklogwrites,node-name=hd,file.driver=file,file.filename=$disk,log.driver=file,log.filename=$WRITES,log-sector-size=512" -device virtio-blk-pci,drive=hd,bootindex=1)
+fi
 if [ -n "${MMC:-}" ]; then
   # (the second disk takes the first one's place too, so it's /dev/vdb as always)
   first=(-device sdhci-pci -drive file="$disk",format=raw,if=none,id=mmc -device sd-card,drive=mmc "${second[@]}" -kernel "$KERNEL" -append "$APPEND")
+fi
+# ONLY="..."  QEMU's words for the one drive there is, of another kind (the second disk comes after it as /dev/vdb: an empty one is /dev/vda).
+if [ -n "${ONLY:-}" ]; then
+  e="$(mktemp)"; truncate -s 1M "$e"
+  # shellcheck disable=SC2206
+  first=($ONLY -drive file="$e",format=raw,if=virtio)
 fi
 accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 timeout "${SECONDS_MOST:-420}" qemu-system-x86_64 "${accel[@]}" -m 2048 -smp 2 -nographic \

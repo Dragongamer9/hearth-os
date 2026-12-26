@@ -1,6 +1,7 @@
 #!/bin/bash
 # Hearth's gamescope (hosts/gamescope-hearth): Debian's own gamescope from trixie-backports (what Hearth OS installs),
-# built the way Debian builds it, with one patch: the cooler's screen leased out (hearth_lease.h). Plus the helper that
+# built the way Debian builds it, with two patches: the cooler's screen leased out (hearth_lease.h), and the keyboard or
+# the pointer going to no surface no longer stops it (gamescope-no-surface.patch). Plus the helper that
 # shows the cooler's pictures (hearth-cooler-kms). Run in Debian trixie (Hearth OS's own base). Used by
 # gamescope-hearth.yml (CI) and quick-update.yml (the Session part carries it, in gamescope/).
 #   gamescope-hearth-build.sh <repo root> <out folder>
@@ -34,6 +35,10 @@ cp "$here/hearth_lease.h" src/Backends/hearth_lease.h
 patch -p1 --fuzz=2 < "$here/gamescope-hearth-lease.patch" \
   || { echo "::error title=Hearth gamescope::the lease patch doesn't fit Debian's gamescope $ver"; exit 1; }
 grep -q 'hearth_lease_start' src/Backends/DRMBackend.cpp
+# the keyboard or the pointer given to "no surface" stopped gamescope, and Game Mode with it (Dec 24, 2026)
+patch -p1 --fuzz=2 < "$here/gamescope-no-surface.patch" \
+  || { echo "::error title=Hearth gamescope::the no-surface patch doesn't fit Debian's gamescope $ver"; exit 1; }
+[ "$(grep -c 'notify_clear_focus( wlserver.wlr.seat )' src/wlserver.cpp)" -ge 2 ] || { echo "::error title=Hearth gamescope::the no-surface patch isn't in"; exit 1; }
 DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -uc -us -nc > /tmp/gs-build.log 2>&1 \
   || { grep -E 'error:|undefined reference|ld returned|dpkg-.*error' /tmp/gs-build.log | sort | uniq -c | sort -rn | head -20 | while read -r l; do echo "::error title=Hearth gamescope build::$l"; done; tail -30 /tmp/gs-build.log; exit 1; }
 deb=$(ls ../gamescope_*.deb | head -1)
@@ -47,9 +52,9 @@ done
 gcc -O2 -Wall -Wextra -Werror -o "$out/hearth-cooler-kms" "$here/hearth-cooler-kms.c" $(pkg-config --cflags --libs libdrm)
 strip "$out/hearth-cooler-kms"
 install -m644 LICENSE "$out/LICENSE" 2>/dev/null || install -m644 debian/copyright "$out/LICENSE"
-printf "Hearth's gamescope: Debian's gamescope %s (BSD-2-Clause; Valve and the gamescope authors) with Hearth's lease\npatch, and hearth-cooler-kms. Source and patch:\nhttps://github.com/%s/tree/%s/hosts/gamescope-hearth\n" \
+printf "Hearth's gamescope: Debian's gamescope %s (BSD-2-Clause; Valve and the gamescope authors) with Hearth's lease\nand no-surface patches, and hearth-cooler-kms. Source and patch:\nhttps://github.com/%s/tree/%s/hosts/gamescope-hearth\n" \
   "$ver" "${GITHUB_REPOSITORY:-Dragongamer9/hearth-os}" "${GITHUB_SHA:-bughunt}" > "$out/SOURCE.txt"
 echo "$ver" > "$out/VERSION"
 grep -qa 'hearth: the cooler' "$out/gamescope" || { echo "::error title=Hearth gamescope::the patch isn't in the program"; exit 1; }
 "$out/gamescope" --version 2>&1 | head -2 || { echo "::error title=Hearth gamescope::it doesn't run"; exit 1; }
-echo "::notice title=Hearth gamescope::built from Debian's gamescope $ver with the lease patch; $(du -sh "$out" | cut -f1)"
+echo "::notice title=Hearth gamescope::built from Debian's gamescope $ver with the lease and no-surface patches; $(du -sh "$out" | cut -f1)"

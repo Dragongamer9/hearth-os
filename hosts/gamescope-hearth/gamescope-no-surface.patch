@@ -1,0 +1,28 @@
+--- a/src/wlserver.cpp
++++ b/src/wlserver.cpp
+@@ -2284,7 +2284,11 @@
+ 	wlr_seat_set_keyboard( wlserver.wlr.seat, wlserver.wlr.virtual_keyboard_device );
+ 
+ 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard( wlserver.wlr.seat );
+-	if ( keyboard == nullptr )
++	// Hearth: nobody to give the keyboard to (the focused surface is gone, or its window's own hasn't come yet).
++	// wlroots stops the program when it's handed no surface.
++	if ( surface == nullptr )
++		wlr_seat_keyboard_notify_clear_focus( wlserver.wlr.seat );
++	else if ( keyboard == nullptr )
+ 		wlr_seat_keyboard_notify_enter( wlserver.wlr.seat, surface, nullptr, 0, nullptr);
+ 	else
+ 		wlr_seat_keyboard_notify_enter( wlserver.wlr.seat, surface, keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
+@@ -2478,7 +2482,11 @@
+ 
+ 	wlserver_oncursorevent();
+ 	wlr_seat_pointer_warp( wlserver.wlr.seat, wlserver.mouse_surface_cursorx, wlserver.mouse_surface_cursory );
+-	wlr_seat_pointer_notify_enter( wlserver.wlr.seat, wlrsurface, wlserver.mouse_surface_cursorx, wlserver.mouse_surface_cursory );
++	// Hearth: the same for the pointer.
++	if ( wlrsurface == nullptr )
++		wlr_seat_pointer_notify_clear_focus( wlserver.wlr.seat );
++	else
++		wlr_seat_pointer_notify_enter( wlserver.wlr.seat, wlrsurface, wlserver.mouse_surface_cursorx, wlserver.mouse_surface_cursory );
+ }
+ 
+ void wlserver_clear_dropdowns()

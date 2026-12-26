@@ -5,16 +5,19 @@
 //!   built into Hearth OS, plus the private list on the owner's own devices;
 //! * [`release`]: an app's newest release on GitHub (its AppImage, SHA256SUMS.txt, what's new);
 //! * [`files`]: installing, updating (one swap), checking and repairing, uninstalling (settings kept, or to the Trash);
+//! * [`deb`]: apps that come only as a .deb: installed on the system with the admin password, read live from dpkg;
 //! * [`net`]: downloads through curl, with time limits, that can be cancelled;
 //! * [`parts`]: quick updates for Hearth's own apps and Mantel (hearth-part does the work);
 //! * [`flathub`]: Flatpak apps: Flathub's list and the flatpak command (install, updates, permissions);
 //! * [`appimagehub`]: AppImages: AppImageHub's list, the newest AppImage on GitHub, ~/Applications;
 //! * [`opens`]: Flatpak and AppImage files and Flathub / AppImageHub links opening in the Store;
+//! * [`steam`]: Steam from Valve, on a Hearth that doesn't come with it (Hearth from scratch);
 //! * [`prefs`]: the Store's own settings (settings_file.rs: atomic, .bak, merged, never written by opening it).
 
 pub mod appimagehub;
 pub mod catalog;
 pub mod check;
+pub mod deb;
 pub mod files;
 pub mod flathub;
 pub mod net;
@@ -23,6 +26,7 @@ pub mod parts;
 pub mod paths;
 pub mod prefs;
 pub mod release;
+pub mod steam;
 pub mod system;
 
 /// This PC's Hearth OS version ("1.17") and edition ("Fedora edition"); the Store's pictures read the fixture's.

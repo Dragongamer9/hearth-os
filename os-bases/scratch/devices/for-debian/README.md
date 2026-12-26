@@ -1,7 +1,7 @@
 # The Chromebook fixes, for Hearth OS on Debian
 
 The same two fixes Hearth from scratch has in Rust (`init/src/touch.rs`, `init/src/modules.rs`), as files Debian can use as they
-are. Not part of any Hearth OS yet: they go into it when the owner says so. Both do nothing on a PC that isn't a Chromebook.
+are. Not used: Hearth OS on Debian does both in `os/system_files/usr/libexec/nimbus/hearth-machine-fit` (Dec 24, 2026). Both do nothing on a PC that isn't a Chromebook.
 
 - `50-hearth-chromebook-sound.rules` → `/usr/lib/udev/rules.d/`: the sound processor's driver for a Chromebook whose maker isn't
   written as "Google" (HP's), before the plain sound driver takes the chip.

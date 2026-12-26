@@ -150,6 +150,7 @@ h1.xl{font-size:62px;line-height:1.0;letter-spacing:-.025em;margin:14px 0 0}
 .legend{margin-top:12px;font-size:14px;line-height:1.6}
 .legend span{display:inline-flex;align-items:center;gap:7px;margin-right:14px}
 .legend span::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--c,var(--muted))}
+.dcard .small{margin-top:8px;font-size:14px;color:var(--warn,#ffcf5a)}
 .dcard .why{margin-top:auto;font-size:14px;color:var(--danger)}
 /* Erase */
 .warnbig{width:96px;height:96px;border-radius:48px;margin:0 auto;background:rgba(229,72,77,.14);display:grid;place-items:center;color:var(--danger)}
@@ -344,7 +345,7 @@ const MOCK = (() => {
         parts: [{dev: '/dev/nvme0n1p1', size: 0.1 * G, fs: 'vfat'}, {dev: '/dev/nvme0n1p2', size: 0.016 * G}, {dev: '/dev/nvme0n1p3', size: 1023.4 * G, fs: 'ntfs'}, {dev: '/dev/nvme0n1p4', size: 0.7 * G, fs: 'ntfs'}]},
       {dev: '/dev/sda', size: 2000398934016, model: 'WD Blue SA510 2TB', tran: 'sata', live: false, tooSmall: false, windows: false, systems: [{kind: 'linux', name: 'SteamOS', part: '/dev/sda8'}],
         parts: [{dev: '/dev/sda1', size: 0.06 * G, fs: 'vfat'}, {dev: '/dev/sda4', size: 5.4 * G, fs: 'btrfs'}, {dev: '/dev/sda5', size: 5.4 * G, fs: 'btrfs'}, {dev: '/dev/sda8', size: 1989 * G, fs: 'ext4'}]},
-      {dev: '/dev/sdb', size: 64023257088, model: 'SanDisk Ultra 64GB', tran: 'usb', live: false, tooSmall: true, windows: false, systems: [], parts: []}]};
+      {dev: '/dev/sdb', size: /[?&]tiny\b/.test(q) ? 16013942784 : 31268536320, model: 'SanDisk Ultra 32GB', tran: 'usb', live: false, tooSmall: /[?&]tiny\b/.test(q), small: !/[?&]tiny\b/.test(q), windows: false, systems: [], parts: []}]};
     if (m === 'sys.status') return {wifi: {available: true, on: true, ssid: null, bars: 0}, bt: /[?&]nobt\b/.test(q) ? {available: false, on: false} : {available: true, on: true}};
     if (m === 'wifi.scan') return [{ssid: 'Casa Wifi 5G', bars: 4, secure: true}, {ssid: 'Hearth Lab', bars: 3, secure: true}, {ssid: 'Coffee Shop Guest', bars: 2, secure: false}];
     if (m === 'wifi.connect') return {ok: true};
@@ -543,18 +544,20 @@ VIEWS.wifi = () => {
     <button class="btn p" data-f data-first data-k="next" data-act="next">${online ? 'Next' : 'Skip'}</button></div>`;
 };
 
+// What a new Hearth OS leaves free: it takes about 19 GB, plus 3 GB for starting up.
+const roomLeft = d => Math.max(1, Math.round(d.size / 1e9 - 22));
 function dcard(d, n, one) {
   const tran = d.tran === 'nvme' ? 'NVMe SSD' : d.tran === 'usb' ? 'USB drive' : d.tran === 'mmc' ? 'SD card / eMMC' : d.tran ? d.tran.toUpperCase() + ' drive' : 'Drive';
   const sys = d.systems || [], parts = (d.parts || []).filter(p => p && p.size > 0);
   const kindOf = p => { const s = sys.find(x => x.part === p.dev || x.shrink === p.dev); return s ? s.kind : ''; };
   const colour = k => k === 'windows' ? 'var(--win)' : k === 'linux' ? 'var(--accent2)' : 'var(--panel3)';
   let what;
-  if (d.tooSmall) what = `<div class="why">Too small: Hearth OS needs at least 69 GB</div>`;
+  if (d.tooSmall) what = `<div class="why">Too small: Hearth OS needs at least 31 GB</div>`;
   else {
     const bar = parts.length ? `<div class="pbar">${parts.map(p => `<i style="width:${Math.max(.6, p.size / d.size * 100).toFixed(2)}%;background:${colour(kindOf(p))}"></i>`).join('')}</div>` : '<div class="pbar"></div>';
     const legend = sys.length ? sys.map(s => { const p = parts.find(x => x.dev === s.part); return `<span style="--c:${colour(s.kind)}">${esc(s.name)}${p ? ' · ' + gb(p.size) : ''}</span>`; }).join('')
       : parts.length ? '<span>Files, no system found</span>' : '<span>Empty</span>';
-    what = `${bar}<div class="legend">${legend}</div>`;
+    what = `${bar}<div class="legend">${legend}</div>${d.small ? `<div class="small">Small drive: about ${roomLeft(d)} GB left free</div>` : ''}`;
   }
   return `<button class="panel dcard ${one ? 'one' : ''} ${S.disk === d.dev ? 'cur' : ''}" data-f data-k="disk-${n}" data-act="act-disk" data-dev="${esc(d.dev)}" ${d.tooSmall ? 'disabled' : ''} ${!d.tooSmall && (S.disk === d.dev || (!S.disk && n === firstUsable())) ? 'data-first' : ''}>
     <span class="ic">${d.tran === 'usb' ? IC.usb : IC.drive}</span><span class="nm">${esc(d.model)}</span><span class="sub">${gb(d.size)} · ${tran} · ${esc(d.dev)}</span>${what}</button>`;
@@ -565,7 +568,7 @@ VIEWS.drive = () => {
   let body, usable = false;
   if (!S.disks) body = `<div class="panel list">${note('Looking at the drives in this PC…')}</div>`;
   else if (i && i.efi === false) body = `<div class="panel list">${row('bios', IC.power, 'Started in legacy (BIOS) mode', 'Hearth OS needs UEFI. Restart, open your PC\'s boot menu and pick the USB stick\'s UEFI entry.', '', '', true)}</div>`;
-  else if (!S.disks.length) body = `<div class="panel list">${row('none', IC.drive, 'No drive to install on', 'Hearth OS needs an internal drive (or a second USB drive) of at least 69 GB.', 'act-redisks', `<span class="v">${IC.refresh}</span>`)}</div>`;
+  else if (!S.disks.length) body = `<div class="panel list">${row('none', IC.drive, 'No drive to install on', 'Hearth OS needs an internal drive (or a second USB drive) of at least 31 GB.', 'act-redisks', `<span class="v">${IC.refresh}</span>`)}</div>`;
   else { usable = firstUsable() >= 0; body = `<div class="drives" id="drives">${S.disks.map((d, n) => dcard(d, n, S.disks.length === 1)).join('')}</div>`; }
   const many = S.disks && S.disks.length > 1;
   return `<h1>Where should Hearth OS go?</h1><p class="lead">${many ? 'Use ◀ ▶ to look through your drives. ' : ''}Hearth OS takes the whole drive you pick. Nothing changes until the last step.</p>
@@ -582,6 +585,7 @@ VIEWS.confirm = () => {
   return `<div class="warnbig">${IC.warn}</div>
       <h1 style="margin-top:22px">Erase ${esc(d.model)}?</h1>
       <p class="lead" style="margin:6px auto 0;max-width:720px">${what}Everything on this ${gb(d.size)} drive will be erased when the install starts, and Hearth OS will be the only system on it.</p>
+      ${d.small ? `<p class="muted" style="margin:10px 0 0">It's a small drive: about ${roomLeft(d)} GB will be left for your apps and files, and a big system update may need some of it.</p>` : ''}
       <p class="muted" style="margin:10px 0 0">Nothing happens yet: you'll see everything once more before it starts.</p>
     <div class="acts" style="margin-top:34px"><button class="btn" data-f data-k="back" data-act="back">Choose another</button>
       <button class="btn d lg hold" data-f data-first data-k="erase" data-hold="1500" data-act="erase"><span class="fill"></span><span class="lbl">${S.input === 'pad' ? 'Hold Ⓐ' : S.input === 'touch' ? 'Press and hold' : 'Hold Enter'} to erase this drive</span></button></div>`;

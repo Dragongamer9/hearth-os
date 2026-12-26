@@ -328,7 +328,8 @@ def install_dorion(fetch=None, root=None, desktop=None):
     arch = deb_arch()
     if not arch:
         raise Fail('Dorion has no download for this processor')
-    if not which('dpkg-deb'):
+    import hearth_deb
+    if not hearth_deb.can(which):
         raise Fail('dpkg-deb is needed to unpack Dorion')
     progress(5, 'Asking GitHub for Dorion\'s newest release')
     rel = json.loads(fetch('https://api.github.com/repos/%s/releases/latest' % DORION_REPO).decode('utf-8'))
@@ -345,7 +346,7 @@ def install_dorion(fetch=None, root=None, desktop=None):
         new = root + '.new'
         shutil.rmtree(new, ignore_errors=True)
         os.makedirs(new)
-        code, _, err = run(['dpkg-deb', '-x', deb, new], 300)
+        code, _, err = run(hearth_deb.unpack_cmd(deb, new, which), 300)
         if code != 0 or not os.path.exists(os.path.join(new, 'usr', 'bin', 'dorion')):
             shutil.rmtree(new, ignore_errors=True)
             raise Fail("Dorion's package couldn't be unpacked")

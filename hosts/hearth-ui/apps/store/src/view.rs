@@ -29,12 +29,21 @@ fn lit(a: &App, id: &str) -> bool {
     a.focus == id && a.dlg.is_none() && !a.menu
 }
 
+/// A program for the whole PC (Hearth from scratch: Tailscale, Podman...), not an app with a window.
+pub fn whole_pc(e: &Entry) -> bool {
+    e.kind == Kind::Store && e.part.as_ref().is_some_and(|p| p.system)
+}
+
 /// How it's kept on this PC: an AppImage, or a Hearth app's files (a Store app: its Store copy, not part of Hearth OS).
 pub fn installs_as(e: &Entry) -> &'static str {
-    if e.kind == Kind::Store { "Hearth app files in your home folder" } else { "AppImage in your home folder" }
+    if e.kind == Kind::Steam { "Valve's own files in your home folder" } else if whole_pc(e) { "For everyone on this PC, beside the system" } else if e.kind == Kind::Store { "Hearth app files in your home folder" } else if e.deb.is_some() { "A .deb, with your admin password" } else { "AppImage in your home folder" }
+}
+/// Under "Installs as" and "Needs": what it asks of you.
+pub fn asks(e: &Entry) -> &'static str {
+    if whole_pc(e) { "asks for an administrator's password, no restart" } else if e.deb.is_some() { "asks for your admin password, no restart" } else { "no password, no restart" }
 }
 fn kind_word(e: &Entry) -> &'static str {
-    if e.kind == Kind::Store { "Hearth app" } else { "AppImage" }
+    if e.kind == Kind::Store { "Hearth app" } else if e.deb.is_some() { ".deb" } else { "AppImage" }
 }
 
 /// A built-in entry's button on this PC (catalog::act): "Open" only when its program is really here, "Settings" for
@@ -44,6 +53,9 @@ pub fn built_button(e: &Entry) -> Option<(&'static str, Msg)> {
     if e.test {
         // a test version has its own Get and Remove (test_page), never one of these
         return None;
+    }
+    if e.part_id == "hearth-session" && crate::signin_waits() {
+        return Some(("Set up sign-in…", Msg::SigninOpen));
     }
     match catalog::act(e) {
         catalog::Act::Open => Some(("Open", Msg::Launch(e.id.clone()))),
@@ -126,7 +138,51 @@ fn pad_rows(a: &App) -> (Option<(Entry, State)>, Vec<Entry>, Vec<Entry>) {
     (hero, top, more)
 }
 
+/// "Session isn't used yet", over the Store's main pages until Set up sign-in… was pressed once: the Store's Session
+/// (Game Mode, Desktop Mode, Firebox) does nothing before that. Never pressed by itself (the owner's rule 2).
+pub fn signin_strip(a: &App) -> Option<E<'_, Msg>> {
+    if !signin_strip_here(a) {
+        return None;
+    }
+    let p = a.p;
+    let tn = tone(&p);
+    let mut words = column![
+        ts("Session isn't used yet", f(19.0), tn.text),
+        t("The Store's Game Mode, Desktop Mode and Firebox are on this PC, but signing in still uses the ones built into Hearth OS. Set it up once, and this PC restarts a minute later (Not now waits).", f(15.0), tn.muted),
+    ]
+    .spacing(z(4.0))
+    .width(Length::Fill);
+    if let Some(l) = crate::signin_live::fit_line(a.fit, Some("Set up sign-in…")) {
+        words = words.push(t(l, f(15.0), tn.muted));
+    }
+    let go = btn(&p, "Set up sign-in…", B::Primary, false, lit(a, "signin-strip"), Some(Msg::SigninOpen));
+    Some(container(row![words, go].spacing(z(24.0)).align_y(iced::Center)).padding(look::pad(z(16.0), z(20.0), z(16.0), z(20.0))).width(Length::Fill).style(look::bx(tn.card, 10.0, Some((accent(), 1.0)))).into())
+}
+
+fn signin_strip_here(a: &App) -> bool {
+    matches!(a.page, Page::Home | Page::Updates | Page::Yours | Page::BuiltIn | Page::System | Page::Library) && !a.signin_busy && crate::signin_waits()
+}
+
+/// A page with what's on top of it: "Session isn't used yet".
+pub fn with_signin_strip<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
+    match signin_strip(a) {
+        Some(s) => column![container(s).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),
+        None => body,
+    }
+}
+
 pub fn targets(a: &App) -> Vec<Target> {
+    let mut v = page_targets(a);
+    if signin_strip_here(a) {
+        for t in &mut v {
+            t.row += 1;
+        }
+        v.insert(0, tg("signin-strip", 0, Some(Msg::SigninOpen)));
+    }
+    v
+}
+
+fn page_targets(a: &App) -> Vec<Target> {
     let mut v = Vec::new();
     // the new window's Home and Store settings (hearth-store-one-store): their own targets
     if matches!(a.page, Page::Home | Page::Settings) {
@@ -282,7 +338,8 @@ pub fn targets(a: &App) -> Vec<Target> {
 }
 
 pub fn first_target(a: &App) -> String {
-    targets(a).first().map(|t| t.id.clone()).unwrap_or_default()
+    // (a page starts where it always did; Up goes to "Session isn't used yet")
+    targets(a).iter().find(|t| t.id != "signin-strip").map(|t| t.id.clone()).unwrap_or_default()
 }
 
 /// A download's size, worded as the mockups word it: "about 120 MB" for an app the Store installs and updates,
@@ -513,11 +570,12 @@ pub fn view(a: &App) -> E<'_, Msg> {
         Page::Settings => crate::one::settings(a),
         Page::App(id) if a.dlg.is_none() => match a.entry(id) {
             Some(e) if e.test => w11::test_page(a, e),
-            Some(e) if e.part.is_none() || e.kind == Kind::Store => w11::app_page(a, e),
+            Some(e) if e.part.is_none() || e.kind == Kind::Store || !e.cant.is_empty() => w11::app_page(a, e),
             _ => page_body(a),
         },
         _ => page_body(a),
     };
+    let body = with_signin_strip(a, body);
     // Looking for updates and every update under way, on top of whatever page you're on (Update all stays here).
     let body: E<Msg> = match w11::updating_strip(a).filter(|_| !matches!(a.page, Page::Work)) {
         Some(strip) => column![container(strip).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),
@@ -708,7 +766,7 @@ fn status_chip<'a>(a: &App, e: &Entry, st: &State, focused_btn: bool) -> E<'a, M
         State::Ready(..) => click(chip(&p, if e.self_updates { "Open to update" } else { "Update" }, Chip::Up), primary(e, st)),
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
         State::BuiltIn => chip(&p, built_word(e), Chip::Built),
-        State::Coming => look::dashed(chip(&p, "Coming", Chip::Coming), 13.0, tone(&p).line),
+        State::Coming => look::dashed(chip(&p, coming_word(e), Chip::Coming), 13.0, tone(&p).line),
         State::Get(_) => btn(&p, a.get_word(e, "Install"), B::Normal, false, focused_btn, if a.offline() { None } else { primary(e, st) }),
     }
 }
@@ -721,6 +779,7 @@ fn tile_sub(a: &App, e: &Entry, st: &State) -> String {
     match st {
         State::BuiltIn if e.here == catalog::Here::No => "Not on this PC".into(),
         State::BuiltIn => "Comes with Hearth OS".into(),
+        State::Coming if !e.cant.is_empty() => "Not on this Hearth".into(),
         State::Coming => "Not out yet".into(),
         State::Get(r) | State::Ready(_, r) => format!("{} · {}", kind_word(e), dl_size(e, r.size)),
         State::UpToDate(i) => format!("{} · {}", kind_word(e), mb(i.size, false)),
@@ -973,7 +1032,7 @@ fn app_chips<'a>(a: &App, e: &Entry, st: &State) -> E<'a, Msg> {
         State::Ready(i, _) => r = r.push(chip(&p, format!("Installed · {}", i.version), Chip::Ok)).push(chip(&p, "Update ready", Chip::Up)),
         State::BuiltIn if e.test => r = r.push(chip(&p, "TEST", Chip::Test)),
         State::BuiltIn => r = r.push(chip(&p, built_word(e), Chip::Built)),
-        State::Coming => r = r.push(look::dashed(chip(&p, "Coming", Chip::Coming), 13.0, tone(&p).line)),
+        State::Coming => r = r.push(look::dashed(chip(&p, coming_word(e), Chip::Coming), 13.0, tone(&p).line)),
         // what's left of it is here but it can't run: not installed, it needs repair (red flag 18)
         State::Get(_) if a.broken_copy(e) => r = r.push(chip(&p, "Needs repair", Chip::Up)),
         State::Get(_) => {}
@@ -994,13 +1053,19 @@ fn app_chips<'a>(a: &App, e: &Entry, st: &State) -> E<'a, Msg> {
     r.into()
 }
 
+/// The word for something that can't be got: not out yet, or not for this Hearth (its page says why).
+pub fn coming_word(e: &Entry) -> &'static str {
+    if e.cant.is_empty() { "Coming" } else { "Not here" }
+}
+
 pub fn open_label(e: &Entry, st: &State) -> &'static str {
     match st {
         State::Get(_) => "Install",
         State::Ready(..) if e.self_updates => "Open to update",
         State::Ready(..) => "Update",
-        State::Coming => "Coming",
+        State::Coming => coming_word(e),
         State::BuiltIn => built_button(e).map(|(l, _)| l).unwrap_or("Open"),
+        _ if whole_pc(e) && e.open.is_empty() => "Settings",
         _ => "Open",
     }
 }
@@ -1146,12 +1211,19 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     if confirmation.is_none() {
         let (good, line) = crate::signin_live_line();
         body = body.push(t(line, f(15.0), if good { tn.muted } else { Color::from_rgb8(0xf0, 0x8a, 0x7a) }));
+        let button = if crate::signin_waits() { Some("Set up sign-in…") } else if on && crate::signin_outdated() { Some("Update sign-in…") } else { None };
+        if let Some(l) = crate::signin_live::fit_line(a.fit, button) {
+            body = body.push(t(l, f(15.0), tn.text));
+        }
         if on && crate::signin_outdated() {
             body = body.push(t("The sign-in helper on this PC is older than this Session update's: Update sign-in… puts the new one in (your password once).", f(15.0), tn.muted));
         }
     }
     if let Some(enable) = confirmation {
-        body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
+        if let Some(l) = crate::signin_live::fit_line(a.fit, enable.then_some("This")) {
+            body = body.push(t(l, f(15.0), tn.text));
+        }
+        body = body.push(t(if enable { "Administrator approval is required. This PC restarts a minute after it's set up; Not now waits." } else { "Administrator approval is required. You can sign out when you're ready." }, f(15.0), tn.muted));
         body = body.push(row![
             btn(&p, "Cancel", B::Normal, false, lit(a, "signin-cancel"), Some(Msg::SigninCancel)),
             btn(&p, if enable { "Set up sign-in" } else { "Restore previous setup" }, B::Primary, false, lit(a, "signin-confirm"), Some(Msg::SigninConfirm)),
@@ -1324,7 +1396,7 @@ fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     }
     let rel = match &st {
         State::Get(r) | State::Ready(_, r) => Some(r.clone()),
-        _ => a.seen.rel(&e.id),
+        _ => a.seen.rel_of(e),
     };
     let mut left = Column::new();
     if let Some(r) = rel.as_ref().filter(|r| !r.notes.is_empty()) {
@@ -1333,7 +1405,7 @@ fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     }
     left = left.push(container(ts("About", f(21.0), tn.text)).padding(look::pad(0.0, 0.0, z(8.0), 0.0))).push(t(if e.about.is_empty() { e.card.clone() } else { e.about.clone() }, f(16.0), Pal::mix(tn.text, tn.muted, 0.12)));
     let mut facts = Column::new();
-    let pc_line = format!("This PC: {} · no password, no restart", if a.edition.is_empty() { "Hearth OS".to_string() } else { a.edition.clone() });
+    let pc_line = format!("This PC: {} · {}", if a.edition.is_empty() { "Hearth OS".to_string() } else { a.edition.clone() }, asks(e));
     match &st {
         State::BuiltIn => {
             facts = facts.push(kv(&p, "Version", format!("Comes with {}", if a.hearth.is_empty() { "Hearth OS".into() } else { format!("Hearth OS {}", a.hearth) }), None, false));
@@ -1341,7 +1413,7 @@ fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             facts = facts.push(kv(&p, "Updates", "With Hearth OS (Settings › Updates & recovery)", None, true));
         }
         State::Coming => {
-            facts = facts.push(kv(&p, "Version", "Not out yet", None, false));
+            facts = facts.push(kv(&p, "Version", if e.cant.is_empty() { "Not out yet".to_string() } else { e.cant.clone() }, None, false));
             facts = facts.push(kv(&p, "Installs as", installs_as(e), Some(pc_line), true));
         }
         _ => {
@@ -1380,7 +1452,7 @@ fn menu(a: &App) -> E<'_, Msg> {
     let items: [(&str, &str, Msg, bool); 4] = [
         ("✓", "Check and repair files", Msg::Go(Page::Repair(id.clone())), false),
         ("▤", "Show its files", Msg::ShowFiles(id.clone()), false),
-        ("↗", "Release page on GitHub", Msg::ReleasePage(id.clone()), false),
+        ("↗", if id == hearth_store::steam::ID { "Steam's website" } else { "Release page on GitHub" }, Msg::ReleasePage(id.clone()), false),
         ("trash", "Uninstall…", Msg::AskUninstall(id.clone()), true),
     ];
     let mut c = Column::new().spacing(2.0);
@@ -1591,7 +1663,7 @@ fn work(a: &App) -> E<'_, Msg> {
     let verb = if update { "Updating" } else { "Installing" };
     let title = if j.done() { format!("{} {}", e.name, if update { "is updated" } else { "is installed" }) } else { format!("{verb} {}", e.name) };
     let from = if update { format!("{} → {} · ", j.from, j.rel.version) } else { format!("{} · ", j.rel.version) };
-    let sub = format!("{from}AppImage in your home folder · from the {repo} release on GitHub");
+    let sub = if e.deb.is_some() { format!("{from}{} · from the {repo} release on GitHub", installs_as(e)) } else { format!("{from}AppImage in your home folder · from the {repo} release on GitHub") };
     let mut right = Row::new().spacing(z(12.0));
     if j.done() {
         right = right.push(btn(&p, "Open", B::Primary, true, lit(a, "open"), Some(Msg::Launch(e.id.clone())))).push(btn(&p, "Back", B::Normal, true, lit(a, "back"), Some(Msg::Back)));
@@ -1607,6 +1679,7 @@ fn work(a: &App) -> E<'_, Msg> {
         0 => (format!("Downloading... {pct}%"), format!("{} of {} · {}", mb(j.got, false).replace(" MB", ""), mb(j.total, false), speed_left(j))),
         1 => ("Checking the download...".to_string(), String::new()),
         2 => (format!("Closing {}...", e.name), String::new()),
+        3 if e.deb.is_some() => ("Installing it...".to_string(), "Hearth OS asks for your admin password".to_string()),
         3 => ("Putting it in place...".to_string(), String::new()),
         4 => (if j.was_running { format!("Opening {} again...", e.name) } else { "Writing the menu entry...".to_string() }, String::new()),
         _ => ("Done".to_string(), if j.kept { format!("{} is kept until {} has started fine.", j.from, j.rel.version) } else { String::new() }),
@@ -1616,7 +1689,7 @@ fn work(a: &App) -> E<'_, Msg> {
         row![ts(big, f(22.0), if j.error.is_empty() { tn.text } else { look::BAD }), Space::new().width(Length::Fill), t(small, f(16.0), tn.muted)].align_y(iced::Center),
         container(look::progress(&p, if j.error.is_empty() { overall } else { 0.0 }, z(12.0), Length::Fill)).padding(look::pad(z(14.0), 0.0, z(14.0), 0.0)),
     ];
-    prog = prog.push(t(if j.error.is_empty() { "Cancel works until the new version is put in place. That last step is a single swap, so the app is never left half updated.".to_string() } else { j.error.clone() }, f(15.0), if j.error.is_empty() { tn.muted } else { look::BAD }));
+    prog = prog.push(t(if j.error.is_empty() { if e.deb.is_some() { "Cancel works until it's installed. Without your admin password nothing changes.".to_string() } else { "Cancel works until the new version is put in place. That last step is a single swap, so the app is never left half updated.".to_string() } } else { j.error.clone() }, f(15.0), if j.error.is_empty() { tn.muted } else { look::BAD }));
     let prog = container(prog).padding(look::pad(z(26.0), z(24.0), z(22.0), z(24.0))).width(Length::Fill).style(look::bx(tn.card, 10.0, None));
     let st = |n: u8| -> u8 {
         if j.step > n || j.done() { 2 } else if j.step == n && j.error.is_empty() { 1 } else { 0 }
@@ -1642,10 +1715,16 @@ fn work(a: &App) -> E<'_, Msg> {
         steps = steps.push(step_row(&p, n, st(2), format!("Close {}", e.name), pron_close, close_right, None, false));
         n += 1;
     }
-    let place = if update { format!("The new AppImage takes the old one's place in one step; {} is kept until {} has started fine", j.from, j.rel.version) } else { "The AppImage goes into its own folder in one step".to_string() };
-    steps = steps.push(step_row(&p, n, st(3), "Put it in place".into(), place, right_of(3), None, false));
+    // An AppImage from before is still here: this update moves it over to the .deb.
+    let moving = hearth_store::deb::old_here(e);
+    let place = if e.deb.is_some() {
+        if moving { format!("Hearth OS installs the .deb with your admin password. The AppImage from before is kept until {} has opened fine", e.name) } else { "Hearth OS installs the .deb with your admin password".to_string() }
+    } else if update { format!("The new AppImage takes the old one's place in one step; {} is kept until {} has started fine", j.from, j.rel.version) } else { "The AppImage goes into its own folder in one step".to_string() };
+    steps = steps.push(step_row(&p, n, st(3), (if e.deb.is_some() { "Install it" } else { "Put it in place" }).into(), place, right_of(3), None, false));
     n += 1;
-    let (t5, s5) = if update {
+    let (t5, s5) = if e.deb.is_some() && moving {
+        (format!("Open {} and take the old one away", e.name), if e.reopen_note.is_empty() { "The AppImage and its menu entry go only once the new one works".to_string() } else { e.reopen_note.clone() })
+    } else if update {
         (if e.reopen_title.is_empty() { "Update the menu entry and open it again".to_string() } else { e.reopen_title.clone() }, if e.reopen_note.is_empty() { format!("{} opens where you left it", e.name) } else { e.reopen_note.clone() })
     } else {
         ("Add its menu entry".to_string(), format!("{} is in your apps menu, ready to open", e.name))
@@ -1654,9 +1733,9 @@ fn work(a: &App) -> E<'_, Msg> {
     let steps = container(steps).padding(look::pad(z(14.0), z(24.0), z(14.0), z(24.0))).width(Length::Fill).style(look::bx(tn.card, 10.0, None));
     let mut c = column![back_link(a), container(head).padding(look::pad(0.0, 0.0, z(26.0), 0.0)), prog, gap(1.0, z(20.0)), steps];
     if j.details {
-        c = c.push(container(card(&p, column![kv(&p, "From", j.rel.url.clone(), None, false), kv(&p, "To", paths::tilde(&hearth_store::files::app_file(e)), None, false), kv(&p, "SHA-256", j.rel.sha256.clone(), None, true)], false)).padding(look::pad(z(20.0), 0.0, 0.0, 0.0)));
+        c = c.push(container(card(&p, column![kv(&p, "From", j.rel.url.clone(), None, false), kv(&p, "To", match &e.deb { Some(d) => d.exe.clone(), None => paths::tilde(&hearth_store::files::app_file(e)) }, None, false), kv(&p, "SHA-256", j.rel.sha256.clone(), None, true)], false)).padding(look::pad(z(20.0), 0.0, 0.0, 0.0)));
     }
-    c = c.push(container(t("Everything happens in your home folder: no password, no restart, and nothing that starts your PC is changed.", f(16.0), tn.muted)).padding(look::pad(z(26.0), 0.0, 0.0, 0.0)));
+    c = c.push(container(t(if e.deb.is_some() { "It installs on the system like any Debian app and stays there after Hearth OS updates. No restart, and nothing that starts your PC is changed." } else { "Everything happens in your home folder: no password, no restart, and nothing that starts your PC is changed." }, f(16.0), tn.muted)).padding(look::pad(z(26.0), 0.0, 0.0, 0.0)));
     c.into()
 }
 
@@ -1667,7 +1746,7 @@ fn repair<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let i = a.inst.get(&e.id).cloned().unwrap_or_default();
     let r = a.repair.as_ref().filter(|r| r.id == e.id);
     let c = r.and_then(|r| r.check.clone());
-    let head = row![app_icon(e, z(96.0)), column![tb("Check and repair", f(38.0), tn.text), t(format!("{} {} · AppImage in your home folder", e.name, i.version), f(17.0), tn.muted)].spacing(z(6.0))].spacing(z(24.0)).align_y(iced::Center);
+    let head = row![app_icon(e, z(96.0)), column![tb("Check and repair", f(38.0), tn.text), t(format!("{} {} · {}", e.name, i.version, if i.deb { ".deb" } else { "AppImage in your home folder" }), f(17.0), tn.muted)].spacing(z(6.0))].spacing(z(24.0)).align_y(iced::Center);
     let done = if c.is_some() { 2 } else { 1 };
     let s1: String = match c.as_ref().map(|c| c.matches) {
         None => "Checking…".into(),
@@ -1689,6 +1768,8 @@ fn repair<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let nothing = c.as_ref().map(|c| c.wrong.is_empty()).unwrap_or(false);
     let fix_sub = if nothing {
         "Nothing is wrong: nothing to fix".to_string()
+    } else if need && i.deb {
+        format!("Download {} again{}, check its SHA-256 and install it again. Your admin password is asked for twice", i.version, if i.size > 0 { format!(" ({})", mb(i.size, false)) } else { String::new() })
     } else if need {
         format!("Download {} again ({}), check its SHA-256, swap it in and write the menu entry again", i.version, mb(i.size, false))
     } else {
@@ -1700,9 +1781,9 @@ fn repair<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         String::new()
     };
     let mut steps = Column::new();
-    steps = steps.push(step_row(&p, 1, done, "Check the app".into(), format!("The AppImage against the {} release's SHA-256 list", i.version), s1, None, false));
+    steps = steps.push(step_row(&p, 1, done, "Check the app".into(), if i.deb { "Each of its files against the package's own list".to_string() } else { format!("The AppImage against the {} release's SHA-256 list", i.version) }, s1, None, false));
     steps = steps.push(step_row(&p, 2, done, "Check the menu entry and icon".into(), menu_sub, if c.is_none() { String::new() } else if menu_n == 0 { "Fine".into() } else { format!("{menu_n} to fix") }, None, false));
-    steps = steps.push(step_row(&p, 3, done, "Check it can start".into(), if fuse { "AppImage support (FUSE) is there".into() } else { "FUSE isn't here, so it's unpacked to run".into() }, if c.is_none() { String::new() } else if fuse { "Fine".into() } else { "Unpacked to run".into() }, None, false));
+    steps = steps.push(step_row(&p, 3, done, "Check it can start".into(), if i.deb { if c.as_ref().map(|c| c.runnable).unwrap_or(true) { "Its program is there".into() } else { "Its program can't run".to_string() } } else if fuse { "AppImage support (FUSE) is there".into() } else { "FUSE isn't here, so it's unpacked to run".into() }, if c.is_none() { String::new() } else if fuse { "Fine".into() } else { "Unpacked to run".into() }, None, false));
     steps = steps.push(step_row(&p, 4, if c.is_some() { 1 } else { 0 }, "Fix what's wrong".into(), fix_sub, fix_right, None, false));
     let said = r.map(|r| r.said.clone()).unwrap_or_default();
     let can = c.is_some() && !fixing;
@@ -1715,7 +1796,11 @@ fn repair<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let every = r.map(|r| r.every_file).unwrap_or(false);
     let mut list = Column::new();
     let mut rows: Vec<(String, Option<hearth_store::files::Wrong>)> = wrong.iter().map(|(n, w)| (n.clone(), Some(*w))).collect();
-    if every {
+    if every && i.deb {
+        if let Some(d) = e.deb.as_ref().filter(|_| rows.is_empty()) {
+            rows.push((d.exe.clone(), None));
+        }
+    } else if every {
         for (n, ok) in [(e.file.clone(), true), (format!("hearth-store-{}.desktop", e.id), true), (format!("hearth-store-{}.svg", e.id), true)] {
             if ok && !rows.iter().any(|(x, _)| *x == n) {
                 rows.push((n, None));
@@ -1738,7 +1823,8 @@ fn repair<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         }
     }
     let data_words = if e.data_note.is_empty() { "Its settings and data".to_string() } else { e.data_note.clone() };
-    let note = format!("The app is in {}. {} are in their own folders and aren't touched. If the app has updated itself, it's checked against its new version's release.", paths::tilde(&paths::apps()), data_words);
+    let app_at = if i.deb { e.deb.as_ref().and_then(|d| std::path::Path::new(&d.exe).parent()).map(|p| p.display().to_string()).unwrap_or_default() } else { paths::tilde(&paths::apps()) };
+    let note = format!("The app is in {}. {} are in their own folders and aren't touched. If the app has updated itself, it's checked against its new version's release.", app_at, data_words);
     let title = match c.as_ref() {
         None => "Checking…".to_string(),
         Some(c) if c.wrong.is_empty() => "Nothing is wrong".to_string(),
@@ -1763,15 +1849,20 @@ fn uninstall_dialog(a: &App) -> E<'_, Msg> {
     let i = a.inst.get(&e.id).cloned().unwrap_or_default();
     let size = d.size.map(|n| mb(n, false)).filter(|s| !s.is_empty()).unwrap_or_else(|| if d.size.is_some() { "nothing yet".into() } else { "counting…".into() });
     let note = if e.keep_note.is_empty() { format!("Its settings and data stay in your home folder ({size}) and are there again if you install it later") } else { e.keep_note.replace("{size}", &size) };
-    let keep_row = container(row![column![t("Keep my settings and data", f(19.0), tn.text), t(note, f(15.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), switch(&p, d.keep, false, Some(Msg::DlgKeep))].spacing(z(18.0)).align_y(iced::Center))
+    // Steam's games and saves always stay (hearth-steam remove): said, with nothing to switch.
+    let steam = e.kind == Kind::Steam;
+    let note = if steam { format!("Always kept, in {} ({size}): get Steam again and they're there", hearth_store::paths::tilde(&hearth_store::steam::folder())) } else { note };
+    let keep_word = if steam { "Your games, saves and Steam settings stay" } else { "Keep my settings and data" };
+    let keep_end: E<'_, Msg> = if steam { Space::new().into() } else { switch(&p, d.keep, false, Some(Msg::DlgKeep)) };
+    let keep_row = container(row![column![t(keep_word, f(19.0), tn.text), t(note, f(15.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), keep_end].spacing(z(18.0)).align_y(iced::Center))
         .padding(look::pad(z(18.0), z(22.0), z(18.0), z(22.0)))
         .width(Length::Fill)
         .style(ui::surface(p, Pal::mix(tn.card, tn.text, 0.02), 9.0, None));
-    let keep_row = ring(d.focus == 0, 9.0, click(keep_row, Some(Msg::DlgKeep)));
+    let keep_row: E<'_, Msg> = if steam { keep_row.into() } else { ring(d.focus == 0, 9.0, click(keep_row, Some(Msg::DlgKeep))) };
     let facts = column![
-        kv(&p, "The app", if e.kind == Kind::Store { format!("{} {} · {}", e.name, a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_default(), installs_as(e)) } else { format!("{} {} · AppImage in your home folder · {}", e.name, i.version, mb(i.size, false)) }, None, false),
+        kv(&p, "The app", if steam { format!("Steam · {}", installs_as(e)) } else if e.kind == Kind::Store { format!("{} {} · {}", e.name, a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_default(), installs_as(e)) } else { if i.deb { format!("{} {} · .deb, taken off with your admin password", e.name, i.version) } else { format!("{} {} · AppImage in your home folder · {}", e.name, i.version, mb(i.size, false)) } }, None, false),
         kv(&p, "Its menu entry and icon", "Yes", None, false),
-        kv(&p, "Settings and data", if d.keep { "Kept (turn the switch off to move them to the Trash)" } else { "Moved to the Trash (not deleted)" }, None, false),
+        kv(&p, "Settings and data", if steam { "Kept" } else if d.keep { "Kept (turn the switch off to move them to the Trash)" } else { "Moved to the Trash (not deleted)" }, None, false),
     ];
     let body = column![
         row![app_icon(e, z(64.0)), tb(format!("Uninstall {}?", e.name), f(30.0), tn.text)].spacing(z(20.0)).align_y(iced::Center),
@@ -1814,7 +1905,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     };
     let facts = column![
         kv(&p, "This PC", this_pc(a), None, false),
-        kv(&p, "Apps install as", format!("AppImages in your home folder ({}), no password or restart", paths::tilde(&paths::apps())), None, false),
+        kv(&p, "Apps install as", format!("AppImages in your home folder ({}), no password or restart; an app that's a .deb asks for your admin password", paths::tilde(&paths::apps())), None, false),
         row![t1("List of apps", f(16.0), tn.muted), Space::new().width(Length::Fill), list_value].align_y(iced::Center).padding(look::pad(z(10.0), 0.0, z(10.0), 0.0)),
     ];
     c = c.push(card(&p, facts, false));
@@ -1864,6 +1955,7 @@ fn pad_frame(a: &App) -> E<'_, Msg> {
             overlays(a, b)
         }
     };
+    let body = with_signin_strip(a, body);
     let body = container(scrollable(container(body).padding(look::pad(z(16.0), z(70.0), z(30.0), z(70.0))).width(Length::Fill)).id(iced::widget::Id::new(PAD_PAGE)).height(Length::Fill)).height(Length::Fill);
     let hints: E<Msg> = match &a.page {
         Page::Home => look::hints(&p, vec![hint(&p, "A", "Update"), hint(&p, "Y", "What's new"), hint(&p, "≡", "More (repair, uninstall)"), hint(&p, "X", "Update all"), hint(&p, "B", "Back")], vec![hint2(&p, "LB", "RB", "Pages"), hint(&p, "⧉", "Close")]),
@@ -1924,7 +2016,7 @@ fn pad_home(a: &App) -> E<'_, Msg> {
             State::UpToDate(i) => format!("{} · Installed", i.version),
             State::Ready(i, r) => format!("{} → {}", i.version, r.version),
             State::BuiltIn => built_word(e).into(),
-            State::Coming => "Coming".into(),
+            State::Coming => coming_word(e).into(),
             State::Get(r) => format!("{} · Install", r.version),
         };
         let from = look::hex(&e.from, accent());
@@ -1943,7 +2035,7 @@ fn pad_home(a: &App) -> E<'_, Msg> {
         let st = a.state(e);
         let line = match &st {
             State::BuiltIn => built_word(e).to_string(),
-            State::Coming => "Coming".into(),
+            State::Coming => coming_word(e).into(),
             State::UpToDate(_) => "Installed".into(),
             State::Ready(..) => "Update ready".into(),
             State::Get(_) => "Install".into(),

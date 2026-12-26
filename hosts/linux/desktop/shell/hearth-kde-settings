@@ -668,7 +668,7 @@ def info_kind(kind):
         return rows_ or [['Video acceleration', 'Not available on this graphics card or driver']]
     if kind == 'opencl':
         if not shutil.which('clinfo'):
-            return [['OpenCL', 'clinfo isn\'t installed']]
+            return [['OpenCL', 'Not on this system']]
         code, out, _ = run(['clinfo', '-l'], 10)
         for line in out.splitlines():
             m = re.match(r'\s*(Platform|`--|\+--)\s*#?(\d+)?:?\s*(.+)', line)

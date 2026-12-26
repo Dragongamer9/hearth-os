@@ -63,7 +63,8 @@ jobs:
         with: { path: ~/.cache/ccache, key: "webkit-ccache-${{ github.run_id }}" }
       - name: Keep what was built
         if: ${{ !cancelled() }}
-        run: cd out && find sysroot -newer /tmp/before ! -type d -print0 | tar --zstd --null -T - -cf ../built.tar.zst && ls -la ../built.tar.zst
+        # (by when it was put there, -cnewer: CMake and others install files with the date they had in the source)
+        run: cd out && find sysroot -cnewer /tmp/before ! -type d -print0 | tar --zstd --null -T - -cf ../built.tar.zst && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: scratch-built-webkit, path: built.tar.zst, retention-days: 14, compression-level: 0 }

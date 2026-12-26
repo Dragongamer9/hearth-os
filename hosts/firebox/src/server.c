@@ -68,6 +68,7 @@
 #include "layers.h"
 #include "magnifier.h"
 #include "menu/menu.h"
+#include "motion.h"
 #include "output.h"
 #include "output-virtual.h"
 #include "regions.h"
@@ -92,6 +93,7 @@ reload_config_and_theme(void)
 {
 	/* Avoid UAF when dialog client is used during reconfigure */
 	action_prompts_destroy();
+	motion_end_all();   /* Firebox: before the theme its ghosts show goes */
 
 	/*
 	 * Cancel any pending auto-raise before reloading config in case the
@@ -123,6 +125,7 @@ reload_config_and_theme(void)
 	resize_indicator_reconfigure();
 	kde_server_decoration_update_default();
 	workspaces_reconfigure();
+	motion_reconfigure();
 	background_effect_reconfigure();   /* Firebox: the blur strength, live */
 
 	wl_event_loop_add_idle(server.wl_event_loop, nag_show_callback, NULL);
@@ -625,6 +628,7 @@ server_init(void)
 
 	/* Firebox: ext-background-effect-v1 (the blur behind a surface that asks), with Hearth's strength */
 	background_effect_init();
+	motion_init();
 
 	/*
 	 * The order in which the scene-trees below are created determines the
@@ -887,6 +891,7 @@ server_start(void)
 void
 server_finish(void)
 {
+	motion_finish();
 	background_effect_finish();
 #if HAVE_XWAYLAND
 	xwayland_server_finish();

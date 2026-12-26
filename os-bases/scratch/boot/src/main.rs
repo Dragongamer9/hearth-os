@@ -9,6 +9,12 @@
 //! the next start goes back to the one before it by itself. A main one that stops starting (two starts that never
 //! got to the screen) goes back to the one before it too. So an update can never leave the computer unable to start.
 //!
+//! **A newer hearth-boot** is never written over the one the firmware starts (`\EFI\BOOT\BOOTX64.EFI`, `\EFI\Hearth\hearth-boot.efi`:
+//! the installer's, called `a`). It's put beside it, `\hearth\boot\g1.efi`, and `a` starts it in its own place (`newer_one`), by the
+//! same rules as an update: one try, kept once Hearth is on the screen, and when it can't start, stops, hangs or never gets to
+//! the screen, the one before it is used again (`\hearth\loader`, ../state). A try that hangs restarts by itself (the firmware's
+//! watchdog). `a` only reads a few small files for it, so it works the same on firmware that can't keep a start-up list.
+//!
 //! **The start menu** shows only when a key is held while the computer starts (any arrow, Space or Esc; the volume
 //! buttons on a handheld), always on the USB stick (for 15 seconds, then the installer), when Settings asked for it, or when a start failed: Hearth, Hearth as it was before the
 //! last update, safe graphics, each slot on its own, the other systems on this computer (Windows...), the firmware's
@@ -27,8 +33,9 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Write as _;
 use core::ffi::c_void;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use core::time::Duration;
-use hearth_bootstate::{State, Why, is_entry};
+use hearth_bootstate::{LOADER, LOADER_WORD, State, Why, is_entry, loader_sum, loader_told};
 use uefi::boot::{self, LoadImageSource};
 use uefi::prelude::*;
 use uefi::proto::BootPolicy;
@@ -43,11 +50,19 @@ use uefi::{CStr16, CString16, system};
 
 // What's said goes to the PC's screen and serial line. One that doesn't take it (a serial line nobody reads) must never keep the PC from
 // starting: uefi's own print! stops hearth-boot, and turns the PC off, when a line can't be written.
+/// The console has refused something: the panic handler then says nothing at all.
+static REFUSED: AtomicBool = AtomicBool::new(false);
 struct Said<'a>(&'a mut uefi::proto::console::text::Output);
 impl core::fmt::Write for Said<'_> {
     fn write_str(&mut self, s: &str) -> core::fmt::Result {
         // (a piece that didn't go through doesn't take the rest of the line with it)
-        let _ = self.0.write_str(s);
+        #[cfg(feature = "test-panic")]
+        let refused = TEST_REFUSES.load(Relaxed) || self.0.write_str(s).is_err();
+        #[cfg(not(feature = "test-panic"))]
+        let refused = self.0.write_str(s).is_err();
+        if refused {
+            REFUSED.store(true, Relaxed);
+        }
         Ok(())
     }
 }
@@ -58,6 +73,48 @@ macro_rules! print {
 }
 macro_rules! println {
     ($($t:tt)*) => { print!("{}\n", format_args!($($t)*)) };
+}
+
+/// This start is written down as one that hasn't worked, and there's something else for a later one to go to: the start program before
+/// this one, or the system before. Only then does starting again help.
+static COUNTED: AtomicBool = AtomicBool::new(false);
+
+/// Something in here that can't be. The PC starts again only when this start counts as a failed one, which happens a few times at most
+/// before what's tried gives way to the one before it; else it's turned off. So it never goes round for ever. Nothing is said
+/// through a console that refused something before: that may be the very thing that went wrong. (uefi's own handler says it over the
+/// same line again and again, and never gets further.)
+#[panic_handler]
+fn panic(p: &core::panic::PanicInfo) -> ! {
+    static AGAIN: AtomicBool = AtomicBool::new(false);
+    let counted = COUNTED.load(Relaxed);
+    if !AGAIN.swap(true, Relaxed) && !REFUSED.load(Relaxed) {
+        println!("[hearth-boot] stopped by a mistake of its own: {p}");
+        if counted {
+            println!("[hearth-boot] starting again: what doesn't work gives way to the one before it");
+        } else {
+            println!("[hearth-boot] nothing else is left to try: turning this PC off. Start from the Hearth USB stick to put Hearth back (your files are kept on the disk).");
+        }
+        boot::stall(Duration::from_secs(if counted { 5 } else { 30 }));
+    }
+    runtime::reset(if counted { ResetType::COLD } else { ResetType::SHUTDOWN }, Status::ABORTED, None)
+}
+
+#[cfg(feature = "test-panic")]
+static TEST_REFUSES: AtomicBool = AtomicBool::new(false);
+
+/// (A test's own build stops here when its disk says so; after the console refused one line, when it says that too.)
+#[allow(unused_variables)]
+fn test_point(root: &mut Directory, at: &str) {
+    #[cfg(feature = "test-panic")]
+    if text(root, "\\hearth\\panic").as_deref() == Some(at) {
+        if there(root, "\\hearth\\refuse") {
+            TEST_REFUSES.store(true, Relaxed);
+            println!("[hearth-boot] this line is refused");
+            // it would take the next one: whatever the handler says would be seen
+            TEST_REFUSES.store(false, Relaxed);
+        }
+        panic!("a test ({at})");
+    }
 }
 
 // ------------------------------------------------------------------ files on the EFI partition
@@ -101,28 +158,33 @@ fn volume(handle: Handle) -> Option<Directory> {
 
 // ------------------------------------------------------------------ the state
 
-const STATE: [&str; 2] = ["\\hearth\\state", "\\hearth\\state.bak"];
+const STATE: [&str; 2] = ["state", "state.bak"];
 
-fn read_state(root: &mut Directory) -> Option<State> {
-    let mut one = |p| text_raw(root, p).and_then(|t| State::parse(&t));
-    let main = one(STATE[0]);
-    State::pick(main, one(STATE[1]))
+/// `files`: STATE (what to start), or LOADER (which start program).
+fn read_state(root: &mut Directory, files: [&str; 2]) -> Option<State> {
+    let mut one = |f| text_raw(root, &format!("\\hearth\\{f}")).and_then(|t| State::parse(&t));
+    let main = one(files[0]);
+    State::pick(main, one(files[1]))
 }
 
 fn text_raw(root: &mut Directory, p: &str) -> Option<String> {
     String::from_utf8(read(root, p)?).ok()
 }
 
-/// Both copies written over in place, the backup first (one of the two is always whole).
-fn write_state(root: &mut Directory, s: &mut State) {
+/// Both copies written over in place, the backup first (one of the two is always whole). Whether both are written.
+fn write_state(root: &mut Directory, files: [&str; 2], s: &mut State) -> bool {
     let bytes = s.sealed();
-    for p in [STATE[1], STATE[0]] {
+    let mut all = true;
+    for p in [files[1], files[0]].map(|f| format!("\\hearth\\{f}")) {
+        let p = p.as_str();
         let file = open(root, p, FileMode::ReadWrite).or_else(|| open(root, p, FileMode::CreateReadWrite));
         let ok = file.is_some_and(|mut f| f.set_position(0).is_ok() && f.write(&bytes).is_ok() && f.flush().is_ok());
         if !ok {
             println!("[hearth-boot] couldn't write {p}");
+            all = false;
         }
     }
+    all
 }
 
 // ------------------------------------------------------------------ starting an entry
@@ -168,11 +230,11 @@ struct LoadedImageStart {
     device: *mut c_void,
 }
 
-fn start(e: &Entry, esp: Option<Handle>) -> Result<(), String> {
-    let name = &e.name;
-    let image = boot::load_image(boot::image_handle(), LoadImageSource::FromBuffer { buffer: &e.kernel, file_path: None }).map_err(|x| format!("{name}'s kernel won't load: {x:?}"))?;
-    // The kernel's command line (UCS-2, kept alive until the kernel has started).
-    let options = CString16::try_from(e.cmdline.as_str()).map_err(|_| "the command line has characters UEFI can't hold".to_string())?;
+/// Starts a program that's in memory, with its options, as if it came from our EFI partition. Comes back only when it stopped.
+fn run(program: &[u8], options: &str, esp: Option<Handle>, before: impl FnOnce()) -> Result<(), String> {
+    let image = boot::load_image(boot::image_handle(), LoadImageSource::FromBuffer { buffer: program, file_path: None }).map_err(|x| format!("won't load: {x:?}"))?;
+    // Its options (UCS-2, kept alive for as long as it runs).
+    let options = CString16::try_from(options).map_err(|_| "can't start: its options have characters UEFI can't hold".to_string())?;
     {
         let mut li = boot::open_protocol_exclusive::<LoadedImage>(image).map_err(|x| format!("{x:?}"))?;
         unsafe { li.set_load_options(options.as_ptr().cast(), options.num_bytes() as u32) };
@@ -181,10 +243,68 @@ fn start(e: &Entry, esp: Option<Handle>) -> Result<(), String> {
             unsafe { (*(raw as *mut LoadedImage).cast::<LoadedImageStart>()).device = h.as_ptr() };
         }
     }
-    println!("[hearth-boot] starting {}: {}", if name.len() == 1 { format!("slot {name}") } else { name.clone() }, e.cmdline);
-    boot::start_image(image).map_err(|x| format!("{name}'s kernel stopped: {x:?}"))?;
+    before();
+    let r = boot::start_image(image).map_err(|x| format!("stopped: {x:?}"));
     drop(options);
-    Ok(())
+    r
+}
+
+fn start(e: &Entry, esp: Option<Handle>) -> Result<(), String> {
+    let name = &e.name;
+    run(&e.kernel, &e.cmdline, esp, || println!("[hearth-boot] starting {}: {}", words(name), e.cmdline)).map_err(|x| format!("{name}'s kernel {x}"))
+}
+
+// ------------------------------------------------------------------ a newer start program
+
+/// How long a newer start program being tried has to get going, in seconds, before the firmware restarts the PC (which then goes
+/// back to the one before it). Once it's going it does its own watching.
+const TRY_SECONDS: usize = 60;
+
+fn watchdog(seconds: usize) {
+    let _ = boot::set_watchdog_timer(seconds, 0x1_0000, None);
+}
+
+/// Only in the start program the firmware started: starts the newer one that's to be used, if there is one. Comes back when
+/// this one is to go on itself: there's none, or it can't be used.
+fn newer_one(root: &mut Directory, esp: Option<Handle>) {
+    let Some(mut s) = read_state(root, LOADER) else { return };
+    if s.good == "a" && s.trying.is_none() {
+        return;
+    }
+    let (mut pick, why) = s.choose();
+    match &why {
+        Why::Try(_) => println!("[hearth-boot] trying the newer start program {pick}"),
+        Why::FellBack(t) => println!("[hearth-boot] the start program {t} didn't get Hearth to the screen: back to {pick}"),
+        Why::OneBefore(t) => println!("[hearth-boot] the start program {t} didn't get Hearth to the screen twice: back to {pick}"),
+        Why::Main | Why::KeepsFailing => {}
+    }
+    // Written down before it's started: one that hangs has had its try. When that can't be written it isn't started at all: it could be
+    // tried for ever.
+    if !write_state(root, LOADER, &mut s) {
+        return;
+    }
+    while pick != "a" {
+        let program = read(root, &format!("\\hearth\\boot\\{pick}.efi"));
+        let sum = text_raw(root, &format!("\\hearth\\boot\\{pick}.sum"));
+        let r: Result<(), String> = match program {
+            Some(p) if sum.as_deref() == Some(loader_sum(&p).as_str()) => {
+                watchdog(TRY_SECONDS);
+                let r = run(&p, &format!("{LOADER_WORD}{pick}"), esp, || {});
+                watchdog(0);
+                r.and_then(|_| Err("ended".to_string()))
+            }
+            Some(_) => Err("isn't whole".to_string()),
+            None => Err("can't be read".to_string()),
+        };
+        if let Err(e) = r {
+            println!("[hearth-boot] the start program {pick} {e}: going on with the one before it");
+        }
+        // It may have written the state itself before it stopped.
+        s = read_state(root, LOADER).unwrap_or(s);
+        s.cannot_start(&pick);
+        write_state(root, LOADER, &mut s);
+        pick = s.good.clone();
+    }
 }
 
 // ------------------------------------------------------------------ other systems
@@ -274,6 +394,20 @@ fn firmware_settings() {
 
 fn can_open_settings() -> bool {
     runtime::get_variable_boxed(cstr16!("OsIndicationsSupported"), &VariableVendor::GLOBAL_VARIABLE).is_ok_and(|(d, _)| d.first().is_some_and(|b| b & 1 != 0))
+}
+
+/// Something else than Hearth is started from this start program's menu (or that didn't work: `false`): it did what it's for, so
+/// this isn't a start that failed. Only a newer one is counted.
+fn menu_worked(root: &mut Directory, me: &str, worked: bool) {
+    if me == "a" {
+        return;
+    }
+    if let Some(mut l) = read_state(root, LOADER) {
+        let tried = l.trying.as_deref() == Some(me);
+        if worked { l.uncount(me, tried) } else { l.count(me, tried) }
+        let written = write_state(root, LOADER, &mut l);
+        COUNTED.store(written && !worked, Relaxed);
+    }
 }
 
 // ------------------------------------------------------------------ the start menu
@@ -415,16 +549,33 @@ fn main() -> Status {
     if uefi::helpers::init().is_err() {
         return Status::ABORTED;
     }
-    // Firmware restarts a computer whose boot loader takes 5 minutes; the menu may wait longer than that.
-    let _ = boot::set_watchdog_timer(0, 0x1_0000, None);
+    // Firmware restarts a computer whose boot loader takes 5 minutes; the menu may wait longer than that (it turns this off).
+    watchdog(0);
     println!("[hearth-boot] Hearth's boot loader");
-    let esp = boot::open_protocol_exclusive::<LoadedImage>(boot::image_handle()).ok().and_then(|li| li.device());
+    let (esp, me) = match boot::open_protocol_exclusive::<LoadedImage>(boot::image_handle()) {
+        Ok(li) => (li.device(), li.load_options_as_bytes().and_then(loader_told)),
+        Err(_) => (None, None),
+    };
     let Some(mut root) = esp.and_then(volume) else {
         println!("[hearth-boot] can't read the EFI partition");
         boot::stall(Duration::from_secs(10));
         return Status::NOT_FOUND;
     };
-    let mut state = read_state(&mut root).unwrap_or_else(|| {
+    test_point(&mut root, "early");
+    // The one the firmware started steps aside for a newer one, once.
+    match &me {
+        None => newer_one(&mut root, esp),
+        Some(n) => {
+            // A newer one that hangs from here on is ended by the firmware too, not only by whoever is waiting for it.
+            watchdog(TRY_SECONDS * 2);
+            println!("[hearth-boot] this is the newer start program {n}");
+            // (`a` wrote this start down before it started this one)
+            COUNTED.store(true, Relaxed);
+            test_point(&mut root, "newer");
+        }
+    }
+    let me = me.unwrap_or_else(|| "a".into());
+    let mut state = read_state(&mut root, STATE).unwrap_or_else(|| {
         println!("[hearth-boot] no state found: starting slot a");
         State::new("a")
     });
@@ -454,14 +605,24 @@ fn main() -> Status {
     if let Why::Try(_) = why {
         if let Err(e) = read_entry(&mut root, &pick, "") {
             println!("[hearth-boot] {e}: the update can't be tried");
-            state.failed = state.trying.take();
+            state.cannot_start(&pick);
             pick = state.good.clone();
         }
     }
-    write_state(&mut root, &mut state);
+    let tried = matches!(why, Why::Try(_));
+    // Whether a later start does something else than this one (a newer start program is counted by itself, always).
+    let newer = me != "a";
+    let written = write_state(&mut root, STATE, &mut state);
+    COUNTED.store(newer || (written && (tried || state.before.is_some())), Relaxed);
     let held = key_held();
     // The USB stick always asks: installing isn't the only thing it's for.
     if held || asked || installer || !told.is_empty() {
+        // Somebody may start something else now, or turn off: this start only counts when it's picked. (Windows started twice from
+        // here used to look like Hearth not starting twice, and it went back an update.)
+        watchdog(0);
+        state.uncount(&pick, tried);
+        COUNTED.store(newer, Relaxed);
+        write_state(&mut root, STATE, &mut state);
         let mut why = told.clone();
         loop {
             let items = choices(&mut root, &state, installer);
@@ -470,25 +631,35 @@ fn main() -> Status {
             println!("[hearth-boot] picked: {}", items[n].0);
             match items[n].1.clone() {
                 Act::Start(e, m) => {
-                    // An update waiting for its try keeps it: something else was picked now.
-                    if e != pick && matches!(state.trying.as_deref(), Some(t) if t == pick) {
-                        state.tries += 1;
-                        write_state(&mut root, &mut state);
+                    if e == pick {
+                        state.count(&pick, tried);
+                        let written = write_state(&mut root, STATE, &mut state);
+                        COUNTED.store(newer || (written && (tried || state.before.is_some())), Relaxed);
                     }
                     pick = e;
                     more = m;
                     break;
                 }
                 Act::Other(o) => {
+                    menu_worked(&mut root, &me, true);
                     if let Err(e) = start_other(&o) {
                         why = e;
                     }
+                    menu_worked(&mut root, &me, false);
                 }
-                Act::Settings => firmware_settings(),
-                Act::Off => runtime::reset(ResetType::SHUTDOWN, Status::SUCCESS, None),
+                Act::Settings => {
+                    menu_worked(&mut root, &me, true);
+                    firmware_settings();
+                    menu_worked(&mut root, &me, false);
+                }
+                Act::Off => {
+                    menu_worked(&mut root, &me, true);
+                    runtime::reset(ResetType::SHUTDOWN, Status::SUCCESS, None)
+                }
             }
         }
     }
+    test_point(&mut root, "late");
     // The one picked, then every other one there is: the computer starts as long as anything on it can.
     let mut order = vec![pick.clone()];
     order.extend([Some(state.good.clone()), state.before.clone(), Some("a".into()), Some("b".into())].into_iter().flatten());
@@ -498,7 +669,8 @@ fn main() -> Status {
             continue;
         }
         // Every start from the stick says so: hearth-init then locks this PC's own drives, or doesn't start (init/src/keep.rs).
-        match read_entry(&mut root, &name, &format!("{more}{}", if installer { " hearth.stick=1" } else { "" })) {
+        let more = format!("{more}{} {LOADER_WORD}{me}", if installer { " hearth.stick=1" } else { "" });
+        match read_entry(&mut root, &name, &more) {
             Ok(e) => {
                 if let Err(x) = start(&e, esp) {
                     println!("[hearth-boot] {x}");

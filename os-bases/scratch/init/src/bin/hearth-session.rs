@@ -74,6 +74,11 @@ fn main() {
     read_env("/etc/locale.conf", true);
     read_env("/etc/environment", true);
     read_env("/run/hearth/graphics.env", true);
+    // Nobody picked a language yet: the one Settings shows then (hearth-sys: locale.rs). Without one, programs fell back to
+    // C: weeks from Monday, °C and plain ASCII on an American PC.
+    if std::env::var("LANG").map_or(true, |l| l.is_empty()) {
+        std::env::set_var("LANG", "en_US.UTF-8");
+    }
     let _ = std::env::set_current_dir(&home);
 
     let sock = control::user_socket(&runtime);

@@ -386,8 +386,9 @@ pc.type(PASSWORD)
 pc.key('ret')
 if not check('signed in, and the desktop is up', up()):
     finish()
-time.sleep(40)
-pc.key('esc')
+time.sleep(12)
+pc.first_question()
+time.sleep(30)
 # "Pick your browser" opens by itself a minute after signing in, over everything, and takes the next Esc: answered beforehand.
 check('the browser question is answered', '"asked": true' in pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked; python3 /usr/share/nimbus/desktop/shell/hearth-browser choice'))[0])
 pc.run('mkdir -p /run/udev/rules.d; echo \'ACTION=="change", SUBSYSTEM=="drm", ENV{SYNTH_ARG_HOTPLUG}=="1", ENV{HOTPLUG}="1"\' > /run/udev/rules.d/01-test.rules; udevadm control --reload')

@@ -299,7 +299,15 @@ def pci_devices(text):
     return out
 
 
+def from_scratch():
+    """Hearth from scratch: no Debian packages; its drivers and their firmware are in it and in its own updates (hearth-update)."""
+    return bool(shutil.which('hearth-update')) and not shutil.which('bootc') and not shutil.which('dpkg-query')
+
+
 def drivers(hs=None):
+    if from_scratch() and not os.environ.get('HEARTH_DRIVERS_FIXTURE'):
+        return {'drivers': [], 'canInstall': False, 'missing': 0,
+                'cantWhy': "Every driver and firmware this Hearth knows is in it already, and newer ones come with its updates (Settings \u203a Updates)"}
     f = facts()
     found = {}      # package -> {why: [...]}
 

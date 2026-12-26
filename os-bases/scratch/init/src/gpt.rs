@@ -216,6 +216,16 @@ impl Gpt {
         Ok(self.parts().into_iter().find(|p| p.number == i as u32 + 1).unwrap())
     }
 
+    /// Gives one partition another name; nothing else about it changes.
+    pub fn rename(&mut self, number: u32, name: &str) {
+        let i = number as usize - 1;
+        let e = &mut self.entries[i * ENTRY + 56..(i + 1) * ENTRY];
+        e.fill(0);
+        for (j, c) in name.encode_utf16().take(36).enumerate() {
+            e[j * 2..j * 2 + 2].copy_from_slice(&c.to_le_bytes());
+        }
+    }
+
     /// Takes one partition out of the table.
     pub fn remove(&mut self, number: u32) {
         let i = number as usize - 1;
@@ -396,6 +406,11 @@ mod tests {
         let mut now = [0u8; 512];
         f.read_exact_at(&mut now, 0).unwrap();
         assert_eq!(now, sector0);
+        // another name for ours: only its name changes, and theirs not at all
+        let mut h = after.clone();
+        h.rename(3, "HEARTH-OTHER");
+        assert_eq!((h.parts()[2].name.as_str(), h.parts()[2].first, h.parts()[2].id.clone()), ("HEARTH-OTHER", after.parts()[2].first, after.parts()[2].id.clone()));
+        assert_eq!(h.entries[..256], before[..256]);
         std::fs::remove_file(p).unwrap();
     }
 

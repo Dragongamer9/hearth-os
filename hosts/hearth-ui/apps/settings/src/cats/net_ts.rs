@@ -186,7 +186,7 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         }
     }
     if s.st.is_some() && installed == Some(false) {
-        c = c.push(container(t("Tailscale isn't on this PC yet: it comes with the Hearth OS update that brings Home server. Your choices below are kept.", sz(13.0), p.flame)).padding(4.0));
+        c = c.push(container(t(crate::cats::hs::kit::from_store("Tailscale", "Tailscale isn't on this PC yet: it comes with the Hearth OS update that brings Home server. Your choices below are kept."), sz(13.0), p.flame)).padding(4.0));
     }
     c = c.push(head(&p, if connected { "Signed in" } else { "Sign in" }));
     if installed == Some(true) && running == Some(false) {

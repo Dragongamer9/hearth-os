@@ -1,0 +1,28 @@
+# The tests of run 51956352834 that were red, on that very system with today's drive watcher and check put in: is it only those?
+name: Hearth from scratch, the stick's red tests again
+on:
+  push:
+    branches: ['hearth/stick-try']
+    paths: ['.github/workflows/stick-try-tests.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: stick-try-tests, cancel-in-progress: true }
+env: { RUN: "51956352834" }
+jobs:
+  again:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { test: [32-qt-desktop, 35-first-day, 50-apps] } }
+    name: "again: ${{ matrix.test }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: That run's system, with the two fixes
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out; r=out/root
+          sudo install -m644 os-bases/scratch/apps/checks/apps_check.py $r/usr/share/hearth/checks/apps_check.py; sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-diskguard $r/usr/libexec/nimbus/
+          (cd $r && sudo find . \( -path './usr/share/hearth/proton/GE-*' -o -path './usr/share/hearth/layers/*' \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; ls -la out/initramfs.cpio.gz
+      - name: The test
+        env: { T: "${{ matrix.test }}" }
+        run: |
+          c=0; bash os-bases/scratch/tests.d/$T.sh out > t.log 2>&1 || c=1; sed 's/^::/ ::/' t.log | tail -c 150000
+          { grep -aE 'WRONG|^BAD|Traceback|wrong:' t.log | cut -c1-600 | head -30; tail -2 t.log | cut -c1-900; } | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$T ended $c::/"; echo; exit $c

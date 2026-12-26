@@ -1,5 +1,6 @@
 #!/bin/sh
 # Packed memory as swap (services/zram.service): as big as the memory, 16 GB at most; it only takes room when it's used.
+trap 'mkdir -p /run/hearth; : > /run/hearth/zram-through' EXIT   # (hearth-memory waits for this: parity/units.py)
 [ -x /bin/mkswap ] && [ -x /bin/swapon ] || { echo "no swap tools in this system"; exit 0; }
 n=0; while read -r _; do n=$((n + 1)); done < /proc/swaps
 [ "$n" -gt 1 ] && { echo "swap is there already"; exit 0; }

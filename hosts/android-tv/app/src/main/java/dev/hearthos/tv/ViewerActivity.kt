@@ -40,7 +40,7 @@ import org.json.JSONObject
  * Theater: a saved link's page, full screen with nothing of Hearth's in it. The page's own full screen (a video's)
  * fills the TV.
  *
- * Pointer mode (the default; Settings › Remote and controllers › Pointer on websites): a mouse pointer drawn by a
+ * Pointer mode (the default; Settings › Theater › Pointer on websites): a mouse pointer drawn by a
  * see-through layer over the website (assets/tv/pointer.html, pointer.js). ▲▼◀▶ move it; OK is a finger on the page at
  * the pointer (the owner, Nov 20: OK a left click, holding OK a right click), so a short press clicks and holding it
  * long-presses (the site's right-click menu); CH +/− or 2/8 scroll; Back goes back a page (or leaves the page's full

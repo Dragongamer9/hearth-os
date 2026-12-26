@@ -12,6 +12,7 @@ Item {
     id: ms
     property string helper: "/usr/libexec/nimbus/hearth-memory"
     property var st: null                 // the last status
+    readonly property bool noHib: !!(st && st.noHibernate)   // a system that can't hibernate at all, and why
     property var draft: ({})              // what you changed and haven't saved: {zram:{}, keep:{}, swappiness, swapfile:{}, guard:{}, swapGb}
     property string note: ""
     property bool noteBad: false
@@ -370,13 +371,13 @@ Item {
 
             Card {
                 title: "Drive swap file"
-                sub: "The slow overflow on your drive (C:, /var/swap). Used only when zram is full, and for hibernation."
+                sub: "The slow overflow on your drive (C:, /var/swap). Used only when zram is full" + (ms.noHib ? "." : ", and for hibernation.")
                 Line {
-                    title: "Use for everyday overflow"; sub: "off = only for hibernation"
+                    title: "Use for everyday overflow"; sub: ms.noHib ? "off = the file is kept but not used" : "off = only for hibernation"
                     Toggle { checked: ms.val("swapfile", "everyday", true); onFlipped: ms.put("swapfile", "everyday", !checked) }
                 }
                 Line {
-                    title: "Size"; sub: "on C: (/var/swap) · hibernation needs at least your memory size · C: always keeps 20 GB free · at most " + (ms.st ? ms.st.limits.swapfileMaxGb : 0) + " GB here"
+                    title: "Size"; sub: "on C: (/var/swap) · " + (ms.noHib ? "" : "hibernation needs at least your memory size · ") + "C: always keeps 20 GB free · at most " + (ms.st ? ms.st.limits.swapfileMaxGb : 0) + " GB here"
                     Chips {
                         options: {
                             if (!ms.st) return [];
@@ -412,7 +413,7 @@ Item {
                 }
                 Line {
                     title: "Hibernation"
-                    sub: !ms.st ? "" : ms.st.hibernateChecked ? "works on this laptop · last checked " + new Date(ms.st.hibernateChecked * 1000).toLocaleDateString(Qt.locale(), "MMM d")
+                    sub: !ms.st ? "" : ms.noHib ? ms.st.noHibernate : ms.st.hibernateChecked ? "works on this laptop · last checked " + new Date(ms.st.hibernateChecked * 1000).toLocaleDateString(Qt.locale(), "MMM d")
                         : ms.st.swapfile.hibernate ? "set up, not tested on this PC yet" : "not set up"
                     Text { visible: !!(ms.st && ms.st.hibernateChecked); text: "ready"; color: "#5fd08a"; font.family: Theme.font; font.pixelSize: 12 }
                 }

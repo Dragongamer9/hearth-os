@@ -13,6 +13,7 @@
 #include "dnd.h"
 #include "labwc.h"
 #include "layers.h"
+#include "motion.h"
 #include "node.h"
 #include "output.h"
 #include "show-desktop.h"
@@ -333,8 +334,7 @@ get_cursor_context(void)
 	}
 
 	struct wlr_scene_node *node =
-		wlr_scene_node_at(&server.scene->tree.node,
-			cursor->x, cursor->y, &ret.sx, &ret.sy);
+		motion_node_at(cursor->x, cursor->y, &ret.sx, &ret.sy);
 
 	if (server.seat.drag.active) {
 		dnd_icons_show(&server.seat, true);

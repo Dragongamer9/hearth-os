@@ -1,5 +1,7 @@
 #!/bin/sh
 # Starts Handheld Daemon on a handheld (services/handheld.service); on any other PC it says so and ends.
+# It writes the pad's button settings into the handheld itself, which keeps them: not while Hearth is only tried from the USB stick.
+[ -e /run/hearth/from-stick ] && { echo "running from the USB stick: the pad works as it is"; exit 0; }
 [ -e /etc/hearth/no-hhd ] && { echo "turned off"; exit 0; }
 read -r name < /sys/class/dmi/id/product_name || name=""
 read -r board < /sys/class/dmi/id/board_name || board=""

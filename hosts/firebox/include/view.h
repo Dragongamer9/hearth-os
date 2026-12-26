@@ -91,6 +91,7 @@ enum view_layer {
 struct view;
 struct wlr_surface;
 struct foreign_toplevel;
+struct motion;
 
 /* Common to struct view and struct xwayland_unmanaged */
 struct mappable {
@@ -271,6 +272,25 @@ struct view {
 	struct wl_listener set_title;
 
 	struct foreign_toplevel *foreign_toplevel;
+
+	/* Firebox (motion.c): its animation, or NULL; its button on the bar; it was hidden by minimizing it */
+	struct motion *motion;
+	struct wlr_box icon_box;
+	bool was_hidden_minimized;
+
+	/* Firebox (floating-video.c): a small window on top, in a corner */
+	struct {
+		bool on;
+		enum lab_edge corner;
+		struct wlr_box placed;       /* where it was put last */
+		/* how it was before; an empty box: it was made as a small video (a browser's own) */
+		struct wlr_box geometry;
+		enum view_layer layer;
+		enum view_axis maximized;
+		enum lab_edge tiled;
+		char *region;
+		bool omnipresent, fullscreen;
+	} video;
 
 	/* used by scaled_icon_buffer */
 	struct {

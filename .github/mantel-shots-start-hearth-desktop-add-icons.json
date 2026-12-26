@@ -1,0 +1,83 @@
+{
+ "branch": "hearth/desktop-add-icons",
+ "settings": {
+  "look": "glass",
+  "glassMaterial": "on",
+  "glassSplit": 1,
+  "barLayout": "liquid"
+ },
+ "desk": {
+  "pins": [
+   "hearth-files",
+   "hearth-browser",
+   "hearth-settings",
+   "hearth-notes"
+  ]
+ },
+ "apps": [
+  [
+   "hearth-files",
+   "Files"
+  ],
+  [
+   "hearth-browser",
+   "Browser"
+  ],
+  [
+   "hearth-settings",
+   "Settings"
+  ],
+  [
+   "hearth-notes",
+   "Notes"
+  ],
+  [
+   "hearth-player",
+   "Player"
+  ],
+  [
+   "hearth-photos",
+   "Photos"
+  ],
+  [
+   "hearth-store",
+   "Hearth Store"
+  ],
+  [
+   "hearth-calculator",
+   "Calculator"
+  ],
+  [
+   "hearth-calendar",
+   "Calendar"
+  ],
+  [
+   "hearth-music",
+   "Music"
+  ],
+  [
+   "hearth-terminal",
+   "Terminal"
+  ],
+  [
+   "hearth-gamestore",
+   "Hearth Games"
+  ],
+  [
+   "hearth-paint",
+   "Paint"
+  ],
+  [
+   "hearth-maps",
+   "Maps"
+  ]
+ ],
+ "folders": [
+  "Desktop",
+  "Downloads",
+  "Documents",
+  "Pictures",
+  "Music",
+  "Videos"
+ ]
+}

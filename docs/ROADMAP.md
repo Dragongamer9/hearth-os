@@ -7,6 +7,49 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [x] LTX-2.5, video with sound, beside Wan 2.2 in Settings › Home server › AI pictures (the owner, Dec 25, 2026; needs testing
+  on a device). About 37 GB, for 12 GB Nvidia cards and up; says why when a PC can't. The model mirror knows it (video:ltx-2.5).
+  Ships in Mantel and Hearth Settings. Tests: test_hearth_home_ai_video.py (Ltx).
+- [x] Add icons to the desktop from its right-click menu (the owner, Dec 24, 2026; needs testing on a device). Add icons… lists
+  your folders, the Trash and every app, with a search; press one to put it on the desktop, press it again to take it off (to
+  the Trash). What's ticked is read from the Desktop folder. Ships in Mantel. Tests: test_hearth_desk.py (AddIcons).
+- [x] Bluetooth headphones that ask to confirm pair (LEA-Sesh headphones on an HP Chromebook, Dec 24, 2026; needs testing on
+  a device). Hearth keeps its pairing agent for all of pairing and answers; a device that shows up twice is paired by its
+  ordinary Bluetooth half, the one with sound; a no is said in plain words. Ships in Mantel and Hearth Settings. Tests:
+  test_bluetooth_pairing_agent.py.
+- [x] A Chromebook that froze at every plug and unplug (an HP "Bloog" on Linux 7.3.4, Dec 24, 2026; needs testing on it).
+  Very likely Linux's own crash (CVE-2026-99581, 6.19 to 7.3.4, fixed in 7.3.5): the driver that crashes is kept out on the
+  Chromebooks it's about, and put back by itself once Linux is fixed. Hearth's own charger rule no longer starts a program
+  for each change either. Ships in the Session part, the Store app and the next image. Test: test_machine_fit.py.
+  Dec 25: 1.18.17's file came too late, Linux loads that driver from its own start-up files (log KSUJ-XB3H-ZB): it's now also
+  taken off the charger at each start, and at once when it's set up.
+- [x] The Hearth Store's top bar fits at any scale (red flag 16): at 150 % on 1280 x 800 its tabs were piled on each other. Every
+  text is measured; the search box becomes its icon first, then the tabs get a full-width row of their own, then one button.
+  Ctrl K, which the box always named, works now too. Ships in the Store app. Tests: bar.rs (1280, 1366 and 1920 wide at 100,
+  125, 150 and 200 %, every text size, and every width in between); pictures store-bar.sh. (needs testing on a device)
+- [x] Setup finishes by itself (the owner, Dec 24, 2026: "Should not have to do this, it should auto do it"; needs testing
+  on a device). A moment after signing in, Hearth says what a PC still needs (the Store's Session, a Chromebook's speakers,
+  mic and touchscreen), brings up the password window itself, once per Session version, and restarts a minute later (Not now
+  waits). Getting Session in the Store goes straight on to it too. New installs need nothing (hearth-machine-fit.service,
+  from the next image). The microphone test says in plain words when there's no microphone. Ships in the Store app and
+  Mantel. Tests: finish_setup.rs, test_machine_fit.py, test_mic_test_words.py. The same evening: Session has no "Open" (it
+  started a second desktop inside the first; the session refuses that itself now, test_no_nested_session.py), a Chromebook
+  that calls itself HP gets the sound firmware it takes, and a start with Firebox counts as good for the two start-up checks,
+  so a setup is never turned off again after two good starts (test_machine_fit.py). Also in the Session part.
+- [x] Fixes from an HP Chromebook's logs ("Bloog", Dec 24, 2026; needs testing on that Chromebook). Mantel's network icon
+  reads a change that comes while it's still reading (a crossed-out icon stayed while Wi-Fi was connected), and knows phone
+  networks. The Store says "Session isn't used yet" with Set up sign-in… on its home, Library and Hearth parts until that
+  was pressed once, and Settings › Firebox gives the same reason and button. Set up sign-in… also sets up the speakers of
+  Gemini Lake Chromebooks (from the next restart) and asks a G2Touch touchscreen again after each start (hearth-machine-fit,
+  only where the hardware needs it). Screen power saving isn't shown on a screen that has none. Send logs names the sound
+  chips and touchscreens. Ships in Mantel, the Store app, Hearth Settings, the Session part and the Game Mode host. Tests:
+  hardware-fixes.yml, test_machine_fit.py, test_firebox_session.py, test_hearth_screen_psr.py, signin_live.rs.
+- [x] Window animations and small floating video in Firebox (the owner, Dec 23: "Spin up workers to do it all, Fire Box is our
+  default maintel now"; needs testing on a device). Windows open, close, minimize, maximize, snap and change desktops with
+  Mantel's own timing; Settings › Accessibility › Window animations: Off, Fast, Normal, Slow; off with Reduce motion, under a
+  full-screen game and without a graphics card; clicks and keys never wait for them. Any window floats on top as a small video
+  (its title bar's menu, Super+Shift+V), and a browser's own picture-in-picture does so by itself. Ships in the Session part,
+  Mantel and Hearth Settings. Tests: firebox.yml's motion job (the real Firebox), hosts/linux/test/test_window_animations.py.
 
 - [x] Dwell click and a mouse's extra buttons work on Hearth's desktop (they only ever worked on KWin). Settings ›
   Accessibility › Click by resting the pointer: Firebox fills the ring at the pointer in your look's colour, then clicks;
@@ -489,6 +532,8 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 - [ ] Describe it's AI, as app updates: Settings › AI gets a place to paste an online AI key (Claude, ChatGPT, Gemini) and a choice of which AI Describe it uses first; the waiting screen shows the time and says when the AI is slow, with Cancel; `hearth-ai-check` as a command (with the next Hearth OS update)
 - [ ] PS5 games through AnyPS5 in Hearth Games (the owner, Nov 24: "add that to the road map"; https://github.com/boykopovar/AnyPS5, GPL-2, no Sony code, firmware or keys): Add a PS5 game › pick your own game dump → Hearth runs AnyPS5's relinker on it (its Linux release: the relinker and the prx libraries) → the game in your library and Game Mode like any other, with controller input through SDL; AnyPS5 kept up to date by Hearth, checked against GitHub's own SHA-256 for each file (it publishes no checksum list). Its per-game status shown from its game bring-up list; early (v0.1.1): most games won't run yet. Mockups first
 - [ ] No KDE (the owner, Nov 23: "completely remove KDE"): the Fedora build removes all of KDE from Anatase's base (about 220 packages, 930 MB; Steam, gamescope, Handheld Daemon, Nvidia and Mesa need none of it, checked by `no-kde-survey.yml`); Mantel on labwc is Desktop Mode, falling back to Steam Game Mode then Hearth's Game Mode, never back and forth (`test_labwc_fedora_session.py` NoKde); Hearth's own Files, Terminal, Text, Documents, Capture and Calculator take the KDE ones' places; greetd signs in (its text sign-in as the display manager with automatic sign-in as before, Hearth's own login screen falling back to it: `test_hearth_login_screen.py` NoKdeTextSignIn). Kept (the owner, Nov 23): qt6ct, which gives Qt apps Hearth's look, and the 13 small KDE libraries it needs (no KDE desktop, apps or login). A test build on one device first: the laptop, tag test-1.18 (needs testing on a device). Later, maybe: plain Fedora instead of Anatase's base
+- [ ] Hearth TV matched to Hearth (the owner, Dec 24: "Same with Hearth TV", "Build both, start on Arcade"; checklist docs/mockups/checklists/hearth-tv-match-hearth.md): Arcade, Glass and Solid, Hearth's bar
+  along the bottom, the new home with your devices, search with quick settings, Settings as on the PC. Arcade comes up once, with one press back to how it was.
 - [ ] Hearth TV, the next version (its number the owner's): Settings › Websites › Block ads and a per-site "Allow ads on this site", how many were stopped in the page's options, video ads skipped where a site's player allows
 - [ ] Hearth TV, a next version: the TV's own remote works Hearth TV (the owner, Nov 21: "some things dont control our app it opens things on the tv", the TCL remote): while Hearth TV is in front, its buttons go to Hearth TV instead of Google TV, caught the way Home already is (HomeButtonService's key filter): Settings (the gear) opens Hearth TV's Settings, Guide / Live TV its TV inputs, Info and the ☰ / ⋮ button its options, the colour buttons and numbers what they do on the page, the input button Hearth TV's inputs; the app buttons (YouTube, Netflix, Prime Video) open that app from Hearth TV; the microphone opens Hearth TV's search where Android lets it; power and volume stay the TV's. Which buttons do what found on the owner's TV first (Settings › About › the remote's last buttons in Hearth TV's log)
 - [ ] Hearth TV, a next version: one controller layout everywhere (the owner, Nov 21: "some things dont control our app it opens things on the tv"): every controller button and both sticks are Hearth TV's while it's in front, on the home screen, in Theater's website viewer and the players, so none fall through to Google TV (today LB, RB, LT, RT, View, the stick buttons and the sticks aren't handled, so Google TV acts on them). A: OK; B: Back; X: play / pause; Y: options (search on the home screen, full screen in a video); LB / RB: the tab or row before / after (on a website: back / forward a page); LT / RT: ten seconds back / forward in a video, a page up / down on a website; View: switch pointer and page mode on websites, the menu elsewhere; Menu: the menu; left stick: moves like the D-pad (the pointer on websites, faster the further it's pushed); right stick: scrolls; the Xbox / Home button stays Google TV's (Android doesn't let an app have it). The layout shown once on first use and in Settings › Remote and controllers; mockups first

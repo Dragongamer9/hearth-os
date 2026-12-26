@@ -12,9 +12,11 @@
 //! an app's ⋯ menu.
 
 mod boot_checks;
+mod finish_setup;
 mod look;
 mod one;
 mod pad;
+mod bar;
 mod signin_live;
 mod update_all;
 mod view;
@@ -22,11 +24,13 @@ mod w11;
 
 use hearth_store::catalog::{self, Catalog, Entry, Kind};
 use hearth_store::check;
+use hearth_store::deb;
 use hearth_store::files::{self, Check, Installed};
 use hearth_store::net::{self, Cancel, Fail};
 use hearth_store::parts;
 use hearth_store::prefs::{self, Prefs};
 use hearth_store::release::{self, Rel, Seen};
+use hearth_store::steam;
 use hearth_store::system::{self, SysState};
 use std::sync::{Arc, Mutex};
 use hearth_store::{app_newer, paths};
@@ -193,6 +197,9 @@ pub enum Msg {
     Details,
     /// Quick updates (parts.rs): update, back to the built-in one, try a copy that failed again, and when it's done.
     PartUpdate(String),
+    /// The "Session isn't used yet" card's button, and `--show signin`: Session's page with the question open.
+    SigninOpen,
+    FitSeen(signin_live::Fit),
     SigninAsk,
     SigninCancel,
     SigninConfirm,
@@ -231,6 +238,10 @@ pub enum Msg {
     SysRestart,
     /// Hearth parts' filter pills (store-1)
     PartsFilter(String),
+    /// Steam from Valve (steam.rs): get it, how it went, and what this PC misses for it.
+    SteamGet,
+    SteamDone(Result<String, String>),
+    SteamMissing(Vec<String>),
     /// Decky plugins: what's there and newer (hearth-decky), and getting them
     DeckySeen(BTreeMap<String, (String, String)>),
     DeckyUpdate,
@@ -281,6 +292,8 @@ pub struct App {
     pub dlg: Option<Uninst>,
     pub signin_confirm: Option<bool>,
     pub signin_busy: bool,
+    /// What a Chromebook's speakers and touchscreen need (hearth-machine-fit status), looked at when the Store opens.
+    pub fit: signin_live::Fit,
     pub boot_confirm: Option<bool>,
     pub boot_busy: bool,
     pub shown_new: BTreeSet<String>,
@@ -326,8 +339,14 @@ pub struct App {
     pub decky: BTreeMap<String, (String, String)>,
     pub decky_busy: bool,
     pub sys_parts: BTreeMap<String, parts::Have>,
+    /// Versions hearth-part found can't run on this PC (part → version): not offered again.
+    pub refused: BTreeMap<String, String>,
     /// Flatpak and AppImage: what's on Flathub and AppImageHub, what's here, what's being done (one.rs).
     pub one: one::One,
+    /// Steam's Get: how far it is, whether the last try failed, and what this PC misses for it.
+    pub steam_far: steam::Far,
+    pub steam_failed: bool,
+    pub steam_missing: Vec<String>,
 }
 
 /// Where an app is: what its buttons say and do.
@@ -424,6 +443,7 @@ impl App {
             dlg: None,
             signin_confirm: None,
             signin_busy: false,
+            fit: signin_live::Fit::default(),
             boot_confirm: None,
             boot_busy: false,
             shown_new: BTreeSet::new(),
@@ -459,12 +479,16 @@ impl App {
             decky: BTreeMap::new(),
             decky_busy: false,
             sys_parts: parts::system_status(),
+            refused: BTreeMap::new(),
             one: one::One::default(),
+            steam_far: Default::default(),
+            steam_failed: false,
+            steam_missing: Vec::new(),
             cat,
         };
         pad::PAD_LOOK.store(a.pad, std::sync::atomic::Ordering::Relaxed);
         a.read_installed();
-        let mut tasks = vec![a.reconcile(), Task::done(Msg::SysLook(false)), Task::perform(net::off(parts::decky_status), |m| Msg::DeckySeen(m.unwrap_or_default()))];
+        let mut tasks = vec![a.reconcile(), look_fit(), Task::done(Msg::SysLook(false)), Task::perform(net::off(parts::decky_status), |m| Msg::DeckySeen(m.unwrap_or_default()))];
         // Flathub's and AppImageHub's lists and what's installed from them, in the background (one.rs)
         a.one.prefs = prefs::sources();
         a.one.verified_only = a.one.prefs.verified_only;
@@ -524,6 +548,8 @@ impl App {
                 a.menu = true;
                 a.menu_at = 0;
             }
+            Some("find") => a.one.find_open = true,
+            Some("signin") => tasks.push(update(&mut a, Msg::SigninOpen)),
             Some(x) if x.starts_with("uninstall:") => tasks.push(update(&mut a, Msg::AskUninstall(x[10..].to_string()))),
             _ => {}
         }
@@ -568,15 +594,22 @@ impl App {
         match e.kind {
             Kind::BuiltIn => State::BuiltIn,
             Kind::Coming => State::Coming,
+            // (a copy that can't run here, found out when it was tried: said on its page, never a Get that fails again)
+            Kind::Store if !e.cant.is_empty() && !self.got(e) => State::Coming,
+            Kind::Steam => match self.inst.get(&e.id) {
+                Some(i) => State::UpToDate(i.clone()),
+                None => State::Get(steam::offer()),
+            },
             Kind::Store => match e.part.as_ref() {
                 Some(p) => store_state(p, self.parts.get(&e.id), &self.hearth),
                 None => State::Coming,
             },
             Kind::Install => {
-                let rel = self.seen.rel(&e.id);
+                let rel = self.seen.rel_of(e);
                 match (self.inst.get(&e.id), rel) {
                     (Some(i), Some(r)) if app_newer(&r.version, &i.version, &e.old_numbers_up_to) => State::Ready(i.clone(), r),
                     (Some(i), _) => State::UpToDate(i.clone()),
+                    (None, Some(r)) if parts::also().not_yet.get(&e.id).is_some_and(|(v, _)| !hearth_store::newer(&r.version, v)) => State::Coming,
                     (None, Some(r)) => State::Get(r),
                     (None, None) => State::Coming,
                 }
@@ -595,10 +628,11 @@ impl App {
     /// A quick update to offer for this entry (made for this Hearth OS, newer than what runs).
     pub fn part_offer(&self, e: &Entry) -> Option<catalog::Part> {
         // A Store app's update is its own (state: Update), never a quick update to something built in.
-        if e.kind == Kind::Store {
+        // Nor one for what can't work on this Hearth (its page says why).
+        if e.kind == Kind::Store || !e.cant.is_empty() {
             return None;
         }
-        e.part.as_ref().and_then(|p| {
+        e.part.as_ref().filter(|p| self.refused.get(&p.id) != Some(&p.version)).and_then(|p| {
             if p.system {
                 // A system part: what hearth-system-part has (made for this Hearth OS), else the built-in one.
                 let h = self.sys_parts.get(&p.id).filter(|h| !h.os.is_empty()).map(|h| parts::Have { os: self.hearth.clone(), ..h.clone() });
@@ -625,7 +659,9 @@ impl App {
 
     /// The word on its Get button: Repair when what's left of it is here but it can't run.
     pub fn get_word(&self, e: &Entry, plain: &'static str) -> &'static str {
-        if self.broken_copy(e) {
+        if e.kind == Kind::Steam && self.steam_failed {
+            "Try again"
+        } else if self.broken_copy(e) {
             "Repair"
         } else {
             plain
@@ -646,7 +682,8 @@ impl App {
                     return h.version.clone();
                 }
             } else {
-                return parts::running(self.parts.get(&e.id), &self.hearth);
+                let v = parts::running(self.parts.get(&e.id), &self.hearth);
+                return if v == self.hearth { parts::built_in(&p.id, &self.hearth) } else { v };
             }
         }
         if !e.with.is_empty() && e.with != "system" {
@@ -694,12 +731,29 @@ impl App {
         self.sys_parts = parts::system_status();
         self.parts.clear();
         for e in self.cat.apps.iter() {
-            if let Some(h) = e.part.as_ref().and_then(|p| parts::have(&p.id)) {
+            let have = e.part.as_ref().and_then(|p| if p.system && e.kind == Kind::Store { self.sys_parts.get(&p.id).map(|h| parts::Have { missing: h.os.is_empty(), os: p.os.clone(), ..h.clone() }) } else { parts::have(&p.id) });
+            if let Some(h) = have {
                 self.parts.insert(e.id.clone(), h);
+            }
+        }
+        self.refused.clear();
+        for e in self.cat.apps.iter_mut() {
+            let Some(p) = e.part.as_ref() else { continue };
+            let no = parts::refused(&p.id).filter(|(v, _)| *v == p.version);
+            if e.kind == Kind::Store {
+                e.cant = no.as_ref().map(|(v, why)| format!("{} {v} can't run on this Hearth: {why}. The next version is offered when it's out.", e.name)).unwrap_or_default();
+            }
+            if let Some((v, _)) = no {
+                self.refused.insert(p.id.clone(), v);
             }
         }
         self.inst.clear();
         self.lost.clear();
+        if self.cat.apps.iter().any(|e| e.kind == Kind::Steam) {
+            if let Some(i) = steam::installed() {
+                self.inst.insert(steam::ID.into(), i);
+            }
+        }
         for e in self.cat.apps.iter().filter(|e| e.kind == Kind::Install) {
             // installed only when its file is really here, not only the Store's record of it
             match files::installed_here(e) {
@@ -721,6 +775,14 @@ impl App {
         let mut tasks = Vec::new();
         for e in self.cat.apps.iter().filter(|e| e.kind == Kind::Install) {
             let Some(i) = self.inst.get(&e.id).cloned() else { continue };
+            if i.deb {
+                // A .deb whose old AppImage stayed (it hadn't opened yet when it was installed): it goes once it's open.
+                if deb::old_here(e) {
+                    let e2 = e.clone();
+                    tasks.push(Task::perform(net::off(move || deb::drop_old(&e2)), |_| Msg::Tick));
+                }
+                continue;
+            }
             if files::previous_file(e).exists() {
                 let e2 = e.clone();
                 tasks.push(Task::perform(net::off(move || {
@@ -732,7 +794,7 @@ impl App {
             if !files::changed_since(e, &i) {
                 continue;
             }
-            let (e2, rel) = (e.clone(), self.seen.rel(&e.id));
+            let (e2, rel) = (e.clone(), self.seen.rel_of(e));
             let id = e.id.clone();
             tasks.push(Task::perform(
                 net::off(move || {
@@ -797,6 +859,11 @@ impl App {
         self.note.clear();
         self.focus = view::first_target(self);
         match pg {
+            Page::App(id) if self.entry(&id).is_some_and(|e| e.kind == Kind::Steam) => {
+                // Looked at again each time its page opens: Steam can come and go without the Store.
+                self.read_installed();
+                Task::perform(net::off(steam::missing), |m| Msg::SteamMissing(m.unwrap_or_default()))
+            }
             Page::App(id) => self.load_pictures(&id),
             Page::Repair(id) => update(self, Msg::RepairOpen(id)),
             _ => Task::none(),
@@ -869,7 +936,7 @@ impl App {
 
     fn demo_job(&mut self, id: &str, frac: f32) {
         let Some(e) = self.entry(id).cloned() else { return };
-        let rel = self.seen.rel(id).unwrap_or_default();
+        let rel = self.seen.rel_of(&e).unwrap_or_default();
         let total = rel.size.max(1);
         let from = self.inst.get(id).map(|i| i.version.clone()).unwrap_or_default();
         self.job = Some(Job {
@@ -904,7 +971,10 @@ impl App {
         if e.kind == Kind::Store {
             return Task::done(Msg::PartGet(id.to_string()));
         }
-        let Some(rel) = self.seen.rel(id) else {
+        if e.kind == Kind::Steam {
+            return Task::done(Msg::SteamGet);
+        }
+        let Some(rel) = self.seen.rel_of(&e) else {
             self.say(format!("{} has no release to install yet.", e.name), true);
             return Task::none();
         };
@@ -914,6 +984,10 @@ impl App {
         }
         if rel.sha256.len() != 64 {
             self.say(format!("{} {}'s release has no SHA-256 list, so the Store won't install it.", e.name, rel.version), true);
+            return Task::none();
+        }
+        if e.deb.is_some() && signin_locked() {
+            self.say(SIGNIN_LOCKED, true);
             return Task::none();
         }
         let from = self.inst.get(id).map(|i| i.version.clone()).unwrap_or_default();
@@ -969,7 +1043,11 @@ pub fn done_line(e: &Entry, secs: Option<u64>) -> String {
     if pid == "hearth-session" {
         // Red flag 14: an update that needs signing out says so, before (its page, "Updating…") and after; nothing
         // signs you out by itself.
-        "Installed · check Session updates at sign-in on its Store page".into()
+        if signin_waits() {
+            "Installed, not used yet · press Set up sign-in… once".into()
+        } else {
+            "Installed · used from your next sign-in; nothing signs you out".into()
+        }
     } else if pid == boot_checks::PART {
         // Red flag 14: used from the next restart, after it's turned on (or updated) on its page; nothing restarts.
         "Downloaded · turn it on (or update it) on its Store page; used from your next restart".into()
@@ -1052,38 +1130,64 @@ pub fn signin_installed() -> bool {
 }
 
 /// The live sign-in facts the Session page shows, read again at most every 2 s (a page draws far more often than
-/// that; red flag 19's no CPU at rest): (outdated helper, crash guard on, (all good, the card's line)).
-fn signin_facts() -> (bool, bool, (bool, String)) {
-    static CACHE: Mutex<Option<(std::time::Instant, (bool, bool, (bool, String)))>> = Mutex::new(None);
-    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+/// that; red flag 19's no CPU at rest).
+#[derive(Clone)]
+struct SigninFacts {
+    outdated: bool,
+    blocked: bool,
+    /// All good, and the card's line.
+    line: (bool, String),
+    /// The Store's Session is here and nothing uses it until Set up sign-in… (signin_live::waits).
+    waits: bool,
+}
+static SIGNIN_FACTS: Mutex<Option<(std::time::Instant, SigninFacts)>> = Mutex::new(None);
+
+/// Something just changed (an install, Set up sign-in): the next draw reads it again.
+fn signin_look_again() {
+    *SIGNIN_FACTS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+fn look_fit() -> Task<Msg> {
+    Task::perform(net::off(|| signin_live::fit(parts::copy_dir("hearth-session"))), |f| Msg::FitSeen(f.unwrap_or_default()))
+}
+
+fn signin_facts() -> SigninFacts {
+    let mut c = SIGNIN_FACTS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((at, v)) = c.as_ref() {
         if at.elapsed() < std::time::Duration::from_secs(2) {
             return v.clone();
         }
     }
     let blocked = signin_live::blocked();
-    let v = (
-        signin_installed() && signin_live::outdated(parts::copy_dir("hearth-session").as_deref()),
+    let (now, next) = (signin_live::now(), signin_live::next());
+    let v = SigninFacts {
+        outdated: signin_installed() && signin_live::outdated(parts::copy_dir("hearth-session").as_deref()),
         blocked,
-        signin_live::summary(&signin_live::now(), signin_live::helper_note().as_deref(), &signin_live::next(), blocked),
-    );
+        line: signin_live::summary(&now, signin_live::helper_note().as_deref(), &next, blocked),
+        waits: signin_live::waits(signin_package().is_some(), signin_installed(), &now, &next, signin_live::hands_over()),
+    };
     *c = Some((std::time::Instant::now(), v.clone()));
     v
 }
 
 /// The installed sign-in helper is older than the Session update's (red flag 18: compared live, file to file).
 pub fn signin_outdated() -> bool {
-    signin_facts().0
+    signin_facts().outdated
 }
 
 /// The Store's Session stopped twice at sign-in, so the sign-in helper uses the built-in one (its crash guard).
 pub fn signin_blocked() -> bool {
-    signin_facts().1
+    signin_facts().blocked
 }
 
 /// This sign-in and the next, read live (signin_live.rs): (all good, the plain line for the card).
 pub fn signin_live_line() -> (bool, String) {
-    signin_facts().2
+    signin_facts().line
+}
+
+/// The Store's Session is on this PC, and signing in doesn't use it until Set up sign-in… is pressed once.
+pub fn signin_waits() -> bool {
+    signin_facts().waits
 }
 
 pub fn signin_available() -> bool {
@@ -1205,6 +1309,11 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.menu = false;
             return update(a, Msg::PartGet(id));
         }
+        // Steam's Check and repair: Valve's files put in again (games, saves and sign-in stay).
+        Msg::Go(Page::Repair(id)) if a.entry(&id).is_some_and(|e| e.kind == Kind::Steam) => {
+            a.menu = false;
+            return update(a, Msg::SteamGet);
+        }
         Msg::Go(pg) => return a.go(pg),
         Msg::Back => return a.back(),
         Msg::Focus(id) => a.focus = id,
@@ -1213,6 +1322,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let Some(e) = a.entry(&id).cloned() else { return Task::none() };
             if e.kind == Kind::Store {
                 match e.part.as_ref() {
+                    // a program for the whole PC has no window of its own: its page in Settings
+                    Some(p) if a.got(&e) && p.system && e.open.is_empty() => return update(a, Msg::OpenSettings(e.settings.clone())),
+                    Some(p) if a.got(&e) && p.system => detached(&e.open),
                     Some(p) if a.got(&e) => {
                         if !parts::store_launch(p) {
                             a.say(format!("{} couldn't start. Check and repair can put it right.", e.name), true);
@@ -1241,6 +1353,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     catalog::Act::Updates => return update(a, Msg::OpenSettings("updates".into())),
                     catalog::Act::Nothing => a.say(format!("{} has no window of its own: it works in the background, as part of Hearth OS.", e.name), false),
                 }
+            } else if e.kind == Kind::Steam {
+                a.read_installed();
+                if !a.got(&e) {
+                    a.say("Steam isn't on this PC any more: get it here.", true);
+                } else if steam::open() {
+                    a.say("Opening Steam… The first time, it downloads the rest of itself before its window comes.", false);
+                } else {
+                    a.say("Steam couldn't start. Check and repair files (⋯) puts it right.", true);
+                }
             } else if a.inst.contains_key(&id) {
                 if !files::start(&e) {
                     a.say(format!("{} couldn't start. Check and repair can put it right.", e.name), true);
@@ -1250,6 +1371,19 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             } else {
                 a.say(format!("{} isn't on this PC yet: Get it here.", e.name), true);
             }
+        }
+        Msg::FitSeen(f) => a.fit = f,
+        Msg::SigninOpen => {
+            let Some(id) = a.cat.apps.iter().find(|e| !e.test && e.part.as_ref().is_some_and(|p| p.id == "hearth-session")).map(|e| e.id.clone()) else {
+                a.say("Session isn't in the Store's list right now: look for updates, then try again.", true);
+                return Task::none();
+            };
+            let t = a.go(Page::App(id));
+            if !a.signin_busy && signin_available() && !signin_installed() && !signin_locked() {
+                a.signin_confirm = Some(true);
+                a.focus = "signin-confirm".into();
+            }
+            return t;
         }
         Msg::SigninAsk => {
             if !a.signin_busy && signin_available() && !signin_locked() {
@@ -1286,14 +1420,21 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         },
         Msg::SigninDone(result) => {
             a.signin_busy = false;
+            signin_look_again();
             if matches!(&a.page, Page::App(id) if a.entry(id).and_then(|e| e.part.as_ref()).is_some_and(|p| p.id == "hearth-session")) {
                 a.focus = if signin_locked() { "signin-unlock" } else { "signin-action" }.into();
             }
             match result {
-                Ok(true) => a.say("Store Session updates are set for your next sign-in. Sign out when you're ready.", false),
+                Ok(true) => {
+                    a.say("All set. This PC restarts in a minute to start using it; press Not now to wait.", false);
+                    if paths::fixture().is_none() {
+                        finish_setup::restart_soon();
+                    }
+                }
                 Ok(false) => a.say("Your previous sign-in setup will be used the next time you sign in.", false),
                 Err(why) => a.say(why, true),
             }
+            return look_fit();
         }
         Msg::BootAsk(enable) => {
             let can = if enable { boot_checks::copy().is_some() && !boot_checks::built_in() && !boot_checks::foreign() } else { boot_checks::on() };
@@ -1339,7 +1480,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.say(format!("Updating {} to {}…", e.name, pt.version), false);
             }
             let done = if pt.id == "hearth-session" {
-                format!("{} {} was downloaded. On this PC, check Session updates at sign-in before signing out.", e.name, pt.version)
+                format!("{} {} is on this PC: it's used from your next sign-in; nothing signs you out.", e.name, pt.version)
             } else if pt.id == boot_checks::PART {
                 format!("{} {} was downloaded. Turn it on (or update it) below; it's used from your next restart.", e.name, pt.version)
             } else if pt.id == "mantel" {
@@ -1361,6 +1502,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         let v = a.part_version(&e);
                         system::add_history(&format!("{} {v}", e.short), files::now());
                         a.done_now.retain(|d| d.id != id);
+                        signin_look_again();
                         a.done_now.push(DoneNow { id: id.clone(), title: format!("{} {v}", e.short), line: done_line(&e, secs) });
                     }
                     return update(a, Msg::PartDone(id, Ok(said)));
@@ -1389,7 +1531,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 // Its Store copy (checked against the signed list's SHA-256, made for this Hearth OS), then its menu
                 // entry, icon and command, so it's in Mantel's menus.
                 let had = a.parts.get(&id).map(|h| !h.missing).unwrap_or(false);
-                let done = if had { format!("{} is on {}: it opens with it next time.", e.name, pt.version) } else { format!("{} {} is installed: open it here or from the app menu.", e.name, pt.version) };
+                let done = if pt.system { format!("{} {} is on this PC, for everyone here.", e.name, pt.version) } else if had { format!("{} is on {}: it opens with it next time.", e.name, pt.version) } else { format!("{} {} is installed: open it here or from the app menu.", e.name, pt.version) };
                 let e2 = e.clone();
                 return Task::perform(
                     net::off(move || {
@@ -1410,6 +1552,34 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             };
             return Task::perform(net::off(move || parts::install_channel(&pt, true).map(|_| done)), move |r| Msg::PartDone(id.clone(), r.unwrap_or_else(|| Err("It didn't install; nothing changed.".into()))));
         }
+        Msg::SteamGet => {
+            if a.entry(steam::ID).is_none() || !a.part_busy.insert(steam::ID.into()) {
+                return Task::none();
+            }
+            a.steam_failed = false;
+            a.note.clear();
+            let far = steam::Far::default();
+            a.steam_far = far.clone();
+            let had = a.inst.contains_key(steam::ID);
+            return Task::perform(
+                net::off(move || {
+                    steam::get(&far)?;
+                    system::add_history("Steam", files::now());
+                    Ok::<String, String>(if had { "Steam's own files are in place again. Your games, saves and sign-in weren't touched." } else { "Steam is here: open it here or from the app menu. It downloads the rest of itself the first time, then you sign in to it." }.to_string())
+                }),
+                |r| Msg::SteamDone(r.unwrap_or_else(|| Err("It stopped before it was done. Try again.".into()))),
+            );
+        }
+        Msg::SteamDone(r) => {
+            a.part_busy.remove(steam::ID);
+            a.read_installed();
+            a.steam_failed = r.is_err();
+            match r {
+                Ok(s) => a.say(s, false),
+                Err(s) => a.say(s, true),
+            }
+        }
+        Msg::SteamMissing(m) => a.steam_missing = m,
         Msg::PartRemove(id) => {
             let Some(e) = a.entry(&id).cloned() else { return Task::none() };
             let Some(pid) = e.part.as_ref().map(|p| p.id.clone()) else { return Task::none() };
@@ -1579,9 +1749,23 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::PartDone(id, r) => {
             a.part_busy.remove(&id);
             a.read_installed();
+            signin_look_again();
+            let session = a.entry(&id).and_then(|e| e.part.as_ref()).is_some_and(|p| p.id == "hearth-session");
             match r {
+                // You just got Session here: its one-time setup follows by itself (the password window). Cancel leaves the button.
+                Ok(_) if session && signin_waits() && !signin_locked() && !a.signin_busy => {
+                    a.say("Session is on this PC. Enter your password once to finish setting it up.", false);
+                    a.signin_busy = true;
+                    let set = Task::perform(net::off(|| signin_change(true)), |r| {
+                        Msg::SigninDone(r.unwrap_or_else(|| Err("The sign-in change stopped. Check this page before signing out.".into())))
+                    });
+                    return Task::batch([look_fit(), set]);
+                }
                 Ok(s) => a.say(s, false),
                 Err(s) => a.say(s, true),
+            }
+            if session {
+                return look_fit();
             }
         }
         Msg::Start(id, kind) => {
@@ -1749,6 +1933,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let e2 = e.clone();
             return Task::perform(
                 net::off(move || -> Result<bool, String> {
+                    if e2.deb.is_some() {
+                        return deb::install(&e2, &j.rel);
+                    }
                     let kept = files::put_in_place(&e2, &files::part_file(&e2)).map_err(|x| format!("Couldn't put it in place ({x}). The version before is still there."))?;
                     files::record(&e2, &j.rel.version, &j.rel.sha256, j.rel.size, &j.rel.url, &j.rel.page).map_err(|x| x.to_string())?;
                     files::write_menu(&e2).map_err(|x| format!("Installed, but its menu entry couldn't be written ({x}). Check and repair can write it."))?;
@@ -1767,7 +1954,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         j.step = 4;
                         j.kept = kept;
                     }
-                    if j.was_running {
+                    // A .deb taking over from its AppImage is opened to see that it works: only then does the old one go.
+                    if j.was_running || (e.deb.is_some() && kept) {
                         files::start(&e);
                         // It has started fine when it's still running after 8 s: then the version before goes.
                         let e2 = e.clone();
@@ -1775,6 +1963,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                             async move {
                                 run::after(8000).await;
                                 net::off(move || {
+                                    if e2.deb.is_some() {
+                                        return if deb::old_here(&e2) { deb::drop_old(&e2) } else { !files::running(&e2).is_empty() };
+                                    }
                                     let ok = !files::running(&e2).is_empty();
                                     if ok {
                                         files::drop_previous(&e2);
@@ -1791,9 +1982,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 }
             }
         }
-        Msg::Started(_) => {
+        Msg::Started(ok) => {
+            let kept = a.job.as_ref().map(|j| j.kept).unwrap_or(false);
             if let Some(j) = a.job.as_mut() {
                 j.step = 5;
+                // the one from before went once the new one stayed open
+                j.kept = kept && !ok;
+            }
+            if let Some((_, e)) = a.job_entry().filter(|(_, e)| kept && !ok && e.deb.is_some()) {
+                a.say(format!("{} is installed, but it didn't stay open. The version from before is still here: open {} again, and the old one goes once it works.", e.name, e.name), true);
             }
             a.focus = "open".into();
             // Update all: the next one.
@@ -1830,6 +2027,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.say("You're offline: the repair downloads the same version again, so it waits until you're back online.", true);
                 return Task::none();
             }
+            if i.deb && signin_locked() {
+                a.say(SIGNIN_LOCKED, true);
+                return Task::none();
+            }
             if let Some(r) = a.repair.as_mut() {
                 r.fixing = true;
                 r.said.clear();
@@ -1845,6 +2046,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         let part = files::part_file(&e);
                         net::download(&i.url, &part, &cancel).map_err(|f| format!("The download stopped: {} Nothing was changed.", f.words()))?;
                         files::check_download(&part, &i.sha256)?;
+                        if e.deb.is_some() && i.deb {
+                            let rel = Rel { version: i.version.clone(), url: i.url.clone(), size: i.size, sha256: i.sha256.clone(), page: i.page.clone(), ..Default::default() };
+                            if !files::close(&e, 20) {
+                                let _ = std::fs::remove_file(&part);
+                                return Err(format!("{} didn't close, so nothing was changed. Close it and try again.", e.name));
+                            }
+                            deb::install(&e, &rel)?;
+                            return Ok(format!("{} {} is put back as it was released. Its settings weren't touched.", e.name, i.version));
+                        }
                         files::put_in_place(&e, &part).map_err(|x| x.to_string())?;
                         files::drop_previous(&e);
                         files::record(&e, &i.version, &i.sha256, i.size, &i.url, &i.page).map_err(|x| x.to_string())?;
@@ -1886,7 +2096,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.trail.push(a.page.clone());
                 a.page = Page::App(id.clone());
             }
-            a.dlg = Some(Uninst { id, keep: true, size: None, focus: 0 });
+            let focus = u8::from(id == steam::ID); // (nothing to switch there)
+            a.dlg = Some(Uninst { id, keep: true, size: None, focus });
             return Task::perform(net::off(move || files::data_size(&e)), |s| Msg::DataSize(s.unwrap_or(0)));
         }
         Msg::DataSize(n) => {
@@ -1894,6 +2105,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 d.size = Some(n);
             }
         }
+        // (Steam's games and saves always stay: its switch only says so)
+        Msg::DlgKeep if a.dlg.as_ref().is_some_and(|d| d.id == steam::ID) => {}
         Msg::DlgKeep => {
             if let Some(d) = a.dlg.as_mut() {
                 d.keep = !d.keep;
@@ -1904,8 +2117,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let Some(d) = a.dlg.take() else { return Task::none() };
             let Some(e) = a.entry(&d.id).cloned() else { return Task::none() };
             let id = d.id.clone();
+            if a.inst.get(&id).map(|i| i.deb).unwrap_or(false) && signin_locked() {
+                a.say(SIGNIN_LOCKED, true);
+                return Task::none();
+            }
             if e.kind == Kind::Store {
                 return Task::perform(net::off(move || parts::store_uninstall(&e, d.keep).map(|v| v.len())), move |r| Msg::Uninstalled(id.clone(), r.unwrap_or(Err("it stopped".into()))));
+            }
+            if e.kind == Kind::Steam {
+                return Task::perform(net::off(|| steam::remove().map(|_| 0usize)), move |r| Msg::Uninstalled(id.clone(), r.unwrap_or(Err("it stopped".into()))));
             }
             return Task::perform(
                 net::off(move || {
@@ -1922,6 +2142,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             match r {
                 Ok(0) => a.say(format!("{name} was uninstalled. Its settings and data are still in your home folder."), false),
                 Ok(_) => a.say(format!("{name} was uninstalled, and its settings and data are in the Trash."), false),
+                Err(s) if a.inst.get(&id).map(|i| i.deb).unwrap_or(false) => a.say(format!("{name} wasn't uninstalled: {s}"), true),
                 Err(s) => a.say(format!("{name} couldn't be uninstalled completely: {s}"), true),
             }
             return t;
@@ -1932,19 +2153,21 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::ShowFiles(id) => {
             a.menu = false;
-            let store = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| parts::copy_dir(&p.id));
-            let d = store.unwrap_or_else(|| paths::app_dir(&id));
+            let store = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| if p.system { Some(std::path::Path::new("/data/system/extras").join(&p.id)) } else { parts::copy_dir(&p.id) });
+            let system = a.entry(&id).filter(|_| a.inst.get(&id).map(|i| i.deb).unwrap_or(false)).and_then(|e| e.deb.as_ref()).and_then(|d| deb::program(d).parent().map(|p| p.to_path_buf()));
+            let d = store.or(system).unwrap_or_else(|| if id == steam::ID { steam::folder() } else { paths::app_dir(&id) });
             run::detached(&["xdg-open", &d.to_string_lossy()]);
         }
         Msg::ReleasePage(id) => {
             a.menu = false;
-            let page = a.inst.get(&id).map(|i| i.page.clone()).filter(|p| !p.is_empty()).or_else(|| a.seen.rel(&id).map(|r| r.page).filter(|p| !p.is_empty()));
+            let page = a.inst.get(&id).map(|i| i.page.clone()).filter(|p| !p.is_empty()).or_else(|| a.entry(&id).and_then(|e| a.seen.rel_of(e)).map(|r| r.page).filter(|p| !p.is_empty()));
             let gh = a.entry(&id).map(|e| e.github.clone()).unwrap_or_default();
             // A Store app's release is its part's (…/releases/download/<tag>/<file> → …/releases/tag/<tag>).
             let part_page = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| {
                 let (base, rest) = p.url.split_once("/releases/download/")?;
                 Some(format!("{base}/releases/tag/{}", rest.split('/').next()?))
             });
+            let page = page.or_else(|| (id == steam::ID).then(|| "https://store.steampowered.com/about/".to_string()));
             let url = part_page.or(page).unwrap_or_else(|| format!("https://github.com/{gh}/releases"));
             if url.starts_with("https://") {
                 run::detached(&["xdg-open", &url]);
@@ -1966,7 +2189,11 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.trail.clear();
             }
         }
-        Msg::SearchFocus => return operation::focus(one::FIND_ID),
+        Msg::SearchFocus => {
+            // (a narrow bar has only the icon: its box opens first)
+            a.one.find_open = a.one.find_icon.get();
+            return operation::focus(one::FIND_ID);
+        }
         Msg::SetDaily(on) => return set_pref(a, "daily", on),
         Msg::SetFlag(k, on) => return set_pref(a, k, on),
         // Flathub's apps are the Store's own Flatpak section (Settings' App store page came out, Dec 22, 2026)
@@ -2168,7 +2395,7 @@ fn menu_items(a: &App) -> Vec<Msg> {
 fn dlg_key(a: &mut App, k: &str) -> Task<Msg> {
     let Some(d) = a.dlg.as_mut() else { return Task::none() };
     match k {
-        "up" => d.focus = 0,
+        "up" if d.id != steam::ID => d.focus = 0,
         "down" => d.focus = if d.focus == 0 { 2 } else { d.focus },
         "left" if d.focus > 1 => d.focus = 1,
         "right" if d.focus >= 1 => d.focus = 2,
@@ -2232,6 +2459,11 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
         // (the box itself says Ctrl K)
         Key::Character("f" | "k") if ctrl => update(a, Msg::SearchFocus),
         Key::Named(Named::Escape) => {
+            if a.one.src_open || (a.one.find_open && a.one.find_icon.get()) {
+                a.one.src_open = false;
+                a.one.find_open = false;
+                return Task::none();
+            }
             if !a.search.is_empty() {
                 a.search.clear();
                 return Task::none();
@@ -2332,7 +2564,7 @@ fn subscription(_a: &App) -> Subscription<Msg> {
 fn main() -> iced::Result {
     if app::handle_cli(
         "hearth-store-app",
-        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
+        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --finish-setup          what a PC still needs after an update, asked for once with the password window (Mantel runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
     ) {
         return Ok(());
     }
@@ -2354,11 +2586,22 @@ fn main() -> iced::Result {
             }
         }
     }
+    if app::flag("--finish-setup") {
+        std::process::exit(finish_setup::run());
+    }
+    // What this PC still needs, by itself, without waiting for Mantel's own update to ask: the first look after signing in
+    // (the timer's --check, Desktop Mode only) and whenever the Store opens. Once per Session version (finish_setup.rs).
+    if app::flag("--check") && finish_setup::on_the_desktop() {
+        finish_setup::run();
+    }
     if app::flag("--check") {
         std::process::exit(check::daily());
     }
     if app::flag("--update-all") {
         std::process::exit(update_all::run());
+    }
+    if finish_setup::on_the_desktop() && app::arg("--show").is_none() {
+        std::thread::spawn(finish_setup::run);
     }
     iced::application(App::new, update, view::shown)
         .title("Hearth Store")

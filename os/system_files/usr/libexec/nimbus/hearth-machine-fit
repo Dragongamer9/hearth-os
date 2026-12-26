@@ -1,10 +1,12 @@
 #!/usr/bin/python3
 """hearth-machine-fit: Hearth's system parts fitted to this PC, once. Root; run by the Session's sign-in package
-(hearth-signin-deb.sh) when it goes in or out, never while the PC starts, and it never stops anything from starting.
+(hearth-signin-deb.sh) when it goes in or out, and by a new install itself once it has started (hearth-machine-fit.service:
+nothing waits for it, so it never stops anything from starting).
 
-  hearth-machine-fit apply    Handheld Daemon off when this clearly isn't a handheld; the fingerprint lists there
-  hearth-machine-fit undo     Handheld Daemon as it was, if this program turned it off
-  hearth-machine-fit status   JSON: is this a handheld, and why
+  hearth-machine-fit apply    Handheld Daemon off when this clearly isn't a handheld; the fingerprint lists there; a
+                              Chromebook's speakers and touchscreen (below)
+  hearth-machine-fit undo     Handheld Daemon, sound and touch as they were, if this program changed them
+  hearth-machine-fit status   JSON: is this a handheld, and why; what a Chromebook's sound and touch need. No root
 
 Handheld Daemon (hhd.service) is on for everyone, and on a laptop it kept about 4 % of the processor busy for nothing
 (the owner's laptop, Dec 2026). /etc/hearth/no-hhd is the switch Hearth OS already has: with it hhd stays off and
@@ -14,7 +16,17 @@ handheld controller in its state).
 
 Your choice stays yours: it's done once per PC (DONE). Delete /etc/hearth/no-hhd afterwards and hhd stays on; a
 no-hhd you made, or an hhd.service you turned off or masked, is left alone.
+
+Chromebooks with an Intel Gemini Lake processor (the HP "Bloog", Dec 24, 2026: only a dummy output, and touch dead):
+  Sound: the speakers hang off Intel's sound processor, which Linux starts (its SOF driver) only when the PC's maker is
+  "Google" (sound/hda/core/intel-dsp-config.c). HP's firmware says "HP", so the plain HD Audio driver took it and found
+  no speakers. The driver's own option picks SOF (dsp_driver=3), in /etc/modprobe.d, from the next restart. Written only
+  when the processor, the sound chips and the driver's files are all really here.
+  Touch: the firmware lists every touchscreen the model was ever sold with, on the same power and reset wires. While
+  Linux looks for the others, the real one (G2Touch, GTCH7503) loses power and its driver gives up (error -121). A small
+  service asks for it once more after the PC has started. Nothing waits for it.
 """
+import glob
 import http.client
 import json
 import os
@@ -162,7 +174,340 @@ def fit_fingerprint():
     return made
 
 
+# ------------------------------------------------------------------ Chromebooks: sound and touch
+SOUND = 'etc/modprobe.d/hearth-chromebook-sound.conf'
+SOUND_TEXT = """# Hearth: this Chromebook's speakers need Intel's SOF sound driver (hearth-machine-fit).
+# Delete this file and restart to have the driver picked by itself again.
+options snd-intel-dspcfg dsp_driver=3
+"""
+# A Chromebook's sound processor runs only the firmware signed with the open ("community") key. Linux picks that one when
+# the firmware's names say "Google"; an HP one's may not, and the other one never starts.
+SOUND_KEY = "options snd-sof fw_path=intel/sof/community\n"
+GEMINI_LAKE = '0x3198'
+DONE_CHROMEBOOK = 'var/lib/hearth/machine-fit-chromebook-%s'     # sound, touch: put in once; taken out by you, it stays out
+# The headphone chips Linux has a Gemini Lake board for (soc-acpi-intel-glk-match.c), and SOF's file for each board.
+CODECS = {'DLGS7219': 'da7219', '10EC5682': 'rt5682', 'RTL5682': 'rt5682', '10134242': 'cs42l42'}
+SPEAKERS = 'MX98357A'
+TOUCH = 'i2c-GTCH7503:00'
+TOUCH_UNIT = 'hearth-touch-again.service'
+TOUCH_TEXT = """# Hearth: this Chromebook's touchscreen, asked for once more after the start (hearth-machine-fit).
+[Unit]
+Description=Hearth: the touchscreen again (it lost power while Linux looked for others)
+ConditionPathExists=/sys/bus/i2c/devices/%(dev)s
+
+[Service]
+Type=simple
+ExecStart=-/bin/sh -c 'for n in 1 2 3; do sleep 4; [ -e /sys/bus/i2c/devices/%(dev)s/driver ] && exit 0; echo %(dev)s >/sys/bus/i2c/drivers/i2c_hid_acpi/bind && echo "the touchscreen answered" && exit 0; done; echo "the touchscreen did not answer"'
+RuntimeMaxSec=60
+
+[Install]
+WantedBy=multi-user.target
+""" % {'dev': TOUCH}
+UNITS = 'etc/systemd/system/'
+WANTS = UNITS + 'multi-user.target.wants/' + TOUCH_UNIT
+
+
+def has_chip(hid):
+    """The firmware lists this chip, and doesn't say it's absent (status 0)."""
+    return any(read(os.path.relpath(d, at('')) + '/status') != '0' for d in glob.glob(at('sys/bus/acpi/devices/%s:*' % hid)))
+
+
+def sound_text():
+    google = any('Google' in read('sys/class/dmi/id/' + k) for k in ('product_family', 'bios_version'))
+    signed = glob.glob(at('usr/lib/firmware/intel/sof/community/sof-glk.ri*'))
+    return SOUND_TEXT + (SOUND_KEY if signed and not google else '')
+
+
+def sound_on():
+    """Written, in this version's words (an older version's is brought up to date; one you changed is yours)."""
+    now = read(SOUND)
+    return bool(now) and (now == sound_text().strip() or now not in (SOUND_TEXT.strip(), (SOUND_TEXT + SOUND_KEY).strip()))
+
+
+def sound():
+    """{'needed', 'on', 'now', 'why'}: needed: this PC's speakers need the option; on: it's written; now: SOF runs."""
+    out = {'needed': False, 'on': sound_on(), 'now': False, 'why': ''}
+    dev = next((d for d in sorted(glob.glob(at('sys/bus/pci/devices/*')))
+                if read(os.path.relpath(d, at('')) + '/vendor') == '0x8086'
+                and read(os.path.relpath(d, at('')) + '/device') == GEMINI_LAKE), None)
+    if not dev:
+        return dict(out, why='not a Gemini Lake PC')
+    out['now'] = 'sof' in os.path.basename(os.path.realpath(os.path.join(dev, 'driver')))
+    board = next((b for h, b in CODECS.items() if has_chip(h)), '')
+    if not board or not has_chip(SPEAKERS):
+        return dict(out, why='its speakers are ordinary ones')
+    if 'Google' in read('sys/class/dmi/id/sys_vendor'):
+        return dict(out, why='Linux picks the right driver by itself')
+    for f in glob.glob(at('etc/modprobe.d/*.conf')):
+        if not out['on'] and not f.endswith('/' + os.path.basename(SOUND)) and re.search(r'^\s*options\s+snd[-_]intel[-_]dspcfg\b', read(os.path.relpath(f, at(''))), re.M):
+            return dict(out, why='you picked a sound driver in /etc/modprobe.d/' + os.path.basename(f))
+    fw = at('usr/lib/firmware/intel/')
+    for what, found in (('the sound processor\'s firmware (sof-glk.ri)', glob.glob(fw + 'sof/sof-glk.ri*')),
+                        ('the speakers\' layout (sof-glk-%s.tplg)' % board, glob.glob(fw + 'sof-tplg/sof-glk-%s.tplg*' % board))):
+        if not found:
+            return dict(out, why='missing: ' + what)
+    return dict(out, needed=True, why='the maker is "%s", so Linux picks the wrong sound driver' % read('sys/class/dmi/id/sys_vendor'))
+
+
+def touch():
+    """{'needed', 'on', 'now'}: needed: the touchscreen is listed and no driver has it; on: it's asked for at each start."""
+    d = at('sys/bus/i2c/devices/' + TOUCH)
+    here, now = os.path.isdir(d), os.path.lexists(os.path.join(d, 'driver'))
+    return {'needed': here and not now, 'on': os.path.lexists(at(WANTS)), 'now': here and now}
+
+
+def fit_sound():
+    s = sound()
+    if not s['needed']:
+        return 'left as it is: ' + s['why']
+    if not os.path.lexists(at(SOUND)) and os.path.exists(at(DONE_CHROMEBOOK % 'sound')):
+        return 'you took it out: left as you have it'
+    if not s['on']:
+        write(DONE_CHROMEBOOK % 'sound', '')
+        write(SOUND, sound_text())
+    return 'the speakers\' driver is picked' + ('' if s['now'] else ', used from the next restart')
+
+
+def fit_touch():
+    s = touch()
+    if not s['needed'] and not s['on']:
+        return 'left as it is'
+    if not s['on'] and os.path.exists(at(DONE_CHROMEBOOK % 'touch')):
+        return 'you turned it off: left as you have it'
+    write(DONE_CHROMEBOOK % 'touch', '')
+    if read(UNITS + TOUCH_UNIT) != TOUCH_TEXT.strip():
+        write(UNITS + TOUCH_UNIT, TOUCH_TEXT)
+        systemctl('daemon-reload')
+    if not s['on']:
+        os.makedirs(os.path.dirname(at(WANTS)), mode=0o755, exist_ok=True)
+        os.symlink('../' + TOUCH_UNIT, at(WANTS))
+    if s['needed']:
+        systemctl('start', '--no-block', TOUCH_UNIT)
+    return 'the touchscreen is asked for again after each start'
+
+
+# ------------------------------------------------------------------ Firebox is Hearth being up
+# Two start-up checks wait until Hearth is up: hearth-unlock (two starts in a row that never got there: your packages,
+# this sign-in setup among them, are left off) and hearth-boot-guard (the previous version starts). Hearth OS 1.18's own
+# don't know Firebox, the desktop since Dec 12, 2026, so a PC that signs straight in to it never counted as up. This adds
+# only that. Nothing waits for it, and when it fails both checks work as they did.
+GOOD = 'etc/hearth/firebox-is-up'
+GOOD_UNITS = ('hearth-firebox-packages.service', 'hearth-firebox-start.service')
+GOOD_TEXT = """#!/usr/bin/python3 -I
+# Hearth: a start with Firebox counts as good (hearth-machine-fit).
+import subprocess, sys, time
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+sys.dont_write_bytecode = True
+GUARD = '/usr/libexec/nimbus/hearth-boot-guard'
+
+
+def load(path):
+    loader = SourceFileLoader('hearth_check', path)
+    m = module_from_spec(spec_from_loader('hearth_check', loader))
+    loader.exec_module(m)
+    return m
+
+
+if sys.argv[1:] == ['packages']:
+    m = load('/usr/bin/hearth-unlock')
+    if 'firebox' not in m.UP_PROCS:
+        m.UP_PROCS = ('firebox',)
+        m.cmd_watch()
+elif sys.argv[1:] == ['start'] and 'firebox' not in open(GUARD).read():
+    up = 0
+    for _ in range(240):
+        up = up + 1 if subprocess.run(['pgrep', '-x', 'firebox'], stdout=subprocess.DEVNULL).returncode == 0 else 0
+        if up >= 10:
+            sys.exit(subprocess.run([GUARD, 'good']).returncode)
+        time.sleep(5)
+"""
+GOOD_UNIT = """# Hearth: a start with Firebox counts as good (hearth-machine-fit).
+[Unit]
+Description=Hearth: Firebox is up (%(what)s)
+After=hearth-unlock.service hearth-boot-guard.service multi-user.target
+ConditionPathExists=%(need)s
+ConditionPathExists=!%(but)s
+
+[Service]
+Type=simple
+Nice=10
+%(bind)sExecStart=-/usr/bin/python3 -I /etc/hearth/firebox-is-up %(what)s
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+def fit_firebox():
+    old = [w for w, f in (('packages', 'usr/bin/hearth-unlock'), ('start', 'usr/libexec/nimbus/hearth-boot-guard'))
+           if read(f) and 'firebox' not in read(f)]
+    if not old:
+        undo_firebox()
+        return 'the start-up checks know Firebox'
+    write(GOOD, GOOD_TEXT)
+    for unit, what in zip(GOOD_UNITS, ('packages', 'start')):
+        if what not in old:
+            continue
+        write(UNITS + unit, GOOD_UNIT % {
+            'what': what, 'need': '/run/ostree-booted' if what == 'packages' else '/usr/libexec/nimbus/hearth-boot-guard',
+            'but': '/etc/hearth/system-locked' if what == 'packages' else '/etc/hearth/no-boot-guard',
+            # the previous version's boot files are only ever touched with the image's own programs
+            'bind': '' if what == 'packages' else 'BindReadOnlyPaths=-/run/hearth/usr-image:/usr\n'})
+        want = at(UNITS + 'multi-user.target.wants/' + unit)
+        if not os.path.lexists(want):
+            os.makedirs(os.path.dirname(want), mode=0o755, exist_ok=True)
+            os.symlink('../' + unit, want)
+    systemctl('daemon-reload')
+    systemctl('start', '--no-block', *[u for u, w in zip(GOOD_UNITS, ('packages', 'start')) if w in old])
+    return 'a start with Firebox counts as good'
+
+
+def undo_firebox():
+    gone = False
+    for p in [UNITS + 'multi-user.target.wants/' + u for u in GOOD_UNITS] + [UNITS + u for u in GOOD_UNITS] + [GOOD]:
+        if os.path.lexists(at(p)):
+            os.remove(at(p))
+            gone = True
+    if gone:
+        systemctl('daemon-reload')
+
+
+# ------------------------------------------------------------------ Chromebooks: the charger crashes Linux
+# Linux 6.19 to 7.3.4 stops dead when the charger goes in or out on Chromebooks whose charger part (GOOG0003) isn't under
+# Google's own controller (GOOG0004): cros_usbpd_notify takes another driver's data for its own (CVE-2026-99581, fixed in
+# 7.3.5; an HP Chromebook on 7.3.4, Dec 24, 2026). That driver, and the two that load it, stay out until Linux is fixed:
+# the battery and the charger are read through ACPI as always, only USB-C charger details go.
+PD = 'etc/modprobe.d/hearth-chromebook-charger.conf'
+PD_TEXT = """# Hearth: plugging in the charger crashes this Linux on this Chromebook (CVE-2026-99581, fixed in Linux 7.3.5).
+# hearth-machine-fit takes this file away again when Linux is newer.
+install cros_usbpd_notify /bin/false
+blacklist cros_usbpd_notify
+blacklist cros_usbpd_charger
+blacklist cros_ec_typec
+"""
+
+
+# Linux loads it before it reads that file, from its own start-up files (the same Chromebook's log of Dec 25, 2026: the file was
+# there, the driver ran, it froze again). So at each start the driver is also taken off the charger part: then Linux tells
+# it nothing any more. Nothing waits for this, and it works at once, without a restart.
+PD_BOUND = 'sys/bus/platform/drivers/cros-usbpd-notify-acpi'
+PD_UNIT = 'hearth-chromebook-charger.service'
+PD_WANT = UNITS + 'sysinit.target.wants/' + PD_UNIT
+PD_UNIT_TEXT = """# Hearth: plugging in the charger crashes this Linux on this Chromebook (CVE-2026-99581, fixed in Linux 7.3.5).
+# hearth-machine-fit takes this file away again when Linux is newer.
+[Unit]
+Description=Hearth: the charger driver that crashes this Chromebook stays off
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/sys/bus/platform/drivers
+
+[Service]
+Type=simple
+ExecStart=-/bin/sh -c 'for n in 1 2 3 4 5 6 7 8 9 10; do cd /sys/bus/platform/drivers/cros-usbpd-notify-acpi 2>/dev/null && for p in GOOG0003:*; do [ -e "$$p" ] && echo "$$p" >unbind && echo "taken off $$p"; done; sleep 2; done'
+
+[Install]
+WantedBy=sysinit.target
+"""
+
+
+def charger():
+    """{'needed', 'on', 'now'}: needed: this Linux on this PC has the crash; on: it's kept out and taken off at each start;
+    now: the broken driver has the charger part."""
+    v = re.match(r'(\d+)\.(\d+)(?:\.(\d+))?', read('proc/sys/kernel/osrelease'))
+    v = tuple(int(x or 0) for x in v.groups()) if v else (0, 0, 0)
+    parts = glob.glob(at('sys/bus/acpi/devices/GOOG0003:*'))
+    lone = any(not os.path.basename(os.path.dirname(os.path.realpath(p))).startswith('GOOG0004') for p in parts)
+    return {'needed': lone and (6, 19, 0) <= v < (7, 3, 5),
+            'on': read(PD).startswith(PD_TEXT.splitlines()[0]) and read(UNITS + PD_UNIT) == PD_UNIT_TEXT.strip() and os.path.lexists(at(PD_WANT)),
+            'now': bool(glob.glob(at(PD_BOUND + '/GOOG0003:*')))}
+
+
+def fit_charger():
+    c = charger()
+    mine = read(PD).startswith(PD_TEXT.splitlines()[0])
+    if c['needed']:
+        if os.path.lexists(at(PD)) and not mine:
+            return 'you have your own: left as it is'
+        if not c['on']:
+            write(PD, PD_TEXT)
+            write(UNITS + PD_UNIT, PD_UNIT_TEXT)
+            if not os.path.lexists(at(PD_WANT)):
+                os.makedirs(os.path.dirname(at(PD_WANT)), mode=0o755, exist_ok=True)
+                os.symlink('../' + PD_UNIT, at(PD_WANT))
+            systemctl('daemon-reload')
+        if c['now'] or not c['on']:
+            systemctl('restart', '--no-block', PD_UNIT)
+        return 'the driver that crashes is kept off'
+    if mine:
+        undo_charger()
+        return 'Linux is fixed: the driver is back from the next restart'
+    return 'left as it is'
+
+
+def undo_charger():
+    gone = False
+    if read(PD).startswith(PD_TEXT.splitlines()[0]):
+        os.remove(at(PD))
+    for p in (PD_WANT, UNITS + PD_UNIT):
+        if os.path.lexists(at(p)):
+            os.remove(at(p))
+            gone = True
+    if gone:
+        systemctl('daemon-reload')
+
+
+# ------------------------------------------------------------------ the charger's rule
+# Hearth OS 1.18's own rule starts a Python for every change a charger reports; the newer one (next to this program in the
+# Session part, and in newer images) goes over it from /etc, where udev looks first.
+PLUG = 'etc/udev/rules.d/70-hearth-power-plug.rules'
+PLUG_IMAGE = 'usr/lib/udev/rules.d/70-hearth-power-plug.rules'
+
+
+def fit_plug():
+    old = read(PLUG_IMAGE)
+    if not old or 'systemd-run' in old:
+        undo_plug()
+        return 'the charger rule is the newer one'
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(PLUG)), encoding='utf-8') as f:
+            new = f.read()
+    except OSError:
+        return 'left as it is'
+    have = read(PLUG)
+    if have and not have.startswith(new.splitlines()[0]):
+        return 'you have your own: left as it is'
+    if have != new.strip():
+        write(PLUG, new)
+        if ROOT == '/':
+            subprocess.run(['udevadm', 'control', '--reload'], capture_output=True, timeout=20)
+    return 'plugging in starts nothing unless you chose a power mode for it'
+
+
+def undo_plug():
+    if '(1.12, mockup tm-3)' in read(PLUG):
+        os.remove(at(PLUG))
+
+
+def undo_chromebook():
+    for what in ('sound', 'touch'):
+        if os.path.exists(at(DONE_CHROMEBOOK % what)):
+            os.remove(at(DONE_CHROMEBOOK % what))
+    if read(SOUND).startswith(SOUND_TEXT.splitlines()[0]):
+        os.remove(at(SOUND))
+    if os.path.lexists(at(WANTS)):
+        os.remove(at(WANTS))
+    if os.path.exists(at(UNITS + TOUCH_UNIT)):
+        os.remove(at(UNITS + TOUCH_UNIT))
+        systemctl('daemon-reload')
+
+
 def undo():
+    undo_chromebook()
+    undo_firebox()
+    undo_plug()
+    undo_charger()
     if read(SWITCH).startswith(MARK):
         os.remove(at(SWITCH))
         if systemctl('is-enabled', 'hhd.service') == 'enabled':
@@ -175,7 +520,10 @@ def undo():
 def main(argv):
     if argv == ['status']:
         keep = why_keep()
-        print(json.dumps({'handheld': bool(keep), 'why': keep, 'off': os.path.exists(at(SWITCH))}))
+        print(json.dumps({'handheld': bool(keep), 'why': keep, 'off': os.path.exists(at(SWITCH)),
+                          'sound': sound(), 'touch': touch(), 'charger': charger(),
+                          'names': {k: read('sys/class/dmi/id/' + k) for k in ('sys_vendor', 'product_name', 'product_family', 'bios_version')},
+                          'cards': read('proc/asound/cards')}))
         return 0
     if argv not in (['apply'], ['undo']):
         print('error: usage: hearth-machine-fit apply | undo | status')
@@ -187,7 +535,7 @@ def main(argv):
         undo()
         return 0
     bad = 0
-    for what, do in (('fingerprint lists made', fit_fingerprint), ('hhd', fit_hhd)):
+    for what, do in (('fingerprint lists made', fit_fingerprint), ('hhd', fit_hhd), ('sound', fit_sound), ('touch', fit_touch), ('Firebox', fit_firebox), ('charger rule', fit_plug), ('charger', fit_charger)):
         try:
             print('%s: %s' % (what, do()))
         except OSError as e:

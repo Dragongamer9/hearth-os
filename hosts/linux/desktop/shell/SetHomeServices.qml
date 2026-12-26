@@ -337,6 +337,45 @@ SetPage {
             sub: "Only what Hearth downloaded for it goes (and the GGUF loader, if Hearth got it). Your own models, LoRAs and pictures stay"
             onActivated: act.run(["video-remove"], () => { page.say("Wan 2.2 removed"); page.refresh(); }, e => page.say(e, true))
         }
+        // LTX-2.5, beside Wan 2.2 (the owner, Dec 25, 2026): video with its sound.
+        SetRow {
+            visible: !!page.pic && page.pic.installed && !!page.pic.ltx && page.pic.ltx.installing
+            icon: "film"; chevron: false; interactive: false
+            title: "Getting LTX-2.5 video… " + (page.pic && page.pic.ltx ? page.pic.ltx.progress || 0 : 0) + "%"
+            sub: page.pic && page.pic.ltx ? (page.pic.ltx.step || "starting") + ". It carries on where it stopped if it's interrupted" : ""
+        }
+        SetRow {
+            visible: !!page.pic && page.pic.installed && !!page.pic.ltx && !page.pic.ltx.installing && !page.pic.ltx.installed && !page.pic.ltx.cant
+            icon: "film"; badge: "New"
+            title: "Add video with sound (LTX-2.5)"
+            sub: (page.pic && page.pic.ltx && page.pic.ltx.error ? "Didn't finish: " + page.pic.ltx.error + ". " : "")
+                 + "Text to video and picture to video in ComfyUI, with speech and sound. About 37 GB, each file checked before it's used. It's bigger than a 12 GB card, so it also uses about 20 GB of the PC's memory while it works. Nothing starts by itself"
+            onActivated: act.run(["ltx-install"], () => { page.say("Getting LTX-2.5… it's a big download"); page.refresh(); }, e => page.say(e, true))
+        }
+        SetRow {
+            visible: !!page.pic && page.pic.installed && !!page.pic.ltx && !page.pic.ltx.installing && !page.pic.ltx.installed && !page.pic.ltx.cant
+            icon: "open"; title: "LTX-2.5's terms"
+            sub: "Its makers ask you to accept these on Hugging Face before it downloads from them. Free unless a company makes $10 million a year or more. A copy in your own bucket needs nothing"
+            onActivated: page.openUrl(page.pic.ltx.page)
+        }
+        SetRow {
+            visible: !!page.pic && page.pic.installed && !!page.pic.ltx && !page.pic.ltx.installing && !page.pic.ltx.installed && !!page.pic.ltx.cant
+            icon: "film"; chevron: false; interactive: false; opacity: 0.55
+            title: "Video with sound (LTX-2.5) won't run here"
+            sub: page.pic && page.pic.ltx ? page.pic.ltx.cant : ""
+        }
+        SetRow {
+            visible: !!page.pic && page.pic.installed && !!page.pic.ltx && page.pic.ltx.installed && !page.pic.ltx.installing
+            icon: "film"; chevron: false; interactive: false
+            title: "Video with sound: LTX-2.5"
+            sub: "Text to video and picture to video. In ComfyUI: Workflow › Browse Templates › Video › LTX-2.5, and pick the file ending in nvfp4 in Load Diffusion Model. Short clips at 960 × 512 first: longer and bigger ones take much longer"
+        }
+        SetRow {
+            visible: !!page.pic && page.pic.installed && !!page.pic.ltx && page.pic.ltx.installed && !page.pic.ltx.installing
+            icon: "trash"; title: "Remove video with sound (LTX-2.5)"
+            sub: "Only what Hearth downloaded for it goes. Wan 2.2, your own models and your videos stay"
+            onActivated: act.run(["ltx-remove"], () => { page.say("LTX-2.5 removed"); page.refresh(); }, e => page.say(e, true))
+        }
         SetSwitch {
             visible: !!page.pic && page.pic.installed
             icon: "pad"; title: "Stop it while I play"

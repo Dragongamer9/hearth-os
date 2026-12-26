@@ -4,6 +4,7 @@
 30-session
 32-qt-desktop
 34-qt-day
+35-first-day
 33-session-at-rest
 40-games
 70-install
@@ -13,7 +14,12 @@
 41-games-mode
 50-apps
 80-everything
+58-programs
+76-start-program
+77-updates-whole
+75-install-drives
 73-other-systems-drives
+52-store
 78-soak
 65-logs-on-the-stick
 66-how-big-how-fast

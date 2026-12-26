@@ -21,6 +21,7 @@
 #include "config/rcxml.h"
 #include "cycle.h"
 #include "debug.h"
+#include "floating-video.h"
 #include "input/keyboard.h"
 #include "input/key-state.h"
 #include "labwc.h"
@@ -98,6 +99,7 @@ struct action_arg_list {
 	X(TOGGLE_ALWAYS_ON_TOP, "ToggleAlwaysOnTop") \
 	X(TOGGLE_ALWAYS_ON_BOTTOM, "ToggleAlwaysOnBottom") \
 	X(TOGGLE_OMNIPRESENT, "ToggleOmnipresent") \
+	X(TOGGLE_FLOATING_VIDEO, "ToggleFloatingVideo") \
 	X(FOCUS, "Focus") \
 	X(UNFOCUS, "Unfocus") \
 	X(ICONIFY, "Iconify") \
@@ -1233,6 +1235,11 @@ run_action(struct view *view, struct action *action,
 	case ACTION_TYPE_TOGGLE_ALWAYS_ON_BOTTOM:
 		if (view) {
 			view_toggle_always_on_bottom(view);
+		}
+		break;
+	case ACTION_TYPE_TOGGLE_FLOATING_VIDEO:   /* Firebox */
+		if (view) {
+			floating_video_toggle(view);
 		}
 		break;
 	case ACTION_TYPE_TOGGLE_OMNIPRESENT:

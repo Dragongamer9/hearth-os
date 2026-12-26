@@ -6,7 +6,7 @@
   hearth-kbd-lights apply '#rrggbb' colour the keyboard (only when the switch is on in desktop.json)
 
 Which way:
-  * OpenRGB, when it's installed (`openrgb` on PATH): every device it lists as a Keyboard is set to that colour
+  * OpenRGB, when it's installed (`openrgb` on PATH, or its Flathub copy): every device it lists as a Keyboard is set to that colour
     (static), and nothing else (your mouse, fans and the rest stay as they are).
   * Otherwise the kernel's multicolour LED class: /sys/class/leds/*::kbd_backlight* with a multi_intensity file (many
     laptops; 70-hearth-backlight.rules lets the video group write it). Only the colour changes: how bright the
@@ -63,6 +63,19 @@ def kernel_leds():
     return out
 
 
+def openrgb():
+    """How to start OpenRGB: the system's, or its Flathub copy (Hearth Lights gets that one). [] when it isn't here."""
+    if shutil.which('openrgb'):
+        return ['openrgb']
+    if shutil.which('flatpak'):
+        try:
+            if subprocess.run(['flatpak', 'info', 'org.openrgb.OpenRGB'], capture_output=True, timeout=10).returncode == 0:
+                return ['flatpak', 'run', '--command=openrgb', 'org.openrgb.OpenRGB']
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return []
+
+
 def openrgb_keyboards(text):
     """Device numbers OpenRGB's --list-devices calls a Keyboard ("0: Name" then "  Type: Keyboard")."""
     found, cur = [], None
@@ -86,7 +99,7 @@ def intensities(rgb, index, mx):
 
 def status():
     leds = kernel_leds()
-    rgb = shutil.which('openrgb')
+    rgb = openrgb()
     way = 'openrgb' if rgb else 'kernel' if leds else 'none'
     return {'on': switched_on(), 'way': way, 'openrgb': bool(rgb),
             'leds': [{'name': l['name'], 'writable': l['writable']} for l in leds]}
@@ -99,17 +112,17 @@ def apply(color):
         print(json.dumps({'ok': True, 'skipped': 'off', 'wrote': 0}))
         return
     color = color.lower()
-    rgb = shutil.which('openrgb')
+    rgb = openrgb()
     if rgb:
         try:
-            listed = subprocess.run([rgb, '--list-devices'], capture_output=True, text=True, timeout=OPENRGB_TIMEOUT).stdout
+            listed = subprocess.run(rgb + ['--list-devices'], capture_output=True, text=True, timeout=OPENRGB_TIMEOUT).stdout
         except (OSError, subprocess.SubprocessError) as e:
             raise SystemExit('error: OpenRGB did not answer (%s)' % e)
         kbs = openrgb_keyboards(listed)
         done = 0
         for n in kbs:
             try:
-                r = subprocess.run([rgb, '--device', str(n), '--mode', 'static', '--color', color[1:]],
+                r = subprocess.run(rgb + ['--device', str(n), '--mode', 'static', '--color', color[1:]],
                                    capture_output=True, text=True, timeout=OPENRGB_TIMEOUT)
                 done += r.returncode == 0
             except (OSError, subprocess.SubprocessError):

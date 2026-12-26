@@ -17,6 +17,25 @@ mkdir -p /etc/systemd/system; printf '[Unit]\nDescription=T\n[Service]\nType=one
 systemctl daemon-reload; systemctl enable t-unit 2>/dev/null; [ "$(systemctl is-enabled t-unit)" = enabled ] || no "systemctl enable"
 systemctl start t-unit && [ "$(cat /run/t-unit)" = "t-unit.service b" ] || no "a systemd unit file: $(cat /run/t-unit 2>&1)"
 systemctl disable t-unit 2>/dev/null; [ "$(systemctl is-enabled t-unit)" = disabled ] || no "systemctl disable"; rm -f /etc/systemd/system/t-unit.service
+# systemd-run --on-active waits (hearth-admin's safety net and the charger's rule count on it), and can be called off
+rm -f /run/t-later /run/t-never
+systemd-run --quiet --collect --no-block --unit=t-later --on-active=3 /bin/sh -c 'echo x >> /run/t-later' || no "systemd-run --on-active"
+systemd-run --quiet --unit=t-later --on-active=3 /bin/sh -c 'echo x >> /run/t-later' 2>/dev/null && no "two waits under one name"
+systemd-run --quiet --unit=t-never --on-active=3 /bin/sh -c 'echo x > /run/t-never' && systemctl stop t-never.timer || no "calling a wait off"
+[ ! -e /run/t-later ] || no "systemd-run --on-active didn't wait"
+n=0; while [ ! -e /run/t-later ] && [ $n -lt 15 ]; do sleep 1; n=$((n+1)); done; sleep 1
+[ "$(cat /run/t-later 2>/dev/null)" = x ] || no "systemd-run --on-active ran it: $(cat /run/t-later 2>&1)"
+[ ! -e /run/t-never ] || no "a wait that was called off ran anyway"
+rm -f /run/t-later
+# the charger's own rule, as udev runs it: nothing without a choice, one run a moment later with one
+plug="$(sed -n 's/^SUBSYSTEM.*RUN+="\/bin\/sh -c .\(.*\).""*$/\1/p' /usr/lib/udev/rules.d/70-hearth-power-plug.rules)"
+if [ -n "$plug" ]; then
+  mkdir -p /etc/hearth; [ -e /etc/hearth/hardware.json ] && mv /etc/hearth/hardware.json /run/t-hardware
+  sh -c "$plug"; systemctl is-active --quiet hearth-plug.timer && no "the charger starts something nobody chose"
+  echo '{"power.plugged": "balanced"}' > /etc/hearth/hardware.json; sh -c "$plug"; sh -c "$plug"
+  systemctl is-active --quiet hearth-plug.timer || no "the charger's rule doesn't start its helper"
+  systemctl stop hearth-plug.timer; rm -f /etc/hearth/hardware.json; [ -e /run/t-hardware ] && mv /run/t-hardware /etc/hearth/hardware.json
+elif [ -x /bin/python3 ]; then no "the charger's rule can't be read"; fi
 # --- logind
 loginctl list-seats --no-legend | grep -q seat0 || no "logind has no seat0"
 busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanPowerOff >/dev/null || no "logind doesn't answer on the bus"
@@ -38,6 +57,8 @@ echo 'tess:left horse' | chpasswd && printf 'left horse\0' | unix_chkpwd tess nu
 su -s /bin/sh -c 'runuser -u root -- id -u' tess 2>/dev/null | grep -qx 0 && no "runuser let somebody who isn't root become root"
 u=$(id -u tess); echo '{"old":"not it","new":"new horse"}' | PKEXEC_UID=$u /usr/libexec/nimbus/hearth-admin password 2>&1 | grep -q incorrect || no "Settings' password change took a wrong old one"
 o="$(echo '{"old":"left horse","new":"new horse"}' | PKEXEC_UID=$u /usr/libexec/nimbus/hearth-admin password 2>&1)"; printf 'new horse\0' | unix_chkpwd tess nullok || no "Settings' password change: $o"
+o="$(printf 'new horse\nown brown horse\nown brown horse\n' | su -s /bin/sh -c passwd tess 2>&1)"; printf 'own brown horse\0' | unix_chkpwd tess nullok || no "the person's own passwd: $o"
+printf 'not it\nblack horse two\nblack horse two\n' | su -s /bin/sh -c passwd tess >/dev/null 2>&1; printf 'own brown horse\0' | unix_chkpwd tess nullok || no "passwd took a wrong old password"
 useradd -m -c "Second One" second && usermod -aG audio second && id -nG second | grep -qw audio && userdel -r second || no "useradd, usermod, userdel"
 cp -a /run/t-etc/passwd /run/t-etc/group /run/t-etc/shadow /etc/; rm -f /etc/hearth/signin.json /etc/hearth/signin.json.bak; [ -d /home/hearth ] || mv /home/tess /home/hearth; chown -R 1000:1000 /home/hearth
 setsid -w sh -c 'exit 3'; [ $? = 3 ] || no "setsid (Game Mode's switch, Files and Settings opened from Mantel, Bazaar use it)"

@@ -31,6 +31,7 @@
 #include "config/rcxml.h"
 #include "labwc.h"
 #include "layers.h"
+#include "motion.h"
 #include "node.h"
 #include "output-state.h"
 #include "output-virtual.h"
@@ -271,6 +272,8 @@ handle_output_frame(struct wl_listener *listener, void *data)
 
 	struct wlr_scene_output *scene_output = output->scene_output;
 	struct wlr_output_state *pending = &output->pending;
+
+	motion_frame(output);   /* Firebox: what moves, for this frame */
 
 	pending->tearing_page_flip = output_get_tearing_allowance(output);
 

@@ -159,6 +159,18 @@ class OffByDefault(Box):
         self.assertEqual(self.mode()['mode'], 'sddm')
         self.assertFalse(self.exists('/etc/hearth/login-screen.json'), 'nothing may write the setting by itself')
 
+    def test_no_choice_is_shown_where_there_is_no_sddm(self):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.m.cmd_status(), 3)
+        self.assertEqual(out.getvalue(), '')
+        self.exe('/usr/bin/sddm')
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.m.cmd_status(), 0)
+        self.assertIn('"setting": "sddm"', out.getvalue())
+
     def test_turned_off_means_sddm(self):
         self.turn(True)
         self.turn(False)
@@ -542,6 +554,7 @@ class Watch(Box):
 
 class StatusAndNotice(Box):
     def test_status_says_what_this_start_used(self):
+        self.exe('/usr/bin/sddm')
         self.turn(True)
         self.m.cmd_select()
         self.m.cmd_fallback('it didn\'t show within 60 s')

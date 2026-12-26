@@ -1,0 +1,9 @@
+#!/bin/sh
+# Finds Windows PCs on the home network, for Files (hearth_netshares.py starts it while it looks). Asks from port 3703: the only one the
+# firewall lets the answers in to (hearth-sys: firewall.rs). Ends with who started it: by itself it would stay until you sign out.
+/bin/python3 /usr/libexec/hearth/wsdd.py --source-port 3703 "$@" &
+it=$!
+trap 'kill $it 2>/dev/null' TERM INT HUP
+while kill -0 "$PPID" 2>/dev/null && kill -0 $it 2>/dev/null; do sleep 3; done
+kill $it 2>/dev/null
+wait $it

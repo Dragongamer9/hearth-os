@@ -3,8 +3,10 @@
 #include <wlr/types/wlr_cursor.h>
 #include "config/rcxml.h"
 #include "edges.h"
+#include "floating-video.h"
 #include "input/keyboard.h"
 #include "labwc.h"
+#include "motion.h"
 #include "output.h"
 #include "regions.h"
 #include "resize-indicator.h"
@@ -163,6 +165,7 @@ interactive_begin(struct view *view, enum input_mode mode, enum lab_edge edges)
 		return;
 	}
 
+	motion_view_end(view);   /* Firebox: what the person moves is with the pointer at once */
 	seat_focus_override_begin(seat, mode, cursor_shape);
 
 	/*
@@ -199,7 +202,8 @@ edge_from_cursor(struct seat *seat, struct output **dest_output,
 	*edge1 = LAB_EDGE_NONE;
 	*edge2 = LAB_EDGE_NONE;
 
-	if (!view_is_floating(server.grabbed_view)) {
+	/* Firebox: a small video goes to a corner instead (floating-video.c) */
+	if (!view_is_floating(server.grabbed_view) || server.grabbed_view->video.on) {
 		return false;
 	}
 
@@ -325,13 +329,17 @@ interactive_finish(struct view *view)
 		return;
 	}
 
-	if (server.input_mode == LAB_INPUT_STATE_MOVE) {
+	bool moved = server.input_mode == LAB_INPUT_STATE_MOVE;
+	if (moved) {
 		if (!snap_to_region(view)) {
 			snap_to_edge(view);
 		}
 	}
 
 	interactive_cancel(view);
+	if (moved) {
+		floating_video_dropped(view);   /* Firebox */
+	}
 }
 
 /*

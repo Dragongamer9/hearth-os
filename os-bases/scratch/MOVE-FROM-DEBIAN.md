@@ -1,0 +1,70 @@
+# Moving a PC from Hearth OS on Debian to this one (a plan; nothing of it is built)
+
+The rule: **the PC can always start the Hearth it has now**, and nobody's files are copied, moved or converted until they say the old
+one can go. So the new system goes *beside* the old one on the same drive, both use the same home folder where it lies, and going back
+is picking the old one. Nothing here happens by itself or with an update: a person asks for it.
+
+## What's on a Hearth OS (Debian) PC today (`os/live/src/hearth-install`)
+
+| Partition | What | In the move |
+| --- | --- | --- |
+| EFI System, 600 MB | Debian's start programs | not touched: Hearth makes its own (`HEARTH-ESP`) |
+| boot, 2 GB, ext4 | Debian's kernels | not touched |
+| hearth, the rest, btrfs | `root` (the system, its versions, `/var`, `/etc`) and `home` (yours: files, settings, Store apps, Steam and its games) | made smaller, `home` used by both |
+
+## The steps
+
+1. **A look first, which changes nothing.** Is there room (the installer needs 28 GiB in one piece today; with `home` staying where it is, less would do)? Is every part of the PC
+   supported (`devices/coverage.py`, from the PC itself)? Is btrfs healthy (a scrub)? Is Secure Boot off? What won't come along (below)? It ends in
+   a page that says all of it in plain words. Anything wrong: it stops here.
+2. **Tried from the USB stick** on that very PC, without installing: screen, sound, Wi-Fi, controller, sleep. This is the step that finds
+   what no virtual PC can.
+3. **A snapshot of `home`**, read-only (btrfs: at once, no extra room until things change). It stays until step 7.
+4. **Room.** The btrfs partition is made smaller from its end, while it's in use or from the stick (`docs/MOVE-AND-GROW.md` has the ways and
+   what can go wrong; the installer's "beside another Linux" already does this for the Debian edition). The file system first, then the partition: a
+   power cut in between leaves a partition that's too big, which is harmless.
+5. **The new system beside it** in the free space: what `hearth-install` does today (`beside`: tested to leave every other partition byte
+   for byte alone, also when the power goes), with three things it doesn't have yet:
+   - `HEARTH-DATA` is small (system things only), and `/home` is Debian's `home` subvolume, opened by its UUID (btrfs is built into the kernel).
+     When it can't be opened, Hearth starts to the sign-in and says so, never with an empty home that looks like lost files.
+   - The person comes from Debian's account files: the same name, number (1000), groups and password hash. Homes are `/var/home/NAME` there and `/home/NAME`
+     here: a link `/var/home` → `/home` keeps every path that's written down somewhere working (Steam's libraries, Flatpak, shortcuts).
+   - Brought over once, only read from the old system: Wi-Fi networks, Bluetooth pairings, printers, the PC's name, time zone, keyboard, how
+     signing in goes, `/var/lib/flatpak` and drive letters. The list is short and named, so nothing else sneaks in.
+6. **One try.** The firmware is told to start the new one *once* (BootNext); its list keeps Debian first. Only when Hearth is on the screen and
+   the person presses "Keep using this one" does the new one go first. No answer, no picture, a crash, the power off: the next start is
+   Debian. Firmware that can't do BootNext: the person picks it in the PC's own start menu, and Debian stays first until they press it.
+7. **Living with both, for as long as they like.** Each start menu lists the other. "Remove the old system" is a button, never a timer: it takes out
+   Debian's partitions, keeps `home`, and gives the room back. Until it's pressed, going back is one choice in a menu.
+
+## Going back, and what can differ then
+
+- Files, games and saves are the same ones: nothing to bring back.
+- **Settings**: both write the same files in the home folder. Hearth's own apps must read each other's (one source: the same app versions, and red flag 9's
+  "never save over what you can't read"). An app here never writes a format the Debian edition's newest version can't read while both are there. If something did
+  go wrong, the snapshot of step 3 can give back the settings folders alone, without touching newer documents.
+- Saved passwords: the same GNOME Keyring files in both. An older version may refuse a newer file: to be tested both ways before anything else.
+
+## What doesn't come along, and has to be said in step 1
+
+- `.deb` packages and everything unlocked into Debian's system (this one has no packages); programs from a Debian box.
+- Fingerprints, scanners, vaults, Decky and its plugins, MangoHud's overlay, until this system has them (README, "Not here yet").
+- Fortnite (its anti-cheat wants a kernel it knows). Secure Boot stays off until the README's part on it is done.
+- What a home server kept in Debian's `/var` (containers, shared folders): its own plan, or the PC stays on Debian.
+
+## In what order to build and prove it
+
+1. `/home` on another partition, with a clear message when it isn't there. Test: start with it gone, damaged, full.
+2. The look of step 1, from a running Debian edition (useful alone, changes nothing).
+3. A disk image as the Debian installer makes it (`os/live`'s own tests have one) with a person, settings, a Flatpak app, a Steam library with a pretend
+   game and a saved password. Then the whole move in a virtual PC, and after each step: Debian still starts; every file in `home` and every byte of Debian's
+   partitions is what it was (`tests.d/75-install-drives.sh` has the way of looking).
+4. The power cut at every step (`install/powercut.py` has the way), a full drive, a drive with errors, firmware without BootNext.
+5. There and back three times, with the desktop used in between, comparing every setting.
+6. A spare PC of the owner's, with a full backup. Then his others, one at a time, each only when he says so.
+
+## The owner's to decide
+
+- When this is offered, on which PC first, and what the page and the button look like (a picture first).
+- Whether the new system may have fewer things than Debian has on that PC, or waits until the "Not here yet" list is empty.
+- How long the old system stays by default (the plan: until the person removes it).

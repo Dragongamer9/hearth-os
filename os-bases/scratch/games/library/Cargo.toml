@@ -1,0 +1,14 @@
+[package]
+name = "hearth-library"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "The games Hearth knows about (Epic, GOG, emulators, your own), for Hearth Sync in Steam's Game Mode"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+hearth-core = { path = "../../../../hosts/hearth-core" }
+
+[profile.release]
+opt-level = "s"
+strip = true

@@ -10,6 +10,7 @@
 #   HEARTH_REAL=1   the USB stick for a real PC: starts the installer (or Hearth from the stick, in its start menu), and
 #                   its data partition fills the stick at its first start.
 #   SYSTEM=FILE     a system image made already, instead of making one from OUT_DIR/root.
+#   SYSTEM_VERSION=N  this system's number, for the Store to compare with (the owner's; none: not written).
 #   DATA_MIB=N      the data partition's size (256).
 #
 # A real PC's disk is made by hearth-install (init/src/install.rs), with the same partitions but bigger: EFI 1 GiB (four
@@ -19,6 +20,7 @@
 # needed; e2fsck repairs a damaged ext4 at start by itself, where a damaged btrfs often needs somebody who knows how; it
 # grows while in use; and a full ext4 still lets the system's own programs write (a full btrfs can refuse even deleting).
 set -euo pipefail
+. "$(dirname "$0")/pack.sh"
 out="$(realpath "$1")"; disk="$2"; state="$3"; b="$4"; more_a="${5:-}"
 work="$(mktemp -d)"
 trap 'rm -rf "${work:?}"' EXIT
@@ -44,10 +46,14 @@ TOTAL=$((D_START + D_SIZE + MIB))
 system="${SYSTEM:-$out/system${real:+-real}.sqfs}"; without=(); [ -n "$real" ] || without=(-wildcards -e 'usr/share/hearth/proton/GE-*' 'usr/share/hearth/layers/*')
 if [ -z "${SYSTEM:-}" ] && ! [ "$system" -nt "$out/initramfs.cpio.gz" ]; then
   rm -f "${system:?}"
-  mksquashfs "$out/root" "$system" -all-root -comp xz -noappend -quiet "${without[@]}"
+  mksquashfs "$out/root" "$system" -all-root "${squash[@]}" -noappend -quiet "${without[@]}"
 fi
 if [ "$(stat -c %s "$system")" -gt $((SLOT_SIZE * 512)) ]; then
   echo "error: the system is $(($(stat -c %s "$system") >> 20)) MB and a slot holds $((SLOT_SIZE / 2048)) MB" >&2; exit 1
+fi
+# The installer's own rule (install.rs, divide): on a drive sold as 32 GB a slot is 4 GB, and the system has to leave a third of it free.
+if [ -n "$real" ] && [ $(($(stat -c %s "$system") * 3 / 2)) -gt $((4 << 30)) ]; then
+  echo "error: the system is $(($(stat -c %s "$system") >> 20)) MB: more than the $(((4 << 30) * 2 / 3 >> 20)) MB that fit a 32 GB drive, so the installer would refuse those" >&2; exit 1
 fi
 
 cmd() { echo "console=ttyS0 root=PARTUUID=$1 rootfstype=squashfs ro init=/init panic=3 ip=dhcp hearth.test=1"; }
@@ -65,6 +71,7 @@ mcopy -i "$esp" "$out/boot/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 kernel() { # SLOT: its kernel, and the processor's microcode when there is one
   mcopy -i "$esp" "$out/bzImage" "::/hearth/$1/linux.efi"
   if [ -f "$out/ucode.img" ]; then mcopy -i "$esp" "$out/ucode.img" "::/hearth/$1/ucode.img"; fi
+  if [ -n "${SYSTEM_VERSION:-}" ]; then echo "$SYSTEM_VERSION" > "$work/version"; mcopy -i "$esp" "$work/version" "::/hearth/$1/version"; fi
 }
 kernel a
 echo "$(cmd "$A_UUID") $more_a" > "$work/cmdline-a"

@@ -48,7 +48,7 @@
   J.img = function (id, type, tag, w) { var s = session(); return tag ? s.server + '/Items/' + id + '/Images/' + type + '?maxWidth=' + (w || 640) + '&quality=85&tag=' + tag : ''; };
   J.item = function (x) {
     var s = session(), ud = x.UserData || {}, mins = x.RunTimeTicks ? x.RunTimeTicks / 600000000 : 0;
-    var kind = { Series: 'show', Movie: 'movie', Episode: 'episode', Season: 'season', MusicAlbum: 'album', Audio: 'track' }[x.Type] || 'movie';
+    var kind = { Series: 'show', Movie: 'movie', Episode: 'episode', Season: 'season', MusicAlbum: 'album', Playlist: 'album', Audio: 'track' }[x.Type] || 'movie';
     var img = x.ImageTags && x.ImageTags.Thumb ? J.img(x.Id, 'Thumb', x.ImageTags.Thumb) :
       (kind === 'episode' && x.ImageTags && x.ImageTags.Primary) ? J.img(x.Id, 'Primary', x.ImageTags.Primary) :
       (x.BackdropImageTags && x.BackdropImageTags.length) ? J.img(x.Id, 'Backdrop', x.BackdropImageTags[0]) :
@@ -66,7 +66,7 @@
       pct: ud.PlayedPercentage || 0, played: !!ud.Played, posTicks: ud.PlaybackPositionTicks || 0, mins: mins,
       seriesId: x.SeriesId || '', seriesName: x.SeriesName || '', seasonId: x.SeasonId || x.ParentId || '', index: x.IndexNumber, parentIndex: x.ParentIndexNumber,
       rating: x.OfficialRating || '', genre: (x.Genres || [])[0] || '', childCount: x.ChildCount || x.RecursiveItemCount || 0, unplayed: ud.UnplayedItemCount || 0,
-      artist: x.AlbumArtist || (x.Artists || [])[0] || '', added: x.DateCreated || '', tags: tags, favorite: !!ud.IsFavorite, created: Date.parse(x.DateCreated || '') || 0
+      playlist: x.Type === 'Playlist', artist: x.AlbumArtist || (x.Artists || [])[0] || '', added: x.DateCreated || '', tags: tags, favorite: !!ud.IsFavorite, created: Date.parse(x.DateCreated || '') || 0
     };
   };
   var FIELDS = 'Overview,ProductionYear,ChildCount,RecursiveItemCount,DateCreated,MediaStreams,Genres,OfficialRating,UserData,PrimaryImageAspectRatio';
@@ -82,12 +82,12 @@
   J.get = function (id) { var s = session(); return J.req('/Users/' + s.userId + '/Items/' + id + '?Fields=' + FIELDS).then(J.item); };
   J.similar = function (id) { var s = session(); return J.req('/Items/' + id + '/Similar?userId=' + s.userId + '&Limit=6&Fields=' + FIELDS).then(function (r) { return filt((r.Items || []).map(J.item)); }); };
   J.tracks = function (id) { return J.list('ParentId=' + id + '&SortBy=ParentIndexNumber,IndexNumber&IncludeItemTypes=Audio&Recursive=true'); };
-  J.search = function (q) { return J.list('searchTerm=' + encodeURIComponent(q) + '&IncludeItemTypes=Movie,Series,MusicAlbum&Recursive=true&Limit=12'); };
+  J.search = function (q) { return J.list('searchTerm=' + encodeURIComponent(q) + '&IncludeItemTypes=Movie,Series,MusicAlbum,Playlist&Recursive=true&Limit=12'); };
   J.setPlayed = function (id, on) { var s = session(); return J.req('/Users/' + s.userId + '/PlayedItems/' + id, { method: on ? 'POST' : 'DELETE' }); };
   J.audioUrl = function (id) { var s = session(); return s.server + '/Audio/' + id + '/universal?UserId=' + s.userId + '&DeviceId=' + deviceId() + '&api_key=' + s.token + '&Container=mp3,aac,m4a,flac,ogg,opus&TranscodingContainer=aac&TranscodingProtocol=http&AudioCodec=aac&MaxStreamingBitrate=320000'; };
   /** What to play: Jellyfin decides direct play or HLS for this TV's browser, with its subtitle files. */
   J.playback = function (id, startTicks) {
-    var s = session(), set = T.settings, maxRate = { original: 120000000, '1080p': 20000000, '720p': 6000000 }[set.media.quality] || 120000000;
+    var s = session(), set = T.settings, maxRate = { original: 120000000, '1080p': 20000000, '720p': 6000000 }[M.lower || set.media.quality] || 120000000;
     var profile = {
       MaxStreamingBitrate: maxRate, MaxStaticBitrate: maxRate,
       DirectPlayProfiles: [{ Container: 'mp4,m4v,mov', Type: 'Video', VideoCodec: 'h264,hevc,av1,vp9', AudioCodec: 'aac,mp3,ac3,eac3,opus,flac' }, { Container: 'webm', Type: 'Video', VideoCodec: 'vp8,vp9,av1', AudioCodec: 'opus,vorbis' }],
@@ -171,7 +171,7 @@
   P.setPlayed = function (id, on) { return P.req('/:/' + (on ? 'scrobble' : 'unscrobble') + '?identifier=com.plexapp.plugins.library&key=' + id); };
   P.audioUrl = function (id) { var s = session(); return s.server + '/music/:/transcode/universal/start.mp3?path=' + encodeURIComponent('/library/metadata/' + id) + '&X-Plex-Token=' + s.token + '&X-Plex-Client-Identifier=' + PLEX_ID(); };
   P.playback = function (id, startTicks) {
-    var s = session(), q = { original: '', '1080p': '&maxVideoBitrate=20000&videoResolution=1920x1080', '720p': '&maxVideoBitrate=4000&videoResolution=1280x720' }[T.settings.media.quality] || '';
+    var s = session(), q = { original: '', '1080p': '&maxVideoBitrate=20000&videoResolution=1920x1080', '720p': '&maxVideoBitrate=4000&videoResolution=1280x720' }[M.lower || T.settings.media.quality] || '';
     var sid = 'hearthtv' + Date.now();
     var url = s.server + '/video/:/transcode/universal/start.m3u8?path=' + encodeURIComponent('/library/metadata/' + id) + '&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&subtitles=burn&copyts=1&offset=' + Math.round((startTicks || 0) / 10000000) + q + '&session=' + sid + '&X-Plex-Session-Identifier=' + sid + '&X-Plex-Token=' + s.token + '&X-Plex-Client-Identifier=' + PLEX_ID() + '&X-Plex-Product=Hearth%20TV&X-Plex-Platform=Chrome';
     return Promise.resolve({ url: url, hls: true, sessionId: sid, subs: [], audio: [], direct: false, plexKey: '/library/metadata/' + id });

@@ -896,7 +896,7 @@ pub fn view(a: &App) -> El<'_> {
 
     // ---- Screen power saving (Intel laptops' Panel Self Refresh)
     let psr = st.j("psr");
-    if vb(psr, "supported") {
+    if psr_here(psr) {
         c = c.push(head(&p, "Screen power saving"));
         let ch = vs(psr, "choice");
         let set = |v: &str, said: &str| Msg::Exec(Ex::new(adm("hearth-screen-psr", sv(&["set", v]))).store("psr").ok(said).fail("Couldn't change screen power saving"));
@@ -954,6 +954,26 @@ fn arrange<'a>(a: &'a App, o: &Value, other: &Value) -> El<'a> {
         Msg::Try(Value::Object(ch))
     };
     srow(&p, G::Grid, "Where this screen is", format!("Next to {}, so the pointer goes across where they meet", name_of(other)), choice(&p, ["left", "right", "above", "below"].iter().map(|w| (cap(w), side == *w, place(w))).collect()))
+}
+
+/// Screen power saving is shown only where the screen has it. The helper built into Hearth OS 1.18.0 says "couldn't read
+/// the graphics driver's switch" where the driver's answer was that no screen here has it (an HP Chromebook, Dec 24, 2026).
+fn psr_here(psr: &serde_json::Value) -> bool {
+    let run = &psr["inUse"];
+    let none = run["problem"] == "couldn't read the graphics driver's switch" && run["status"].as_array().is_some_and(|l| l.is_empty());
+    psr["supported"] == true && !none
+}
+
+#[cfg(test)]
+mod psr_tests {
+    #[test]
+    fn a_screen_without_it_shows_no_switch() {
+        // The HP Chromebook's own answer (log XFYD-W4AT-RP), from Hearth OS 1.18.0's helper.
+        let v = serde_json::json!({"supported": true, "inUse": {"applied": false, "problem": "couldn't read the graphics driver's switch", "status": []}});
+        assert!(!super::psr_here(&v));
+        assert!(super::psr_here(&serde_json::json!({"supported": true, "inUse": {"applied": true, "problem": "", "status": ["PSR mode: PSR2 enabled"]}})));
+        assert!(!super::psr_here(&serde_json::json!({"supported": false})));
+    }
 }
 
 #[cfg(test)]

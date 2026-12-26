@@ -270,17 +270,18 @@ def hhd_changes(dev, conf, current, original, reset=False):
     The Nintendo layout is only touched when it's part of your settings (or on reset), so a choice made in HHD's
     own settings isn't undone by picking a controller type here."""
     base = 'controllers.' + dev['key']
+    mk = dev.get('modeKey') or 'controller_mode'   # xinput on the Legion Go and Legion Go S
     ch = {}
     t = conf.get('target') or ''
     pick = hhd_pick(t, dev['modes']) if t else None
     if pick:
         mode, extra = pick
-        ch[base + '.controller_mode.mode'] = mode
+        ch['%s.%s.mode' % (base, mk)] = mode
         for k, v in extra.items():
             if k in dev['children'].get(mode, []):
-                ch['%s.controller_mode.%s.%s' % (base, mode, k)] = v
+                ch['%s.%s.%s.%s' % (base, mk, mode, k)] = v
     elif not t and original and original in dev['modes']:
-        ch[base + '.controller_mode.mode'] = original
+        ch['%s.%s.mode' % (base, mk)] = original
     m = conf.get('map') or {}
     if dev.get('nintendo') is not None and (reset or any(k in m for k in NINTENDO)):
         ch[base + '.nintendo_mode'] = is_nintendo(m)
@@ -314,7 +315,7 @@ def hhd_apply(conf=None, forget=False):
     changes = {}
     for d in devs:
         ch = hhd_changes(d, conf, cur, old.get(d['key']) if forget else orig.get(d['key']), reset=forget)
-        if not forget and ch.get('controllers.%s.controller_mode.mode' % d['key']) and d['key'] not in orig and d['mode']:
+        if not forget and ch.get('controllers.%s.%s.mode' % (d['key'], d.get('modeKey') or 'controller_mode')) and d['key'] not in orig and d['mode']:
             orig[d['key']] = d['mode']   # remember HHD's own choice before the first change
         changes.update(ch)
     if orig and not forget:

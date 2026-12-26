@@ -8,7 +8,11 @@ publish = false
 
 [dependencies]
 hearth-bootstate = { path = "../state" }
-uefi = { version = "0.41", features = ["alloc", "global_allocator", "panic_handler", "logger"] }
+uefi = { version = "0.41", features = ["alloc", "global_allocator"] }
+
+# (tests.d/76-start-program.sh only: one that panics where \hearth\panic on its disk says)
+[features]
+test-panic = []
 
 [profile.release]
 opt-level = "s"

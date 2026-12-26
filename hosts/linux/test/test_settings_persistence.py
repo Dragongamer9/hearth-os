@@ -158,6 +158,8 @@ ALLOWED = {
     'archive/.github/scripts/mantel-rust-run.sh',
     '.github/scripts/hearth-apps-rust-shots.d/settings-layout.sh',
     '.github/scripts/hearth-apps-rust-shots.d/app-blocks-b.sh',     # CI pictures: a throwaway home's look
+    # CI only: Firebox's window animations test runs in a container with a pretend home made for that run.
+    '.github/scripts/firebox-motion-test.py',
     '.github/repro/glass-stress.sh',     # CI's Glass crash check: a throwaway HOME=/tmp/home made for that run
     # The recovery menu (reached from the boot menu): a booting file, left for the owner to change.
     'os/system_files/usr/libexec/nimbus/hearth-recovery',

@@ -205,7 +205,7 @@ class HeaderMovesTheWindow(unittest.TestCase):
         self.assertIn('pub fn drag_band<', ui)
         self.assertIn('mouse_area(band).on_press(drag).on_double_click(maximize)', ui)
         self.assertIn('drag_band(container(r)', ui, 'every Hearth app title bar')
-        self.assertIn('ui::drag_band(band, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/store/src/one.rs'))
+        self.assertIn('ui::drag_band(band, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/store/src/bar.rs'))
         self.assertIn('ui::drag_band(bar, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/store/src/w11.rs'))
         self.assertIn('ui::drag_band(bar, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/files/src/view.rs'))
         self.assertIn('helpers_come_from_the_mantel_running_now', read(ROOT / 'hosts/hearth-ui/src/run.rs'))

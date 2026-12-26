@@ -91,10 +91,11 @@ pub fn start_overlay_app() -> Result<(), String> {
     request_text("POST", "/api/v1/event", Some(&json!({"type": "special", "event": "overlay"})), Duration::from_secs(3)).map(|_| ())
 }
 
-/// The handheld controllers in HHD's state: (device key, emulation mode), e.g. ("rog_ally", "uinput").
+/// The handheld controllers in HHD's state: (device key, emulation mode), e.g. ("rog_ally", "uinput"). The Legion Go
+/// and Legion Go S keep theirs under xinput instead of controller_mode.
 pub fn controllers(state: &Value) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = state["controllers"].as_object().map(|o| o.iter()
-        .filter_map(|(k, v)| v["controller_mode"]["mode"].as_str().map(|m| (k.clone(), m.to_string()))).collect()).unwrap_or_default();
+        .filter_map(|(k, v)| v["controller_mode"]["mode"].as_str().or_else(|| v["xinput"]["mode"].as_str()).map(|m| (k.clone(), m.to_string()))).collect()).unwrap_or_default();
     out.sort();
     out
 }
@@ -472,6 +473,8 @@ mod tests {
         let st2 = json!({"tdp": {"unified": {"tdp": {"mode": "balanced", "custom": {"tdp": 17}}}}});
         assert!(tdp(&st2)["watts"].is_null());
         assert!(controllers(&json!({})).is_empty());
+        let go_s = json!({"controllers": {"legion_gos": {"xinput": {"mode": "uinput", "uinput": {"paddles_as": "noob"}}, "swap_legion": false}}});
+        assert_eq!(controllers(&go_s), vec![("legion_gos".to_string(), "uinput".to_string())]);
         assert!(describe(&st).contains("rog_ally: uinput"));
     }
 

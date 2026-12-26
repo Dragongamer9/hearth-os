@@ -22,7 +22,7 @@
     added: function () { if (T.cur === 'theater' && !T.layer) T.render(); },
     render: function () {
       var out = '<div class="screen">' + T.header('theater') + '<div style="flex:1;display:flex;gap:48px;padding:20px 64px 0;min-height:0">';
-      out += '<section data-scrolly style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0;overflow:hidden;padding:8px;margin:-8px">' +
+      out += '<section data-scrolly style="flex:1;display:flex;flex-direction:column;gap:22px;min-width:0;overflow:hidden;padding:18px;margin:-18px">' +
         '<div style="display:flex;flex-direction:column;gap:8px"><h1 style="font-size:44px;font-weight:700;letter-spacing:-.01em">Hearth Theater</h1><span class="muted" style="font-size:20px">Links you\'ve saved, played full screen with no page around them</span></div><div style="display:flex;gap:10px">';
       ['All', 'Videos', 'Live streams', 'Playlists', 'Watched'].forEach(function (c, i) { out += '<button class="chip' + (TH.chip === c ? ' on' : '') + '" data-f data-key="c' + i + '" data-act="chip" data-arg="' + c + '">' + c + '</button>'; });
       out += '</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 22px;padding-bottom:40px">';
@@ -31,7 +31,7 @@
       list.forEach(function (x, i) {
         var live = x.len === 'LIVE';
         out += '<button class="card" style="min-width:0" data-f data-key="t' + i + '" data-act="play" data-arg="' + E(x.id) + '" data-menu="' + E(x.id) + '"><span class="pic" style="width:100%;aspect-ratio:16/9">' +
-          (x.image ? '<img class="art" src="' + E(x.image) + '" alt="" loading="lazy">' : '<span class="notart" style="background:var(--panel3)"><b>' + E(x.title) + '</b></span>') +
+          (x.image ? '<img class="art" src="' + E(x.image) + '" alt="" loading="lazy">' : '<span class="notart" style="background:var(--panel3);color:var(--text)"><b>' + E(x.title) + '</b></span>') +
           (x.len ? '<span class="badge br" style="font-weight:700;' + (live ? 'background:var(--danger);color:#fff' : '') + '">' + E(x.len) + '</span>' : '') +
           (x.pct > 0 && x.pct < 97 ? '<span class="bar"><span style="width:' + Math.round(x.pct) + '%"></span></span>' : '') +
           '</span><span class="t">' + E(x.title) + '</span><span class="s">' + E(x.site + (x.by ? ' · ' + x.by : '')) + '</span></button>';
@@ -40,12 +40,12 @@
       var a = TH.add || {};
       out += '<aside aria-label="Add a link" class="panel on-panel" style="width:440px;flex:none;align-self:flex-start;margin-top:8px;padding:32px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">' +
         '<span style="font-size:26px;font-weight:700">Add a link</span><span class="soft" style="font-size:18px;line-height:1.5">Typing links with a remote is slow, so send them from your phone or PC instead.</span>' +
-        '<div style="display:flex;gap:20px;align-items:center">' + (a.qr ? '<img src="' + E(a.qr) + '" alt="QR code to add a link" style="width:150px;height:150px;border-radius:var(--r);flex:none">' : '<div style="width:150px;height:150px;border-radius:var(--r);background:var(--panel2);flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;text-align:center" class="muted">Connect the TV to your network</div>') +
-        '<span class="soft" style="font-size:17px;line-height:1.5">Scan with your phone and paste the link there</span></div><div style="height:1px;background:var(--line)"></div>' +
-        '<span class="soft" style="display:flex;gap:14px;align-items:flex-start;font-size:17px;line-height:1.5">' + T.ICON.pc.replace(/30/g, '24') + 'On any Hearth PC: right-click a link › Send to TV, through Hearth Link</span>' +
-        '<span class="soft" style="display:flex;gap:14px;align-items:flex-start;font-size:17px;line-height:1.5">' + T.ICON.phone + 'On your phone: share any video to Hearth TV</span>';
+        '<div style="display:flex;gap:20px;align-items:center">' + (a.qr ? '<img src="' + E(a.qr) + '" alt="QR code to add a link" style="width:150px;height:150px;border-radius:var(--r);flex:none">' : '<div style="width:150px;height:150px;border-radius:var(--r);background:var(--panel2);flex:none;display:flex;align-items:center;justify-content:center;font-size:18px;text-align:center" class="muted">Connect the TV to your network</div>') +
+        '<span class="soft" style="font-size:18px;line-height:1.5">Scan with your phone and paste the link there</span></div><div style="height:1px;background:var(--line)"></div>' +
+        '<span class="soft" style="display:flex;gap:14px;align-items:flex-start;font-size:18px;line-height:1.5">' + T.ic('desk', 28, 1.8, 'color:var(--focus)') + 'On any Hearth PC: right-click a link › Send to TV, through Hearth Link</span>' +
+        '<span class="soft" style="display:flex;gap:14px;align-items:flex-start;font-size:18px;line-height:1.5">' + T.ICON.phone + 'On your phone: share any video to Hearth TV</span>';
       if (TH.typing) {
-        out += '<label for="tv-link" class="muted" style="font-size:16px">Video link</label><input id="tv-link" data-f data-key="linkIn" data-enter="linkSave" value="' + E(TH.draft) + '" placeholder="https://" inputmode="url" style="height:56px;border-radius:var(--r);border:2px solid var(--focus);background:var(--bg);color:var(--text);padding:0 16px;font-size:19px;box-sizing:border-box;margin-top:-10px;font-family:inherit">' +
+        out += '<label for="tv-link" class="muted" style="font-size:18px">Video link</label><input id="tv-link" data-f data-key="linkIn" data-enter="linkSave" value="' + E(TH.draft) + '" placeholder="https://" inputmode="url" style="height:56px;border-radius:var(--r);border:2px solid var(--focus);background:var(--panel2);color:var(--text);padding:0 16px;font-size:19px;box-sizing:border-box;margin-top:-10px;font-family:inherit">' +
           '<div style="display:flex;gap:12px"><button class="btn small primary" style="flex:1" data-f data-key="linkSave" data-act="save">Save to Theater</button><button class="btn small" data-f data-key="linkCancel" data-act="cancel">Cancel</button></div>';
       } else out += '<button class="btn small" data-f data-key="type" data-act="type">Type a link instead</button>';
       out += '</aside></div>' + T.footer([['OK', 'Play full screen'], ['☰', 'Remove or rename'], ['↩', 'Back to Home', 'go', 'home']], 'The same saved links as Hearth Theater on your PC') + '</div>';

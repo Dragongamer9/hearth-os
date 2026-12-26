@@ -14,7 +14,10 @@ mod held;
 mod looks;
 mod pages;
 mod pc;
+mod shade;
+mod sound;
 mod stops;
+mod tight;
 mod zones;
 
 use bt::{News, PadState};
@@ -165,6 +168,8 @@ pub struct App {
     /// The drive being looked at, and the one picked (with only its free space, or the whole of it).
     pub cur: usize,
     pub pick: Option<(usize, bool)>,
+    /// Which drive that was (its id): the list may be looked at again while it's on the screen, and be another one.
+    picked: String,
     pub wifi: Option<Wifi>,
     pub scanning: bool,
     pub joining: Option<String>,
@@ -225,7 +230,7 @@ impl App {
         let v = looks::plain();
         let mut a = App {
             v, looks: looks::all(), look: "hearth".into(), mode: "dark", look_picked: false, mode_picked: false, at: At::Splash, focus: String::new(), over: String::new(), using: Using::Keys, size: Size::new(1280.0, 800.0),
-            picker: false, modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), drives: None, cur: 0, pick: None,
+            picker: false, modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), drives: None, cur: 0, pick: None, picked: String::new(),
             wifi: None, scanning: false, joining: None, full: String::new(), user: String::new(), host: String::new(), pw: String::new(), pw2: String::new(), wifi_pw: String::new(), user_own: false, host_own: false,
             touched: Vec::new(), none: false, ask: false, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, all: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
             text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
@@ -371,6 +376,9 @@ impl App {
 
     fn plan(&self) -> Option<Value> {
         let (d, free) = self.drive()?;
+        if !self.picked.is_empty() && d["id"] != self.picked.as_str() {
+            return None;
+        }
         let mut user = json!({"name": self.user, "full": self.full.trim()});
         if self.none {
             user["nopassword"] = true.into();
@@ -508,6 +516,7 @@ fn step(a: &mut App, d: Dir) {
     }
     if let Some(n) = stops::next(&now, d) {
         focus(a, &n);
+        sound::play(sound::Sound::Move);
     }
 }
 
@@ -606,6 +615,20 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Pads(v) => a.wired = v,
         Msg::Drives(d) => {
             a.drives = Some(d.unwrap_or_else(|| Err("The drives in this PC couldn't be read.".into())));
+            // The one that was picked, wherever it is in the list now. Gone: nothing is picked, and the drives are shown again.
+            if let (Some((i, free)), false) = (a.pick, a.picked.is_empty() || matches!(a.at, At::Install | At::Done | At::Failed)) {
+                match a.list().iter().position(|d| d["id"] == a.picked.as_str() && d["tooSmall"] != true) {
+                    Some(n) if n == i => {}
+                    Some(n) => (a.pick, a.cur) = (Some((n, free)), n),
+                    None => {
+                        (a.pick, a.picked) = (None, String::new());
+                        if matches!(a.at, At::Confirm | At::You | At::Time | At::Review) {
+                            a.go(At::Drive);
+                            return toast(a, "The drives in this PC changed: pick one again");
+                        }
+                    }
+                }
+            }
             if a.at == At::Drive && !a.on_top() && !a.focus.starts_with("disk-") {
                 a.focus = a.looked_at().map(|i| format!("disk-{i}")).unwrap_or("back".into());
             }
@@ -853,6 +876,7 @@ fn to(a: &mut App, at: At) -> Task<Msg> {
 
 /// What each control does, by its name.
 fn act(a: &mut App, n: &str) -> Task<Msg> {
+    sound::play(sound::Sound::Choose);
     if let Some(k) = n.strip_prefix("osk-") {
         let Some((r, c)) = k.split_once('-').and_then(|(r, c)| Some((r.parse::<usize>().ok()?, c.parse::<usize>().ok()?))) else { return Task::none() };
         match osk_rows(a.symbols).get(r).and_then(|x| x.get(c)).copied() {
@@ -894,8 +918,7 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
     }
     if let Some(i) = n.strip_prefix("disk-").and_then(|i| i.parse::<usize>().ok()) {
         if a.list().get(i).is_some_and(|d| d["tooSmall"] != true) {
-            a.pick = Some((i, false));
-            return to(a, At::Confirm);
+            return choose(a, i, false);
         }
         return Task::none();
     }
@@ -972,8 +995,7 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         }
         "use" | "free" => {
             if let Some(i) = a.looked_at() {
-                a.pick = Some((i, n == "free"));
-                return to(a, At::Confirm);
+                return choose(a, i, n == "free");
             }
         }
         "erase" | "use-free" => return to(a, At::You),
@@ -998,6 +1020,13 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         _ => {}
     }
     Task::none()
+}
+
+/// A drive (or only its free space) is picked: which one it is stays the same whatever the list does.
+fn choose(a: &mut App, i: usize, free: bool) -> Task<Msg> {
+    let Some(id) = a.list().get(i).map(|d| d["id"].as_str().unwrap_or("").to_string()) else { return Task::none() };
+    (a.pick, a.picked) = (Some((i, free)), id);
+    to(a, At::Confirm)
 }
 
 fn join(a: &mut App, net: Net, pw: Option<String>) -> Task<Msg> {
@@ -1128,6 +1157,23 @@ mod tests {
         assert_eq!((p["user"].clone(), p["look"].clone()), (json!({"name": "sam", "full": "Sam Smith", "nopassword": true}), json!({"name": "glass", "mode": "light"})));
         a.pick = Some((7, false));
         assert!(a.plan().is_none());
+    }
+
+    #[test]
+    fn a_drive_that_comes_or_goes_never_changes_which_one_is_picked() {
+        let d = |n: &str| json!({"dev": format!("/dev/{n}"), "id": n, "size": 500e9, "model": n, "tooSmall": false, "live": false});
+        let list = |v: &[&str]| Msg::Drives(Some(Ok(json!({"disks": v.iter().map(|n| d(n)).collect::<Vec<_>>()}))));
+        let mut a = app();
+        a.go(At::Drive);
+        let _ = update(&mut a, list(&["sda", "sdb"]));
+        let _ = act(&mut a, "disk-1");
+        assert_eq!((a.at, a.drive().unwrap().0["id"].as_str()), (At::Confirm, Some("sdb")));
+        // the list is looked at again and there's a new one before it (a stick was plugged in): it used to be the other drive now
+        let _ = update(&mut a, list(&["nvme0n1", "sda", "sdb"]));
+        assert_eq!((a.at, a.drive().unwrap().0["id"].as_str(), a.plan().unwrap()["disk"].as_str()), (At::Confirm, Some("sdb"), Some("/dev/sdb")));
+        // it's taken out: nothing is picked any more
+        let _ = update(&mut a, list(&["nvme0n1", "sda"]));
+        assert!(a.at == At::Drive && a.pick.is_none() && a.plan().is_none() && a.toast.is_some());
     }
 
     #[test]

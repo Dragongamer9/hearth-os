@@ -187,6 +187,8 @@ pub enum Event {
     Failed { why: String, step: u8 },
     /// The controller's presses for the quick menu (Guide held, then the menu's buttons).
     Nav(spad::Nav),
+    /// On the PC a game has the mouse (its pointer is hidden), the pointer shows, or it can't tell.
+    Pointer(Option<bool>),
     Ended,
 }
 

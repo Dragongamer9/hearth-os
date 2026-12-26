@@ -94,7 +94,18 @@ def os_version():
         return ""
 
 
+def also_for():
+    """Hearth from scratch takes the helpers made for Hearth OS on Debian too (they're Python, the same there): its image says which
+    versions. No other Hearth OS has this file."""
+    d = _read_json(os.environ.get("HEARTH_ALSO_FOR", "/usr/share/hearth/store/also-for.json")) or {}
+    return [o for o in d.get("os") or [] if isinstance(o, str)]
+
+
 def fits(made_for, here):
+    return _fits(made_for, here) or any(_fits(made_for, o) for o in also_for())
+
+
+def _fits(made_for, here):
     if not made_for or not here:
         return False
     for m in made_for if isinstance(made_for, list) else str(made_for).split(","):

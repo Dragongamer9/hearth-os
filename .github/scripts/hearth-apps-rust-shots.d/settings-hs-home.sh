@@ -33,6 +33,7 @@ run hshome-16-hs-files hearth-settings 0 "$S" --page hs-files
 run hshome-17-hs-people hearth-settings 0 "$S" --page hs-people:sel=mia
 run hshome-18-hs-family hearth-settings 0 "$S" --page hs-family
 run hshome-19-hs-services hearth-settings 0 "$S" --page hs-services:x:media,x:voices
+run hshome-19b-hs-pictures hearth-settings 0 "$S" --page hs-services:x:pictures
 run hshome-20-hs-ai hearth-settings 0 "$S" --page hs-ai
 run hshome-21-hs-aidevices hearth-settings 0 "$S" --page hs-aidevices
 run hshome-22-hs-apps hearth-settings 0 "$S" --page hs-apps:x:minecraft

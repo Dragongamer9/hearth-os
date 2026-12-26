@@ -148,7 +148,12 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S, page: &'static str) -> E<'a, M> {
     let notify = sh.d_bool("usbNotify", true);
     c = c.push(srow(&p, G::Moon, "Tell me about a USB device plugged in for the first time", "Its name and what kind it is, once per device", switch(&p, notify, Some(M::Notify(!notify)))));
     if s.usb.as_ref().map(|v| kit::bo(v, "usbguard.running")).unwrap_or(false) {
-        c = c.push(info_row(&p, G::Shield, "USBGuard is on", "A device it blocks asks you first: Allow once or Allow always below"));
+        // Hearth from scratch blocks devices itself; elsewhere it's USBGuard's doing.
+        c = c.push(if s.usb.as_ref().map(|v| kit::bo(v, "usbguard.own")).unwrap_or(false) {
+            info_row(&p, G::Shield, "Block a device you don't trust", "It stays blocked, also when it's plugged in again, until you allow it. Nothing is blocked by itself")
+        } else {
+            info_row(&p, G::Shield, "USBGuard is on", "A device it blocks asks you first: Allow once or Allow always below")
+        });
     }
     let devs = s.usb.as_ref().map(|v| kit::ar(v, "devices")).unwrap_or(&[]);
     c = c.push(head(&p, if s.usb.is_none() { "Looking…" } else if devs.is_empty() { "Nothing plugged in" } else { "Plugged in now" }));

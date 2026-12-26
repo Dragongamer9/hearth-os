@@ -55,6 +55,10 @@ MIN_DISK = 64 * GIB
 # MIN_DISK as drives are sold (1 GB = 1000^3 bytes) and as the system counts (GiB): 64 GiB is 68.7 GB, so a drive
 # sold as "64 GB" is too small, and saying "64 GB" made it look like it should fit.
 NEED = f'{-(-MIN_DISK // 10**9)} GB ({MIN_DISK // GIB} GiB)'
+# Alone on a drive it can be much smaller: a new Hearth OS takes about 19 GB (measured on a Chromebook, Dec 24, 2026),
+# so a drive sold as "32 GB" (really 29 GiB) fits. MIN_DISK stays for installing next to Windows or another Linux.
+MIN_WHOLE = 28 * GIB
+NEED_WHOLE = f'{-(-MIN_WHOLE // 10**9)} GB'
 ESP_SIZE = 600 * MIB
 BOOT_SIZE = 2 * GIB
 ESP_TYPE = 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b'
@@ -370,7 +374,8 @@ def disks():
             'parts': parts,
             'windows': any(p['fs'] in ('ntfs', 'BitLocker') and p['size'] > 30 * GIB for p in parts),
             'systems': systems(parts + lvs, d['path'] == live),
-            'tooSmall': int(d['size']) < MIN_DISK,
+            'tooSmall': int(d['size']) < MIN_WHOLE,
+            'small': MIN_WHOLE <= int(d['size']) < MIN_DISK,   # fits, without much room left: the installer says so
         })
     return out
 
@@ -1571,7 +1576,7 @@ def run(plan):
     if plan.get('firmware', True) and not os.path.isdir('/sys/firmware/efi'):
         raise Fail('this PC started the USB in legacy (BIOS) mode. Restart, and start the USB in UEFI mode from the boot menu')
     if plan['mode'] == 'whole' and info['tooSmall']:
-        raise Fail(f'that drive is too small: Hearth needs at least {NEED}')
+        raise Fail(f'that drive is too small: Hearth needs at least {NEED_WHOLE}')
     warning = edition_warning(plan['edition'], secure_boot())
     if warning:
         print(f'log: {warning}', flush=True)   # a warning, not a stop: Secure Boot can be turned off afterwards

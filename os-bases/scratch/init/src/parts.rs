@@ -5,13 +5,20 @@
 //! A newer copy of an app is in ~/.local/share/hearth/parts/<id>/<version>/, named by part.json next to it. It's used
 //! only when it was made for this Hearth OS, hasn't failed in this sign-in, and hasn't failed twice in a row;
 //! anything wrong means the copy built into Hearth. Never used by root: your home folder is yours to change.
+//!
+//! Hearth from scratch takes the copies made for Hearth OS on Debian too (`also-for.json`, made with the system), but only ones
+//! that can start here: every library and version a copy asks for is looked up before it's put in (elf.rs).
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use crate::layers;
 use crate::update::fits;
+use crate::{elf, layers};
+
+/// What this system takes besides what's made for it: {"os": ["1.18"], "builtIn": {id: the Store version the built-in one is
+/// as new as}, "mustHave": {id: [file in the copy, text]}, "notHere": {id: why}}.
+pub const ALSO: &str = "/usr/share/hearth/store/also-for.json";
 
 pub struct Parts {
     pub root: PathBuf,
@@ -20,6 +27,9 @@ pub struct Parts {
     pub run: PathBuf,
     pub os: String,
     pub is_root: bool,
+    pub also: Value,
+    /// The system its libraries are looked up in.
+    pub system: PathBuf,
 }
 
 fn now() -> u64 {
@@ -53,7 +63,26 @@ impl Parts {
             run: env("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or(PathBuf::from(format!("/tmp/hearth-{uid}"))),
             os: std::fs::read_to_string(env("HEARTH_VERSION_FILE").unwrap_or(crate::update::OS.into())).unwrap_or_default().trim().into(),
             is_root: uid == 0,
+            also: read(Path::new(&env("HEARTH_ALSO_FOR").unwrap_or(ALSO.into()))).unwrap_or(Value::Null),
+            system: "/".into(),
         }
+    }
+
+    fn fits(&self, made_for: &Value) -> bool {
+        fits(made_for, &self.os) || self.also["os"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|o| fits(made_for, o))
+    }
+
+    /// Why a copy that's unpacked in `dir` can't be used here, in words.
+    fn unusable(&self, id: &str, dir: &Path, inner: &str) -> Option<String> {
+        if let Some(must) = self.also["mustHave"][id].as_array() {
+            let (file, text) = (must.first().and_then(Value::as_str).unwrap_or(""), must.get(1).and_then(Value::as_str).unwrap_or(""));
+            let b = std::fs::read(dir.join(file)).unwrap_or_default();
+            if text.is_empty() || !b.windows(text.len()).any(|w| w == text.as_bytes()) {
+                return Some("this version doesn't know this Hearth yet".into());
+            }
+        }
+        let p = dir.join(inner);
+        if p.is_file() { elf::cant_start(&p, dir, &self.system) } else { None }
     }
 
     pub fn info(&self, id: &str) -> Option<Value> {
@@ -81,7 +110,12 @@ impl Parts {
         }
         let i = self.info(id)?;
         let version = i["version"].as_str().filter(|v| safe(v))?;
-        if !fits(&i["os"], &self.os) || self.marks(id).0.exists() || self.fails(id, version) >= 2 {
+        if !self.fits(&i["os"]) || self.marks(id).0.exists() || self.fails(id, version) >= 2 || self.also["notHere"][id].is_string() {
+            return None;
+        }
+        // A system update brought a newer one than this copy (it isn't the one that was built in when the copy was got).
+        let own = self.also["builtIn"][id].as_str().unwrap_or("");
+        if !own.is_empty() && i["builtIn"].as_str() != Some(own) && layers::newer(own, version) {
             return None;
         }
         let inner = i["path"].as_str().unwrap_or("").trim_matches('/');
@@ -144,6 +178,9 @@ impl Parts {
         if !safe(id) || !safe(version) {
             return Err("a bad name".into());
         }
+        if let Some(why) = self.also["notHere"][id].as_str() {
+            return Err(format!("{why} Nothing changed"));
+        }
         if !layers::sha256_of(file).map_err(e2s)?.eq_ignore_ascii_case(sha256.trim()) {
             return Err("the download doesn't match the list's SHA-256, so nothing changed".into());
         }
@@ -152,10 +189,15 @@ impl Parts {
         let unpack = base.join(format!(".unpack-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&unpack);
         std::fs::create_dir_all(&unpack).map_err(e2s)?;
+        let mut unusable = None;
         let done = (|| {
             // (tar never writes outside the folder it's given)
             let f = std::fs::File::open(file)?;
             tar::Archive::new(flate2::read::GzDecoder::new(f)).unpack(&unpack)?;
+            unusable = self.unusable(id, &unpack, inner.trim_matches('/'));
+            if unusable.is_some() {
+                return Err(std::io::ErrorKind::Unsupported.into());
+            }
             let dest = base.join(version);
             if dest.exists() {
                 std::fs::remove_dir_all(&dest)?;
@@ -164,12 +206,18 @@ impl Parts {
         })();
         if let Err(e) = done {
             let _ = std::fs::remove_dir_all(&unpack);
+            if let Some(why) = unusable {
+                // written down, so the Store doesn't offer this version again
+                let _ = write(&self.state.join(format!("{id}.refused.json")), &json!({"version": version, "why": why, "at": now()}));
+                return Err(format!("{version} can't run on this Hearth: {why}. Nothing changed"));
+            }
             return Err(e.to_string());
         }
         let old = self.info(id).and_then(|i| i["version"].as_str().map(str::to_string));
         let previous = old.clone().filter(|o| o != version);
         let made: Value = made_for.into();
-        write(&base.join("part.json"), &json!({"id": id, "version": version, "os": made, "path": inner, "sha256": sha256.trim().to_lowercase(), "url": url, "installed": now(), "previous": previous})).map_err(e2s)?;
+        let _ = std::fs::remove_file(self.state.join(format!("{id}.refused.json")));
+        write(&base.join("part.json"), &json!({"builtIn": self.also["builtIn"][id], "id": id, "version": version, "os": made, "path": inner, "sha256": sha256.trim().to_lowercase(), "url": url, "installed": now(), "previous": previous})).map_err(e2s)?;
         let _ = std::fs::remove_file(self.marks(id).0);
         // Only this version and the one before it stay.
         for e in std::fs::read_dir(&base).into_iter().flatten().flatten() {
@@ -213,7 +261,7 @@ impl Parts {
         for id in ids.into_iter().filter(|i| safe(i)) {
             if let Some(i) = self.info(&id) {
                 let v = i["version"].as_str().unwrap_or("");
-                out.insert(id.clone(), json!({"version": i["version"], "os": i["os"], "fits": fits(&i["os"], &self.os), "fails": self.fails(&id, v), "failedNow": self.marks(&id).0.exists()}));
+                out.insert(id.clone(), json!({"version": i["version"], "os": i["os"], "fits": self.fits(&i["os"]), "fails": self.fails(&id, v), "failedNow": self.marks(&id).0.exists()}));
             }
         }
         Value::Object(out)
@@ -242,7 +290,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("hearth-parts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        let p = Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "1.18.2".into(), is_root: false };
+        let p = Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "1.18.2".into(), is_root: false, also: Value::Null, system: "/".into() };
         let builtin = d.join("builtin");
         std::fs::write(&builtin, "old").unwrap();
         let b = builtin.to_str().unwrap();
@@ -253,8 +301,8 @@ mod tests {
         p.install("notes", "1.18.1", &one, "https://x", &sha1, "1.18", "app").unwrap();
         assert_eq!(p.chosen("notes", b), d.join("parts/notes/1.18.1/app").to_str().unwrap());
         // made for another Hearth OS, or asked for by root: the built-in one
-        assert_eq!(Parts { os: "2.0".into(), ..Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: String::new(), is_root: false } }.chosen("notes", b), b);
-        assert_eq!(Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "1.18".into(), is_root: true }.chosen("notes", b), b);
+        assert_eq!(Parts { os: "2.0".into(), ..Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: String::new(), is_root: false, also: Value::Null, system: "/".into() } }.chosen("notes", b), b);
+        assert_eq!(Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "1.18".into(), is_root: true, also: Value::Null, system: "/".into() }.chosen("notes", b), b);
         let (two, sha2) = tgz(&d, "2", "two");
         p.install("notes", "1.18.2", &two, "https://x", &sha2, "1.18", "app").unwrap();
         assert!(p.failed("notes").unwrap().contains("until you sign in again"));
@@ -271,6 +319,46 @@ mod tests {
         assert!(p.chosen("notes", b).contains("1.18.1"));
         p.remove("notes", &d).unwrap();
         assert_eq!(p.chosen("notes", b), b);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+    #[test]
+    fn copies_made_for_debian_are_used_when_they_can_start_here() {
+        let d = std::env::temp_dir().join(format!("hearth-parts-also-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("system")).unwrap();
+        let also = |own: &str| json!({"os": ["1.18"], "builtIn": {"notes": own}, "mustHave": {"store": ["app", "knows this Hearth"]}, "notHere": {"session": "It comes with Hearth's own updates here."}});
+        let parts = |own: &str| Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "scratch".into(), is_root: false, also: also(own), system: d.join("system") };
+        let p = parts("1.18.5");
+        let builtin = d.join("builtin");
+        std::fs::write(&builtin, "old").unwrap();
+        let b = builtin.to_str().unwrap();
+        let (six, sha) = tgz(&d, "6", "#!/bin/sh\n");
+        p.install("notes", "1.18.6", &six, "https://x", &sha, "1.18", "app").unwrap();
+        assert!(p.chosen("notes", b).ends_with("1.18.6/app") && p.status(None)["notes"]["fits"] == true);
+        // a system update brings a newer one: that's used; an older one than the copy isn't
+        assert_eq!(parts("1.18.7").chosen("notes", b), b);
+        assert!(parts("1.18.6").chosen("notes", b).ends_with("1.18.6/app"));
+        // a program that can't start here (the machine's own ls: nothing it asks for is in the pretend system)
+        let ls = std::fs::read("/bin/ls").unwrap();
+        let f = d.join("ls.tar.gz");
+        let mut t = tar::Builder::new(flate2::write::GzEncoder::new(std::fs::File::create(&f).unwrap(), flate2::Compression::fast()));
+        let mut h = tar::Header::new_gnu();
+        h.set_size(ls.len() as u64);
+        h.set_mode(0o755);
+        h.set_cksum();
+        t.append_data(&mut h, "app", ls.as_slice()).unwrap();
+        t.into_inner().unwrap().finish().unwrap();
+        let e = p.install("notes", "1.18.8", &f, "https://x", &layers::sha256_of(&f).unwrap(), "1.18", "app").unwrap_err();
+        assert!(e.contains("can't run on this Hearth") && e.contains("libc.so.6"), "{e}");
+        assert!(p.chosen("notes", b).ends_with("1.18.6/app"), "the one before stays");
+        assert_eq!(read(&d.join("state/notes.refused.json")).unwrap()["version"], "1.18.8");
+        // one that would lose what makes it work here, and one that is the system's own
+        let (old, sha) = tgz(&d, "o", "the Debian one");
+        assert!(p.install("store", "1.18.9", &old, "https://x", &sha, "1.18", "app").unwrap_err().contains("doesn't know this Hearth"));
+        let (new, sha) = tgz(&d, "n", "this one knows this Hearth");
+        p.install("store", "1.18.9", &new, "https://x", &sha, "1.18", "app").unwrap();
+        assert!(!d.join("state/store.refused.json").exists());
+        assert!(p.install("session", "1.18.9", &new, "https://x", &sha, "1.18", "app").unwrap_err().contains("Hearth's own updates"));
         std::fs::remove_dir_all(&d).unwrap();
     }
 }
