@@ -7,7 +7,7 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-# try 9. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+# try 10. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
 env: { RUN: "51684522956", MADE: "51927564987", APPS: "51952016497" }
 jobs:
   units:
@@ -65,20 +65,22 @@ jobs:
   signature:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null; r=$PWD/out/root; sudo mkdir -p $r/tmp/g $r/tmp/h $r/dev $r/proc; sudo mount --bind /dev $r/dev; sudo mount -t proc p $r/proc
-          b=https://downloads.claude.ai/claude-desktop; mkdir g h; chmod 700 h; sudo chmod 700 $r/tmp/h
-          curl -fsS $b/key.asc -o g/key; curl -fsS $b/apt/stable/dists/stable/InRelease -o g/in; sudo cp g/* $r/tmp/g/
-          t() { echo "== $1"; shift; "$@" --version | head -2; for a in "--import @/g/key" "--status-fd 1 --output @/g/out --decrypt @/g/in"; do "$@" --batch --no-tty --homedir H --no-auto-key-retrieve $a 2>&1; echo "code $?"; done; }
-          { t host sh -c 'exec gpg $(echo "$@" | sed "s#@/#$PWD/#g; s#homedir H#homedir $PWD/h#")' x; t ours sudo chroot $r /bin/sh -c 'exec gpg $(echo "$@" | sed "s#@/#/tmp/#g; s#homedir H#homedir /tmp/h#")' x; ls $r/usr/bin/gpg* $r/usr/libexec/gpg* $r/usr/libexec/keyboxd; head -c 600 g/in; } > log 2>&1 || true
+      - run: |
+          b=https://downloads.claude.ai/claude-desktop; r=$b/apt/stable/dists/stable; mkdir h; chmod 700 h
+          { curl -fsS $b/key.asc -o key; gpg --homedir h --batch --import key; gpg --homedir h --with-colons --fingerprint --list-keys | grep ^fpr
+            for n in 1 2 3; do curl -fsSD - $r/InRelease -o in$n | grep -iE '^(HTTP|date|age|last-mod|etag|cf-cache|content-(length|enc)|x-goog-(gen|hash))'; sha256sum in$n; sleep 20; done
+            gpgv --keyring ./h/pubring.kbx in1; file in1; grep -c $'\r' in1; grep -nE ' $' in1 | head -3
+            for f in Release Release.gpg; do curl -sS -w '%{http_code}\n' -D - $r/$f -o $f | grep -iE '^(HTTP|last-mod|[0-9])'; done; gpg --homedir h --batch --status-fd 1 --verify Release.gpg Release
+            gpg --homedir h --batch --output body --decrypt in1; diff body Release && echo "the same text in both"
+            sed '1,/^$/d;/^-----BEGIN PGP SIG/,$d' in1 > raw; cmp raw Release; tail -c 300 raw; sed -n '/BEGIN PGP SIG/,$p' in1 | gpg --list-packets
+            want=$(sed -n '/^SHA256/,$p' in1 | awk '$3=="main/binary-amd64/Packages"{print $1;exit}'); curl -fsS $r/main/binary-amd64/Packages | sha256sum; echo "listed: $want"
+            sudo cp key /etc/apt/keyrings/claude.asc; echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/claude.asc] $b/apt/stable stable main" | sudo tee /etc/apt/sources.list.d/claude.list; sudo apt-get update -o Dir::Etc::sourcelist=sources.list.d/claude.list -o Dir::Etc::sourceparts=-; } > log 2>&1 || true
           cut -c1-300 log | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::notice title=$f::/"; echo; done
   used:
     needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
-    strategy: { fail-fast: false, matrix: { what: ["store"] } }
+    strategy: { fail-fast: false, matrix: { what: [] } }
     name: "used: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4
