@@ -2736,8 +2736,9 @@ def start_job(name, args):
 def pip(d, args, timeout):
     """pip in ComfyUI's own venv. pip checks every file against the hash its index lists (download.pytorch.org,
     pypi.org), over https."""
-    return cmd([os.path.join(d, 'venv', 'bin', 'python'), '-m', 'pip', '--disable-pip-version-check', '--no-input',
-                '--no-cache-dir', '--progress-bar', 'off'] + args, timeout, cwd=d)
+    if args[0] == 'install':        # (pip itself has no such option, only its install: it stopped before it did anything)
+        args = ['install', '--progress-bar', 'off'] + args[1:]
+    return cmd([os.path.join(d, 'venv', 'bin', 'python'), '-m', 'pip', '--disable-pip-version-check', '--no-input', '--no-cache-dir'] + args, timeout, cwd=d)
 
 
 def comfy_job(update=False):
