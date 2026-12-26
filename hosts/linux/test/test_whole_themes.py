@@ -316,6 +316,8 @@ console.log(JSON.stringify({ pics: out, names: Object.keys(APPS), none: [svg('fi
         body = t[t.index('function surface(room, surf)'):]
         self.assertEqual(re.findall(r'B\.surface\(parsed, \w+, (\w+)\)', body), ['u', 'surf'], 'only surface() and keep() read it, both through on()')
         self.assertIn('const surf = on(surf0);', t)
+        grid = t[t.index('function gridFor('):].split('\n')[0]
+        self.assertNotRegex(grid, r'\bs\.', 'only what it is given (a slip once left every new widget unplaced)')
         self.assertIn('plasma: [["clock"', (D / 'shell/blocks.js').read_text())
 
     def test_each_theme_has_its_own_pointer(self):

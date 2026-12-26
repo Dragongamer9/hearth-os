@@ -38,13 +38,13 @@ Singleton {
     readonly property string themed: ["windows11", "macos", "gnome", "plasma"].indexOf(Settings.theme) >= 0 ? Settings.theme : ""
     function on(surf) { return surf === "desktop" && themed !== "" ? "desktop-" + themed : surf; }
     // the desktop's grid on the main screen
-    function gridFor(density) { const scr = MainScreen.screen; return B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, density, { top: DeskState.topInset + B.handInset(scr ? scr.width : 1920, scr ? scr.height : 1080, Theme.handheld), bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset }, B.extent(s.blocks)); }
+    function gridFor(density, blocks) { const scr = MainScreen.screen; return B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, density, { top: DeskState.topInset + B.handInset(scr ? scr.width : 1920, scr ? scr.height : 1080, Theme.handheld), bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset }, B.extent(blocks)); }
     function surface(room, surf) {
         void rev;
         const u = on(surf), s = B.surface(parsed, room, u);
         // KDE Plasma starts with a clock and This PC (kde-1-desktop); shown, not written, until you change something
         if (u === "desktop-plasma" && room !== "*" && loaded && s.blocks.length === 0 && raw[B.surfaceKey(room, u)] === undefined) {
-            const cols = gridFor(s.density).cols;      // along the right edge, whatever the screen
+            const cols = gridFor(s.density, B.ready("plasma")).cols;      // along the right edge, whatever the screen
             return Object.assign({}, s, { blocks: B.ready("plasma").map(b => Object.assign({}, b, { x: Math.max(0, cols - b.w) })) });
         }
         return s;
@@ -110,7 +110,7 @@ Singleton {
         const t = B.info(kind);
         if (!t || unreadable) { if (unreadable) SettingsNav.toast("Your blocks file couldn't be read, so nothing was written over it"); return null; }
         const s = surface(room, surf);
-        const g = gridFor(s.density);
+        const g = gridFor(s.density, s.blocks);
         const w = t.sizes[0].w, h = t.sizes[0].h, pg = surf === "desktop" ? page(room) : 0;
         const spot = B.findSpot(s.blocks, w, h, g.cols, g.rows, pg, Math.max(1, s.pages));
         const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: spot.x, y: spot.y, w: w, h: h, float: false, items: [], cfg: cfg || {}, from: null };
