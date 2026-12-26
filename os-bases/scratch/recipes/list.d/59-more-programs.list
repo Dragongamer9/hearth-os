@@ -1,11 +1,11 @@
 # Hearth from scratch: programs Hearth OS on Debian has that somebody missed here (../../PARITY.md), after 58-programs. The same lines as ../list.
 # --- a Windows USB stick (Disks splits Windows' big file, too big for the stick's kind of drive)
-wimlib           1.14.4  https://wimlib.net/downloads/wimlib-1.14.4.tar.gz                                                     first pr-tidy --without-ntfs-3g --without-fuse
+wimlib           1.14.4  https://wimlib.net/downloads/wimlib-1.14.4.tar.gz 3633db2b6c8b255eb86d3bf3df3059796bd1f08e50b8c9728c7eb66662e51300 pr-tidy --without-ntfs-3g --without-fuse
 # --- OpenVPN, for Settings › VPN (WireGuard is NetworkManager's own)
-libcap-ng        0.8.5   https://people.redhat.com/sgrubb/libcap-ng/libcap-ng-0.8.5.tar.gz                                     first pr-tidy --without-python3
+libcap-ng        0.8.5   https://people.redhat.com/sgrubb/libcap-ng/libcap-ng-0.8.5.tar.gz 3ba5294d1cbdfa98afaacfbc00b6af9ed2b83e8a21817185dfd844cc8c7ac6ff pr-tidy --without-python3
 openvpn          2.6.14  https://github.com/OpenVPN/openvpn/releases/download/v2.6.14/openvpn-2.6.14.tar.gz                    9eb6a6618352f9e7b771a9d38ae1631b5edfeed6d40233e243e602ddf2195e7a pr-tidy --disable-dco --disable-lzo --disable-lz4 --enable-comp-stub --disable-plugins --disable-unit-tests
-networkmanager-openvpn 1.12.3 https://download.gnome.org/sources/NetworkManager-openvpn/1.12/NetworkManager-openvpn-1.12.3.tar.xz first pr-tidy --without-gnome --disable-more-warnings
+networkmanager-openvpn 1.12.3 https://download.gnome.org/sources/NetworkManager-openvpn/1.12/NetworkManager-openvpn-1.12.3.tar.xz 4bda1c8559bb8c35f6f131c09edae90cdfccd0314e8b8cb98ac55e09b6005adc pr-tidy --without-gnome --disable-more-warnings
 # --- another computer in the terminal, copying to one, and its files as a folder (Phone link shows the phone's that way)
-openssh          10.0p1  https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.0p1.tar.gz                            first pr-ssh
-rsync            3.4.1   https://download.samba.org/pub/rsync/src/rsync-3.4.1.tar.gz                                           first pr-tidy --without-included-zlib --disable-xxhash --disable-lz4 --disable-md2man --disable-roll-simd
+openssh          10.0p1  https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.0p1.tar.gz 021a2e709a0edf4250b1256bd5a9e500411a90dddabea830ed59cef90eb9d85c pr-ssh
+rsync            3.4.1   https://download.samba.org/pub/rsync/src/rsync-3.4.1.tar.gz 2924bcb3a1ed8b551fc101f740b9f0fe0a202b115027647cf69850d65fd88c52 pr-tidy --without-included-zlib --disable-xxhash --disable-lz4 --disable-md2man --disable-roll-simd
 sshfs            3.7.3   https://github.com/libfuse/sshfs/releases/download/sshfs-3.7.3/sshfs-3.7.3.tar.xz                     first meson
