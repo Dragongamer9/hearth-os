@@ -1,7 +1,7 @@
 # Moving a PC from Hearth OS on Debian to this one
 
-The engine is `hearth-move` (`init/src/moving.rs`, `home.rs`, `btrfs.rs`). No page or button leads to it: they wait for the owner's okay on their
-pictures (hearth-workspace, `hearth/mockups/2026-12-26-replace-debian`). It has never been on a real PC. What was tried, and how it went, is in
+The engine is `hearth-move` (`init/src/moving.rs`, `home.rs`, `btrfs.rs`). Its pages are the ones the owner said yes to on Dec 26, 2026
+(`docs/mockups/move-from-debian`; below, "The pages"). It has never been on a real PC and is offered to nobody. What was tried, and how it went, is in
 "What was tried" below; what isn't there isn't tried.
 
 | Command | Where | What |
@@ -117,6 +117,19 @@ nobody has explained fails it.
 | A home server (in a test only: the move says no to one until every row of `apps/HOME-SERVER.md` was tried) | `tests.d/86` | a shared folder opens with the password from before; people who only share keep their numbers; Debian's files the same; undone |
 | Vaultwarden, with a vault it made before the move | `tests.d/87` | got again by itself after signing in; it answers with the account from before, from this Hearth's own copy; open to nobody new |
 
+## The pages
+
+| Page | Where it is | Tried |
+|---|---|---|
+| The stick's start menu, with the line that repairs | `boot/src/main.rs` | `tests.d/88`, a virtual PC with Windows |
+| The look before anything changes, and taking it out again | the installer, `install/app/src/{look,pages}.rs` | `tests.d/90`, with a pretend controller and finger |
+| Keep using this one, or go back | Mantel after signing in, `MoveCards.qml`; both Settings › Updates | `hosts/linux/test/move-cards`, `tests.d/89` |
+| Finish moving your home server | the same card, `finish.rs`'s `lines`; both Settings › Home server | `hosts/linux/test/move-cards`, `tests.d/87` |
+| Your files can't be opened | instead of the sign-in, `session/files-missing` | `hosts/linux/test/move-cards`, `tests.d/89` |
+| Hearth Recovery | `os/recovery/src/ui/Board.qml` | `hosts/linux/test/recovery-ui/board.sh` |
+
+Which Hearth starts first needs no password (`session/49-hearth-move.rules`): the PC's own start menu does the same without one. Everything else of `hearth-move` asks.
+
 ## A home server
 
 - Outside people's folders (`init/src/server.rs`): Samba with its passwords, the people who only share, settings, backups' passwords, Tailscale's name for the PC, Jellyfin,
@@ -130,8 +143,8 @@ nobody has explained fails it.
 - What's left after the move this Hearth does by itself (`init/src/finish.rs`, `services/server-finish.service`): AI sharing's firewall rule and the server rules
   first, then the switches from the person's settings, then the programs from the Hearth Store that were used (Tailscale, Podman, Syncthing, restic, rclone), and
   after somebody has signed in the images of the servers in containers. The yes to the move is the yes for this; the look says so before it (`serverStarts`).
-  Without internet it tries for half an hour at each start. `hearth-move finish --state` says how far each step is; no page shows it yet (a board waits for the
-  owner's okay).
+  Without internet it tries every minute, after half an hour every ten. `hearth-move finish --state` says how far each part is ("On" when it answers or runs right
+  now, and how much of a download is on the drive); the card after signing in and Settings show it.
 - It opens nothing to the network that wasn't open on Debian (`no_wider`): that's compared with what Debian's helper had really made, not with the settings. With a
   firewall added to Debian the switches wait for a person. What somebody changes in Settings here isn't narrowed again. A server that was there but off stays off.
 - Some server apps are got in their newest version, so an app here can be newer than Debian's. Debian's data isn't touched by that.
@@ -141,6 +154,7 @@ Not tried: a real PC; firmware that forgets or reorders its list; a drive with r
 
 ## The owner's to decide
 
-- When this is offered, on which PC first, and what the page and the button look like (a picture first).
+- When this is offered, and on which PC first.
+- "Put the new Hearth beside it anyway" on a home server (`2c-home-server-anyway-undecided.png`): not built, a home server is left as it is.
 - Whether the new system may have fewer things than Debian has on that PC, or waits until the "Not here yet" list is empty.
 - How long the old system stays by default (the plan: until the person removes it).
