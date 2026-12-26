@@ -1,0 +1,83 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[==-                                                         ]  1700/39499   4%[===========================================================|] 39499/39499 100%
+made life.img (slot b: empty)
+[   9 s] ok    it starts
+[  10 s] ok    the first start's page
+[  30 s] ok    the desktop is up
+[  44 s] QEMU has no picture of this card (rth-os/hearth-scratch-day-basics-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-basics-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  56 s] picture hearth-scratch-day-basics-01-desktop.png (346 different colours looked at, 3221 dots of red); on it: 1:12 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[  56 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  68 s] picture pages/list.png (346 different colours looked at, 3221 dots of red); on it: 1:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[  86 s] picture pages/list.png (346 different colours looked at, 3221 dots of red); on it: 1:13 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from
+[ 101 s] picture pages/list.png (152 different colours looked at, 433 dots of red); on it: 1:13 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 1:13 PM = Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @
+[ 142 s] ok    gtk-launch hearth-calculator opens it
+[ 155 s] picture hearth-scratch-day-basics-02-gtk-launch-hearth-calculator.png (350 different colours looked at, 1328 dots of red); on it: 1:14 PM Sat 26 Dec @ Game Mode @ GD Desk ~ @ Calculator Poe xz » Aa —_—— a Calculator o x Standard Scientific Programmer Converter o 4 Cad =) 0 There's no history yet. Mc MR M+ M- MS CE % Vx {| (@Press () Delete Clear Equals (BRR Mode View History a= e@O@e> a) / © Desk ~ Scientific Programmer Converter © - a Mc MR M+ M=- MS of} | | ft | a “= | ft | ft | ef _ {| | @Press @Delete @Clear QeEquais GBHMode GBPistory —_—_—_ — /
+[ 163 s] ok    gtk-launch hearth-settings opens it
+[ 175 s] picture hearth-scratch-day-basics-03-gtk-launch-hearth-settings.png (247 different colours looked at, 1311 dots of red); on it: 1:14PM Sat 26 Dec a) GD Desk ~ % Hearth Settings Qo x x: Hearth Settings Chris Test Home Administrator - hearth © — This PC hearth hearth AMD EPYC Find a setting About this PC fa Home System — Wi-Fi Bluetooth Bluetooth & devices = Wired - connected ‘e Updates None on this PC = — Network & internet Personalization Recommended settings Apps Accounts iS Night light of @ Warmer colours from sunset to sunrise Time & language Gaming & Game Mode Light mod: Big home server jobs wait until your game ends oo © Accessibility 9g Privacy & security Start in 10) Desktop Mode ~ What this PC opens when it turns on G Updates Hearth 2 Your devirec (@) Select Back @) Find a setting @®) Pick a PC Previous / nex
+[ 182 s] ok    xdg-open /home/chris/Documents/kinds/note.txt opens it
+[ 192 s] picture hearth-scratch-day-basics-04-note-txt.png (265 different colours looked at, 1328 dots of red); on it: 1:15 PM Sat 26 Dec Poe xz » Aa @ Game Mode ) EBBBRRY © voeve—ron SS a = note.txt — Text o x —_— note.txt x + 60 BS & Q — —_—_———— 1 Hello, a text file Ln i, Col 1 Plain text Spaces: 4 UTF-8 LF 100% r= ® »®@ @@O se ad | / cs — 60 8 9S & Q@ 0 a -. Hello, a text File. Ln i, Col1 Plain text Spaces: 4 UTF-& LF 100% —_— Gui wr /
+[ 198 s] ok    xdg-open /home/chris/Documents/kinds/photo.png opens it
+[ 209 s] picture hearth-scratch-day-basics-05-photo-png.png (227 different colours looked at, 50914 dots of red); on it: 1:15 PM 2 - @ GD Desk ~ ®™ photo.png - Photos photo.png — Photos o x photo Add to album Today, 1:14 PM - 4 of 5 * Favorite eit | Share Set as wallpaper Trash ows DETAILS Saturday, December 26, 2026 at 1:14 PM 1 x 900 34 KB PNG PEOPLE + Name a face Set up f es Ir ections > People FOUND IN IT Set it up in Colle ns > Peo e: it's all workec ton tt p IN ALBUMS 1 alk Fit 100 % Turn Full screen 70 a ~/Documents/k 1s/| g - Show in Files @ »e © 6 2 >= A / ® photo.png —- Photos 1:15 PM B88 ws (@) © Desk ~ photo.png — Photos o x photo 1 714 Ph ® Favorite Share Add to album Set as wallpaper Info Trash oso DETAILS Saturday, December 26, 2026 at 1:14 PM l B 1 PEOPLE + ] Ta Set up fac t FOUND NIT t all wor
+[ 214 s] ok    xdg-open /home/chris/Documents/kinds/song.mp3 opens it
+[ 228 s] picture hearth-scratch-day-basics-06-song-mp3.png (276 different colours looked at, 1349 dots of red); on it: 1:15 PM Sat 26 Dec f@) GD Desk ~ ® song.mp3 - Hearth Player = o x song.mp3 - Hearth Player » Now playing 0 Open Podcasts & Radio song.mp3 a song 0:00 0:00 @ 4 a ye) 1x > * K@» xc «»—e A Play/pause “i Seek LEAB Previous/next &®) Controls ¥ Edit B) Back @ »s ® 6 « r= © / © Desk ~ Se » Now playing © Open & Podcasts & Radio song.mp3 Fd song 0:00 0:00 _ Ki a8 & ® x3@ > x @Pisyipause GB seek GBP Previousinext @Contuls Qed Back SE ee /
+[ 235 s] ok    xdg-open /home/chris/Documents/kinds/paper.pdf opens it
+[ 243 s] picture hearth-scratch-day-basics-07-paper-pdf.png (196 different colours looked at, 1309 dots of red); on it: 1:16 PM = 2 - ry @ GD Desk ~ ® paper.pdf - Documents il paper.pdf - Documents o x 1 Ni roa oso oO paper. pdf Q Q Q Cc G La oC Pages Contents a) z “ip Pages LRT 4oom A x Sidebar Y Page of 1 » ® @6 « r= / 5 1:16 PM fay (@) © Desk ~ paper.pdf - Documents B88 ws o x paper.pdf - Documents ra paper.pdf Q 1 1 Q Q Cc ( > L4 oso Pages ateante <p i LT RT A @) » © @ « >. — | /
+[ 268 s] ok    xdg-open /home/chris/Documents/kinds/page.html opens it
+[ 277 s] picture hearth-scratch-day-basics-08-page-html.png (159 different colours looked at, 1322 dots of red); on it: A page — Mozilla Firefox 1:16 PM | desk» + ca = oO (A page @ Tile: rte rey home/chris/Documents/kinds/page.html ) oa A page on this PC @ / Des k A page on this PC — /
+[ 302 s] ok    it restarts
+[ 302 s] ok    to the login screen
+[ 319 s] ok    and signs in
+[ 320 s] ok    with the files from before
+[ 345 s] picture hearth-scratch-day-basics-09-after-the-restart.png (537 different colours looked at, 1309 dots of red); on it: 1:17 PM_= Sat 26 Dec Be ws fay (@) @ Desk ~ @ >= »e ® 6 «4 / @ © Desk ~ 1:17 PM Sat 26 Dec Pe zz vw A a\'® eo? | /
+[    2.230496] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.230502] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.230505] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.230508] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.230510] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.230512] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.328575] virtio_net virtio0 enp0s1: renamed from eth0
+[    2.385777] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.386295] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    4.403884] clocksource: Watchdog remote CPU 3 read timed out
+[   17.027659] xdg-document-po (389) used greatest stack depth: 11560 bytes left
+[   17.198241] fbcon: Taking over console
+[   17.211486] Console: switching to colour frame buffer device 240x67
+[   22.757414] input: Hearth controller pointer as /devices/virtual/input/input6
+[   24.768056] input: Hearth controller keyboard as /devices/virtual/input/input7
+2026-12-26 13:12:25 desktop mode
+2026-12-26 13:12:26 desktop mode: Hearth Classic
+2026-12-26 13:12:26 desktop: labwc
+2026-12-26 13:12:26 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:12:27 desktop mode: running after 2s
+2026-12-26 13:12:36 firebox: Mantel up after 10s
+steam warm: no Steam here
+2026-12-26 13:17:16 desktop mode
+2026-12-26 13:17:16 desktop mode: Hearth Classic
+2026-12-26 13:17:17 desktop: labwc
+2026-12-26 13:17:17 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:17:17 desktop mode: running after 1s
+2026-12-26 13:17:26 firebox: Mantel up after 9s
+steam warm: no Steam here
+253596 chris   quickshell -p /usr/share/nimbus/desktop/shell
+57512 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+37736 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-portal filechooser
+36336 chris    /usr/bin/hearth-time --service
+34748 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33140 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+31168 chris    /usr/bin/hearth-link serve
+30528 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28092 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24148 chris    /usr/libexec/xdg-desktop-portal-gtk
+22616 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20508 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+20332 chris    /bin/wireplumber
+16032 root     /bin/NetworkManager --no-daemon
+13740 chris    /usr/libexec/xdg-desktop-portal
+12532 chris    /bin/pipewire
+12284 chris    /usr/libexec/xdg-desktop-portal-wlr
+10416 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10416 chris    nmcli monitor
+ 8276 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+day, basics: everything worked
+basics took 353 s
