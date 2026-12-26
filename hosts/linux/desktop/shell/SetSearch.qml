@@ -195,7 +195,7 @@ SetPage {
         title: "Search bar (Alt+Space)"
         SetRow {
             interactive: false; icon: "search"; chevron: false; title: "Alt+Space or Alt+F2 opens it at the top of the screen"
-            sub: "Like KDE's KRunner: everything the app menus find, in the order below. Type ? in it to see what you can type. When Settings › Keyboard switches layouts with Alt+Space, Alt+F2 opens it."
+            sub: "Everything the app menus find, in the order below. Type ? in it to see what you can type. When Settings › Keyboard switches layouts with Alt+Space, Alt+F2 opens it."
         }
         SetSwitch {
             icon: "kbd"; title: "Type on the desktop to search"

@@ -216,7 +216,7 @@ def _root_module():
             with _as_module():
                 loader.exec_module(m)
             return m
-    raise Fail('Home server comes with the next Hearth OS update')
+    raise Fail('Home server\'s system part isn\'t on this PC')
 
 
 _AS_MODULE = threading.Lock()
@@ -342,7 +342,7 @@ def shares_change(fn):
 def root(args, stdin=''):
     """Runs the root helper through pkexec; its JSON answer, or Fail with its error."""
     if not os.path.exists(ROOT_HELPER):
-        raise Fail('Home server comes with the next Hearth OS update')
+        raise Fail('Home server\'s system part isn\'t on this PC')
     env = None
     if os.geteuid() == 0:
         # Already root (a check run as root): the helper still wants to know who it's for.
@@ -781,7 +781,7 @@ def ts_signin():
     dad's PC Sign in seemed to do nothing): each step's failure is said plainly."""
     st = ts_status()
     if not st.get('installed'):
-        raise Fail("Tailscale isn't installed on this PC: it comes with the Hearth OS update that brings Home server")
+        raise Fail("Tailscale isn't on this PC, so it can't be signed in")
     started = boot = False
     if not st.get('running'):
         try:
@@ -2747,9 +2747,9 @@ def comfy_job(update=False):
     step = lambda s, pct: ai_state_set(name, step=s, progress=pct)
     try:
         if not have('git'):
-            raise Fail('git isn\'t on this PC (it comes with the next Hearth OS update)')
+            raise Fail('This needs git, which isn\'t on this PC')
         if cmd(['/usr/bin/python3', '-c', 'import ensurepip, venv'], 20)[0] != 0:
-            raise Fail('Python\'s venv isn\'t on this PC (python3-venv; it comes with the next Hearth OS update)')
+            raise Fail('This needs Python\'s venv, which isn\'t on this PC')
         if os.path.islink(d):
             raise Fail('~/ComfyUI is a link: Hearth leaves it alone')
         if os.path.exists(d) and not is_comfy(d):
