@@ -92,8 +92,11 @@ impl Screen {
         if s.wayland.is_empty() {
             return Err(format!("the screen to try it on didn't come up: {}", std::fs::read_to_string(dir.join("compositor.log")).unwrap_or_default().lines().rev().take(3).collect::<Vec<_>>().join(" / ")));
         }
+        // (a message bus with nobody on it: starting the PC's own services for it would be another desktop)
+        let conf = dir.join("bus.conf");
+        std::fs::write(&conf, format!("<!DOCTYPE busconfig PUBLIC \"-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN\" \"http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd\"><busconfig><type>session</type><listen>unix:path={}/bus</listen><auth>EXTERNAL</auth><policy context=\"default\"><allow send_destination=\"*\" eavesdrop=\"true\"/><allow eavesdrop=\"true\"/><allow own=\"*\"/></policy></busconfig>", dir.display())).map_err(|e| e.to_string())?;
         let mut b = Command::new("dbus-daemon");
-        b.args(["--session", "--nofork", "--nopidfile", &format!("--address=unix:path={}/bus", dir.display())])
+        b.args([&format!("--config-file={}", conf.display()), "--nofork", "--nopidfile"])
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", dir.join("home"))

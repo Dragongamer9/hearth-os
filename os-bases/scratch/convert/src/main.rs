@@ -41,7 +41,7 @@ fn say(step: &str, text: &str) {
 
 const LONG: Duration = Duration::from_secs(1800);
 
-/// How each distribution's own tools are asked. `{}`: the package's file.
+/// How each distribution's own tools are asked, with what they'd bring along by themselves there (what's "recommended" too: some don't start without). `{}`: the package's file.
 struct Kind {
     id: &'static str,
     image: (&'static str, &'static str, &'static str),
@@ -56,10 +56,10 @@ struct Kind {
 const KINDS: [Kind; 3] = [
     Kind { id: "deb", image: ("public.ecr.aws", "docker/library/debian", "trixie"), cache: "/var/cache/apt/archives",
         common: "printf '#!/bin/sh\\nexit 101\\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d; apt-get update && apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgl1 libgles2 libglx-mesa0 mesa-vulkan-drivers fonts-dejavu-core ca-certificates xkb-data libasound2-plugins",
-        get: "apt-get install -y --no-install-recommends --download-only {}", install: "apt-get install -y --no-install-recommends {}", by_name: "cd /x && apt-get download NAME" },
+        get: "apt-get install -y --download-only {}", install: "apt-get install -y {}", by_name: "cd /x && apt-get download NAME" },
     Kind { id: "rpm", image: ("quay.io", "fedora/fedora", "43"), cache: "/var/cache/libdnf5",
-        common: "echo keepcache=1 >> /etc/dnf/dnf.conf; dnf install -y --setopt=install_weak_deps=False mesa-dri-drivers mesa-libEGL mesa-libGL mesa-libgbm mesa-vulkan-drivers dejavu-sans-fonts xkeyboard-config",
-        get: "dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=1 --downloadonly {}", install: "dnf install -y -C --setopt=install_weak_deps=False {}", by_name: "cd /x && dnf download --arch x86_64 --arch noarch NAME" },
+        common: "echo keepcache=1 >> /etc/dnf/dnf.conf; dnf install -y --setopt=install_weak_deps=False mesa-dri-drivers mesa-libEGL mesa-libGL libglvnd-gles libglvnd-egl libglvnd-glx mesa-libgbm mesa-vulkan-drivers dejavu-sans-fonts xkeyboard-config",
+        get: "dnf install -y --setopt=keepcache=1 --downloadonly {}", install: "dnf install -y -C {}", by_name: "cd /x && dnf download --arch x86_64 --arch noarch NAME" },
     Kind { id: "arch", image: ("ghcr.io", "archlinux/archlinux", "base"), cache: "/var/cache/pacman/pkg",
         common: "(pacman-key --init && pacman-key --populate archlinux) >/dev/null 2>&1; pacman -Syu --noconfirm --disable-sandbox && pacman -S --noconfirm --needed --disable-sandbox mesa libglvnd vulkan-swrast vulkan-icd-loader ttf-dejavu xkeyboard-config",
         get: "pacman -U -w --noconfirm --disable-sandbox {}", install: "pacman -U --noconfirm --disable-sandbox {}", by_name: "pacman -Swdd --noconfirm --disable-sandbox --cachedir /x NAME" },

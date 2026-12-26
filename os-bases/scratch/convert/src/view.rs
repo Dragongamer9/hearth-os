@@ -28,6 +28,37 @@ fn read_app(id: &str) -> R<Value> {
     serde_json::from_slice(&std::fs::read(&p).map_err(|_| format!("there's no app {id}"))?).map_err(e2s)
 }
 
+/// Everything that's mounted on this PC.
+fn mounts() -> Vec<String> {
+    std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default().lines().filter_map(|l| l.split(' ').nth(4)).map(String::from).collect()
+}
+
+/// A folder of Hearth's with the app's files over it. One with something else mounted in it can't be laid under anything (the kernel's rule):
+/// it's put together from what's in it.
+fn lay(at: &str, own: &Path, mounts: &[String], deep: u32, add: &mut dyn FnMut(&[&str])) {
+    let o = own.to_string_lossy();
+    if at != "/etc" && !mounts.iter().any(|m| m.starts_with(&format!("{at}/"))) || deep > 6 {
+        add(&["--overlay-src", at, "--overlay-src", &o, "--ro-overlay", at]);
+        return;
+    }
+    let names = |d: &Path| -> std::collections::BTreeSet<String> { std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect() };
+    let (theirs, mine) = (names(Path::new(at)), names(own));
+    add(&["--dir", at]);
+    for n in theirs.union(&mine) {
+        let (h, m, to) = (Path::new(at).join(n), own.join(n), format!("{at}/{n}"));
+        if h.is_dir() && m.is_dir() && !h.is_symlink() {
+            lay(&to, &m, mounts, deep + 1, add);
+            continue;
+        }
+        // (a setting's file of the PC's own stays the PC's)
+        let from = if theirs.contains(n) && (at == "/etc" || !mine.contains(n)) { h } else { m };
+        match std::fs::read_link(&from) {
+            Ok(l) => add(&["--symlink", &l.to_string_lossy(), &to]),
+            Err(_) => add(&["--ro-bind-try", &from.to_string_lossy(), &to]),
+        }
+    }
+}
+
 /// bubblewrap's words for it, without the command.
 fn args(app: &Value, w: &Who) -> R<Vec<String>> {
     let mut a: Vec<String> = ["--unshare-user", "--unshare-pid", "--unshare-ipc", "--die-with-parent"].map(String::from).to_vec();
@@ -51,6 +82,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
     } else {
         // Hearth's own top folders, and the app's files in their places over them.
         let files = dir.join("files");
+        let under = mounts();
         for e in std::fs::read_dir("/").map_err(e2s)?.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
             let at = format!("/{n}");
@@ -68,13 +100,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
                         add(&["--tmpfs", &at]);
                     }
                 }
-                _ if n == "etc" || files.join(&n).is_dir() => {
-                    add(&["--overlay-src", &at]);
-                    if files.join(&n).is_dir() {
-                        add(&["--overlay-src", &files.join(&n).to_string_lossy()]);
-                    }
-                    add(&["--tmp-overlay", &at]);
-                }
+                _ if n == "etc" || files.join(&n).is_dir() => lay(&at, &files.join(&n), &under, 0, &mut add),
                 _ => add(&["--ro-bind", &at, &at]),
             }
         }
