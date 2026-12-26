@@ -3,7 +3,8 @@
 // with Hearth OS, and Google Chrome, downloaded from Google's signed package site when picked (hearth_chrome.py), with
 // "Must Have For Xodus Nexus" in red under it. Closing it keeps Hearth Browser and it isn't shown again; Settings ›
 // Web browser changes it any time. Your choice is saved by the hearth-browser helper (one key, atomic, .bak).
-// Controller: Left/Right, A to pick, B to close. Loaded by shell.qml by file name, so a problem here only loses this.
+// It comes by itself, so it doesn't take the keyboard from what you're doing (it did: Enter meant for a window under it picked a browser):
+// it has the keys once you click it, or when you opened it yourself. Then: Left/Right, A to pick, B to close. Loaded by shell.qml by file name, so a problem here only loses this.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -14,6 +15,7 @@ Scope {
     id: bp
     property var ch: null            // hearth-browser choice
     property bool shown: false
+    property bool keysAsked: false   // clicked, or opened by the person: only then the keyboard and controller are its
     property int pick: 0
     property bool busy: false
     property string line: ""
@@ -29,7 +31,7 @@ Scope {
     Timer { interval: 60000; running: true; repeat: false; onTriggered: bp.check() }
     IpcHandler {
         target: "browserpick"
-        function open(): void { bp.shown = true; }
+        function open(): void { bp.keysAsked = true; bp.shown = true; }
         function close(): void { bp.later(); }
     }
 
@@ -52,7 +54,7 @@ Scope {
             onRead: l => {
                 if (!l.startsWith("{")) return;
                 try { bp.ch = JSON.parse(l); } catch (e) { return; }
-                if (bp.ch && !bp.ch.picked && !bp.ch.asked) bp.shown = true;
+                if (bp.ch && !bp.ch.picked && !bp.ch.asked && !bp.shown) { bp.keysAsked = false; bp.shown = true; }
             }
         }
     }
@@ -74,7 +76,7 @@ Scope {
         visible: bp.shown
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-browser-pick"
-        WlrLayershell.keyboardFocus: bp.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: bp.shown && bp.keysAsked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         anchors { top: true; bottom: true; left: true; right: true }
         color: "#b0080b10"
@@ -88,7 +90,7 @@ Scope {
             radius: 20
             color: Theme.panel
             border.color: Theme.line
-            MouseArea { anchors.fill: parent }
+            MouseArea { anchors.fill: parent; onClicked: { bp.keysAsked = true; keys.forceActiveFocus(); } }
 
             Item {
                 id: keys
@@ -143,7 +145,7 @@ Scope {
                                     font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
                                 }
                             }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onEntered: bp.pick = index; hoverEnabled: true; onClicked: bp.choose(index) }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onEntered: bp.pick = index; hoverEnabled: true; onClicked: { bp.keysAsked = true; bp.pick = index; bp.choose(index); } }
                         }
                     }
                 }
@@ -154,6 +156,8 @@ Scope {
                     color: bp.error !== "" ? Theme.danger : Theme.text; font.family: Theme.font; font.pixelSize: 13
                 }
                 Text {
+                    // (said while the keys are its; hidden, the card keeps its size)
+                    opacity: bp.keysAsked ? 1 : 0
                     text: "A  pick    B  keep Hearth Browser"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12
                 }
             }
