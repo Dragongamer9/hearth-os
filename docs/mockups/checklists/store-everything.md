@@ -22,7 +22,7 @@ Release: next
 
 ## 2. Library › Hearth OS
 - [x] Title "Library › Hearth OS" with Check for updates — hosts/hearth-ui/apps/store/src/w11.rs: "ts(\"Hearth OS\", f(30.0), tn.text)"
-- [x] The system card: THE SYSTEM · FEDORA <n> · HEARTH OS <version>, "Fedora updates · <date>", packages, what they fix, size (only what changed), Get it now, about how long and "applies on your next restart" — hosts/hearth-ui/apps/store/src/w11.rs: "\"THE SYSTEM · {} · HEARTH OS {}\""
+- [x] The system card: THE SYSTEM · FEDORA <n> · HEARTH OS <version>, "Fedora updates · <date>", packages, what they fix, size (only what changed), Get it now, about how long and "applies on your next restart" — hosts/hearth-ui/apps/store/src/w11.rs: "\"THE SYSTEM · {} · {}\""
 - [x] Three kinds of update: Hearth parts (seconds · no restart), Fedora updates (minutes · next restart, named by date, downloaded when you say, ready), Hearth OS <next> (bigger · next restart, when Dragongamer9 releases it, not yet) — hosts/hearth-ui/apps/store/src/w11.rs: "\"bigger · next restart\""
 - [x] Safe every time: the one before stays startable (named, in the boot menu), back by itself if the new one doesn't reach Game Mode twice, your settings apps and parts stay — hosts/hearth-ui/apps/store/src/w11.rs: "\"The one before stays startable\""
 - [x] What's in this one: package changes old → new, and N more, See all — hosts/hearth-ui/apps/store/src/w11.rs: "\"What's in this one\""
