@@ -14,6 +14,7 @@ hearth-extra install nothing </dev/null | grep -q 'has no "nothing"' || no "hear
 su -s /bin/sh -c 'hearth-extra remove tailscale' nobody 2>&1 | grep -q 'only an administrator' || no "somebody who isn't an administrator can change it"
 for f in /usr/libexec/nimbus/*; do [ "$(head -c2 "$f")" != '#!' ] || [ -x "$f" ] || no "$f can't be run"; done
 for u in hearth-ollama hearth-jellyfin hearth-home-server-services; do [ -f "/usr/lib/systemd/system/$u.service" ] || no "no $u.service"; done
+[ -e /usr/lib/systemd/user/timers.target.wants/hearth-claude-update.timer ] || no "Claude wouldn't be kept up to date"
 d="$(mktemp -d)"; (cd "$d" && git init -q . && echo hi > f && git add f && git -c user.name=a -c user.email=a@b commit -qm one && git log --oneline | grep -q one) || no "git doesn't work"
 [ -x /usr/libexec/git-core/git-remote-https ] || no "git can't use https"; rm -rf "$d"
 python3 -c '

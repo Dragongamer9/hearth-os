@@ -20,6 +20,9 @@ printf 'unqualified-search-registries = ["docker.io"]\n' > "$root/etc/containers
 # Services that start only when a person turns them on in Settings, as on Debian: Home server, its apps, the AI engines, remote play.
 for f in "$st_repo"/os/system_files/usr/lib/systemd/system/hearth-{ollama,jellyfin,home-server,ai-share,server-dns,server-rules,lancache,dns-client,remote-desktop}*.{service,timer}; do [ -f "$f" ] && cp "$f" "$root/usr/lib/systemd/system/"; done
 for f in "$st_repo"/os/system_files/usr/lib/systemd/user/hearth-{ai-share,home-assistant,home-server-web,vaultwarden,nextcloud,taildrop,server-mode-web,comfyui,kokoro,colibri,voice-studio,vnc}*.{service,timer}; do [ -f "$f" ] && cp "$f" "$root/usr/lib/systemd/user/"; done
+# Claude Desktop, once somebody got it (Settings › Claude), is brought up to date once a day, as on Debian.
+cp "$st_repo"/os/system_files/usr/lib/systemd/user/hearth-claude-update.{service,timer} "$root/usr/lib/systemd/user/"
+mkdir -p "$root/usr/lib/systemd/user/timers.target.wants"; ln -sfn ../hearth-claude-update.timer "$root/usr/lib/systemd/user/timers.target.wants/hearth-claude-update.timer"
 # git (recipes/list.d/58-store.list), for Hearth Notes and Files.
 if [ -x "$sys/usr/bin/git" ]; then
   cp -a "$sys"/usr/bin/git* "$root/bin/"; rm -f "$root/bin/git-cvsserver"; mkdir -p "$root/usr/libexec" "$root/usr/share"; cp -a "$sys/usr/libexec/git-core" "$root/usr/libexec/"; cp -a "$sys/usr/share/git-core" "$root/usr/share/"

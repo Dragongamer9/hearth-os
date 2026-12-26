@@ -2,7 +2,7 @@
 """An ordinary day on the desktop, one part of it at a time, in a virtual PC (tests.d/34-qt-day.sh): a mouse, a keyboard, and
 pictures to look at (hearth-scratch-day-PART-*.png). use.py goes over Mantel itself; this is what people do with a PC.
 
-  day.py OUT DATA_DISK STICK files|work|looks|people|sleep|store|store-parts|store-bad|store-server
+  day.py OUT DATA_DISK STICK files|work|looks|people|sleep|store|store-parts|store-bad|store-server|store-claude
 
 files   copy, undo, trash and back, a zip, a USB stick put in and taken out, an AppImage
 work    a page written, saved and printed, the web, screenshots, the network's cable, an app from the Hearth Store (a Flatpak)

@@ -91,13 +91,18 @@ pub fn check_all(cat: &Catalog, test: bool) -> Seen {
 /// The signed list from hearthos.fun, kept when it's the owner's and newer (catalog::accept_refresh). Asked only when
 /// the image has the key. True: a newer list is in use from now on.
 pub fn refresh_catalog(cat: &Catalog) -> bool {
+    ask_catalog(cat).unwrap_or(false)
+}
+
+/// The same; None: nobody answered (so what's here may be old).
+pub fn ask_catalog(cat: &Catalog) -> Option<bool> {
     if crate::paths::fixture().is_some() {
-        return false;
+        return Some(false);
     }
-    let Some(key) = catalog::built_in_key(&crate::paths::signing_key()) else { return false };
-    let Ok(text) = net::fetch(CATALOG_URL, 1_000_000, 20) else { return false };
-    let Ok(sig) = net::fetch(&format!("{CATALOG_URL}.sig"), 1_000, 20) else { return false };
-    catalog::accept_refresh(&key, &text, &String::from_utf8_lossy(&sig), cat.serial).unwrap_or(false)
+    let Some(key) = catalog::built_in_key(&crate::paths::signing_key()) else { return Some(false) };
+    let text = net::fetch(CATALOG_URL, 1_000_000, 20).ok()?;
+    let sig = net::fetch(&format!("{CATALOG_URL}.sig"), 1_000, 20).ok()?;
+    Some(catalog::accept_refresh(&key, &text, &String::from_utf8_lossy(&sig), cat.serial).unwrap_or(false))
 }
 
 /// Updates ready to tell about: (app name, version, updates itself).

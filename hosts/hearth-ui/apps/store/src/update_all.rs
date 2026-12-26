@@ -32,8 +32,15 @@ pub fn order(id: &str) -> u8 {
 
 pub fn run() -> i32 {
     let (mut a, _) = App::new();
-    if check::refresh_catalog(&a.cat) {
-        a.cat = catalog::load();
+    // (asked again when nobody answers: "nothing to update" off an old list isn't true)
+    for wait in [0, 3, 8] {
+        std::thread::sleep(std::time::Duration::from_secs(wait));
+        if let Some(newer) = check::ask_catalog(&a.cat) {
+            if newer {
+                a.cat = catalog::load();
+            }
+            break;
+        }
     }
     a.read_installed();
     let mut offers = a.part_offers();

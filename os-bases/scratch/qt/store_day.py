@@ -6,6 +6,7 @@ store        by mouse: a program for the whole PC (Tailscale) with the administr
              can't work here; a .deb and an .rpm opened from Files; then Syncthing, Ludusavi, restic, rclone and Hearth AI, used, and a restart
 store-server Podman as an ordinary person, and one of Home server's apps (Vaultwarden) got, answering and off again
 store-parts  every one of Hearth's apps in the live list: got and opened; Update all; the version before, and removed with its files kept
+store-claude Claude Desktop from Anthropic, its sign-in page, its sandbox, its link, its daily update, Claude Code, Hearth Helper; removed
 store-bad    a program that stops the PC dead whenever it's used: the PC starts, and leaves it off by the third start; taken away,
              everything else as it was, across restarts and with another system under it"""
 import json
@@ -142,9 +143,7 @@ def electron(d):
         return
     if d.check('the AI Command Center is got', pc.until('ls %s/*.AppImage' % f, 400, 5), root(d, 'ls -la %s' % f)[0]):
         time.sleep(8)
-        d.windows_closed()
-        d.opened('sh', '-c', '"exec %s/*.AppImage > /tmp/cc.log 2>&1"' % f)
-        d.check('and opens', d.running('type=renderer', 60), root(d, 'tail -15 /tmp/cc.log')[0])
+        d.check('its Open opens it', main_button(d, 'pgrep -u chris -f command-center.*type=renderer || pgrep -u chris -f mount_.*type=renderer'), root(d, 'ps -u chris -o args= | tail -8')[0])
         seen = False
         for _ in range(8):
             time.sleep(6)
@@ -153,7 +152,13 @@ def electron(d):
             if seen:
                 break
         d.shot('command-center-open')
-        d.check('with its window', seen, root(d, 'tail -15 /tmp/cc.log')[0] + pc.words[:300])
+        if not seen:      # what it says itself, and whether it shows through Xwayland
+            root(d, 'pkill -u chris -f type=; sleep 3')
+            d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s/*.AppImage --ozone-platform=x11 > /tmp/cc.log 2>&1"' % f)
+            time.sleep(25)
+            d.shot('command-center-x11')
+            d.say('through Xwayland its window shows: %s' % pc.shows('Command Center', 'Claude', 'ChatGPT', 'team'))
+        d.check('with its window', seen, root(d, 'tail -25 /tmp/cc.log')[0] + pc.words[:300])
         root(d, 'pkill -u chris -f command-center')
 
 
@@ -318,8 +323,87 @@ def store_parts(d):
     time.sleep(2)
     d.windows_closed()
     d.by_name('task manager', 'task-manager-in-menu')
-    d.check('Task Manager still opens', d.running('apps/hearth-task-manager', 25), root(d, 'ps -u chris -o args= | tail -8')[0])
+    time.sleep(6)
     d.shot('task-manager')
+    d.check('Task Manager still opens', pc.shows('Processes', 'Run new task'), pc.words[:300])
+
+
+# ================================================================ store-claude
+def store_claude(d):
+    """Claude, the way the owner gets it: Get Claude (Settings › Claude) runs hearth-claude, which takes Anthropic's own package."""
+    pc = d.pc
+    d.by_name('get claude')
+    time.sleep(8)
+    d.shot('get-claude')
+    d.check('Get Claude opens its page in Settings', pc.shows('Claude Desktop', 'Install'), pc.words[:400])
+    d.windows_closed()
+    t, c = d.session('hearth-claude install', 900)
+    if not d.check('Claude Desktop is got from Anthropic', c == 0, t[-600:]):
+        return
+    s = json.loads(lines(t)[-1])
+    d.say('Claude: ' + json.dumps(s)[:700])
+    exe = d.HOME + '/.local/opt/claude-desktop/claude-desktop'
+    t = root(d, '/usr/lib/ld-linux-x86-64.so.2 --list %s | grep "not found"' % exe)[0]
+    d.check('every library it asks for is here', not t.strip(), t)
+    t = d.session('for n in org.freedesktop.secrets org.freedesktop.Notifications org.kde.StatusNotifierWatcher; do busctl --user status $n >/dev/null 2>&1 && echo "$n yes" || echo "$n no"; done')[0]
+    d.check('saved passwords, notifications and the tray are there for it', 'no' not in t.split(), t)
+    # its menu entry, as a person: the sign-in page on the screen (nobody signs in)
+    root(d, 'sed -i "s#^exec #echo \\"\\$*\\" >> /tmp/claude-args; exec #" %s/.local/bin/claude-desktop; cat %s/.local/bin/claude-desktop' % (d.HOME, d.HOME))
+    pc.point(pc.w * 0.4, pc.h * 0.4)
+    d.by_name('claude', 'claude-in-menu')
+    d.check('it starts from the app menu', d.running('claude-desktop.*type=renderer', 90), root(d, 'ps -u chris -o args= | tail -8')[0])
+    seen = False
+    for _ in range(12):
+        time.sleep(6)
+        pc.see('pages/claude')
+        seen = pc.shows('sign in', 'log in', 'get started', 'continue with')
+        if seen:
+            break
+    d.shot('claude-sign-in')
+    d.check('its window shows the sign-in page', seen, pc.words[:500])
+    t = root(d, 'for p in $(pgrep -u chris -f "claude-desktop.*type=renderer"); do grep -E "^(Seccomp|NSpid):" /proc/$p/status | tr "\\n\\t" "  "; readlink /proc/$p/ns/user; done; readlink /proc/$(pgrep -u chris -x quickshell | head -1)/ns/user; pgrep -a -u chris -f no-sandbox')[0]
+    d.check('its pages are in Chromium\'s sandbox', 'Seccomp: 2' in t and '--no-sandbox' not in t and len(set(x for x in t.split() if x.startswith('user:'))) > 1, t)
+    t = d.session('busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems')[0]
+    d.say('the tray: ' + t)
+    # ---- the link that browser sign-in comes back with
+    d.check('claude:// is its', 'laude' in d.session('xdg-mime query default x-scheme-handler/claude')[0])
+    root(d, 'printf "<title>back</title><body style=margin:0><a href=claude://hearth-test style=\'display:block;font:60px sans-serif;padding:200px\'>Back to Claude</a>" > %s/link.html; chown chris: %s/link.html; : > /tmp/claude-args; chmod 666 /tmp/claude-args' % (d.HOME, d.HOME))
+    d.opened('hearth-browser', 'file://%s/link.html' % d.HOME)
+    time.sleep(14)
+    p = pc.find('Back to Claude')
+    if d.check('Hearth Browser shows the page', p is not None, pc.words[:300]):
+        pc.click(*p)
+        time.sleep(4)
+        d.shot('claude-link')
+        pc.key('ret')      # (it asks whether this page may open Claude)
+        if not pc.until('grep -q claude://hearth-test /tmp/claude-args', 10, 1):
+            b = pc.find('Open Link')
+            if b:
+                pc.click(*b)
+        d.check('its link comes back to Claude', pc.until('grep -q claude://hearth-test /tmp/claude-args', 15, 1), root(d, 'cat /tmp/claude-args')[0] + pc.words[:300])
+    # ---- the daily update: an older one is made of it, and the timer's own service brings the newest
+    root(d, 'pkill -u chris -f opt/claude-desktop; pkill -u chris firefox; sleep 4')
+    d.check('the daily look is on', 'hearth-claude-update' in d.session('systemctl --user list-timers --all')[0], d.session('systemctl --user list-timers --all')[0])
+    st = d.HOME + '/.local/share/nimbus/claude.json'
+    v = json.loads(root(d, 'cat ' + st)[0]).get('version')
+    root(d, "sed -i 's/\"version\": *\"%s\"/\"version\": \"0.0.1\"/' %s" % (v, st))
+    d.session('systemctl --user start hearth-claude-update.service', 600)
+    d.check('the daily update brings the newest (%s)' % v, pc.until("grep -q '\"version\": *\"%s\"' %s" % (v, st), 300, 5), root(d, 'cat %s; tail -5 %s/.local/state/hearth/log/hearth-claude-update.log' % (st, d.HOME))[0])
+    # ---- Claude Code, and Hearth Helper for both
+    t, c = d.session('hearth-claude install-code', 400)
+    d.check('Claude Code is put in by Anthropic\'s installer', c == 0, t[-500:])
+    t, c = d.session('~/.local/bin/claude --version')
+    d.check('and starts', c == 0 and 'Claude Code' in t, t)
+    p = next(e['part'] for e in CATALOG['apps'] if e.get('part', {}).get('id') == 'hearth-helper')
+    t, c = d.session('hearth-part install hearth-helper %s "%s" %s %s %s && $(hearth-part path hearth-helper /x) setup-claude' % (p['version'], p['url'], p['sha256'], p['os'], p['path']), 200)
+    conf = d.HOME + '/.config/Claude/claude_desktop_config.json'
+    d.check('Hearth Helper is added to Claude', c == 0 and 'hearth-helper' in root(d, 'cat ' + conf)[0], t[-400:])
+    ask = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}'
+    t, c = d.session("(echo '%s'; sleep 3) | sh -c 'exec \"$(/usr/libexec/hearth/hearth-part path hearth-helper /usr/libexec/hearth/apps/hearth-helper)\" connector'" % ask, 20)
+    d.check('and answers it the way Claude asks', '"serverInfo"' in t, t[-400:])
+    # ---- off again: chats and settings stay
+    t, c = d.session('hearth-claude remove')
+    d.check('removing it keeps chats and settings', c == 0 and root(d, 'ls -d %s/.local/opt/claude-desktop %s/.local/bin/claude-desktop 2>/dev/null | wc -l; ls %s | wc -l' % (d.HOME, d.HOME, conf))[0].split() == ['0', '1'], t[-300:])
 
 
 # ================================================================ store-bad
@@ -370,4 +454,4 @@ mount --bind /tmp/extras.json /usr/share/hearth/store/extras.json''')
 
 def run(day):
     d = Day(day)
-    {'store': store, 'store-server': store_server, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)
+    {'store': store, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)

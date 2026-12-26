@@ -717,11 +717,13 @@ def set_default_handlers(mimes):
         f.write('\n'.join(lines) + '\n')
 
 
-def missing_libraries(exe):
-    if not shutil.which('ldd'):
+def missing_libraries(exe, loader='/usr/lib/ld-linux-x86-64.so.2'):
+    # (Hearth from scratch has no ldd, which is only a script that asks the loader this)
+    ask = ['ldd', exe] if shutil.which('ldd') else [loader, '--list', exe] if os.path.exists(loader) else None
+    if not ask:
         return []
     try:
-        r = subprocess.run(['ldd', exe], capture_output=True, text=True, timeout=30)
+        r = subprocess.run(ask, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return []
     return sorted({l.split()[0] for l in r.stdout.splitlines() if 'not found' in l})
