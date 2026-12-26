@@ -64,7 +64,9 @@ is picking the old one. Nothing here happens by itself or with an update: a pers
 ## What doesn't come along, and has to be said in step 1
 
 - `.deb` packages and everything unlocked into Debian's system (this one has no packages); programs from a Debian box.
-- Fingerprints, scanners, vaults, Decky and its plugins, MangoHud's overlay, until this system has them (README, "Not here yet").
+- What this system hasn't got. The look reads that from the system itself, never from a list made by hand (`what_stays` in `moving.rs`): Decky (its
+  plugins are in the shared home, so they're simply there once Decky Loader is), fingerprints (put in again), and the Hearth Store's apps this
+  Hearth doesn't come with, counted and by name. For the rest see README, "Not here yet".
 - Fortnite (its anti-cheat wants a kernel it knows). Secure Boot stays off until the README's part on it is done.
 - What a home server kept in Debian's `/var` (containers, shared folders): its own plan, or the PC stays on Debian.
 
