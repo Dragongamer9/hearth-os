@@ -33,11 +33,21 @@ Singleton {
     // the block being dragged or sized on the desktop itself (PlasmaEdit.qml): {id, x, y, w, h}, never written
     property var moving: null
 
-    function surface(room, surf) { void rev; return B.surface(parsed, room, surf); }
+    // Each whole theme has widgets of its own on the desktop (what you change in one theme stays in that theme): the same
+    // rooms, kept as "desktop-<theme>". Everything here goes through on(), so nobody else has to know.
+    readonly property string themed: ["windows11", "macos", "gnome", "plasma"].indexOf(Settings.theme) >= 0 ? Settings.theme : ""
+    function on(surf) { return surf === "desktop" && themed !== "" ? "desktop-" + themed : surf; }
+    function surface(room, surf) {
+        void rev;
+        const u = on(surf), s = B.surface(parsed, room, u);
+        // KDE Plasma starts with a clock and This PC (kde-1-desktop); shown, not written, until you change something
+        if (u === "desktop-plasma" && room !== "*" && loaded && s.blocks.length === 0 && raw[B.surfaceKey(room, u)] === undefined) return Object.assign({}, s, { blocks: B.ready("plasma") });
+        return s;
+    }
     // The blocks shown on ROOM's SURF, page PAGE: the room's own and those on every room ("*").
     function shown(room, surf, page) {
         void rev;
-        const own = B.surface(parsed, room, surf).blocks, all = room === "*" ? [] : B.surface(parsed, "*", surf).blocks;
+        const own = surface(room, surf).blocks, all = room === "*" ? [] : surface("*", surf).blocks;
         return B.onPage(own.concat(all), page || 0);
     }
     function pages(room, surf) { return Math.max(1, surface(room, surf).pages); }
@@ -56,7 +66,9 @@ Singleton {
 
     // Keep ROOM's SURF as BLOCKS (the whole list after an edit): only the blocks that really changed are merged in,
     // the ones taken out are removed; everything else in the file stays as it is.
-    function keep(room, surf, blocks, info) {
+    function keep(room, surf0, blocks, info) {
+        const surf = on(surf0);
+        if (surf !== surf0 && !info) info = { pages: Math.max(1, surface(room, surf0).pages) };   // it's yours now, even with nothing on it
         if (unreadable) { SettingsNav.toast("Your blocks file couldn't be read, so nothing was written over it"); return false; }
         const ch = {}, before = {};
         for (const b of B.surface(parsed, room, surf).blocks) before[b.id] = b;
@@ -82,9 +94,9 @@ Singleton {
         return true;
     }
     // A room's desktop from another's (Start from Desk's, a copy of Desk) or a ready-made one: only when asked.
-    function copyRoom(from, to, surf) {
-        const o = B.copyRoom(raw, from, to, surf || "desktop");
-        for (const k in raw) if (k.indexOf("b:" + to + "|" + (surf || "desktop") + "|") === 0 && o[k] === undefined) o[k] = null;
+    function copyRoom(from, to, surf0) {
+        const surf = on(surf0 || "desktop"), o = B.copyRoom(raw, from, to, surf);
+        for (const k in raw) if (k.indexOf("b:" + to + "|" + surf + "|") === 0 && o[k] === undefined) o[k] = null;
         applyChanges(o);
     }
     // One new block on ROOM's SURF (the app menu's "Add it as a block"): its first size, in the first free place on

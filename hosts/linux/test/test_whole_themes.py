@@ -309,6 +309,15 @@ console.log(JSON.stringify({ pics: out, names: Object.keys(APPS), none: [svg('fi
             for n in ('message-new-instant', 'dialog-warning', 'complete', 'desktop-login'):
                 self.assertTrue((D / 'sounds' / s / 'stereo' / (n + '.wav')).exists(), n)
 
+    def test_each_theme_keeps_its_own_widgets(self):
+        """Nothing on the desktop is read or written past BlockStore.on(): one theme's widgets never touch another's."""
+        t = (D / 'shell/BlockStore.qml').read_text()
+        self.assertIn('return surf === "desktop" && themed !== "" ? "desktop-" + themed : surf;', t)
+        body = t[t.index('function surface(room, surf)'):]
+        self.assertEqual(re.findall(r'B\.surface\(parsed, \w+, (\w+)\)', body), ['u', 'surf'], 'only surface() and keep() read it, both through on()')
+        self.assertIn('const surf = on(surf0);', t)
+        self.assertIn('plasma: [["clock"', (D / 'shell/blocks.js').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -74,7 +74,7 @@ Release: later
 - [ ] Floating panel: the menu, the desktops pager, app icons with a line on top, the tray, clock on two lines, show desktop
 - [x] Menu: you, search, categories, favorites, Applications and Places, Sleep, Restart and Shut down — hosts/linux/desktop/shell/MenuKickoff.qml: "All applications"
 - [ ] Files: the toolbar with Icons, Details and Split, places, two panes, the status bar with free space and the size slider
-- [ ] Desktop widgets: the clock, This PC
+- [x] Desktop widgets: the clock, This PC — hosts/linux/desktop/shell/blocks.js: "plasma: [[\"clock\""
 - [ ] Title bars with their three buttons
 - [ ] Settings: grouped list, Global theme with its cards, Get new and Edit
 - [x] Status and notifications: eight buttons, volume, brightness, music — hosts/linux/desktop/shell/QuickThemed.qml: "component KdeTile"
@@ -112,4 +112,4 @@ Android style (android-1-yours)
 - [ ] The other pages in its list: Quick, Background, Dashboard, Lock screen, Pop-ups, Services, Shapes and motion, and Open the look file
 Every theme
 - [ ] Hearth: Blocks and Describe it, as now
-- [ ] What you change in one theme stays in that theme
+- [x] What you change in one theme stays in that theme — hosts/linux/desktop/shell/BlockStore.qml: "\"desktop-\" + themed"
