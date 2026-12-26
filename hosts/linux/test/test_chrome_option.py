@@ -127,6 +127,17 @@ class Offered(unittest.TestCase):
     def read(self, *p):
         return open(os.path.join(os.path.dirname(__file__), '..', '..', '..', *p)).read()
 
+    def test_the_question_leaves_the_keyboard_where_it_is(self):
+        """It comes by itself a minute in: Enter meant for the window under it picked a browser. The keys are its only once it's clicked
+        or was opened by the person (tried for real in os-bases/scratch/games/switch.py)."""
+        q = self.read('hosts/linux/desktop/shell/BrowserPick.qml')
+        self.assertIn('WlrLayershell.keyboardFocus: bp.shown && bp.keysAsked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None', q)
+        self.assertIn('property bool keysAsked: false', q)
+        by_itself = q[q.index('id: chk'):q.index('id: act')]
+        self.assertIn('bp.keysAsked = false; bp.shown = true;', by_itself)
+        self.assertNotIn('keysAsked = true', by_itself)
+        self.assertRegex(q, r'function open\(\): void \{ bp\.keysAsked = true; bp\.shown = true; \}')
+
     def test_everywhere_with_the_red_note(self):
         for f in ('hosts/linux/desktop/shell/SetBrowser.qml', 'hosts/linux/desktop/shell/BrowserPick.qml', 'ui/index.html'):
             self.assertIn('Must Have For Xodus Nexus', self.read(f), f)
