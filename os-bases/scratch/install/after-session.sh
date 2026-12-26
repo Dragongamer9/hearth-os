@@ -22,8 +22,8 @@ python3 /run/test/still-opens.py /run/test/changed $h /var/lib/hearth-ci/was || 
 s="$(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app test) $(python3 /run/test/as.py sam 'correct horse' secret-tool lookup app two)"; [ "$s" = 'a saved word word two' ] && echo "AFTER keyring ok both passwords (one from each system)" || { echo "AFTER keyring LOST: $s"; bad=1; }
 a="$(python3 /run/test/as.py sam 'correct horse' flatpak run fun.hearthos.Test 2>&1)"; case "$a" in *THE-APP-RUNS*) echo "AFTER flatpak ok" ;; *) echo "AFTER flatpak BROKEN $a"; bad=1 ;; esac
 v="$(grep ^LastVersion $b/compatibility.ini)"; python3 /run/test/as.py sam 'correct horse' timeout 90 /usr/lib/hearth-browser/firefox/firefox --headless --profile $b --screenshot /tmp/shot2.png about:blank > /tmp/ff 2>&1; c=$?
-t="$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute('select title from moz_places where guid=?', ('debianguid12',)).fetchall())" $b/places.sqlite)"
-[ $c = 0 ] && [ -s /tmp/shot2.png ] && [[ "$t" = *'Seen on Debian'* ]] && echo "AFTER browser ok ($v before it was opened, $(grep ^LastVersion $b/compatibility.ini) after)" || { echo "AFTER browser BROKEN ($c, $v, $t) $(tail -2 /tmp/ff)"; bad=1; }
+t="$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute('select value from moz_cookies where name=?', ('seen',)).fetchall())" $b/cookies.sqlite)"
+[ $c = 0 ] && [ -s /tmp/shot2.png ] && [[ "$t" = *'on-debian'* ]] && echo "AFTER browser ok ($v before it was opened, $(grep ^LastVersion $b/compatibility.ini) after)" || { echo "AFTER browser BROKEN ($c, $v, $t) $(tail -2 /tmp/ff)"; bad=1; }
 [ "$(cat $h/Documents/new.txt)" = 'written on the new one' ] && [ "$(cat $h/Documents/letter)" = 'Dear Mom' ] && echo "AFTER documents ok" || bad=1
 echo "AFTER autostart $(ls $h/.config/autostart 2>/dev/null | tr '\n' ' ')"
 [ $bad = 0 ]

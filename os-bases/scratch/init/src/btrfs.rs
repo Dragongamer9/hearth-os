@@ -132,9 +132,51 @@ pub fn faults(at: &Path) -> Result<u64> {
 pub fn read_all(at: &Path) -> Result<Vec<(&'static str, u64)>> {
     let mut b = [0u64; 128];
     (b[0], b[2], b[3]) = (1, u64::MAX, 1); // drive 1, to its end, read-only
-    call(&File::open(at)?, SCRUB, b.as_mut_ptr().cast())?;
+    match call(&File::open(at)?, SCRUB, b.as_mut_ptr().cast()) {
+        // A drive that may only be read (a stick's locked ones) has no such check: every file is read instead, which compares the same checksums.
+        Err(e) if e.raw_os_error() == Some(libc::EROFS) => {
+            let mut bad = 0;
+            read_files(at, &mut vec![0; 4 << 20], &mut bad)?;
+            return Ok([("files", bad)].into_iter().filter(|e| e.1 > 0).collect());
+        }
+        r => r?,
+    }
     let p = &b[4..];
     Ok([("reading", p[4]), ("checksums", p[5]), ("headers", p[6]), ("first blocks", p[9]), ("beyond repair", p[11])].into_iter().filter(|e| e.1 > 0).collect())
+}
+
+/// Reads every file in a folder to its end; `bad`: how many files and folders couldn't be. An error that isn't the drive's stops it.
+fn read_files(at: &Path, buf: &mut [u8], bad: &mut u64) -> Result<()> {
+    use std::io::Read;
+    let damaged = |e: &Error| matches!(e.raw_os_error(), Some(libc::EIO | libc::EUCLEAN));
+    let list = match std::fs::read_dir(at) {
+        Err(e) if damaged(&e) => {
+            *bad += 1;
+            return Ok(());
+        }
+        r => r?,
+    };
+    for e in list {
+        let Ok(e) = e else {
+            *bad += 1;
+            continue;
+        };
+        let r = e.file_type().and_then(|t| {
+            if t.is_dir() {
+                return read_files(&e.path(), buf, bad);
+            }
+            if t.is_file() {
+                let mut f = File::open(e.path())?;
+                while f.read(buf)? > 0 {}
+            }
+            Ok(())
+        });
+        match r {
+            Err(e) if damaged(&e) => *bad += 1,
+            r => r?,
+        }
+    }
+    Ok(())
 }
 
 /// `to` (new, empty) gets the same content as `from` without copying it: both use the same blocks until one is changed.

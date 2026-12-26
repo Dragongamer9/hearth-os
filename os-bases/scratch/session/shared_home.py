@@ -54,8 +54,8 @@ for app in ('hearth-settings-app', 'hearth-files-app', 'hearth-notes-app', 'hear
 v = '/usr/share/nimbus/desktop/shell/hearth-settings-values'
 say('settings: ' + as_sam('python3 %s set a.stickyKeys on; python3 %s set a.stickyKeys off; hearth-browser --hearth-layout normal' % (v, v))[0][-300:])
 as_sam('nohup hearth-browser about:blank >/dev/null 2>&1 & sleep 25; pkill -u sam -f hearth-browser/firefox; sleep 4; true', 60)
-b = pc.run('grep ^LastVersion /home/sam/.local/share/nimbus/hearth-browser/compatibility.ini; python3 -c "import sqlite3; print(sqlite3.connect(\'file:/home/sam/.local/share/nimbus/hearth-browser/places.sqlite?immutable=1\', uri=True).execute(\'select title from moz_places\').fetchall())"')
-check('the browser here has what Debian\'s remembered', 'Seen on Debian' in b[0], b)
+b = pc.run('grep ^LastVersion /home/sam/.local/share/nimbus/hearth-browser/compatibility.ini; python3 -c "import sqlite3; print(sqlite3.connect(\'file:/home/sam/.local/share/nimbus/hearth-browser/cookies.sqlite?immutable=1\', uri=True).execute(\'select value from moz_cookies\').fetchall())"')
+check('the browser here has what Debian\'s remembered', 'on-debian' in b[0], b)
 say('BROWSER-NEW ' + b[0].split('\n')[0])
 pc.picture('hearth-scratch-shared-used')
 pc.run('echo "written on the new one" > /home/sam/Documents/new.txt; chown sam: /home/sam/Documents/new.txt')
