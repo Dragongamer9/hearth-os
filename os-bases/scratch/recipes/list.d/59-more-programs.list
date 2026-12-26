@@ -14,7 +14,7 @@ libunistring     1.3     https://ftp.gnu.org/gnu/libunistring/libunistring-1.3.t
 libratbag        0.18    https://github.com/libratbag/libratbag/archive/refs/tags/v0.18.tar.gz                                 8a7f8bf00c21ef5ad534e2804ed537f2fc6521a3932dd822c438e561a85a1bcd meson -Dtests=false -Dsystemd=false -Dlogind-provider=elogind -Ddocumentation=false -Ddbus-root-dir=/usr/share/dbus-1 -Dudev-dir=/usr/lib/udev
 # --- the small editor most guides for the terminal use
 nano             8.3     https://mirrors.kernel.org/gnu/nano/nano-8.3.tar.xz                                                    551b717b2e28f7e90f749323686a1b5bbbd84cfa1390604d854a3ca3778f111e pr-tidy --disable-nls --disable-libmagic --enable-utf8
-# --- older scanners, which need a driver of their own (SANE; the same source Debian builds from)
-sane-backends    1.3.1   https://deb.debian.org/debian/pool/main/s/sane-backends/sane-backends_1.3.1.orig.tar.gz          first pr-sane
+# --- older scanners, which need a driver of their own (SANE)
+sane-backends    1.4.0   https://gitlab.com/-/project/429008/uploads/843c156420e211859e974f78f64c3ea3/sane-backends-1.4.0.tar.gz f99205c903dfe2fb8990f0c531232c9a00ec9c2c66ac7cb0ce50b4af9f407a72 pr-sane
 # --- Recorder's best way to record, and its instant replay (GPL-3.0-only; the version Hearth OS on Debian has)
 gpu-screen-recorder 5.13.8 https://dec05eba.com/snapshot/gpu-screen-recorder.git.5.13.8.tar.gz first meson --buildtype=release -Dsystemd=false -Dcapabilities=false -Dnvidia_suspend_fix=false
