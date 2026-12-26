@@ -135,7 +135,7 @@ Looked up on Dec 26, 2026. The project on GitHub is public.
 | A release, the Store's list | nothing of Hearth from scratch is there |
 
 So copies of it can be had already, though nobody was told of them, and those before `parts.d/97-licenses.sh` don't have every license text.
-Whether to make the project's runs private, keep them for a shorter time or delete the old ones is the owner's decision.
+A public project's runs can't be hidden: whether to keep them for a shorter time, delete the old ones or build in a private project is the owner's decision.
 
 ## The owner's PCs
 

@@ -1,17 +1,17 @@
-# Each part's license by its SPDX name (what the part as a whole is under; a part's own texts say more, file by file). "| FILE": the file of its source
-# that says it, when it isn't an ordinary COPYING or LICENSE. A 32-bit copy (NAME-32) and a font (OFL-1.1) needn't be here.
-acl GPL-2.0-or-later AND LGPL-2.1-or-later | doc/COPYING
+# Each part's license by its SPDX name (what the part as a whole is under; a part's own texts say more, file by file). "| FILE,FILE": more files of its source
+# that say it, beside an ordinary COPYING or LICENSE (** for those of everything inside it; an address when what's fetched has none). A 32-bit copy (NAME-32) and a font (OFL-1.1) needn't be here.
+acl GPL-2.0-or-later AND LGPL-2.1-or-later | doc/COPYING,doc/COPYING.LGPL
 adwaita-icon-theme LGPL-3.0-only OR CC-BY-SA-3.0
 alsa-lib LGPL-2.1-or-later
 alsa-ucm-conf BSD-3-Clause
 alsa-ucm-conf-cros BSD-3-Clause
 appstream LGPL-2.1-or-later
 at-spi2-core LGPL-2.1-or-later
-attr GPL-2.0-or-later AND LGPL-2.1-or-later | doc/COPYING
+attr GPL-2.0-or-later AND LGPL-2.1-or-later | doc/COPYING,doc/COPYING.LGPL
 bash GPL-3.0-or-later
 basu LGPL-2.1-or-later
 bluez GPL-2.0-or-later AND LGPL-2.1-or-later
-breeze-cursors LGPL-2.1-or-later AND GPL-2.0-or-later
+breeze-cursors GPL-2.0-or-later
 breeze-icons LGPL-3.0-or-later
 brightnessctl MIT
 btrfs-progs GPL-2.0-only
@@ -40,7 +40,7 @@ expat MIT
 fcft MIT
 ffmpeg GPL-3.0-or-later
 findutils GPL-3.0-or-later
-firebox-libdrm MIT | README.rst
+firebox-libdrm MIT | xf86drm.c
 firebox-libliftoff MIT
 firebox-libxkbcommon MIT
 firebox-pixman MIT
@@ -51,7 +51,7 @@ flatpak LGPL-2.1-or-later
 fontconfig HPND-sell-variant AND MIT
 foot MIT
 fprintd GPL-2.0-or-later
-freetype FTL OR GPL-2.0-only
+freetype FTL OR GPL-2.0-only | docs/FTL.TXT,docs/GPLv2.TXT
 fribidi LGPL-2.1-or-later
 fuse2 GPL-2.0-only AND LGPL-2.1-only
 fuse3 GPL-2.0-only AND LGPL-2.1-only
@@ -63,7 +63,7 @@ gamescope-vkroots MIT OR Apache-2.0
 gamescope-wlroots MIT
 gawk GPL-3.0-or-later
 gcc GPL-3.0-or-later WITH GCC-exception-3.1
-gcr LGPL-2.1-or-later
+gcr LGPL-2.0-or-later
 gdk-pixbuf LGPL-2.1-or-later
 git GPL-2.0-only
 glib LGPL-2.1-or-later
@@ -86,13 +86,13 @@ gst-plugins-base LGPL-2.1-or-later
 gst-plugins-good LGPL-2.1-or-later
 gst-plugins-ugly LGPL-2.1-or-later
 gstreamer LGPL-2.1-or-later
-gtk3 LGPL-2.1-or-later
+gtk3 LGPL-2.0-or-later
 gvfs LGPL-2.0-or-later
 gzip GPL-3.0-or-later
 harfbuzz MIT-Modern-Variant
 hhd LGPL-2.1-or-later
 hicolor-icon-theme GPL-2.0-only
-hostapd BSD-3-Clause
+hostapd BSD-3-Clause | hostapd/README
 hwdata GPL-2.0-or-later OR XFree86-1.1
 icu Unicode-3.0
 iio-sensor-proxy GPL-3.0-or-later
@@ -100,7 +100,7 @@ inih BSD-3-Clause
 input-remapper GPL-3.0-or-later
 intel-ucode LicenseRef-Intel-microcode
 iproute2 GPL-2.0-only
-iputils BSD-3-Clause AND GPL-2.0-or-later
+iputils BSD-3-Clause AND GPL-2.0-or-later | Documentation/LICENSE.BSD3,Documentation/LICENSE.GPL2
 iw ISC
 jansson MIT
 jemalloc BSD-2-Clause
@@ -141,7 +141,7 @@ libcap-ng LGPL-2.1-or-later
 libcupsfilters Apache-2.0 WITH LLVM-exception
 libdecor MIT
 libdisplay-info MIT
-libdrm MIT | README.rst
+libdrm MIT | xf86drm.c
 libei MIT
 libepoxy MIT
 libevdev MIT
@@ -202,7 +202,7 @@ luajit MIT
 markdown-it-py MIT
 mdurl MIT
 mesa MIT
-mesa-demos MIT
+mesa-demos MIT | src/egl/opengl/eglinfo.c,src/xdemos/glxinfo.c
 mtdev MIT
 nano GPL-3.0-or-later
 ncurses X11-distribute-modifications-variant
@@ -213,7 +213,7 @@ nftables GPL-2.0-only
 nghttp2 MIT
 npth LGPL-2.1-or-later
 ntfsprogs GPL-2.0-or-later
-nv-codec-headers MIT
+nv-codec-headers MIT | include/ffnvcodec/nvEncodeAPI.h
 nvidia LicenseRef-NVIDIA-driver
 nvidia-open-modules MIT OR GPL-2.0-only
 openssh SSH-OpenSSH
@@ -224,23 +224,23 @@ orc BSD-3-Clause
 ostree LGPL-2.0-or-later
 p11-kit BSD-3-Clause
 packaging Apache-2.0 OR BSD-2-Clause
-pango LGPL-2.1-or-later
+pango LGPL-2.0-or-later
 parted GPL-3.0-or-later
 pciutils GPL-2.0-or-later
 pcre2 BSD-3-Clause WITH PCRE2-exception
 pipewire MIT
 pixman MIT
 playerctl LGPL-3.0-or-later
-polkit LGPL-2.1-or-later
+polkit LGPL-2.0-or-later
 poppler GPL-2.0-only OR GPL-3.0-only
-procps-ng GPL-2.0-or-later AND LGPL-2.1-or-later
-proton-ge BSD-3-Clause AND LGPL-2.1-or-later AND LicenseRef-Proton-parts
+procps-ng GPL-2.0-or-later AND LGPL-2.0-or-later
+proton-ge BSD-3-Clause AND LGPL-2.1-or-later AND LicenseRef-Proton-parts | **
 pydantic MIT
-pydbus LGPL-2.1-or-later
+pydbus LGPL-2.1-or-later | https://raw.githubusercontent.com/LEW21/pydbus/v0.6.0/LICENSE
 pygments BSD-2-Clause
 pygobject LGPL-2.1-or-later
 pyroute2 GPL-2.0-or-later OR Apache-2.0
-pyserial BSD-3-Clause | pyserial-3.5.dist-info/METADATA
+pyserial BSD-3-Clause | https://raw.githubusercontent.com/pyserial/pyserial/v3.5/LICENSE.txt
 python PSF-2.0
 python-evdev BSD-3-Clause
 python-xlib LGPL-2.1-or-later
@@ -287,7 +287,7 @@ vulkan-tools Apache-2.0
 wayland MIT
 wayland-protocols MIT
 wayland-utils MIT
-webkitgtk LGPL-2.0-or-later AND BSD-2-Clause | Source/WebCore/LICENSE-LGPL-2.1
+webkitgtk LGPL-2.0-or-later AND BSD-2-Clause | Source/WebCore/LICENSE-LGPL-2,Source/WebCore/LICENSE-LGPL-2.1,Source/WebCore/LICENSE-APPLE
 wf-recorder MIT
 which GPL-3.0-or-later
 wimlib GPL-3.0-or-later OR LGPL-3.0-or-later
@@ -297,7 +297,7 @@ wl-clipboard GPL-3.0-or-later
 wlopm GPL-3.0-only
 wlr-randr MIT
 wlsunset MIT
-wpa_supplicant BSD-3-Clause
+wpa_supplicant BSD-3-Clause | wpa_supplicant/README
 wsdd MIT
 wtype MIT
 x264 GPL-2.0-or-later
@@ -322,3 +322,4 @@ xwayland MIT
 xz 0BSD AND GPL-2.0-or-later AND LGPL-2.1-or-later
 zlib Zlib
 zstd BSD-3-Clause OR GPL-2.0-only
+font-Tinos OFL-1.1 | https://raw.githubusercontent.com/googlefonts/tinos/main/OFL.txt

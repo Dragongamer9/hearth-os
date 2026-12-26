@@ -29,7 +29,7 @@ S = os.path.dirname(HERE)
 REPO = os.path.dirname(os.path.dirname(S))
 Part = namedtuple('Part', 'name version url sha')
 ARCHIVE = re.compile(r'https?://[^\s"\')>]+\.(?:tar\.(?:gz|xz|bz2|zst)|tgz|zip|whl|gem|crate|run|deb|ttf|otf|ttc|pem|patch)(?![\w.])')
-TEXT = re.compile(r'^(copying|licen[cs]e|notice|copyright|copyrights|legal|unlicense|patents|ofl|authors_and_license)([-._].*)?$|licen[cs]e.*\.(txt|md|rst|html)$|^eula', re.I)
+TEXT = re.compile(r'^(copying|licen[cs]e).*$|^(notice|copyright|copyrights|legal|unlicense|patents|ofl|[al]?gpl[-v]?[\d.]*)([-._].*)?$|licen[cs]e.*\.(txt|md|rst|html)$|^eula', re.I)
 
 
 def read(*p):
@@ -155,22 +155,28 @@ def fetch(p, to):
     return f, h.hexdigest()
 
 
-def texts(f, also=''):
+def texts(f, also=()):
     """[(name, bytes)]: the license texts in an archive. The ones at its top; further in only when there are none there."""
-    found = []
+    found, got = [], set()
 
     def want(path, size, data):
         w = path.strip('/').split('/')
         name = w[-1]
-        if also and '/'.join(w[1:]) == also or also == path:
-            found.append((0, name + ('' if '.' in name else '.txt'), data()))
-        elif size < 600000 and size and (TEXT.search(name) or 'LICENSES' in w[:-1]) and not re.search(r'\.(c|h|py|rs|sh|png|svg|in|js|am|cc|cpp|po|xml|yml|yaml|json|toml)$', name):
-            deep = 1 if 'LICENSES' in w[:-1] else len(w) - 1
+        if '/'.join(w[1:]) in also:
+            got.add('/'.join(w[1:]))
+            found.append((0, name + '.txt' if '.' not in name or re.search(r'\.(c|h)$', name) else name, data()))
+        elif size < 600000 and size and (TEXT.search(name) or 'licenses' in [x.lower() for x in w[:-1]]) and not re.search(r'\.(c|h|py|rs|sh|png|svg|in|js|am|cc|cpp|po|xml|yml|yaml|json|toml)$', name):
+            deep = 1 if [x.lower() for x in w[1:2]] == ['licenses'] else len(w) - 1
             if re.search(r'\.dist-info(/licenses)?/', '/'.join(w)):
                 deep = 1
-            if deep <= 4 or also == '**':
+            if deep <= 4 or '**' in also:
                 found.append((deep, name, data()))
-    if tarfile.is_tarfile(f):
+    if f.endswith('.run'):   # (Nvidia's: it unpacks itself, without installing anything)
+        d = f + '.d'
+        subprocess.run(['sh', f, '--extract-only', '--target', d], check=True, stdout=subprocess.DEVNULL)
+        found = [(1, 'LICENSE', open(os.path.join(d, 'LICENSE'), 'rb').read())]
+        shutil.rmtree(d)
+    elif tarfile.is_tarfile(f):
         with tarfile.open(f) as t:
             for m in t:
                 if m.isfile():
@@ -187,10 +193,11 @@ def texts(f, also=''):
             for i in z.infolist():
                 if not i.is_dir():
                     want(i.filename if '/' in i.filename else 'x/' + i.filename, i.file_size, lambda: z.read(i))
-    if not found:
-        return []
-    top = min(d for d, _, _ in found)
-    return [(n, b) for d, n, b in found if d == top or d <= 1 or also == '**']
+    lost = set(also) - got - {'**'}
+    if lost:
+        raise OSError("%s isn't in it any more" % ', '.join(sorted(lost)))
+    top = min((d for d, _, _ in found if d), default=0)
+    return [(n, b) for d, n, b in found if d == top or d <= 1 or '**' in also]
 
 
 def put(folder, files):
@@ -268,7 +275,7 @@ def crates(to, work):
 
 
 def collect(out):
-    lic, have = licenses(), parts()
+    lic, have, out = licenses(), parts(), os.path.abspath(out)
     to, work = os.path.join(out, 'sysroot/usr/share/licenses'), os.path.join(out, 'sources')
     shutil.rmtree(to, ignore_errors=True)
     os.makedirs(to)
@@ -279,9 +286,12 @@ def collect(out):
         try:
             f, sha = fetch(p, work)
             spdx, also = lic.get(p.name, ('', ''))
-            files = texts(f, also)
-            if not files and p.name.startswith('font-'):   # one file, beside its license in the fonts' repository
-                u = re.sub(r'(ofl/[^/]+|noto-cjk/[^/]+/Sans|noto-emoji/[^/]+)/.*', lambda m: m.group(1) + ('/OFL.txt' if 'ofl/' in m.group(1) else '/LICENSE'), p.url)
+            also = also.split(',') if also else []
+            files = texts(f, [a for a in also if not a.startswith('https:')])
+            for u in (a for a in also if a.startswith('https:')):   # (a wheel often comes without it)
+                files.append((u.split('/')[-1], subprocess.run(['curl', '-fsSL', '--retry', '3', u], capture_output=True, check=True).stdout))
+            if not files and p.name.startswith('font-') and 'tinos' not in p.url:   # one file, beside its license in the fonts' repository
+                u = re.sub(r'(ofl/[^/]+|noto-cjk/[^/]+|noto-emoji/[^/]+)/.*', lambda m: m.group(1) + ('/OFL.txt' if 'ofl/' in m.group(1) else '/LICENSE'), p.url)
                 r = subprocess.run(['curl', '-fsSL', '--retry', '3', u], capture_output=True)
                 files = [('OFL.txt', r.stdout)] if r.returncode == 0 else []
             size = os.path.getsize(f)

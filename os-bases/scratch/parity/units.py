@@ -13,7 +13,9 @@ KINDS = ('.service', '.timer', '.path', '.socket')
 # What a unit has to know about this system besides (a drop-in beside it).
 MORE = {
     # After the packed memory every start makes for itself (zram-start), which stays when this one can't run.
-    'hearth-memory.service': '[Unit]\nAfter=zram.service\n',
+    'hearth-memory.service': '[Unit]\nAfter=zram.service\n\n[Service]\n'
+    # (After waits until that has begun, not until it's through: both at once, each took the other's half-made one away and none was left)
+    'ExecStartPre=-/bin/sh -c "i=0; while [ ! -e /run/hearth/zram-through ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done"\n',
     # The build machines' virtual PCs aren't players.
     'hearth-counter.service': '[Unit]\nConditionKernelCommandLine=!hearth.test\nConditionKernelCommandLine=!hearth.test.shell\n',
     # Only when you chose something: without these two a Python program would start at every start only to end again.

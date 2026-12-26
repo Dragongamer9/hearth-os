@@ -526,12 +526,12 @@ def buttons():
     os.chown(pad.device.path, 1000, -1)   # (as the person at the PC may read a controller: here nobody sits at it)
     code, out = run(['systemctl', 'enable', '--now', 'input-remapper'])
     up = check('turned on, it runs', code == 0 and until(lambda: run(['systemctl', 'is-active', 'input-remapper'])[1].strip() == 'active', 25), out + run(['journalctl', '-u', 'input-remapper', '-n', '25'])[1])
-    conf = T + '/home/.config/input-remapper-2'
+    conf = '/home/hearth/.config/input-remapper-2'   # (it looks where the account's folder is, not where HOME points)
     os.makedirs(conf + '/presets/Pretend Pad', exist_ok=True)
     # as Hearth Remap writes it (hosts/hearth-ui/apps/remap/src/ir.rs)
     json.dump([{'input_combination': [{'type': 1, 'code': e.BTN_SOUTH}], 'target_uinput': 'keyboard', 'output_symbol': 'Return', 'mapping_type': 'key_macro'}], open(conf + '/presets/Pretend Pad/Desktop.json', 'w'))
     json.dump({'version': '2.1.1', 'autoload': {}}, open(conf + '/config.json', 'w'))
-    run(['chown', '-R', '1000:1000', T + '/home'])
+    run(['chown', '-R', '1000:1000', '/home/hearth'])
     if up:
         code, out = person('input-remapper-control --command start --device "Pretend Pad" --preset Desktop')
         state = lambda: run(['busctl', '--system', 'call', 'inputremapper.Control', '/inputremapper/Control', 'inputremapper.Control', 'get_state', 's', 'Pretend Pad'])[1]

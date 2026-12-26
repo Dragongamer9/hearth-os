@@ -37,8 +37,9 @@ class Sources(unittest.TestCase):
                     i.size = len(b)
                     t.addfile(i, io.BytesIO(b))
             self.assertEqual(sorted(n for n, _ in sources.texts(f)), ['COPYING', 'MIT.txt'])
-            self.assertEqual(len(sources.texts(f, '**')), 3)
-            self.assertIn(('main.c', b'said here'), sources.texts(f, 'main.c'))
+            self.assertEqual(len(sources.texts(f, ['**'])), 3)
+            self.assertIn(('main.c.txt', b'said here'), sources.texts(f, ['main.c']))
+            self.assertRaises(OSError, sources.texts, f, ['gone.txt'])
 
     def test_the_mark_changes_with_a_part(self):
         now = sources.stamp()
