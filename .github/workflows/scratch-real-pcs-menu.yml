@@ -2,7 +2,7 @@
 name: Hearth from scratch, the stick's start menu
 on:
   push:
-    branches: ['hearth/scratch-real-pcs']
+    branches: ['hearth/scratch-real-pcs', 'hearth/realpc-try']
     paths: ['os-bases/scratch/boot/**', 'os-bases/scratch/state/**', 'os-bases/scratch/disk.sh', 'os-bases/scratch/session/own_drives.py', 'os-bases/scratch/session/pc.py', '.github/workflows/scratch-real-pcs-menu.yml']
 permissions: { contents: read }
 concurrency: { group: scratch-real-pcs-menu, cancel-in-progress: true }

@@ -4,6 +4,7 @@ asleep, a Linux that's asleep (journals to play back), start-up, swap, LVM, RAID
 
   own_drives.py stick STICK NVME SATA VARS       tried from the USB stick: signed up, Files, sleep, off. Not a byte may change.
   own_drives.py crash|safe|stopped STICK NVME SATA VARS       the power cut and the kernel crashing; safe graphics; a drive that can't be locked.
+  own_drives.py control STICK NVME SATA VARS     the same PC with no Hearth on the stick: what firmware writes by itself.
   own_drives.py menu STICK NVME SATA VARS        only the stick's start menu (any system will do on it): asked, picked from, left alone.
   own_drives.py install STICK NVME SATA VARS TARGET    installed from the stick on another drive: only that one can be written to.
   own_drives.py installed OUT DATA NVME SATA     Hearth on a drive of its own: what may be written to, and what stays read-only."""
@@ -92,10 +93,52 @@ def table(pc):
 
 
 def nothing_started(pc):
-    t = pc.run('tail -n +2 /proc/swaps | grep -v zram; ls /sys/block')[0]
-    check('no swap, LVM, RAID or bcache of the PC\'s was started', not re.search(r'nvme|/dev/sd|^(md|dm-|bcache)', t, re.M), t)
+    t = pc.run('tail -n +2 /proc/swaps')[0]
+    check('no swap of the PC\'s was started (only Hearth\'s own, in memory)', all(l.startswith('/dev/zram') for l in t.split('\n') if l.strip()), t)
+    t = pc.run('ls -1 /sys/block')[0]
+    check('no LVM, RAID or bcache of the PC\'s was started', not re.search(r'^(md|dm-|bcache)', t, re.M) and 'nvme0n1' in t, t)
     t = pc.run('cat /proc/self/mountinfo')[0]
     check('its start-up partition isn\'t open', 'WINESP' not in t and 'nvme0n1p1 ' not in t, t)
+
+
+def control():
+    """The same change of hardware (an ordinary screen in place of the other) with nothing of Hearth's: the stick holds the firmware
+    makers' own shell, which only turns the PC off. What the firmware writes down by itself is what this leaves."""
+    img, nvme, sata, vars_ = A
+    pc = Pc('control', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=4096, typed=True, plain=True)
+    pc.said('(only listened to)', 90)
+    check('the firmware\'s shell turned it off', pc.p.poll() is not None and 'hearth-boot' not in pc.console(), pc.console()[-600:])
+    finish(pc)
+
+
+def every_write(pc, ours):
+    """Root writes to every drive and every partition there is, by the kernel's own list: what each one is, and the kernel's answer."""
+    t = pc.run('''for s in /sys/class/block/*; do n=${s##*/}; case $n in loop*|ram*|zram*|%s*) continue;; esac
+      [ -b /dev/$n ] || { echo "$n: /dev/$n is not a block device: $(ls -l /dev/$n 2>&1)"; continue; }
+      echo "$n $(cat $s/dev) node $(stat -c %%t:%%T /dev/$n) ro $(cat $s/ro): $(dd if=/dev/zero of=/dev/$n bs=4096 count=1 conv=fsync,nocreat 2>&1 | tr '\\n' ' ')"; done''' % ours, 120)[0]
+    lines = [l for l in t.split('\n') if l.strip()]
+    for l in lines:
+        say('  ' + l[:260])
+    names = {l.split()[0].rstrip(':') for l in lines}
+    check('every drive and partition was tried (%d)' % len(lines), len(lines) == 19 and {'nvme0n1', 'nvme0n1p9'} <= names, sorted(names))     # (10 of the NVMe drive's, 5 and 3 of the SATA ones', and the USB one)
+    check('the kernel refused to write to each of them ("Operation not permitted")', all('Operation not permitted' in l for l in lines), [l[:200] for l in lines if 'Operation not permitted' not in l])
+
+
+def what_was_written(pc, ours):
+    """An earlier run (51939444226) said a write to "a partition" had worked, though no drive changed. The same steps with the same names,
+    looked at closely: which name it was, and what that name is before and after."""
+    t = pc.run('''for d in /sys/block/sd*; do for p in $d/sd*; do grep -q "PARTNAME=HEARTH-DATA" $p/uevent && basename $d; done; done | head -1''')[0]
+    other = t if t != ours else pc.run('for d in /sys/block/sd*; do [ $(basename $d) = %s ] && continue; grep -qs PARTNAME=HEARTH- $d/sd*/uevent && basename $d; done' % ours)[0]
+    usb = pc.run('for d in /sys/block/sd*; do echo "$(basename $d) $(readlink -f $d | grep -c /usb)"; done')[0]
+    disk = [l.split()[0] for l in usb.split('\n') if l.endswith(' 0') and l.split()[0] != other][:1]
+    say('EXPLAIN: the stick is %r, that step took %r for the other Hearth\'s drive and %r for the PC\'s own; on USB: %r' % (ours, other, disk, usb))
+    if not disk:
+        return check('that step had a drive to write to', False, usb)
+    look = 'ls -l /dev/%s* 2>&1; for f in /dev/%s*; do stat -c "%%n is a %%F, %%t:%%T, %%s bytes" $f; done; grep %s /proc/partitions; ls /sys/block/%s | grep %s' % ((disk[0],) * 5)
+    say('EXPLAIN before: ' + pc.run(look)[0].replace('\n', ' | '))
+    c = pc.run('blockdev --rereadpt /dev/%s; echo "reread: $?"; sleep 1; dd if=/dev/zero of=/dev/%s2 bs=4096 count=1 conv=fsync; echo "write there: $?"; dd if=/dev/zero of=/dev/%s2 bs=4096 count=1 conv=fsync; echo "write here: $?"' % (other, other, disk[0]))
+    say('EXPLAIN the writes: ' + c[0].replace('\n', ' | '))
+    say('EXPLAIN after: ' + pc.run(look)[0].replace('\n', ' | '))
 
 
 def try_stick():
@@ -111,22 +154,33 @@ def try_stick():
     must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
     must(pc, 'the first start\'s page is on the screen, not the installer', pc.until('[ -e /run/hearth/started-ok ] && ls /run/user/*/hearth-greeter-ready', 200), pc.run('tail -20 /run/log/login.log')[0])
     check('it knows it runs from the stick', pc.run('cat /run/hearth/from-stick')[1] == 0)
+    line = pc.run('cat /proc/cmdline')[0]
+    check('its whole start line', all(w in line.split() for w in ('hearth.stick=1', 'hearth.slot=a', 'hearth.entry=a', 'pstore.backend=none', 'efi_pstore.pstore_disable=1')) and 'hearth.installer=1' not in line and 'nomodeset' not in line, line)
     t = pc.run('for d in nvme0n1 $(cd /sys/block && ls -d sd*); do echo "$d $(cat /sys/block/$d/ro) $(cat /sys/block/$d/device/vendor /sys/block/$d/device/model 2>/dev/null | tr "\\n" " ") $(readlink -f /sys/block/$d | grep -c /usb)"; done; cat /run/hearth/locked-drives')[0]
     say(t.replace('\n', ' | '))
     ro = {l.split()[0]: (l.split()[1], l.split()[-1]) for l in t.split('\n') if len(l.split()) > 2}
     ours = pc.run('cat /run/hearth/disk')[0]
     check('every drive is locked by the kernel but the stick itself, a USB one too', len(ro) == 5 and ro.get(ours) == ('0', '1') and all(r == '1' for d, (r, _) in ro.items() if d != ours), t)
     check('its own files are the stick\'s, not the other Hearth\'s', pc.run('grep -c " /data ext4" /proc/mounts; grep -E "^/dev/%s[0-9]+ /(data|boot/efi) " /proc/mounts | wc -l; [ ! -e /data/other-hearth ]' % ours) == ('1\n2', 0), pc.run('grep ^/dev /proc/mounts')[0])
-    byname = lambda what: pc.run('for d in /sys/block/sd*; do for p in $d/sd*; do grep -q "%s" $p/uevent && basename $d; done; done | head -1' % what)[0]
-    other = byname('PARTNAME=HEARTH-DATA') if byname('PARTNAME=HEARTH-DATA') != ours else pc.run('for d in /sys/block/sd*; do [ $(basename $d) = %s ] && continue; grep -qs PARTNAME=HEARTH- $d/sd*/uevent && basename $d; done' % ours)[0]
-    c = pc.run('blockdev --rereadpt /dev/%s; sleep 1; dd if=/dev/zero of=/dev/%s2 bs=4096 count=1 conv=fsync' % (other, other))
-    check('nor after its partitions are read again', c[1] != 0 and other, (other, c))
-    disk = [d for d, (r, usb) in ro.items() if usb == '0' and d.startswith('sd') and d != other][0]
-    for what, cmd in (('a whole drive', 'dd if=/dev/zero of=/dev/nvme0n1 bs=4096 count=1 conv=fsync'), ('a partition', 'dd if=/dev/zero of=/dev/%s2 bs=4096 count=1 conv=fsync' % disk),
-                      ('erasing', 'blkdiscard -f /dev/nvme0n1'), ('swap that holds a sleeping Linux', 'swapon /dev/nvme0n1p6'), ('a file system, opened for writing', 'mkdir -p /run/x; mount -t ext4 -o rw /dev/%s2 /run/x && touch /run/x/y' % disk),
-                      ('the start-up list', 'printf "\\007\\000\\000\\000x" > /sys/firmware/efi/efivars/HearthTest-8be4df61-93ca-11d2-aa0d-00e098032b8c')):
+    # (by the names the pretend drives were given, so there's no guessing which is which)
+    by = lambda link: pc.run('basename $(readlink -f /dev/disk/%s)' % link)[0]
+    other, games = by('by-id/ata-*OTHERHEARTH'), by('by-label/GAMES')
+    disk = re.sub(r'\d+$', '', games)
+    say('the other Hearth is %s, GAMES is %s' % (other, games))
+    must(pc, 'both are there', pc.run('[ -b /dev/%s2 ] && [ -b /dev/%s ]' % (other, games))[1] == 0 and other != ours and disk != ours, pc.run('ls -l /dev/disk/by-id /dev/disk/by-label')[0])
+
+    def refused(what, cmd):
+        """The kernel says no; a name that isn't a drive's doesn't count."""
         c = pc.run(cmd)
-        check('root can\'t write either: ' + what, c[1] != 0, c)
+        check('root can\'t write either: ' + what, c[1] != 0 and 'No such file' not in c[0], c)
+    what_was_written(pc, ours)
+    every_write(pc, ours)
+    pc.run('blockdev --rereadpt /dev/%s; udevadm settle -t 10' % other)
+    say('and again, after the other Hearth\'s partitions were read anew:')
+    every_write(pc, ours)
+    for what, cmd in (('erasing', 'blkdiscard -f /dev/nvme0n1'), ('swap that holds a sleeping Linux', 'swapon /dev/nvme0n1p6'), ('a file system, opened for writing', 'mkdir -p /run/x; mount -t ext4 -o rw /dev/%s /run/x && touch /run/x/y' % games),
+                      ('the start-up list', 'printf "\\007\\000\\000\\000x" > /sys/firmware/efi/efivars/HearthTest-8be4df61-93ca-11d2-aa0d-00e098032b8c')):
+        refused(what, cmd)
     pc.run('umount /run/x')
 
     pc.type('Sam Test')
@@ -229,6 +283,8 @@ def safe():
     pc = Pc('safe', stick(img, vars_) + own(nvme, sata), [], gl=False, memory=4096, typed=True, plain=True)
     pick(pc, 2, 'Try it with safe graphics')
     must(pc, 'it starts', pc.listen(), pc.console()[-3000:])
+    line = pc.run('cat /proc/cmdline')[0]
+    check('its whole start line', all(w in line.split() for w in ('hearth.stick=1', 'hearth.safe=1', 'nomodeset', 'pstore.backend=none', 'efi_pstore.pstore_disable=1')) and 'hearth.installer=1' not in line, line)
     must(pc, 'the first page comes with safe graphics', pc.until('[ -e /run/hearth/started-ok ]', 200), pc.run('tail -30 /run/log/login.log; tail -20 /run/log/greeter.log')[0])
     check('without any driver of the graphics card\'s', pc.run('ls -d /sys/class/drm/card[0-9]/device/driver | xargs -n1 readlink')[0].endswith('simple-framebuffer') and 'processor' in pc.run('cat /run/hearth/graphics.env')[0], pc.run('ls -l /sys/class/drm; cat /run/hearth/graphics.env')[0])
     check('and can be seen', pc.picture('hearth-scratch-own-safe') > 8)
@@ -289,7 +345,7 @@ def menu():
         if downs:
             pc.serial('\r')
         must(pc, '%s: %s' % ('picked' if downs else 'left alone', name), pc.said('picked: ' + name, 40))
-        pc.said('starting slot a', 30)
+        pc.said('hearth.stick=1', 30)
         t = ''.join(l for l in pc.console().split('\n') if 'starting slot a' in l)
         check('with the right start line', 'hearth.slot=a' in t and 'hearth.stick=1' in t and (line in t if line else 'installer' not in t and 'safe' not in t), t)
         pc.p.kill()
@@ -321,6 +377,8 @@ def install():
     pc = Pc('put', stick(img, vars_) + own(nvme, sata) + ['-drive', 'file=%s,format=raw,if=none,id=t,discard=unmap' % target, '-device', 'virtio-blk-pci,drive=t,serial=TARGET'], [], gl=False, memory=4096, typed=True)
     must(pc, 'the stick asks what should start', pc.said('what should start', 90))
     must(pc, 'left alone, the installer starts by itself', pc.listen() and pc.until('grep -q installer /run/hearth/started-ok', 150), pc.console()[-3000:])
+    line = pc.run('cat /proc/cmdline')[0]
+    check('its whole start line', all(w in line.split() for w in ('hearth.stick=1', 'hearth.installer=1', 'pstore.backend=none', 'efi_pstore.pstore_disable=1')), line)
     check('nothing was picked for them but installing', 'picked: Install Hearth OS' in pc.console())
     check('no drive is open while it asks', pc.run('grep /run/media/ /proc/self/mountinfo')[1] != 0)
     got = json.loads(pc.run('hearth-install disks')[0])
@@ -374,4 +432,4 @@ def installed():
     finish(pc)
 
 
-{'crash': crash, 'safe': safe, 'stopped': stopped, 'menu': menu, 'deaf': lambda: finish(deaf()), 'stick': try_stick, 'install': install, 'installed': installed}[HOW]()
+{'control': control, 'crash': crash, 'safe': safe, 'stopped': stopped, 'menu': menu, 'deaf': lambda: finish(deaf()), 'stick': try_stick, 'install': install, 'installed': installed}[HOW]()

@@ -86,14 +86,23 @@ timeout 1500 python3 "$here/session/own_drives.py" stick stick.img nvme.img sata
 same "tried from the USB stick"
 variables vars.fd.before > vars.1; variables vars.fd > vars.2; diff vars.1 vars.2 || wrong "the PC's settings (UEFI variables) CHANGED"
 echo "the PC's $(wc -l < vars.1) settings (UEFI variables) are what they were"
-more() { # MODE WHAT: another start from the stick, and nothing changed by it either
-  timeout 900 python3 "$here/session/own_drives.py" "$1" stick.img nvme.img sata.img vars.fd || fail=1
-  same "$2"; variables vars.fd > vars.3; diff vars.1 vars.3 || wrong "$2: the PC's settings (UEFI variables) CHANGED"
+more() { # MODE WHAT [SETTINGS EXPECTED]: another start from the stick, and nothing changed by it either
+  local v="${3:-vars.fd}"; variables "${4:-$v}" > vars.0
+  timeout 900 python3 "$here/session/own_drives.py" "$1" stick.img nvme.img sata.img "$v" || fail=1
+  same "$2"; variables "$v" > vars.3; diff vars.0 vars.3 || wrong "$2: the PC's settings (UEFI variables) CHANGED"
 }
-more safe "tried with safe graphics"
+# Safe graphics are tried on a PC with an ordinary screen, and firmware writes down which screen a PC has. So the very same PC starts first
+# with no Hearth in it at all (the firmware makers' shell, which turns it off): what that leaves is what Hearth's start has to leave too.
+sudo apt-get install -y -qq efi-shell-x64 >/dev/null; shell="$(dpkg -L efi-shell-x64 | grep -iE 'shell.*x64.*\.efi$|shellx64\.efi$' | head -1)"; [ -s "$shell" ] || wrong "there's no shell to compare with"
+cp --sparse=always stick.img shell.img; mcopy -o -i shell.img@@1M "$shell" ::/EFI/BOOT/BOOTX64.EFI; printf 'reset -s\r\n' > startup.nsh; mcopy -o -i shell.img@@1M startup.nsh ::/startup.nsh
+cp vars.fd control.fd; cp vars.fd plain.fd
+timeout 300 python3 "$here/session/own_drives.py" control shell.img nvme.img sata.img control.fd || fail=1
+variables control.fd > vars.0; echo "what the firmware itself writes when only the screen changes, with no Hearth there:"; diff vars.1 vars.0 | cut -c1-60 || true
+! cmp -s vars.1 vars.0 || wrong "the firmware by itself writes nothing: then what safe graphics changed is Hearth's"
+more safe "tried with safe graphics" plain.fd control.fd
 more crash "the power cut, and a kernel crash"
 mcopy -n -i stick.img@@1M ::/hearth/a/cmdline line.was; echo "$(tr -d '\0\n' < line.was) hearth.test.lockfails=1" > line.new; mcopy -o -i stick.img@@1M line.new ::/hearth/a/cmdline
-more stopped "a drive that can't be locked"
+more stopped "a drive that can't be locked" plain.fd
 # Would it be noticed if the crash's switch went missing? Without it a crash has to show in the variables.
 sed 's/ pstore.backend=none//; s/ efi_pstore.pstore_disable=1//' line.was > line.new; ! grep -q pstore line.new && ! cmp -s line.new line.was || wrong "the stick's start line has no switch for that"
 mcopy -o -i stick.img@@1M line.new ::/hearth/a/cmdline; cp vars.fd vars.kept

@@ -5,9 +5,11 @@ import hashlib
 import os
 import random
 import re
+import select
 import shutil
 import socket
 import subprocess
+import threading
 import time
 
 fails = []
@@ -62,6 +64,11 @@ class Pc:
         self.sh = self.connect('sh.sock')
         # (Each letter takes a place in the socket: after a few hundred that nobody reads the serial line stands still.)
         self.con = self.connect('con.sock') if deaf else None
+        # The firmware talks on the shell's line as well, and what it says is cut short when nobody reads it: read until listen().
+        self.idle = typed and not deaf
+        self.idler = threading.Thread(target=self.drain, daemon=True)
+        if self.idle:
+            self.idler.start()
 
     def connect(self, path):
         for _ in range(100):
@@ -75,6 +82,11 @@ class Pc:
                 time.sleep(0.2)
         raise SystemExit('no ' + path)
 
+    def drain(self):
+        while self.idle and self.p.poll() is None:
+            if select.select([self.sh], [], [], 0.05)[0] and not self.sh.recv(65536):
+                break
+
     def serial(self, keys):
         self.p.stdin.write(keys.encode())
         self.p.stdin.flush()
@@ -86,14 +98,6 @@ class Pc:
     def said(self, text, limit):
         end = time.time() + limit
         while time.time() < end:
-            # The firmware talks on the shell's line as well, and stands still when nobody reads it.
-            self.sh.setblocking(False)
-            try:
-                while self.sh.recv(65536):
-                    pass
-            except OSError:
-                pass
-            self.sh.setblocking(True)
             if text in self.console():
                 return True
             if self.p.poll() is not None:
@@ -191,6 +195,9 @@ class Pc:
 
     def listen(self):
         """The shell answers (again): after a start or a restart."""
+        if self.idle:
+            self.idle = False
+            self.idler.join()
         self.buf = b''
         end = time.time() + 240
         while time.time() < end:
