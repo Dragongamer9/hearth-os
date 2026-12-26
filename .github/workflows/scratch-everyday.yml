@@ -1,0 +1,45 @@
+# Hearth from scratch used for a day, in a virtual PC (os-bases/scratch/qt/life.sh), on the system a run of scratch-base.yml built
+# (RUN). By hand, or when this file changes on its branch. Pictures: the branch ci/scratch-everyday-PART (each at full size, and four to a sheet).
+name: Hearth from scratch, a first day
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-everyday']
+    paths: ['.github/workflows/scratch-everyday.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-everyday, cancel-in-progress: false }
+env: { RUN: "51684522956" }   # 1
+jobs:
+  day:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        what: ["first", "apps", "kinds web", "settings", "changes", "hands full", "store crash", "rest"]
+    name: "day: ${{ matrix.what }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system RUN built
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: GITHUB_RUN_ID="$RUN" os-bases/scratch/ci-system.sh out
+      - name: Used
+        env: { WHAT: "${{ matrix.what }}", LIFE_SECONDS: "17000" }
+        run: |
+          c=0; bash os-bases/scratch/qt/life.sh out $WHAT > used.log 2>&1 || c=1
+          tail -c 400000 used.log | sed 's/^::/ ::/'
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
+          grep -aE '^\[ *[0-9]+ s\] WRONG|^WRONG|Traceback|Error' used.log | cut -c1-1500 | head -40 | note error "wrong"
+          exit $c
+      - name: The pictures and what was said, on ci/scratch-everyday-PART
+        if: ${{ !cancelled() }}
+        env: { WHAT: "${{ matrix.what }}" }
+        run: |
+          part="${WHAT// /-}"; mkdir -p /tmp/pics/sheets; cd /tmp/pics; git init -q -b pics
+          i=0; set --; name=
+          sheet() { [ $# -eq 0 ] || montage -label '%t' "$@" -tile 2x2 -geometry 960x540+4+4 -pointsize 16 -background '#202020' -fill white -quality 85 "sheets/$(printf %03d $i).jpg"; i=$((i + 1)); }
+          for f in $(ls -tr "$GITHUB_WORKSPACE"/hearth-scratch-day-*.png); do n="$(basename "${f#*hearth-scratch-day-}" .png).jpg"; convert "$f" -quality 90 "$n"; set -- "$@" "$n"; [ $# -lt 4 ] || { sheet "$@"; set --; }; done; sheet "$@"
+          tr -d '\r' < "$GITHUB_WORKSPACE/used.log" > said.txt; cp "$GITHUB_WORKSPACE"/console-day-*.log . 2>/dev/null
+          git add -A; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Hearth from scratch, a first day: $WHAT ($GITHUB_RUN_ID, on $RUN)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/ci/scratch-everyday-$part"
