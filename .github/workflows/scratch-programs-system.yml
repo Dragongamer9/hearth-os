@@ -5,7 +5,7 @@ on:
   push:
     branches: ['hearth/scratch-programs']
     paths: ['.github/workflows/scratch-programs-system.yml']
-permissions: { contents: read, actions: read }
+permissions: { contents: write, actions: read }
 concurrency: { group: scratch-programs-system, cancel-in-progress: true }
 jobs:
   # The programs in a running system: put over the one RUN built (programs/over.sh), the check inside it, and a person using them.
@@ -42,7 +42,11 @@ jobs:
           c=0; timeout 2400 bash os-bases/scratch/tests.d/58-programs.sh out > used.log 2>&1 || c=1
           grep -aE 'WRONG|^FAIL|^ERROR|Traceback|Error:' used.log | cut -c1-900 | note error "wrong for a person"; grep -aE '^\[ *[0-9]+ s\]' used.log | cut -c1-600 | note notice "a person"
           [ $c = 0 ] || tail -60 used.log | cut -c1-300 | note notice "the end"; exit $c
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        if: ${{ !cancelled() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 4   (Settings' own tests: 51934223260)
+# try 5   (Settings' own tests: 51934223260)
