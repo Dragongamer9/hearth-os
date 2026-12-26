@@ -51,6 +51,7 @@
     "iconSet": "windows11",
     "keySet": "windows11",
     "lockSet": "windows11",
+    "appSet": "windows11",
     "soundSet": "soft",
     "look": "_windows11",
     "mode": "dark",

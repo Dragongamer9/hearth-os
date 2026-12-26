@@ -208,7 +208,8 @@ fn title(a: &App) -> E<'_, Msg> {
         name = name.push(container(hearth_ui::describe::editing::<Msg>(&p)).padding(iced::Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 12.0 }));
     }
     let drag = mouse_area(container(row![name, Space::new().width(Length::Fill)].align_y(iced::Center)).width(Length::Fill).center_y(Length::Fixed(z(60.0)))).on_press(Msg::Drag).on_double_click(Msg::Maximize).on_right_press(Msg::Describe(hearth_ui::describe::DMsg::Open));
-    let mut r = row![drag, wbtn(G::Minimize, Msg::Minimize, false), wbtn(G::Maximize, Msg::Maximize, false), wbtn(G::Close, Msg::Close, true)].align_y(iced::Center);
+    let (left, right) = ui::frame_buttons(&p, Some(Msg::Minimize), Msg::Maximize, Msg::Close, z(60.0), row![wbtn(G::Minimize, Msg::Minimize, false), wbtn(G::Maximize, Msg::Maximize, false), wbtn(G::Close, Msg::Close, true)].into());
+    let mut r = row![left, drag, right].align_y(iced::Center);
     if let Some(fm) = ui::frame_meter() {
         r = r.push(fm);
     }

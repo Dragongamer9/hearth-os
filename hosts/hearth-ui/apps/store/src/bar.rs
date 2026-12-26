@@ -11,6 +11,7 @@ use crate::look::{self, accent, click, f, tone, z, E};
 use crate::one::{here_src, search_style, updates_count, Src, FIND_ID, M, TITLE2};
 use crate::{App, Msg, Page};
 use hearth_ui::ui::{self, t, tb, tm, G};
+use hearth_ui::theme::WinBtn;
 use hearth_ui::Pal;
 use iced::font::Weight;
 use iced::widget::text::Wrapping;
@@ -211,9 +212,10 @@ fn thing<'a>(a: &'a App, it: It, w: f32, pl: &Plan, n: &Need) -> E<'a, Msg> {
         It::Gear => square(G::Gear, tn.text, z(18.0), Msg::Go(Page::Settings)),
         It::Edit if editing(a) => hearth_ui::describe::editing::<Msg>(&p),
         It::Edit => square(G::Pencil, tn.muted, z(16.0), Msg::EditAt("front", None)),
-        It::Minimize => square(G::Minimize, tn.muted, 10.0, Msg::Minimize),
-        It::Maximize => square(G::Maximize, tn.muted, 10.0, Msg::Maximize),
-        It::Close => square(G::Close, tn.muted, 10.0, Msg::Close),
+        // the window's buttons as the desktop you picked draws them (theme::os)
+        It::Minimize => ui::frame_button(&p, WinBtn::Minimize, Msg::Minimize, button()).unwrap_or_else(|| square(G::Minimize, tn.muted, 10.0, Msg::Minimize)),
+        It::Maximize => ui::frame_button(&p, WinBtn::Maximize, Msg::Maximize, button()).unwrap_or_else(|| square(G::Maximize, tn.muted, 10.0, Msg::Maximize)),
+        It::Close => ui::frame_button(&p, WinBtn::Close, Msg::Close, button()).unwrap_or_else(|| square(G::Close, tn.muted, 10.0, Msg::Close)),
         It::Gap => Space::new().into(),
     }
 }

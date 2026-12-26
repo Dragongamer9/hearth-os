@@ -528,10 +528,12 @@ fn title_row(a: &App) -> E<'_> {
         left = left.push(container(hearth_ui::describe::editing::<Msg>(&p)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
     }
     let left = left.push(gap(18.0, 1.0)).push(t1(status.0, 13.0, status.1));
+    let (left_b, right) = ui::frame_buttons(&p, Some(Msg::Minimize), Msg::Maximize, Msg::Close, 40.0, row![wbtn(G::Minimize, Msg::Minimize, false), wbtn(G::Maximize, Msg::Maximize, false), wbtn(G::Close, Msg::Close, true)].into());
     let r = row![
         // First, so it always has its pixel: last, a narrow window (snapped to half, a handheld) squeezed it to nothing,
         // the window counted as not seen and its numbers stood still.
         canvas::Canvas::new(FrameMark).width(Length::Fixed(1.0)).height(Length::Fixed(1.0)),
+        left_b,
         drag(container(left).center_y(Length::Fixed(40.0)).into()),
         drag(container(Space::new()).width(Length::Fill).height(Length::Fixed(40.0)).into()),
         link(&p, if a.paused { "Resume ▶".into() } else { "Pause ⏸".into() }, Msg::Pause),
@@ -541,9 +543,7 @@ fn title_row(a: &App) -> E<'_> {
         // Edit layout, always findable (the owner, Nov 24): the tab in front, edited in place
         link(&p, "Edit layout".into(), Msg::Describe(hearth_ui::arrange::edit_layout())),
         gap(12.0, 1.0),
-        wbtn(G::Minimize, Msg::Minimize, false),
-        wbtn(G::Maximize, Msg::Maximize, false),
-        wbtn(G::Close, Msg::Close, true),
+        right,
     ]
     .align_y(iced::Center);
     container(r).width(Length::Fill).height(Length::Fixed(40.0)).into()

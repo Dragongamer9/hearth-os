@@ -485,7 +485,8 @@ fn title_bar(a: &App) -> E<'_> {
     let wbtn = |g: G, m: Msg| -> E<'static> {
         mouse_area(container(glyph(g, p.muted, 10.0, 2.0)).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(36.0))).on_press(m).interaction(mouse::Interaction::Pointer).into()
     };
-    container(row![drag, wbtn(G::Minimize, Msg::Minimize), wbtn(G::Maximize, Msg::Maximize), wbtn(G::Close, Msg::Close)].align_y(iced::Center))
+    let (left, right) = ui::frame_buttons(&p, Some(Msg::Minimize), Msg::Maximize, Msg::Close, 36.0, row![wbtn(G::Minimize, Msg::Minimize), wbtn(G::Maximize, Msg::Maximize), wbtn(G::Close, Msg::Close)].into());
+    container(row![left, drag, right].align_y(iced::Center))
         .width(Length::Fill)
         .style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None))
         .into()

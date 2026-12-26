@@ -52,6 +52,7 @@
     "iconSet": "gnome",
     "keySet": "gnome",
     "lockSet": "gnome",
+    "appSet": "gnome",
     "soundSet": "freedesktop",
     "look": "_gnome",
     "mode": "dark",

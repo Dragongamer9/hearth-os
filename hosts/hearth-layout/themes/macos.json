@@ -52,6 +52,7 @@
     "iconSet": "macos",
     "keySet": "macos",
     "lockSet": "macos",
+    "appSet": "macos",
     "soundSet": "glass",
     "look": "_macos",
     "mode": "light",

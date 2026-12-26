@@ -79,11 +79,14 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, letters: &'a str, from: Color, to: 
             })
             .into()
     };
+    let mut own = Row::new();
     if let Some(min) = m.minimize.clone() {
-        r = r.push(wbtn(ui::G::Minimize, min, false));
-        r = r.push(wbtn(ui::G::Maximize, m.maximize.clone(), false));
+        own = own.push(wbtn(ui::G::Minimize, min, false));
+        own = own.push(wbtn(ui::G::Maximize, m.maximize.clone(), false));
     }
-    r = r.push(wbtn(ui::G::Close, m.close.clone(), true));
+    own = own.push(wbtn(ui::G::Close, m.close.clone(), true));
+    let (left, right) = ui::frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), 44.0, own.into());
+    r = Row::new().push(left).push(r).push(right).align_y(iced::Center);
     if let Some(fm) = ui::frame_meter() {
         r = r.push(fm);
     }

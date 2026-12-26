@@ -45,6 +45,7 @@
     "iconSet": "plasma",
     "keySet": "plasma",
     "lockSet": "plasma",
+    "appSet": "plasma",
     "soundSet": "freedesktop",
     "look": "_plasma",
     "mode": "light",

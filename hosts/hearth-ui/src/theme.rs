@@ -423,8 +423,90 @@ fn with_see_through(mut p: Pal, a: f32) -> Pal {
     p
 }
 
+/// The desktop every Hearth app dresses as (Settings › Personalization › Themes, its "Files, Settings and every Hearth
+/// app" part: desktop.json "appSet"): the window's buttons, its title and its lists. Hearth: as each app draws itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Os {
+    #[default]
+    Hearth,
+    Windows,
+    Mac,
+    Gnome,
+    Plasma,
+}
+
+/// A window's own buttons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WinBtn {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+static OS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// Which buttons are at the left and at the right end (desktop.json "windowButtons": GNOME's Tweaks changes it too).
+static BUTTONS: std::sync::Mutex<Option<(Vec<WinBtn>, Vec<WinBtn>)>> = std::sync::Mutex::new(None);
+
+fn os_named(v: &str) -> Os {
+    match v {
+        "windows11" => Os::Windows,
+        "macos" => Os::Mac,
+        "gnome" => Os::Gnome,
+        "plasma" => Os::Plasma,
+        _ => Os::Hearth,
+    }
+}
+
+/// labwc's titlebar text ("close,iconify,max:" or "icon:iconify,max,close") as the two ends; Close is never missing.
+fn buttons_of(v: &str, os: Os) -> (Vec<WinBtn>, Vec<WinBtn>) {
+    let side = |t: &str| -> Vec<WinBtn> {
+        t.split(',')
+            .filter_map(|x| match x.trim() {
+                "iconify" => Some(WinBtn::Minimize),
+                "max" => Some(WinBtn::Maximize),
+                "close" => Some(WinBtn::Close),
+                _ => None,
+            })
+            .collect()
+    };
+    let (mut l, mut r) = v.split_once(':').map(|(a, b)| (side(a), side(b))).unwrap_or_default();
+    if !l.contains(&WinBtn::Close) && !r.contains(&WinBtn::Close) {
+        match os {
+            Os::Mac => l = vec![WinBtn::Close, WinBtn::Minimize, WinBtn::Maximize],
+            Os::Gnome => r = vec![WinBtn::Close],
+            _ => r = vec![WinBtn::Minimize, WinBtn::Maximize, WinBtn::Close],
+        }
+    }
+    (l, r)
+}
+
+fn note_os(d: &Map<String, Value>) {
+    let os = os_named(s(d, "appSet"));
+    OS.store(os as u8, std::sync::atomic::Ordering::Relaxed);
+    if let Ok(mut b) = BUTTONS.lock() {
+        *b = (os != Os::Hearth).then(|| buttons_of(s(d, "windowButtons"), os));
+    }
+}
+
+/// The desktop this app dresses as now (kept from the last [`load`]).
+pub fn os() -> Os {
+    match OS.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => Os::Windows,
+        2 => Os::Mac,
+        3 => Os::Gnome,
+        4 => Os::Plasma,
+        _ => Os::Hearth,
+    }
+}
+
+/// The window's buttons at the left and the right end; None: Hearth's own, where each app has them.
+pub fn window_buttons() -> Option<(Vec<WinBtn>, Vec<WinBtn>)> {
+    BUTTONS.lock().ok().and_then(|b| b.clone())
+}
+
 /// The look as it is now.
 pub fn load() -> Pal {
+    note_os(&read_obj(&desktop_json()).unwrap_or_default());
     let p = load_solid();
     if SEE_THROUGH_WINDOW.load(std::sync::atomic::Ordering::Relaxed) {
         if let Some(a) = see_through_alpha(&read_obj(&desktop_json()).unwrap_or_default()) {
@@ -584,6 +666,16 @@ fn watch_loop(tx: futures::channel::mpsc::UnboundedSender<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_desktops_window_buttons() {
+        use WinBtn::*;
+        assert_eq!(buttons_of("close,iconify,max:", Os::Mac), (vec![Close, Minimize, Maximize], vec![]));
+        assert_eq!(buttons_of("icon:iconify,max,close", Os::Windows), (vec![], vec![Minimize, Maximize, Close]));
+        assert_eq!(buttons_of("", Os::Gnome), (vec![], vec![Close]), "GNOME's own: only Close");
+        assert_eq!(buttons_of(":iconify", Os::Plasma).1, vec![Minimize, Maximize, Close], "a window can always be closed");
+        assert_eq!(os_named(""), Os::Hearth);
+    }
 
     #[test]
     fn solid_widget_styles_match_the_previous_styles() {

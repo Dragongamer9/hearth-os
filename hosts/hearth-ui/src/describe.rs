@@ -932,7 +932,11 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
             .into()
     };
     let has_min = m.minimize.is_some();
-    let own: Vec<String> = ["mark", "title", "spacer", "middle", "spacer", "minimize", "maximize", "close"].iter().filter(|x| has_min || !matches!(**x, "minimize" | "maximize")).map(|x| x.to_string()).collect();
+    // the desktop you picked draws the window's buttons (theme::os), unless Describe it changed them or moved the bar's pieces
+    let themed = style.is_empty() && round.is_none() && d.zone("titlebar").is_none() && !matches!(crate::theme::os(), crate::theme::Os::Hearth | crate::theme::Os::Windows);
+    // a Mac's, GNOME's and Plasma's title sits in the middle; with something else in the bar the name comes first
+    let order: &[&str] = if themed && middle.is_none() { &["spacer", "title", "spacer", "minimize", "maximize", "close"] } else { &["mark", "title", "spacer", "middle", "spacer", "minimize", "maximize", "close"] };
+    let own: Vec<String> = order.iter().filter(|x| has_min || !matches!(**x, "minimize" | "maximize")).map(|x| x.to_string()).collect();
     let placed = d.placed();
     let items: Vec<String> = match d.zone("titlebar") {
         Some(z) => z,
@@ -968,6 +972,7 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
                 r = r.push(drag());
             }
             "minimize" | "maximize" if !has_min => {}
+            "minimize" | "maximize" | "close" if themed => {}
             "minimize" | "maximize" | "close" => r = r.push(wbtn(i)),
             _ => {}
         }
@@ -977,9 +982,13 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
     }
     // the window's buttons an answer took out without putting them anywhere: back at the end
     for b in ["minimize", "maximize", "close"] {
-        if (has_min || b == "close") && !items.iter().any(|x| x == b) && !placed.iter().any(|x| x == b) {
+        if !themed && (has_min || b == "close") && !items.iter().any(|x| x == b) && !placed.iter().any(|x| x == b) {
             r = r.push(wbtn(b));
         }
+    }
+    if themed {
+        let (left, right) = ui::frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), 40.0, Space::new().into());
+        r = Row::new().push(left).push(r).push(right).align_y(iced::Center);
     }
     if let Some(fm) = ui::frame_meter() {
         r = r.push(fm);

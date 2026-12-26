@@ -272,14 +272,14 @@ fn title_bar(a: &App) -> E<'_> {
     if a.describe.open || a.describe.studio_editing() {
         left = left.push(container(hearth_ui::describe::editing::<Msg>(&p)).padding(pad(0.0, 0.0, 0.0, 10.0)));
     }
+    let (left_b, right) = ui::frame_buttons(&p, Some(Msg::Min), Msg::Max, Msg::Quit, 44.0, row![wb(G::Minimize, Msg::Min, false), wb(G::Maximize, Msg::Max, false), wb(G::Close, Msg::Quit, true)].into());
     let r = row![
+        left_b,
         mouse_area(container(left).padding(pad(0.0, 0.0, 0.0, 16.0)).center_y(Length::Fixed(44.0))).on_press(Msg::Drag).on_double_click(Msg::Max).on_right_press(Msg::Describe(hearth_ui::describe::DMsg::Open)),
         mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fixed(44.0))).on_press(Msg::Drag).on_double_click(Msg::Max).on_right_press(Msg::Describe(hearth_ui::describe::DMsg::Open)),
         mouse_area(t1("Edit layout", 12.0, p.muted)).on_press(Msg::Describe(hearth_ui::arrange::edit_layout())).interaction(mouse::Interaction::Pointer),
         gap(16.0, 1.0),
-        wb(G::Minimize, Msg::Min, false),
-        wb(G::Maximize, Msg::Max, false),
-        wb(G::Close, Msg::Quit, true),
+        right,
         gap(10.0, 1.0),
     ]
     .align_y(iced::Center);

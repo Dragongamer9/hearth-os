@@ -10,6 +10,7 @@ use crate::drive;
 use crate::icons::{self, ico, Ic};
 use crate::model::{self, base, Entry};
 use hearth_ui::ui::{self, btn, gap, hline, t, t1, tb, tm, ts, vline, Kind};
+use hearth_ui::theme::Os;
 use hearth_ui::Pal;
 use iced::widget::{button, column, container, mouse_area, opaque, pin, responsive, row, scrollable, stack, text, text_input, Column, Row, Space};
 use iced::{mouse, Background, Border, Color, ContentFit, Element, Length, Padding, Shadow, Size, Theme};
@@ -596,6 +597,12 @@ fn win_button<'a>(a: &'a App, id: &str) -> El<'a> {
 fn zone_titlebar(a: &App) -> El<'_> {
     let p = a.p;
     let mut items = zone_items(a, "titlebar");
+    // The desktop you picked has its own window buttons and end for them (theme::os), unless Describe it moved or changed
+    // them here.
+    let themed = a.describe.zone("titlebar").is_none() && a.describe.knob("winbuttons").is_empty() && !matches!(hearth_ui::theme::os(), Os::Hearth | Os::Windows);
+    if themed {
+        items.retain(|i| !matches!(i.as_str(), "minimize" | "maximize" | "close"));
+    }
     if a.describe.knob("tabs") == "hidden" {
         items.retain(|i| i != "tabs" && i != "newtab");
         if !items.iter().any(|i| i == "title") {
@@ -634,9 +641,13 @@ fn zone_titlebar(a: &App) -> El<'_> {
     // the window's own buttons taken out of the title bar and put nowhere come back here (close is never lost)
     let placed = a.describe.placed();
     for b in ["minimize", "maximize", "close"] {
-        if !items.iter().any(|x| x == b) && !placed.iter().any(|x| x == b) {
+        if !themed && !items.iter().any(|x| x == b) && !placed.iter().any(|x| x == b) {
             r = r.push(win_button(a, b));
         }
+    }
+    if themed {
+        let (left, right) = ui::frame_buttons(&p, Some(Msg::Minimize), Msg::Maximize, Msg::Close, 40.0, Space::new().into());
+        r = Row::new().push(left).push(r).push(right).align_y(iced::Center);
     }
     let bar = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(pane(p, Pal::mix(p.bg, Color::BLACK, if p.dark { 0.3 } else { 0.06 }), 0.0, None));
     // every empty part of the tab row moves the window (ui::drag_band), not only the space after the tabs

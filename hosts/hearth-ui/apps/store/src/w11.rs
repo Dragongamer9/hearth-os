@@ -103,14 +103,14 @@ fn title_bar<'a>(a: &'a App) -> E<'a, Msg> {
     let me = container(tb(initial(), f(13.0), Color::WHITE)).center_x(Length::Fixed(z(32.0))).center_y(Length::Fixed(z(32.0))).style(look::grad(135.0, Color::from_rgb8(0x5b, 0x8c, 0xff), Color::from_rgb8(0x8f, 0x5b, 0xff), z(16.0), None));
     let wbtn = |g: G, m: Msg| -> E<'static, Msg> { click(container(ui::glyph(g, tn.muted, 10.0, 1.6)).center_x(Length::Fixed(z(58.0))).center_y(Length::Fixed(z(56.0))), Some(m)) };
     let drag = |e: E<'a, Msg>| -> E<'a, Msg> { mouse_area(container(e).width(Length::Fill).center_y(Length::Fixed(z(56.0)))).on_press(Msg::Drag).on_double_click(Msg::Maximize).into() };
+    let (left, right) = ui::frame_buttons(&p, Some(Msg::Minimize), Msg::Maximize, Msg::Close, z(56.0), row![wbtn(G::Minimize, Msg::Minimize), wbtn(G::Maximize, Msg::Maximize), wbtn(G::Close, Msg::Close)].into());
     let bar: E<'a, Msg> = container(
         row![
+            left,
             drag(name.into()),
             search,
             drag(row![Space::new().width(Length::Fill), me, gap(z(26.0), 1.0)].align_y(iced::Center).into()),
-            wbtn(G::Minimize, Msg::Minimize),
-            wbtn(G::Maximize, Msg::Maximize),
-            wbtn(G::Close, Msg::Close)
+            right
         ]
         .align_y(iced::Center),
     )

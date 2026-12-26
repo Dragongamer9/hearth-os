@@ -555,6 +555,87 @@ pub struct TitleMsgs<M> {
     pub close: M,
 }
 
+/// One of the window's buttons the way the desktop you picked draws it (theme::os), in a bar this tall; None for Hearth's
+/// own look and the Windows 11 style, whose buttons are the square, full-height ones each app draws already.
+pub fn frame_button<'a, M: Clone + 'a>(p: &Pal, which: theme::WinBtn, msg: M, tall: f32) -> Option<Element<'a, M>> {
+    use theme::{Os, WinBtn};
+    let p = *p;
+    let os = theme::os();
+    let (size, slot, mark) = match os {
+        Os::Hearth | Os::Windows => return None,
+        Os::Mac => (13.0, 21.0, 6.5),
+        Os::Gnome => (24.0, 36.0, 9.0),
+        Os::Plasma => (24.0, 28.0, 12.0),
+    };
+    let g = match (which, os) {
+        (WinBtn::Minimize, Os::Plasma) => G::Down,
+        (WinBtn::Maximize, Os::Plasma) => G::Up,
+        (WinBtn::Maximize, Os::Mac) => G::Plus,
+        (WinBtn::Minimize, _) => G::Minimize,
+        (WinBtn::Maximize, _) => G::Maximize,
+        (WinBtn::Close, _) => G::Close,
+    };
+    let close = which == WinBtn::Close;
+    let base = match os {
+        Os::Mac if close => p.accent,
+        Os::Mac => Pal::mix(p.panel, p.text, 0.2),
+        Os::Gnome => Pal::mix(p.panel, p.text, 0.14),
+        _ => Color::TRANSPARENT,
+    };
+    let ink = match os {
+        Os::Mac if close => p.ink,
+        Os::Mac => p.muted,
+        _ => p.text,
+    };
+    let face = button(container(glyph(g, ink, mark, 2.4)).center_x(Length::Fixed(size)).center_y(Length::Fixed(size))).padding(0.0).on_press(msg).style(move |_: &Theme, st: button::Status| {
+        let on = matches!(st, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(Background::Color(match os {
+                Os::Plasma if on && close => p.danger,
+                Os::Plasma if on => Pal::a(p.text, 0.16),
+                _ if on => Pal::mix(base, p.text, 0.18),
+                _ => base,
+            })),
+            text_color: ink,
+            border: Border { radius: (size / 2.0).into(), ..Border::default() },
+            shadow: Shadow::default(),
+            snap: true,
+        }
+    });
+    Some(container(face).center_x(Length::Fixed(slot)).center_y(Length::Fixed(tall)).into())
+}
+
+/// The window's buttons for a bar this tall as (the left end, the right end), the way the desktop you picked has them.
+/// `own` is the app's own set, used as it is for Hearth's look and the Windows 11 style (its left end is empty).
+pub fn frame_buttons<'a, M: Clone + 'a>(p: &Pal, minimize: Option<M>, maximize: M, close: M, tall: f32, own: Element<'a, M>) -> (Element<'a, M>, Element<'a, M>) {
+    use theme::{Os, WinBtn};
+    let none = || -> Element<'a, M> { Space::new().width(Length::Fixed(0.0)).into() };
+    let Some((left, right)) = theme::window_buttons().filter(|_| !matches!(theme::os(), Os::Hearth | Os::Windows)) else {
+        return (none(), own);
+    };
+    let end = |l: &[WinBtn], at_left: bool| -> Element<'a, M> {
+        let mut r = iced::widget::Row::new().align_y(iced::Center);
+        let mut n = 0;
+        for w in l {
+            let msg = match (w, &minimize) {
+                (WinBtn::Close, _) => close.clone(),
+                (_, None) => continue, // a window that can't be made small has only Close
+                (WinBtn::Minimize, Some(m)) => m.clone(),
+                (WinBtn::Maximize, _) => maximize.clone(),
+            };
+            if let Some(b) = frame_button(p, *w, msg, tall) {
+                r = r.push(b);
+                n += 1;
+            }
+        }
+        if n == 0 {
+            return none();
+        }
+        container(r).padding(if at_left { Padding { top: 0.0, right: 4.0, bottom: 0.0, left: 10.0 } } else { Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 6.0 } }).into()
+    };
+    (end(&left, true), end(&right, false))
+}
+
 /// The window's title bar as the mockups draw it: the app's mark, its name, anything in the middle (Task Manager's
 /// search), and the window buttons. Dragging it moves the window; a double click maximizes.
 pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Option<Element<'a, M>>, m: TitleMsgs<M>, bg: Color) -> Element<'a, M> {
@@ -590,11 +671,14 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Op
         }
         None => r = r.push(draggable(container(Space::new()).width(Length::Fill).height(Length::Fixed(40.0)).into())),
     }
+    let mut own = iced::widget::Row::new();
     if let Some(min) = m.minimize.clone() {
-        r = r.push(wbtn(G::Minimize, min, false));
-        r = r.push(wbtn(G::Maximize, m.maximize.clone(), false));
+        own = own.push(wbtn(G::Minimize, min, false));
+        own = own.push(wbtn(G::Maximize, m.maximize.clone(), false));
     }
-    r = r.push(wbtn(G::Close, m.close.clone(), true));
+    own = own.push(wbtn(G::Close, m.close.clone(), true));
+    let (left, right) = frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), 40.0, own.into());
+    r = iced::widget::Row::new().push(left).push(r).push(right).align_y(iced::Center);
     if let Some(fm) = frame_meter() {
         r = r.push(fm);
     }
@@ -681,6 +765,7 @@ pub enum G {
     Rocket,
     Cog,
     Down,
+    Up,
     Home,
     Wifi,
     Bt,
@@ -762,6 +847,7 @@ fn lines(g: G) -> (Vec<Vec<(f32, f32)>>, Vec<(f32, f32, f32)>) {
                                   v(&[(5.0, 5.0), (7.0, 7.0)]), v(&[(17.0, 17.0), (19.0, 19.0)]), v(&[(19.0, 5.0), (17.0, 7.0)]), v(&[(5.0, 19.0), (7.0, 17.0)])], vec![(12.0, 12.0, 5.0)]),
         G::Chevron => (vec![v(&[(9.0, 6.0), (15.0, 12.0), (9.0, 18.0)])], vec![]),
         G::Down => (vec![v(&[(6.0, 9.0), (12.0, 15.0), (18.0, 9.0)])], vec![]),
+        G::Up => (vec![v(&[(6.0, 15.0), (12.0, 9.0), (18.0, 15.0)])], vec![]),
         G::Dots => (vec![], vec![(5.0, 12.0, 1.2), (12.0, 12.0, 1.2), (19.0, 12.0, 1.2)]),
         G::Folder => (vec![v(&[(3.0, 6.0), (9.0, 6.0), (11.0, 8.0), (21.0, 8.0), (21.0, 19.0), (3.0, 19.0), (3.0, 6.0)])], vec![]),
         G::Leaf => (vec![v(&[(5.0, 19.0), (5.0, 12.0), (8.0, 7.0), (19.0, 5.0), (17.0, 16.0), (12.0, 19.0), (5.0, 19.0)]), v(&[(5.0, 19.0), (14.0, 10.0)])], vec![]),

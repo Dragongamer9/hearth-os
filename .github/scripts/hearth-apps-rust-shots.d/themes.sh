@@ -23,4 +23,22 @@ d.update({"theme": "windows11", "look": "_windows11", "mode": "dark", "accent": 
 t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
 PY
 run themes-03-personalization hearth-settings 0 "$S" --page sec-pers
+# the same window as each desktop draws it: Files and Settings (hearth_ui theme::os, frame_buttons)
+FI="$BIN/hearth-files-app"
+mkdir -p "$HOME/Documents/Games" "$HOME/Documents/Iron Horizon/Models" "$HOME/Documents/Notes"; : >"$HOME/Documents/Fix list.md"; : >"$HOME/Documents/lantern.glb"
+for t in windows11:dark macos:light gnome:dark plasma:light; do
+  python3 - "$HOME" "${t%%:*}" "${t#*:}" "$ROOT" <<'PY'
+import json, os, sys
+home, t, mode, root = sys.argv[1:]
+p = os.path.join(home, ".local/share/nimbus/desktop.json"); d = json.load(open(p))
+th = json.load(open(os.path.join(root, "hosts/hearth-layout/themes", t + ".json")))
+d.update(th["look"]); d["theme"] = t
+b = th["layout"].get("windowButtons") or {}
+side, l = b.get("side", "right"), ",".join(b.get("buttons", ["iconify", "max", "close"]))
+d["windowButtons"] = l + ":" if side == "left" else ":" + l
+n = p + ".new"; json.dump(d, open(n, "w")); os.replace(n, p)
+PY
+  [ -x "$FI" ] && run "themes-04-${t%%:*}-files" hearth-files 0 "$FI" "$HOME/Documents"
+  run "themes-05-${t%%:*}-settings" hearth-settings 0 "$S" --page sound
+done
 cp /tmp/themes-desktop-before.json "$HOME/.local/share/nimbus/desktop.json"
