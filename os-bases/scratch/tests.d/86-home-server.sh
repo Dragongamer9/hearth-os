@@ -51,9 +51,11 @@ grep -q 'Server.040apps ' /proc/mounts || { echo "NOT RIGHT: it isn't a copy: $(
 is "who may look in the copy's folder" "$(stat -c %u:%a "/home/sam/Server apps") $(stat -c %u:%a /home/sam/.local/share/hearth/nextcloud)" '1000:755 1000:700'
 echo 'changed in the new one' > "$a/db.sqlite3"; echo new > "$a/more"; sync; is "the vault, changed here" "$(cat "$a/db.sqlite3")" 'changed in the new one'
 is "the passwords' folder" "$(stat -c %a:%u /var/lib/samba/private)" 700:0
+# (Samba's programs want an address to be there)
+ip link set lo up; for d in /sys/class/net/*; do d="$(basename "$d")"; [ "$d" = lo ] || { ip link set "$d" up; ip addr add 192.0.2.5/24 dev "$d" 2>/dev/null; break; }; done; mkdir -p /run/samba /var/cache/samba /var/log/samba
 testparm -s 2>/dev/null | grep -q '^\[Films\]' || { echo "NOT RIGHT: the shared folder isn't in Samba's settings"; exit 1; }
-pdbedit -L | grep -q '^tv:890:' || { echo "NOT RIGHT: Samba doesn't know tv: $(pdbedit -L 2>&1 | tail -3)"; exit 1; }
-ip link set lo up; mkdir -p /run/samba /var/cache/samba /var/log/samba; pidof smbd >/dev/null || smbd -D; for _ in $(seq 40); do smbclient -N -L 127.0.0.1 >/dev/null 2>&1 && break; sleep 0.5; done
+pdbedit -L 2>/dev/null | grep -q '^tv:890:' || { echo "NOT RIGHT: Samba doesn't know tv: $(pdbedit -L 2>&1 | tail -3)"; exit 1; }
+pidof smbd >/dev/null || smbd -D; for _ in $(seq 40); do smbclient -N -L 127.0.0.1 >/dev/null 2>&1 && break; sleep 0.5; done
 is "the film, with tv's password from before" "$(cd /tmp && rm -f film && smbclient //127.0.0.1/Films -U 'tv%words of tv' -c 'get film' >/run/smb 2>&1; cat /tmp/film 2>/dev/null || tail -3 /run/smb)" 'a film'
 smbclient //127.0.0.1/Films -U 'tv%other words' -c ls >/dev/null 2>&1 && { echo "NOT RIGHT: any password opens it"; exit 1; }
 echo SERVER-THERE
