@@ -1,6 +1,6 @@
 # libudev again for 32-bit programs (Steam's own list of what it needs from a system has it), into /usr/lib32: only that library, out
-# of the same source as the 64-bit udev (dev-udev.sh). It needs libcap's header and library to be built at all, which nothing 32-bit
-# here wants otherwise: built for this only, and not kept. Run by cbase.sh in the unpacked source.
+# of the same source as the 64-bit udev (dev-udev.sh). It's linked to libcap, which nothing 32-bit
+# here wants otherwise: built here too. Run by cbase.sh in the unpacked source.
 (
 R="$sys/.i686"; T32=i686-hearth-linux-gnu; S32="$R/sysroot"; w="$PWD/w32"; mkdir -p "$w"; export PATH="$R/toolchain/bin:$PATH"
 [ -x "$R/toolchain/bin/$T32-gcc" ] || { echo "error: $name: there's no 32-bit compiler (gcc-32)"; exit 1; }
@@ -40,5 +40,6 @@ fi
 l="$(ninja -C b32 -t targets all | sed 's/: .*//' | grep -E '^libudev\.so\.[0-9.]+$' | sort | tail -1)"
 ninja -C b32 "$l" > "$w/ninja.log" 2>&1 || { echo "error: $name didn't build:"; grep -E -A8 'error:|FAILED:' "$w/ninja.log" | head -50; exit 1; }
 install -m755 "b32/$l" "$S32/usr/lib32/"; ln -sfn "$l" "$S32/usr/lib32/libudev.so.1"; ln -sfn libudev.so.1 "$S32/usr/lib32/libudev.so"
-if "$T32-readelf" -d "$S32/usr/lib32/$l" | grep -q 'libcap'; then echo "error: $name: the 32-bit libudev wants libcap, which isn't kept"; exit 1; fi
+cp -a "$w"/cap/usr/lib32/libcap.so.* "$S32/usr/lib32/"   # (it's linked to it)
+test -e "$S32/usr/lib32/libcap.so.2" || { echo "error: $name: no 32-bit libcap"; exit 1; }
 ) || exit 1
