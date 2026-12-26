@@ -407,7 +407,11 @@ def safe():
     pc.type(PASSWORD)
     time.sleep(1)
     pc.key('ret')
-    check('the desktop too', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 240), pc.run('tail -20 /run/log/login.log')[0])
+    if not check('the desktop too', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 240), pc.run('tail -20 /run/log/login.log; tail -20 /run/log/greeter.log')[0]):
+        # (once the first page said the name was missing though it was there: is pressing it again the way out? The part stays wrong all the same.)
+        pc.picture('hearth-scratch-own-safe-first-press')
+        pc.key('ret')
+        check('and pressing it again gets there', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 240), pc.run('tail -20 /run/log/greeter.log')[0])
     time.sleep(10)
     check('and can be seen', pc.picture('hearth-scratch-own-safe-desktop') > 8)
     off(pc)

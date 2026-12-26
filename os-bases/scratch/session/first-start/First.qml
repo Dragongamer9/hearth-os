@@ -48,11 +48,13 @@ Item {
     Process {
         id: make
         property string answer: ""
+        property bool second: false
         command: ["/bin/hearth-people", "first"]
         stdinEnabled: true
         onStarted: {
             write(JSON.stringify({ full: full.text.trim(), name: name.text, password: pass.text, mode: root.mode }) + "\n");
-            // (left open: hearth-people reads one line. Closed right after writing, nothing had arrived once on a slow PC.)
+            // (left open: hearth-people reads one line. Once, on a slow PC, what was sent hadn't arrived, and nobody knows where it went:
+            // then it's sent once more by itself, and the log says so.)
         }
         stdout: StdioCollector { id: out }
         onExited: code => {
@@ -60,7 +62,8 @@ Item {
             let a = {};
             try { a = JSON.parse(out.text); } catch (e) {}
             if (code === 0 && a.ok) { root.say("Signing you in…"); Greetd.createSession(a.user); }
-            else { root.busy = false; root.say(a.error || "The account couldn't be made. Try again.", true); }
+            else if (a.lost && !make.second) { make.second = true; console.warn("what was typed didn't reach hearth-people: sent again"); Qt.callLater(() => { make.running = true; }); }
+            else { root.busy = false; make.second = false; root.say(a.error || "The account couldn't be made. Try again.", true); }
         }
     }
     Connections {
