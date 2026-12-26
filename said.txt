@@ -1,0 +1,207 @@
+couldn't install linux-modules-extra-7.0.0-1018-aws: E: Unable to locate package linux-modules-extra-7.0.0-1018-aws
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1018-aws'
+[===================================|                        ] 24000/39462  60%[===========================================================|] 39462/39462 100%
+made life.img (slot b: empty)
+[  16 s] ok    it starts
+[  16 s] ok    the first start's page
+[  34 s] ok    the desktop is up
+[  48 s] QEMU has no picture of this card (earth-os/hearth-scratch-day-kinds-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-kinds-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  59 s] picture hearth-scratch-day-kinds-01-desktop.png (351 different colours looked at, 3221 dots of red); on it: 9:50 AM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from th
+[  60 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  72 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 9:50 AM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from th
+[  88 s] picture pages/list.png (351 different colours looked at, 3221 dots of red); on it: 9:50 AM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from th
+[ 102 s] picture pages/list.png (157 different colours looked at, 433 dots of red); on it: 9:51AM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / 9:51AM Sat 26 Dec @ GS Desk ~ ‘HE Welcome & Tips Foun Aa o x Welcome & Tips Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @ S
+[ 137 s] made: total 2068 | drwxr-xr-x 2 chris chris   4096 Dec 26 09:51 . | drwxr-xr-x 3 chris chris   4096 Dec 26 09:51 .. | -rw-r--r-- 1 chris chris      9 Dec 26 09:51 data.json | -rw-r--r-- 1 chris chris    119 Dec 26 09:51 drawing.svg | -rw-r--r-- 1 chris chris 511485 Dec 26 09:51 film.mkv | -rw-r--r-- 1 chris chris 289100 Dec 26 09:51 film.mp4 | -rw-r--r-- 1 chris chris 352783 Dec 26 09:51 film.webm | -rw-r--r-- 1 chris chris   1290 Dec 26 09:51 letter.docx | -rw-r--r-- 1 chris chris  99629 Dec 26 09:51 moving.gif | -rw-r--r-- 1 chris chris     20 Dec 26 09:51 note.txt | -rw-r--r-- 1 chris chris    191 Dec 26 09:51 packed.tar.gz | -rw-r--r-- 1 chris chris    222 Dec 26 09:51 packed.zip | -rw-r--r-- 1 chris chris     62 Dec 26 09:51 page.html | -rw-r--r-- 1 chris chris    553 Dec 26 09:51 paper.pdf | -rw-r--r-- 1 chris chris  45931 Dec 26 09:51 photo.jpg | -rw-r--r-- 1 chris chris  34048 Dec 26 09:51 photo.png | -rw-r--r-- 1 chris chris  11336 Dec 26 09:51 photo.webp | -rw-r--r-- 1 chris chris     72 Dec 26 09:51 program.deb | -rw-r--r-- 1 chris chris     27 Dec 26 09:51 read.md | -rwxr-xr-x 1 chris chris     21 Dec 26 09:51 script.sh | -rw-r--r-- 1 chris chris    268 Dec 26 09:51 setup.exe | -rw-r--r-- 1 chris chris 152175 Dec 26 09:51 song.flac | -rw-r--r-- 1 chris chris  96565 Dec 26 09:51 song.mp3 | -rw-r--r-- 1 chris chris 441078 Dec 26 09:51 song.wav | -rw-r--r-- 1 chris chris     26 Dec 26 09:51 table.csv
+[ 137 s] ok    a file of each kind was made
+[ 180 s] picture hearth-scratch-day-kinds-02-data-json.png (495 different colours looked at, 1309 dots of red); on it: () @ Desk ~ 9:52 AM Sat 26 Dec Po ae » Aa we mm iil o=eOQ@ex>) / 9:52 AM Sat 26 Dec Fe & w A @ © Desk ~ i" a|\8& @0@@ | /
+[ 180 s] KIND data.json        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 224 s] picture hearth-scratch-day-kinds-03-film-webm.png (488 different colours looked at, 1309 dots of red); on it: 9:53 AM Sat 26 Dec Po az » Aa () @ Desk ~ = =a o=eOQ@e>) / @ © Desk ~ 9:53 AM Sat 26 Dec Fe & w A ff +R . — a a|\8& @0@@ | /
+[ 224 s] KIND film.webm        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 267 s] picture hearth-scratch-day-kinds-04-packed-tar-gz.png (493 different colours looked at, 1309 dots of red); on it: () @ Desk ~ 9:53 AM Sat 26 Dec Po az » Aa ie o=eOQ@e>) / @ © Desk ~ 9:53 AM Sat 26 Dec Fe & w A fi? 1, Sa ——_ a a|\8& @0@@ | /
+[ 267 s] KIND packed.tar.gz    None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 311 s] picture hearth-scratch-day-kinds-05-photo-jpg.png (488 different colours looked at, 1309 dots of red); on it: 9:54 AM Sat 26 Dec Po az » Aa () @ Desk ~ — o=eOQ@e>) / @ © Desk ~ 9:54 AM Sat 26 Dec Fe & w A + as y= = a|\8& @0@@ | /
+[ 311 s] KIND photo.jpg        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 354 s] picture hearth-scratch-day-kinds-06-read-md.png (490 different colours looked at, 1309 dots of red); on it: () @ Desk ~ 9:55 AM Sat 26 Dec Po az » Aa — o=eOQ@e>) / @ © Desk ~ 9:55 AM Sat 26 Dec Fe & w A + as y= —_——__ a|\8& @0@@ | /
+[ 354 s] KIND read.md          None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 398 s] picture hearth-scratch-day-kinds-07-song-mp3.png (490 different colours looked at, 1309 dots of red); on it: 9:56 AM Sat 26 Dec Po az » Aa () @ Desk ~ — o=eOQ@e>) / @ © Desk ~ 9:56 AM Sat 26 Dec Fe & w A + y= —_——__ a|\8& @0@@ | /
+[ 398 s] KIND song.mp3         None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 441 s] picture hearth-scratch-day-kinds-08-drawing-svg.png (490 different colours looked at, 1309 dots of red); on it: 9:56 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / @ © Desk ~ 9:56 AM Sat 26 Dec Fe & w A + y= —_——__ a|\8& @0@@ | /
+[ 441 s] KIND drawing.svg      None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 484 s] picture hearth-scratch-day-kinds-09-letter-docx.png (490 different colours looked at, 1309 dots of red); on it: 9:57 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 9:57 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 484 s] KIND letter.docx      None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 528 s] picture hearth-scratch-day-kinds-10-packed-zip.png (490 different colours looked at, 1309 dots of red); on it: 9:58 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / @ © Desk ~ 9:58 AM Sat 26 Dec Fe & w A + y= —_——__ a|\8& @0@@ | /
+[ 528 s] KIND packed.zip       None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 572 s] picture hearth-scratch-day-kinds-11-photo-png.png (490 different colours looked at, 1309 dots of red); on it: 9:58 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / @ © Desk ~ 9:58 AM Sat 26 Dec Fe & w A + y= —_——__ a|\8& @0@@ | /
+[ 572 s] KIND photo.png        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 616 s] picture hearth-scratch-day-kinds-12-script-sh.png (491 different colours looked at, 1309 dots of red); on it: 9:59 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / @ © Desk ~ 9:59 AM Sat 26 Dec Fe & w A + y= —_——__ a|\8& @0@@ | /
+[ 616 s] KIND script.sh        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 659 s] picture hearth-scratch-day-kinds-13-song-wav.png (491 different colours looked at, 1309 dots of red); on it: 10:00 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:00 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 659 s] KIND song.wav         None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 703 s] picture hearth-scratch-day-kinds-14-film-mkv.png (491 different colours looked at, 1309 dots of red); on it: 10:01AM _ Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:01AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 703 s] KIND film.mkv         None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 746 s] picture hearth-scratch-day-kinds-15-moving-gif.png (491 different colours looked at, 1309 dots of red); on it: 10:01AM _ Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:01AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 746 s] KIND moving.gif       None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 790 s] picture hearth-scratch-day-kinds-16-page-html.png (491 different colours looked at, 1309 dots of red); on it: 10:02 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:02 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 790 s] KIND page.html        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 834 s] picture hearth-scratch-day-kinds-17-photo-webp.png (491 different colours looked at, 1309 dots of red); on it: 10:03 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:03 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 834 s] KIND photo.webp       None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 878 s] picture hearth-scratch-day-kinds-18-setup-exe.png (491 different colours looked at, 1309 dots of red); on it: 10:04 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:04 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 878 s] KIND setup.exe        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 920 s] picture hearth-scratch-day-kinds-19-table-csv.png (491 different colours looked at, 1309 dots of red); on it: 10:04 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:04 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 920 s] KIND table.csv        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[ 964 s] picture hearth-scratch-day-kinds-20-film-mp4.png (491 different colours looked at, 1309 dots of red); on it: 10:05 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:05 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[ 964 s] KIND film.mp4         None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[1007 s] picture hearth-scratch-day-kinds-21-note-txt.png (491 different colours looked at, 1309 dots of red); on it: 10:06 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:06 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[1007 s] KIND note.txt         None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[1050 s] picture hearth-scratch-day-kinds-22-paper-pdf.png (491 different colours looked at, 1309 dots of red); on it: 10:06 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:06 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[1050 s] KIND paper.pdf        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[1093 s] picture hearth-scratch-day-kinds-23-program-deb.png (491 different colours looked at, 1309 dots of red); on it: 10:07 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / @ © Desk ~ 10:07 AM Sat 26 Dec Fe & w A + as y= —_——__ a|\8& @0@@ | /
+[1093 s] KIND program.deb      None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[1136 s] picture hearth-scratch-day-kinds-24-song-flac.png (491 different colours looked at, 1309 dots of red); on it: 10:08 AM Sat 26 Dec Po az » Aa () @ Desk ~ (-a o=eOQ@e>) / 10:08 AM Sat 26 Dec Fe & w A @ © Desk ~ + y= —_——__ a|\8& @0@@ | /
+[1136 s] KIND song.flac        None ms  []  (xdg-mime: mimetype argument missing
+Try 'xdg-mime --help' for more information.)
+[1137 s] WRONG every kind of file opens in something, or says why not · ['data.json', 'film.webm', 'packed.tar.gz', 'photo.jpg', 'read.md', 'song.mp3', 'drawing.svg', 'letter.docx', 'packed.zip', 'photo.png', 'script.sh', 'song.wav', 'film.mkv', 'moving.gif', 'page.html', 'photo.webp', 'setup.exe', 'table.csv', 'film.mp4', 'note.txt', 'paper.pdf', 'program.deb', 'song.flac']
+[1153 s] picture hearth-scratch-day-kinds-25-in-files.png (235 different colours looked at, 1325 dots of red); on it: 10:08 AM Sat 26 Dec a@ GD Desk ~ {@ chris -Files o x B& chris + ~ rt < a Home Search chris — oo = + * OO Es @ @ = oo 10) fat Home & Gallery _ ZB EHE&eseefS O Trash Desktop Documents Downloads Music Pictures Videos @ Desktop & Documents B® Downloads @& Pictures B Videos B® Music » ME This PC @@ Hearth (C:) @ Users @& Program F. aa Windows . CD/DVD ari. & Network 6 items 11.6 GB free () open back ()... @ » ® @6 « r= / © Desk ~ & chris o x [eee +|x% O 8 4 @ w& | a @® Do > | o Documents Downloads Music Pictures Videos — a —S oT /
+[    2.136656] virtio_net virtio0 enp0s1: renamed from eth0 (while UP)
+[    2.137141] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.137145] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.137146] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.137148] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.137148] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.137149] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.170946] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.173639] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[   14.131582] fbcon: Taking over console
+[   14.138682] Console: switching to colour frame buffer device 240x67
+[   18.833125] input: Hearth controller pointer as /devices/virtual/input/input6
+[   20.958749] input: Hearth controller keyboard as /devices/virtual/input/input7
+[  731.195254] virtio_net virtio0 enp0s1: NETDEV WATCHDOG: CPU: 1: transmit queue 0 timed out 5471 ms
+[  731.195262] virtio_net virtio0 enp0s1: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 5471000 usecs ago
+2026-12-26 09:50:03 desktop mode
+2026-12-26 09:50:04 desktop mode: Hearth Classic
+2026-12-26 09:50:04 desktop: labwc
+2026-12-26 09:50:04 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 09:50:05 desktop mode: running after 2s
+2026-12-26 09:50:13 firebox: Mantel up after 9s
+steam warm: no Steam here
+291656 chris   quickshell -p /usr/share/nimbus/desktop/shell
+59868 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+42964 chris    /usr/bin/hearth-link serve
+36840 chris    /usr/bin/hearth-time --service
+34736 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33068 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+30676 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28340 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+23780 chris    /usr/libexec/xdg-desktop-portal-gtk
+22620 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20432 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+19672 chris    /bin/wireplumber
+15848 root     /bin/NetworkManager --no-daemon
+13448 chris    /usr/libexec/xdg-desktop-portal
+12076 chris    /usr/libexec/xdg-desktop-portal-wlr
+11984 chris    /bin/pipewire
+10484 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10080 chris    nmcli monitor
+ 7976 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+ 7840 chris    /usr/libexec/at-spi-bus-launcher
+day, kinds: 1 wrong: every kind of file opens in something, or says why not
+kinds took 1165 s
+made life.img (slot b: empty)
+[   8 s] ok    it starts
+[   8 s] ok    the first start's page
+[  25 s] ok    the desktop is up
+[  39 s] QEMU has no picture of this card (os/hearth-os/hearth-scratch-day-web-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-web-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  50 s] picture hearth-scratch-day-web-01-desktop.png (346 different colours looked at, 3221 dots of red); on it: 10:10 AM Sat 26 Dec Poe az » A @ Game Mode @ GD Desk ~ i Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). Skip the tour mesesea (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time fro
+[  51 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  63 s] picture pages/list.png (346 different colours looked at, 3221 dots of red); on it: 10:10 AM Sat 26 Dec Poe az » A @ Game Mode @ GD Desk ~ i Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). Skip the tour mesesea (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time fro
+[  79 s] picture pages/list.png (346 different colours looked at, 3221 dots of red); on it: 10:10 AM Sat 26 Dec Poe az » A @ Game Mode @ GD Desk ~ i Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). Skip the tour mesesea (@ Choose (B)Back (BRB Switch tabs a= eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea — = Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time fro
+[  93 s] picture pages/list.png (152 different colours looked at, 433 dots of red); on it: 10:10 AM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 10:10 AM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @
+[ 125 s] picture hearth-scratch-day-web-02-browser.png (210 different colours looked at, 10734 dots of red); on it: a GD Desk ~ ® New tab — Mozilla Firefox 10:11 AM Sat 26 Dec = oO GNewap =) ++ Ca O « > Cc Q-~ Search or enter address 5) oo (e) Hearth Browser Search the web or type an address > Te o LJ 7 _ YouTube Google Gmail Twitch Netflix e Ss WwW ch G Xbox Cloud Steam Store Reddit Hearth OS Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. www.reddit.com @ r= »s ® 6 « / @ © Desk ~ '® New tab — Mozilla Firefox 10:11 AM Sat 26 Dec Fe & ww A Gum) oe oO CG c ] Search or enter address (e) Hearth Browser Xx Ss S S Xbox Cloud Steam Store Reddit Gaming Wikipedia Built on Firefox. With a controller: the Keyboard button in the toolbar types. a8 Q e F| /
+[ 151 s] picture hearth-scratch-day-web-03-media.png (227 different colours looked at, 36127 dots of red); on it: @ 10:11 AM (@) | @ Desk ~ mp4:plays webm:plays mp3:plays — M... Oe *# wm A (mpa:plays webm:plays mp x) + ca = oO = oO ¢ Cc ® Not Secure hitp://10.0.2.2:8900/media.htm 5) oo = Films and sound J J it sa £ | iu e 0:14 / 0:2 « @ r= » ® @6 « / (e) © Desk » & mp4:plays webm:plays mp3:plays — M 10:11 AM Be *® vw A Ca = oO | mp4:plays webm:plays m x) + O ¢ Cc ®& Not Secure 0.0.2.2 ea — _ Films and sound E UL _ pn @ orsyox ee | @ >. » © @ « /
+[ 151 s] the page says: mp4:plays webm:plays mp3:plays — Mozilla Firefox
+[ 151 s] ok    the browser plays mp4
+[ 151 s] ok    the browser plays webm
+[ 151 s] ok    the browser plays mp3
+[ 175 s] picture hearth-scratch-day-web-04-wikipedia.png (204 different colours looked at, 5985 dots of red); on it: 10:12 AM Sat 26 Dec f@) GD Desk ~ @ Problem loading page — Mozilla Firefox = oO Ca oO ¢ > Cc © www.wikipedia.org 5) oo Server Not Found Firefox can't connect to the server at www.wikipedia.org. What can you do about it? . Check to make sure you've typed the website address correctly and try again in a few moments. Check your network connection. Check that Firefox has permission to access the web (you might be connected but behind a firewall). Learn more... @ »s ® 6 « r= / {® Problem loading page — Mozilla Firefox 10:12 AM Sat 26 Dec Fae sw A @ © Desk ~ © www.wikipedia.org Server Not Found Firefox can't connect to the server at www.wikipedia.org. What can you do about it? . Check to make sure
+[ 201 s] picture hearth-scratch-day-web-05-youtube.png (204 different colours looked at, 5985 dots of red); on it: 10:12 AM Sat 26 Dec f@) GD Desk ~ @ Problem loading page — Mozilla Firefox = oO Ca oO ¢ > Cc © www.youtube.com 5) oo Server Not Found Firefox can't connect to the server at www.youtube.com. What can you do about it? . Check to make sure you've typed the website address correctly and try again in a few moments. Check your network connection. Check that Firefox has permission to access the web (you might be connected but behind a firewall). Learn more... @ »s ® 6 « r= / {® Problem loading page — Mozilla Firefox 10:12 AM Sat 26 Dec Fae sw A @ © Desk ~ © www.youtube.com Server Not Found Firefox can't connect to the server at www.youtube.com. What can you do about it? . Check to make sure you've 
+[ 219 s] picture hearth-scratch-day-web-06-downloading.png (205 different colours looked at, 6003 dots of red); on it: 10:12 AM Sat 26 Dec f@) GD Desk ~ @ Problem loading page — Mozilla Firefox = oO Ca oO ¢ > Cc @~ http://10.0.2.2:8900/slow.bin O45 @ slow.bin — 39s left — 10.5 of 57.2 MB (1.4 MB/sec) Show all downloads Server Not Found Firefox can't connect to the server at www.youtube.com. What can you do about it? . Check to make sure you've typed the website address correctly and try again in a few moments. Check your network connection. Check that Firefox has permission to access the web (you might be connected but behind a firewall). Learn more... @ »s ® 6 « r= / {® Problem loading page — Mozilla Firefox 10:12 AM Sat 26 Dec Fae s&s # A @ © Desk ~ GD hity:/10.0.2.2:38900/slow.bin slow.bin a 39s left — 10
+[ 220 s] partly there: total 25384 | drwxr-xr-x  2 chris chris     4096 Dec 26 10:12 . | drwx------ 10 chris chris     4096 Dec 26 10:09 .. | -rw-r--r--  1 chris chris        0 Dec 26 10:12 slow.bin | -rw-------  1 chris chris 25985024 Dec 26 10:13 slow.qKxW5FAG.bin.part
+[ 248 s] picture hearth-scratch-day-web-07-cable-out-downloading.png (204 different colours looked at, 6003 dots of red); on it: 10:13 AM Sat 26 Dec f@) GD Desk ~ @ Problem loading page — Mozilla Firefox = oO Ca oO ¢ > Cc @~ http://10.0.2.2:8900/slow.bin Q4 @ slow.bin b Tis left — 24.8 of 57.2 MB (2.4 MB/sec) Show all downloads Server Not Found Firefox can't connect to the server at www.youtube.com. What can you do about it? . Check to make sure you've typed the website address correctly and try again in a few moments. Check your network connection. Check that Firefox has permission to access the web (you might be connected but behind a firewall). Learn more... @ »s ® 6 « r= / {® Problem loading page — Mozilla Firefox 10:13 AM Sat 26 Dec Fee ® vw a @ © Desk ~ GD hity:/10.0.2.2:38900/slow.bin slow.bin a 11s left — 24.8
+[ 265 s] picture hearth-scratch-day-web-08-cable-out-page.png (204 different colours looked at, 5985 dots of red); on it: 10:13 AM Sat 26 Dec f@) GD Desk ~ @ Problem loading page — Mozilla Firefox = oO Ca oO ¢ > 4 a Cc © example.com hail] 5) oo Server Not Found Firefox can't connect to the server at example.com. What can you do about it? . Check to make sure you've typed the website address correctly and try again in a few moments. Check your network connection. Check that Firefox has permission to access the web (you might be connected but behind a firewall). Learn more... @ »s ® 6 « r= / ® Problem loading page — Mozilla Firefox 10:13 AM Sat 26 Dec Fee ® wy a @ © Desk ~ © example.com Server Not Found Firefox can't connect to the server at example.com. What can you do about it? . Check to make sure you've typed
+[ 285 s] picture hearth-scratch-day-web-09-cable-out-store.png (204 different colours looked at, 5985 dots of red); on it: 10:14 AM Sat 26 Dec f@) GD Desk ~ @ Problem loading page — Mozilla Firefox = oO Ca oO ¢ > 4 a Cc © example.com hail] 5) oo Server Not Found Firefox can't connect to the server at example.com. What can you do about it? . Check to make sure you've typed the website address correctly and try again in a few moments. Check your network connection. Check that Firefox has permission to access the web (you might be connected but behind a firewall). Learn more... @ »s ® 6 « r= / ® Problem loading page — Mozilla Firefox 10:14 AM Sat 26 Dec Fee ® wy a @ © Desk ~ © example.com Server Not Found Firefox can't connect to the server at example.com. What can you do about it? . Check to make sure you've typed
+[ 326 s] WRONG the cable back in, it's connected again
+[ 354 s] picture hearth-scratch-day-web-10-cable-back-page.png (494 different colours looked at, 1309 dots of red); on it: () @ Desk ~ 10:15 AM Sat 26 Dec Boe rw a (ity _ a =eOQ@e>) / @ © Desk ~ 10:15 AM Sat 26 Dec Pee ® »w A ff a st a|\8& @0@@ | /
+[ 379 s] picture hearth-scratch-day-web-11-downloaded.png (494 different colours looked at, 1309 dots of red); on it: () @ Desk ~ 10:15 AM Sat 26 Dec Boe rw a a a ne o=eOQ@ex>,) / @ © Desk ~ 10:15 AM Sat 26 Dec Pee ® »w A is — a or ao|\8& @0@@F | /
+[ 379 s] WRONG a download is in Downloads, whole · total 25400 | drwxr-xr-x  2 chris chris     4096 Dec 26 10:12 . | drwx------ 10 chris chris     4096 Dec 26 10:09 .. | -rw-r--r--  1 chris chris        0 Dec 26 10:12 slow.bin | -rw-------  1 chris chris 26000000 Dec 26 10:13 slow.qKxW5FAG.bin.part | sha256sum: '*.zip': No such file or directory
+  MANTEL 1x WARN scene: QML Image at @MenuSheet.qml[N:N]: Cannot open: file:///home/chris/.face
+[    2.100807] snd_hda_codec_generic hdaudioC0D0: autoconfig for Generic: line_outs=1 (0x3/0x0/0x0/0x0/0x0) type:line
+[    2.100812] snd_hda_codec_generic hdaudioC0D0:    speaker_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.100813] snd_hda_codec_generic hdaudioC0D0:    hp_outs=0 (0x0/0x0/0x0/0x0/0x0)
+[    2.100814] snd_hda_codec_generic hdaudioC0D0:    mono: mono_out=0x0
+[    2.100815] snd_hda_codec_generic hdaudioC0D0:    inputs:
+[    2.100816] snd_hda_codec_generic hdaudioC0D0:      Line=0x5
+[    2.157179] virtio_net virtio0 enp0s1: renamed from eth0 (while UP)
+[    2.169604] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    2.172211] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[   14.151773] fbcon: Taking over console
+[   14.164482] Console: switching to colour frame buffer device 240x67
+[   18.648216] input: Hearth controller pointer as /devices/virtual/input/input6
+[   20.690247] input: Hearth controller keyboard as /devices/virtual/input/input7
+[  369.596359] virtio_net virtio0 enp0s1: NETDEV WATCHDOG: CPU: 0: transmit queue 0 timed out 5617 ms
+[  369.596365] virtio_net virtio0 enp0s1: TX timeout on queue: 0, sq: output.0, vq: 0x1, name: output.0, 5617000 usecs ago
+2026-12-26 10:09:39 desktop mode
+2026-12-26 10:09:40 desktop mode: Hearth Classic
+2026-12-26 10:09:40 desktop: labwc
+2026-12-26 10:09:40 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 10:09:41 desktop mode: running after 2s
+2026-12-26 10:09:48 firebox: Mantel up after 8s
+steam warm: no Steam here
+286952 chris   quickshell -p /usr/share/nimbus/desktop/shell
+59416 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+40068 chris    /usr/bin/hearth-link serve
+36508 chris    /usr/bin/hearth-time --service
+34720 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+33044 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+30552 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28328 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+23824 chris    /usr/libexec/xdg-desktop-portal-gtk
+22572 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20388 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+19856 chris    /bin/wireplumber
+15928 root     /bin/NetworkManager --no-daemon
+13696 chris    /usr/libexec/xdg-desktop-portal
+12164 chris    /usr/libexec/xdg-desktop-portal-wlr
+12112 chris    /bin/pipewire
+10508 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10080 chris    nmcli monitor
+ 8036 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+ 7752 chris    /usr/libexec/at-spi-bus-launcher
+day, web: 2 wrong: the cable back in, it's connected again; a download is in Downloads, whole
+127.0.0.1 - - [26/Dec/2026 10:11:32] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [26/Dec/2026 10:12:48] "GET /slow.bin HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 36558)
+Traceback (most recent call last):
+web took 411 s
