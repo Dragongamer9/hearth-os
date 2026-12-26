@@ -58,7 +58,8 @@ drive() { # KIND IMAGE: QEMU's words for a drive of that kind
   esac
 }
 # What a person does: the drives are looked at, the one that isn't a virtual one is picked (its id, as shown), and it's installed.
-find_it='hearth-install disks > /run/disks.json; cat /run/disks.json; dev="$(jq -r ".disks[] | select(.live != true and (.dev | test(\"/vd\") | not)) | .dev" /run/disks.json)"; id="$(jq -r --arg d "$dev" ".disks[] | select(.dev == \$d) | .id" /run/disks.json)"; [ -n "$dev" ] || exit 1; jq -c --arg d "$dev" --arg id "$id" ".disk = \$d | .id = \$id" /run/test/plan.json > /run/plan.json; echo "THE-DRIVE: $dev $id"'
+find_it='for _ in $(seq 60); do [ -n "$(echo /dev/nvme?n? /dev/sd? /dev/mmcblk? | tr " " "\n" | grep -v "[?]")" ] && break; sleep 0.5; done; sleep 1.5 # (a USB drive takes a moment)
+hearth-install disks > /run/disks.json; cat /run/disks.json; dev="$(jq -r ".disks[] | select(.live != true and (.dev | test(\"/vd\") | not)) | .dev" /run/disks.json)"; id="$(jq -r --arg d "$dev" ".disks[] | select(.dev == \$d) | .id" /run/disks.json)"; [ -n "$dev" ] || exit 1; jq -c --arg d "$dev" --arg id "$id" ".disk = \$d | .id = \$id" /run/test/plan.json > /run/plan.json; echo "THE-DRIVE: $dev $id"'
 steps put < <(echo "$find_it"; cat <<'S'
 jq -c '.disks[] | select(.live != true)' /run/disks.json | grep -q '"name":"Linux"' || exit 1
 hearth-install run < /run/plan.json || exit 1

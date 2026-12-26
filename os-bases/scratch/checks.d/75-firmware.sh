@@ -10,7 +10,13 @@ timeout 90 python3 $H devices > /tmp/fw.devices 2>/tmp/fwupd.said || wrong "the 
 python3 -c 'import json; json.loads(open("/tmp/fw.devices").read().splitlines()[-1])["devices"]' || wrong "the parts it lists: $(head -c 1500 /tmp/fw.devices)"
 # With a drive it knows how to ask (tests.d/76-firmware.sh puts one in the virtual PC): it's there, with the version it has.
 if [ -n "$NVME" ]; then
-  timeout 90 fwupdmgr get-devices --show-all --json > /tmp/fw.all 2>/tmp/fwupd.said || wrong "all parts: $(tail -3 /tmp/fwupd.said)"
+  timeout 90 fwupdmgr get-devices --show-all --json > /tmp/fw.all 2>/tmp/fwupd.said || {
+    # what it says of itself, for whoever has to find out why
+    for p in $(pgrep -x fwupd); do kill $p; done; sleep 1
+    timeout 20 /usr/libexec/fwupd/fwupd --verbose --immediate-exit > /tmp/fwupd.loud 2>&1
+    grep -aiE 'fail|error|cannot|not found|added|disab|nvme|cpu' /tmp/fwupd.loud | cut -c1-180 | head -30; tail -5 /tmp/fwupd.loud | cut -c1-180
+    wrong "all parts: $(head -c 300 /tmp/fw.all) $(tail -3 /tmp/fwupd.said)"
+  }
   python3 - <<'P' || wrong "the NVMe drive isn't among them: $(head -c 1500 /tmp/fw.all)"
 import json, sys
 v = json.load(open('/tmp/fw.all'))['Devices']
