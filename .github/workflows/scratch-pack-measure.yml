@@ -1,0 +1,26 @@
+# Hearth from scratch: which way of packing the system (squashfs) is best to start programs from (os-bases/scratch/install/pack-measure.sh),
+# on the system a finished run of scratch-base.yml built (RUN). Only on its own branch. One free machine.
+name: Hearth from scratch, how it's packed
+on:
+  push:
+    branches: ['hearth/pack-measure']
+    paths: ['.github/workflows/scratch-pack-measure.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-pack-measure, cancel-in-progress: true }
+env: { RUN: "51942019392" }
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system RUN built
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+          sudo rm -rf out/sysroot out/toolchain out/host; df -h / | tail -1
+      - name: Measured
+        run: |
+          c=0; bash os-bases/scratch/install/pack-measure.sh out > pack.log 2>&1 || c=1
+          cat pack.log; n=notice; [ $c = 0 ] || n=error
+          { grep '^PACK' pack.log; [ $c = 0 ] || tail -20 pack.log; } | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::$n title=Packed::/"; echo; exit $c
