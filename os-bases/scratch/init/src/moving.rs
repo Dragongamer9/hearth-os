@@ -432,8 +432,8 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
             }
             if all && stops.is_empty() {
                 match btrfs::read_all(at) {
-                    Ok(0) => v["readAll"] = true.into(),
-                    Ok(n) => stops.push(format!("{n} pieces of what's on the drive are damaged. Back up what matters: a new drive comes first.")),
+                    Ok(e) if e.is_empty() => v["readAll"] = true.into(),
+                    Ok(e) => stops.push(format!("Some of what's on the drive is damaged ({}). Back up what matters: a new drive comes first.", e.iter().map(|x| format!("{}: {}", x.0, x.1)).collect::<Vec<_>>().join(", "))),
                     Err(e) => stops.push(format!("Not all of the drive can be read ({e}).")),
                 }
             }

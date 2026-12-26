@@ -24,7 +24,7 @@ jobs:
         run: |
           f=0; for n in ${{ matrix.test }}; do
             if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-600)"
-            else f=1; tr "\r" "\n" < "$n.log" > n.log; cat n.log; echo; tail -45 n.log | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; done; exit $f
+            else f=1; tr "\r" "\n" < "$n.log" > n.log; cat n.log; echo; tail -120 n.log | grep -avE '"stage": ?"(download|copy)"|BdsDxe|drivers:' | tail -42 | cut -c1-420 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; done; exit $f
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "install-tests-${{ matrix.test }}", path: 'out/install-test/*.txt', if-no-files-found: ignore }

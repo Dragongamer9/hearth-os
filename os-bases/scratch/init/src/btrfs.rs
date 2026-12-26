@@ -129,13 +129,12 @@ pub fn faults(at: &Path) -> Result<u64> {
 }
 
 /// Reads all of it and compares it with its checksums, changing nothing. How many blocks were wrong.
-pub fn read_all(at: &Path) -> Result<u64> {
+pub fn read_all(at: &Path) -> Result<Vec<(&'static str, u64)>> {
     let mut b = [0u64; 128];
     (b[0], b[2], b[3]) = (1, u64::MAX, 1); // drive 1, to its end, read-only
     call(&File::open(at)?, SCRUB, b.as_mut_ptr().cast())?;
-    // read, checksum, verify, and first-block errors, and those that can't be put right
     let p = &b[4..];
-    Ok(p[4] + p[5] + p[6] + p[9] + p[11])
+    Ok([("reading", p[4]), ("checksums", p[5]), ("headers", p[6]), ("first blocks", p[9]), ("beyond repair", p[11])].into_iter().filter(|e| e.1 > 0).collect())
 }
 
 /// `to` (new, empty) gets the same content as `from` without copying it: both use the same blocks until one is changed.

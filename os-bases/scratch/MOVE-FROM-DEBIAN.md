@@ -1,4 +1,20 @@
-# Moving a PC from Hearth OS on Debian to this one (a plan; nothing of it is built)
+# Moving a PC from Hearth OS on Debian to this one
+
+The engine is `hearth-move` (`init/src/moving.rs`, `home.rs`, `btrfs.rs`). No page or button leads to it: they wait for the owner's okay on their
+pictures (hearth-workspace, `hearth/mockups/2026-12-26-replace-debian`). It has never been on a real PC. What was tried, and how it went, is in
+"What was tried" below; what isn't there isn't tried.
+
+| Command | Where | What |
+| --- | --- | --- |
+| `look` | the stick, or Debian | what's there, what comes along, what doesn't, what's in the way. Changes nothing (`--read-all` also reads the whole drive) |
+| `run` | the stick | makes room, puts this Hearth beside Debian, and has the PC start it once |
+| `keep`, `back` | this Hearth | which of the two starts first from now on; `back` also says what was changed and what stays here |
+| `changed`, `restore PERSON/FILE` | either | every file in people's folders that isn't what it was before; one of them back as it was, the newer kept beside it |
+| `undo` | the stick, or Debian | takes this Hearth out and gives Debian its room back |
+| `status` | this Hearth | is another Hearth beside it, and which starts first, as the PC's own list says now |
+
+How far a move got is never written down and believed: it's read from the drive each time, so `run` goes on after a power cut and `undo` works from
+anywhere.
 
 The rule: **the PC can always start the Hearth it has now**, and nobody's files are copied, moved or converted until they say the old
 one can go. So the new system goes *beside* the old one on the same drive, both use the same home folder where it lies, and going back
@@ -52,16 +68,26 @@ is picking the old one. Nothing here happens by itself or with an update: a pers
 - Fortnite (its anti-cheat wants a kernel it knows). Secure Boot stays off until the README's part on it is done.
 - What a home server kept in Debian's `/var` (containers, shared folders): its own plan, or the PC stays on Debian.
 
-## In what order to build and prove it
+## People's files, with two systems using them
 
-1. `/home` on another partition, with a clear message when it isn't there. Test: start with it gone, damaged, full.
-2. The look of step 1, from a running Debian edition (useful alone, changes nothing).
-3. A disk image as the Debian installer makes it (`os/live`'s own tests have one) with a person, settings, a Flatpak app, a Steam library with a pretend
-   game and a saved password. Then the whole move in a virtual PC, and after each step: Debian still starts; every file in `home` and every byte of Debian's
-   partitions is what it was (`tests.d/75-install-drives.sh` has the way of looking).
-4. The power cut at every step (`install/powercut.py` has the way), a full drive, a drive with errors, firmware without BootNext.
-5. There and back three times, with the desktop used in between, comparing every setting.
-6. A spare PC of the owner's, with a full backup. Then his others, one at a time, each only when he says so.
+Both systems use the same folders. Until "Keep using this one", Debian has to be able to open everything this one wrote. Risk by risk:
+
+| What | Done about it |
+| --- | --- |
+| Hearth's apps from the Store (`.local/share/hearth/parts`) | each system has its own, laid over the other's (`home.rs`, `OWN`) |
+| Hearth Browser's profile | a Firefox refuses a profile a newer Firefox used. This Hearth goes on with a copy of its own from its first start (`COPIED`); Debian's is never written to. What's done in the browser here isn't on Debian, and `back` says so |
+| The drives' letters | one file, the same form in both |
+| Everything else (settings, keyring, Steam, Flatpak's data) | shared. The folders as they were are kept (a snapshot, until `undo`), `changed` names what's different, `restore` puts one back |
+
+Not solved: an app from Flathub that's updated here may use its data in a newer form than Debian's copy of the app reads. Updating it on Debian too
+puts that right; Debian isn't told to.
+
+## What was tried
+
+See the tests: `tests.d/78-home-elsewhere.sh`, `79-move-from-debian.sh`, `82-move-power-cuts.sh`, and with the released Hearth OS on Debian
+`install/real-debian.sh` and `install/after-session.sh` (`.github/workflows/scratch-move-real.yml`). RESULTS-GO-HERE
+
+Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; a home server; games and Proton's folders in Steam.
 
 ## The owner's to decide
 

@@ -12,7 +12,7 @@ table "$pc" > "$w/table.before"
 debian_starts deb0 "$pc" "$v"
 
 # ---- a look: what's there, what comes along; not one byte written
-steps look < <(echo 'hearth-move look > /run/look; cat /run/look; jq -e ".systems | length == 1 and (.[0] | .state == \"new\" and .stops == [] and .people[0].name == \"sam\" and .people[0].admin and .comes.name == \"sams-tower\" and .comes.timezone == \"Europe/Berlin\" and .comes.networks == 1 and .comes.bluetooth == 1 and .comes.printers == 1 and .comes.flathub and .take > 0)" /run/look && echo LOOKED; hearth-move look --read-all | jq -e ".systems[0].readAll" && echo READ-ALL')
+steps look < <(echo 'hearth-move look > /run/look; cat /run/look; jq -e ".systems | length == 1 and (.[0] | .state == \"new\" and .stops == [] and .people[0].name == \"sam\" and .people[0].admin and .comes.name == \"sams-tower\" and .comes.timezone == \"Europe/Berlin\" and .comes.networks == 1 and .comes.bluetooth == 1 and .comes.printers == 1 and .comes.flathub and .take > 0)" /run/look && echo LOOKED; hearth-move look --read-all > /run/all; jq -c ".systems[0] | {readAll, stops}" /run/all; jq -e ".systems[0].readAll" /run/all && echo READ-ALL')
 was="$(stat -c '%y %b' "$pc")"; from_stick look "$pc" look "$w/look.vars" || fail "looking"
 has look LOOKED; has look READ-ALL; [ "$(stat -c '%y %b' "$pc")" = "$was" ] || fail "looking wrote to the drive"
 
