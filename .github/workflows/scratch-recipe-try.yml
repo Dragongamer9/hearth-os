@@ -1,0 +1,67 @@
+# Hearth from scratch, one recipe tried: only the recipes named below, on what earlier runs built (BUILT), with
+# the failing lines as annotations. By hand: name them (a group a machine, in the order they need each other) and push only this file:
+# a recipe itself goes up in a push of its own with [skip ci], or the whole build starts. Free machines. The whole build is scratch-base.yml, all the programs scratch-programs-try.yml.
+name: Hearth from scratch, one recipe tried
+on:
+  push:
+    branches: ['hearth/scratch-recipes']
+    paths: ['.github/workflows/scratch-recipe-try.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-recipe-try, cancel-in-progress: true }
+jobs:
+  recipe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { recipes: "jansson samba gvfs wsdd" }
+          - { recipes: "leptonica tesseract" }
+          - { recipes: "mesa-demos" }
+    name: "${{ matrix.recipes }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room, tools, what was built before
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          mkdir -p out; os-bases/scratch/apps/built.sh out | cut -c1-300
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio ninja-build gettext xsltproc texinfo m4 python3-packaging python3-pip gawk gperf libglib2.0-dev-bin >/dev/null
+          sudo pip install --break-system-packages -q 'meson>=1.8'
+          for l in os-bases/scratch/apt.d/*.list; do sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
+      - name: Only these recipes, on what's there
+        env: { RECIPES: "${{ matrix.recipes }}" }
+        run: |
+          cd os-bases/scratch/recipes
+          cat list list.d/*.list > /tmp/all; rm -f list.d/*.list; : > list
+          for r in $RECIPES; do grep -E "^$r " /tmp/all | head -1 >> list; rm -f "$GITHUB_WORKSPACE"/out/sysroot/.built-"$r"-[0-9]*; done
+          cut -c1-200 list; touch /tmp/before; sleep 1
+      - name: Built
+        run: |
+          note() { awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::$1 title=$2::/"; echo; }
+          # An annotation holds 4 KB: a long one is said in pieces.
+          pieces() { cut -c1-330 | split -C 3600 -d - /tmp/piece.; for p in /tmp/piece.*; do note error "$1" < "$p"; done; rm -f /tmp/piece.*; }
+          c=0; os-bases/scratch/cbase.sh "$PWD/out" > try.log 2>&1 || c=1
+          grep '^::notice' try.log || true
+          if [ $c != 0 ]; then sed -n '/^error/,$p' try.log | sed "s#$PWD#.#g" > e.log; [ -s e.log ] || tail -40 try.log > e.log; head -120 e.log | pieces "$(grep -oE '^::group::[a-z][^ ]* [0-9a-z.]*' try.log | tail -1 | sed 's/::group:://')"; exit 1; fi
+          find out/sysroot -cnewer /tmp/before \( -type f -o -type l \) > new.txt
+          s="$PWD/out/sysroot"; t="$PWD/out/toolchain/bin/x86_64-hearth-linux-gnu-"
+          # What's put into the system: how big without what only builders need, whose libraries, and no build folder named in it.
+          bad=0; for f in $(grep -E '/(s?bin|libexec|lib)/' new.txt | grep -vE '\.(a|la|pc|h|cmake)$'); do
+            [ -L "$f" ] && continue
+            cp "$f" /tmp/x; "${t}strip" --strip-unneeded /tmp/x 2>/dev/null || true
+            if grep -qaF "$PWD" /tmp/x; then bad=1; echo "::error title=a build folder in it::${f#"$s"}: $(strings /tmp/x | grep -F "$PWD" | head -2 | tr '\n' ' ' | cut -c1-300)"; fi
+            echo "$(( ($(stat -c%s /tmp/x) + 1023) / 1024 )) KB ${f#"$s"}"
+            for l in $("${t}readelf" -d /tmp/x 2>/dev/null | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+              [ -e "$s/usr/lib/$l" ] || [ -e "$s/lib64/$l" ] || [ -e "$s/lib/$l" ] || compgen -G "$s/usr/lib/*/$l" >/dev/null || { bad=1; echo "::error title=a library that isn't there::$l for ${f#"$s"}" >&2; }
+            done
+          done > sizes.txt 2> missing.txt
+          grep '^::error' sizes.txt missing.txt -h | sort -u | head -9 || true
+          grep -v '^::' sizes.txt | awk '{n+=$1} END {print n" KB in all"}' > top.txt; grep -v '^::' sizes.txt | sort -rn | head -70 >> top.txt; note notice "what's new, big first" < top.txt
+          grep -E 'pkgconfig/|/licenses/' new.txt | sed "s#$s##" | tr '\n' ' ' | note notice "for builders, and licenses"
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "try-${{ strategy.job-index }}", path: "try.log\nout/src/*/bin/config.log\nout/src/*/*.log", retention-days: 3, if-no-files-found: ignore }
