@@ -17,9 +17,18 @@ const KEYS: &[(&str, u16)] = &[
     ("BTN_LEFT", 0x110), ("BTN_RIGHT", 0x111), ("BTN_MIDDLE", 0x112),
 ];
 
-pub fn code(name: &str) -> Option<u16> { KEYS.iter().find(|k| k.0 == name).map(|k| k.1) }
+/// More that a controller layout can press (hearth-input).
+#[rustfmt::skip]
+const MORE: &[(&str, u16)] = &[
+    ("KEY_KPASTERISK", 55), ("KEY_CAPSLOCK", 58), ("KEY_NUMLOCK", 69), ("KEY_SCROLLLOCK", 70), ("KEY_KP7", 71), ("KEY_KP8", 72), ("KEY_KP9", 73),
+    ("KEY_KPMINUS", 74), ("KEY_KP4", 75), ("KEY_KP5", 76), ("KEY_KP6", 77), ("KEY_KPPLUS", 78), ("KEY_KP1", 79), ("KEY_KP2", 80), ("KEY_KP3", 81),
+    ("KEY_KP0", 82), ("KEY_KPDOT", 83), ("KEY_102ND", 86), ("KEY_KPENTER", 96), ("KEY_KPSLASH", 98), ("KEY_SYSRQ", 99), ("KEY_INSERT", 110),
+    ("KEY_DELETE", 111), ("KEY_PAUSE", 119), ("BTN_SIDE", 0x113), ("BTN_EXTRA", 0x114),
+];
 
-/// Every key above (not the mouse's buttons).
+pub fn code(name: &str) -> Option<u16> { KEYS.iter().chain(MORE).find(|k| k.0 == name).map(|k| k.1) }
+
+/// Every key of hearth-pad's keyboard: the first list above, without the mouse's buttons.
 pub fn all() -> impl Iterator<Item = u16> { KEYS.iter().map(|k| k.1).filter(|c| *c < 0x100) }
 
 /// What a US keyboard presses for a character: the key, and whether with Shift.

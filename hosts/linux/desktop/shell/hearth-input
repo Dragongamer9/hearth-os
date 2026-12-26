@@ -42,6 +42,12 @@ action sets and layers, toggle gyro or open the radial menu. Nothing in a layout
 Needs python3-evdev and /dev/uinput (Hearth's udev rule 70-hearth-uinput.rules, the same one hearth-pad uses).
 Exit codes: 2 python3-evdev missing, 3 no access to /dev/uinput, 4 already running.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-input')
+    except ImportError:
+        pass
 import json
 import math
 import os

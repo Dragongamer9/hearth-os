@@ -16,6 +16,7 @@ mod buttons;
 mod controller;
 mod gputune;
 mod hhd;
+mod input;
 mod kbd_lights;
 mod pad;
 mod posture;
@@ -47,6 +48,7 @@ const PROGRAMS: &[Program] = &[
     Program { name: "hearth-controller", run: controller::run, stays: controller::stays },
     Program { name: "hearth-gputune", run: gputune::run, stays: never },
     Program { name: "hearth-hhd", run: hhd::run, stays: never },
+    Program { name: "hearth-input", run: input::run, stays: input::stays },
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
     Program { name: "hearth-pad", run: pad::run, stays: always },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },

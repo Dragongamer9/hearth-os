@@ -76,6 +76,8 @@ impl Device {
     pub fn codes(&self, kind: u16) -> Vec<u16> { self.bits(0x20 + kind as u64) }
     /// The keys and buttons held down right now.
     pub fn held(&self) -> Vec<u16> { self.bits(0x18) }
+    /// Marked as motion sensors (INPUT_PROP_ACCELEROMETER).
+    pub fn is_accelerometer(&self) -> bool { self.bits(0x09).contains(&6) }
     pub fn abs(&self, code: u16) -> io::Result<AbsInfo> { let mut a = AbsInfo::default(); self.ioctl(ioc(READ, 0x40 + code as u64, 24), &mut a)?; Ok(a) }
     /// Holds it for this program alone (EVIOCGRAB), or lets it go. Closing it, in any way, lets it go too.
     pub fn grab(&self, on: bool) -> io::Result<()> { self.ioctl(ioc(WRITE, 0x90, 4), on as usize as *mut u8).map(|_| ()) }

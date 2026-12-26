@@ -19,16 +19,9 @@ const REPEAT: f64 = 0.12;      // s: the fastest volume repeat while held
 const WAKE_GRACE: f64 = 2.5;   // s after waking that the power button is ignored
 const HELPERS: [&str; 2] = ["hearth-buttons", "hearth-labwc-im"];
 
-/// It ends with the Mantel (or Game Mode) that started it. Its keeper has to as well, so that's set here, before there are
-/// two of them: main.rs asks this first.
 pub fn stays(a: &[String]) -> bool {
     if a.first().is_some_and(|a| a == "sleep") { return false; }
-    // SAFETY: asks the kernel for a signal when the parent ends.
-    unsafe {
-        let p = libc::getppid();
-        libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
-        if libc::getppid() != p { libc::_exit(0); }   // it ended just now
-    }
+    crate::switch::ends_with_its_starter();   // the Mantel or Game Mode it belongs to
     true
 }
 

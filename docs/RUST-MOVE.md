@@ -37,6 +37,7 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-power | 439 | Quick Access, Settings › Power, hearth-core, the Hearth Link plugin | Rust written, not built or tested yet | |
 | hearth-access | 818 | SetAccessibility.qml, hearth-core access.rs, nimbus-session; hearth-system loads the Python file itself for rc.xml | Rust written (Firebox, labwc, Game Mode), not built or tested yet | |
 | hearth-screens | 1980 | Settings › Display, shell.qml, ScreenSwitcher.qml, Capture, RoomPc.qml, hearth-core display.rs, nimbus-session | Rust written (Firebox, labwc), not built or tested yet | |
+| hearth-input | 2016 | nimbus-session (`serve`), hearth-core input_map.rs over its socket | Rust written, not built or tested yet | |
 
 ## Not moved, and why
 

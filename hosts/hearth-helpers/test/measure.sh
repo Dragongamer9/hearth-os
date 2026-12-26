@@ -16,3 +16,4 @@ python3 measure.py hearth-controller status
 python3 measure.py --stays hearth-controller watch
 python3 measure.py hearth-access status
 python3 measure.py hearth-screens info
+XDG_RUNTIME_DIR=$(mktemp -d) python3 measure.py --stays hearth-input serve

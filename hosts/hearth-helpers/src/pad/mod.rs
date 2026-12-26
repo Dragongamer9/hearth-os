@@ -5,10 +5,10 @@
 //! Nothing may stay pressed: the virtual mouse and keyboard and every held controller are open files of this program, so the
 //! kernel lets go of them the moment it ends, however it ends; the keeper (switch.rs) then starts the Python one.
 
-mod devices;
-mod logic;
+pub mod devices;
+pub mod logic;
 mod owners;
-mod sock;
+pub mod sock;
 
 use crate::common::{evdev::wait, files, json::dumps, monotonic, value::repr};
 use devices::*;

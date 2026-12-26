@@ -55,6 +55,17 @@ pub fn begin(name: &'static str, args: &[String], stays: bool) {
     if !stays { crate::common::out::hold(); }
 }
 
+/// A program that must end when what started it does (a Mantel or session that crashed): asked of the kernel. Its keeper has
+/// to end too, so a program says this in its `stays`, before there are two of them.
+pub fn ends_with_its_starter() {
+    // SAFETY: asks for a signal; ends at once when the starter went in between.
+    unsafe {
+        let p = libc::getppid();
+        libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+        if libc::getppid() != p { libc::_exit(0); }
+    }
+}
+
 /// Where the notes about this file are: this person's (gone when they sign out), or root's own. Never a folder someone else
 /// could have made.
 fn notes_dir() -> Option<PathBuf> {

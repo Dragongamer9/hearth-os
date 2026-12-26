@@ -17,12 +17,19 @@ const REL_HWHEEL_HI_RES: u16 = 12;
 
 pub struct Uinput { pointer: Virtual, keyboard: Virtual, wheel: [i32; 2] }
 impl Uinput {
-    pub fn new() -> std::io::Result<Uinput> {
+    pub fn new() -> std::io::Result<Uinput> { Uinput::named(["Hearth controller pointer", "Hearth controller keyboard"], &[0x110, 0x111, 0x112], &keys::all().collect::<Vec<_>>()) }
+    pub fn named(names: [&str; 2], buttons: &[u16], keys: &[u16]) -> std::io::Result<Uinput> {
         Ok(Uinput {
-            pointer: Virtual::new("Hearth controller pointer", &[0x110, 0x111, 0x112], &[REL_X, REL_Y, REL_HWHEEL, REL_WHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES])?,
-            keyboard: Virtual::new("Hearth controller keyboard", &keys::all().collect::<Vec<_>>(), &[])?,
+            pointer: Virtual::new(names[0], buttons, &[REL_X, REL_Y, REL_HWHEEL, REL_WHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES])?,
+            keyboard: Virtual::new(names[1], keys, &[])?,
             wheel: [0; 2],
         })
+    }
+    pub fn key(&mut self, name: &str, down: bool) {
+        let Some(c) = keys::code(name) else { return };
+        let d = if name.starts_with("BTN_") { &self.pointer } else { &self.keyboard };
+        must(d.write(EV_KEY, c, down as i32));
+        must(d.syn());
     }
 }
 /// A press that didn't get out could be a release: end here, which lets go of everything, and the Python one starts.
@@ -45,12 +52,7 @@ impl Out for Uinput {
         }
         must(self.pointer.syn());
     }
-    fn press(&mut self, key: &'static str, down: bool) {
-        let Some(c) = keys::code(key) else { return };
-        let d = if key.starts_with("BTN_") { &self.pointer } else { &self.keyboard };
-        must(d.write(EV_KEY, c, down as i32));
-        must(d.syn());
-    }
+    fn press(&mut self, key: &'static str, down: bool) { self.key(key, down); }
     fn send(&mut self, v: Value) { super::emit(&v); }
 }
 

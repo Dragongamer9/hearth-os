@@ -15,7 +15,7 @@ struct Client { s: UnixStream, buf: Vec<u8> }
 pub struct OwnerLink { srv: UnixListener, cli: Vec<Client> }
 
 /// Who's on the other end.
-fn peer(s: &UnixStream) -> Option<u32> {
+pub fn peer(s: &UnixStream) -> Option<u32> {
     // SAFETY: a plain struct of the size given.
     unsafe {
         let mut c: libc::ucred = std::mem::zeroed();
