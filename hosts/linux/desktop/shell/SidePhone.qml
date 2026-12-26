@@ -18,6 +18,7 @@ Item {
     readonly property int pct: S.battery(phone)
     property string sheet: ""            // "" | notes | files | setup
     property string said: ""
+    onSheetChanged: said = ""            // (what was said about one page isn't about the next)
     property bool answering: false
     function begin() { look(); if (keys.visible) keys.forceActiveFocus(); else bell.forceActiveFocus(); }
     function back() {
@@ -27,7 +28,7 @@ Item {
         return false;
     }
     function put(what, text) { if (what === "sheet") sheet = text; else if (what === "live") live(text); else if (what === "press") { const p = text.split(","); tell({ t: "down", x: +p[0], y: +p[1] }); tell({ t: "up", x: +p[0], y: +p[1] }); } else if (what === "type") tell({ text: text }); else if (what === "reply") answer(text); else if (what === "sound") hearIt(false); else if (what === "mic") hearIt(true); }
-    function state_() { return { phone: phone ? phone.name : "", battery: pct, near: near, note: note ? note.title : "", can: can, live: frame !== "", w: fw, h: fh, tools: tools, sheet: sheet, said: said, sound: !!sound, mic: !!mic }; }
+    function state_() { return { phone: phone ? phone.name : "", battery: pct, near: near, note: note ? note.title : "", can: can, live: frame !== "", w: fw, h: fh, tools: tools, sheet: sheet, said: said, sound: soundOn, mic: micOn }; }
     function tellMe(t) { said = t; }
 
     // ---------------------------------------------------------------- Hearth Connect's service
@@ -93,7 +94,7 @@ Item {
         RiseIcon { x: 13; y: 13; size: 60; tile: "on"; petals: 8; name: "phone" }
         Column { x: 89; width: parent.width - 89 - (big.visible ? big.implicitWidth : 0) - 36; anchors.verticalCenter: parent.verticalCenter
             RiseText { width: parent.width; font.pixelSize: 20; font.weight: Font.Bold; text: pg.phone ? pg.phone.name : "Your phone" }
-            RiseText { width: parent.width; quiet: true; text: !pg.link ? "Looking for it" : pg.link.installed === false ? "Phone link isn't on this PC" : !pg.link.running ? "Phone link is off" : !pg.phone ? "No phone is linked yet" : !pg.near ? "Not connected" : /^10\.77\./.test(pg.phone.ip || "") ? "Over Hearth Link" : "Over Wi-Fi" } }
+            RiseText { width: parent.width; quiet: true; text: S.where(pg.link, pg.phone) } }
         RiseText { id: big; anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } visible: pg.near && pg.pct >= 0; text: pg.pct + "%"; face: "digits"; font.pixelSize: 40 }
     }
     Row {

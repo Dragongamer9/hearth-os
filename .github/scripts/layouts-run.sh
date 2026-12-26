@@ -82,7 +82,8 @@ done
 # Whole themes (docs/mockups/checklists/whole-themes.md): Settings' Themes page; each theme tried on a running Mantel,
 # pictured with its question, then put back by Go back, by running out of time, and by Mantel starting again.
 # The side panel (board 9): each tab against stand-ins (.github/scripts/side-standins.py), and nothing left running after
-sp() { timeout 20 quickshell ipc -p "$SH" call side "$@" 2>/dev/null; }
+# (a call Mantel didn't take is written down: it used to look like a panel that did nothing. Never an empty word: give it one)
+sp() { timeout 20 quickshell ipc -p "$SH" call side "$@" 2>>"$OUT/side-calls.txt" || echo "side $*: exit $?" >>"$OUT/side-calls.txt"; }
 sp_wait() { for i in $(seq 40); do sp state | grep -q "$1" && return 0; sleep 0.5; done; err "side: $2: $(sp state | cut -c1-900)"; return 1; }
 side_panel() {
   local t=$1 n; mkdir -p "$HOME/Iron Horizon"; rm -f /tmp/side/*.off /tmp/side/iphone; echo 80 >/tmp/side/bright
@@ -92,14 +93,18 @@ side_panel() {
   sp ask "Turn the screen down and play something quiet"; sp_wait 'Brightness is at 40%, and Constellation is playing' "turning it down and playing"; sleep 1; shot "themes-40-$t-side-ithil"
   sp ask "What's filling my drive?"; sleep 1; sp_wait '"busy":false' "the drive again"; sp press move; sleep 1; shot "themes-41-$t-side-move"
   sp state | grep -q '"asking":true' || err "side: moving didn't ask first: $(sp state)"; [ -e "$HOME/Iron Horizon/build-1.tar" ] || err "side: it moved before a yes"
-  sp yes; sp_wait 'is on chris-hearth now' "the move"; [ "$(ls "$HOME/Iron Horizon")" = build-5.tar ] || err "side: after the move: $(ls "$HOME/Iron Horizon" | tr '\n' ' ')"
+  sp yes; sp_wait 'is on chris-hearth now' "the move"; sp state | grep -q '\["Build, 1 to 4","[^"]*"\]' || err "side: what was moved still has its buttons: $(sp state | cut -c1-700)"; [ "$(ls "$HOME/Iron Horizon")" = build-5.tar ] || err "side: after the move: $(ls "$HOME/Iron Horizon" | tr '\n' ' ')"
   sp ask "How are the trains?"; sp_wait 'Quiet night' "Ithil's answer"
   touch /tmp/side/ithil.off; sp ask "Are you there?"; sp_wait "Ithil isn't running" "Ithil being off"; sleep 1; shot "themes-42-$t-side-off"; rm -f /tmp/side/ithil.off
   sp open translate; sleep 2; sp put text "Can you bring the truck around to silo four?"; sp_wait '"fresh":true' "the translation"; sleep 1; shot "themes-43-$t-side-translate"
-  sp put listen ""; sleep 3; grep -q '^voices ef_dora' /tmp/side/log || err "side: it wasn't read out: $(sp state)"
+  sp put listen now; for n in $(seq 20); do grep -q '^voices ef_dora' /tmp/side/log && break; sleep 0.5; done
+  grep -q '^voices ef_dora' /tmp/side/log || err "side: it wasn't read out: $(tail -3 "$OUT/side-calls.txt" | tr '\n' ' ') $(sp state | grep -o '"page":.*')"
+  sp_wait '"note":"".*"speaking":false' "reading out loud didn't end well"
   sp open phone; sp_wait '"w":472' "the phone's screen"; sleep 1; sp put press 0.5,0.5; sp put type hi; sleep 1; shot "themes-44-$t-side-phone"
   grep -q '^phone 0200' /tmp/side/log && grep -q '01000000026869' /tmp/side/log || err "side: pressing and typing didn't reach the phone"
   sp put reply "Glad to hear it"; sleep 1; grep -q '^connect reply .*"replyId": "r1", "message": "Glad to hear it"' /tmp/side/log || err "side: the answer didn't go: $(grep ^connect /tmp/side/log | tail -2)"
+  sp state | grep -q '"said":"Your answer is on its way"' || err "side: it didn't say the answer went: $(sp state | grep -o '"page":.*')"
+  sp put sound now; sp_wait '"sound":true' "its sound"; sp put mic now; sp_wait '"mic":true' "its mic"
   sp put sheet notes; sleep 1; shot "themes-45-$t-side-notes"; sp put sheet setup; sleep 1; shot "themes-46-$t-side-setup"
   sp close; sleep 4; note "side: $(sp state | cut -c1-300)"
   pgrep -fa 'hearth-layout side' && err "side: closed, and still running: $(pgrep -fa 'hearth-layout side' | tr '\n' ' ')"

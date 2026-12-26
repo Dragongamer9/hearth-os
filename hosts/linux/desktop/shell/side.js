@@ -127,6 +127,20 @@ function can(d) {
     if (o.apple) o.why = "Apple doesn't let an iPhone share its screen, its mic, its notifications or its messages with a PC like this one. Its battery and files both ways work.";
     return o;
 }
+// The line under its name. It's connected: how, whatever else is or isn't on this PC
+function where(link, d) {
+    if (d && d.reachable) return /^10\.77\./.test(d.ip || "") ? "Over Hearth Link" : "Over Wi-Fi";
+    return !link ? "Looking for it" : link.installed === false ? "Phone link isn't on this PC" : !link.running ? "Phone link is off" : !d ? "No phone is linked yet" : "Not connected";
+}
+// What was moved isn't here any more: its card says where it is, and has nothing left to press
+function moved(chat, thing, to) {
+    return chat.map(function (m) {
+        if (!m.cards) return m;
+        var o = {}; for (var k in m) o[k] = m[k];
+        o.cards = m.cards.map(function (c) { return c.thing && c.thing.files.length && c.thing.files.join("\n") === thing.files.join("\n") ? { title: c.title, sub: c.sub, big: c.big, note: "On " + to + " now.", thing: c.thing, buttons: [] } : c; });
+        return o;
+    });
+}
 function battery(d) { var b = d && d.battery; return b && typeof b.charge === "number" && b.charge >= 0 ? b.charge : -1; }
 // The message to show: the newest you can answer, else the newest
 function newest(d) { var l = ((d && d.notifications) || []).slice().sort(function (a, b) { return (b.time || 0) - (a.time || 0); }); return l.filter(function (n) { return !!n.replyId; })[0] || l[0] || null; }

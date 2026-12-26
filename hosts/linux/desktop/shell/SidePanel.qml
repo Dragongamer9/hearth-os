@@ -150,7 +150,7 @@ Scope {
     }
     function cardOf(t) {
         const to = pcs[0] || "", w = t.stays || (to === "" ? "none of your PCs can be reached right now" : "");
-        return { title: t.title, sub: t.sub, big: S.size(t.size), note: w, thing: t, buttons: [{ id: "move", t: to === "" ? "Move to another PC" : "Move to " + to, to: to, on: true, why: w }].concat(pcs.slice(1, 3).map(p => ({ id: "move", t: "To " + p, to: p, why: t.stays }))).concat([{ id: "show", t: "Show me" }]) };
+        return { title: t.title, sub: t.sub, big: S.size(t.size), note: w ? "It can't be moved: " + w + "." : "", thing: t, buttons: [{ id: "move", t: to === "" ? "Move to another PC" : "Move to " + to, to: to, on: true, why: w }].concat(pcs.slice(1, 3).map(p => ({ id: "move", t: "To " + p, to: p, why: t.stays }))).concat([{ id: "show", t: "Show me" }]) };
     }
     property var asking: null            // { thing, to }: "Move it?" is up, and waits for a yes
     property var moving: null            // { title, to, n, of } while one goes on
@@ -159,6 +159,7 @@ Scope {
         moving = { title: a.thing.title, to: a.to, n: 1, of: a.thing.files.length };
         run(["move"], { paths: a.thing.files, to: a.to }, r => {
             sp.moving = null;
+            if (r.ok) sp.chat = S.moved(sp.chat, a.thing, a.to);
             const t = r.ok ? a.thing.title + " is on " + a.to + " now, in Downloads › Hearth Link. " + S.size(r.bytes) + " is free again here." : (r.moved ? r.moved + " of " + r.of + " are on " + a.to + ". " : "") + r.error + (r.moved ? "" : " Nothing was taken away here.");
             sp.say({ who: "her", text: t });
             if (!sp.shown) Quickshell.execDetached(["notify-send", "-a", "Hearth", r.ok ? "Moved to " + a.to : "Moving stopped", t]);

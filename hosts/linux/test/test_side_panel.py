@@ -20,7 +20,7 @@ def js(code):
     rt = (SH / 'rise-routines.js').read_text().replace('.pragma library', '')
     sd = (SH / 'side.js').read_text().replace('.pragma library', '')
     src = 'const RT=new Function(%s)(),S=new Function(%s)();' % (json.dumps(rt + ';return {stepOf}'), json.dumps(
-        sd + ';return {plan,from,said,aboutDrive,driveSay,isJob,can,newest,serialFor,keep,chat,pair,size,LANGS,READS,TABS,glow,theOne}'))
+        sd + ';return {plan,from,said,aboutDrive,driveSay,isJob,can,newest,serialFor,keep,chat,pair,size,LANGS,READS,TABS,glow,theOne,where,moved}'))
     env = 'const env={apps:[{id:"hearth-files",name:"Hearth Files"},{id:"steam",name:"Steam"}],rooms:[{id:"n",name:"Night"}]};'
     r = subprocess.run(['node', '-e', src + env + 'console.log(JSON.stringify(' + code + '))'], capture_output=True, text=True, timeout=60)
     if r.returncode:
@@ -74,6 +74,17 @@ class Rules(unittest.TestCase):
         self.assertEqual(js('[S.serialFor({ip:"10.77.0.9"},[{serial:"USB1",state:"device"},{serial:"10.77.0.9:5555",state:"device"}]),S.serialFor({ip:"1.2.3.4"},[{serial:"USB1",state:"device"}]),'
                             'S.serialFor({},[{serial:"A",state:"device"},{serial:"B",state:"device"}]),S.serialFor({},[{serial:"A",state:"unauthorized"}])]'), ['10.77.0.9:5555', 'USB1', '', ''])
         self.assertEqual(js('S.newest({notifications:[{title:"Weather",time:9},{title:"Dad",time:5,replyId:"r"}]}).title'), 'Dad')
+
+    def test_how_it_is_connected(self):
+        near = '{reachable:true,ip:"10.77.0.9"}'
+        self.assertEqual(js('[S.where({installed:false,running:true},%s),S.where({running:true},{reachable:true,ip:"192.168.1.9"}),S.where({running:true},{reachable:false}),S.where({running:true},null),'
+                            'S.where({running:false},null),S.where({installed:false},null),S.where(null,null)]' % near),
+                         ['Over Hearth Link', 'Over Wi-Fi', 'Not connected', 'No phone is linked yet', 'Phone link is off', "Phone link isn't on this PC", 'Looking for it'])
+
+    def test_what_was_moved_cannot_be_moved_again(self):
+        r = js('S.moved([{who:"me",text:"q"},{who:"her",text:"a",cards:[{title:"A",thing:{files:["/a"]},buttons:[1]},{title:"B",thing:{files:["/b"]},buttons:[1]},{title:"C",thing:{files:[]},buttons:[1]}]}],{files:["/a"]},"chris-hearth")')
+        self.assertEqual([(c['title'], len(c['buttons']), c.get('note', '')) for c in r[1]['cards']], [('A', 0, 'On chris-hearth now.'), ('B', 1, ''), ('C', 1, '')])
+        self.assertEqual(r[0], {'who': 'me', 'text': 'q'})
 
     def test_what_is_kept(self):
         k = js('S.keep(Array.from({length:90},(_,n)=>({who:"me",text:"a"+n,cards:[1]})).concat([{who:"x",text:"no"},{who:"her",text:""}]))')
@@ -273,6 +284,15 @@ class Work(unittest.TestCase):
         self.assertTrue(got.endswith('00000000040000000000000000' + '0001000000040000000000000000'), got[-60:])
         self.assertEqual(list((self.t / 'run/hearth-side').iterdir()), [], 'no picture of the phone is left')
         self.assertEqual(self.log('adb rm'), ['adb rm /data/local/tmp/hearth-scrcpy-server.jar'], 'nor anything on the phone')
+
+    def test_its_sound_and_its_mic(self):
+        for what in ('phone-sound', 'phone-mic'):
+            p = subprocess.Popen([BIN, 'side', what, '10.77.0.9:5555'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=self.env)
+            self.assertEqual(json.loads(p.stdout.readline()), {'on': True}, what)
+            out, _ = p.communicate(timeout=20)
+            self.assertEqual(json.loads(out.strip().splitlines()[-1]), {'ok': True, 'ended': True}, what)
+        got = [x.split()[1] for x in self.log('pactl')]
+        self.assertEqual(got, ['load-module', 'load-module', 'unload-module', 'unload-module'], 'the microphone made for it is taken away again; its sound needs none')
 
     def test_pairing_a_phone(self):
         (self.d / 'unpaired').touch()

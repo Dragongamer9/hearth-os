@@ -43,7 +43,7 @@ PanelWindow {
             Accessible.role: Accessible.Dialog; Accessible.name: "Side panel"
             Rectangle {
                 anchors.fill: parent; radius: Rise.r(46) * win.f
-                color: Rise.a(Rise.s, Settings.reduceSeeThrough ? 1 : DeskState.firebox ? 0.78 : 0.94)
+                color: Rise.a(Rise.s, Settings.reduceSeeThrough ? 1 : DeskState.firebox ? 0.78 : 0.985)
                 border.width: Rise.android ? 0 : 1.5; border.color: Rise.a(Rise.tx, 0.2)
             }
             MouseArea { anchors.fill: parent }

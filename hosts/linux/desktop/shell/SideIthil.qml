@@ -93,7 +93,7 @@ Item {
                                 Flow { width: parent.width; spacing: 10
                                     Repeater { model: card.modelData.buttons
                                         delegate: SideButton { required property var modelData; text: modelData.t; kind: modelData.on ? "on" : "k"; why: modelData.why || (modelData.id === "move" && pg.sp.moving ? "another move is going on" : ""); onClicked: pg.sp.press(modelData, card.modelData) } } }
-                                RiseText { visible: (card.modelData.note || "") !== ""; width: parent.width; font.pixelSize: 15; opacity: 0.8; wrapMode: Text.Wrap; elide: Text.ElideNone; text: card.modelData.note ? "It can't be moved: " + card.modelData.note + "." : "" }
+                                RiseText { visible: (card.modelData.note || "") !== ""; width: parent.width; font.pixelSize: 15; opacity: 0.8; wrapMode: Text.Wrap; elide: Text.ElideNone; text: card.modelData.note || "" }
                             }
                         }
                     }

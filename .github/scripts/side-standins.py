@@ -2,7 +2,7 @@
 """Stand-ins for what the side panel talks to (hosts/linux/desktop/shell/SidePanel.qml, hosts/hearth-layout/src/side), for its tests
 (hosts/linux/test/test_side_panel.py) and its pictures (layouts-run.sh): none of these is on a check's PC.
 
-  side-standins.py DIR [--fixed]     writes DIR/bin (adb, scrcpy, ffmpeg, hearth-link, whisper-cli, pw-record, pw-play, brightnessctl,
+  side-standins.py DIR [--fixed]     writes DIR/bin (adb, scrcpy, ffmpeg, pactl, hearth-connect, hearth-link, whisper-cli, pw-record, pw-play, brightnessctl,
                                      hearth-player), then serves until ended, on free ports (--fixed: the real ones):
      Ithil's API        with her key from $HOME/HearthAI/connect.json, which it writes; a wrong or missing key is a 401
      an AI engine       OpenAI's API, translating the one sentence it knows
@@ -232,6 +232,8 @@ BIN = {
 esac''',
     'scrcpy': '[ "$*" = --version ] && { echo "scrcpy 3.3.4 <https://github.com/Genymobile/scrcpy>"; exit 0; }\nexec sleep 600',
     'ffmpeg': 'exec cat',
+    'pactl': 'echo "pactl $*" >> "$D/log"; [ "$1" = load-module ] && echo 7; exit 0',
+    'hearth-connect': 'echo \'{"enabled": true}\'',
     'pw-record': 'for f; do :; done\nhead -c 64000 /dev/zero > "$f"\ntrap "exit 0" INT\nwhile :; do sleep 0.1; done',
     'pw-play': 'test -s "$1"',
     'whisper-cli': 'while [ $# -gt 0 ]; do [ "$1" = -of ] && o=$2; shift; done\necho \'{"transcription":[{"text":" Can you bring the truck"},{"text":" around to silo four?"}]}\' > "$o.json"',
