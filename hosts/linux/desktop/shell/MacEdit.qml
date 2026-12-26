@@ -268,7 +268,7 @@ PanelWindow {
     IpcHandler {
         target: "macedit"
         function state(): string { return JSON.stringify({ blocks: desk.here.length, cards: me.cards.length, kind: me.kind, picked: me.picked, undo: desk.undoList.length }); }
-        function add(kind: string): void { desk.add(kind); }
+        function add(kind: string): void { desk.add(kind, null, me.cards.find(c => c.kind === kind)); }
         function hold(kind: string, x: int, y: int): void { const t = B.info(kind); me.handAt = Qt.point(x, y); me.hand = { kind: kind, w: t.sizes[0].w, h: t.sizes[0].h }; }
         function drop(): void { me.letGo(); }
         function undo(): void { desk.undo(); }

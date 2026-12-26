@@ -110,6 +110,7 @@ Item {
     function windowRows() { return [["Full screen", "F11", "fullscreen"], ["Maximize", "Super+↑", "maximize"], ["Minimize", "Super+↓", "minimize"], ["", "", "", "sep"], ["Take a screenshot", "Alt+Print", "screenshot"], ["", "", "", "sep"], ["Close", "Alt+F4", "close"]]; }
     function helpRows() { return [["Search every command", "Alt+Space", "search"], ["Keyboard shortcuts", "", "shortcuts"]]; }
     Process { id: typer; onExited: code => { if (code === 127) SettingsNav.toast("This needs wtype, which isn't installed. The app's own shortcut works"); } }
+    onKindChanged: if (kind === "appmenus") DeskState.appMenus = blk   // (the bar gives it its kind after it's made)
     Component.onCompleted: if (kind === "appmenus") DeskState.appMenus = blk
     Component.onDestruction: if (DeskState.appMenus === blk) DeskState.appMenus = null
     function openMenu(which, item) {

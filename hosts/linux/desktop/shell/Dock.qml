@@ -36,8 +36,10 @@ PanelWindow {
     readonly property bool compact: screen && screen.width <= 1440
     // Size and feel (desk-09): your icon size when you've set one (28–64), else the look's own
     readonly property int ownIcon: Settings.dockIconSize >= 28 ? Math.min(64, Settings.dockIconSize) : 0
-    readonly property int tile: shelf ? Math.round(Math.min(212, (screen ? screen.height : 1080) * 0.17)) : ownIcon ? ownIcon + 18 : compact ? 68 : 56
-    readonly property int iconSize: shelf ? 64 : ownIcon ? ownIcon : compact ? 46 : 38
+    // The Mac theme's dock gets smaller when its icons wouldn't fit along the edge, as a Mac's does (never cut off)
+    readonly property int fitTile: !mac || !screen ? 0 : Math.max(34, Math.floor(((upright ? screen.height - DeskState.topInset - DeskState.barBottom : screen.width) - 90) / (taskItems.length + 2)) - 8)
+    readonly property int tile: mac && ownIcon ? Math.min(ownIcon + 18, fitTile) : shelf ? Math.round(Math.min(212, (screen ? screen.height : 1080) * 0.17)) : ownIcon ? ownIcon + 18 : compact ? 68 : 56
+    readonly property int iconSize: mac && ownIcon ? Math.min(ownIcon, Math.max(24, tile - 18)) : shelf ? 64 : ownIcon ? ownIcon : compact ? 46 : 38
     readonly property int bodyH: shelf ? tile * 1.18 + 76 : attached ? tile + 8 : tile + 16
     readonly property int hintH: Theme.hints ? 48 : 0       // Console: the controller hints along the very bottom
     readonly property int gap: (shelf ? 24 : attached ? 0 : 10) + hintH

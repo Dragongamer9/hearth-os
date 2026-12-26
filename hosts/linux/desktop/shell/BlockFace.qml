@@ -24,7 +24,7 @@ Item {
     // an app's page of blocks (Files' Home) sets fixedK from its grid's cell, so a block reads like the board in a
     // normal-sized window instead of growing with the window (desk-10)
     property real fixedK: 0
-    readonly property real k: fixedK > 0 ? fixedK : Math.max(0.55, Math.min(1.6, Math.min(width / 300, height / (width > height * 3 ? 100 : 200))))
+    readonly property real k: fixedK > 0 ? fixedK : Math.max(Theme.whole ? 0.78 : 0.55, Math.min(1.6, Math.min(width / 300, height / (width > height * 3 ? 100 : 200))))
     readonly property bool wide: width > height * 1.7
     readonly property bool tall: height > width * 1.2
     readonly property bool big: width >= 360 && height >= 260
