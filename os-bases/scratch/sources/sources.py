@@ -308,8 +308,14 @@ def collect(out):
         except Exception as e:
             with guard:
                 bad.append('%s: %s' % (p.name, e))
+    # One source for two parts (a 32-bit copy) is one after the other: both at once took the file from under each other.
+    each = {p.url: threading.Lock() for p in have}
+
+    def alone(p):
+        with each[p.url]:
+            one(p)
     with concurrent.futures.ThreadPoolExecutor(8) as x:
-        list(x.map(one, have))
+        list(x.map(alone, have))
     rust, more = crates(to, os.path.join(out, 'crates'))
     bad += more
     # What's in this repo itself and isn't Hearth's own.
