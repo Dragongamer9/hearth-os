@@ -583,6 +583,7 @@ conn l2tp
     put('ipsec/xl2tpd.conf', '[global]\nport = 1701\n[lns default]\nip range = 10.98.3.10-10.98.3.20\nlocal ip = 10.98.3.1\nrequire chap = yes\nrefuse pap = yes\nrequire authentication = yes\nname = work\npppoptfile = %s/ppp-options\n' % d)
     put('ipsec/ppp-options', 'require-mschap-v2\nmtu 1400\nmru 1400\nnoccp\nauth\nnodefaultroute\nnodetach\ndebug\nlogfile %s/ppp.log\n' % d)
     put('ipsec/ppp/chap-secrets', 'chris * correcthorse *\n')
+    os.chmod(d + '/ppp/chap-secrets', 0o600)
     put('ipsec/rules', """table inet work {
   chain in {
     type filter hook input priority 0;

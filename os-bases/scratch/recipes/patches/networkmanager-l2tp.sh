@@ -18,3 +18,6 @@ if grep -q 'libs nss`' configure; then echo "error: networkmanager-l2tp's config
 # The key two sides share is written to a file for strongSwan, and stayed in it afterwards: emptied when the VPN is off.
 sed -i 's|^    g_message("ipsec shut down");|    if (truncate(NM_IPSEC_SECRETS_DIR "/ipsec.nm-l2tp.secrets", 0) < 0 \&\& errno != ENOENT)\n        g_message("the key is still in " NM_IPSEC_SECRETS_DIR);\n&|' src/nm-l2tp-service.c
 grep -q 'truncate(NM_IPSEC' src/nm-l2tp-service.c || { echo "error: networkmanager-l2tp's source changed: its key would stay in a file"; exit 1; }
+# One that couldn't connect left strongSwan running and listening: ended too.
+sed -i '/if (!nm_l2tp_start_ipsec(NM_L2TP_PLUGIN(plugin), s_vpn, error))/{n;s|            return FALSE;|        {\n            nm_l2tp_stop_ipsec(priv);\n            return FALSE;\n        }|}' src/nm-l2tp-service.c
+grep -q '^            nm_l2tp_stop_ipsec(priv);' src/nm-l2tp-service.c || { echo "error: networkmanager-l2tp's source changed: a failed one would go on listening"; exit 1; }
