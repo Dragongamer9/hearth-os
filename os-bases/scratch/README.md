@@ -428,7 +428,7 @@ another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 **Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
 
 **Firmware updates** (fwupd, `parts.d/75-firmware.sh`): Settings' Firmware & device security, as on Debian: docks, mice, SSDs and the like, from the LVFS. It runs only
-while something asks and ends ten minutes after. The PC's own firmware (UEFI) is only shown: Hearth doesn't put that in on Debian either. The tests only use fwupd's
-pretend device: nothing's firmware was ever written.
+while something asks and ends ten minutes after. The PC's own firmware (UEFI) is only shown: Hearth doesn't put that in on Debian either. The tests only ask it (a pretend
+NVMe drive): nothing's firmware was ever written.
 
 **The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.
