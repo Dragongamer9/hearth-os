@@ -362,6 +362,31 @@ fn set_pair(sh: &mut Shared, st: &mut State, k: &str, v: Value) -> Task<Msg> {
 }
 
 // ---------------------------------------------------------------- Bar and dock
+/// The bar on the screen now, worked out as Mantel does (Theme.qml: "Bar layout"): your own choices, and where you
+/// haven't made one, the look's own bar (Mantel's look has one bar at the bottom: Settings said "Top bar" over it).
+struct BarNow {
+    layout: &'static str,
+    edge: String,
+    dock: bool,
+    medium: i64,
+}
+fn bar_now(desk: &serde_json::Map<String, Value>, pal: &serde_json::Map<String, Value>, look: &str) -> BarNow {
+    let own = |k: &str| desk.get(k).and_then(Value::as_str).unwrap_or("");
+    let liquid = own("barLayout") == "liquid";
+    let def = pal.get(look);
+    let bar = if liquid { pal.get("_liquid") } else { def }.and_then(|d| d.get("bar"));
+    let of = |k: &str| bar.and_then(|b| b.get(k)).and_then(Value::as_str).unwrap_or("");
+    let edge_ok = |e: &str| ["bottom", "top", "left", "right"].contains(&e);
+    let one = own("barLayout") == "one" || liquid || (own("barLayout").is_empty() && of("layout") == "one");
+    let edge = if !one { "top" } else if edge_ok(own("barEdge")) { own("barEdge") } else if edge_ok(of("edge")) { of("edge") } else { "bottom" };
+    let dock = match own("dockFloat") { "off" | "none" => false, "" => of("dock") != "off", _ => true };
+    let theirs = if liquid { "bar" } else { def.and_then(|d| d.get("islandStyle")).and_then(Value::as_str).filter(|s| ["floating", "bar", "shelf"].contains(s)).unwrap_or(if look == "steam" { "bar" } else { "floating" }) };
+    let style = if ["floating", "bar"].contains(&own("barStyle")) { own("barStyle") } else { theirs };
+    let thin = style == "bar" && own("barStyle") != "bar" && def.and_then(|d| d.get("thin")).and_then(Value::as_bool) == Some(true);
+    let medium = if liquid { 80 } else if style == "shelf" && !one && dock { 72 } else if edge == "left" || edge == "right" { 56 } else if thin { 32 } else if style != "floating" { 44 } else { 52 };
+    BarNow { layout: if liquid { "liquid" } else if one { "one" } else { "split" }, edge: edge.to_string(), dock, medium }
+}
+
 pub fn bar_dock(a: &App) -> E<'_> {
     let sh = &a.sh;
     let st = &a.pers;
@@ -449,9 +474,9 @@ pub fn bar_dock(a: &App) -> E<'_> {
         }
     } else {
         // Mantel's: the layout, its edge, the floating dock, auto-hide, the bar style (desktop.json).
-        let lay = sh.d_str("barLayout");
-        let liquid = lay == "liquid";
-        let one = lay == "one" || liquid;
+        let now = bar_now(&sh.desktop, &hearth_ui::theme::palette_map(), &super::looks::cur_look(sh));
+        let liquid = now.layout == "liquid";
+        let one = now.layout != "split";
         // Layout (the owner, Dec 12, 2026: "the apple look should be a layout"): Liquid Glass is the glass boards'
         // Apple-style bar, menus and quick settings; Glass itself is its own switch in Personalization › Glass.
         c = c.push(irow(&p, Ic::Window, "Layout", if liquid { "A floating glass pill at the bottom with the centred menu, like the glass boards" } else if one { "Everything in one bar, on the edge you choose" } else { "Mantel's own: islands at the top, your apps in a dock along the bottom" }, seg(&p, vec![("Top bar + floating dock".into(), !one, Some(Msg::Set(json!({"barLayout": "split"})))), ("One main bar".into(), one && !liquid, Some(Msg::Set(json!({"barLayout": "one"})))), ("Liquid Glass".into(), liquid, Some(Msg::Set(json!({"barLayout": "liquid"}))))])));
@@ -459,19 +484,19 @@ pub fn bar_dock(a: &App) -> E<'_> {
         // want"): Small, Medium (the layout's own, 0) or Large, and a slider from 32 to 72 in steps of 4, with a preview.
         let saved = sh.d_num("barSize", 0.0) as i64;
         let bsz = st.bar_size.map(|v| v as i64).unwrap_or(if (BAR_MIN..=BAR_MAX).contains(&saved) { saved } else { 0 });
-        let medium = if liquid { 80 } else { 52 };
+        let medium = now.medium;
         c = c.push(irow(&p, Ic::Window, "Bar size", if bsz > 0 && !BAR_SIZES.iter().any(|(v, _)| *v == bsz) { format!("Your own: {bsz} px") } else { "Medium is the layout's own size".into() }, seg(&p, BAR_SIZES.iter().map(|(v, l)| (l.to_string(), bsz == *v, Some(Msg::Set(json!({"barSize": v}))))).collect())));
         let shown = if bsz > 0 { bsz } else { medium };
         c = c.push(irow(&p, Ic::Window, "Bar height", "Fine-tune it; Medium puts it back to the layout's own", kit::slide(&p, shown.clamp(BAR_MIN, BAR_MAX) as f32, BAR_MIN as f32..=BAR_MAX as f32, 4.0, if bsz > 0 { format!("{bsz} px") } else { format!("{medium} px (Medium)") }, Msg::BarSize)));
         c = c.push(bar_preview(&p, shown, if bsz > 0 { bar_k(bsz, medium) } else { 1.0 }, liquid));
         if one {
-            let e = { let x = sh.d_str("barEdge"); if x.is_empty() { "bottom".to_string() } else { x } };
+            let e = now.edge.clone();
             c = c.push(irow(&p, Ic::G(G::Display), "Placement", "Where the one main bar goes. Left and right stack the icons; menus open toward the screen.", seg(&p, ["bottom", "top", "left", "right"].iter().map(|v| (titlecase(v), e == *v, Some(Msg::Set(json!({"barEdge": v}))))).collect())));
         }
-        let df = sh.d_str("dockFloat") != "off";
+        let df = now.dock;
         c = c.push(irow(&p, Ic::G(G::Grid), "Floating app menu", if df { "On: the app menu button and your apps float in a dock along the bottom" } else { "Off: the app menu button and your apps are part of the main bar" }, switch(&p, df, Some(Msg::Set(json!({"dockFloat": if df { "off" } else { "on" }}))))));
         let dm = sh.d_str("dockMode");
-        c = c.push(irow(&p, Ic::Eye, "Auto-hide", "The dock comes back when the pointer touches the bottom edge.", seg(&p, vec![("Look's own".into(), dm.is_empty(), Some(Msg::Set(json!({"dockMode": ""})))), ("Shown".into(), dm == "shown", Some(Msg::Set(json!({"dockMode": "shown"})))), ("Auto-hide".into(), dm == "autohide", Some(Msg::Set(json!({"dockMode": "autohide"}))))])));
+        c = c.push(irow(&p, Ic::Eye, "Auto-hide", if one || !df { "The bar comes back when the pointer touches its edge, and leaves the whole screen to your windows." } else { "The dock comes back when the pointer touches the bottom edge." }, seg(&p, vec![("Look's own".into(), dm.is_empty(), Some(Msg::Set(json!({"dockMode": ""})))), ("Shown".into(), dm == "shown", Some(Msg::Set(json!({"dockMode": "shown"})))), ("Auto-hide".into(), dm == "autohide", Some(Msg::Set(json!({"dockMode": "autohide"}))))])));
         c = c.push(irow(&p, Ic::Window, "Bar style", "", seg(&p, vec![("Look's own".into(), bs.is_empty(), Some(Msg::Set(json!({"barStyle": ""})))), ("Floating islands".into(), bs == "floating", Some(Msg::Set(json!({"barStyle": "floating"})))), ("Full-width bar".into(), bs == "bar", Some(Msg::Set(json!({"barStyle": "bar"}))))])));
         let ns = sh.d_bool("netSpeed", false);
         c = c.push(irow(&p, Ic::Wave, "Network speed in the bar", "How fast things download and upload right now, next to the network icon", switch(&p, ns, Some(Msg::Set(json!({"netSpeed": !ns}))))));
@@ -632,5 +657,21 @@ mod tests {
         assert_eq!(s[0].name, "eDP-1");
         assert_eq!(s[1].name, "HDMI-A-1");
         assert_eq!(s[1].image, "/a/b.jpg");
+    }
+
+    #[test]
+    fn the_layout_shown_is_the_one_on_the_screen() {
+        let pal: serde_json::Map<String, Value> = serde_json::from_str(include_str!("../../../../../../linux/desktop/theme/palettes.json")).unwrap();
+        let b = |d: Value, look: &str| { let n = bar_now(d.as_object().unwrap(), &pal, look); (n.layout, n.edge, n.dock, n.medium) };
+        assert_eq!(b(json!({}), "hearth"), ("split", "top".into(), true, 52));
+        assert_eq!(b(json!({}), "zen").3, 32);
+        assert_eq!(b(json!({}), "console").3, 72);
+        // nothing chosen, and the look brings its own bar: that's what's on the screen
+        assert_eq!(b(json!({}), "mantel"), ("one", "bottom".into(), false, 44));
+        // your own choice wins, one key at a time
+        assert_eq!(b(json!({"barLayout": "split", "dockFloat": "on"}), "mantel"), ("split", "top".into(), true, 44));
+        assert_eq!(b(json!({"barLayout": "one", "barEdge": "left"}), "hearth"), ("one", "left".into(), true, 56));
+        assert_eq!(b(json!({"barLayout": "liquid"}), "hearth"), ("liquid", "bottom".into(), false, 80));
+        assert_eq!(b(json!({"barLayout": "one", "dockFloat": "off"}), "console").3, 44);
     }
 }
