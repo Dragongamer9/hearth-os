@@ -114,7 +114,21 @@ nobody has explained fails it.
 | Empty lock files, sound's cookie, a timer's date | the settings code, the sound programs, this Hearth's timers | nothing to mind |
 | The browser's profile | nobody: this Hearth uses its own copy | untouched |
 
-Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; a home server; games and Proton's folders in Steam.
+| A home server (in a test only: the move says no to one until every row of `apps/HOME-SERVER.md` was tried) | `tests.d/86` | a shared folder opens with the password from before; people who only share keep their numbers; Debian's files the same; undone. No server in a container was tried |
+
+## A home server
+
+- Outside people's folders (`init/src/server.rs`): Samba with its passwords, the people who only share, settings, backups' passwords, Tailscale's name for the PC, Jellyfin,
+  AI models: copied into this Hearth, with their owners and rights. Debian's are only read. The game cache isn't copied.
+- What the server apps keep in a person's folder (`SERVER_DATA` in `init/src/home.rs`): databases, and two systems may not share one. This Hearth has a copy of
+  its own, made during the move, when nothing runs, on the same file system (the blocks are shared, so it takes little room). It stays this Hearth's own after
+  "keep" too. Going back says that what was saved here stays here. If the copy can't be opened, those folders are empty and can't be written to.
+- When such a folder is really on another drive (a link), the move says no: there's no copy to make there.
+- Other drives: their places come along when they're written down by the drive's own number, and are named and left out when it's by order (/dev/sdb1). UrBackup's
+  backups can be on such a drive; both systems then write there, and the look says so.
+- Not done: after a move the home server's own switches have to be applied once (`hearth-home-server apply`, with a password), and its programs got from the Store.
+
+Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; a home server's containers; games and Proton's folders in Steam.
 
 ## The owner's to decide
 
