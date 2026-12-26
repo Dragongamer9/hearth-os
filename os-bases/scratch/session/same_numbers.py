@@ -28,6 +28,7 @@ while time.time() - t < 80 and not new:
     time.sleep(0.05)
 print(json.dumps({'s': round(time.time() - t, 2) if new else None, 'windows': [w['title'] for w in new]}))
 '''
+offs = []
 got = {'power on to the desktop, s': [], 'of that, Linux and Hearth, s': []}
 
 
@@ -49,11 +50,17 @@ def start(n):
 
 
 def off(pc):
+    t = time.time()
     pc.run('sync; (sleep 1; systemctl poweroff || poweroff) >/dev/null 2>&1 &')
     try:
-        pc.p.wait(90)
+        pc.p.wait(240)
+        took = time.time() - t - 1
+        say('  turned off in %.1f s' % took)
+        offs.append(took)
     except Exception:
+        say('  it did not turn off in 240 s: ended')
         pc.p.kill()
+        pc.p.wait()
 
 
 def page(pc):
@@ -134,6 +141,7 @@ for what, cmd in (('Settings', 'quickshell ipc -p /usr/share/nimbus/desktop/shel
 off(pc)
 mid = lambda v: sorted(v)[len(v) // 2] if v else None
 row = {k: mid(v) for k, v in got.items()}
+row['turning off, s'] = mid(offs)
 row.update({'memory in use at rest, MB': num.get('USED'), 'as "not available", MB': num.get('NOT-AVAILABLE'), 'busy at rest, % of one processor': num.get('BUSY'),
             'the system on the drive, GB': round((int(size) + (int(PACKED) << 20 if KIND == 'scratch' else 0)) / 1e9, 2) if re.fullmatch(r'\s*\d+\s*', size) else size, 'to download, MB': int(PACKED), **{k + ', s': v for k, v in opened.items()}})
 print('NUMBERS %s %s' % (KIND, json.dumps(row)))
