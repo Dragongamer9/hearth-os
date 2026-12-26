@@ -23,11 +23,12 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 
 | Program | Lines | Who uses it | Status | Numbers |
 |---|---|---|---|---|
-| hearth-posture | 115 | Firehold.qml (Couch, a hidden preview) | Rust, tested side by side | |
-| hearth-kbd-lights | 148 | KbdLights.qml | Rust, tested side by side | |
-| hearth-screen-power | 48 (shell) | IdlePower.qml, Server mode, hearth-core | Rust, tested side by side | |
+| hearth-posture | 115 | Firehold.qml (Couch, a hidden preview) | Rust written, not proven yet | |
+| hearth-kbd-lights | 148 | KbdLights.qml | Rust written, not proven yet | |
+| hearth-screen-power | 48 (shell) | IdlePower.qml, Server mode, hearth-core | Rust written, not proven yet | |
 
 ## Not moved, and why
 
 | Program | Why |
 |---|---|
+| hearth-pad's `--plasma`, `--osk`, `--gnome` and `--cosmic` | KDE Plasma, GNOME and COSMIC are retired; those modes stay in the Python file, which runs them itself |
