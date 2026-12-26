@@ -15,12 +15,21 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
-          c=0; PYTHONUNBUFFERED=1 python3 -B os-bases/scratch/sources/sources.py collect out > l.log 2>&1 || c=1
+          c=0; KEEP=1 PYTHONUNBUFFERED=1 python3 -B os-bases/scratch/sources/sources.py collect out > l.log 2>&1 || c=1
           grep '^::' l.log || true; grep -v '^::' l.log | split -C 3700 -d - /tmp/p.; for p in $(ls /tmp/p.* | head -8); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::error title=sources::/"; echo; done
           echo "::notice title=The licenses::$(du -sm out/sysroot/usr/share/licenses | cut -f1) MB, $(find out/sysroot/usr/share/licenses -type f | wc -l) files"
           cp out/SOURCES.txt hearth-scratch-sources.txt && gh release upload hearth-scratch-pictures hearth-scratch-sources.txt --clobber
           tar --zstd -cf built.tar.zst -C out sysroot/usr/share/licenses; exit $c
         env: { GH_TOKEN: "${{ github.token }}" }
+      # What would go up beside an image: made and looked through here, and not kept anywhere.
+      - name: The bundle, whole
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -B os-bases/scratch/sources/sources.py bundle out bundle; c=0; python3 -B os-bases/scratch/sources/sources.py check bundle > b.log 2>&1 || c=1
+          grep '^::' b.log || true; [ $c = 0 ] || { grep -v '^::' b.log | head -60 | cut -c1-200 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=The bundle isn't whole::/"; echo; exit 1; }
+          (cd bundle && sha256sum -c --quiet SHA256SUMS && echo "::notice title=sha256sum says so too::$(wc -l < SHA256SUMS) files")
+          # Bitten: a part gone and a byte changed have to be noticed.
+          rm "$(ls bundle/crates/*.crate | head -1)"; echo x >> "$(ls bundle/*-zlib-*.tar.* | head -1)"; if python3 -B os-bases/scratch/sources/sources.py check bundle > b2.log 2>&1; then echo "::error::a broken bundle passed"; exit 1; fi; grep -v '^::' b2.log | head -5
       - uses: actions/upload-artifact@v4
         with: { name: licenses-built, path: "built.tar.zst", retention-days: 30, compression-level: 0 }
-# (try 4)
+# (try 5)
