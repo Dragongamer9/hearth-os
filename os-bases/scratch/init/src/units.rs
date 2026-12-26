@@ -226,11 +226,13 @@ fn exec(v: &str, name: &str, ctx: &Ctx) -> Exec {
     let mut v = v.trim();
     let mut ignore = false;
     let mut own_name = false;
+    let mut full = false;
     while let Some(c) = v.chars().next() {
         match c {
             '-' => ignore = true,
             '@' => own_name = true,
-            '+' | '!' | ':' => {}
+            '+' | '!' => full = true,
+            ':' => {}
             _ => break,
         }
         v = v[1..].trim_start();
@@ -239,7 +241,7 @@ fn exec(v: &str, name: &str, ctx: &Ctx) -> Exec {
     if own_name && argv.len() > 1 {
         argv.remove(1);
     }
-    Exec { argv, ignore }
+    Exec { argv, ignore, full }
 }
 
 fn list(values: &[String]) -> Vec<String> {
@@ -371,7 +373,7 @@ mod tests {
         let t = "[Unit]\nDescription=Search for %u\nAfter=graphical-session.target dbus.service\nConditionPathExists=!%h/.off\n\n[Service]\nType=dbus\nBusName=org.x.Y\nExecStart=\nExecStart=-/usr/bin/python3 %h/a \\\n  --port 80 '%%'\nEnvironment=\"A=1 2\" B=%t/x\nEnvironmentFile=-%h/env\nRestart=on-failure\nRestartSec=5min 20s\nRuntimeDirectory=thing\nMemoryMax=1G\n[Install]\nWantedBy=default.target\n";
         let s = service("search", t, &ctx).unwrap();
         assert_eq!(s.description, "Search for me");
-        assert_eq!(s.run, [Exec { argv: ["/usr/bin/python3", "/home/me/a", "--port", "80", "%"].map(String::from).to_vec(), ignore: true }]);
+        assert_eq!(s.run, [Exec { argv: ["/usr/bin/python3", "/home/me/a", "--port", "80", "%"].map(String::from).to_vec(), ignore: true, full: false }]);
         assert_eq!(s.env, [("A".to_string(), "1 2".to_string()), ("B".into(), "/run/user/1001/x".into())]);
         assert_eq!((s.ready.clone(), s.restart, s.restart_wait), (Ready::Bus("org.x.Y".into()), Restart::OnFailure, Duration::from_secs(320)));
         assert_eq!(s.after, ["graphical-session.target", "dbus"]);
@@ -380,6 +382,14 @@ mod tests {
         assert!(service("x", "[Service]\nType=simple\n", &ctx).is_err());
         let s = service("decky@1000", "[Service]\nUser=%i\nExecStart=/bin/x %I %p\n", &Ctx::system()).unwrap();
         assert_eq!((s.user.as_str(), s.run[0].argv.join(" ")), ("1000", "/bin/x 1000 decky".to_string()));
+    }
+
+    #[test]
+    fn a_plus_runs_as_root_whoever_the_service_is() {
+        // Home server's Ollama and Jellyfin load their firewall rule this way before they start
+        let c = Ctx { home: "/root".into(), user: "root".into(), uid: 0, runtime: "/run".into(), system: true };
+        assert!(exec("+/usr/sbin/nft -f /x", "a", &c).full && exec("-+/usr/bin/chcon x", "a", &c).full && exec("+-/bin/x", "a", &c).ignore);
+        assert!(!exec("-/bin/x", "a", &c).full && !exec(":/bin/x", "a", &c).full);
     }
 
     #[test]
