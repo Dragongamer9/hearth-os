@@ -1,5 +1,5 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798286180)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798288309)
 name: Hearth from scratch, gaming tried
 on:
   push:
@@ -8,7 +8,7 @@ on:
 permissions: { contents: write, actions: read }
 env:
   # SYSTEM_RUN: a run of this file whose system the tests use as it is (empty: it's built here first).
-  SYSTEM_RUN: '51938346867'
+  SYSTEM_RUN: ''
 concurrency: { group: scratch-steam-try, cancel-in-progress: true }
 jobs:
   store:
@@ -63,6 +63,7 @@ jobs:
         run: |
           os-bases/scratch/cbase.sh out > cbase.log 2>&1 || { { grep -B2 -A40 -E '^error' cbase.log || tail -60 cbase.log; } | head -140 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=C groundwork::/'; echo; exit 1; }
           grep '^::group' cbase.log | grep -v 'header' | sed 's/::group:://' | tr '\n' ',' | sed 's/^/::notice title=Built now::/'; echo
+          grep -iE 'not checked yet|recorded' cbase.log | head -8 | sed 's/^::[a-z]* title=[^:]*:://; s/^/::notice title=Checksums::/' || true
       - name: Build
         if: ${{ env.SYSTEM_RUN == '' }}
         run: |
