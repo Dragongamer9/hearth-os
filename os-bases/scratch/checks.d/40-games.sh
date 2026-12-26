@@ -24,6 +24,8 @@ for n in libc.so.6 libcrypt.so.1 libEGL.so.1 libgbm.so.1 libGL.so.1 libgcc_s.so.
   libfontconfig.so.1 libfreetype.so.6 libxkbcommon-x11.so.0 libva.so.2 libva-drm.so.2 libva-x11.so.2 libXss.so.1 libdbus-1.so.3 libpulse.so.0; do
   for d in /usr/lib/ /usr/lib32/; do case "$l" in *"=> $d$n"*) ;; *) no "Steam asks for $n, which isn't in $d" ;; esac; done
 done
+# and what Proton's own 32-bit parts are linked to when it's started without Steam
+for n in libgnutls.so.30 libusb-1.0.so.0 libvdpau.so.1; do case "$l" in *"=> /usr/lib32/$n"*) ;; *) no "Proton asks for $n, which isn't in /usr/lib32" ;; esac; done
 # Vulkan's loader and every driver open, 64-bit and 32-bit (2: no card for them here, which is right in a virtual PC)
 for b in 64 32; do o="$($t/vkdraw$b 2>&1)"; c=$?; echo "$o"; [ $c = 0 ] || [ $c = 2 ] || no "vkdraw$b ended with $c"; done
 ls /usr/share/vulkan/icd.d/*x86_64* >/dev/null 2>&1 && ls /usr/share/vulkan/icd.d/*i686* >/dev/null 2>&1 || no "Vulkan's driver lists aren't both there"

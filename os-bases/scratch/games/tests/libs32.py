@@ -11,6 +11,9 @@ import struct
 import sys
 
 SYSTEM = '/usr/lib32'
+# Parts Proton brings for GStreamer plugins and speech that nothing of a game's own needs, whose libraries only Steam's box has (Steam
+# starts Proton in it). Outside it (hearth-proton-run) that part isn't there for a 32-bit program, and Wine goes on without it.
+ONLY_IN_STEAMS_BOX = {'libvosk.so': 'speech', 'libsoup-3.0.so': 'video streamed off the internet', 'libgraphene-1.0.so': "GStreamer's 3D effects"}
 NAME = re.compile(rb'lib[A-Za-z0-9_+.-]{1,40}\.so(?:\.[0-9]+){0,3}(?=\x00)')
 
 
@@ -54,7 +57,7 @@ def walk(top, skip=()):
 def look(name, top, skip, runtime):
     there = {f for _, _, files in os.walk(top) for f in files}
     system = set(os.listdir(SYSTEM))
-    read, bad, brought, opened = 0, {}, set(), {}
+    read, bad, brought, opened, boxed = 0, {}, set(), {}, {}
     for p in walk(top, skip):
         with open(p, 'rb') as f:
             if f.read(5) != b'\x7fELF\x01':
@@ -72,6 +75,8 @@ def look(name, top, skip, runtime):
                 brought.add(lib)
             elif lib in runtime:
                 brought.add(lib)
+            elif any(os.path.basename(p).startswith(x) for x in ONLY_IN_STEAMS_BOX):
+                boxed.setdefault(os.path.basename(p), []).append(lib)
             else:
                 bad.setdefault(lib, os.path.relpath(p, top))
         for m in NAME.findall(data):
@@ -80,6 +85,8 @@ def look(name, top, skip, runtime):
                 opened.setdefault(lib, os.path.basename(p))
     print('%s: %d 32-bit files read; brought along: %s' % (name, read, ' '.join(sorted(brought)) or 'nothing'))
     print('%s: may be opened by name, and is nowhere here: %s' % (name, ' '.join('%s(%s)' % x for x in sorted(opened.items())) or 'nothing'))
+    for who, libs in sorted(boxed.items()):
+        print('%s: only in Steam\'s own box: %s (wants %s)' % (name, who, ' '.join(libs)))
     for lib, who in sorted(bad.items()):
         print('MISSING %s: %s wants %s' % (name, who, lib))
     return read, len(bad)

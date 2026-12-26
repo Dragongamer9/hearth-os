@@ -165,7 +165,13 @@ fn look(runtime: &Path) -> Look {
 fn look_at_game(runtime: &Path) -> Look {
     let Some(socket) = game_screen(runtime) else { return Look::Unknown };
     let file = runtime.join("hearth-look.png");
+    // gamescope takes it the next time something on the screen changes: one asked for the last time may have come since.
+    let late = std::fs::symlink_metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d < Duration::from_secs(10));
+    let before = late.then(|| read_theirs(&file).map(|b| look_at_png(&b))).flatten().unwrap_or(Look::Unknown);
     let _ = std::fs::remove_file(&file);
+    if before == Look::Drawn {
+        return before;
+    }
     let asked = Command::new("/bin/timeout").args(["10", "/usr/bin/gamescopectl", "screenshot"]).arg(&file).env("XDG_RUNTIME_DIR", runtime).env("GAMESCOPE_WAYLAND_DISPLAY", socket).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
     if !asked.is_ok_and(|s| s.success()) {
         return Look::Unknown;

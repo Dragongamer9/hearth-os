@@ -268,7 +268,9 @@ written for it. The window that asks for a password is GNOME's too (gcr).
 - **`hearth-library`** (`games/library`, Rust): Hearth's own list of your games for Hearth Sync, which `nimbus` answers on Debian. Cloud games
   aren't on it: they need Hearth's older Game Mode, which isn't here.
 - **The 32-bit libraries** are those Valve's own list asks of a system (`steam-libs-i386`, checked in `checks.d/40-games.sh`), but
-  NetworkManager's; `games/tests/libs32.py` reads every 32-bit file of Steam's and Proton's for what it's linked to.
+  NetworkManager's, and what Proton's own parts are linked to; `games/tests/libs32.py` reads every 32-bit file of Steam's and Proton's for
+  that. Three parts of Proton (speech, video streamed off the internet, GStreamer's 3D effects) only find theirs in Steam's own box, which is
+  where Steam starts Proton: a 32-bit Windows program started without Steam goes on without them.
 - **Checked** by `checks.d/40-games.sh` (in the started system), `tests.d/40-games.sh` (a virtual PC with a software graphics card brought by the test:
   Vulkan draws in 64-bit and 32-bit, gamescope runs an X11 program, Proton runs a 64-bit and a 32-bit Windows program that draw with
   DXVK, MangoHud and GameMode with both kinds of program, Steam sets itself up, updates itself and shows its sign-in window with Decky Loader

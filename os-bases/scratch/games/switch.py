@@ -56,7 +56,9 @@ sleep 6; /usr/share/hearth/checks.d/games/xnames >> $HOME/steam-calls
   [ -w /dev/uinput ] && echo "Steam's own controller: yes" || echo "Steam's own controller: no"
   for e in /dev/input/event*; do n="$(cat /sys/class/input/${e##*/}/device/name)"; [ -r $e ] && echo "can read: $n" || echo "can't read: $n"; done; } >> $HOME/steam-calls 2>&1
 pgrep -x mangoapp > /dev/null && echo "overlay: still running" >> $HOME/steam-calls
-gamescopectl screenshot $HOME/game-mode.png >> $HOME/steam-calls 2>&1
+gamescopectl screenshot $HOME/game-only.png >> $HOME/steam-calls 2>&1; sleep 3
+[ -s $HOME/game-only.png ] && echo "gamescope's own picture: written" >> $HOME/steam-calls
+rm -f /tmp/gamescope.png; /usr/share/hearth/checks.d/games/xpicture >> $HOME/steam-calls 2>&1 && mv /tmp/gamescope.png $HOME/game-mode.png
 echo "decky: $(systemctl is-active hearth-decky@$USER.service)" >> $HOME/steam-calls
 sleep $(cat $HOME/steam-stays 2>/dev/null || echo 20)
 echo "decky, later: $(systemctl is-active hearth-decky@$USER.service), loaded: $(cd $HOME/homebrew/data && ls -d */hearth-loaded.json 2>/dev/null | tr '\n' ' ')" >> $HOME/steam-calls
@@ -165,7 +167,8 @@ pc.key('ret')
 check('the card opens the Hearth Store', pc.until('pgrep -u %s -f "hearth-store-app.*--app steam"' % ME, 30), pc.run('ps -u %s -o args= | tail -20' % ME)[0])
 time.sleep(12)
 pc.picture('hearth-scratch-store-steam')
-check('Steam\'s page: from Valve, not here yet', pc.shows('Valve') and pc.shows('Get') and pc.run('[ -e %s/steam.sh ]' % STEAM)[1] != 0, pc.words)
+# (its Get is too short a word to be read off its button: Enter presses it next)
+check('Steam\'s page: from Valve, not here yet', pc.shows('Valve') and pc.shows('Newest') and not pc.shows('Not opened yet') and pc.run('[ -e %s/steam.sh ]' % STEAM)[1] != 0, pc.words)
 pc.key('ret')
 time.sleep(25)
 pc.picture('hearth-scratch-store-steam-offline')
@@ -173,9 +176,18 @@ check('Get without the internet says so', pc.shows('online'), pc.words)
 check('and the button tries again', pc.shows('Try again'), pc.words)
 check('nothing is left half done', pc.run('[ -e %s/steam.sh ] || [ -e /home/%s/.local/bin/steam ]' % (STEAM, ME))[1] != 0)
 pc.run('nmcli networking on')
-check('the internet is back', pc.until('curl -sI --max-time 5 -o /dev/null https://repo.steampowered.com/', 90), pc.run('nmcli device; nmcli general; cat /etc/resolv.conf')[0])
+NET = 'curl -sSI --max-time 5 -o /dev/null https://repo.steampowered.com/'
+check('the internet is back, for the person too', pc.until(as_me(NET), 90), pc.run(as_me(NET + '; ls -lL /etc/resolv.conf; cat /etc/resolv.conf; nmcli device'))[0])
+pc.picture('hearth-scratch-store-steam-back')
+trying = 'pgrep -f "[h]earth-steam get" || [ -e /home/%s/.cache/hearth/steam/steam-launcher.part ] || [ -e /home/%s/.cache/hearth/steam/steam-launcher.tar.gz ]' % (ME, ME)
 pc.key('ret')
-check('Try again gets Steam from Valve', pc.until('[ -x %s/steam.sh ] && [ -L /home/%s/.local/bin/steam ]' % (STEAM, ME), 180, 0.5), pc.run('ls -la /home/%s/.cache/hearth/steam %s' % (ME, STEAM))[0])
+if not check('Enter tries again', pc.until(trying, 6, 0.2), pc.run('ps -u %s -o pid,args | tail -40' % ME)[0]):
+    pc.picture('hearth-scratch-store-steam-enter')
+    # (once more, so the rest can still be looked at: did the key get lost, or does it never do anything?)
+    pc.key('ret')
+    say('Enter once more: ' + ('tries again' if pc.until(trying, 6, 0.2) else 'nothing'))
+if not check('Try again gets Steam from Valve', pc.until('[ -x %s/steam.sh ] && [ -L /home/%s/.local/bin/steam ]' % (STEAM, ME), 180, 0.5)):
+    say('asked for without the Store: ' + pc.run('ls -la /home/%s/.cache/hearth/steam; ' % ME + as_me('timeout 90 hearth-steam get | tail -3'), 120)[0])
 time.sleep(5)
 pc.picture('hearth-scratch-store-steam-got')
 check('its page says it\'s here', pc.shows('Steam is here') and pc.shows('Not opened yet') and not pc.shows('Try again'), pc.words)
@@ -229,7 +241,7 @@ check('a controller is plugged in', pc.until("grep -qx 'Hearth test pad' /sys/cl
 # Twice: into Game Mode, out with Steam's "Switch to Desktop", and the same again with a Decky Loader that doesn't start.
 for what in ('Game Mode and back', 'Game Mode and back, once more'):
     first = what == 'Game Mode and back'
-    pc.run('rm -f /home/%s/steam-calls /home/%s/game-mode.png; echo %d > /home/%s/steam-stays' % (ME, ME, 60 if first else 20, ME))
+    pc.run('rm -f /home/%s/steam-calls /home/%s/game-*.png; echo %d > /home/%s/steam-stays' % (ME, ME, 60 if first else 20, ME))
     if not first:
         pc.run("mv /usr/lib/hearth-decky/PluginLoader /tmp/PluginLoader; printf '#!/bin/sh\\nexit 1\\n' > /usr/lib/hearth-decky/PluginLoader; chmod 755 /usr/lib/hearth-decky/PluginLoader")
     why, log = switch(what, 240)
@@ -243,6 +255,7 @@ for what in ('Game Mode and back', 'Game Mode and back, once more'):
     check(what + ': "Switch to Desktop" is what ended it', 'desktop asked for' in log, log)
     check(what + ': nothing counts as failed', why == '', why)
     check(what + ': the performance overlay runs beside Steam', 'overlay: running, its settings: /run/user/1000/hearth-steam-mangohud.conf' in calls and 'overlay: still running' in calls, calls)
+    check(what + ': gamescope writes its picture when asked (hearth-login goes by it)', "gamescope's own picture: written" in calls, calls[-600:] + pc.run('grep -a xwm: /home/%s/.local/share/nimbus/gamescope.log | tail' % ME)[0])
     words = fetch('/home/%s/game-mode.png' % ME, 'hearth-scratch-game-mode' + ('' if first else '-2'))
     check(what + ': and its numbers are on the screen', 'FPS' in words and 'CPU' in words, words)
     if first:
