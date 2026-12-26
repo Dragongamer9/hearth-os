@@ -159,6 +159,7 @@ fn main() {
     log.all(&mut m);
     let _ = std::fs::remove_file(&sock);
     end_children();
+    serve::tidy(Path::new(&runtime));
     exit(code);
 }
 

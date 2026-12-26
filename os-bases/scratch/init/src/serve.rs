@@ -57,6 +57,16 @@ pub fn hand_over(runtime: &str, socket: &Path, limit: Duration) -> bool {
     true
 }
 
+/// After signing out: what a desktop left lying in /run/user (sockets, "the desktop is up"). logind empties the folder then, but not for
+/// somebody whose servers go on; the next start of a desktop, and the login screen, must not take them for real. Folders stay: Podman's are there.
+pub fn tidy(runtime: &Path) {
+    for e in std::fs::read_dir(runtime).into_iter().flatten().flatten() {
+        if e.file_type().is_ok_and(|t| !t.is_dir()) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -69,6 +79,18 @@ mod tests {
         for t in ["hearth-app@.timer", "hearth-store-check.timer", "hearth-claude-update.timer", "hearth-app-history.timer", "hearth-vaultwarden.service", "syncthing.service", "x"] {
             assert!(!is_server(t), "{t}");
         }
+    }
+
+    #[test]
+    fn a_desktop_leaves_nothing_that_looks_like_one() {
+        let d = std::env::temp_dir().join(format!("hearth-tidy-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("containers/storage")).unwrap();
+        std::fs::write(d.join("containers/storage/x"), "").unwrap();
+        std::fs::write(d.join("hearth-shell-up"), "").unwrap();
+        let _s = std::os::unix::net::UnixListener::bind(d.join("wayland-0")).unwrap();
+        tidy(&d);
+        assert!(!d.join("hearth-shell-up").exists() && std::fs::symlink_metadata(d.join("wayland-0")).is_err() && d.join("containers/storage/x").exists());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
