@@ -104,6 +104,19 @@ class Drivers(unittest.TestCase):
             self.assertFalse(m.from_scratch(), 'anything with dpkg is Debian')
 
 
+class NearlyFull(unittest.TestCase):
+    def test_the_drive_that_fills_up_is_the_one_with_your_files(self):
+        """There /var is in the read-only system, which is always full: the desktop warned at every sign-in, over whatever you did."""
+        m = load('os/system_files/usr/libexec/nimbus/hearth-diskguard', 'guard')
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(d + '/usr/bin')
+            self.assertEqual(m.where(d), '/var', 'Debian, as always')
+            open(d + '/usr/bin/hearth-update', 'w').close()
+            self.assertEqual(m.where(d), '/var/lib')
+            open(d + '/usr/bin/bootc', 'w').close()
+            self.assertEqual(m.where(d), '/var')
+
+
 class SystemParts(unittest.TestCase):
     """hearth-admin: the Store's request goes to hearth-extra for what's in its list, and to hearth-system-part for everything else."""
 

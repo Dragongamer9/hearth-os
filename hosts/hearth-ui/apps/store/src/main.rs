@@ -601,7 +601,8 @@ impl App {
     /// A quick update to offer for this entry (made for this Hearth OS, newer than what runs).
     pub fn part_offer(&self, e: &Entry) -> Option<catalog::Part> {
         // A Store app's update is its own (state: Update), never a quick update to something built in.
-        if e.kind == Kind::Store {
+        // Nor one for what can't work on this Hearth (its page says why).
+        if e.kind == Kind::Store || !e.cant.is_empty() {
             return None;
         }
         e.part.as_ref().filter(|p| self.refused.get(&p.id) != Some(&p.version)).and_then(|p| {

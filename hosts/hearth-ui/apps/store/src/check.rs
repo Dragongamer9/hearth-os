@@ -157,6 +157,9 @@ pub fn daily() -> i32 {
             // (never system parts: they ask for the admin password, so only when you press Update)
             let Some(p) = e.part.as_ref().filter(|p| !p.system) else { continue };
             // A Store app (not in this Hearth OS) only updates once you've got it: never installed by itself.
+            if !e.cant.is_empty() {
+                continue; // (it can't work on this Hearth: nothing to tell about)
+            }
             let store = e.kind == crate::catalog::Kind::Store;
             let have = crate::parts::have(&p.id);
             let up = if store { crate::parts::store_offer(p, have.as_ref(), &hearth) } else { crate::parts::offer(p, have.as_ref(), &hearth) };

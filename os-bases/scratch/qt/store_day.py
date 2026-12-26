@@ -76,6 +76,8 @@ def extra_version(d, i):
 # ================================================================ store
 def store(d):
     pc = d.pc
+    t = root(d, '/usr/libexec/nimbus/hearth-diskguard status')[0]
+    d.check('the drive with your files is the one that\'s watched', '"size": 4' in t, t)     # (the test's own is 40 GB)
     # ---- Tailscale, by mouse, with the administrator's password
     d.check('Tailscale isn\'t here before', root(d, 'command -v tailscale || echo none')[0].strip().endswith('none'))
     if page(d, 'tailscale', 'tailscale') and main_button(d, 'pgrep -x pkexec'):

@@ -1766,6 +1766,12 @@ pub fn find<'a>(a: &'a App, word: &'a str) -> E<'a, Msg> {
 
 // ------------------------------------------------------------------ 7. Library
 
+/// The coloured parts of "Space used", in thousandths: none for what takes nothing, a sliver for what takes very little.
+pub fn space_shares(v: [f64; 3]) -> [u16; 3] {
+    let total: f64 = v.iter().sum();
+    v.map(|x| if x <= 0.0 { 0 } else { ((x / total) * 1000.0).round().max(1.0) as u16 })
+}
+
 pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let p = a.p;
     let tn = tone(&p);
@@ -1775,7 +1781,9 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let flat_shared: Vec<&fh::Update> = a.one.flat_ups.iter().filter(|u| u.shared).collect();
     let hub_ups = hub_updates(a);
     let n_up = hearth_ups.len() + parts.len() + a.one.flat_ups.len() + hub_ups.len();
-    let n_apps = a.inst.len() + a.one.flat_have.len() + a.one.hub_have.len();
+    // Hearth's apps you got here: AppImages, and its own Store apps (Forge, Tailscale...). Built-in ones are under Hearth parts.
+    let mine: Vec<&hearth_store::catalog::Entry> = a.cat.apps.iter().filter(|e| a.got(e)).collect();
+    let n_apps = mine.len() + a.one.flat_have.len() + a.one.hub_have.len();
     let checked = if a.one.last_check > 0 { format!("checked {}", view::ago_pub(a, a.one.last_check)) } else { "not checked yet".into() };
     let head = row![
         column![title("Library", f(72.0), tn.text), t(format!("{n_apps} apps, {n_up} updates, {checked}."), f(19.0), tn.muted)].spacing(z(10.0)),
@@ -1789,7 +1797,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let filters = row![
         pill(&p, "Updates", Some(n_up), lf.is_empty(), Msg::One(M::LibFilter(String::new()))),
         pill(&p, "Everything", Some(n_apps), lf == "all", Msg::One(M::LibFilter("all".into()))),
-        pill(&p, "Hearth", Some(a.inst.len()), lf == "hearth", Msg::One(M::LibFilter("hearth".into()))),
+        pill(&p, "Hearth", Some(mine.len()), lf == "hearth", Msg::One(M::LibFilter("hearth".into()))),
         pill(&p, "Flatpak", Some(a.one.flat_have.len()), lf == "flat", Msg::One(M::LibFilter("flat".into()))),
         pill(&p, "AppImage", Some(a.one.hub_have.len()), lf == "hub", Msg::One(M::LibFilter("hub".into()))),
     ]
@@ -1831,8 +1839,8 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
         }
     } else {
         if lf == "all" || lf == "hearth" {
-            for e in a.cat.apps.iter().filter(|e| a.inst.contains_key(&e.id)) {
-                let v = a.inst.get(&e.id).map(|i| short(&i.version)).unwrap_or_default();
+            for &e in &mine {
+                let v = a.inst.get(&e.id).map(|i| &i.version).or(a.parts.get(&e.id).map(|h| &h.version)).map(|v| short(v)).unwrap_or_default();
                 rows = rows.push(line(Src::Hearth, e.name.clone(), v, hearth_action(a, e)));
             }
         }
@@ -1866,10 +1874,16 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     // space per store
     let flat_bytes: f64 = a.one.flat_have.iter().map(|h| parse_size(&h.size)).sum();
     let hub_bytes: f64 = a.one.hub_have.iter().map(|(s, _)| std::fs::metadata(hub::file_for(s)).map(|m| m.len() as f64).unwrap_or(0.0)).sum();
-    let hearth_bytes: f64 = a.inst.values().map(|i| i.size as f64).sum();
-    let total = (flat_bytes + hub_bytes + hearth_bytes).max(1.0);
-    let seg = |c: Color, v: f64| -> E<'a, Msg> { container(Space::new()).width(Length::FillPortion(((v / total) * 1000.0).round().max(1.0) as u16)).height(Length::Fixed(z(12.0))).style(look::bx(c, 3.0, None)).into() };
-    let bar = row![seg(EMBER, hearth_bytes), seg(COBALT, flat_bytes), seg(JADE, hub_bytes)].spacing(2.0);
+    let hearth_bytes: f64 = mine.iter().map(|e| a.inst.get(&e.id).map(|i| i.size).or(e.part.as_ref().map(|p| p.size)).unwrap_or(0) as f64).sum();
+    let seg = |c: Color, w: u16| -> E<'a, Msg> { container(Space::new()).width(Length::FillPortion(w)).height(Length::Fixed(z(12.0))).style(look::bx(c, 3.0, None)).into() };
+    let shares = space_shares([hearth_bytes, flat_bytes, hub_bytes]);
+    let mut bar = Row::new().spacing(2.0);
+    for (c, w) in [EMBER, COBALT, JADE].into_iter().zip(shares).filter(|(_, w)| *w > 0) {
+        bar = bar.push(seg(c, w));
+    }
+    if shares == [0; 3] {
+        bar = bar.push(seg(tn.line, 1)); // nothing here yet: an empty bar
+    }
     let gb = |v: f64| if v >= 1e9 { format!("{:.1} GB", v / 1e9) } else { format!("{} MB", (v / 1e6).round() as u64) };
     side = side.push(side_card(a, column![
         title2("Space used", f(22.0), tn.text),
@@ -1904,6 +1918,13 @@ pub fn parse_size(s: &str) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn space_used_shows_only_what_takes_space() {
+        assert_eq!(space_shares([0.0; 3]), [0; 3], "a new PC: an empty bar, never three equal parts");
+        assert_eq!(space_shares([3e9, 1e9, 0.0]), [750, 250, 0]);
+        assert_eq!(space_shares([5e9, 1.0, 0.0]), [1000, 1, 0]);
+    }
 
     #[test]
     fn letters_and_sizes() {

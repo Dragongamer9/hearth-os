@@ -518,7 +518,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         Page::Settings => crate::one::settings(a),
         Page::App(id) if a.dlg.is_none() => match a.entry(id) {
             Some(e) if e.test => w11::test_page(a, e),
-            Some(e) if e.part.is_none() || e.kind == Kind::Store => w11::app_page(a, e),
+            Some(e) if e.part.is_none() || e.kind == Kind::Store || !e.cant.is_empty() => w11::app_page(a, e),
             _ => page_body(a),
         },
         _ => page_body(a),

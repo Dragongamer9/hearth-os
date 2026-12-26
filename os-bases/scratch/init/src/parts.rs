@@ -179,7 +179,7 @@ impl Parts {
             return Err("a bad name".into());
         }
         if let Some(why) = self.also["notHere"][id].as_str() {
-            return Err(format!("{why}, so nothing changed"));
+            return Err(format!("{why} Nothing changed"));
         }
         if !layers::sha256_of(file).map_err(e2s)?.eq_ignore_ascii_case(sha256.trim()) {
             return Err("the download doesn't match the list's SHA-256, so nothing changed".into());
@@ -326,7 +326,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("hearth-parts-also-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("system")).unwrap();
-        let also = |own: &str| json!({"os": ["1.18"], "builtIn": {"notes": own}, "mustHave": {"store": ["app", "knows this Hearth"]}, "notHere": {"session": "it comes with Hearth's own updates here"}});
+        let also = |own: &str| json!({"os": ["1.18"], "builtIn": {"notes": own}, "mustHave": {"store": ["app", "knows this Hearth"]}, "notHere": {"session": "It comes with Hearth's own updates here."}});
         let parts = |own: &str| Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "scratch".into(), is_root: false, also: also(own), system: d.join("system") };
         let p = parts("1.18.5");
         let builtin = d.join("builtin");
