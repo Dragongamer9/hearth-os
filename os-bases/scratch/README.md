@@ -506,6 +506,13 @@ taken out. Nothing is sent: open the stick on another PC and attach the newest f
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Hibernating isn't offered (`programs/README.md`).
 
+**Written down, not built: "write here" for a clean Windows drive.** An installed Hearth opens a Windows C: read-only even when Windows was
+shut down properly. A person could choose, drive by drive, to write there: in Files, right-click the drive (and in its Properties), "Let Hearth
+write here", with a question that says what it means and a way back in the same place. What it needs: a picture the owner approves first; the
+choice kept by the drive's own number, never by its letter, and off by default; at every start and every plugging in, the same checks as now
+(`init/src/keep.rs`), so an asleep Windows (Fast Startup too), a dirty NTFS or an XFS still opens read-only and says why; never from the USB
+stick; and test 73 with it on: every byte of an asleep or unclean Windows unchanged. What the Debian edition does there hasn't been compared.
+
 **The screen goes and comes back** (a TV switched off and on, a cable): the desktop and what was open on it are there again
 (`ScreenBack.qml` in Mantel; `tests.d/79-screen-back.sh`, with sleeping, on Firebox and on labwc). Not tried: Game Mode (gamescope has no screen in
 the virtual PCs), and any real graphics card. The virtual 3D card is black after sleeping until the next sign-in; the plain one isn't.

@@ -11,10 +11,10 @@ sudo modprobe vgem 2>/dev/null; sudo udevadm settle 2>/dev/null; sudo chmod 666 
 [ -e /dev/dri/renderD128 ] || { echo "WRONG: no render node on this machine"; exit 1; }
 if [ "$kind" = debian ]; then
   # Installed with Hearth's own installer, as boot-good-vm.sh does.
-  echo "DOWNLOAD $(sudo skopeo inspect --raw "docker://$from" | python3 -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]) >> 20)') MB"
+  packed=$(sudo skopeo inspect --raw "docker://$from" | python3 -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]) >> 20)'); echo "DOWNLOAD $packed MB"
   sudo skopeo copy -q "docker://$from" "oci:$W/oci:hearth" || { echo "WRONG: couldn't get $from"; exit 1; }
   echo "$from" > "$W/oci.ref"; truncate -s 60G "$W/disk.img"; loop=$(sudo losetup -fP --show "$W/disk.img")
-  printf '{"mode":"whole","disk":"%s","user":{"name":"tester","full":"Tester","password":"%s"},"hostname":"hearth-numbers","timezone":"UTC","edition":"peppermint","firmware":false,"signin":"always"}' "$loop" "$P" \
+  printf '{"mode":"whole","disk":"%s","user":{"name":"tester","full":"Tester","password":"%s"},"hostname":"hearth-numbers","timezone":"UTC","edition":"peppermint","firmware":false,"signin":"auto","kargs":["hearth.mode=desktop"]}' "$loop" "$P" \
     | sudo podman run --rm -i --privileged --pid=host --net=host -v /dev:/dev -v /run/udev:/run/udev -v "$repo/os/live/src:/src:ro" -v "$W/oci:/usr/share/hearth/image:ro" \
       -v "$W/oci.ref:/usr/share/hearth/image.ref:ro" -e HEARTH_INSTALL_TEST=1 --security-opt label=disable quay.io/fedora/fedora-bootc:43 \
       sh -c 'dnf -y -q install dosfstools e2fsprogs btrfs-progs efibootmgr openssl >/dev/null 2>&1; exec /src/hearth-install run' > "$W/install.log" 2>&1
@@ -30,9 +30,9 @@ if [ "$kind" = debian ]; then
   sync; sudo umount "$W/m"; sudo losetup -d "$loop"
 else
   out=$(realpath "$from")
-  DATA_MIB=12288 HEARTH_REAL=1 "$s/disk.sh" "$out" "$W/disk.img" 'good=a' empty 'hearth.test.shell=ttyS1' >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
+  DATA_MIB=12288 HEARTH_REAL=1 "$s/disk.sh" "$out" "$W/disk.img" 'good=a' empty 'hearth.test.shell=ttyS1 hearth.mode=desktop' >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
   mdel -i "$W/disk.img@@1M" ::/hearth/installer        # (installed, not the stick)
-  echo "DOWNLOAD $(($(stat -c %s "$out/system-real.sqfs") >> 20)) MB"
+  packed=$(($(stat -c %s "$out/system-real.sqfs") >> 20)); echo "DOWNLOAD $packed MB"
 fi
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$W/vars"
-timeout 5400 python3 "$s/session/same_numbers.py" "$W/disk.img" "$W/vars" "$kind" "$P"
+timeout 5400 python3 "$s/session/same_numbers.py" "$W/disk.img" "$W/vars" "$kind" "$P" "$packed"

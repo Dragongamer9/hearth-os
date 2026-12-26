@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The same numbers on any Hearth in the same virtual PC (.github/scripts/scratch-same-numbers.sh: the released Debian edition, and Hearth from
-scratch): from power on to the sign-in page, from the password to the desktop, three times; then memory at rest after five minutes, and
-how long Settings and the browser take to open for the first time.   same_numbers.py DISK FIRMWARE_SETTINGS debian|scratch PASSWORD"""
+scratch): from power on to the desktop with automatic sign-in (what both do by themselves after installing), three times; then memory at rest after five minutes, and
+how long Settings and the browser take to open for the first time.   same_numbers.py DISK FIRMWARE_SETTINGS debian|scratch PASSWORD PACKED_MB"""
 import json
 import os
 import re
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pc import Pc, check, fails, say  # noqa: E402
 import atrest_look  # noqa: E402
 
-DISK, VARS, KIND, PASSWORD = sys.argv[1:5]
+DISK, VARS, KIND, PASSWORD, PACKED = sys.argv[1:6]
 UP, PAGE = '/run/user/1000/hearth-shell-up', '/run/user/*/hearth-greeter-ready'
 OPEN = r'''
 import json, subprocess, sys, time
@@ -28,7 +28,7 @@ while time.time() - t < 80 and not new:
     time.sleep(0.05)
 print(json.dumps({'s': round(time.time() - t, 2) if new else None, 'windows': [w['title'] for w in new]}))
 '''
-got = {'power on to the sign-in page': [], 'of that, Linux and Hearth': [], 'password to the desktop': []}
+got = {'power on to the desktop, s': [], 'of that, Linux and Hearth, s': []}
 
 
 def as_me(pc, cmd):
@@ -78,25 +78,18 @@ if KIND == 'scratch':       # (its first start makes the account, as the Debian 
     if not check('the account is made', pc.until('[ -e %s ]' % UP, 150)):
         finish()
     time.sleep(20)
+    # Signing in by itself, as the installer leaves both.
+    check('it signs in by itself from now on', '"auto"' in pc.run('rm -f /etc/nimbus/no-autologin; hearth-people signin-from-mark; tr -d " " < /etc/hearth/signin.json')[0], pc.run('cat /etc/hearth/signin.json')[0])
     off(pc)
 for n in (1, 2, 3, 4):      # (the first makes things once: said, not counted)
     pc, on = start(n)
-    if not page(pc):
-        finish()
-    linux, at = since(pc, PAGE)
-    say('start %d: %.1f s from power on to the sign-in page, %.1f of them Linux and Hearth' % (n, at - on, linux))
-    time.sleep(6)
-    pc.picture('%s-page-%d' % (KIND, n))
-    pc.type(PASSWORD)
-    t = time.time()
-    pc.key('ret')
-    if not check('start %d: signed in' % n, pc.until('[ -e %s ]' % UP, 200), pc.run('ls /run/user/1000; loginctl')[0]):
+    if not check('start %d: the desktop is up by itself' % n, pc.listen() and pc.until('[ -e %s ]' % UP, 300), pc.run('uptime; cat /home/*/.local/share/nimbus/session.log | tail -8; loginctl; systemctl --failed --no-legend 2>/dev/null')[0]):
         pc.picture('%s-not-in-%d' % (KIND, n))
         finish()
-    desk = since(pc, UP)[1] - t
-    say('start %d: %.1f s from the password to the desktop' % (n, desk))
+    linux, at = since(pc, UP)
+    say('start %d: %.1f s from power on to the desktop, %.1f of them Linux and Hearth; %s' % (n, at - on, linux, pc.run('pgrep -xl "firebox|labwc|kwin_wayland"')[0].replace('\n', ' ')))
     if n > 1:
-        for k, v in zip(got, (at - on, linux, desk)):
+        for k, v in zip(got, (at - on, linux)):
             got[k].append(v)
     if n < 4:
         time.sleep(15)
@@ -142,6 +135,6 @@ off(pc)
 mid = lambda v: sorted(v)[len(v) // 2] if v else None
 row = {k: mid(v) for k, v in got.items()}
 row.update({'memory in use at rest, MB': num.get('USED'), 'as "not available", MB': num.get('NOT-AVAILABLE'), 'busy at rest, % of one processor': num.get('BUSY'),
-            'used on its partition, GB': round(int(size) / 1e9, 2) if re.fullmatch(r'\s*\d+\s*', size) else size, **{k + ', s': v for k, v in opened.items()}})
+            'the system on the drive, GB': round((int(size) + (int(PACKED) << 20 if KIND == 'scratch' else 0)) / 1e9, 2) if re.fullmatch(r'\s*\d+\s*', size) else size, 'to download, MB': int(PACKED), **{k + ', s': v for k, v in opened.items()}})
 print('NUMBERS %s %s' % (KIND, json.dumps(row)))
 finish()
