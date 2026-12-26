@@ -84,7 +84,7 @@ run_themes() {
   export XDG_RUNTIME_DIR=/tmp/xdg-themes HOME=/tmp/home-themes
   rm -rf "$XDG_RUNTIME_DIR" "$HOME"; mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus" "$HOME/.config/nimbus"; chmod 700 "$XDG_RUNTIME_DIR"
   : >"$HOME/.local/share/nimbus/welcome-done"
-  printf '{"look":"hearth","mode":"dark","screenOffMinutes":0,"defaults":2,"dockIconSize":40}\n' >"$HOME/.local/share/nimbus/desktop.json"
+  printf '{"look":"hearth","mode":"dark","screenOffMinutes":0,"dockIconSize":40}\n' >"$HOME/.local/share/nimbus/desktop.json"
   mkdir -p /tmp/rc-themes && cp /tmp/rc-hearth/rc.xml /tmp/rc-themes/rc.xml
   printf 'quickshell -p %s >%s/shell.log 2>&1 &\n' "$SH" "$XDG_RUNTIME_DIR" >/tmp/rc-themes/autostart
   dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
