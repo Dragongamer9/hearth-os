@@ -128,6 +128,8 @@ pub fn run_forever() -> i32 {
     let mut watched: Vec<String> = Vec::new();
     let mut last_scan = Instant::now() - Duration::from_secs(60);
     let mut devs: Vec<ir::Dev> = Vec::new();
+    // (what was wanted for a device and didn't happen, how often, and when last)
+    let mut failed: std::collections::HashMap<String, (Option<String>, u32, Instant)> = Default::default();
     loop {
         let m = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
         if m != seen {
@@ -178,6 +180,8 @@ pub fn run_forever() -> i32 {
         if !paused {
             let f = front();
             let mut changed = false;
+            // Unplugged: plugged in again, it's tried at once.
+            failed.retain(|n, _| devs.iter().any(|d| d.name == *n));
             for d in &devs {
                 let presets = ir::presets(&d.name);
                 if presets.is_empty() {
@@ -189,11 +193,22 @@ pub fn run_forever() -> i32 {
                 if want == have {
                     continue;
                 }
-                let ok = match &want {
-                    Some(p) => ir::start(&d.name, p).is_ok(),
-                    None => ir::stop(&d.name).is_ok(),
+                if failed.get(&d.name).is_some_and(|(w, tries, at)| *w == want && at.elapsed() < again_after(*tries)) {
+                    continue;
+                }
+                let done = match &want {
+                    Some(p) => ir::start(&d.name, p),
+                    None => ir::stop(&d.name),
                 };
-                if ok {
+                if let Err(why) = &done {
+                    let tries = failed.get(&d.name).filter(|(w, _, _)| *w == want).map_or(1, |(_, n, _)| n + 1);
+                    if tries == 1 && want.is_some() {
+                        notify(why);
+                    }
+                    failed.insert(d.name.clone(), (want.clone(), tries, Instant::now()));
+                }
+                if done.is_ok() {
+                    failed.remove(&d.name);
                     if !now.get("on").map(Value::is_object).unwrap_or(false) {
                         now["on"] = json!({});
                     }
@@ -221,9 +236,25 @@ pub fn run_forever() -> i32 {
     }
 }
 
+/// When a profile that didn't turn on is tried again: each try starts a Python program, so never every second. Another profile, or none, is
+/// tried at once.
+fn again_after(tries: u32) -> Duration {
+    Duration::from_secs(match tries {
+        0 | 1 => 10,
+        2 => 60,
+        _ => 600,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_profile_that_does_not_start_is_not_tried_all_the_time() {
+        assert!(again_after(1) >= Duration::from_secs(10) && again_after(2) > again_after(1) && again_after(3) > again_after(2));
+        assert_eq!(again_after(3), again_after(400), "and never sooner again");
+    }
 
     #[test]
     fn the_profile_that_fits_wins_and_everywhere_is_the_rest() {
