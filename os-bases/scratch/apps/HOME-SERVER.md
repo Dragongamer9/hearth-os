@@ -69,7 +69,8 @@ Studio are the person's own**: they start a minute after that person signs in, o
 
 **Here** (`init/src/serve.rs`, off until an administrator turns it on): `hearth-home-server serve-always on`. While that person isn't signed in, a small service manager runs
 as them with their servers only, never before the screen is up. Signing in waits for nothing: it lets go at once, and the desktop's own timers start the servers again,
-so they're away for about a minute then, and the same after signing out. It has no switch in Settings yet: that needs a picture and the owner's okay.
+so they're away for about a minute then, and the same after signing out. It has no switch in Settings yet: that needs a picture and the owner's okay. Tried in run 52024152922 with six servers: at the login screen, for the desktop after a sign-in,
+and after signing out again; turned off, nothing of it runs.
 
 **On Debian** (not built; the owner's choice) it would be `loginctl enable-linger NAME`: systemd then starts that person's whole service manager with the PC and
 never ends it. What could go wrong, from reading `os-bases/peppermint/build.sh` and the services:
