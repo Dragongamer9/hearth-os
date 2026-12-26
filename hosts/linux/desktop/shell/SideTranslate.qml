@@ -13,6 +13,7 @@ Item {
     property string fix: ""              // "engine" | "voices" | "listen" | "read": the button that puts it right
     property var working: null
     property var speaking: null
+    property int read: 0                 // how many times it was read out to the end
     property string choosing: ""         // "from" | "to": the list of languages is open
     property var has: null               // what this PC has (hearth-layout side ready)
     readonly property string key: sp ? sp.from + ">" + sp.to + ">" + words.text.trim() : ""
@@ -22,8 +23,9 @@ Item {
     function check() { sp.run(["ready"], null, r => { pg.has = r.ok ? r : null; if (r.ok && r.engine && r.engine.ok === false) pg.trouble(r.engine.error, "engine"); else if (pg.fix === "engine") pg.trouble("", ""); }); }
     Component.onDestruction: if (sp) { sp.words = words.text; sp.lastGot = got; sp.lastGotFor = gotFor; sp.stop(working); sp.stop(speaking); }
     function back() { if (choosing !== "") { choosing = ""; words.forceActiveFocus(); return true; } if (hearing) { sp.stop(sp.ear); sp.ear = null; sp.earState = ""; return true; } return false; }
-    function put(what, text) { if (what === "langs") { const l = text.split(","); sp.speak(l[0], l[1]); } else if (what === "listen") listen(); else if (what === "copy") copy(); else { words.text = text; now(); } }
-    function state_() { return { got: got, fresh: fresh, note: note, fix: fix, speaking: !!speaking }; }
+    // (for the checks. "aloud", not "listen": quickshell has a command of its own called that, "ipc listen", and takes the word for it)
+    function put(what, text) { if (what === "langs") { const l = text.split(","); sp.speak(l[0], l[1]); } else if (what === "aloud") listen(); else if (what === "copy") copy(); else { words.text = text; now(); } }
+    function state_() { return { got: got, fresh: fresh, note: note, fix: fix, speaking: !!speaking, read: read }; }
     function trouble(t, f) { note = t; fix = f; }
 
     // a moment after you stop writing, or at once for what was copied, said or read off the screen
@@ -54,7 +56,7 @@ Item {
     function listen() {
         if (speaking) { sp.stop(speaking); speaking = null; return; }
         if (!fresh) return;
-        speaking = sp.run(["say"], { text: got, lang: sp.to }, r => { pg.speaking = null; if (!r.ok) pg.trouble(r.error, r.off ? "voices" : ""); });
+        speaking = sp.run(["say"], { text: got, lang: sp.to }, r => { pg.speaking = null; if (r.ok) pg.read++; else pg.trouble(r.error, r.off ? "voices" : ""); });
     }
     function put_right() {
         switch (fix) {

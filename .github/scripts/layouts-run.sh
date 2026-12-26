@@ -82,7 +82,8 @@ done
 # Whole themes (docs/mockups/checklists/whole-themes.md): Settings' Themes page; each theme tried on a running Mantel,
 # pictured with its question, then put back by Go back, by running out of time, and by Mantel starting again.
 # The side panel (board 9): each tab against stand-ins (.github/scripts/side-standins.py), and nothing left running after
-# (a call Mantel didn't take is written down: it used to look like a panel that did nothing. Never an empty word: give it one)
+# (a call Mantel didn't take is written down: it used to look like a panel that did nothing. Quickshell's own words, listen, wait, show, call and prop, never
+# arrive as part of a call: "side put listen" was taken for its "ipc listen", twice)
 sp() { timeout 20 quickshell ipc -p "$SH" call side "$@" 2>>"$OUT/side-calls.txt" || echo "side $*: exit $?" >>"$OUT/side-calls.txt"; }
 sp_wait() { for i in $(seq 40); do sp state | grep -q "$1" && return 0; sleep 0.5; done; err "side: $2: $(sp state | cut -c1-900)"; return 1; }
 side_panel() {
@@ -97,9 +98,9 @@ side_panel() {
   sp ask "How are the trains?"; sp_wait 'Quiet night' "Ithil's answer"
   touch /tmp/side/ithil.off; sp ask "Are you there?"; sp_wait "Ithil isn't running" "Ithil being off"; sleep 1; shot "themes-42-$t-side-off"; rm -f /tmp/side/ithil.off
   sp open translate; sleep 2; sp put text "Can you bring the truck around to silo four?"; sp_wait '"fresh":true' "the translation"; sleep 1; shot "themes-43-$t-side-translate"
-  sp put listen now; for n in $(seq 20); do grep -q '^voices ef_dora' /tmp/side/log && break; sleep 0.5; done
+  sp put aloud now; for n in $(seq 20); do grep -q '^voices ef_dora' /tmp/side/log && break; sleep 0.5; done
   grep -q '^voices ef_dora' /tmp/side/log || err "side: it wasn't read out: $(tail -3 "$OUT/side-calls.txt" | tr '\n' ' ') $(sp state | grep -o '"page":.*')"
-  sp_wait '"note":"".*"speaking":false' "reading out loud didn't end well"
+  sp_wait '"speaking":false,"read":[1-9]' "it was never read out to the end"
   sp open phone; sp_wait '"w":472' "the phone's screen"; sleep 1; sp put press 0.5,0.5; sp put type hi; sleep 1; shot "themes-44-$t-side-phone"
   grep -q '^phone 0200' /tmp/side/log && grep -q '01000000026869' /tmp/side/log || err "side: pressing and typing didn't reach the phone"
   sp put reply "Glad to hear it"; sleep 1; grep -q '^connect reply .*"replyId": "r1", "message": "Glad to hear it"' /tmp/side/log || err "side: the answer didn't go: $(grep ^connect /tmp/side/log | tail -2)"

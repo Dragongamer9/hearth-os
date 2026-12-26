@@ -92,6 +92,15 @@ class Rules(unittest.TestCase):
         self.assertEqual(js('[S.chat(null),S.chat({chat:7}),S.chat({chat:[null,{who:"her",text:"hi"}]})]'), [[], [], [{'who': 'her', 'text': 'hi'}]])
         self.assertEqual(js('[S.pair(null),S.pair({from:"es",to:"es"}),S.pair({from:"zz",to:"fr"})]'), [{'from': 'en', 'to': 'es'}, {'from': 'es', 'to': 'en'}, {'from': 'en', 'to': 'fr'}])
 
+    def test_the_checks_calls_arrive(self):
+        """quickshell's command line takes these for its own commands (ipc listen, ipc wait, ...), wherever they stand in a call."""
+        t = (ROOT / '.github/scripts/layouts-run.sh').read_text()
+        calls = re.findall(r'(?:^|[;&|{(]\s*|\bdo )sp ([^;|&)\n]*)', t, re.M)
+        self.assertGreater(len(calls), 20)
+        for c in calls:
+            words = re.sub(r'"[^"]*"', '', c).split()
+            self.assertFalse({'listen', 'wait', 'show', 'call', 'prop'} & set(words), c)
+
     def test_it_fits_together(self):
         rs = dict(re.findall(r'\("([a-z]{2})", "([A-Z][a-z]+)"\)', (ROOT / 'hosts/hearth-layout/src/side/talk.rs').read_text().split('];')[0]))
         self.assertEqual(rs, dict(js('S.LANGS')))
