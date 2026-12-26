@@ -46,6 +46,7 @@ firebox-libxkbcommon MIT
 firebox-pixman MIT
 firebox-scenefx MIT
 firebox-wlroots MIT
+firefox MPL-2.0 | toolkit/content/license.html
 flac BSD-3-Clause AND GPL-2.0-or-later AND LGPL-2.1-or-later
 flatpak LGPL-2.1-or-later
 fontconfig HPND-sell-variant AND MIT

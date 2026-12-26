@@ -52,5 +52,5 @@ jobs:
           exit $fail
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: session-pictures, path: "hearth-scratch-*.png\n*.log", if-no-files-found: ignore }
+        with: { name: session-pictures, retention-days: 7, path: "hearth-scratch-*.png\n*.log", if-no-files-found: ignore }
 # (run again by changing this line: 17)

@@ -121,7 +121,7 @@ and the player count. None of them writes to a drive. The Home server's and the 
   best with somebody who knows the law; they can also be left out, or be something people Get.
 - **License texts and the source.** `sources/sources.py` collects both for everything that's fetched and every Rust part, and the build stops
   without them (`parts.d/97-licenses.sh`). People read them in `/usr/share/licenses` (`LIST.txt` first); no page of Settings shows them, on
-  Debian neither, so that would need a picture first. The source can go up beside an image, or be promised in writing for three years:
+  Debian neither, so that would need a picture first. `sources.py bundle` makes one folder of all of it and `check` says whether it's whole. The source can go up beside an image, or be promised in writing for three years:
   the owner's to choose with the first publishing. Beside it is simpler, and nobody has to answer a letter.
 - **Lights on a USB cable**: OpenRGB needs the right to talk to any such device, a keyboard among them, for every program the person runs. Hearth
   from scratch gives nobody that (`devices/udev`, rule 72). A helper of Hearth's own that only sets lights would be the way.
@@ -133,7 +133,7 @@ Looked up on Dec 26, 2026. The project on GitHub is public.
 | What | Who can get it |
 | --- | --- |
 | The recipes, this file, every branch | everybody |
-| What a run keeps: the whole system (`scratch-system`, 3 days), what it's built from (`scratch-built`, 14 days), the start-up files (`hearth-scratch`, 90 days: 178 copies there now), a USB image (14 days) | anybody signed in to GitHub, whoever they are. Nvidia's driver and Proton are inside |
+| What a run keeps: the whole system (`scratch-system`, 2 days), what it's built from (`scratch-built`, 14 days: `BUILT` needs it), the start-up files (`hearth-scratch`, 7 days; 178 older copies are there for up to 90), a USB image (14 days) | anybody signed in to GitHub, whoever they are. Nvidia's driver and Proton are inside |
 | What a run says (its log and notes) | the short notes everybody, the whole log anybody signed in |
 | The pictures and lists of `hearth-scratch-pictures` | only who may write to the project: it's a draft |
 | A release, the Store's list | nothing of Hearth from scratch is there |

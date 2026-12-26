@@ -90,6 +90,18 @@ class Parity(unittest.TestCase):
                 self.assertIn(listed[name[:-6] + '.service'][0], ('on', 'there'), name)
 
 
+class Kept(unittest.TestCase):
+    def test_nothing_lies_open_longer_than_it_has_to(self):
+        """A public project's runs can be got by anybody signed in to GitHub: each says how long it keeps what it made (90 days when it doesn't)."""
+        flows = HERE.parents[2] / '.github/workflows'
+        for f in sorted(flows.glob('scratch-*.yml')):
+            for m in re.finditer(r'uses: actions/upload-artifact@v4(.*?)(?=\n      - |\n  \w|\Z)', f.read_text(), re.S):
+                self.assertRegex(m.group(1), r'retention-days: ([1-9]|1\d|2\d|30)\b', f.name + m.group(1)[:120])
+        base = (flows / 'scratch-base.yml').read_text()
+        self.assertRegex(base, r'name: scratch-system, .*retention-days: 2\b')
+        self.assertRegex(base, r'name: hearth-scratch\n +retention-days: 7\b')
+
+
 class PackedMemory(unittest.TestCase):
     def test_two_that_set_it_up_never_meet(self):
         """Both at once at the start, and the PC had no packed memory at all (run 51977811751)."""
