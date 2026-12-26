@@ -876,8 +876,11 @@ mod tests {
         let mut b = HeaderBar::new();
         b.width = 400;
         assert_eq!(b.button_at(399.0), Some(Button::Close));
-        assert_eq!(b.button_at(330.0), Some(Button::Maximize));
-        assert_eq!(b.button_at(290.0), Some(Button::Minimize));
+        // 26 wide each, inside the border, as on today's
+        assert_eq!(b.button_at(373.0), Some(Button::Close));
+        assert_eq!(b.button_at(372.0), Some(Button::Maximize));
+        assert_eq!(b.button_at(346.0), Some(Button::Minimize));
+        assert_eq!(b.button_at(320.0), None);
         assert_eq!(b.button_at(100.0), None);
     }
 }

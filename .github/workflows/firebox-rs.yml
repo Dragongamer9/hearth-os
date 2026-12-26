@@ -42,9 +42,9 @@ jobs:
       - name: Build and unit tests
         shell: bash
         run: |
-          mkdir -p /tmp/rscache /tmp/out
+          mkdir -p /tmp/rscache /tmp/out; code=0
           docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out -v /tmp/rscache:/cache debian:trixie \
-            bash /src/.github/scripts/firebox-rs-build.sh /src /out; code=$?
+            bash /src/.github/scripts/firebox-rs-build.sh /src /out || code=$?
           sudo chown -R "$(id -u)" /tmp/out /tmp/rscache
           # only this crate's own output is rebuilt every time; keep the cache to its dependencies
           rm -rf /tmp/rscache/target/release/incremental

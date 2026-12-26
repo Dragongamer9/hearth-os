@@ -916,7 +916,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
                         any_mouse = true;
                         match mouse_bind(b, context, &mut wrong) {
                             Some(b) => add_mouse(&mut c.mouse, b),
-                            None => wrong.push(format!("mousebind in {name}: button {:?}, action {:?}", b.text("button"), b.text("action"))),
+                            None => wrong.push(format!("mousebind in {name}: button {:?}, action {:?}", b.text("button"), mouse_when(b))),
                         }
                     }
                 }
@@ -1003,8 +1003,14 @@ pub fn parse(text: &str) -> Result<Config, String> {
     Ok(c)
 }
 
+/// When a <mousebind> is meant: its "action" attribute. The <action>s inside it have the same name; those have words of
+/// their own inside them.
+fn mouse_when(b: &Node) -> Option<String> {
+    b.children("action").find(|a| a.kids.is_empty() && !a.text.is_empty()).map(|a| a.text.to_ascii_lowercase())
+}
+
 fn mouse_bind(b: &Node, context: Context, wrong: &mut Vec<String>) -> Option<MouseBind> {
-    let when = match b.text("action")?.to_ascii_lowercase().as_str() {
+    let when = match mouse_when(b)?.as_str() {
         "press" => MouseWhen::Press,
         "release" => MouseWhen::Release,
         "click" => MouseWhen::Click,
@@ -1357,6 +1363,17 @@ mod tests {
             <keybind key='F8'><action name='Close'/></keybind><keybind key='F8'><action name='None'/></keybind>
             </keyboard></labwc_config>").unwrap();
         assert_eq!(c.keys.len(), 2);
+    }
+
+    #[test]
+    fn a_mouse_bindings_action_isnt_the_action_inside_it() {
+        let c = parse("<labwc_config><mouse><context name='Title'>
+            <mousebind button='W-Left' action='DoubleClick'><action name='Close'/><action name='Raise'/></mousebind>
+            <mousebind><button>Right</button><action>Click</action><action name='Iconify'/></mousebind>
+            </context></mouse></labwc_config>").unwrap();
+        assert_eq!(c.wrong, Vec::<String>::new());
+        assert_eq!((c.mouse[0].when, c.mouse[0].mods.logo, c.mouse[0].actions.len()), (MouseWhen::DoubleClick, true, 2));
+        assert_eq!((c.mouse[1].when, c.mouse[1].actions.clone()), (MouseWhen::Click, vec![Action::Iconify]));
     }
 
     #[test]

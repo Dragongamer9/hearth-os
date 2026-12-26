@@ -387,7 +387,7 @@ fn branches(a: &Node, inside: bool, wrong: &mut Vec<String>) -> Branches {
 
 /// Every <action> directly in `node`. `inside`: in an If or ForEach, where another one isn't taken.
 pub fn parse_all(node: &Node, inside: bool, wrong: &mut Vec<String>) -> Vec<Action> {
-    node.children("action").filter_map(|a| parse(a, inside, wrong)).collect()
+    node.children("action").filter(|a| !a.kids.is_empty()).filter_map(|a| parse(a, inside, wrong)).collect()
 }
 
 pub fn parse(a: &Node, inside: bool, wrong: &mut Vec<String>) -> Option<Action> {
