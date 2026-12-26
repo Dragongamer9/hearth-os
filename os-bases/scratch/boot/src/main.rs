@@ -209,12 +209,12 @@ fn newer_one(root: &mut Directory, esp: Option<Handle>) {
     while pick != "a" {
         let program = read(root, &format!("\\hearth\\boot\\{pick}.efi"));
         let sum = text_raw(root, &format!("\\hearth\\boot\\{pick}.sum"));
-        let r = match program {
+        let r: Result<(), String> = match program {
             Some(p) if sum.as_deref() == Some(loader_sum(&p).as_str()) => {
                 watchdog(TRY_SECONDS);
                 let r = run(&p, &format!("{LOADER_WORD}{pick}"), esp, || {});
                 watchdog(0);
-                r.and(Err("ended".into()))
+                r.and_then(|_| Err("ended".to_string()))
             }
             Some(_) => Err("isn't whole".to_string()),
             None => Err("can't be read".to_string()),

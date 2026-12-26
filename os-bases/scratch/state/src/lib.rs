@@ -397,7 +397,7 @@ mod tests {
 
     #[test]
     fn a_start_program_knows_who_started_it() {
-        let wide = |t: &str| t.encode_utf16().chain([0]).flat_map(|c| c.to_le_bytes()).collect::<Vec<u8>>();
+        let wide = |t: &str| t.encode_utf16().chain([0]).flat_map(|c| c.to_le_bytes()).collect::<alloc::vec::Vec<u8>>();
         assert_eq!(loader_told(&wide("hearth.loader=g12")).as_deref(), Some("g12"));
         for t in ["", "hearth.loader=a", "hearth.loader=../x", "hearth.loader=", "Hearth OS", "\u{1}hearth.loader=g1"] {
             assert_eq!(loader_told(&wide(t)), None, "{t}");
