@@ -126,7 +126,8 @@ for n in range(1, ROUNDS + 1):
     time.sleep(2)
     pc.monitor('system_wakeup' if n % 2 else 'sendkey ret')
     t0 = time.time()
-    if not check('round %d: it wakes up' % n, pc.until('true', 60)):
+    # (what's typed on the shell's line while it wakes is lost: it's asked anew every few seconds)
+    if not check('round %d: it wakes up' % n, pc.listen()):
         break
     say('  awake again after %.1f s' % (time.time() - t0))
     if pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call lock state | grep -q "\\"locked\\":true"'))[1] == 0:
@@ -230,7 +231,8 @@ answers('after that', 3)
 
 # ---- a full disk: said, nothing lost, signing out and in still works
 pc.run('fallocate -l $(($(df --output=avail -B1 /data | tail -1) - 3000000)) /data/fill 2>/dev/null; dd if=/dev/zero of=/data/fill2 bs=64k 2>/dev/null; sync; df /data | tail -1')
-old = pc.run('sha256sum /home/%s/.local/share/nimbus/desktop.json' % ME)[0]
+FILES = "import glob, json, sys\nfor f in sorted(glob.glob('/home/%s/.local/share/nimbus/*.json') + glob.glob('/home/%s/.config/nimbus/*.json') + glob.glob('/home/%s/.config/hearth/*.json')):\n  try: json.load(open(f)); print('whole', f)\n  except ValueError as e: print('BROKEN', f, e)" % (ME, ME, ME)
+old = pc.run("python3 - <<'E'\n%s\nE" % FILES)[0]
 pc.run(as_me('quickshell ipc -p /usr/share/nimbus/desktop/shell call launcher pinned'))
 answers('with the disk full', 3)
 pc.run(as_me('nimbus-mode logout'))
@@ -239,8 +241,8 @@ time.sleep(4)
 pc.type(PASSWORD)
 pc.key('ret')
 check('with the disk full, signing out and in works', up())
-t = pc.run('python3 -m json.tool < /home/%s/.local/share/nimbus/desktop.json >/dev/null && echo WHOLE; rm -f /data/fill /data/fill2; sync' % ME)[0]
-check('your settings are whole', 'WHOLE' in t, (old, t))
+t = pc.run("rm -f /data/fill /data/fill2; sync; python3 - <<'E'\n%s\nE" % FILES)[0]
+check('every settings file that was there is there, and whole (%d)' % len(old.split('\n')), 'whole' in old and 'BROKEN' not in t and set(old.split('\n')) <= set(t.split('\n')), (old, t))
 time.sleep(5)
 pc.run('(sleep 1; poweroff) &')
 try:

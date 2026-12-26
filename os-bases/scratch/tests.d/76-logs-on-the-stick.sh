@@ -17,7 +17,7 @@ once() { # LOG: a start left alone, its power cut once the logs had time to come
 }
 file() { rm -f "$w/log.out"; mcopy -n -i "$w/stick.img@@$((at * 512))" "::/$1" "$w/log.out" || fail "$1 isn't on the stick: $(mdir -b -i "$w/stick.img@@$((at * 512))" ::/ 2>&1)"; }
 once stick1; file "Hearth log 1.txt"
-for t in "Nothing was sent" "had not got to the screen" "This start's logs" "hearth-init.log" "This PC's parts"; do grep -qF -- "$t" "$w/log.out" || fail "the log on the stick doesn't say: $t"; done
+for t in "Nothing was sent" "had not got to the screen" "This start's logs" "hearth-init.log" "This PC's parts"; do grep -aqF -- "$t" "$w/log.out" || { mdir -i "$w/stick.img@@$((at * 512))" ::/; echo "$(wc -c < "$w/log.out") bytes, beginning: $(head -c 700 "$w/log.out" | cat -v)"; cp "$w/log.out" "$w/zz-the-log.txt"; fail "the log on the stick doesn't say: $t"; }; done
 grep -qE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}' "$w/log.out" && fail "a hardware address is in it"
 echo "the first one: $(wc -c < "$w/log.out") bytes"
 once stick2; file "Hearth log 2.txt"
