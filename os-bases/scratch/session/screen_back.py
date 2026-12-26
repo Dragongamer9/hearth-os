@@ -42,15 +42,47 @@ def up():
 
 
 def look(name):
-    """What the screen itself shows, as dots. Never the window manager's own copy (Pc.picture falls back to that): it's whole
-    while the screen is black."""
+    """What the screen itself shows, as dots. The window manager's own copy (Pc.picture falls back to that) is whole while the screen is
+    black: it only counts on virtio, where QEMU has no picture just because the card shows one that was drawn in 3D; when that
+    card shows nothing QEMU's picture says so, in one colour."""
     pc.inside = False
     colours = pc.picture(name)
-    if pc.inside:
+    if pc.inside and CARD != 'virtio':
         say('  (the card gave no picture, only the window manager did: %s is not counted)' % name)
         pc.inside = False
         return 0, b''
     return colours, subprocess.run(['pngtopnm', name + '.png'], capture_output=True).stdout
+
+
+def differ(a, b):
+    """How much of the screen differs between two pictures."""
+    return 1.0 if len(a) != len(b) or not a else sum(1 for i in range(0, len(a) - 3, 300) if abs(a[i] - b[i]) > 12) / (len(a) / 300)
+
+
+def own_copy(name):
+    pc.inside = True
+    pc.picture(name)
+    pc.inside = False
+    return subprocess.run(['pngtopnm', name + '.png'], capture_output=True).stdout
+
+
+def why_still(name):
+    """Which of them stands still: the screen, the window manager or Mantel."""
+    a, own = look(name + '-screen')[1], own_copy(name + '-own')
+    say('  STILL %s: the screen and the window manager\'s own picture differ in %.0f %%' % (name, differ(a, own) * 100))
+    said = pc.run(as_me('timeout 8 hearth-mantel-ipc call launcher open; echo code $?'))[0]
+    time.sleep(3)
+    own2, b = own_copy(name + '-own-open'), look(name + '-screen-open')[1]
+    say('  STILL asked itself to open the launcher (%s): its own picture changed %.0f %%, the screen %.0f %%' % (' '.join(said.split()), differ(own, own2) * 100, differ(a, b) * 100))
+    pc.run(as_me('timeout 8 hearth-mantel-ipc call launcher close'))
+    time.sleep(25)
+    a = look(name + '-later')[1]
+    pc.key('meta_l')
+    time.sleep(3)
+    say('  STILL left alone for 25 s, then the key: the screen changed %.0f %%' % (differ(a, look(name + '-later-open')[1]) * 100))
+    pc.key('esc')
+    say('  STILL Mantel says: ' + ' | '.join(pc.run("cat $(ls -t /home/%s/.local/share/nimbus/*.log | grep -v -e session -e firebox | head -2) | tail -14 | cut -c1-220" % ME)[0].split('\n')))
+    time.sleep(1)
 
 
 def lit(name, limit=20):
@@ -66,13 +98,15 @@ def lit(name, limit=20):
             b = look(name + '-launcher')[1]
             pc.key('esc')
             time.sleep(1.5)
-            moved = sum(1 for i in range(0, min(len(a), len(b)) - 3, 300) if abs(a[i] - b[i]) > 12) / max(len(a) / 300, 1)
+            moved = differ(a, b)
             say('  %s: %.0f %% of the screen changed when the launcher opened' % (name, moved * 100))
-            if len(a) == len(b) and moved > 0.03:
+            if moved > 0.03:
                 return took
             why = 'a picture that stands still'
         time.sleep(2)
     say('  %s: %s' % (name, why))
+    if why != 'black':
+        why_still(name)
     return None
 
 
@@ -179,12 +213,17 @@ for wm in ('firebox', 'labwc'):
         break
 
     # ---- the cable, by itself
+    whole = look('%s-%s-0-whole' % (CARD, wm))[1]
     for n in (1, 2):
         screen_is('off')
         time.sleep(3)
         gone = pc.run(as_me('wlr-randr | grep -c "Enabled: yes"'))[0].strip()
         check('%s: it noticed that the screen went (%d)' % (wm, n), gone == '0', state())
         screen_is('on')
+        time.sleep(5)
+        now = look('%s-%s-%d-same' % (CARD, wm, n))[1]
+        same = differ(whole, now)
+        check('%s: the whole desktop is there again as it was (%d), %.1f %% of it differs' % (wm, n, same * 100), same < 0.03)
         t = lit('%s-%s-%d-plugged' % (CARD, wm, n))
         check('%s: the picture is back after the screen was unplugged (%d)' % (wm, n), t is not None, state())
         if t is not None:

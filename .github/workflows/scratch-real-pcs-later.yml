@@ -38,9 +38,9 @@ jobs:
         run: |
           n=${{ matrix.test }}
           if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-900)"; else touch failed; cat "$n.log"; grep -E 'WRONG|FAILED|NO DRIVER' "$n.log" | cut -c1-900 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; grep -aE -A14 'Directory for|bytes, beginning' "$n.log" | cat -v | cut -c1-300 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, the log::/"; echo; tail -45 "$n.log" | cat -v | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
-          grep -aE 'black|back|WRONG|----|launcher opened|not counted|stands still|taken inside' "$n.log" | grep -avE 'on it:|made ' | cat -v | cut -c1-330 > look.txt; split -l 26 look.txt look-; for f in look-*; do awk 'BEGIN{ORS="%0A"} {print}' "$f" | sed "s/^/::notice title=The screen::/"; echo; done
+          grep -aE 'black|back|WRONG|----|launcher opened|not counted|stands still|STILL|differs' "$n.log" | grep -avE 'on it:|made ' | cat -v | cut -c1-900 > look.txt; split -l 14 look.txt look-; for f in look-*; do awk 'BEGIN{ORS="%0A"} {print}' "$f" | sed "s/^/::notice title=The screen::/"; echo; done
           grep -E '^\[ *[0-9]+ s\]' "$n.log" | grep -v picture | cut -c1-420 | tail -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo; [ ! -e failed ]
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-later-${{ matrix.test }}", path: "*.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 7)
+# (tried again by changing this number: 8)
