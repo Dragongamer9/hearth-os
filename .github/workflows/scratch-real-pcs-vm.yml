@@ -33,7 +33,7 @@ jobs:
           cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
           sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI
-          (cd out/root && sudo find . -print0 | sudo cpio --null -o -H newc --quiet) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
+          (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
       - name: In virtual PCs
         run: |
           n=${{ matrix.test }}
