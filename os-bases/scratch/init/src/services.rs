@@ -1018,7 +1018,8 @@ impl Manager {
     // ------------------------------------------------------------------ timers
 
     fn start_timer(&mut self, unit: &str) -> Result<(), String> {
-        let path = self.unit_file(unit).ok_or(format!("Unit {unit} could not be found."))?;
+        // (hearth-app@ntfy.timer is made from hearth-app@.timer, as services are)
+        let path = self.unit_file(unit).or_else(|| self.unit_file(&format!("{}@.timer", unit.split_once('@')?.0))).ok_or(format!("Unit {unit} could not be found."))?;
         if Self::masked(&path) {
             return Err(format!("Unit {unit} is masked."));
         }
@@ -1783,6 +1784,26 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&out).unwrap(), "one\ntwo\nstop\n");
         assert!(m.start_unit("nothing").unwrap_err().contains("could not be found"));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_timer_made_from_a_template_starts_its_own_service() {
+        // Home server's apps (hearth-app@ntfy.timer): enabled, but after a restart none of them was found
+        let d = place("template-timer");
+        std::fs::write(d.join("usr/app@.service"), format!("[Service]\nType=oneshot\nExecStart=/bin/sh -c 'echo %i >> {}'\n", d.join("ran").display())).unwrap();
+        std::fs::write(d.join("usr/app@.timer"), "[Timer]\nOnStartupSec=1s\n[Install]\nWantedBy=timers.target\n").unwrap();
+        let mut m = manager(&d);
+        m.enable("app@ntfy.timer", true).unwrap();
+        assert!(m.start_unit("nothing@x.timer").is_err());
+        m.start_all();
+        assert_eq!(m.info("app@ntfy.timer").state, State::On);
+        let begun = Instant::now();
+        while !d.join("ran").exists() && begun.elapsed() < Duration::from_secs(8) {
+            m.tick();
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(std::fs::read_to_string(d.join("ran")).unwrap(), "ntfy\n");
+        m.stop_all(Duration::from_secs(5));
     }
 
     #[test]
