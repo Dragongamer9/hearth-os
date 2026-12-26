@@ -29,7 +29,7 @@ PanelWindow {
     screen: Quickshell.screens.find(s => s.name === onScreen) || MainScreen.screen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-bardock-edit"
-    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

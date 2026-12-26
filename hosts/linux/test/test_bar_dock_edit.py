@@ -82,6 +82,10 @@ class Sheet(unittest.TestCase):
         for f in users:
             self.assertRegex(f.read_text().split('SayBox {', 1)[1][:200], r'onEscaped: .*(forceActiveFocus|focusEditKeys)', f.name)
 
+    def test_the_editor_has_the_keys_while_it_is_open(self):
+        """Opened from Settings, the keys stayed in Settings behind it: Esc didn't close it and Enter changed settings nobody saw."""
+        self.assertIn('WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive', ED)
+
     def test_nothing_takes_a_name_qml_keeps_for_itself(self):
         """A signal called "left" in SayBox (Dec 26, 2026) stopped all of Mantel from loading: Item's own is final."""
         kept = r'(left|right|top|bottom|horizontalCenter|verticalCenter|baseline|anchors)'
