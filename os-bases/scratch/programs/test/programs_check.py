@@ -20,7 +20,7 @@ bad = []
 
 
 def check(what, good, more=''):
-    print(('ok: ' if good else 'WRONG: ') + what + ('' if good or more == '' else ' · ' + re.sub(r'\s+', ' ', str(more))[:700]), flush=True)
+    print(('ok: ' if good else 'WRONG: ') + what + ('' if good or more == '' else ' · ' + re.sub(r'\s+', ' ', str(more))[-1100:]), flush=True)
     if not good:
         bad.append(what)
     return bool(good)
@@ -230,17 +230,17 @@ def sharing():
     check('who is connected can be asked', code == 0, out)
     # This PC opens a shared folder in Files (GVfs), as a person.
     code, out = person('''printf 'hearth\\nWORKGROUP\\nsharing words\\n' | gio mount smb://10.79.0.1/Shared; for i in 1 2 3 4 5 6 7 8; do ls "$XDG_RUNTIME_DIR"/gvfs/*/hello.txt 2>/dev/null && break; sleep 1; done
-cat "$XDG_RUNTIME_DIR"/gvfs/*/hello.txt; echo; gio list smb://10.79.0.1/ ; echo hi > "$XDG_RUNTIME_DIR"/gvfs/*/mine.txt 2>&1; gio mount -u smb://10.79.0.1/Shared; pkill -u hearth gvfsd; true''', session=True)
+cat "$XDG_RUNTIME_DIR"/gvfs/*/hello.txt; echo; gio list smb://10.79.0.1/ ; d=$(echo "$XDG_RUNTIME_DIR"/gvfs/*); echo hi > "$d/mine.txt"; gio mount -u smb://10.79.0.1/Shared; pkill -u hearth gvfsd; true''', session=True)
     check("another PC's shared folder opens in Files", 'from the living room' in out and os.path.exists(home + '/Shared/mine.txt'), out)
     # A Windows PC says it's there in its own way (WS-Discovery), and answers for shared folders.
     pc = subprocess.Popen(ns('python3', '/usr/libexec/hearth/wsdd.py', '--hostname', 'WINPC', '-i', 'far1', '-4', '-s'), stdout=subprocess.DEVNULL, stderr=open(T + '/winpc.log', 'w'))
     door = subprocess.Popen(ns('python3', '-c', 'import socket;s=socket.create_server(("0.0.0.0",445));\nwhile True: s.accept()[0].close()'))
     time.sleep(3)
-    code, out = person('''cd %s; for i in 1 2 3; do python3 -c 'import json,hearth_netshares as n; print(json.dumps(n.windows_servers()))' | tee /tmp/58-programs/run/w; grep -q WINPC /tmp/58-programs/run/w && break; sleep 2; done; gio list -a standard::display-name,standard::target-uri network:///; pkill -u hearth gvfsd; true''' % SHELL, session=True)
-    check('a Windows PC is found by itself', '"name": "WINPC"' in out, out + open(T + '/winpc.log').read()[-300:])
+    code, out = person('''cd %s; for i in 1 2 3; do python3 -c 'import json,hearth_netshares as n; print(json.dumps(n.windows_servers()))' | tee /tmp/58-programs/run/w; grep -q WINPC /tmp/58-programs/run/w && break; sleep 2; done; sleep 5; pgrep -af 'wsdd.py --source-port' && echo STILL-LOOKING; timeout 15 gio list -d -a standard::display-name,standard::target-uri wsdd:///; echo "code $?"; ls -la "$XDG_RUNTIME_DIR"/gvfsd; pkill -u hearth gvfsd; true''' % SHELL, session=True)
+    check('a Windows PC is found by itself', '"name": "WINPC"' in out, out[-1500:] + open(T + '/winpc.log').read()[-300:])
     pc.kill()
     door.kill()
-    check('and nothing looks for them afterwards', until(lambda: not run(['pgrep', '-f', 'wsdd.py'])[1].strip(), 15), run(['pgrep', '-af', 'wsdd.py'])[1])
+    check('and nothing looks for them afterwards', 'STILL-LOOKING' not in out and until(lambda: not run(['pgrep', '-f', 'wsdd.py'])[1].strip(), 15), run(['pgrep', '-af', 'wsdd.py'])[1])
     code, out = run(['python3', ADMIN + 'hearth-home-server-helper', 'apply'], input='{"shares": []}', env=me, timeout=120)
     check('sharing goes off again, and Samba with it', last(out).get('samba') == 'off' and until(lambda: not pid_of('smbd'), 20), out)
     check('and nothing answers to its name any more', until(lambda: not run(['pgrep', '-f', 'share-name'])[1].strip(), 45))
