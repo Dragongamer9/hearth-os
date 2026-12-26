@@ -71,9 +71,10 @@ jobs:
           grep -E '^built|: kept' try.log | tail -1 | cut -c1-200
           { for f in $(find out/sysroot -newer /tmp/before -type f -size +60k | grep -vE '\.a$|/include/'); do d=$(du -k "$f" | cut -f1); echo "$d KB ${f#out/sysroot}"; done; } | sort -rn | head -90 | note notice "what's new, big first"
           echo "LOST=$lost" >> "$GITHUB_ENV"
+      # (by when it was put there, -cnewer: CMake installs headers with the date they had in the source)
       - name: Kept
         if: ${{ !cancelled() }}
-        run: cd out; find sysroot host \( -newer /tmp/before -o -name '.from-toolchain' \) \( -type f -o -type l \) -print0 2>/dev/null | tar --zstd -cf ../built.tar.zst --null -T -; ls -la ../built.tar.zst
+        run: cd out; find sysroot host \( -cnewer /tmp/before -o -name '.from-toolchain' \) \( -type f -o -type l \) -print0 2>/dev/null | tar --zstd -cf ../built.tar.zst --null -T -; ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: "${{ matrix.what }}-built", path: built.tar.zst, retention-days: 14, compression-level: 0, if-no-files-found: ignore }

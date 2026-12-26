@@ -20,8 +20,8 @@ git              2.52.0  https://cdn.kernel.org/pub/software/scm/git/git-2.52.0.
 # --- the graphics info page
 libva-utils      2.22.0  https://github.com/intel/libva-utils/archive/refs/tags/2.22.0.tar.gz                                   7b57615c130427ec134bb5d2b80af516ce5bb19a40e89b1dab46a0d59760d96c meson -Ddrm=true -Dx11=false -Dwayland=true -Dtests=false
 wayland-utils    1.2.0   https://gitlab.freedesktop.org/wayland/wayland-utils/-/releases/1.2.0/downloads/wayland-utils-1.2.0.tar.xz d9278c22554586881802540751bcc42569262bf80cd9ac9b0fd12ff4bd09a9e4 meson
-mesa-demos       9.0.0   https://archive.mesa3d.org/demos/mesa-demos-9.0.0.tar.xz                                               first pr-mesademos
+mesa-demos       9.0.0   https://archive.mesa3d.org/demos/mesa-demos-9.0.0.tar.xz                                               3046a3d26a7b051af7ebdd257a5f23bfeb160cad6ed952329cdff1e9f1ed496b pr-mesademos
 # --- partitions, for making a Windows USB stick and a home server's drive
-parted           3.6     https://mirrors.kernel.org/gnu/parted/parted-3.6.tar.xz                                                first svc-autotools --disable-device-mapper --without-readline --disable-nls
+parted           3.6     https://mirrors.kernel.org/gnu/parted/parted-3.6.tar.xz                                                3b43dbe33cca0f9a18601ebab56b7852b128ec1a3df3a9b30ccde5e73359e612 svc-autotools --disable-device-mapper --without-readline --disable-nls
 # --- the screen reader's voice
 espeak-ng        1.52.0  https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz                                 bb4338102ff3b49a81423da8a1a158b420124b055b60fa76cfb4b18677130a23 pr-espeak
