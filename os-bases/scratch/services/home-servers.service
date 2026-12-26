@@ -1,0 +1,5 @@
+# People's own servers while nobody is signed in (init/src/serve.rs). Only on a PC where an administrator turned that on.
+if = /etc/hearth/serve-always
+run = /bin/hearth-session --serve
+restart = always
+stop-wait = 30

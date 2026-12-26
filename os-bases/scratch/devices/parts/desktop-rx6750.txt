@@ -1,0 +1,10 @@
+# A family member's PC: AMD Ryzen 7 5700, Radeon RX 6750 XT, NVMe, the first Logitech G15. No log of it yet: all by model.
+pci:v00001002d000073DFsv00000000sd00000000bc03sc00i00 | Radeon RX 6750 XT, Navi 22 (amdgpu) | model
+pci:v00001002d0000AB28sv00000000sd00000000bc04sc03i00 | its sound over HDMI (snd_hda_intel) | model
+pci:v00001022d00001637sv00000000sd00000000bc04sc03i00 | sound (snd_hda_intel) | model
+pci:v00001022d000043EEsv00000000sd00000000bc0Csc03i30 | USB (xhci_pci) | model
+pci:v0000144Dd0000A808sv0000144Dsd0000A801bc01sc08i02 | NVMe (nvme) | model (by kind)
+usb:v046DpC222d0000dc00dsc00dp00ic03isc00ip00in00 | the first G15's extra keys and screen (usbhid) | model
+hid:b0003g0001v0000046Dp0000C222 | the same (hid_lg_g15) | model
+? pci:v000010ECd00008168sv00000000sd00000000bc02sc00i00 | wired network, Realtek 1 Gb | model
+? pci:v000010ECd00008125sv00000000sd00000000bc02sc00i00 | wired network, Realtek 2.5 Gb | model
