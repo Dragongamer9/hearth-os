@@ -261,6 +261,26 @@ console.log(JSON.stringify({ desk: titles([], false).map(x => x[1]), app: titles
         self.assertIn('DeskState.dockLeft = side === "left" ? reserved : 0', dock, 'panels and icons keep clear of it')
         self.assertIn('On the left', (D / 'shell/ThemeMenus.qml').read_text())
 
+    @unittest.skipUnless(shutil.which('node'), 'node is needed')
+    def test_each_theme_has_its_own_icons(self):
+        """Every Hearth app has a picture in each theme's style, each a real SVG in its own colors."""
+        js = ''.join((D / 'shell' / f).read_text().replace('.pragma library', '') for f in ('theme-icons.js', 'icon-data.js'))
+        r = subprocess.run(['node', '-e', js + """
+const out = {};
+for (const t of ['macos', 'windows11', 'gnome', 'plasma']) for (const l of [true, false]) for (const k in APPS) {
+  if (!EXTRA[APPS[k][0]] && !icons[APPS[k][0]]) throw 'no picture ' + k; if (!COLORS[APPS[k][1]]) throw 'no color ' + k;
+  const s = svg(k, t, l, icons); if (s.indexOf('{c}') >= 0 || s.indexOf('undefined') >= 0 || s.indexOf('NaN') >= 0) throw k; out[t + l + k] = s; }
+console.log(JSON.stringify({ pics: out, names: Object.keys(APPS), none: [svg('firefox', 'macos', true, icons), svg('hearth-files', 'hearth', true, icons), svg('hearth-files', '', true, icons)] }));
+"""], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-400:])
+        o = json.loads(r.stdout)
+        import xml.dom.minidom
+        for k, v in o['pics'].items():
+            xml.dom.minidom.parseString(v)
+        self.assertEqual(o['none'], ['', '', ''], "other apps and Hearth's own look keep their icons")
+        missing = {p.stem for p in (D.parents[2] / 'branding/icons/apps').glob('hearth-*.svg')} - set(o['names']) - {'hearth-generic-app'}
+        self.assertEqual(missing, set())
+
 
 if __name__ == '__main__':
     unittest.main()
