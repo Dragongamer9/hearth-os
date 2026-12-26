@@ -896,7 +896,8 @@ fn take_back(o: &Old) -> R<Value> {
         g.remove(p.number);
     }
     let p = g.ends_at(o.part.number, last.max(o.part.last)).map_err(|e| format!("Debian's partition can't have its room back ({e}). Nothing was changed"))?;
-    if !out.is_empty() || p.last != o.part.last {
+    // (also when only one of the table's two copies was written before the power went)
+    if !out.is_empty() || p.last != o.part.last || !g.both_same(&f) {
         g.write(&f, false).map_err(|e| format!("the drive's partitions can't be written: {e}"))?;
         for q in &out {
             let _ = gpt::tell_kernel(&f, gpt::Tell::Remove, g.sector, q);

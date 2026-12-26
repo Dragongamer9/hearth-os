@@ -20,6 +20,8 @@ if [ "${2:-}" = look ]; then # (movecut.py asks this for every moment)   82-move
   else
     from_stick "cut$n-undo" "$img" undo "$v" || { grep -q 'nothing was moved on this drive' "$w/cut$n-undo.txt" || fail "undoing after $5"; }
     sfdisk -d "$img" | grep -v '^device' | sed "s#$img##" | diff "$w/table.before" - || fail "the partitions, undone after $5"
+    # (both copies of the table: the drive's first and last one say the same)
+    if grep -q '^UNDONE' "$w/cut$n-undo.txt"; then cmp <(dd if="$img" bs=512 skip=2 count=32 status=none) <(tail -c $((33 * 512)) "$img" | head -c $((32 * 512))) || fail "the table's spare copy, undone after $5"; fi
     debian_starts "cut$n-end" "$img" "$v"
   fi
   exit 0

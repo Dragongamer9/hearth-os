@@ -152,6 +152,11 @@ impl Gpt {
         Gpt::read_at(f, sector, total, 1).or_else(|e| Gpt::read_at(f, sector, total, total - 1).map_err(|_| e))
     }
 
+    /// Whether both copies of the table are whole and say the same. After a power cut between the two they don't.
+    pub fn both_same(&self, f: &File) -> bool {
+        [1, self.total - 1].iter().all(|at| Gpt::read_at(f, self.sector, self.total, *at).is_ok_and(|g| g.entries == self.entries))
+    }
+
     fn slot(&self, i: usize) -> &[u8] {
         &self.entries[i * ENTRY..(i + 1) * ENTRY]
     }
@@ -443,6 +448,28 @@ mod tests {
         assert_eq!(g.parts()[1].sectors(), n);
         assert_eq!(g.grow_last(2), None, "done once");
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn copies_that_differ_are_noticed_and_written_again() {
+        let (path, f) = image("copies", 64);
+        let mut g = Gpt::new(512, 64 << 20).unwrap();
+        g.add(2048, 2048, ESP, new_guid().unwrap(), "one").unwrap();
+        g.write(&f, true).unwrap();
+        assert!(g.both_same(&f));
+        // the power went after the spare copy was written, before the main one
+        let mut main = vec![0u8; 34 * 512];
+        f.read_exact_at(&mut main, 0).unwrap();
+        let mut more = Gpt::read(&f).unwrap();
+        more.add(4096, 2048, ESP, new_guid().unwrap(), "two").unwrap();
+        more.write(&f, false).unwrap();
+        f.write_all_at(&main, 0).unwrap();
+        let now = Gpt::read(&f).unwrap();
+        assert_eq!(now.parts().len(), 1);
+        assert!(!now.both_same(&f));
+        now.write(&f, false).unwrap();
+        assert!(now.both_same(&f));
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
