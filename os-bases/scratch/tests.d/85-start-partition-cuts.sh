@@ -10,7 +10,7 @@ SYSTEM="$w/tiny.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth
 pc="$w/sp.img" v="$w/sp.vars"; rm -f "$pc" "$v" "$w"/cut-*.img; truncate -s 64G "$pc"
 stick() { # NAME WRITES: from the stick, every write to the PC's drive kept
   : > "$2"; SECONDS_MOST=1200 VARS="$w/sp-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" \
-    -blockdev "driver=blklogwrites,node-name=t,file.driver=file,file.filename=$pc,log.driver=file,log.filename=$2,log-sector-size=512" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c; }
+    -blockdev "driver=blklogwrites,node-name=t,file.driver=file,file.filename=$pc,log.driver=file,log.filename=$2,log-sector-size=512" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c,request-merging=off; }
 rm -f "$w/sp-stick.vars"
 steps started < <(echo 'hearth-update status; [ -d /home/sam ] && [ "$(cat /home/sam/mine 2>/dev/null || echo mine)" = mine ] && echo STARTED-AFTER-A-CUT')
 try_cuts() { # NAME: starts the drives powercut.py made
@@ -24,7 +24,7 @@ look() { # NAME RULE BEFORE WRITES AFTER MADE
 # ---- installing
 steps sp-put < <(echo 'hearth-install run < /run/test/plan.json')
 echo '{"mode":"whole","disk":"/dev/vdc","id":"|THEPC|134217728","user":{"name":"sam","full":"Sam","password":"correct horse"},"hostname":"sams-pc","timezone":"UTC","signin":"start","kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}' > "$w/sp-put.d/plan.json"; pack sp-put
-cp --sparse=always "$pc" "$w/before.img"; stick sp-put "$w/writes.log" || fail "installing (the list of writes: $(du -m "$w/writes.log" | cut -f1) MB; $(said sp-put | grep -a "I/O error, dev" | head -2 | tr "\n" " "))"
+cp --sparse=always "$pc" "$w/before.img"; stick sp-put "$w/writes.log" || fail "installing (the list of writes: $(du -m "$w/writes.log" | cut -f1) MB; $(said sp-put | grep -a "I/O error" | head -2 | tr "\n" " " || true))"
 look installing install "$w/before.img" "$w/writes.log" "$pc" 2; rm -f "$w"/cut-*.img "$w/writes.log" "$w/before.img"
 "$here/run-disk.sh" "$pc" "$w/sp-first" "$w/started.steps" || fail "starting it"
 

@@ -6,7 +6,8 @@
 #   VARS      a file for the firmware's own settings (its start-up list), kept between starts.
 #   MMC=1     the disk is built-in storage (/dev/mmcblk0) instead of a virtual PC's own kind of disk. QEMU's firmware can't start
 #             from that, so KERNEL (a file) and APPEND (its start line) say what starts.
-#   WRITES=FILE  every write the virtual PC makes to the disk is kept there, in order (install/powercut.py reads it).
+#   WRITES=FILE  every write the virtual PC makes to the disk is kept there, in order (install/powercut.py reads it). QEMU may not join
+#                writes then: its list can't hold one of more than 1022 pieces, and the virtual PC gets a write error.
 #   SECONDS_MOST=N  how long it may take (420).   MEM=N  its memory in MB (2048).
 set -uo pipefail
 disk="$1"; log="$2"; second=()
@@ -15,7 +16,7 @@ vars="${VARS:-$(mktemp)}"; [ -s "$vars" ] || cp /usr/share/OVMF/OVMF_VARS_4M.fd 
 first=(-drive file="$disk",format=raw,if=virtio)
 if [ -n "${WRITES:-}" ]; then
   : > "$WRITES"
-  first=(-blockdev "driver=blklogwrites,node-name=hd,file.driver=file,file.filename=$disk,log.driver=file,log.filename=$WRITES,log-sector-size=512" -device virtio-blk-pci,drive=hd,bootindex=1)
+  first=(-blockdev "driver=blklogwrites,node-name=hd,file.driver=file,file.filename=$disk,log.driver=file,log.filename=$WRITES,log-sector-size=512" -device virtio-blk-pci,drive=hd,bootindex=1,request-merging=off)
 fi
 if [ -n "${MMC:-}" ]; then
   # (the second disk takes the first one's place too, so it's /dev/vdb as always)

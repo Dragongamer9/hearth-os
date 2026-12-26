@@ -3,7 +3,7 @@
 move_disk() { # IMG STEPS [WRITES]: qemu's words for them
   local d="-drive file=$1,format=raw,if=none,id=t"
   [ -z "${3:-}" ] || { : > "$3"; d="-blockdev driver=blklogwrites,node-name=t,file.driver=file,file.filename=$1,log.driver=file,log.filename=$3,log-sector-size=512"; }
-  echo "-drive file=$2,format=raw,if=virtio,readonly=on $d -device virtio-blk-pci,drive=t,serial=DEBIANS,addr=0x1c"
+  echo "-drive file=$2,format=raw,if=virtio,readonly=on $d -device virtio-blk-pci,drive=t,serial=DEBIANS,addr=0x1c${3:+,request-merging=off}"
 }
 from_stick() { # NAME IMG STEPS VARS [WRITES]
   # shellcheck disable=SC2046
