@@ -1,0 +1,35 @@
+# Hearth from scratch beside the Hearth OS on Debian people have: the released image is installed in a virtual PC and used, this Hearth goes
+# beside it, and back, three times (os-bases/scratch/install/real-debian.sh; the parts of the move are in tests.d/79 and 82).
+name: Hearth from scratch, moving a real Debian edition
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-replace-debian']
+    paths: ['.github/workflows/scratch-move-real.yml']
+permissions: { contents: read, actions: read, packages: read }
+concurrency: { group: "scratch-move-real-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo mkdir -p /mnt/out && sudo chown "$(id -u)" /mnt/out && ln -s /mnt/out out; sudo rm -rf /usr/local/share/boost
+          SYSTEM_RUN="$(tr -dc 0-9 < os-bases/scratch/install/SYSTEM-FROM)" os-bases/scratch/ci-system.sh out
+          bash os-bases/scratch/install/todays-programs.sh out; sudo apt-get install -y -qq flatpak skopeo podman >/dev/null; df -h / /mnt | tail -2
+      - name: The released Hearth OS on Debian
+        run: |
+          echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman pull -q ghcr.io/dragongamer9/hearth-peppermint:testing
+      - name: There and back, three times
+        run: |
+          if bash os-bases/scratch/install/real-debian.sh out ghcr.io/dragongamer9/hearth-peppermint:testing > move.log 2>&1; then echo "::notice title=The real Debian::passed: $(tail -1 move.log | cut -c1-600)"
+          else tr "\r" "\n" < move.log > m.log; cat m.log; echo; tail -45 m.log | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=The real Debian::/"; echo; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: move-real, path: '/mnt/out/install-test/*.txt', if-no-files-found: ignore }
+# run 1
+# run
