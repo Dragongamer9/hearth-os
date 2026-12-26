@@ -15,18 +15,36 @@ grep -q '^nm-openvpn:' "$root/etc/group" || printf 'nm-openvpn:x:88:\n' >> "$roo
 awk -F: '$3==88{n++} END{exit n==1?0:1}' "$root/etc/passwd" || { echo "error: number 88 is somebody else's in /etc/passwd"; exit 1; }
 printf 'd /var/lib/openvpn/chroot 0750 nm-openvpn nm-openvpn -\n' > "$root/usr/lib/tmpfiles.d/hearth-openvpn.conf"
 pr_size "OpenVPN"
-pr_bin ssh scp sftp ssh-add ssh-agent ssh-keygen ssh-keyscan rsync sshfs
+pr_bin ssh scp sftp ssh-add ssh-agent ssh-keygen ssh-keyscan rsync sshfs nano
 install -m755 "$sys/usr/bin/ssh-copy-id" "$root/bin/ssh-copy-id"; install -Dm644 "$sys/etc/ssh/ssh_config" "$root/etc/ssh/ssh_config"
-pr_size "ssh, rsync, sshfs"
+pr_size "ssh, rsync, sshfs, nano"
 # What you install for yourself in ~/.local/bin is found by its name, in every terminal.
 install -Dm644 "$here/../../os/system_files/etc/profile.d/hearth-local-bin.sh" "$root/etc/profile.d/hearth-local-bin.sh"
 grep -qs hearth-local-bin "$root/etc/bash.bashrc" || printf '%s\n' '[ -r /etc/profile.d/hearth-local-bin.sh ] && . /etc/profile.d/hearth-local-bin.sh' >> "$root/etc/bash.bashrc"
-# gsettings only reads and writes settings: asked at sign-in, it started GVfs all the same, which then stays. It's told to leave it alone.
-if head -c4 "$root/bin/gsettings" | grep -q ELF; then
-  mkdir -p "$root/usr/libexec/hearth"; mv "$(realpath "$root/bin/gsettings")" "$root/usr/libexec/hearth/gsettings"; rm -f "$root/bin/gsettings"
-  printf '#!/bin/sh\nGIO_USE_VFS=local exec /usr/libexec/hearth/gsettings "$@"\n' > "$root/bin/gsettings"; chmod 755 "$root/bin/gsettings"
-fi
-pr_miss=""; for f in "$root"/bin/{wimlib-imagex,openvpn,ssh,sftp,ssh-keygen,rsync,sshfs} "$root/usr/libexec/nm-openvpn-service" "$root/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so"; do
+# gsettings, and Flatpak when it's only asked something, start GVfs by what GLib loads for them (GIO_USE_VFS doesn't stop it), and it stays: at
+# sign-in, with nobody using it. They're given only what keeps settings. Installing, updating and starting apps have all of it.
+pr_gio="$root/usr/lib/hearth/gio-settings"; mkdir -p "$pr_gio"; ln -sfn ../../gio/modules/libdconfsettings.so "$pr_gio/libdconfsettings.so"
+[ -e "$pr_gio/libdconfsettings.so" ] || { echo "error: what keeps settings (dconf) isn't in the system"; exit 1; }
+for b in gsettings flatpak; do
+  if head -c4 "$root/bin/$b" | grep -q ELF; then mkdir -p "$root/usr/libexec/hearth"; f="$(realpath "$root/bin/$b")"; rm -f "$root/usr/libexec/hearth/$b"; mv "$f" "$root/usr/libexec/hearth/$b"; rm -f "$root/bin/$b"; fi
+done
+cat > "$root/bin/gsettings" <<'W'
+#!/bin/sh
+GIO_MODULE_DIR=/usr/lib/hearth/gio-settings exec /usr/libexec/hearth/gsettings "$@"
+W
+cat > "$root/bin/flatpak" <<'W'
+#!/bin/sh
+for a in "$@"; do
+  case "$a" in
+    -*) ;;
+    info|ps|list|override|remotes|config|permissions|permission-show) GIO_MODULE_DIR=/usr/lib/hearth/gio-settings exec /usr/libexec/hearth/flatpak "$@" ;;
+    *) break ;;
+  esac
+done
+exec /usr/libexec/hearth/flatpak "$@"
+W
+chmod 755 "$root/bin/gsettings" "$root/bin/flatpak"
+pr_miss=""; for f in "$root"/bin/{wimlib-imagex,openvpn,ssh,sftp,ssh-keygen,rsync,sshfs,nano} "$root/usr/libexec/nm-openvpn-service" "$root/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so"; do
   for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
 [ -z "$pr_miss" ] || { echo "error: libraries that aren't there:$pr_miss"; exit 1; }
 echo "::notice title=More programs::${pr_said% · }"

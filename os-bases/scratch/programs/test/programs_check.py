@@ -500,6 +500,8 @@ def more():
     code, out = run(['rsync', '-a', big + '/', T + '/copy/'])
     check('rsync copies', code == 0 and os.path.getsize(T + '/copy/a.bin') == 6 << 20, out)
     check('a phone\'s files can be a folder (sshfs)', run(['sshfs', '-V'])[0] == 0)
+    code, out = person('gsettings set org.gnome.desktop.interface cursor-size 48 && gsettings get org.gnome.desktop.interface cursor-size; flatpak list >/dev/null && echo listed; nano --version | head -1', session=True)
+    check('settings are kept, Flatpak answers, and nano is there', '48' in out.split() and 'listed' in out and 'GNU nano' in out, out)
     code, out = person('mkdir -p ~/.local/bin; printf "#!/bin/sh\\necho mine" > ~/.local/bin/of-my-own; chmod +x ~/.local/bin/of-my-own; bash -lc of-my-own; [ -e ~/.bashrc ] || echo ". /etc/bash.bashrc" > ~/.bashrc; bash -ic of-my-own')
     check('what you put in ~/.local/bin is found by its name', out.split().count('mine') == 2, out)
     code, out = run(['ffmpeg', '-hide_banner', '-encoders'])
@@ -521,6 +523,7 @@ def buttons():
     run(['modprobe', 'uinput'])
     pad = evdev.UInput({e.EV_KEY: [e.BTN_SOUTH, e.BTN_EAST, e.BTN_NORTH, e.BTN_WEST, e.BTN_START], e.EV_ABS: [(e.ABS_X, evdev.AbsInfo(0, -32768, 32767, 0, 0, 0)), (e.ABS_Y, evdev.AbsInfo(0, -32768, 32767, 0, 0, 0))]}, name='Pretend Pad')
     time.sleep(2)
+    os.chown(pad.device.path, 1000, -1)   # (as the person at the PC may read a controller: here nobody sits at it)
     code, out = run(['systemctl', 'enable', '--now', 'input-remapper'])
     up = check('turned on, it runs', code == 0 and until(lambda: run(['systemctl', 'is-active', 'input-remapper'])[1].strip() == 'active', 25), out + run(['journalctl', '-u', 'input-remapper', '-n', '25'])[1])
     conf = T + '/home/.config/input-remapper-2'

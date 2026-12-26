@@ -13,4 +13,4 @@ sshfs            3.7.3   https://github.com/libfuse/sshfs/releases/download/sshf
 libunistring     1.3     https://ftp.gnu.org/gnu/libunistring/libunistring-1.3.tar.xz                                          f245786c831d25150f3dfb4317cda1acc5e3f79a5da4ad073ddca58886569527 pr-tidy
 libratbag        0.18    https://github.com/libratbag/libratbag/archive/refs/tags/v0.18.tar.gz                                 8a7f8bf00c21ef5ad534e2804ed537f2fc6521a3932dd822c438e561a85a1bcd meson -Dtests=false -Dsystemd=false -Dlogind-provider=elogind -Ddocumentation=false -Ddbus-root-dir=/usr/share/dbus-1 -Dudev-dir=/usr/lib/udev
 # --- the small editor most guides for the terminal use
-nano             8.3     https://mirrors.kernel.org/gnu/nano/nano-8.3.tar.xz                                                    first pr-tidy --disable-nls --disable-libmagic --enable-utf8
+nano             8.3     https://mirrors.kernel.org/gnu/nano/nano-8.3.tar.xz                                                    551b717b2e28f7e90f749323686a1b5bbbd84cfa1390604d854a3ca3778f111e pr-tidy --disable-nls --disable-libmagic --enable-utf8
