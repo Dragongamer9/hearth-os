@@ -1,5 +1,5 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798320863)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798322139)
 name: Hearth from scratch, gaming tried
 on:
   push:
@@ -8,8 +8,8 @@ on:
 permissions: { contents: write, actions: read }
 env:
   # SYSTEM_RUN: a run of this file whose system the tests use as it is (empty: it's built here first).
-  SYSTEM_RUN: ''
-concurrency: { group: scratch-steam-2-tour, cancel-in-progress: true }
+  SYSTEM_RUN: '52011963396'
+concurrency: { group: scratch-steam-2-overlay, cancel-in-progress: true }
 jobs:
   store:
     runs-on: ubuntu-24.04
