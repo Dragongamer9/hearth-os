@@ -570,11 +570,11 @@ const PROC_COLS: [Col; 11] = [
     col("gpuengine", "", 0.0, false),
 ];
 
-/// The columns that fit in `width` with 200 px left for the names (they were cut to nothing in the window as it opens): Compressed, Power and
-/// Network step aside, in that order, and come back in a wider window.
+/// The columns that fit in `width` with 200 px left for the names (they were cut to nothing in the window as it opens): Compressed, Power,
+/// Network, Status and PID step aside, in that order, and come back in a wider window.
 fn proc_cols(width: f32) -> Vec<usize> {
     let mut l: Vec<usize> = (0..10).collect();
-    for k in ["swap", "power", "net"] {
+    for k in ["swap", "power", "net", "status", "pid"] {
         if width - 42.0 - l.iter().map(|i| PROC_COLS[*i].width).sum::<f32>() >= 200.0 {
             break;
         }
@@ -1446,7 +1446,7 @@ mod tests {
         }
         assert!(!keys(950.0).contains(&"swap") && keys(950.0).contains(&"net"));
         for w in [300.0, 950.0] {
-            assert!(["name", "pid", "status", "cpu", "mem", "disk", "gpu"].iter().all(|k| keys(w).contains(k)));
+            assert!(["name", "cpu", "mem", "disk", "gpu"].iter().all(|k| keys(w).contains(k)));
         }
     }
 }

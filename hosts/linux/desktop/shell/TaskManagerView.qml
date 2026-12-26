@@ -1231,8 +1231,8 @@ FocusScope {
                 sortDesc: v.sortPref("procs", "", false).desc
                 columns: [
                     { key: "name", title: "Name", flex: true },
-                    { key: "pid", title: "PID", width: 76, right: true },
-                    { key: "status", title: "Status", width: 120 },
+                    { key: "pid", title: "PID", width: 76, right: true, gives: 1 },
+                    { key: "status", title: "Status", width: 120, gives: 2 },
                     { key: "cpu", title: "CPU", width: 80, right: true, hasTotal: true },
                     { key: "mem", title: "Memory", width: 96, right: true, hasTotal: true },
                     { key: "swap", title: "Compressed", width: 104, right: true, gives: 5 },
