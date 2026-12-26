@@ -62,7 +62,7 @@ SetPage {
         title: "Apps"
         SetSwitch {
             icon: "palette"; title: "Apps follow Hearth"
-            sub: Settings.appsFollow ? "Qt, KDE and GTK apps use the look's colours and your accent" : "Qt, KDE and GTK apps keep their own colours (Breeze and Adwaita)"
+            sub: Settings.appsFollow ? "Other makers' apps use the look's colours and your accent" : "Other makers' apps keep their own colours"
             checked: Settings.appsFollow
             onToggled: v => Settings.appsFollow = v
         }

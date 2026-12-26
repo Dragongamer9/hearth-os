@@ -111,7 +111,7 @@ SetPage {
     Text {
         visible: !!page.st && !!page.st.tools && !page.st.tools.restic
         Layout.fillWidth: true
-        text: "restic (backups) isn't on this PC yet: it comes with the Hearth OS update that brings it. What you set up here is kept."
+        text: "Backups need restic, which isn't on this PC, so none are made. What you set up here is kept."
         color: Theme.flame; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
     Text {
@@ -421,7 +421,7 @@ SetPage {
     Text {
         visible: !!page.sync && !page.sync.installed
         Layout.fillWidth: true
-        text: "Syncthing (folder sync) isn't on this PC yet: it comes with the Hearth OS update that brings it."
+        text: "Folder sync needs Syncthing, which isn't on this PC."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
     SetRow {
