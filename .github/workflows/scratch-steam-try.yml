@@ -1,5 +1,5 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798297983)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798299174)
 name: Hearth from scratch, gaming tried
 on:
   push:
