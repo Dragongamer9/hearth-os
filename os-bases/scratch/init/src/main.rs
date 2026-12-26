@@ -520,7 +520,7 @@ fn part_checks(cmdline: &str, manager: &mut services::Manager, server: Option<&c
             }
             Err(e) => (false, e.to_string()),
         };
-        for l in text.lines().take(80) {
+        for l in text.lines().take(300) {
             say(&format!("  {name}: {l}"));
         }
         say(&format!("CHECK-{} {name}", if ok { "OK" } else { "FAIL" }));
