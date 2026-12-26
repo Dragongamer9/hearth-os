@@ -20,7 +20,7 @@ has look LOOKED; has look READ-ALL; [ "$(stat -c '%y %b' "$pc")" = "$was" ] || f
 cp "$here/install/test/signin.py" "$w/signin.py"
 steps new "$w/signin.py" < <(cat <<'S'
 is() { [ "$2" = "$3" ] || { echo "NOT RIGHT: $1 is '$2', not '$3'"; exit 1; }; }
-s="$(hearth-move status)"; echo "$s"; is "beside" "$(echo "$s" | jq -c .)" '{"beside":true,"first":false,"homes":true}'
+s="$(hearth-move status)"; echo "$s"; is "beside" "$(echo "$s" | jq -c .)" '{"beside":true,"first":false,"heldApps":["org.example.App"],"homes":true}'
 is "the PC's name" "$(cat /proc/sys/kernel/hostname)" sams-tower
 is "the time zone" "$(readlink /etc/localtime)" ../usr/share/zoneinfo/Europe/Berlin
 is "the keyboard" "$(grep -c 'XKBLAYOUT="de"' /etc/default/keyboard)" 1
@@ -31,6 +31,7 @@ is "the letter, through a link Debian made" "$(cat /home/sam/Papers/letter)" "De
 is "the game's folder, where Steam wrote it down" "$([ -s "$(jq -Rrs 'capture("path\"\\s+\"(?<p>[^\"]+)").p' "/home/sam/.local/share/Steam/steamapps/libraryfolders.vdf")/steamapps/common/Pretend Game/data" ] && echo there)" there
 is "Mantel's settings" "$(jq -r .look /home/sam/.local/share/nimbus/desktop.json)" glass
 is "an app from Flathub" "$(cmp /var/lib/flatpak/repo/objects/ab/cd.file /var/lib/flatpak/app/org.example.App/current/files/app && stat -c %h /var/lib/flatpak/repo/objects/ab/cd.file)" 2
+is "the apps that came along keep their version" "$(flatpak mask --system | grep -c org.example.App)" 1
 is "the network" "$(stat -c %a:%U /etc/NetworkManager/system-connections/Home.nmconnection)" 600:root
 is "the headphones' key" "$(grep -c 00112233445566778899AABBCCDDEEFF '/var/lib/bluetooth/AA:BB:CC:DD:EE:FF/11:22:33:44:55:66/info')" 1
 is "the printer" "$(grep -c '^<DefaultPrinter Office>' /etc/cups/printers.conf)" 1
@@ -44,7 +45,7 @@ echo "made here $(date +%s)" >> /home/sam/Documents/from-the-new-one; chown 1000
 echo NEW-HAS-EVERYTHING
 S
 )
-echo 'hearth-move keep && hearth-move status | jq -e .first && echo KEPT' > "$w/new.d/then"; cp -r "$w/new.d" "$w/keep.d"; pack keep
+echo 'hearth-move keep && hearth-move status | jq -e ".first and .heldApps == []" && ! flatpak mask --system | grep org.example.App && echo KEPT' > "$w/new.d/then"; cp -r "$w/new.d" "$w/keep.d"; pack keep
 echo 'hearth-move status | jq -e ".first | not"' > "$w/new.d/then"; pack new
 steps back < <(echo 'hearth-move status | jq -e .first && hearth-move back > /run/b && cat /run/b && sed "s/^result: //" /run/b | jq -e ".changed > 0 and (.staysHere | length) == 3" && hearth-move changed | jq -e ".changed | index(\"+sam/Documents/from-the-new-one\")" && echo changed > /home/sam/Documents/letter && hearth-move restore sam/Documents/letter && [ "$(cat /home/sam/Documents/letter)" = "Dear Mom" ] && [ "$(cat /home/sam/Documents/letter.from-the-new-hearth)" = changed ] && rm /home/sam/Documents/letter.from-the-new-hearth && hearth-move status | jq -e ".first | not" && echo BACK')
 steps from-debian < <(echo '[ -s /h/sam/Documents/from-the-new-one ] || exit 1; hearth-move look; hearth-move undo --only && echo UNDONE-FROM-DEBIAN')

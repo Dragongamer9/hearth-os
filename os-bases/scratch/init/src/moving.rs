@@ -151,6 +151,8 @@ pub struct Brought {
     pub host: String,
     pub timezone: String,
     pub signin: String,
+    /// Apps that keep their version until the person has chosen.
+    held: Vec<String>,
     keyboard: Option<String>,
     /// Files for this Hearth's /etc and /var/lib (from the data partition's top), with their permissions and group.
     files: Vec<(PathBuf, Vec<u8>, u32, &'static str)>,
@@ -216,6 +218,7 @@ fn bring(dep: &Path, var: &Path, home: Elsewhere) -> R<Brought> {
     let first = people.iter().find(|p| p.uid == 1000).unwrap_or(&people[0]).name.clone();
     let mode = if etc.join("nimbus/no-autologin").exists() { "start" } else { "auto" };
     let mut b = Brought { signin: json!({"mode": mode, "user": first}).to_string() + "\n", people, host, timezone, home: Some(home), ..Default::default() };
+    b.held = installed_apps(&var.join("lib/flatpak"));
     b.keyboard = Some(text("default/keyboard")).filter(|t| t.contains("XKBLAYOUT"));
     let up = Path::new("system/etc/upper");
     let mut take = |from: &Path, to: PathBuf, mode: u32, group: &'static str| -> R<bool> {
@@ -272,6 +275,7 @@ impl Brought {
             write(&upper.join("default/keyboard"), k.as_bytes(), 0o644, "root")?;
         }
         write(&upper.join("hearth/signin.json"), self.signin.as_bytes(), 0o644, "root")?;
+        write(&data.join(HELD.trim_start_matches("/data/")), (json!(self.held).to_string() + "\n").as_bytes(), 0o644, "root")?;
         let home = self.home.as_ref().ok_or("where the home folders are isn't known")?;
         write(&data.join("system/home.json"), (home.json().to_string() + "\n").as_bytes(), 0o644, "root")
     }
@@ -501,6 +505,40 @@ fn done(dir: &Path) -> R<()> {
     btrfs::sync(&File::open(dir).map_err(e2s)?).map_err(e2s)
 }
 
+/// The apps (from Flathub, or another place) installed for everybody in an installation.
+fn installed_apps(installation: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(installation.join("app")).into_iter().flatten().flatten().filter(|e| e.path().join("current").symlink_metadata().is_ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    v.sort();
+    v
+}
+
+/// Apps that came along stay in the version Debian has while both systems use their data: an older app may not be able to read what a newer one
+/// wrote. Flatpak's own way for it (a mask): `flatpak update` and the Store leave them alone, on this system only. `on` false: they
+/// update again.
+fn hold(installation: &Path, apps: &[String], on: bool) -> R<()> {
+    let run = |args: &[&str]| std::process::Command::new("flatpak").args(args).env("FLATPAK_SYSTEM_DIR", installation).env("LC_ALL", "C").stdin(std::process::Stdio::null()).output().map_err(|e| format!("flatpak doesn't start ({e})"));
+    let have = run(&["mask", "--system"])?;
+    if !have.status.success() {
+        return Err(format!("flatpak: {}", String::from_utf8_lossy(&have.stderr).trim()));
+    }
+    let have = String::from_utf8_lossy(&have.stdout).into_owned();
+    let held = |a: &str| have.lines().any(|l| l.trim().trim_start_matches("app/").trim_end_matches("/*") == a || l.contains(a));
+    for a in apps.iter().filter(|a| held(a) != on) {
+        let o = if on { run(&["mask", "--system", a])? } else { run(&["mask", "--system", "--remove", a])? };
+        if !o.status.success() {
+            return Err(format!("{a}: {}", String::from_utf8_lossy(&o.stderr).trim()));
+        }
+    }
+    Ok(())
+}
+
+/// Which apps are held in this Hearth (kept on its data partition, so "keep" lets go of exactly these).
+const HELD: &str = "/data/system/apps-held.json";
+
+fn held() -> Vec<String> {
+    std::fs::read(HELD).ok().and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()).unwrap_or_default()
+}
+
 /// What only has to be there: the picture of the home folders, how the drive was, and this Hearth's copy of the apps from Flathub.
 fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<()> {
     let ours = top.join(OURS);
@@ -527,6 +565,7 @@ fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<()> {
         }
         btrfs::create(&half).map_err(e2s)?;
         btrfs::copy_tree(&top.join(DEPLOY).join("var/lib/flatpak"), &half).map_err(|e| format!("the apps from Flathub can't be brought along ({e})"))?;
+        hold(&half, &installed_apps(&half), true).map_err(|e| format!("the apps from Flathub can't be kept in the version they have ({e})"))?;
         done(&half)?;
         std::fs::rename(&half, &apps).map_err(e2s)?;
     }
@@ -658,7 +697,7 @@ pub fn ordered(order: &[u16], ours: &[u16], first: bool) -> Vec<u16> {
 pub fn status() -> Value {
     let both = matches!(home::read(Path::new(home::FILE)), Ok(Some(_)) | Err(_));
     let first = our_esp().ok().map(|id| install::entries_on(&id)).and_then(|ours| install::boot_order().first().map(|n| ours.contains(n)));
-    json!({"beside": both && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists()})
+    json!({"beside": both && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists(), "heldApps": if first == Some(true) { Vec::new() } else { held() }})
 }
 
 /// `first`: this Hearth starts from now on. Otherwise the one from before does again.
@@ -684,8 +723,19 @@ pub fn put_first(first: bool) -> R<Value> {
     if !first && want.first().is_none_or(|n| ours.contains(n)) {
         return Err("the Hearth from before isn't in the PC's own start-up list. Pick it in the PC's own start menu".into());
     }
+    // (going back: held again before Debian is the one that starts; keeping: they're let go once this one is)
+    let apps = held();
+    let there = Path::new("/var/lib/flatpak/repo").is_dir() && !apps.is_empty();
+    if there && !first {
+        hold(Path::new("/var/lib/flatpak"), &apps, true).map_err(|e| format!("the apps from Flathub can't be kept in their version ({e})"))?;
+    }
     if want != order {
         install::set_boot_order(&want)?;
+    }
+    if there && first {
+        if let Err(e) = hold(Path::new("/var/lib/flatpak"), &apps, false) {
+            println!("log: the apps from Flathub still wait with their updates: {e}");
+        }
     }
     let said = || {
         if first {
