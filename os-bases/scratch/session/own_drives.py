@@ -64,7 +64,7 @@ def off(pc):
 def pick(pc, downs, name):
     """hearth-boot's menu, which the stick always shows."""
     must(pc, 'the stick asks what should start, with nothing held', pc.said('what should start', 90), pc.console()[-1500:])
-    time.sleep(1.5)
+    pc.said('(only listened to)', 1.5)
     for _ in range(abs(downs)):
         pc.serial('\x1b[B' if downs > 0 else '\x1b[A')
         time.sleep(0.6)
@@ -183,7 +183,7 @@ def menu():
     check('it says what there is', all(x in t for x in ('Install Hearth OS', 'Try Hearth OS from this USB stick (nothing is installed)', 'Try it with safe graphics', 'Windows', 'Turn off')))
     time.sleep(1.5)
     pc.serial('\x1b[B')
-    time.sleep(20)
+    pc.said('picked:', 20)
     check('once a key was pressed it waits', 'picked:' not in pc.console())
     pc.serial('\x1b[A')
     time.sleep(0.6)
@@ -216,8 +216,11 @@ def deaf():
     for nobody in (False, True):
         pc = Pc('deaf%d' % nobody, stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True, deaf=nobody)
         begun = time.time()
-        while time.time() - begun < 60 and pc.p.poll() is None:
-            time.sleep(0.5)
+        if nobody:
+            while time.time() - begun < 60 and pc.p.poll() is None:
+                time.sleep(0.5)
+        else:
+            pc.said('(only listened to)', 40)
         say('the serial line %s: after %d s QEMU is %s; hearth-boot %s' % ('nobody reads' if nobody else 'read', time.time() - begun, 'still going' if pc.p.poll() is None else 'gone', 'spoke' if "Hearth's boot loader" in pc.console() else 'said nothing that was kept'))
         say(repr(open('console-%s.log' % pc.tag, errors='replace').read()[-1200:]))
         check('it goes on with a serial line %s' % ('that stands still' if nobody else 'that works'), pc.p.poll() is None)

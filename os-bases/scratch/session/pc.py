@@ -84,11 +84,19 @@ class Pc:
     def said(self, text, limit):
         end = time.time() + limit
         while time.time() < end:
+            # The firmware talks on the shell's line as well, and stands still when nobody reads it.
+            self.sh.setblocking(False)
+            try:
+                while self.sh.recv(65536):
+                    pass
+            except OSError:
+                pass
+            self.sh.setblocking(True)
             if text in self.console():
                 return True
             if self.p.poll() is not None:
                 return text in self.console()
-            time.sleep(0.5)
+            time.sleep(0.1)
         return False
 
     def monitor(self, line, wait=0.05):
