@@ -438,7 +438,8 @@ def basics():
     session('sh /tmp/make.sh', 200)
     kinds = HOME + '/Documents/kinds/'
     for what, app in (('gtk-launch hearth-calculator', 'hearth-calculator'), ('gtk-launch hearth-settings', 'hearth-settings'), ('xdg-open %snote.txt' % kinds, 'hearth-text'),
-                      ('xdg-open %sphoto.png' % kinds, 'hearth-photos'), ('xdg-open %ssong.mp3' % kinds, 'hearth-player'), ('xdg-open %spaper.pdf' % kinds, 'hearth-documents')):
+                      ('xdg-open %sphoto.png' % kinds, 'hearth-photos'), ('xdg-open %ssong.mp3' % kinds, 'hearth-player'), ('xdg-open %spaper.pdf' % kinds, 'hearth-documents'),
+                      ('xdg-open %spage.html' % kinds, 'hearth-browser')):
         a = tell('open ' + what)
         w = a.get('windows') or []
         check('%s opens it' % what, w and (not app or any(x['app'].startswith(app) for x in w)), a)
