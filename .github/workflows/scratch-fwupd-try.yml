@@ -8,16 +8,28 @@ on:
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-fwupd-try, cancel-in-progress: true }
 jobs:
-  look:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
-      - name: Versions, checksums (Debian's own record beside the download), and what each can be told
+      - uses: actions/checkout@v4
+      - name: What the makers and Debian say these files are
+        run: |
+          for u in hughsie/libjcat/releases/download/0.2.6/libjcat-0.2.6.tar.xz fwupd/fwupd/releases/download/2.0.21/fwupd-2.0.21.tar.xz; do curl -fsSL "https://github.com/$u.sha256sum"; curl -fsSL "https://github.com/$u" | sha256sum; done
+      - name: What was built before, and tools
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          for r in fwupd/fwupd hughsie/libjcat hughsie/libxmlb fwupd/fwupd-efi; do echo "== $r"; gh api "repos/$r/releases?per_page=12" --jq '.[]|[.tag_name,.published_at,([.assets[].name]|join(" "))]|@tsv' || true; done
-          for p in f/fwupd f/fwupd-efi libj/libjcat libx/libxmlb; do echo "== debian $p"; curl -fsSL "https://deb.debian.org/debian/pool/main/$p/" | grep -oE '[^"/>]+\.dsc' | sort -u; for d in $(curl -fsSL "https://deb.debian.org/debian/pool/main/$p/" | grep -oE '[^"/>]+\.dsc' | sort -u); do curl -fsSL "https://deb.debian.org/debian/pool/main/$p/$d" | sed -n '/^Checksums-Sha256/,/^Files/p' | grep orig; done; done
-          mkdir t && cd t
-          for u in $(gh api "repos/fwupd/fwupd/releases?per_page=20" --jq '[.[]|select(.prerelease|not)|.tag_name|select(startswith("2.0."))][0]'); do
-            curl -fsSL -o f.tar.xz "https://github.com/fwupd/fwupd/releases/download/$u/fwupd-$u.tar.xz" && sha256sum f.tar.xz && tar xf f.tar.xz && cd fwupd-$u && cat meson_options.txt && grep -nE "dependency\(|find_program\(|get_option\('(udevdir|efi_os_dir)" meson.build | cut -c1-200 && cat plugins/uefi-capsule/meson.build | head -60; cat libfwupdplugin/meson.build | grep -n "generator\|python\|rustgen" | head; done
-# 1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          mkdir -p out; os-bases/scratch/apps/built.sh out; ls out
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential meson ninja-build gettext xsltproc libglib2.0-dev-bin python3-packaging python3-pip gperf >/dev/null
+          sudo pip install --break-system-packages -q 'meson>=1.8'
+          for l in os-bases/scratch/apt.d/*.list; do [ -f "$l" ] && sudo apt-get install -y -qq $(grep -v '^#' "$l") >/dev/null; done
+      - name: Only these (the rest is as it was built)
+        run: |
+          # (every other library stays as BUILT brought it, whatever changed in its line: this only finds these recipes' own mistakes)
+          cd os-bases/scratch/recipes; : > list; for l in list.d/*.list; do case $l in list.d/75-firmware.list) ;; *) rm $l ;; esac; done; cd "$GITHUB_WORKSPACE"
+          os-bases/scratch/cbase.sh out > try.log 2>&1 || { tail -80 try.log | cut -c1-400; exit 1; }; grep -v '^::' try.log | tail -5
+          cd out/sysroot; find . -newer "$GITHUB_WORKSPACE/try.log" -prune -o -path '*fwupd*' -print | grep -v '/include/' | head -80; cat usr/share/dbus-1/system-services/org.freedesktop.fwupd.service; ls -la usr/bin/fwupd* usr/libexec/fwupd; cat etc/fwupd/fwupd.conf
+          for f in usr/libexec/fwupd/fwupd usr/bin/fwupdmgr usr/lib/libfwupd.so.? usr/lib/fwupd-*/*.so; do echo "$f: $(../toolchain/bin/x86_64-hearth-linux-gnu-readelf -d $f | grep NEEDED | sed 's/.*\[//;s/\]//' | tr '\n' ' ')"; done
+# 3
