@@ -29,11 +29,13 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Mantel on Firebox: bar, app menu, quick settings, notifications, snapping, looks | works | the same Mantel: `tests.d/32-qt-desktop.sh`, `tests.d/34-qt-day.sh` |
 | The app menu's search for files | works | the file index wasn't started here: `checks.d/59-hearth-services.sh` |
 | Settings | works | the same app; pages below: `tests.d/32-qt-desktop.sh` |
+| What Settings asks Hearth's own app: Storage, Library sources, Import, the installer's page | not tried | that app (`nimbus`) wasn't built here, so they said it isn't on this system. It's on the list now (`apps/apps.list`) |
 | Files, USB sticks, drive letters, 7-Zip, thumbnails, vaults | works | `tests.d/34-qt-day.sh`, `checks.d/58-programs.sh` |
 | Photos from an iPhone (HEIC) | works | an iPhone's own picture and two others, each beside what libheif makes of it: `tests.d/59-phone-pictures.sh`. For the owner: below |
 | Windows PCs' shared folders, and yours for them | works | `checks.d/58-programs.sh` |
 | Snapshots of your files (Btrfs) | missing | the data partition is ext4; restore points and backups are there |
-| Bringing games and files over from other drives; giving another system's room to Hearth | missing | Debian's helpers grow Btrfs; the installer uses free room only |
+| Bringing games and files over from other drives (Import) | not tried | the same helper; its page is in Hearth's own app (`nimbus`), which wasn't built here before, so Settings' Import did nothing |
+| Giving another system's room to Hearth | missing | Debian's helper grows Btrfs; the installer uses free room only |
 | The browser, web video | works | `tests.d/50-apps.sh` |
 | Hearth's apps | works | `tests.d/50-apps.sh` opens each |
 | Flatpak apps, AppImages | works | `tests.d/50-apps.sh` |
@@ -56,7 +58,8 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Bluetooth: headphones, controllers, files | works | a pretend card: `checks.d/20-services.sh`. No AAC sound (its license) |
 | Sound: speakers, microphone, per app | works | `checks.d/23-services-sound.sh` |
 | Printing | works | printers that need no driver, on the network or a cable: `checks.d/24-services-printing.sh`, `checks.d/58-programs.sh` |
-| Printers and scanners that need their maker's driver | missing | said by the page |
+| Older scanners that need a driver of their own | missing | SANE's drivers aren't here; the page says so |
+| Printers that need their maker's driver | missing | Debian's edition has none built in either, but a person can add one there with a `.deb`; here nothing can be added |
 | Scanning | works | `checks.d/58-programs.sh` |
 | Home server, server mode, AI engines | missing | its services and Podman are on hearth/scratch-store |
 | Memory settings after a restart, the memory guard | works | they were forgotten at every start: `checks.d/59-hearth-services.sh` |
