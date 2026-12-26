@@ -132,6 +132,8 @@ macro_rules! define {
             History(run::Output),
             Cat(usize),
             Go(&'static str),
+            /// Back a page (the Mac style's ‹ beside the page's name: os_rail.rs), as B and Esc
+            Back,
             /// A part of a page made of several: open it, or fold the open one.
             Part(&'static str),
             /// Home server in its own window.
@@ -484,6 +486,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Go(id) => a.open(id),
+        Msg::Back => back(a),
         // A part's own row on a page made of several: opens it, or folds it when it's the open one.
         Msg::Part(id) if id == a.page => {
             a.folded = !a.folded;
