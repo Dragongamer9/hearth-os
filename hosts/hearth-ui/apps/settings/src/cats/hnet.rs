@@ -815,7 +815,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         col = col.push(srow(&p, G::Globe, "Hearth network", sub, switch(&p, false, if busy { None } else { Some(Msg::Toggle(true)) })));
         col = col.push(auto_row(&p, v, pc, busy));
         col = col.push(head(&p, "What turning it on does"));
-        col = col.push(srow(&p, G::Info, "Every PC of yours gets a name and an address", format!("Like {}: the same from any of your devices, and it never changes", if host.is_empty() { "chris-hearth.hearth".to_string() } else { host.clone() }), Space::new().into()));
+        col = col.push(srow(&p, G::Info, "Every PC of yours gets a name and an address", format!("Like {}: the same from any of your devices, and it never changes", if host.is_empty() { "my-pc.hearth".to_string() } else { host.clone() }), Space::new().into()));
         col = col.push(srow(&p, G::Shield, "Only your own devices are on it", "Devices paired as Mine in Your devices. Family and friends are not, and nothing is passed on to anyone else", Space::new().into()));
         col = col.push(srow(&p, G::Wifi, "Your internet stays as it is", "Only traffic between your own PCs goes through it. Websites, downloads and your home network are untouched", Space::new().into()));
         col = col.push(srow(&p, G::Power, format!("This {pc} never needs it to start"), "If it can't start, everything else works as before and this page says why", Space::new().into()));

@@ -2500,7 +2500,7 @@ def status():
         d1, k1 = job_dir(x)
         t = read_json(os.path.join(d1, 'ask.json'), {}).get('title', x)
         return t if k1 == 'make' else '%s · %s' % (t, 'rigging' if k1 == 'rig' else 'a move')
-    # host: the PC's own name, shown in Hearth Forge's top bar (the Liquid Glass boards: "chris-hearth.hearth · RTX 5070")
+    # host: the PC's own name, shown in Hearth Forge's top bar (the Liquid Glass boards: "my-pc.hearth · RTX 5070")
     return {'protocol': 1, 'host': os.uname().nodename, 'gpu': _gpu_cache['v'], 'queue': [{'id': x, 'title': qtitle(x)} for x in q],
             'running': running, 'models': models, 'playing': game_running(), 'buildTools': build_tools_state(), 'kept': {'used': folder_bytes(MODELS), 'free': free_gb(MODELS) * 1e9, 'dir': MODELS}}
 
