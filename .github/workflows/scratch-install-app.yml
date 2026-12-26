@@ -31,3 +31,4 @@ jobs:
         run: |
           cd shots; for f in *.png; do mv "$f" "hearth-scratch-installer-$f"; done
           gh release upload hearth-scratch-pictures hearth-scratch-installer-*.png --clobber
+# 5

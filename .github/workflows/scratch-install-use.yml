@@ -37,3 +37,4 @@ jobs:
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: ls hearth-scratch-install*.png && gh release upload hearth-scratch-pictures hearth-scratch-install*.png --clobber
+# (run 1)
