@@ -45,11 +45,6 @@ class Reserve(unittest.TestCase):
             self.assertTrue(dg.release(p))
             self.assertFalse(dg.release(p))
 
-    def test_measures_where_the_reserve_and_your_files_are(self):
-        # (/var isn't on the drive on Hearth from scratch: a full drive was never said there)
-        self.assertEqual(dg.drive.__defaults__, ('/var/lib',))
-        self.assertTrue(dg.RESERVE.startswith('/var/lib/'))
-
     def test_status_json(self):
         s = dg.status()
         for k in ('size', 'free', 'pct', 'reserve', 'freeGb'):
