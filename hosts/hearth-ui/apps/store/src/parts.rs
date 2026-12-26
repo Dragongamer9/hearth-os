@@ -101,6 +101,8 @@ pub struct Also {
     pub not_here: std::collections::BTreeMap<String, String>,
     /// The same, up to a version (app → version, why).
     pub not_yet: std::collections::BTreeMap<String, (String, String)>,
+    /// What an app from its own release is started with there (app → its argument).
+    pub start_with: std::collections::BTreeMap<String, String>,
 }
 
 pub fn also() -> &'static Also {
@@ -111,7 +113,7 @@ pub fn also() -> &'static Also {
 pub fn also_from(v: &serde_json::Value) -> Also {
     let map = |k: &str| v.get(k).and_then(|m| m.as_object()).map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
     Also {
-        os: v.get("os").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(), built_in: map("builtIn"), not_here: map("notHere"),
+        os: v.get("os").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(), built_in: map("builtIn"), not_here: map("notHere"), start_with: map("startWith"),
         not_yet: v.get("notYet").and_then(|m| m.as_object()).into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), (v.get(0)?.as_str()?.to_string(), v.get(1)?.as_str()?.to_string())))).collect(),
     }
 }

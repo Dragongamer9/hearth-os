@@ -71,13 +71,30 @@ impl Server {
                 continue;
             }
             let ask: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
-            let mine = uid == 0 || (!self.system && uid == unsafe { libc::geteuid() });
+            let mine = uid == 0 || (!self.system && uid == unsafe { libc::geteuid() }) || (self.system && theirs(uid, &ask, Path::new("/etc"), Path::new("/run/systemd/seats")));
             let (said, p) = act(m, &ask, mine);
             power = power.or(p);
             let _ = s.write_all(format!("{said}\n").as_bytes());
         }
         power
     }
+}
+
+/// The one thing of the PC's own that a person may start and stop without a password: Decky Loader for themselves
+/// (hearth-decky@NAME), from the session that's in front at the PC. Steam's Game Mode has nowhere to ask for one. The same
+/// rule as 49-hearth-decky.rules on the Debian edition; who's in front is logind's word (its files, only root writes them).
+fn theirs(uid: u32, ask: &Value, etc: &Path, seats: &Path) -> bool {
+    if uid < 1000 || !matches!(ask["do"].as_str(), Some("start" | "stop" | "restart")) {
+        return false;
+    }
+    let Some(me) = crate::accounts::all(etc).into_iter().find(|p| p.uid == uid) else { return false };
+    let own = format!("hearth-decky@{}", me.name);
+    let units = ask["units"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if units.is_empty() || !units.iter().all(|u| u.as_str().is_some_and(|u| u == own || u.strip_suffix(".service") == Some(own.as_str()))) {
+        return false;
+    }
+    let front = format!("ACTIVE_UID={uid}");
+    std::fs::read_dir(seats).into_iter().flatten().flatten().any(|e| std::fs::read_to_string(e.path()).unwrap_or_default().lines().any(|l| l == front))
 }
 
 fn info(i: &Info) -> Value {
@@ -285,6 +302,25 @@ pub fn nap(m: &Manager) -> Duration {
 mod tests {
     use super::*;
     use crate::services::Scope;
+
+    #[test]
+    fn a_person_may_start_their_own_decky_and_nothing_else() {
+        let d = std::env::temp_dir().join(format!("hearth-control-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("seats")).unwrap();
+        std::fs::write(d.join("passwd"), "root:x:0:0::/root:/bin/sh\nchris:x:1000:1000::/home/chris:/bin/sh\nsam:x:1001:1001::/home/sam:/bin/sh\n").unwrap();
+        std::fs::write(d.join("group"), "").unwrap();
+        std::fs::write(d.join("seats/seat0"), "IS_VTCONSOLE=1\nACTIVE=2\nACTIVE_UID=1000\n").unwrap();
+        let may = |uid: u32, verb: &str, units: Value| theirs(uid, &json!({"do": verb, "units": units}), &d, &d.join("seats"));
+        assert!(may(1000, "start", json!(["hearth-decky@chris.service"])) && may(1000, "stop", json!(["hearth-decky@chris"])));
+        assert!(!may(1000, "start", json!(["hearth-decky@sam.service"])), "somebody else's");
+        assert!(!may(1001, "start", json!(["hearth-decky@sam.service"])), "not the one in front");
+        assert!(!may(1000, "start", json!(["hearth-decky@chris.service", "login"])), "and something else with it");
+        assert!(!may(1000, "start", json!([])) && !may(1000, "enable", json!(["hearth-decky@chris"])) && !may(1000, "run", json!(["hearth-decky@chris"])));
+        std::fs::write(d.join("seats/seat0"), "ACTIVE_UID=10001\n").unwrap();
+        assert!(!may(1000, "start", json!(["hearth-decky@chris"])));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn it_answers_and_keeps_others_from_changing_things() {

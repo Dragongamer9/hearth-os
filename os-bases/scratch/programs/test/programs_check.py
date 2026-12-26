@@ -450,11 +450,175 @@ def sleeping():
         os.remove(swap)
 
 
+def more():
+    """What 59-more-programs has: OpenVPN to a server in the other PC's network, a Windows stick's big file, ssh and rsync, video encoders."""
+    d = T + '/vpn'
+    os.makedirs(d)
+    ca = ['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', '/CN=Test CA', '-keyout', d + '/ca.key', '-out', d + '/ca.crt', '-addext', 'basicConstraints=critical,CA:TRUE']
+    said = run(ca)[1]
+    for who, use in (('server', 'serverAuth'), ('chris', 'clientAuth')):
+        put('vpn/%s.ext' % who, 'extendedKeyUsage=%s\nkeyUsage=digitalSignature\n' % use)
+        said += run(['openssl', 'req', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=' + who, '-keyout', '%s/%s.key' % (d, who), '-out', '%s/%s.csr' % (d, who)])[1]
+        said += run(['openssl', 'x509', '-req', '-days', '2', '-in', '%s/%s.csr' % (d, who), '-CA', d + '/ca.crt', '-CAkey', d + '/ca.key', '-CAcreateserial', '-extfile', '%s/%s.ext' % (d, who), '-out', '%s/%s.crt' % (d, who)])[1]
+    log = open(d + '/server.log', 'w')
+    run(ns('mkdir', '-p', '/dev/net'))
+    server = subprocess.Popen(ns('openvpn', '--dev', 'tun9', '--dev-type', 'tun', '--server', '10.88.0.0', '255.255.255.0', '--topology', 'subnet', '--port', '1194', '--dh', 'none', '--ca', d + '/ca.crt',
+                                 '--cert', d + '/server.crt', '--key', d + '/server.key', '--keepalive', '5', '20'), stdout=log, stderr=log)
+    text = open(d + '/ca.crt').read()
+    inline = '\n'.join('<%s>\n%s</%s>' % (k, open(d + '/' + f).read(), k) for k, f in (('ca', 'ca.crt'), ('cert', 'chris.crt'), ('key', 'chris.key')))
+    path = put('vpn/work.ovpn', 'client\ndev tun\nproto udp\nremote 10.79.0.2 1194\nnobind\nremote-cert-tls server\n' + inline + '\n')
+    r = helper('hearth-network', 'vpn-import', path)
+    check('Settings takes an OpenVPN file', r.get('kind') == 'openvpn' and r.get('uuid') and 'BEGIN' in text, [r, said[-300:]])
+    if r.get('uuid'):
+        # (a VPN goes over a network that's up: the way to the other PC, as NetworkManager's own)
+        run(['nmcli', 'device', 'set', 'far0', 'managed', 'yes'])
+        net = run(['nmcli', 'connection', 'add', 'type', 'ethernet', 'ifname', 'far0', 'con-name', 'to-far', 'ipv4.method', 'manual', 'ipv4.addresses', '10.79.0.1/24', 'ipv4.gateway', '10.79.0.2', 'ipv6.method', 'disabled'])[1]
+        net += run(['nmcli', '--wait', '30', 'connection', 'up', 'to-far'], timeout=45)[1]
+        code, out = run(['nmcli', '--wait', '40', 'connection', 'up', 'uuid', r['uuid']], timeout=60)
+        out = net + out
+        there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.88.0.1'])[0] == 0, 15)
+        check('and connects: the other side answers through it', code == 0 and there, out + open(d + '/server.log').read()[-500:] + run(['journalctl', '-u', 'network', '-n', '12'])[1])
+        check('once connected it is nobody any more', run(['ps', '-o', 'user=', '-C', 'openvpn'])[1].split().count('nm-openvpn') == 1, run(['ps', '-eo', 'user,args'])[1][-600:])
+        run(['nmcli', 'connection', 'down', 'uuid', r['uuid']])
+        check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.88.0.') == 0, 10), run(['ip', 'addr'])[1])
+        run(['nmcli', 'connection', 'delete', 'uuid', r['uuid']])
+        run(['nmcli', 'connection', 'delete', 'to-far'])
+    server.terminate()
+    # Windows' install.wim is too big for a stick's FAT: split, as Disks does it, and whole again.
+    big = T + '/windows'
+    os.makedirs(big)
+    with open(big + '/a.bin', 'wb') as f:
+        f.write(os.urandom(6 << 20))
+    code, out = run(['wimlib-imagex', 'capture', big, T + '/install.wim', '--compress=none'])
+    code2, out2 = run(['wimlib-imagex', 'split', T + '/install.wim', T + '/install.swm', '2'])
+    parts = [f for f in os.listdir(T) if f.endswith('.swm')]
+    code3, out3 = run(['wimlib-imagex', 'apply', T + '/install.swm', '1', T + '/back', '--ref=' + T + '/install*.swm'])
+    check("Windows' big file is split for a stick and whole again", code == code2 == code3 == 0 and len(parts) >= 1 and open(big + '/a.bin', 'rb').read() == open(T + '/back/a.bin', 'rb').read(), out[-200:] + out2[-300:] + out3[-300:])
+    code, out = run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', T + '/key'])
+    code2, out2 = run(['ssh', '-V'])
+    check('ssh makes a key', code == 0 and code2 == 0 and open(T + '/key.pub').read().startswith('ssh-ed25519 ') and not shutil.which('sshd'), out + out2)
+    code, out = run(['rsync', '-a', big + '/', T + '/copy/'])
+    check('rsync copies', code == 0 and os.path.getsize(T + '/copy/a.bin') == 6 << 20, out)
+    check('a phone\'s files can be a folder (sshfs)', run(['sshfs', '-V'])[0] == 0)
+    code, out = person('gsettings set org.gnome.desktop.interface cursor-size 48 && gsettings get org.gnome.desktop.interface cursor-size; flatpak list >/dev/null && echo listed; nano --version | head -1', session=True)
+    check('settings are kept, Flatpak answers, and nano is there', '48' in out.split() and 'listed' in out and 'GNU nano' in out, out)
+    code, out = person('mkdir -p ~/.local/bin; printf "#!/bin/sh\\necho mine" > ~/.local/bin/of-my-own; chmod +x ~/.local/bin/of-my-own; bash -lc of-my-own; [ -e ~/.bashrc ] || echo ". /etc/bash.bashrc" > ~/.bashrc; bash -ic of-my-own')
+    check('what you put in ~/.local/bin is found by its name', out.split().count('mine') == 2, out)
+    code, out = run(['ffmpeg', '-hide_banner', '-encoders'])
+    check("FFmpeg knows an Nvidia card's encoder", all(e in out for e in ('h264_nvenc', 'hevc_nvenc', 'av1_nvenc')), out[-300:])
+    code, out = run(['gst-inspect-1.0', 'nvcodec'], timeout=90)
+    check("and so does GStreamer", code == 0 and 'libgstnvcodec' in out, out[-300:])
+    lic = '/usr/share/licenses/'
+    said = open(lic + 'LIST.txt').read() if os.path.exists(lic + 'LIST.txt') else ''
+    check('every part has its license to read, in a list', all(re.search(r'^%s +\S+ +%s' % (re.escape(n), l), said, re.M) and os.listdir(lic + n) for n, l in (('ffmpeg', 'GPL-3.0'), ('x264', 'GPL-2.0'), ('linux', 'GPL-2.0'), ('qtbase', 'LGPL-3.0'), ('nvidia', 'LicenseRef'))) and len(os.listdir(lic + 'rust')) > 900, said[:300])
+    # (what PC Remote Play and Recorder put together; a card's own encoders show up only where such a card is)
+    gone = [e for e in ('pipewiresrc', 'videoconvert', 'videoconvertscale', 'x264enc', 'h264parse', 'h265parse', 'opusenc', 'mp4mux', 'appsink') if run(['gst-inspect-1.0', '--exists', e], timeout=60)[0] != 0]
+    check('the pieces PC Remote Play and Recorder put together are here', not gone, gone)
+    code, out = run(['gst-launch-1.0', '-q', 'videotestsrc', 'num-buffers=30', '!', 'video/x-raw,width=640,height=360', '!', 'x264enc', 'tune=zerolatency', '!', 'h264parse', '!', 'mp4mux', '!', 'filesink', 'location=' + T + '/x.mp4'], timeout=90)
+    check('and without one, the processor does it (x264)', code == 0 and os.path.getsize(T + '/x.mp4') > 5000 and 'codec_name=h264' in run(['ffprobe', '-v', 'error', '-show_streams', T + '/x.mp4'])[1], out)
+
+
+def buttons():
+    """Remap's service: a pretend controller's A types Enter, once a person has turned it on. Mouse's: the bus starts it when it's asked."""
+    import evdev
+    from evdev import ecodes as e
+    check('Input Remapper is off until it is turned on', run(['systemctl', 'is-enabled', 'input-remapper'])[1].strip() == 'disabled' and not run(['pgrep', '-f', 'input-remapper-service'])[1].strip())
+    run(['modprobe', 'uinput'])
+    pad = evdev.UInput({e.EV_KEY: [e.BTN_SOUTH, e.BTN_EAST, e.BTN_NORTH, e.BTN_WEST, e.BTN_START], e.EV_ABS: [(e.ABS_X, evdev.AbsInfo(0, -32768, 32767, 0, 0, 0)), (e.ABS_Y, evdev.AbsInfo(0, -32768, 32767, 0, 0, 0))]}, name='Pretend Pad')
+    time.sleep(2)
+    os.chown(pad.device.path, 1000, -1)   # (as the person at the PC may read a controller: here nobody sits at it)
+    code, out = run(['systemctl', 'enable', '--now', 'input-remapper'])
+    up = check('turned on, it runs', code == 0 and until(lambda: run(['systemctl', 'is-active', 'input-remapper'])[1].strip() == 'active', 25), out + run(['journalctl', '-u', 'input-remapper', '-n', '25'])[1])
+    conf = '/home/hearth/.config/input-remapper-2'   # (it looks where the account's folder is, not where HOME points)
+    os.makedirs(conf + '/presets/Pretend Pad', exist_ok=True)
+    # as Hearth Remap writes it (hosts/hearth-ui/apps/remap/src/ir.rs)
+    json.dump([{'input_combination': [{'type': 1, 'code': e.BTN_SOUTH}], 'target_uinput': 'keyboard', 'output_symbol': 'Return', 'mapping_type': 'key_macro'}], open(conf + '/presets/Pretend Pad/Desktop.json', 'w'))
+    json.dump({'version': '2.1.1', 'autoload': {}}, open(conf + '/config.json', 'w'))
+    shutil.copy('/usr/share/hearth/checks/remap-keys.json', conf + '/xmodmap.json')
+    run(['chown', '-R', '1000:1000', '/home/hearth'])
+    if up:
+        code, out = person('input-remapper-control --command start --device "Pretend Pad" --preset Desktop')
+        state = lambda: run(['busctl', '--system', 'call', 'inputremapper.Control', '/inputremapper/Control', 'inputremapper.Control', 'get_state', 's', 'Pretend Pad'])[1]
+        on = until(lambda: 'RUNNING' in state(), 15)
+        heard = []
+        for path in evdev.list_devices():
+            d = evdev.InputDevice(path)
+            if d.name == 'input-remapper keyboard':
+                pad.write(e.EV_KEY, e.BTN_SOUTH, 1); pad.syn(); time.sleep(0.3); pad.write(e.EV_KEY, e.BTN_SOUTH, 0); pad.syn(); time.sleep(0.7)
+                try:
+                    heard = [(x.code, x.value) for x in d.read() if x.type == e.EV_KEY]
+                except BlockingIOError:
+                    pass
+        check("a controller's button types a key", on and (e.KEY_ENTER, 1) in heard and (e.KEY_ENTER, 0) in heard, [out, state(), heard, run(['journalctl', '-u', 'input-remapper', '-n', '25'])[1][-900:]])
+        person('input-remapper-control --command stop-all')
+    run(['systemctl', 'disable', '--now', 'input-remapper'])
+    check('and off again nothing of it stays', until(lambda: not run(['pgrep', '-f', 'input-remapper-service'])[1].strip(), 15))
+    pad.close()
+    code, out = person('busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager APIVersion; busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager Devices')
+    check("the mice's helper starts when Mouse asks, and says there is none here", 'i 2' in out and 'ao 0' in out, out)
+    run(['pkill', 'ratbagd'])
+
+
+def bring():
+    """Import: a Windows drive and a second one, as pretend drives; copied from the first, moved from the second."""
+    def drive(name, size, make, kind):
+        img = T + '/' + name + '.img'
+        said = run(['truncate', '-s', size, img])[1] + run(make + [img])[1]
+        dev = run(['losetup', '-f', '--show', img])[1].strip()
+        at = T + '/' + name
+        os.makedirs(at)
+        said += run(['mount', '-t', kind, dev, at])[1]
+        return dev, at, said
+
+    def steam(at, appid, name):
+        os.makedirs(at + '/steamapps/common/' + name)
+        with open(at + '/steamapps/common/' + name + '/game.bin', 'wb') as f:
+            f.write(os.urandom(300000))
+        with open(at + '/steamapps/appmanifest_%s.acf' % appid, 'w') as f:
+            f.write('"AppState"\n{\n\t"appid"\t\t"%s"\n\t"name"\t\t"%s"\n\t"StateFlags"\t\t"4"\n\t"installdir"\t\t"%s"\n\t"SizeOnDisk"\t\t"300000"\n}\n' % (appid, name, name))
+    win, at, said = drive('win', '4G', ['mkfs.ntfs', '-F', '-Q', '-q', '-L', 'Windows'], 'ntfs3')
+    games, at2, more_said = drive('games', '600M', ['mke2fs', '-t', 'ext4', '-F', '-q', '-L', 'GAMES'], 'ext4')
+    os.makedirs(at + '/Windows/System32')
+    os.makedirs(at + '/Users/sam/Documents')
+    with open(at + '/Users/sam/Documents/letter.txt', 'w') as f:
+        f.write('dear reader')
+    steam(at + '/Program Files (x86)/Steam', '1145360', 'Hades')
+    steam(at2 + '/SteamLibrary', '620', 'Portal 2')
+    original = open(at2 + '/SteamLibrary/steamapps/common/Portal 2/game.bin', 'rb').read()
+    run(['sync'])
+    run(['umount', at])
+    run(['umount', at2])
+    admin = lambda what, **k: run(['hearth-admin' if shutil.which('hearth-admin') else ADMIN + 'hearth-admin', what], env={'PKEXEC_UID': '1000'}, timeout=150, **k)
+    code, out = admin('import-scan')
+    found = {d['dev']: d for d in last(out).get('drives', [])}
+    w, g = found.get(win, {}), found.get(games, {})
+    check("Import finds Windows' games and files, and another drive's games", [x['name'] for x in w.get('steam', [])] == ['Hades'] and any(x['name'] == 'Documents' for x in w.get('files', [])) and [x['name'] for x in g.get('steam', [])] == ['Portal 2'], said + more_said + out[-900:])
+    if w and g:
+        keys = [x['key'] for x in w['steam']] + [x['key'] for x in w['files'] if x['name'] == 'Documents']
+        code, out = admin('import-run', input=json.dumps({'mode': 'copy', 'items': keys, 'root': '/home/hearth/Games'}) + '\n')
+        r = last(out)
+        copy = run(['find', '/home/hearth', '-name', 'letter.txt', '-path', '*Imported from*'])[1].strip()
+        mine = run(['find', '/home/hearth', '/data/games', '-name', 'game.bin', '-user', '1000'])[1]
+        check('copied: they are yours, and Steam gets its game', len(r.get('done', [])) == 2 and not r.get('failed') and copy and open(copy).read() == 'dear reader' and '/Hades/' in mine, out[-900:] + mine)
+        code, out = admin('import-run', input=json.dumps({'mode': 'move', 'items': [x['key'] for x in g['steam']], 'root': '/home/hearth/Games'}) + '\n')
+        r = last(out)
+        mine = run(['find', '/home/hearth', '/data/games', '-path', '*Portal 2/game.bin'])[1].strip().splitlines()
+        run(['mount', '-o', 'ro', games, at2])
+        check('moved: the same file, and gone from the other drive', len(r.get('moved', [])) == 1 and mine and open(mine[0], 'rb').read() == original and not os.path.exists(at2 + '/SteamLibrary/steamapps/common/Portal 2'), out[-900:])
+        run(['umount', at2])
+        run(['mount', '-t', 'ntfs3', '-o', 'ro', win, at])
+        check("Windows' own drive is as it was", os.path.exists(at + '/Users/sam/Documents/letter.txt') and os.path.exists(at + '/Program Files (x86)/Steam/steamapps/common/Hades/game.bin'))
+        run(['umount', at])
+    admin('import-unmount')
+    for d in (win, games):
+        run(['losetup', '-d', d])
+
+
 def main():
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
     os.chmod(T, 0o755)
-    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping):
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons, bring):
         begun = time.time()
         try:
             part()

@@ -54,7 +54,7 @@ Wording changed from the mockups by the owner's decisions (Nov 19):
 - [x] The big icon, "Hearth AI Command Center", "Dragongamer9 · Your AI team: …" — hosts/hearth-ui/apps/store/src/view.rs: "format!(\"{} · {}\", e.author, e.tagline)"
 - [x] Chips: "Installed · 3.13.0" (green), "Updates itself", "Stable" — hosts/hearth-ui/apps/store/src/view.rs: "chip(&p, format!(\"Installed · {}\", i.version), Chip::Ok)"
 - [x] Open (orange, big) and ⋯ — hosts/hearth-ui/apps/store/src/view.rs: "btn(&p, \"⋯\", B::Normal, true"
-- [x] The ⋯ menu: Check and repair files (lit), Show its files, Release page on GitHub, a line, Uninstall… in red — hosts/hearth-ui/apps/store/src/view.rs: "(\"↗\", \"Release page on GitHub\""
+- [x] The ⋯ menu: Check and repair files (lit), Show its files, Release page on GitHub, a line, Uninstall… in red — hosts/hearth-ui/apps/store/src/view.rs: "\"Release page on GitHub\" }, Msg::ReleasePage"
 - [x] Three pictures of the app — hosts/hearth-ui/apps/store/src/view.rs: "let w = if i == 0 { 125 } else { 100 };"
 - [x] "What's new in 3.13" with the release's points, "About" and its text — hosts/hearth-ui/apps/store/src/view.rs: "ts(\"About\", f(21.0), tn.text)"
 - [x] Facts: Version (3.13.0 · released Nov 15, 2026), Download (129 MB), Installs as (AppImage in your home folder; This PC: Fedora edition · no password, no restart), Updates (By itself, from the same release), Checked with (The release's SHA-256 list) — hosts/hearth-ui/apps/store/src/view.rs: "\"By itself, from the same release\""

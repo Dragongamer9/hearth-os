@@ -102,7 +102,8 @@ def status():
     size, free, pct = drive()
     res = reserve_size()
     return {'mount': '/', 'size': size, 'free': free, 'pct': pct, 'reserve': res,
-            'freeGb': round(free / GB, 1), 'sizeGb': round(size / GB, 1)}
+            'freeGb': round(free / GB, 1), 'sizeGb': round(size / GB, 1),
+            'stick': os.path.exists('/run/hearth/from-stick')}   # Hearth from scratch, tried from its USB stick
 
 
 def main(argv):

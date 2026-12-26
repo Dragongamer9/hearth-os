@@ -3,7 +3,9 @@
 # kind: ui = pure Rust in the shared workspace (hosts/hearth-ui, iced); rust = pure Rust in a folder of its own;
 #       web = Rust with a WebKitGTK window (Tauri): built only once WebKitGTK is in the system.
 # start: part = /usr/bin/<program> is the Hearth Store's two-line start (a newer Store copy when there is one), the
-#        program in /usr/libexec/hearth/apps; bin = straight in /usr/bin; shell = in Mantel's folder (its helpers).
+#        program in /usr/libexec/hearth/apps; bin = straight in /usr/bin; shell = in Mantel's folder (its helpers);
+#        nimbus = Hearth's app itself (hosts/hearth-rs, with ui/ inside it): /usr/lib/nimbus/nimbus, started as `nimbus`. Settings asks it
+#        for storage, accounts and more (`nimbus --settings-call`), and what has no app of its own opens as a page in it (Import).
 # Built in on the Debian edition too (red flag 15: nothing is added to that list here).
 hearth-files-app            hearth-ui hearth-files-app            ui   part
 hearth-file-chooser         hearth-ui hearth-files-app            ui   part
@@ -51,3 +53,4 @@ hearth-controller-lab       hearth-gaming    hearth-gaming        web  part
 hearth-saves                hearth-gaming    hearth-gaming        web  part
 hearth-mods                 hearth-gaming    hearth-gaming        web  part
 hearth-gamestore            hearth-gaming    hearth-gaming        web  part
+hearth                      hearth-rs        hearth               web  nimbus

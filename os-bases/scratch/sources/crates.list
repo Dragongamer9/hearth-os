@@ -1,0 +1,10 @@
+# The Rust programs whose parts (crates) are listed with their licenses: a name, then where from.
+#   here PATTERN (every Cargo.toml in this repo that matches) · apps (what apps/apps.list builds) · crate NAME VERSION · source PART FOLDER
+scratch here os-bases/scratch
+apps apps
+uutils crate coreutils 0.13.0
+brush crate brush-shell 0.5.0
+ntpd-rs crate ntpd 1.9.0
+greetd-crates source greetd
+sudo-rs-crates source sudo-rs
+librsvg-crates source librsvg

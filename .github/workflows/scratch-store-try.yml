@@ -7,8 +7,8 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-# try 9. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
-env: { RUN: "51684522956", MADE: "51927564987", APPS: "51952016497" }
+# try 16. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+env: { RUN: "51684522956", MADE: "51927564987", APPS: "51966806911" }
 jobs:
   units:
     runs-on: ubuntu-24.04
@@ -22,7 +22,7 @@ jobs:
           grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=init::/'; echo
           grep -aA6 '^warning' t.log | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=init warnings::/'; echo
           python3 -W ignore hosts/linux/test/test_scratch_store.py > p.log 2>&1 || { said p.log helpers; c=1; }; tail -3 p.log | tr '\n' ' ' | sed 's/^/::notice title=helpers::/'; echo
-          for t in test_hearth_debbox test_chrome_option test_hearth_discord test_store_extras test_store_parts test_hearth_system_part test_scratch_updates; do python3 -W ignore hosts/linux/test/$t.py > p.log 2>&1 || { said p.log $t; c=1; }; done
+          for t in test_hearth_claude test_hearth_debbox test_chrome_option test_hearth_discord test_store_extras test_store_parts test_hearth_system_part test_scratch_updates; do python3 -W ignore hosts/linux/test/$t.py > p.log 2>&1 || { said p.log $t; c=1; }; done
           cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store -- --test-threads=1 > t.log 2>&1 || { said t.log store; c=1; }
           grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=store::/'; echo; exit $c
   made:
@@ -62,23 +62,11 @@ jobs:
           cp t/release/hearth-store-app t/release/hearth-settings-app apps/; strip apps/*
       - uses: actions/upload-artifact@v4
         with: { name: store-apps, path: apps, retention-days: 14 }
-  signature:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null; r=$PWD/out/root; sudo mkdir -p $r/tmp/g $r/tmp/h $r/dev $r/proc; sudo mount --bind /dev $r/dev; sudo mount -t proc p $r/proc
-          b=https://downloads.claude.ai/claude-desktop; mkdir g h; chmod 700 h; sudo chmod 700 $r/tmp/h
-          curl -fsS $b/key.asc -o g/key; curl -fsS $b/apt/stable/dists/stable/InRelease -o g/in; sudo cp g/* $r/tmp/g/
-          t() { echo "== $1"; shift; "$@" --version | head -2; for a in "--import @/g/key" "--status-fd 1 --output @/g/out --decrypt @/g/in"; do "$@" --batch --no-tty --homedir H --no-auto-key-retrieve $a 2>&1; echo "code $?"; done; }
-          { t host sh -c 'exec gpg $(echo "$@" | sed "s#@/#$PWD/#g; s#homedir H#homedir $PWD/h#")' x; t ours sudo chroot $r /bin/sh -c 'exec gpg $(echo "$@" | sed "s#@/#/tmp/#g; s#homedir H#homedir /tmp/h#")' x; ls $r/usr/bin/gpg* $r/usr/libexec/gpg* $r/usr/libexec/keyboxd; head -c 600 g/in; } > log 2>&1 || true
-          cut -c1-300 log | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::notice title=$f::/"; echo; done
   used:
     needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
-    strategy: { fail-fast: false, matrix: { what: ["store"] } }
+    strategy: { fail-fast: false, matrix: { what: ["store-claude"] } }
     name: "used: ${{ matrix.what }}"
     steps:
       - uses: actions/checkout@v4

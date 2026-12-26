@@ -6,7 +6,8 @@ repository. Hearth OS's system is read-only and only two editions use apt, so on
 that same package straight from Anthropic, on your device, when you ask for it (Anatase, Peppermint; the code also
 copes with the archived Ubuntu and CachyOS editions):
   1. downloads the repository's InRelease and checks its signature with gpg against Anthropic's signing key, pinned
-     here by fingerprint (a temporary keyring, nothing is added to yours)
+     here by fingerprint (a temporary keyring, nothing is added to yours). When gpg can't check InRelease, the
+     repository's other signed form is used instead: Release with Release.gpg, checked with the same key and rules
   2. takes the package list's SHA-256 from the signed InRelease and checks the list against it
   3. picks the newest claude-desktop for this machine (amd64 or arm64), downloads it and checks its SHA-256 from
      the list
@@ -86,6 +87,10 @@ GOOD_HASHES = {'8', '9', '10', '11'}  # OpenPGP hash ids: SHA256, SHA384, SHA512
 
 
 class Fail(Exception):
+    pass
+
+
+class BadSignature(Fail):
     pass
 
 
@@ -234,19 +239,12 @@ def _gpg():
     return g
 
 
-def verify_inrelease(inrelease, key_file, fingerprint=FINGERPRINT, gpg=None):
-    """InRelease's signed text, if (and only if) it carries a good signature made with the key `fingerprint`.
+def _checked(key_file, fingerprint, args, gpg=None):
+    """Run gpg on `args(folder)` in a keyring of its own that holds only the key file; → the folder's "signed.txt" (None when
+    gpg wasn't asked to write one). Fails unless there's a good signature, a strong hash and exactly the key `fingerprint`.
 
-    The key file may hold any keys: only a signature whose primary key has exactly that fingerprint counts.
-    Anything outside the one clearsigned block is refused."""
+    The key file may hold any keys: only a signature whose primary key has exactly that fingerprint counts."""
     fingerprint = fingerprint.replace(' ', '').upper()
-    with open(inrelease, 'rb') as f:
-        raw = f.read()
-    text = raw.decode('utf-8', 'strict')
-    begin, sig, end = '-----BEGIN PGP SIGNED MESSAGE-----', '-----BEGIN PGP SIGNATURE-----', '-----END PGP SIGNATURE-----'
-    if not text.startswith(begin) or text.count(begin) != 1 or text.count(sig) != 1 or text.count(end) != 1 \
-            or text.split(end, 1)[1].strip():
-        raise Fail("Anthropic's package list isn't a single signed document")
     gpg = gpg or _gpg()
     with tempfile.TemporaryDirectory(prefix='hearth-claude-gpg-', ignore_cleanup_errors=True) as gh:
         os.chmod(gh, 0o700)
@@ -266,8 +264,7 @@ def verify_inrelease(inrelease, key_file, fingerprint=FINGERPRINT, gpg=None):
         if fingerprint not in primaries:
             raise Fail("the key Anthropic's server gave isn't Anthropic's signing key (fingerprint mismatch)")
         out = os.path.join(gh, 'signed.txt')
-        r = subprocess.run(base + ['--status-fd', '1', '--output', out, '--decrypt', inrelease],
-                           capture_output=True, text=True)
+        r = subprocess.run(base + ['--status-fd', '1'] + args(out), capture_output=True, text=True)
         good, bad = False, False
         for line in r.stdout.splitlines():
             p = line.split()
@@ -282,9 +279,37 @@ def verify_inrelease(inrelease, key_file, fingerprint=FINGERPRINT, gpg=None):
                 else:
                     bad = True
         if r.returncode != 0 or bad or not good:
-            raise Fail("Anthropic's package list doesn't carry a good signature from Anthropic's key")
+            raise BadSignature("Anthropic's list of versions doesn't check out right now (its signature isn't good), so "
+                               "nothing was installed. Try again later")
+        if not os.path.exists(out):
+            return None
         with open(out, 'rb') as f:
             return f.read().decode('utf-8')
+
+
+def verify_inrelease(inrelease, key_file, fingerprint=FINGERPRINT, gpg=None):
+    """InRelease's signed text, if (and only if) it carries a good signature made with the key `fingerprint`.
+
+    Anything outside the one clearsigned block is refused."""
+    with open(inrelease, 'rb') as f:
+        raw = f.read()
+    text = raw.decode('utf-8', 'strict')
+    begin, sig, end = '-----BEGIN PGP SIGNED MESSAGE-----', '-----BEGIN PGP SIGNATURE-----', '-----END PGP SIGNATURE-----'
+    if not text.startswith(begin) or text.count(begin) != 1 or text.count(sig) != 1 or text.count(end) != 1 \
+            or text.split(end, 1)[1].strip():
+        raise Fail("Anthropic's package list isn't a single signed document")
+    return _checked(key_file, fingerprint, lambda out: ['--output', out, '--decrypt', inrelease], gpg)
+
+
+def verify_release(release, signature, key_file, fingerprint=FINGERPRINT, gpg=None):
+    """Release's text, if (and only if) Release.gpg is a good signature of exactly those bytes made with the key `fingerprint`."""
+    with open(release, 'rb') as f:
+        raw = f.read()
+    copy = release + '.checked'          # (what's checked is what's read: the same bytes)
+    with open(copy, 'wb') as f:
+        f.write(raw)
+    _checked(key_file, fingerprint, lambda _: ['--verify', signature, copy], gpg)
+    return raw.decode('utf-8')
 
 
 def parse_release(signed_text, arch, now=None, last_date=None):
@@ -389,7 +414,15 @@ def fetch_index(tmp, arch, key_file=None, fingerprint=FINGERPRINT, base=REPO, la
     if key_file is None:
         key_file = os.path.join(tmp, 'key.asc')
         curl(KEY_URL, key_file, max_bytes=1 << 20, timeout=60)
-    signed = verify_inrelease(inrel, key_file, fingerprint)
+    try:
+        signed = verify_inrelease(inrel, key_file, fingerprint)
+    except BadSignature:
+        # Since Dec 24, 2026 Anthropic signs InRelease as binary data, which gpg can't check inside such a file and calls bad.
+        # Nothing of that file is used. An apt repository has the same list signed a second way; it has to pass the same check.
+        rel, sig = os.path.join(tmp, 'Release'), os.path.join(tmp, 'Release.gpg')
+        curl(base + '/dists/%s/Release' % SUITE, rel, max_bytes=1 << 20, timeout=60)
+        curl(base + '/dists/%s/Release.gpg' % SUITE, sig, max_bytes=1 << 20, timeout=60)
+        signed = verify_release(rel, sig, key_file, fingerprint)
     sha, size, date = parse_release(signed, arch, last_date=last_date)
     if size > MAX_LIST:
         raise Fail("Anthropic's package list is unexpectedly large")

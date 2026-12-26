@@ -61,8 +61,12 @@ PanelWindow {
 
     // For the screen reader: the question, then which button is picked.
     Teller { id: teller }
-    onShownChanged: if (shown) teller.say([title, mode === "confirm" ? message : mode === "info" ? rows.map(r => r.join(" ")).join(", ") : ""].filter(x => x).join(". "))
-    onFocusIndexChanged: if (shown && mode !== "info") teller.say(focusIndex === 1 ? okLabel + ", button" : focusIndex === 2 ? "Cancel, button" : title)
+    // (Just opened, the button picked first is part of the question: said by itself it would be all you hear.)
+    function picked() { return mode === "info" ? "" : focusIndex === 1 ? okLabel + ", button" : focusIndex === 2 ? "Cancel, button" : ""; }
+    function tell() { teller.say([title, mode === "confirm" ? message : mode === "info" ? rows.map(r => r.join(" ")).join(", ") : "", picked()].filter(x => x).join(". ")); }
+    Timer { id: justOpened; interval: 400 }
+    onShownChanged: if (shown) { justOpened.restart(); tell(); }
+    onFocusIndexChanged: if (shown && mode !== "info") { if (justOpened.running) tell(); else teller.say(picked() || title); }
     visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-dialog"

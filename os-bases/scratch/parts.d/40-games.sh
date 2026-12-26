@@ -71,6 +71,9 @@ if [ -f "$repo/os/system_files/usr/share/hearth/proton-rules.json" ]; then cp "$
 # --- the first sign-in to Steam is in Desktop Mode (nimbus-session reads this: steam_nobody_signed_in)
 mkdir -p "$root/usr/share/nimbus"; echo "Nobody signed in to Steam yet: Desktop Mode first, where Steam's sign-in window opens (nimbus-session)" > "$root/usr/share/nimbus/steam-sign-in-first"
 
+# --- where Steam comes from: the Hearth Store's Steam page, Mantel's card and nimbus-session go by this file (Debian hasn't got it)
+mkdir -p "$root/usr/share/hearth"; printf 'version = %s\nsize = %s\n' "$(conf steam.version)" "$(conf steam.size)" > "$root/usr/share/hearth/steam-from-valve"
+
 # --- hearth-steam (Rust), a static program like the start-up tools
 cargo test -q --manifest-path "$here/games/tools/Cargo.toml" --target-dir "$out/target"
 cargo build --release --manifest-path "$here/games/tools/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
@@ -84,6 +87,6 @@ if [ -x "$sys/.i686/toolchain/bin/i686-hearth-linux-gnu-gcc" ]; then
   "$sys/.i686/toolchain/bin/i686-hearth-linux-gnu-gcc" --sysroot="$R32" -O2 -s -o "$t/vkdraw32" "$here/games/tests/vkdraw.c" -lvulkan
 fi
 "$out/bin/hearth-gcc" -O2 -s -o "$t/vkdraw64" "$here/games/tests/vkdraw.c" -lvulkan
-for p in xnames xwin xshot; do "$out/bin/hearth-gcc" -O2 -s -o "$t/$p" "$here/games/tests/$p.c" -lX11; done
+for p in xnames xwin xshot xpicture; do "$out/bin/hearth-gcc" -O2 -s -o "$t/$p" "$here/games/tests/$p.c" -lX11; done
 "$out/bin/hearth-gcc" -O2 -s -o "$t/xnosurface" "$here/games/tests/xnosurface.c" -lX11 -lwayland-client
 echo "::notice title=Games::$pv $(du -sh "$pd" | cut -f1), gamescope $(du -h "$root/bin/gamescope" 2>/dev/null | cut -f1), hearth-steam $(du -h "$root/bin/hearth-steam" | cut -f1)"

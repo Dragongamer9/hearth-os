@@ -224,7 +224,49 @@ fn bus(on: bool) -> Result<Connection, String> {
 
 const EVENTS: [&str; 9] = ["object:state-changed:focused", "object:state-changed:checked", "object:text-caret-moved", "object:text-changed:insert", "object:property-change:accessible-value", "object:active-descendant-changed", "object:announcement", "window:activate", "focus:"];
 
+/// Whether the accessibility bus was running before anyone here asked for it.
+fn there() -> bool {
+    Connection::session().ok().and_then(|s| s.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "NameHasOwner", &("org.a11y.Bus",)).ok()?.body().deserialize().ok()).unwrap_or(false)
+}
+
+/// Gets the programs that were open before the reader to talk to it.
+/// - The bus may have started with "a reader is there" already on (Settings notes it before it starts this): then nobody is ever told that it
+///   changed, and a program that listens for the change stays silent. So on a new bus it's switched off and on once.
+/// - Qt asks once what is listened for and only then starts listening for changes to that (6.8.3, AtSpiAdaptor's constructor): what was asked
+///   for in between it never hears of. Asked for again a little later, it looks again. (Asking twice sends nothing twice.)
+fn join(bus: &Bus, new: bool) {
+    let registry = "org.a11y.atspi.Registry";
+    let note = |when: &str| {
+        // (for a test: who can be heard)
+        if let Some(f) = std::env::var_os("HEARTH_READER_LOG") {
+            use std::io::Write;
+            let who: Vec<(String, zbus::zvariant::OwnedObjectPath)> = bus.ask(registry, "/org/a11y/atspi/accessible/root", "org.a11y.atspi.Accessible", "GetChildren", &()).unwrap_or_default();
+            let names: Vec<String> = who.iter().map(|(w, p)| bus.word(w, p.as_str(), "Name")).collect();
+            let _ = std::fs::File::options().append(true).create(true).open(f).map(|mut f| writeln!(f, "({when}: {} can be heard: {})", names.len(), names.join(", ")));
+        }
+    };
+    std::thread::sleep(Duration::from_millis(800));
+    note("at first");
+    if new {
+        if let Ok(s) = Connection::session() {
+            for on in [false, true] {
+                for p in ["ScreenReaderEnabled", "IsEnabled"] {
+                    let _ = s.call_method(Some("org.a11y.Bus"), "/org/a11y/bus", Some("org.freedesktop.DBus.Properties"), "Set", &("org.a11y.Status", p, Value::from(on)));
+                }
+            }
+        }
+    }
+    for wait in [1, 2, 5] {
+        std::thread::sleep(Duration::from_secs(wait));
+        if bus.0.call_method(Some(registry), "/org/a11y/atspi/registry", Some(registry), "RegisterEvent", &("focus:", Vec::<String>::new(), "")).is_err() {
+            let _ = bus.0.call_method(Some(registry), "/org/a11y/atspi/registry", Some(registry), "RegisterEvent", &("focus:",));
+        }
+        note("then");
+    }
+}
+
 fn follow(say: &Sender<Say>) -> Result<(), String> {
+    let new = !there();
     let bus = Bus(bus(true)?);
     let e = |e: zbus::Error| e.to_string();
     for ev in EVENTS {
@@ -240,6 +282,9 @@ fn follow(say: &Sender<Say>) -> Result<(), String> {
         let _ = say.send(Say { text, cuts });
     };
     tell("Screen reader on".into(), false);
+    // Programs that were open already (the desktop itself) join only now.
+    let again = Bus(bus.0.clone());
+    std::thread::spawn(move || join(&again, new));
     // Who has the keyboard: (program, place, what it is), and where its text cursor was.
     let mut focus = (String::new(), String::new(), String::new());
     let (mut at, mut typed, mut last) = (0i32, Instant::now(), String::new());

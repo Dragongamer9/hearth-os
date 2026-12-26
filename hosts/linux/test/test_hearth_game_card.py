@@ -5,6 +5,7 @@ import importlib.util
 import pathlib
 import pwd
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 SYS = ROOT / 'os/system_files/usr'
@@ -27,6 +28,19 @@ class GameCard(unittest.TestCase):
         self.assertEqual(gc.mount('sda1'), 0)
         self.assertIsNone(gc.NAME_RE.fullmatch('mmcblk0'))
         self.assertIsNotNone(gc.NAME_RE.fullmatch('mmcblk0p1'))
+
+    def test_one_that_is_open_already_is_only_told_to_steam(self):
+        """Hearth from scratch: hearth-drives has opened it, under its letter."""
+        told = []
+        with mock.patch.object(gc, 'blkid', lambda d: {'TYPE': 'ext4', 'LABEL': 'USD00'}), mock.patch.object(gc, 'person', lambda: U), \
+                mock.patch.object(gc, 'is_mounted', lambda d: '/run/media/chris/E'), mock.patch.object(gc, 'tell_steam', lambda u, p: told.append((u.pw_name, p))), \
+                mock.patch.object(gc, 'run', lambda *a, **k: self.fail('nothing is mounted')):
+            self.assertEqual(gc.mount('mmcblk0p1'), 0)
+        self.assertEqual(told, [('chris', '/run/media/chris/E')])
+        with mock.patch.object(gc, 'run', side_effect=lambda cmd, *a, **k: told.append(cmd) or (0, '')):
+            gc.tell_steam(U, '/run/media/chris/E')
+        self.assertIn('steam://addlibraryfolder//run/media/chris/E', told[-1])
+        self.assertIn('.local/bin', ' '.join(told[-1]))
 
     def test_never_part_of_the_start(self):
         unit = (SYS / 'lib/systemd/system/hearth-game-card@.service').read_text()

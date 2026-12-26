@@ -65,6 +65,11 @@ for line in open(os.path.join(HERE, 'apps.list'), encoding='utf-8'):
     seen = set()
     crate(UI.get(w[2], 'hosts/hearth-ui/apps/' + w[2]) if w[3] == 'ui' else 'hosts/' + w[1], seen)
     h = hashlib.sha1()
+    # The pages a Tauri app puts inside itself from a folder that isn't its own (Hearth's app: ui/).
+    if m := re.search(r'"frontendDist" *: *"(\.\.[^"]*)"', read('hosts/%s/tauri.conf.json' % w[1])):
+        pages = os.path.normpath(os.path.join('hosts', w[1], m[1]))
+        if not pages.startswith('hosts/' + w[1]):
+            seen.add(pages)
     for path in sorted(TREE):
         d = next((d for d in seen if path.startswith(d + '/')), None)
         # (the shared crate's folder also holds every app)

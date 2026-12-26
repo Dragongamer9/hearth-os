@@ -30,7 +30,7 @@ fn text(etc: &Path, file: &str) -> String {
     std::fs::read_to_string(etc.join(file)).unwrap_or_default()
 }
 
-fn all(etc: &Path) -> Vec<Person> {
+pub fn all(etc: &Path) -> Vec<Person> {
     let groups = text(etc, "group");
     text(etc, "passwd")
         .lines()

@@ -30,6 +30,7 @@ use hearth_store::net::{self, Cancel, Fail};
 use hearth_store::parts;
 use hearth_store::prefs::{self, Prefs};
 use hearth_store::release::{self, Rel, Seen};
+use hearth_store::steam;
 use hearth_store::system::{self, SysState};
 use std::sync::{Arc, Mutex};
 use hearth_store::{app_newer, paths};
@@ -237,6 +238,10 @@ pub enum Msg {
     SysRestart,
     /// Hearth parts' filter pills (store-1)
     PartsFilter(String),
+    /// Steam from Valve (steam.rs): get it, how it went, and what this PC misses for it.
+    SteamGet,
+    SteamDone(Result<String, String>),
+    SteamMissing(Vec<String>),
     /// Decky plugins: what's there and newer (hearth-decky), and getting them
     DeckySeen(BTreeMap<String, (String, String)>),
     DeckyUpdate,
@@ -338,6 +343,10 @@ pub struct App {
     pub refused: BTreeMap<String, String>,
     /// Flatpak and AppImage: what's on Flathub and AppImageHub, what's here, what's being done (one.rs).
     pub one: one::One,
+    /// Steam's Get: how far it is, whether the last try failed, and what this PC misses for it.
+    pub steam_far: steam::Far,
+    pub steam_failed: bool,
+    pub steam_missing: Vec<String>,
 }
 
 /// Where an app is: what its buttons say and do.
@@ -472,6 +481,9 @@ impl App {
             sys_parts: parts::system_status(),
             refused: BTreeMap::new(),
             one: one::One::default(),
+            steam_far: Default::default(),
+            steam_failed: false,
+            steam_missing: Vec::new(),
             cat,
         };
         pad::PAD_LOOK.store(a.pad, std::sync::atomic::Ordering::Relaxed);
@@ -584,6 +596,10 @@ impl App {
             Kind::Coming => State::Coming,
             // (a copy that can't run here, found out when it was tried: said on its page, never a Get that fails again)
             Kind::Store if !e.cant.is_empty() && !self.got(e) => State::Coming,
+            Kind::Steam => match self.inst.get(&e.id) {
+                Some(i) => State::UpToDate(i.clone()),
+                None => State::Get(steam::offer()),
+            },
             Kind::Store => match e.part.as_ref() {
                 Some(p) => store_state(p, self.parts.get(&e.id), &self.hearth),
                 None => State::Coming,
@@ -643,7 +659,9 @@ impl App {
 
     /// The word on its Get button: Repair when what's left of it is here but it can't run.
     pub fn get_word(&self, e: &Entry, plain: &'static str) -> &'static str {
-        if self.broken_copy(e) {
+        if e.kind == Kind::Steam && self.steam_failed {
+            "Try again"
+        } else if self.broken_copy(e) {
             "Repair"
         } else {
             plain
@@ -731,6 +749,11 @@ impl App {
         }
         self.inst.clear();
         self.lost.clear();
+        if self.cat.apps.iter().any(|e| e.kind == Kind::Steam) {
+            if let Some(i) = steam::installed() {
+                self.inst.insert(steam::ID.into(), i);
+            }
+        }
         for e in self.cat.apps.iter().filter(|e| e.kind == Kind::Install) {
             // installed only when its file is really here, not only the Store's record of it
             match files::installed_here(e) {
@@ -836,6 +859,11 @@ impl App {
         self.note.clear();
         self.focus = view::first_target(self);
         match pg {
+            Page::App(id) if self.entry(&id).is_some_and(|e| e.kind == Kind::Steam) => {
+                // Looked at again each time its page opens: Steam can come and go without the Store.
+                self.read_installed();
+                Task::perform(net::off(steam::missing), |m| Msg::SteamMissing(m.unwrap_or_default()))
+            }
             Page::App(id) => self.load_pictures(&id),
             Page::Repair(id) => update(self, Msg::RepairOpen(id)),
             _ => Task::none(),
@@ -942,6 +970,9 @@ impl App {
         // A Store app: Get and its updates install its Store copy (hearth-part, as a quick update does).
         if e.kind == Kind::Store {
             return Task::done(Msg::PartGet(id.to_string()));
+        }
+        if e.kind == Kind::Steam {
+            return Task::done(Msg::SteamGet);
         }
         let Some(rel) = self.seen.rel_of(&e) else {
             self.say(format!("{} has no release to install yet.", e.name), true);
@@ -1278,6 +1309,11 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.menu = false;
             return update(a, Msg::PartGet(id));
         }
+        // Steam's Check and repair: Valve's files put in again (games, saves and sign-in stay).
+        Msg::Go(Page::Repair(id)) if a.entry(&id).is_some_and(|e| e.kind == Kind::Steam) => {
+            a.menu = false;
+            return update(a, Msg::SteamGet);
+        }
         Msg::Go(pg) => return a.go(pg),
         Msg::Back => return a.back(),
         Msg::Focus(id) => a.focus = id,
@@ -1316,6 +1352,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     catalog::Act::Settings(pg) => return update(a, Msg::OpenSettings(pg)),
                     catalog::Act::Updates => return update(a, Msg::OpenSettings("updates".into())),
                     catalog::Act::Nothing => a.say(format!("{} has no window of its own: it works in the background, as part of Hearth OS.", e.name), false),
+                }
+            } else if e.kind == Kind::Steam {
+                a.read_installed();
+                if !a.got(&e) {
+                    a.say("Steam isn't on this PC any more: get it here.", true);
+                } else if steam::open() {
+                    a.say("Opening Steam… The first time, it downloads the rest of itself before its window comes.", false);
+                } else {
+                    a.say("Steam couldn't start. Check and repair files (⋯) puts it right.", true);
                 }
             } else if a.inst.contains_key(&id) {
                 if !files::start(&e) {
@@ -1507,6 +1552,34 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             };
             return Task::perform(net::off(move || parts::install_channel(&pt, true).map(|_| done)), move |r| Msg::PartDone(id.clone(), r.unwrap_or_else(|| Err("It didn't install; nothing changed.".into()))));
         }
+        Msg::SteamGet => {
+            if a.entry(steam::ID).is_none() || !a.part_busy.insert(steam::ID.into()) {
+                return Task::none();
+            }
+            a.steam_failed = false;
+            a.note.clear();
+            let far = steam::Far::default();
+            a.steam_far = far.clone();
+            let had = a.inst.contains_key(steam::ID);
+            return Task::perform(
+                net::off(move || {
+                    steam::get(&far)?;
+                    system::add_history("Steam", files::now());
+                    Ok::<String, String>(if had { "Steam's own files are in place again. Your games, saves and sign-in weren't touched." } else { "Steam is here: open it here or from the app menu. It downloads the rest of itself the first time, then you sign in to it." }.to_string())
+                }),
+                |r| Msg::SteamDone(r.unwrap_or_else(|| Err("It stopped before it was done. Try again.".into()))),
+            );
+        }
+        Msg::SteamDone(r) => {
+            a.part_busy.remove(steam::ID);
+            a.read_installed();
+            a.steam_failed = r.is_err();
+            match r {
+                Ok(s) => a.say(s, false),
+                Err(s) => a.say(s, true),
+            }
+        }
+        Msg::SteamMissing(m) => a.steam_missing = m,
         Msg::PartRemove(id) => {
             let Some(e) = a.entry(&id).cloned() else { return Task::none() };
             let Some(pid) = e.part.as_ref().map(|p| p.id.clone()) else { return Task::none() };
@@ -2023,7 +2096,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.trail.push(a.page.clone());
                 a.page = Page::App(id.clone());
             }
-            a.dlg = Some(Uninst { id, keep: true, size: None, focus: 0 });
+            let focus = u8::from(id == steam::ID); // (nothing to switch there)
+            a.dlg = Some(Uninst { id, keep: true, size: None, focus });
             return Task::perform(net::off(move || files::data_size(&e)), |s| Msg::DataSize(s.unwrap_or(0)));
         }
         Msg::DataSize(n) => {
@@ -2031,6 +2105,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 d.size = Some(n);
             }
         }
+        // (Steam's games and saves always stay: its switch only says so)
+        Msg::DlgKeep if a.dlg.as_ref().is_some_and(|d| d.id == steam::ID) => {}
         Msg::DlgKeep => {
             if let Some(d) = a.dlg.as_mut() {
                 d.keep = !d.keep;
@@ -2047,6 +2123,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             if e.kind == Kind::Store {
                 return Task::perform(net::off(move || parts::store_uninstall(&e, d.keep).map(|v| v.len())), move |r| Msg::Uninstalled(id.clone(), r.unwrap_or(Err("it stopped".into()))));
+            }
+            if e.kind == Kind::Steam {
+                return Task::perform(net::off(|| steam::remove().map(|_| 0usize)), move |r| Msg::Uninstalled(id.clone(), r.unwrap_or(Err("it stopped".into()))));
             }
             return Task::perform(
                 net::off(move || {
@@ -2076,7 +2155,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.menu = false;
             let store = a.entry(&id).filter(|e| e.kind == Kind::Store).and_then(|e| e.part.as_ref()).and_then(|p| if p.system { Some(std::path::Path::new("/data/system/extras").join(&p.id)) } else { parts::copy_dir(&p.id) });
             let system = a.entry(&id).filter(|_| a.inst.get(&id).map(|i| i.deb).unwrap_or(false)).and_then(|e| e.deb.as_ref()).and_then(|d| deb::program(d).parent().map(|p| p.to_path_buf()));
-            let d = store.or(system).unwrap_or_else(|| paths::app_dir(&id));
+            let d = store.or(system).unwrap_or_else(|| if id == steam::ID { steam::folder() } else { paths::app_dir(&id) });
             run::detached(&["xdg-open", &d.to_string_lossy()]);
         }
         Msg::ReleasePage(id) => {
@@ -2088,6 +2167,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 let (base, rest) = p.url.split_once("/releases/download/")?;
                 Some(format!("{base}/releases/tag/{}", rest.split('/').next()?))
             });
+            let page = page.or_else(|| (id == steam::ID).then(|| "https://store.steampowered.com/about/".to_string()));
             let url = part_page.or(page).unwrap_or_else(|| format!("https://github.com/{gh}/releases"));
             if url.starts_with("https://") {
                 run::detached(&["xdg-open", &url]);
@@ -2315,7 +2395,7 @@ fn menu_items(a: &App) -> Vec<Msg> {
 fn dlg_key(a: &mut App, k: &str) -> Task<Msg> {
     let Some(d) = a.dlg.as_mut() else { return Task::none() };
     match k {
-        "up" => d.focus = 0,
+        "up" if d.id != steam::ID => d.focus = 0,
         "down" => d.focus = if d.focus == 0 { 2 } else { d.focus },
         "left" if d.focus > 1 => d.focus = 1,
         "right" if d.focus >= 1 => d.focus = 2,

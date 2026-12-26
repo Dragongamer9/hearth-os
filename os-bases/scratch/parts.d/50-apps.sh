@@ -84,6 +84,10 @@ while read -r b dir p k start; do
     [ -e "$s/theme/palettes.json" ] || install -Dm644 "$ap_repo/hosts/linux/desktop/theme/palettes.json" "$s/theme/palettes.json"
     ap_in+=("$b"); continue
   fi
+  if [ "$start" = nimbus ]; then
+    install -Dm755 "$ap_kept/$b" "$root/usr/lib/nimbus/nimbus"
+    install -m755 "$here/apps/nimbus-start" "$root/bin/nimbus"; ap_in+=("nimbus"); echo "nimbus $k" >> "$root/usr/share/hearth/checks/apps.txt"; continue
+  fi
   rm -f "$root/bin/$b"
   if [ "$start" = part ]; then
     install -m755 "$ap_kept/$b" "$root/usr/libexec/hearth/apps/$b"

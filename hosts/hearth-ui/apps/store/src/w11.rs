@@ -17,7 +17,7 @@ use iced::{Color, Length, Theme};
 pub fn category(e: &Entry) -> &'static str {
     match e.id.as_str() {
         "command-center" | "hearth-ai" => "AI",
-        "console-remote-play" | "beacon" | "capture-card" => "Gaming",
+        "console-remote-play" | "beacon" | "capture-card" | "steam" => "Gaming",
         "g15" | "usb-maker" => "Devices",
         "hearth-buddy" => "Fun",
         _ => "Tools",
@@ -254,7 +254,9 @@ pub fn updating_strip(a: &App) -> Option<E<'_, Msg>> {
         let Some(e) = a.entry(id) else { continue };
         let size = a.part_offer(e).or(e.part.clone()).map(|pt| pt.size).unwrap_or(0);
         let got = a.part_got.get(id).copied();
+        let far = a.steam_far.lock().map(|g| g.clone()).unwrap_or_default();
         let (frac, what) = match hearth_store::parts::fraction(got, size) {
+            _ if e.kind == Kind::Steam => (Some(far.0), format!("{:.0} %", far.0 * 100.0)),
             Some(fr) if fr < 0.999 => (Some(fr), format!("{:.0} % · {} of {}", fr * 100.0, hearth_store::mb(got.unwrap_or(0), false), hearth_store::mb(size, false))),
             Some(_) => (None, "Putting it in place".to_string()),
             None => (None, "Starting".to_string()),
@@ -409,7 +411,7 @@ pub fn home(a: &App) -> E<'_, Msg> {
     };
     let featured: E<Msg> = container(big).width(Length::FillPortion(100)).height(Length::Fill).into();
     // Your apps: only what's really on this PC (a built-in one looked at live, a Store copy whose program is there)
-    let mine: Vec<&Entry> = a.cat.apps.iter().filter(|e| !e.test && ((e.kind == Kind::Install && a.inst.contains_key(&e.id)) || (e.kind == Kind::BuiltIn && a.here.contains(&e.id)) || (e.kind != Kind::BuiltIn && a.parts.get(&e.id).map(|h| !h.missing).unwrap_or(false)))).collect();
+    let mine: Vec<&Entry> = a.cat.apps.iter().filter(|e| !e.test && ((matches!(e.kind, Kind::Install | Kind::Steam) && a.inst.contains_key(&e.id)) || (e.kind == Kind::BuiltIn && a.here.contains(&e.id)) || (e.kind != Kind::BuiltIn && a.parts.get(&e.id).map(|h| !h.missing).unwrap_or(false)))).collect();
     let yours_head = container(click(row![ts("Your apps", f(20.0), tn.text), t("  ›", f(20.0), tn.muted)].align_y(iced::Center), Some(Msg::Go(Page::Updates)))).padding(look::pad(z(34.0), 0.0, z(14.0), 0.0));
     let mut r = Row::new().spacing(z(16.0));
     for e in mine.iter().take(8) {
@@ -849,6 +851,11 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         _ => wide(a, match &st { State::Get(_) => a.get_word(e, "Get"), _ => view::open_label(e, &st) }, B::Primary, if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { view::primary(e, &st) }),
     };
     l = l.push(main).push(gap(1.0, z(10.0)));
+    if e.kind == Kind::Steam && a.part_busy.contains(&e.id) {
+        // how far Get is, and what it's doing (hearth-steam's own words)
+        let (far, what) = a.steam_far.lock().map(|g| g.clone()).unwrap_or_default();
+        l = l.push(look::progress(&p, far, z(6.0), Length::Fill)).push(gap(1.0, z(4.0))).push(t(if what.is_empty() { "Starting".to_string() } else { what }, f(13.0), tn.muted)).push(gap(1.0, z(10.0)));
+    }
     let more: E<Msg> = if a.got(e) { btn(&p, "⋯", B::Normal, false, a.menu, Some(Msg::Menu)) } else { Space::new().into() };
     l = l.push(row![container(wide(a, "⟳  Check for updates", B::Normal, (!a.checking).then_some(Msg::TryAgain))).width(Length::Fill), more].spacing(z(8.0)).align_y(iced::Center));
     l = l.push(container(ui::hline(tn.line)).padding(look::pad(z(22.0), 0.0, z(18.0), 0.0)));
@@ -880,9 +887,12 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             l = l.push(note_line(&tn, G::Shield, "Part of Hearth OS, checked with it")).push(gap(1.0, z(6.0))).push(note_line(&tn, G::Sync, "Updates with Hearth OS"));
         }
         _ => {
-            l = l.push(note_line(&tn, G::Shield, if e.kind == Kind::Store { "Checked with the SHA-256 in the signed list" } else if e.pin.is_some() { "Checked with the SHA-256 in Hearth OS's list" } else { "Checked with the release's SHA-256 list" }));
+            if e.kind == Kind::Steam && !a.steam_missing.is_empty() {
+                l = l.push(note_line(&tn, G::Shield, format!("Steam may not start: this PC hasn't got {}. Hearth updates bring it", a.steam_missing.join(", ")))).push(gap(1.0, z(6.0)));
+            }
+            l = l.push(note_line(&tn, G::Shield, if e.kind == Kind::Steam { "Valve's launcher, checked with the SHA-256 Hearth recorded" } else if e.kind == Kind::Store { "Checked with the SHA-256 in the signed list" } else if e.pin.is_some() { "Checked with the SHA-256 in Hearth OS's list" } else { "Checked with the release's SHA-256 list" }));
             if e.self_updates {
-                l = l.push(gap(1.0, z(6.0))).push(note_line(&tn, G::Sync, "Updates itself, from its own release"));
+                l = l.push(gap(1.0, z(6.0))).push(note_line(&tn, G::Sync, if e.kind == Kind::Steam { "Updates itself, from Valve" } else { "Updates itself, from its own release" }));
             }
             if view::whole_pc(e) && a.sys_parts.get(e.part_id.as_str()).is_some_and(|h| h.gave_up()) {
                 l = l.push(gap(1.0, z(6.0))).push(note_line(&tn, G::Info, "Left off: the PC stopped twice right after using it, or it can't run on this Hearth. Check and repair tries it again"));
@@ -921,7 +931,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         State::Coming if !e.cant.is_empty() => ("Not on this Hearth".to_string(), "—".to_string(), "—".to_string()),
         State::BuiltIn if e.here == catalog::Here::No => ("Not on this PC".to_string(), "With Hearth OS".to_string(), "Hearth OS".to_string()),
         State::BuiltIn => ("Part of Hearth OS".to_string(), "With Hearth OS".to_string(), "Hearth OS".to_string()),
-        _ => (view::installs_as(e).to_string(), if e.self_updates { "By itself".to_string() } else { "From the Store, when you say so".to_string() }, if e.kind == Kind::Store { "The signed list from hearthos.fun".to_string() } else if e.pin.is_some() { "Hearth OS's list".to_string() } else { "GitHub release".to_string() }),
+        _ => (view::installs_as(e).to_string(), if e.self_updates { "By itself".to_string() } else { "From the Store, when you say so".to_string() }, if e.kind == Kind::Steam { "Valve (steampowered.com)".to_string() } else if e.kind == Kind::Store { "The signed list from hearthos.fun".to_string() } else if e.pin.is_some() { "Hearth OS's list".to_string() } else { "GitHub release".to_string() }),
     };
     let info = column![
         ts("Additional information", f(18.0), tn.text),

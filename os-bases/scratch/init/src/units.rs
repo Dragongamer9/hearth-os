@@ -267,6 +267,7 @@ pub fn service(name: &str, text: &str, ctx: &Ctx) -> Result<Service, String> {
         _ => {}
     }
     let ex = |key: &str| -> Vec<Exec> { sec.all("Service", key).iter().map(|v| exec(v, name, ctx)).filter(|e| !e.argv.is_empty()).collect() };
+    s.check = ex("ExecCondition");
     s.pre = ex("ExecStartPre");
     s.run = ex("ExecStart");
     s.post = ex("ExecStartPost");
@@ -315,6 +316,9 @@ pub fn service(name: &str, text: &str, ctx: &Ctx) -> Result<Service, String> {
     s.pid_file = sec.one("Service", "PIDFile").map(|v| sp(&v)).unwrap_or_default();
     s.nice = sec.one("Service", "Nice").and_then(|v| v.parse().ok()).unwrap_or(0);
     s.ok_codes = sec.all("Service", "SuccessExitStatus").iter().flat_map(|v| v.split_whitespace().filter_map(|c| c.parse().ok()).collect::<Vec<i32>>()).collect();
+    s.no_restart = sec.all("Service", "RestartPreventExitStatus").iter().flat_map(|v| v.split_whitespace().filter_map(|c| c.parse().ok()).collect::<Vec<i32>>()).collect();
+    let limit = |key: &str| sec.one("Unit", key).or_else(|| sec.one("Service", key));
+    s.tries = limit("StartLimitBurst").and_then(|v| v.parse().ok()).filter(|n| *n > 0).zip(limit("StartLimitIntervalSec").as_deref().and_then(span).filter(|d| !d.is_zero()));
     s.after = list(&sec.all("Unit", "After"));
     s.needs = list(&sec.all("Unit", "Requires"));
     s.needs.extend(list(&sec.all("Unit", "BindsTo")));
@@ -380,6 +384,14 @@ mod tests {
         assert!(service("x", "[Service]\nType=simple\n", &ctx).is_err());
         let s = service("decky@1000", "[Service]\nUser=%i\nExecStart=/bin/x %I %p\n", &Ctx::system()).unwrap();
         assert_eq!((s.user.as_str(), s.run[0].argv.join(" ")), ("1000", "/bin/x 1000 decky".to_string()));
+    }
+
+    #[test]
+    fn its_own_check_and_when_it_gives_up() {
+        let t = "[Unit]\nStartLimitIntervalSec=300\nStartLimitBurst=4\n[Service]\nExecCondition=/bin/a enabled\nExecStart=/bin/a run\nRestartPreventExitStatus=3 4\n";
+        let s = service("a", t, &Ctx::system()).unwrap();
+        assert_eq!((s.check[0].argv.join(" "), s.no_restart.clone(), s.tries), ("/bin/a enabled".to_string(), vec![3, 4], Some((4, Duration::from_secs(300)))));
+        assert_eq!(service("a", "[Unit]\nStartLimitIntervalSec=0\nStartLimitBurst=4\n[Service]\nExecStart=/bin/a\n", &Ctx::system()).unwrap().tries, None);
     }
 
     #[test]
