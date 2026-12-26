@@ -17,7 +17,7 @@ jobs:
           COPY helpers/ /usr/libexec/nimbus/
           CMD ["/sbin/init"]
           D
-          sed -i 's/^          //' x/Dockerfile; docker build -q -t t x >/dev/null; docker run -d --name t --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw t >/dev/null; sleep 8
+          sed -i 's/^          //' x/Dockerfile; docker build -t t x > b.log 2>&1 || { tail -c 1500 b.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; docker run -d --name t --privileged --tmpfs /run --tmpfs /tmp t > r.log 2>&1 || { tail -c 900 r.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; sleep 8
           cat > try.sh <<'S'
           H=/usr/libexec/nimbus/hearth-home-server-helper; export PKEXEC_UID=$(id -u chris)
           smbd --version; systemctl is-system-running; mkdir -p /home/chris/Films; for i in $(seq 1 520); do echo $i > /home/chris/Films/g$i; done; chown -R chris: /home/chris/Films
