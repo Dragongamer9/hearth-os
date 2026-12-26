@@ -145,11 +145,14 @@ def home(d):
     ok(d, 'until the person says otherwise', 'guard-reset')
     # ---- a guard that can't see says so, in Settings, instead of "Watching" (a picture of both)
     ok(d, 'the shares as they were', 'apply')
+    time.sleep(65)
+    d.check('and they stay writable (what was looked at doesn\'t trip it again)', 'DENIED' not in smb('chris', 'Films', 'put /tmp/afar.txt again.txt').upper(), root(d, 'cat /var/lib/hearth/home-server-guard.json')[0])
     look = 'rm -f /var/lib/hearth/home-server-guard-check.json; systemctl start hearth-home-server-services.service; sleep 6; cat /var/lib/hearth/home-server-guard-check.json'
     t = root(d, look, 60)[0]
     d.check('the guard tried itself, and it sees', '"ok": true' in t, t)
     for name, words, before in (('guard-watching', 'Watching', 'true'), ('guard-blind', 'can\'t see changes', "sed -i 's/full_audit //' /etc/samba/hearth-home-server.conf; " + look)):
         root(d, before, 60)
+        d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call notify unpopAll')
         d.opened('hearth-settings-app', '--page', 'hs-safety')
         time.sleep(14)
         for _ in range(8):
