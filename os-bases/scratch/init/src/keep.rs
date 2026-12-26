@@ -15,6 +15,10 @@
 //! read-only, with the reason (`Opened::why`), and in a way that doesn't play the journal back. A drive this Hearth itself had
 //! open when the power went is its own to put right (`noted`).
 //!
+//! What a PC keeps besides its drives is left alone from the stick too: its own clock (hearth-sys sets only the running one), its power
+//! mode (nothing is set until somebody picks one, and that's undone when it turns off), a handheld's buttons and lights (Handheld Daemon
+//! doesn't start by itself).
+//!
 //! Swap, LVM, RAID and hibernation images on a PC's drives are never started: Hearth has no program that does, and its kernel
 //! only does it when told to on the start line.
 
@@ -35,6 +39,22 @@ pub const FROM_STICK: &str = "/run/hearth/from-stick";
 pub const LOCKED: &str = "/run/hearth/locked-drives";
 /// Drives opened for writing and not closed properly yet, by their number.
 const NOTES: &str = "/var/lib/hearth/drives-open.json";
+
+/// What the PC's power switches were at before Hearth changed one (hearth-sys, power.rs): "path=value" a line.
+pub const POWER_BEFORE: &str = "/run/hearth/power-before";
+
+/// Puts them back, in that order. What didn't work.
+pub fn put_power_back(file: &Path) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (p, v) in read(file).lines().filter_map(|l| l.split_once('=')) {
+        if read(p) != v {
+            if let Err(e) = std::fs::write(p, v) {
+                wrong.push(format!("{p}: {e}"));
+            }
+        }
+    }
+    wrong
+}
 
 fn read(p: impl AsRef<Path>) -> String {
     std::fs::read_to_string(p).unwrap_or_default().trim().to_string()

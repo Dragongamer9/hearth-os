@@ -12,6 +12,9 @@ drives, the firewall. `*.service` are what hearth-init starts; `user/*.service` 
   power-profiles-daemon's two, RealtimeKit1, and UDisks2 (below). It's also timedatectl, localectl, hostnamectl, powerprofilesctl,
   brightnessctl, udisksctl, busctl, ufw, and the parts of resolvectl and avahi-browse Hearth calls. Choices are kept in `/etc` (time zone, name, language, keyboard: the installer
   writes the same files) and `/var/lib/hearth/system`, both on the data partition.
+- **Power modes**: nothing is written until somebody picks one (or a program asks for one while it runs; what was there comes back after).
+  Until then the PC's own is what's shown.
+- **Time**: ntp-daemon (ntpd-rs, signed time). From the USB stick hearth-sys asks for the time itself and sets only the running clock.
 - **Firewall**: the kernel's nftables, on from the first start; only Hearth Link is let in, and only from the home network.
 - **Drives** (`hearth-sys/src/drives.rs`, `format.rs`, `smart.rs`; opened by hearth-drives): a stick opens by itself and belongs to who's
   signed in. Hearth Disks formats (FAT32, exFAT, NTFS, ext4, Btrfs), renames, checks and erases: a stick or card without a password, an

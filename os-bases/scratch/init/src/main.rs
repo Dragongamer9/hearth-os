@@ -94,6 +94,12 @@ fn watch(pids: impl Iterator<Item = u32>) {
 
 /// Before the power goes: this start ended properly, and nothing is left half written on a disk.
 fn last_things() {
+    // From the USB stick a power mode picked in this session goes back to what it was: some firmware keeps it.
+    if hearth_init::keep::from_stick() {
+        for e in hearth_init::keep::put_power_back(std::path::Path::new(hearth_init::keep::POWER_BEFORE)) {
+            say(&format!("the power mode couldn't be put back: {e}"));
+        }
+    }
     watchdog::stopping();
     crash::mark_clean();
     state::unmount_all();

@@ -384,6 +384,13 @@ compares every byte of a PC's two drives and its UEFI variables. The finished US
 is looked into (`install/usb-check.sh`), before it's handed out. An XFS drive always opens read-only (how it was
 left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
 
+**What a PC keeps besides its drives** is left alone from the stick too. Its own clock is never written (Windows keeps it on local time):
+hearth-sys sets only the running one, and doesn't start ntp-daemon, which has the kernel copy the time to it (`timedate.rs`). No power mode is
+set by itself; one you pick is put back when the PC turns off or restarts, not when its power is cut (some makers' firmware keeps it).
+Handheld Daemon doesn't start: it writes a handheld's button settings into the handheld, so the pad works the plain way. `tests.d/73` starts
+the stick on a PC whose clock is hours off and looks at all three; the power mode's way back is tested on a made-up `/sys` (a virtual PC has
+no such switch).
+
 **Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by
 the kernel before anything else runs (`init/src/keep.rs` says what that stops): files on them can be opened and copied, not changed.
 So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (runs 51671333714 and 51684522956, and older) did **not** do
@@ -472,6 +479,6 @@ without logind. Hibernating isn't offered (`programs/README.md`).
 memory (pstore) and put with that start's logs. The PC's watchdog restarts it when hearth-init hasn't answered for 45 seconds and
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 
-**Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
+**Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`), not from the USB stick.
 
 **The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.
