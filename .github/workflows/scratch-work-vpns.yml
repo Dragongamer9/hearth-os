@@ -77,7 +77,7 @@ jobs:
           echo "== PPTP with 128 bits asked for"
           sed "s/'require-mppe': 'yes'/'require-mppe-128': 'yes'/" $h > /tmp/hn1; cp /usr/share/nimbus/desktop/shell/*.py /tmp/ 2>/dev/null; python3 /vpn/try.py 10.90.0.2 /tmp/hn1 pptp
           echo "== IPsec with a name, with strongSwan's extra parts"
-          apt-get update -qq 2>&1 | tail -1; apt-get install -y -qq --no-install-recommends libcharon-extra-plugins 2>&1 | tail -2; pkill charon-nm; sleep 1
+          apt-get update -qq 2>&1 | tail -1; apt-get install -y -qq --no-install-recommends libcharon-extra-plugins libcharon-extauth-plugins 2>&1 | tail -2; pkill charon-nm; sleep 1
           python3 /vpn/try.py 10.90.0.2 $h ipsec | cut -c1-200 | tail -12
           S
           python3 - <<'P'
@@ -89,4 +89,4 @@ jobs:
           for f in charon xl2tpd ppp-l2tp ppp-pptp ocserv sstpd ppp-sstp; do echo "== $f"; sudo tail -c 900 srv/$f.log 2>/dev/null | cut -c1-180; done > /tmp/s 2>&1; python3 - <<'P'
           t = open('/tmp/s', errors='replace').read(); print('::notice title=What the servers saw::' + t[-3900:].replace('%', '%25').replace('\n', '%0A'))
           P
-# (try 2)
+# (try 3)
