@@ -92,7 +92,7 @@ if [ -x /bin/Xwayland ]; then
     grep -q '^still here' $D/back/gamescope-no-surface-$k.log; judge "gamescope goes on when the $k goes to a window without a surface" $? $D/back/gamescope-no-surface-$k.log
   done
   # A plain desktop too (labwc without a screen, which starts Xwayland), so Proton and Steam are tried whatever gamescope said.
-  me WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 labwc -C /nonexistent -s "/bin/sh -c 'echo \$DISPLAY > $R/display; exec sleep 100000'" > $D/back/labwc.log 2>&1 &
+  me WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 labwc -C /nonexistent -s "/bin/sh -c 'echo \$DISPLAY > $R/display; echo \$WAYLAND_DISPLAY > $R/wayland; exec sleep 100000'" > $D/back/labwc.log 2>&1 &
   sleep 10; X=$(cat $R/display 2>/dev/null); me DISPLAY=$X $C/xnames > /dev/null 2>&1 && say "GOOD a plain X display ($X)" || { say "BAD a plain X display ($X)"; tail -15 $D/back/labwc.log; }
 else say "SKIP gamescope: no Xwayland in this system (the session's part)"; fi
 # Proton, offline, without Steam: hearth-proton-run, the way every part of Hearth starts Windows programs
@@ -125,7 +125,7 @@ if [ -x /bin/Xwayland ] && [ -x /bin/tar ]; then
 # (no graphics card with Vulkan for Steam in here, which its box would have to bring along: gamescope's Vulkan layer stays out)
 unset VK_DRIVER_FILES LD_LIBRARY_PATH; export DISABLE_GAMESCOPE_WSI=1
 want="\$1"; pic="\$2"; shift 2
-picture() { if [ -n "\$GAMESCOPE_WAYLAND_DISPLAY" ]; then gamescopectl screenshot $D/back/\$1.png; sleep 4; else $C/xshot $D/back/\$1.ppm; fi; }
+picture() { if [ -n "\$GAMESCOPE_WAYLAND_DISPLAY" ]; then gamescopectl screenshot $D/back/\$1.png; sleep 4; else WAYLAND_DISPLAY=\$(cat $R/wayland) grim $D/back/\$1.png; fi; }   # (the X display has no picture of its own there: its windows are labwc's)
 hearth-steam run -cef-disable-gpu -nobreakpad "\$@" >> $D/back/steam.log 2>&1 & p=\$!
 s=0; while [ \$s -lt 60 ]; do sleep 10; s=\$((s+1)); $C/xnames > $D/back/windows-\$pic.txt 2>&1
   { echo "-- \$pic \$((s*10)) s"; cat $D/back/windows-\$pic.txt; } >> $D/back/steam-steps.log

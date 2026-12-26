@@ -29,7 +29,7 @@ for _ in $(seq 60); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.5; d
 n="$(cat /data/system/step 2>/dev/null || echo 0)"; echo $((n + 1)) > /data/system/step; sync
 no() { echo "76-firmware: WRONG: $*"; tail -5 /tmp/upd /run/log/dbus.log 2>/dev/null; exit 1; }
 H=/usr/share/nimbus/desktop/shell/hearth-firmware
-ask() { python3 $H $1 2>&1 | tail -1 | python3 -c "import json,sys; d=json.load(sys.stdin); print($2)"; }
+ask() { python3 $H $1 2>&1 | tail -1 | python3 -c "import json,sys; d=json.load(sys.stdin); print(($2))"; }
 webcam="next((x for x in d['devices'] if 'Webcam' in x['name']), {})"
 pretend() { # DELAY in ms: the pretend webcam, how long writing to it takes, and where its updates come from
   for p in $(pgrep -x fwupd); do kill $p; done; for _ in $(seq 40); do up || break; sleep 0.5; done
