@@ -826,6 +826,36 @@ def cold():
             windows_closed()
 
 
+def firststart():
+    """The real case: the PC is turned on (nothing of it in the memory of the machine under it either), you sign in, wait for the desktop,
+    and open one app. A restart for each. And what it waited for: the drive or the processor (/proc/pressure)."""
+    session('hearth-browser about:blank & sleep 25', 60)      # (its profile is made)
+    windows_closed()
+    log = lambda: open('console-day-firststart.log', errors='replace').read()
+    for name, cmd in (('Settings', 'hearth-settings'), ('browser', 'hearth-browser')) * 2:
+        n = len(log())
+        pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+        pc.let_it(4)
+        while "Hearth's boot loader" not in log()[n:]:
+            pc.let_it(0.2)
+        subprocess.run(['sudo', 'sh', '-c', 'echo 3 > /proc/sys/vm/drop_caches'])
+        pc.let_it(8)
+        if not check('it restarts', pc.listen()) or not check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+            return
+        time.sleep(3)
+        pc.type(PASSWORD)
+        pc.key('ret')
+        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120))
+        time.sleep(15)
+        put('/tmp/open.py', OPEN)
+        psi = "for x in io cpu memory; do echo $x $(sed -n '/some/s/.*total=//p' /proc/pressure/$x 2>/dev/null); done; read a b c d < /sys/block/vda/stat; echo MB $((c / 2048)); free -m | sed -n 2p"
+        was = pc.run(psi)[0]
+        a = tell('open gtk-launch ' + cmd)
+        say('FIRST %-10s %s ms after signing in | before: %s | after: %s' % (name, a.get('ms'), ' '.join(was.split()), ' '.join(pc.run(psi)[0].split())))
+        time.sleep(3)
+        shot('first-' + name)
+
+
 def packed():
     """The browser from the same drive, packed as a real PC's system is (xz), packed with zstd, and not packed at all (as on Debian)."""
     put('/tmp/open.py', OPEN)
@@ -1389,7 +1419,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiout': wifiout, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'cold': cold, 'firststart': firststart, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
