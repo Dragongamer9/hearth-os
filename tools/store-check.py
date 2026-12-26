@@ -6,8 +6,7 @@
 Fails (exit 1, with ::error lines for GitHub) when the list isn't valid JSON, has no whole-number serial, has a
 serial lower than the built-in list's (devices would ignore it), or an app without an id, a name and somewhere to get
 it from that isn't whole (a GitHub repo without its asset, a pinned version without its SHA-256; an app with
-neither is shown as Coming). Two apps with the same id also fail. So does an update for Hearth from scratch (its parts,
-"layers", and whole systems, "systems": os-bases/scratch/publish/publish.py) that a PC would refuse or couldn't get.
+neither is shown as Coming). Two apps with the same id also fail.
 """
 import json
 import re
@@ -21,7 +20,8 @@ def whole_file(f):
 
 
 def system_updates(lst):
-    """What's wrong with the updates for Hearth from scratch (init/src/update.rs reads them)."""
+    """What's wrong with the updates for Hearth from scratch: its parts ("layers") and whole systems ("systems"), made by
+    os-bases/scratch/publish/publish.py. init/src/update.rs reads them: one that a PC would refuse or couldn't get fails here."""
     out, seen = [], set()
     name = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
     for kind in ("layers", "systems"):
@@ -81,6 +81,7 @@ def problems(lst, built=None):
         seen.add(a.get("id"))
         part = a.get("part")
         if part is not None:
+            import re
             ok = isinstance(part, dict) and all(isinstance(part.get(k), str) and part.get(k) for k in ("id", "version", "os", "path", "url", "sha256"))
             if not ok:
                 out.append(f"{who}'s quick update needs an id, version, os, path, url and sha256")
