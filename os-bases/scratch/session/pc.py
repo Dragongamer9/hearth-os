@@ -206,7 +206,9 @@ class Pc:
         while time.time() < end:
             if self.p.poll() is not None:
                 return False
-            self.sh.sendall(b"stty -echo 2>/dev/null; bind 'set enable-bracketed-paste off' 2>/dev/null; PS1= PS2=; echo '@@''READY'\n")
+            # (A shell that starts while this is on its way hears only the end of the line. One piece, so that end is no command: it said READY with
+            # what's typed still shown once, and every answer after it had the question in it: run 51962992625.)
+            self.sh.sendall(b"{ stty -echo 2>/dev/null && bind 'set enable-bracketed-paste off' 2>/dev/null; stty -echo && PS1= PS2= && echo '@@''READY'; }\n")
             self.sh.settimeout(3)
             try:
                 while b'@@READY' not in self.buf:
