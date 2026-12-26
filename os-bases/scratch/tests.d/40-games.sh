@@ -45,7 +45,8 @@ timeout 3600 qemu-system-x86_64 "${accel[@]}" -m 9216 -smp 4 -display none -vga 
   -append "console=ttyS0 panic=-1 root=/dev/vda rootfstype=squashfs ro init=/init hearth.test.games=1" || true
 mkdir -p "$w/back"; debugfs -R "rdump /back $w/back" "$w/drive.img" >/dev/null 2>&1 || true
 # Steam's sign-in window by itself (nobody is signed in: the code on it is this start's own, and gone with it)
-if [ -s "$w/back/back/steam-sign-in.ppm" ]; then convert "$w/back/back/steam-sign-in.ppm" -fuzz 2% -trim +repage "$top/hearth-scratch-steam-sign-in.png" || true; fi
+if [ -s "$w/back/back/steam-sign-in.ppm" ]; then convert "$w/back/back/steam-sign-in.ppm" -fuzz 2% -trim +repage "$top/hearth-scratch-steam-sign-in.png" || true
+else echo "no picture of Steam's sign-in window: $(ls "$w/back/back" 2>&1 | tr "\n" " ")"; fi
 shopt -s nullglob; pics=("$w"/back/back/*.png "$w"/back/back/*.bmp "$w"/back/back/*.ppm)
 if [ ${#pics[@]} -gt 0 ]; then montage -label '%t' "${pics[@]}" -tile 2x -geometry 960x600+8+8 "$top/hearth-scratch-games.png" || true; fi
 for l in "$w"/back/back/*.log "$w"/back/back/*.txt; do echo "=== $(basename "$l")"; awk '{k = $0; sub(/^\[[^]]*\] */, "", k); sub(/^\[[^]]*\] */, "", k)} !s[k]++' "$l" | { grep -av 'crash key\|Set percent' || true; } | tail -c 60000; done > "$top/test-40-games-logs.log"
