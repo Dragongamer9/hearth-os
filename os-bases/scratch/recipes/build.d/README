@@ -1,1 +1,6 @@
 A recipe with its own way of building: <build name>.sh, run in the unpacked source by cbase.sh.
+
+One recipe tried in minutes, by hand: name it in .github/workflows/scratch-recipe-try.yml and push only that file to hearth/scratch-recipes
+(the recipe itself first, in a push of its own with [skip ci]). It builds it on what earlier runs built, says the failing lines as
+annotations, fails when a build folder is named in what was made or a library isn't there, and starts Tesseract, Samba and the two OpenGL
+info programs when they're among them.
