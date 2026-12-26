@@ -1,5 +1,5 @@
 # Hearth from scratch, gaming: only that part, tried with what an earlier run built (BUILT): the system is put together and the games
-# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798282932)
+# part's own tests run, in two thirds of an hour. The whole build is scratch-base.yml. Free machines. (try: 1798286180)
 name: Hearth from scratch, gaming tried
 on:
   push:
@@ -8,7 +8,7 @@ on:
 permissions: { contents: write, actions: read }
 env:
   # SYSTEM_RUN: a run of this file whose system the tests use as it is (empty: it's built here first).
-  SYSTEM_RUN: ''
+  SYSTEM_RUN: '51938346867'
 concurrency: { group: scratch-steam-try, cancel-in-progress: true }
 jobs:
   store:
@@ -97,8 +97,9 @@ jobs:
       - name: The test
         run: |
           n=${{ matrix.n }}; w=notice; f=0; timeout 6600 bash os-bases/scratch/tests.d/$n.sh out > "test-$n.log" 2>&1 || { w=error; f=1; }
-          { grep -E '^\[ *[0-9]+ s\]|^GAMES|^   |^switch:|^WRONG|^Valve|^error' "test-$n.log" | grep -v 'picture ' || tail -40 "test-$n.log"; } | cut -c1-900 > said.txt
-          split -C 3800 said.txt part-; i=0; for p in part-*; do i=$((i+1)); [ $i -gt 9 ] && break; awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$w title=$n ($i)::/"; echo; done; exit $f
+          # what was right or wrong first, then all that's said about it (a message holds 4 KB, a step ten of them)
+          { grep -E '^\[ *[0-9]+ s\] (ok|WRONG)|^GAMES (GOOD|BAD|SKIP|libs32|said)|^switch:|^WRONG|^Valve|^error' "test-$n.log"; echo =====; grep -vE '^\[ *[0-9]+ s\] (ok|picture)|^GAMES GOOD|^(Selecting|Preparing|Unpacking|Setting)' "test-$n.log" | tail -c 24000; } | cut -c1-600 > said.txt
+          split -C 3700 said.txt part-; i=0; for p in part-*; do i=$((i+1)); [ $i -gt 10 ] && break; awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$w title=$n ($i)::/"; echo; done; exit $f
       - if: ${{ !cancelled() }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: ls hearth-scratch-*.png && gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber || true
