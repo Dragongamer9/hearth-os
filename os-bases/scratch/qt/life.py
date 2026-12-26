@@ -73,6 +73,21 @@ def log_out_and_in(password=PASSWORD, name='signed-in-again'):
 
 # ================================================================ first
 def first():
+    # ---- what was picked, and what a new account starts with
+    lang = pc.run('tr "\\0" "\\n" < /proc/$(pgrep -u %s -x quickshell | head -1)/environ | grep ^LANG=' % ME)[0]
+    check('the desktop has a language (dates, °F, letters)', 'UTF-8' in lang, lang)
+    check('the sign-in switch says what was picked when signing up', pc.run('hearth-people signin | grep -q auto; a=$?; [ -e /etc/nimbus/no-autologin ]; b=$?; [ $a != $b ]')[1] == 0, pc.run('hearth-people signin; ls /etc/nimbus')[0])
+    settings_page('signin')
+    time.sleep(5)
+    shot('signin-options')
+    windows_closed()
+    for ask in ('logs.query', 'logs.apps', 'logs.boots'):
+        t = session("hearth-tools --call %s '{}'" % ask, 60)[0]
+        check('Logs has something to show (%s)' % ask, '"msg"' in t or '"session"' in t or '"index"' in t or t.count('"') > 6, t[:300])
+    session('gtk-launch hearth-logs')
+    time.sleep(8)
+    shot('logs')
+    windows_closed()
     # ---- the pages for somebody with no Wi-Fi and no Bluetooth, then with both
     for page in ('wifi', 'bluetooth'):
         settings_page(page)
@@ -103,6 +118,10 @@ def first():
         check('joined with the password typed in Settings', pc.until('nmcli -t -f DEVICE,STATE device | grep -q "^wlan0:connected"', 45), pc.run('nmcli device; nmcli connection')[0])
         time.sleep(8)
         shot('wifi-joined')
+        for n in range(5):
+            pc.key('down')
+        time.sleep(0.5)
+        shot('wifi-with-the-keys')
     settings_page('bluetooth')
     time.sleep(12)
     shot('bluetooth')
