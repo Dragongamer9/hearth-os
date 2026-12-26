@@ -11,10 +11,15 @@
 mod common;
 mod switch;
 
+mod buttons;
+mod gputune;
 mod kbd_lights;
 mod pad;
 mod posture;
+mod powerset;
+mod ptt;
 mod screen_power;
+mod stats;
 
 pub struct Program {
     pub name: &'static str,
@@ -32,10 +37,15 @@ fn always(_: &[String]) -> bool { true }
 /// One line a program, in alphabetical order.
 #[rustfmt::skip]
 const PROGRAMS: &[Program] = &[
+    Program { name: "hearth-buttons", run: buttons::run, stays: buttons::stays },
+    Program { name: "hearth-gputune", run: gputune::run, stays: never },
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
     Program { name: "hearth-pad", run: pad::run, stays: always },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
+    Program { name: "hearth-powerset", run: powerset::run, stays: never },
+    Program { name: "hearth-ptt", run: ptt::run, stays: ptt::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
+    Program { name: "hearth-stats", run: stats::run, stays: stats::stays },
 ];
 
 fn base(p: &str) -> &str { p.rsplit('/').next().unwrap_or(p) }

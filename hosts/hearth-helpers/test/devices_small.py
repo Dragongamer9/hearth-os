@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import threading
 import time
 import unittest
 
@@ -56,6 +57,64 @@ class Posture(unittest.TestCase):
             said[way] = p.communicate()[0].splitlines()
         self.assertEqual(said['python'], said['rust'])
         self.assertEqual(said['rust'], ['{"t": "mouse"}', '{"t": "keys"}', '{"t": "mouse"}'])
+
+
+class Buttons(unittest.TestCase):
+    """The power and volume buttons, made; the PC "wakes" by the sleep hook's own file."""
+    HOOK = '/run/hearth-resumed'
+
+    def play(self, way):
+        keys = UInput({e.EV_KEY: [e.KEY_POWER, e.KEY_VOLUMEUP, e.KEY_VOLUMEDOWN, e.KEY_MUTE]}, name='Test Buttons')
+        pad = UInput({e.EV_KEY: [e.KEY_POWER, e.BTN_SOUTH]}, name='Test Virtual Pad')
+        time.sleep(0.5)
+        p = subprocess.Popen([os.path.join(SHELL, 'hearth-buttons')], env=dict(os.environ, HEARTH_HELPERS=way, HEARTH_HELPERS_BIN=BIN), stdout=subprocess.PIPE, text=True)
+        said = []
+        threading.Thread(target=lambda: said.extend(json.loads(l) for l in p.stdout), daemon=True).start()
+
+        def key(code, v, wait=0.05):
+            keys.write(e.EV_KEY, code, v)
+            keys.syn()
+            time.sleep(wait)
+        try:
+            time.sleep(1.5)
+            key(e.KEY_POWER, 1), key(e.KEY_POWER, 0)
+            key(e.KEY_POWER, 1, 1.3), key(e.KEY_POWER, 0)
+            key(e.KEY_VOLUMEUP, 1)
+            for _ in range(6):
+                key(e.KEY_VOLUMEUP, 2, 0.05)
+            key(e.KEY_VOLUMEUP, 0), key(e.KEY_VOLUMEDOWN, 1), key(e.KEY_VOLUMEDOWN, 0), key(e.KEY_MUTE, 1), key(e.KEY_MUTE, 0)
+            pad.write(e.EV_KEY, e.KEY_POWER, 1)
+            pad.syn()
+            pad.write(e.EV_KEY, e.KEY_POWER, 0)
+            pad.syn()
+            with open('/proc/uptime') as f, open(self.HOOK, 'w') as g:      # it just woke up
+                g.write(f.read())
+            key(e.KEY_POWER, 1), key(e.KEY_POWER, 0)
+            os.unlink(self.HOOK)
+            key(e.KEY_POWER, 1), key(e.KEY_POWER, 0)
+            keys.close()
+            time.sleep(5.5)                                                 # gone: said at the next look
+            return said
+        finally:
+            p.terminate()
+            p.wait(5)
+            pad.close()
+            if os.path.exists(self.HOOK):
+                os.unlink(self.HOOK)
+
+    def test_the_same_answers(self):
+        real = os.path.exists(self.HOOK)
+        self.assertFalse(real, 'this machine has slept: its own file would be in the way')
+        a, b = self.play('python'), self.play('rust')
+        vol = lambda s: [x for x in s if x['t'] != 'vol']
+        self.assertEqual(vol(a), vol(b))
+        self.assertEqual([x for x in vol(b) if x['t'] != 'devices'], [{'t': 'power', 'press': 'short'}, {'t': 'power', 'press': 'long'}, {'t': 'mute'}, {'t': 'ignored', 'after': 0.0}, {'t': 'power', 'press': 'short'}])
+        self.assertIn('Test Buttons', [x for x in b if x['t'] == 'devices'][0]['list'])
+        self.assertNotIn('Test Virtual Pad', [x for x in b if x['t'] == 'devices'][0]['list'])
+        for s in (a, b):
+            ups = [x['d'] for x in s if x['t'] == 'vol']
+            self.assertEqual(ups[-1], -1)
+            self.assertIn(len(ups), (3, 4, 5), 'a press and slower repeats')
 
 
 if __name__ == '__main__':

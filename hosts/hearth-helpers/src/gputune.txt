@@ -1,0 +1,13 @@
+hearth-gputune: Task Manager › GPU › Tuning (1.12, the approved mockup tm-6; red flag 11), through LACT's daemon.
+
+  hearth-gputune status            JSON: busy, video memory, temperature, power (of the limit), fan (% and rpm), game
+                                   FPS (when MangoHud logs it), the fan mode and curve, power limit range, undervolt,
+                                   profile, whether LACT's daemon is on
+  hearth-gputune fan auto|quiet|curve [T:S,T:S,…]   fan mode; a curve is temperature °C : speed % points
+  hearth-gputune power WATTS       the power limit
+  hearth-gputune undervolt MV      a voltage offset (0 or negative millivolts; only where the card offers it)
+  hearth-gputune profile quiet|balanced|max   Quiet = 80% of the default power limit, Balanced = the default, Max = the most
+  hearth-gputune reset             Back to default: LACT's settings for this card removed
+
+Off until you change something: the first change turns LACT's daemon on (your password once). Every change goes
+through LACT, which keeps it, puts it back at every start and reverts it by itself if it isn't confirmed.

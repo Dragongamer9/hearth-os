@@ -14,6 +14,12 @@ A value that can't be read is left out (the shell then hides it). Only reads /pr
 FPS: a desktop shell can't measure another program's frame rate on labwc, so it's only shown when MangoHud is
 logging (its CSV log in MangoHud's output_folder, written in the last few seconds); otherwise "fps" is left out.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-stats')
+    except ImportError:
+        pass
 import glob
 import json
 import os

@@ -13,6 +13,12 @@
 Off until you change something: the first change turns LACT's daemon on (your password once). Every change goes
 through LACT, which keeps it, puts it back at every start and reverts it by itself if it isn't confirmed.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-gputune')
+    except ImportError:
+        pass
 import glob
 import importlib.machinery
 import importlib.util

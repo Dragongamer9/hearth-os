@@ -1,0 +1,10 @@
+hearth-powerset: the parts of KDE's Power settings Hearth Settings › Power added in 1.14, as you (no root): what the
+lid does on battery, plugged in and with a screen attached (logind's HandleLidSwitch*, read here; changed through
+hearth-admin lid, which writes only /etc/systemd/logind.conf.d/60-hearth-lid.conf), which apps are keeping the PC
+awake (logind's inhibitors), whether this PC can hibernate (and why not), and the battery's health, charge cycles and
+energy history (UPower). Reads only; nothing here writes a file.
+
+  hearth-powerset status                  JSON: {lid, inhibitors, hibernate, hybrid, batteries}
+  hearth-powerset history PATH KIND HOURS JSON: {points: [[time, value, state]]}: UPower's history of a battery
+                                          (KIND charge | rate; HOURS 1..168)
+Output: one JSON line; failures print "error: ..." and exit 1.

@@ -12,6 +12,12 @@ choice itself lives in desktop.json (pttOn, pttKey), written only by Settings.
   hearth-ptt keys           JSON: the keys you can pick
 Output: "log: ..." lines; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-ptt')
+    except ImportError:
+        pass
 import json
 import os
 import signal

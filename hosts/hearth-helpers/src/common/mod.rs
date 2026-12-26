@@ -18,6 +18,29 @@ pub use hearth_core::settings_file as settings;
 /// Python's round(): halves go to the even number.
 pub fn py_round(x: f64) -> i64 { x.round_ties_even() as i64 }
 
+/// Python's round(x, places).
+pub fn round_to(x: f64, places: usize) -> f64 { format!("{x:.places$}").parse().unwrap_or(x) }
+
+/// An error as Python words it: "[Errno 111] Connection refused".
+pub fn os_error(e: &std::io::Error) -> String {
+    let s = e.to_string();
+    match (e.raw_os_error(), e.kind()) {
+        (_, std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) => "timed out".into(),
+        (Some(n), _) => format!("[Errno {n}] {}", s.split(" (os error").next().unwrap_or(&s)),
+        _ => s,
+    }
+}
+
+/// Every folder or file named `<dir>/<start>*`, sorted by name (sorted(glob.glob(...))).
+pub fn starting(dir: impl AsRef<std::path::Path>, start: &str) -> Vec<std::path::PathBuf> {
+    let mut v: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(start)).map(|e| e.path()).collect();
+    v.sort();
+    v
+}
+
+/// text.isdigit() for the numbers in /proc and /sys.
+pub fn digits(s: &str) -> bool { !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) }
+
 /// Seconds since the PC started, not counting sleep (Python's time.monotonic()).
 pub fn monotonic() -> f64 {
     // SAFETY: fills in a plain struct.

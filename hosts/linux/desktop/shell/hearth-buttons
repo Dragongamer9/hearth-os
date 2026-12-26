@@ -28,6 +28,12 @@ something else too (labwc's key binding) can't put it back to sleep.
 Needs python3-evdev and read access to the devices (Hearth's udev rule 70-hearth-buttons.rules).
 Exit 2: python3-evdev missing.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-buttons')
+    except ImportError:
+        pass
 import json
 import os
 import select

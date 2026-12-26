@@ -5,3 +5,8 @@ python3 measure.py hearth-kbd-lights status
 python3 measure.py hearth-screen-power check
 python3 measure.py --stays hearth-posture watch
 python3 measure.py --stays hearth-pad
+python3 measure.py hearth-powerset status
+python3 measure.py hearth-gputune status
+python3 measure.py hearth-ptt keys
+python3 measure.py --stays hearth-buttons
+python3 measure.py --stays hearth-stats --watch 2

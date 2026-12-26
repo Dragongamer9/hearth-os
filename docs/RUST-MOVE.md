@@ -27,9 +27,15 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-kbd-lights | 148 | KbdLights.qml | Rust, the same side by side (run 51928363252) | |
 | hearth-screen-power | 48 (shell) | IdlePower.qml, Server mode, hearth-core | Rust, the same side by side (run 51928363252) | |
 | hearth-pad (Mantel, `--standalone`, Game Mode's `--game`) | 2469 | Pad.qml, hearth-core padmouse.rs, Hearth Files' picker | Rust written, not built or tested yet | |
+| hearth-buttons | 412 | shell.qml's Buttons.qml, hearth-core guide.rs, labwc's keys (`sleep`) | Rust written, not built or tested yet | |
+| hearth-ptt | 176 | PushToTalk.qml | Rust written for Firebox, not built or tested yet | |
+| hearth-powerset | 307 | Settings › Power | Rust written, not built or tested yet | |
+| hearth-gputune | 290 | Task Manager › GPU › Tuning | Rust written, not built or tested yet | |
+| hearth-stats | 263 | Mantel's dashboard and performance island | Rust written, not built or tested yet | |
 
 ## Not moved, and why
 
 | Program | Why |
 |---|---|
+| hearth-ptt on KWin | KWin is retired; the Rust one hands that back to the Python one |
 | hearth-pad's `--plasma`, `--osk`, `--gnome` and `--cosmic` | KDE Plasma, GNOME and COSMIC are retired; those modes stay in the Python file, which runs them itself |

@@ -1,0 +1,14 @@
+System stats for Mantel's dashboard and the Gaming look's performance island (Mantel 2026).
+
+  hearth-stats            one JSON line now
+  hearth-stats --watch N  a JSON line every N seconds (Mantel runs this only while the island or the dashboard shows)
+
+{"cpu": 23, "cpuTemp": 58, "gpu": 41, "gpuTemp": 61, "ram": 5.1, "ramTotal": 16.0, "fps": 144, "gpuWatts": 18.2,
+ "cpuWatts": 9.5, "batteryWatts": 14.1}
+Watts (Firehold's performance overlay): the GPU's from its hwmon power1_average / power1_input (amdgpu, i915/xe) or
+nvidia-smi's power.draw; the CPU's from RAPL's energy counter between two readings (when this user may read it); the
+battery's power_now while it's running on battery. Each only when there's a real source.
+A value that can't be read is left out (the shell then hides it). Only reads /proc and /sys, never writes anything.
+
+FPS: a desktop shell can't measure another program's frame rate on labwc, so it's only shown when MangoHud is
+logging (its CSV log in MangoHud's output_folder, written in the last few seconds); otherwise "fps" is left out.

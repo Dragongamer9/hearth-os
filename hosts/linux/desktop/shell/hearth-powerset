@@ -10,6 +10,12 @@ energy history (UPower). Reads only; nothing here writes a file.
                                           (KIND charge | rate; HOURS 1..168)
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-powerset')
+    except ImportError:
+        pass
 import glob
 import json
 import os

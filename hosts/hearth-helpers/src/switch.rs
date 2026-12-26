@@ -70,6 +70,14 @@ fn stamp() -> Option<String> {
     Some(format!("{} {}", m.size(), m.mtime() as i128 * 1_000_000_000 + m.mtime_nsec() as i128))
 }
 
+/// For a part only the Python one has (a retired desktop's): it does it, and nothing is held against this copy. Before
+/// anything was printed or changed, and only in a program that doesn't stay with these arguments.
+pub fn python_does_this() -> i32 {
+    become_python();
+    eprintln!("hearth-helpers: only the Python {} does this, and it isn't here", BACK.get().map(|b| b.name).unwrap_or("?"));
+    1
+}
+
 /// Notes that this copy failed, then becomes the Python program. Comes back only when it can't.
 fn python_instead() {
     let Some(b) = BACK.get().filter(|b| !b.cmd.is_empty()) else { return };
@@ -78,6 +86,11 @@ fn python_instead() {
         let _ = std::fs::write(d.join(format!("{}.failed", b.name)), s);
     }
     eprintln!("hearth-helpers: the Python {} takes over", b.name);
+    become_python();
+}
+
+fn become_python() {
+    let Some(b) = BACK.get().filter(|b| !b.cmd.is_empty()) else { return };
     let skip = CString::new(format!("HEARTH_HELPERS_SKIP={}", b.name)).unwrap();
     let mut argv: Vec<*const libc::c_char> = b.cmd.iter().map(|c| c.as_ptr()).collect();
     argv.push(std::ptr::null());

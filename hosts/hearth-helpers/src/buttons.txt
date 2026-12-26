@@ -1,0 +1,28 @@
+hearth-buttons: the power and volume buttons, for Hearth's Game Mode and Desktop Mode.
+
+On Bazzite the power button is ignored by the system (logind) and handed to Steam's own UI, which Hearth
+replaces, and nothing takes the volume buttons while a game is in front. This reads those buttons straight
+from the kernel's input devices (without taking them away from anything else) and tells whoever started it,
+one JSON object per line on stdout:
+
+  {"t": "power", "press": "short"}    the power button was pressed and let go
+  {"t": "power", "press": "long"}     ... held for a second (sent while still held)
+  {"t": "vol", "d": 1}  / -1          volume up / down (repeats while held)
+  {"t": "mute"}                       the mute key
+  {"t": "devices", "list": [...], "problems": [...], "power": true}   what it's watching (power: one of them has the
+                                      power button), and what it can't read
+  {"t": "ignored", "after": 0.4}      a power button press ignored because the device woke up 0.4 s ago
+
+Hearth (Game Mode) and the Desktop Mode shell decide what each press does (Settings › Power button).
+Many power buttons only report "pressed and let go" together; those can't be held, only pressed.
+The press that wakes the device from sleep is ignored, so waking up doesn't put it straight back to sleep: for
+WAKE_GRACE seconds after waking (seen two ways: the time asleep, BOOTTIME minus MONOTONIC, jumped; or Hearth's sleep
+hook's /run/hearth-resumed says so) power presses are reported as "ignored" and written to the journal (hearth-sleep).
+
+`hearth-buttons sleep WHO` is how Desktop Mode puts the device to sleep: it writes "WHO → sleep" to the journal
+(hearth-sleep, shown in Send logs' Sleep section) and runs systemctl suspend, unless the device woke up less than
+WAKE_GRACE seconds ago (then it writes that it ignored it and exits 3): a press that woke the device and reached
+something else too (labwc's key binding) can't put it back to sleep.
+
+Needs python3-evdev and read access to the devices (Hearth's udev rule 70-hearth-buttons.rules).
+Exit 2: python3-evdev missing.

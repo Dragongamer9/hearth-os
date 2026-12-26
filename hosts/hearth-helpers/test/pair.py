@@ -15,6 +15,12 @@ BIN = os.environ.get('HEARTH_HELPERS_BIN') or os.path.join(ROOT, 'hosts', 'heart
 CRASH_BIN = os.environ.get('HEARTH_HELPERS_CRASH_BIN') or os.path.join(ROOT, 'hosts', 'hearth-helpers', 'target', 'debug', 'hearth-helpers')
 
 
+def command(program):
+    """How it's started: by itself, or with python3 where the file isn't marked as a program (its callers do that)."""
+    p = os.path.join(SHELL, program)
+    return [p] if os.access(p, os.X_OK) else ['python3', p]
+
+
 def tree(d):
     """Every file under D: {path: (kind, mode, contents)}."""
     out = {}
@@ -51,6 +57,7 @@ class Pair(unittest.TestCase):
 
     def one(self, rust, args, files, env, stdin, tools, setup, timeout):
         home = tempfile.mkdtemp(prefix='hh-')
+        done = None
         try:
             run = os.path.join(home, 'run')
             os.makedirs(run, 0o700)
@@ -66,25 +73,29 @@ class Pair(unittest.TestCase):
                 with open(p, 'w') as f:
                     f.write(script)
                 os.chmod(p, 0o755)
-            if setup:
-                setup(home)
+            done = setup(home) if setup else None
             e = {'PATH': bindir + ':/usr/bin:/bin', 'HOME': home, 'XDG_RUNTIME_DIR': run, 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
                  'HEARTH_HELPERS': 'rust' if rust else 'python', 'HEARTH_HELPERS_BIN': BIN}
             e.update({k: v.replace('~', home) for k, v in (env or {}).items()})
-            r = subprocess.run([os.path.join(SHELL, self.program)] + [a.replace('~', home) for a in args], env=e, cwd=home,
+            r = subprocess.run(command(self.program) + [a.replace('~', home) for a in args], env=e, cwd=home,
                                input=stdin, capture_output=True, text=True, timeout=timeout)
+            if done:
+                done()
+                done = None
             left = tree(home)
             took = os.path.exists(os.path.join(run, 'hearth', 'helpers-rust', 'checked')) or os.geteuid() == 0
             for k in list(left):
-                if k.startswith('run/hearth/helpers-rust') or (k == 'run/hearth' and rust and not (files or {}).get('run/hearth')):
+                if left[k][0] not in ('file', 'dir', 'link') or k.startswith('run/hearth/helpers-rust') or (k == 'run/hearth' and rust and not (files or {}).get('run/hearth')):
                     del left[k]
             left = {self.clean(k, home): tuple(self.clean(x, home) for x in v) for k, v in left.items()}
             return {'exit': r.returncode, 'out': self.clean(r.stdout, home), 'err': self.clean(r.stderr, home), 'files': left}, took
         finally:
+            if done:
+                done()
             shutil.rmtree(home, ignore_errors=True)
 
     def same(self, *args, files=None, env=None, stdin=None, tools=None, setup=None, timeout=60, err=True, check=None):
-        """Both ways must give the same. ERR False: what it says on stderr may differ (a Python traceback). CHECK: also
+        """Both ways must give the same. SETUP(home): anything else it needs; what it returns is called at the end. ERR False: what it says on stderr may differ (a Python traceback). CHECK: also
         looks at the answer, so two that are wrong the same way (both 'not found') don't pass."""
         py, _ = self.one(False, args, files, env, stdin, tools, setup, timeout)
         rs, took = self.one(True, args, files, env, stdin, tools, setup, timeout)
