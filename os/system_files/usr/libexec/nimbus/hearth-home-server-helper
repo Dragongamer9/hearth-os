@@ -1192,8 +1192,22 @@ def disk_name(d):
 
 
 def confirm_text(d):
-    """What formatting asks you to confirm: the drive's name and size, as shown."""
-    return '%s · %s' % (disk_name(d), size_text(int(d.get('size') or 0)))
+    """What formatting asks you to confirm: the drive's name and size, as shown, and what's on it now."""
+    return '%s · %s%s' % (disk_name(d), size_text(int(d.get('size') or 0)), what_is_on(d))
+
+
+def what_is_on(d):
+    """", with "Photos" (ntfs) on it": every file system on a drive and its parts, or '' for an empty one."""
+    found, todo = [], [d]
+    while todo:
+        x = todo.pop(0)
+        if x.get('fstype'):
+            label = re.sub(r'[^\w .\-]', '', str(x.get('label') or '')).strip()[:24]
+            found.append('"%s" (%s)' % (label, x['fstype']) if label else str(x['fstype']))
+        todo += x.get('children') or []
+    if not found:
+        return ', with something on it Hearth can\'t read' if d.get('children') else ''
+    return ', with %s%s on it' % (', '.join(found[:3]), ' and more' if len(found) > 3 else '')
 
 
 def token(d):
@@ -1207,6 +1221,26 @@ def mounts_of(d):
     for c in d.get('children') or []:
         out += mounts_of(c)
     return out
+
+
+def held(d, sys_root='/sys'):
+    """A drive that's in use without being open anywhere itself: the second drive of a mirror (Btrfs shows only the first), or one
+    that's under something else (a RAID, LVM, an unlocked drive)."""
+    names, todo = set(), [d]
+    while todo:
+        x = todo.pop()
+        if x.get('name'):
+            names.add(x['name'])
+        todo += [c for c in x.get('children') or [] if c.get('type') in (None, 'part')]
+    for n in names:
+        try:
+            if os.listdir(os.path.join(sys_root, 'class/block', n, 'holders')):
+                return True
+        except OSError:
+            pass
+        if __import__('glob').glob(os.path.join(sys_root, 'fs/btrfs/*/devices', n)):
+            return True
+    return False
 
 
 def drives():
@@ -1278,6 +1312,9 @@ def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_di
         return plan
     if mounts_of(d):
         plan.update(canFormat=False, why='It\'s in use (%s). Eject it in Hearth Files first' % ', '.join(mounts_of(d)[:3]))
+        return plan
+    if held(d):
+        plan.update(canFormat=False, why='It\'s in use together with another drive (a mirror, or an unlocked drive), so it can\'t be erased')
         return plan
     if look:
         return plan

@@ -514,6 +514,56 @@ class Format(Base):
         p = hh.format_plan('/dev/sdb', 'storage', 'X', '', USER, sys_disks=set())
         self.assertFalse(p['canFormat'])
 
+    def test_the_second_drive_of_a_mirror_is_in_use_too(self):
+        """Btrfs shows only one of its drives as open; the other looked free."""
+        d = dict(DISK, children=[{'name': 'sdb1', 'type': 'part', 'fstype': 'btrfs', 'mountpoints': [None]}])
+        with tempfile.TemporaryDirectory() as t:
+            self.assertFalse(hh.held(d, t))
+            os.makedirs(os.path.join(t, 'fs/btrfs/1234/devices/sdb1'))
+            self.assertTrue(hh.held(d, t))
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, 'class/block/sdb1/holders/dm-0'))
+            self.assertTrue(hh.held(d, t))
+        with mock.patch.object(hh, 'held', lambda d: True):
+            p = hh.format_plan('/dev/sdb', 'storage', 'Big', '', USER, sys_disks=set())
+        self.assertEqual((p['canFormat'], p['steps']), (False, []))
+        self.assertIn('together with another drive', p['why'])
+
+    def test_a_drive_with_files_on_it_says_what_is_on_it_in_both_questions(self):
+        hh.system_disks = lambda: {'nvme0n1'}
+        full = dict(DISK, children=[{'name': 'sdb1', 'type': 'part', 'fstype': 'ntfs', 'label': 'Photos 2019'}, {'name': 'sdb2', 'type': 'part', 'fstype': 'ext4'}])
+        hh.lsblk = lambda: [json.loads(json.dumps(full))]
+        r = self.req()
+        self.assertEqual(r['confirm2'], 'Seagate BarraCuda · 8 TB, with "Photos 2019" (ntfs), ext4 on it')
+        self.assertTrue(hh.format_drive(r)['dryRun'])
+        with self.assertRaises(hh.Fail):        # an answer about an empty drive isn't one about this
+            hh.format_drive(dict(r, confirm2='Seagate BarraCuda · 8 TB'))
+        self.assertIn('can\'t read', hh.confirm_text(dict(DISK, children=[{'name': 'sdb1', 'type': 'part'}])))
+
+    def test_debians_own_drive_is_known_by_where_it_is_open(self):
+        for at in ({'/sysroot': '/dev/nvme0n1p3', '/': 'overlay'}, {'/': '/dev/nvme0n1p3', '/boot': '/dev/nvme0n1p2'}, {'/var/home': '/dev/nvme0n1p3'}):
+            with mock.patch.object(hh, 'mount_source', lambda t: at.get(t, '')), mock.patch.object(hh, 'disks_of', lambda dev: {'nvme0n1'} if 'nvme0n1' in dev else set()):
+                for use, target in (('storage', ''), ('backup', ''), ('mirror', '/var/mnt/Big')):
+                    p = hh.format_plan('/dev/nvme0n1', use, 'X', target, USER)
+                    self.assertEqual((p['canFormat'], p['steps']), (False, []), (at, use))
+                self.assertTrue(hh.format_plan('/dev/sdb', 'storage', 'X', '', USER)['canFormat'])
+
+    def test_nothing_runs_until_the_last_confirmation(self):
+        import contextlib
+        hh.system_disks = lambda: {'nvme0n1'}
+        with mock.patch.object(hh, 'caller', lambda: (USER, '/home/x')), contextlib.redirect_stdout(io.StringIO()):
+            hh.main(['helper', 'format-plan', '/dev/sdb'])
+        for bad in ({}, {'dryRun': False, 'confirm1': False}, {'dryRun': False, 'confirm2': ''}, {'dryRun': False, 'token': ''}, {'dryRun': False, 'label': ''}):
+            try:
+                hh.format_drive(self.req(**bad))
+            except hh.Fail:
+                self.assertTrue(bad)
+        self.assertEqual(self.rec.calls, [])
+        self.assertFalse(os.path.exists(hh.FSTAB))
+        with self.assertRaises(hh.Fail):       # (the pretend blkid has no UUID to give, so it stops there)
+            hh.format_drive(self.req(dryRun=False))
+        self.assertEqual([c[0] for c in self.rec.calls], ['wipefs', 'parted', 'udevadm', 'mkfs.btrfs', 'mkdir', 'blkid'])
+
     def test_both_confirmations_naming_the_drive_are_needed_and_a_dry_run_changes_nothing(self):
         hh.system_disks = lambda: {'nvme0n1'}
         for bad in ({'confirm1': False}, {'confirm2': 'Seagate'}, {'confirm2': 'Samsung 990 · 1 TB'}, {'token': 'x'}, {'confirm1': 'yes'}):
