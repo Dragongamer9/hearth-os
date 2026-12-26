@@ -16,7 +16,7 @@ for part in "$@"; do
   DATA_MIB=$data "$here/disk.sh" "$out" life.img 'good=a' empty || exit 1
   # as a real PC starts, and the test's shell on a line of its own
   at=$((2048 * 512)); mcopy -n -i "life.img@@$at" ::/hearth/a/cmdline life.cmd || exit 1
-  sed 's/hearth.test=1//; s/$/ hearth.test.shell=ttyS1/' life.cmd | tr -d '\n' > life.new && mcopy -o -i "life.img@@$at" life.new ::/hearth/a/cmdline || exit 1
+  sed 's/hearth.test=1//; s/ip=dhcp//; s/$/ hearth.test.shell=ttyS1/' life.cmd | tr -d '\n' > life.new && mcopy -o -i "life.img@@$at" life.new ::/hearth/a/cmdline || exit 1
   cp /usr/share/OVMF/OVMF_VARS_4M.fd life.vars
   case "$part" in
     hands) rustc --edition 2024 -O --target x86_64-unknown-linux-musl -o life-hands.img "$here/install/test/hands.rs" && truncate -s 8M life-hands.img || exit 1; more=life-hands.img ;;

@@ -178,7 +178,21 @@ def menu():
         code, text = run(['gio', 'info', '-a', 'standard::content-type', '/tmp/kinds/' + name], 20)
         if kind not in text:
             wrong.append('%s is seen as %s' % (name, last(text, 1)))
+        # ... and by xdg-open, which other people's programs open a file with (it did nothing at all without this)
+        code, text = run(['xdg-mime', 'query', 'filetype', '/tmp/kinds/' + name], 20, env=person_env(XDG_CURRENT_DESKTOP='Nimbus:wlroots'))
+        if text.strip() != kind:
+            wrong.append('xdg-open sees %s as %s' % (name, last(text, 1) or 'nothing'))
     say(not wrong, 'file kinds', '; '.join(wrong) or 'known by name and by what is inside')
+    # One program opening another, by GLib's way (gtk-launch, "Open with", a browser's downloads) and by xdg-open.
+    apps = HOME + '/.local/share/applications'
+    run(['sh', '-c', 'mkdir -p "$1" && printf "[Desktop Entry]\\nType=Application\\nName=Check\\nExec=touch /tmp/kinds/opened-\\n" > "$1/hearth-check.desktop"; chmod 777 /tmp/kinds', '-', apps], 20, person=True)
+    code, text = run(['gio', 'launch', apps + '/hearth-check.desktop'], 20, person=True)
+    for _ in range(30):
+        if os.path.exists('/tmp/kinds/opened-'):
+            break
+        time.sleep(0.1)
+    say(os.path.exists('/tmp/kinds/opened-'), 'opening an app from a program', last(text) or 'gio starts it')
+    run(['rm', '-f', apps + '/hearth-check.desktop'], 20, person=True)
 
 
 def media():

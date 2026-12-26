@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """A first day, and the hours after it, on a PC that started from its own drive (qt/life.sh): what day.py and use.py leave out.
 
-  life.py OUT DRIVE - first|apps|kinds|settings|changes|hands|full|web|store|crash|rest
+  life.py OUT DRIVE - first|apps|kinds|doubles|settings|changes|hands|full|web|store|crash|rest
 
 first     signing up step by step, Wi-Fi and Bluetooth, sound, the clipboard, another password, a restart
 apps      every app in the menu: how fast it opens, what it takes with nobody touching it, that it closes
-kinds     one file of each kind, opened the way a double click opens it
+kinds     one file of each kind, opened the way other programs do it (xdg-open)
+doubles   the same files, by a double click in Files
 settings  every page of Settings
 changes   settings changed with the keyboard, signed out and in: still so
 hands     a finger alone, then a controller alone
@@ -150,6 +151,22 @@ def first():
         time.sleep(1)
         ipc('launcher close')
 
+    # ---- a terminal of theirs: what Home server's Drives page asks, and what programs have around them
+    put('/tmp/ask.sh', 'exec > /tmp/ask.txt 2>&1; id; loginctl list-sessions; cat /proc/self/cgroup; echo "LANG=$LANG"; locale 2>/dev/null | head -2; for h in hearth-home-server-helper hearth-storage-helper; do ls -la /usr/libexec/nimbus/$h; timeout 20 pkexec /usr/libexec/nimbus/$h drives; echo "$h ended $?"; done; timeout 20 pkexec /usr/libexec/nimbus/hearth-admin printer-discover; echo "hearth-admin ended $?"')
+    pc.key('meta_l-ret')
+    time.sleep(7)
+    pc.type('sh ')
+    pc.key('slash')
+    pc.type('tmp')
+    pc.key('slash')
+    pc.type('ask.sh')
+    pc.key('ret')
+    time.sleep(12)
+    shot('asked')
+    pc.key('esc')
+    say('ASKED ' + pc.run('cat /tmp/ask.txt; tail -15 /run/log/polkit.log')[0].replace('\n', ' | '))
+    windows_closed()
+
     # ---- the clipboard
     session('printf "first thing copied" | wl-copy; sleep 1; printf "second thing copied" | wl-copy')
     by_name('text')
@@ -222,7 +239,7 @@ def first():
         time.sleep(1.5)
         shot('restarting')
         mark = time.time()
-        if check('it starts again', time.sleep(15) or pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        if check('it starts again', pc.let_it(15) or pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
             say('back at the login screen %d s after the click' % (time.time() - mark))
             time.sleep(4)
             shot('after-restart')
@@ -280,7 +297,7 @@ elif what == 'rest':
     print(json.dumps({'busy': rows, 'mb': int(mb)}))
 elif what == 'left':
     old = set(json.load(open('/tmp/app-before')))
-    print(json.dumps([c for p, (_, c) in mine().items() if p not in old and 'winlist' not in c and '/tmp/open.py' not in c and c.strip()]))
+    print(json.dumps([c for p, (_, c) in mine().items() if p not in old and 'winlist' not in c and '/tmp/open.py' not in c and c.strip() and not c.startswith('sleep ')]))
 '''
 
 
@@ -294,7 +311,7 @@ def tell(cmd, limit=40):
 
 def apps():
     put('/tmp/open.py', OPEN)
-    ids = [x.strip() for x in ipc('launcher listed').split('\n') if x.strip()]
+    ids = [x.strip() for x in ipc('launcher listed').split('\n') if re.fullmatch(r'[\w.-]+', x.strip()) and '.' not in x.strip()[-1:]]
     say('%d apps in the menu: %s' % (len(ids), ' '.join(ids)))
     check('the menu has apps', len(ids) > 20, ids)
     slow, never, stay, busy, table = [], [], [], [], []
@@ -399,11 +416,50 @@ def kinds():
         if windows():
             session('pkill -KILL -f "^/usr/libexec/hearth/apps/|^/usr/bin/hearth-|^/bin/hearth-|firefox" -u 1000; true')
     check('every kind of file opens in something, or says why not', not none, none)
-    # ---- the folder with them all, as Files shows it
-    session('sh $NIMBUS_SHARE/desktop/open.sh files %s/Documents/kinds' % HOME)
-    time.sleep(8)
-    shot('in-files')
-    windows_closed()
+
+
+# ================================================================ doubles
+def doubles():
+    """The same files, by a double click in Hearth Files, as a person opens them."""
+    put('/tmp/make.sh', MAKE)
+    session('sh /tmp/make.sh', 200)
+    files = [x for x in session('ls ~/Documents/kinds')[0].split() if '.' in x]
+    nothing = []
+    for f in files:
+        ipc('files open %s/Documents/kinds' % HOME)
+        time.sleep(5)
+        if f == files[0]:
+            shot('in-files')
+        had = {w['id'] for w in windows()}
+        p = pc.find(f, tries=1, left=pc.w * 0.28) or pc.find(f.split('.')[0], tries=2, left=pc.w * 0.28)
+        if not p:
+            note('%s could not be read on the picture, so it was not tried' % f)
+            nothing.append(f + ' (not found on the picture)')
+            continue
+        pc.point(p[0], p[1] - 40)
+        t = time.time()
+        for _ in (1, 2):
+            pc.button(True)
+            pc.button(False)
+        new = []
+        while time.time() - t < 14 and not new:
+            new = [w for w in windows() if w['id'] not in had]
+        took = time.time() - t
+        time.sleep(3)
+        shot(f.replace('.', '-'))
+        say('DOUBLE %-14s %s %s' % (f, '%.1f s' % took if new else 'no window', [(w['appId'], w['title']) for w in new]))
+        if not new:
+            nothing.append('%s: %s' % (f, pc.words[:160]))
+        for _ in range(4):
+            if not windows():
+                break
+            pc.key('alt-f4')
+            time.sleep(1)
+        pc.key('esc')
+        if windows():
+            session('pkill -KILL -f "^/usr/libexec/hearth/apps/|^/usr/bin/hearth-|^/bin/hearth-|firefox" -u 1000; true')
+            time.sleep(2)
+    check('a double click in Files opens each kind in a window (or see the picture for what it says)', not nothing, ' || '.join(nothing))
 
 
 # ================================================================ settings
@@ -461,24 +517,31 @@ def pgrep(what):
 
 def changes():
     """The first control of each page used with the keyboard alone, then signed out: still so?"""
-    start = state()
+    start, used = state(), 0
     for page in SAFE:
         before = state()
         ipc('settings page ' + page)
         time.sleep(3)
-        pc.key('down', wait=0.3)
-        shot('at-' + page)
+        # (Down is in the list on the left; Enter goes into the page, onto its first control; Enter again uses that one, or Right does)
+        pc.key('down', 'ret', wait=0.5)
+        time.sleep(0.5)
         pc.key('ret')
-        time.sleep(1.5)
+        time.sleep(1.2)
+        if state() == before:
+            pc.key('right', wait=0.5)
+            pc.key('ret')
+            time.sleep(1.2)
         shot('used-' + page)
         after = state()
         d = ['%s: %s → %s' % (k.split('/')[-1], json.dumps(before.get(k))[:60], json.dumps(after.get(k))[:60]) for k in after if after.get(k) != before.get(k)]
         say('CHANGED on %s: %s' % (page, ' ; '.join(d)[:500] or 'nothing'))
+        used += bool(d)
         pc.key('esc')
         if pc.run('pgrep -u %s -f "hearth-browser|firefox"' % ME)[1] == 0:
             pc.run('pkill -u %s -f firefox' % ME)
     windows_closed()
     time.sleep(3)
+    check('the keyboard alone changes a setting on most pages', used > len(SAFE) * 0.5, used)
     mine = state()
     say('%d settings differ from a new account\'s' % sum(1 for k in mine if mine[k] != start.get(k)))
     settings_page('changes')
@@ -605,8 +668,6 @@ def full():
     say('room now: ' + pc.run('df -B1 /data | tail -1')[0])
     time.sleep(40)
     shot('full')
-    check('it says the drive is full', pc.shows('full', 'space', 'Storage'), pc.words[:400])
-    pc.key('esc')
     settings_page('storage')
     time.sleep(8)
     shot('full-storage')
@@ -628,19 +689,25 @@ def full():
     pc.key('esc', 'ret')
     ipc('settings set mode light')
     time.sleep(3)
-    say('a setting changed on a full drive: ' + str([k for k, v in state().items() if before.get(k) != v])[:600])
+    changed = state()
+    say('a setting changed on a full drive: ' + str([k for k, v in changed.items() if before.get(k) != v])[:600])
     session('gtk-launch hearth-files')
     time.sleep(8)
     shot('full-files')
     windows_closed()
     if log_out_and_in(name='full-signed-in'):
+        check('it says the drive is nearly full, and what to do', pc.shows('nearly full') and pc.shows('Free up'), pc.words[:500])
+        pc.key('esc')
+        time.sleep(100)
+        shot('full-later')
+        check('once: not again two minutes later', not pc.shows('nearly full'), pc.words[:300])
         then = state()
-        lost = ['%s: %s → %s' % (k, json.dumps(v)[:60], json.dumps(then.get(k))[:60]) for k, v in before.items() if then.get(k) != v and 'mode' not in k]
+        lost = ['%s: %s → %s' % (k, json.dumps(v)[:60], json.dumps(then.get(k))[:60]) for k, v in changed.items() if then.get(k) != v]
         check('a full drive loses no setting', not lost, ' || '.join(lost)[:2500])
     check('nor a file', 'keep me' in session('cat ~/Documents/keep.txt')[0])
     # ---- restarted while it's full
-    pc.run('sync; reboot')
-    time.sleep(15)
+    pc.run('sync; (sleep 2; reboot) &')
+    pc.let_it(17)
     if check('a full PC starts again', pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150), pc.run('df -h; tail -20 /run/log/login.log')[0]):
         time.sleep(4)
         shot('full-restarted')
@@ -746,7 +813,7 @@ def crash():
     time.sleep(8)
     shot('app-opened-again')
     windows_closed()
-    session('gtk-launch hearth-files; sleep 1; gtk-launch hearth-calculator')
+    session('gtk-launch hearth-text; sleep 1; gtk-launch hearth-calculator')
     time.sleep(8)
     old = pc.run('pgrep -u %s -x quickshell' % ME)[0].split()
     pc.run('pkill -SEGV -u %s -x quickshell' % ME)
@@ -828,7 +895,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)

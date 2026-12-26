@@ -197,12 +197,27 @@ class Pc:
         buf = b''
         try:
             while not re.search(mark.encode() + rb'=\d+\r?\n', buf):      # (the whole number: half of one left the rest for the next answer)
-                buf += self.sh.recv(65536)
-        except socket.timeout:
+                more = self.sh.recv(65536)
+                if not more:        # (the virtual PC is off: nothing more comes, ever)
+                    return buf.decode(errors='replace'), 125
+                buf += more
+        except (socket.timeout, OSError):
             return buf.decode(errors='replace'), 124
         t = buf.decode(errors='replace').replace('\r', '')
         m = re.search(mark + r'=(\d+)\n', t)
         return t[:m.start()].strip(), int(m[1])
+
+    def let_it(self, seconds):
+        """Waits while it restarts, reading what the shell's line says: the firmware writes there too, and stops when nobody reads."""
+        end = time.time() + seconds
+        self.sh.setblocking(True)
+        while time.time() < end:
+            self.sh.settimeout(max(end - time.time(), 0.1))
+            try:
+                if not self.sh.recv(65536):
+                    return
+            except OSError:
+                return
 
     def until(self, cmd, limit, every=1.0):
         end = time.time() + limit
