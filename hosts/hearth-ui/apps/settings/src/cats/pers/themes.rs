@@ -220,7 +220,7 @@ fn face<'a>(p: &Pal, v: &Value, w: f32) -> E<'a> {
 }
 
 fn card_of<'a>(p: &Pal, st: &Th, v: &Value) -> E<'a> {
-    let w = sz(236.0);
+    let w = sz(218.0); // two beside the picked one at the window's first size
     let id = id_of(v).to_string();
     let on = picked(st).map(|x| id_of(x) == id).unwrap_or(false);
     let pic = container(face(p, v, w)).padding(4.0).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 3.0 } else { 1.0 }))));

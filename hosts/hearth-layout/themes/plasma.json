@@ -18,7 +18,8 @@
     },
     "bar": {
       "start": [
-        "menu"
+        "menu",
+        "desktops"
       ],
       "end": [
         "tray",

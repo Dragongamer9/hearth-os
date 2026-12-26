@@ -43,7 +43,7 @@ WidgetBase {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Text { text: w.has ? w.pct + " %" : "No battery"; color: Theme.text; font.family: Theme.font; font.pixelSize: Math.round(30 * w.k); font.weight: Font.Bold }
+            Text { Layout.fillWidth: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; text: w.has ? w.pct + " %" : "No battery"; color: Theme.text; font.family: Theme.font; font.pixelSize: Math.round(30 * w.k); font.weight: Font.Bold }
             Text {
                 Layout.fillWidth: true
                 text: !w.has ? "This PC runs on mains power" : w.full ? "Fully charged" : w.charging ? (w.secs > 0 ? "Charging · full in " + w.hm(w.secs) : "Charging") : (w.secs > 0 ? w.hm(w.secs) + " left" : "On battery")

@@ -38,7 +38,7 @@ Release: later
 ## 4. Windows 11 style (windows11-1-desktop, windows11-2-settings)
 - [ ] Centered taskbar: Start, the Search pill, app icons with their lines, weather at the left end, the tray group, clock on two lines, bell
 - [x] Start menu: search, Pinned in six columns with All, you and Power at the foot — hosts/linux/desktop/shell/MenuCentred.qml: "readonly property bool win: Theme.taskbarTheme"
-- [ ] Start menu: Recommended with More
+- [x] Start menu: Recommended with More — hosts/linux/desktop/shell/MenuCentred.qml: "\"‹ Back\" : \"More ›\""
 - [ ] Files: tabs, address bar with back, forward, up and refresh, the command bar, the sidebar, details columns, the status bar
 - [ ] Settings: you at the top, Find a setting, the category list with its accent mark, cards
 - [ ] Snap choices over the maximize button
@@ -50,11 +50,11 @@ Release: later
 
 ## 5. Mac style (mac-1-desktop, mac-2-settings)
 - [ ] Menu bar: the flame, the app in front with its menus, status icons, date and time
-- [ ] Dock: icons that grow under the pointer, the name over it, dots for open apps, a line, Downloads and the trash
+- [x] Dock: icons that grow under the pointer, the name over it, dots for open apps, a line, Downloads and the trash — hosts/linux/desktop/shell/Dock.qml: "function swell(slot, x)"
 - [ ] Files: the buttons in the sidebar, favorites, places and tags, columns with a preview, the path at the foot
 - [x] Control panel: the Wi-Fi, Bluetooth and Hearth Link card, Focus, Night light, Display, Sound, music — hosts/linux/desktop/shell/QuickThemed.qml: "component MacRow"
 - [ ] Settings: search, you, the colored icon list, grouped rows
-- [ ] Search in the middle of the screen: the top hit, files, what's on your other PCs
+- [ ] Search in the middle of the screen: the top hit, files, what's on your other PCs (built; still to come: your other PCs' files)
 - [ ] Window buttons on the left, round
 - [ ] Its shortcuts
 - [ ] Its icon set, font, pointer, sounds and animations (minimize pours into the dock), drawn by Hearth
@@ -62,7 +62,7 @@ Release: later
 
 ## 6. GNOME (gnome-1-overview, gnome-2-settings)
 - [ ] Black top bar: the desktops pill, date and time in the middle, the status pill
-- [ ] Overview: Type to search, the desktop shrunk with each window and its app's icon, the desktops at the sides, the dash with the app grid button
+- [x] Overview: Type to search, the desktop shrunk with each window and its app's icon, the desktops at the sides, the dash with the app grid button — hosts/linux/desktop/shell/Overview.qml: "readonly property bool gnome: Settings.theme === \"gnome\""
 - [ ] Files and every app with header bars: only a round close button
 - [ ] Settings: the sidebar, Appearance with Default and Dark, accent colors, backgrounds
 - [x] Quick settings: battery, the four round buttons, volume, brightness, six pills with their arrows — hosts/linux/desktop/shell/QuickThemed.qml: "component GnomePill"
@@ -72,7 +72,7 @@ Release: later
 
 ## 7. KDE Plasma (kde-1-desktop, kde-2-settings)
 - [ ] Floating panel: the menu, the desktops pager, app icons with a line on top, the tray, clock on two lines, show desktop
-- [ ] Menu: you, search, categories, favorites, Applications and Places, Sleep, Restart and Shut down
+- [x] Menu: you, search, categories, favorites, Applications and Places, Sleep, Restart and Shut down — hosts/linux/desktop/shell/MenuKickoff.qml: "All applications"
 - [ ] Files: the toolbar with Icons, Details and Split, places, two panes, the status bar with free space and the size slider
 - [ ] Desktop widgets: the clock, This PC
 - [ ] Title bars with their three buttons
@@ -89,23 +89,23 @@ Release: later
 ## 9. Editing it like that desktop (approved Dec 26, 12:05 AM: "Ok")
 Windows 11 style (windows11-3-yours)
 - [ ] Personalization: the screen with its preview, Pick a set to use (six), Background, Colors with dark or light and the accent squares, Lock screen, Start, Taskbar, Fonts and pointer
-- [ ] Start: drag pins to move them, onto each other to make a folder, Show more pins, folders by the power button
-- [ ] Right-click the taskbar: Task Manager, Move the taskbar, Icon size, Taskbar settings
+- [x] Start: drag pins to move them, onto each other to make a folder, Show more pins, folders by the power button — hosts/linux/desktop/shell/StartPins.qml: "P.together(ids, folders, key, to"
+- [x] Right-click the taskbar: Task Manager, Move the taskbar, Icon size, Taskbar settings — hosts/linux/desktop/shell/ThemeMenus.qml: "Move the taskbar"
 Mac style (mac-3-yours)
-- [ ] Widgets on the desktop with a minus on each while editing, and where one would land
-- [ ] The widget gallery: search, kinds, drag one onto the desktop, Done
+- [x] Widgets on the desktop with a minus on each while editing, and where one would land — hosts/linux/desktop/shell/MacEdit.qml: "Drop it here"
+- [x] The widget gallery: search, kinds, drag one onto the desktop, Done — hosts/linux/desktop/shell/MacEdit.qml: "Drag a widget onto the desktop"
 - [ ] Edit the control panel in place: Add a control, Done
-- [ ] The dock's right-click menu: Keep in the dock, Open when I sign in, Turn off growing, Hide by itself, Where it sits, Dock settings
+- [ ] The dock's right-click menu: Keep in the dock, Open when I sign in, Turn off growing, Hide by itself, Where it sits, Dock settings (built; still to come: Where it sits)
 GNOME (gnome-3-yours)
 - [ ] Tweaks: Fonts, Appearance (cursor, icons, older apps), Sound, Mouse and touchpad, Keyboard, Windows, Window title bars (minimize, maximize, side), Startup apps
 - [ ] Extensions: Use extensions, each with its switch and settings, Get more in the Hearth Store
 - [ ] App folders in the grid, with a name you can change
 - [ ] Right-click the desktop: Change the background, Display settings, Settings
 KDE Plasma (kde-3-yours)
-- [ ] Edit Mode's bar: Add widgets, Add panel, Manage desktops, Wallpaper, Global theme, Done
-- [ ] Widgets: search, how many of each are in use, drag one onto the desktop
-- [ ] Each widget's handle: size, settings, take out
-- [ ] Panel settings: where it sits, how long, hiding, height, floating, see-through
+- [x] Edit Mode's bar: Add widgets, Add panel, Manage desktops, Wallpaper, Global theme, Done — hosts/linux/desktop/shell/PlasmaEdit.qml: "Manage desktops…"
+- [ ] Widgets: search, how many of each are in use, drag one onto the desktop (built; still to come: a 3D printer widget, as in the picture)
+- [x] Each widget's handle: size, settings, take out — hosts/linux/desktop/shell/PlasmaEdit.qml: "Take it out"
+- [x] Panel settings: where it sits, how long, hiding, height, floating, see-through — hosts/linux/desktop/shell/PlasmaEdit.qml: "When no window touches"
 Android style (android-1-yours)
 - [ ] Colors: light or dark, from your wallpaper, how it mixes them, see-through, color your apps too
 - [ ] Bar: where, corners, what's in it, hide by itself
