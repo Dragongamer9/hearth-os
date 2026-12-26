@@ -42,12 +42,16 @@ MOCK = r"""
   const calls = [];
   const handlers = {};
   let saved = {};
+  const kept = JSON.parse(sessionStorage.kept || '{}');       // the kept copies outlive the page, as they do Text
+  const keep = () => { sessionStorage.kept = JSON.stringify(kept); };
   window.__mock = { calls, handlers, saved: () => saved, emit: (n, p) => (handlers[n] || []).forEach(h => h({ payload: p })) };
   window.__TAURI__ = {
     core: { invoke: async (cmd, a) => {
       calls.push([cmd, a]);
       switch (cmd) {
-        case 'init': return { launch: { files: [], readonly: false, line: null, new: false }, settings: {}, platform: 'linux', home: '/home/me',
+        case 'keep_save': kept[a.id] = { ...a.copy, id: a.id, time: 1766780000000 }; keep(); return null;
+        case 'keep_clear': delete kept[a.id]; keep(); return null;
+        case 'init': return { left: Object.values(kept), launch: { files: [], readonly: false, line: null, new: false }, settings: {}, platform: 'linux', home: '/home/me',
           cwd: '/home/me', version: '0.1.0', admin: true, eol: 'lf', limits: { edit: 12582912, view: 50331648, part: 8388608 } };
         case 'open_file': { const f = files[a.path]; if (!f) throw "“" + a.path.split('/').pop() + "” isn't there any more"; return { ...f, ...(a.encoding ? { encoding: a.encoding } : {}) }; }
         case 'stat_file': { const f = files[a.path]; return f ? { exists: true, size: f.size, mtime: f.mtime, writable: f.writable } : { exists: false, size: 0, mtime: 0, writable: true }; }
@@ -253,6 +257,47 @@ def main():
         pg.click('#dlgButtons button.danger')
         pg.wait_for_timeout(300)
         check(pg.evaluate('window.__quit === true'), 'Don\'t save closes the window')
+
+        check(pg.evaluate("sessionStorage.kept") == '{}', 'thrown away on purpose: no copy is left: %s' % pg.evaluate("sessionStorage.kept"))
+
+        # A crash: words that weren't saved are kept while you type and offered at the next start.
+        def again():
+            pg.goto(url)
+            pg.wait_for_function('window.__hearthText')
+            pg.wait_for_timeout(300)
+        kept = lambda: json.loads(pg.evaluate("sessionStorage.kept"))
+        again()
+        check(not pg.is_visible('#shade'), 'nothing left over: no question at the start')
+        pg.click('#editors .ed:not([hidden]) .cm-content', force=True)
+        pg.keyboard.type('Dear Sam')
+        pg.wait_for_timeout(2600)
+        check([c['text'] for c in kept().values()] == ['Dear Sam'], 'a new text is kept as you type')
+        pg.evaluate(ht + ".openPath('/home/me/notes.md')")
+        pg.wait_for_timeout(300)
+        pg.click('.ed:not([hidden]) .cm-content')
+        pg.keyboard.press('Control+End')
+        pg.keyboard.type('and one more')
+        pg.wait_for_timeout(2600)
+        check(len(kept()) == 2 and not pg.evaluate("window.__mock.saved()['/home/me/notes.md']"), 'a file\'s changes are kept too, and the file isn\'t written')
+        again()                                               # (the page is gone without asking, as in a crash)
+        check(pg.is_visible('#shade') and 'closed before you saved' in pg.inner_text('#dialog') and 'notes.md' in pg.inner_text('#dialog'), 'the next start offers them')
+        shot('14-left-over')
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(200)
+        check(len(kept()) == 2, 'Not now keeps them for next time')
+        again()
+        pg.click('#dlgButtons button.primary')
+        pg.wait_for_timeout(600)
+        texts = pg.evaluate(ht + '.tabs.map(t => [t.path, t.ed.text(), t.dirty])')
+        check(len(texts) == 2 and [None, 'Dear Sam', True] in texts and any(p == '/home/me/notes.md' and x.endswith('and one more') and d for p, x, d in texts), 'both come back, not saved yet: %s' % str(texts)[:300])
+        shot('15-brought-back')
+        pg.keyboard.press('Control+s')
+        pg.wait_for_timeout(400)
+        check(pg.evaluate("window.__mock.saved()['/home/me/notes.md'].text").endswith('and one more') and [c['text'] for c in kept().values()] == ['Dear Sam'], 'saved: its copy goes, the other stays')
+        again()
+        pg.click('#dlgButtons button.danger')
+        pg.wait_for_timeout(300)
+        check(kept() == {} and pg.evaluate(ht + '.tabs.length') == 1, 'Throw it away clears it')
 
         # Themes and narrow windows.
         pg.evaluate("document.documentElement.classList.add('light')")

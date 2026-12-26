@@ -406,6 +406,7 @@ H.openPath = async (path, opts = {}) => {
     H.hideStart();
     H.recentAdd(path);
     if (notes && notes.length) H.toast(notes.join(' '), 6000);
+    setTimeout(() => H.offerRecovered(path), 0);
     return true;
   } catch (e) {
     console.error(e);
@@ -626,9 +627,19 @@ H.startNew = async (tpl) => {
   H.setTitle(); H.hideStart();
   H.app.focus && H.app.focus();
 };
-H.recover = async (r) => {
+// A file opened again after a crash: the start screen, where the rest of the recovered work is, doesn't show then.
+H.offerRecovered = async (path) => {
+  const r = (H.info.recovery || []).find((x) => x.path === path && x.id !== H.doc.rid);
+  if (!r || H.doc.path !== path || H.doc.dirty) return;
+  const v = await H.dialog({
+    title: `${H.app.name} closed before you saved`, body: H.el('p', { text: `“${r.title || H.baseName(path)}” had changes that weren't saved (${H.timeAgo(r.time)}). Bring them back and the file doesn't change until you save.` }),
+    buttons: [{ label: 'Not now', value: null }, { label: 'Bring them back', value: 'back', primary: true }],
+  });
+  if (v === 'back' && H.doc.path === path && !H.doc.dirty) await H.recover(r, { here: true });
+};
+H.recover = async (r, opts = {}) => {
   await H.app.ready;
-  if (H.inUse()) { H.toast('Close this document first, or open the recovered one from a new window'); return; }
+  if (H.inUse() && !opts.here) { H.toast('Close this document first, or open the recovered one from a new window'); return; }
   try {
     const body = await H.invoke('recovery_load', { id: r.id });
     await H.app.restore(body);
