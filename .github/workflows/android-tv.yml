@@ -16,6 +16,10 @@ on:
         description: 'Release this Hearth TV version on its own (tv-v<version>; the owner says when)'
         type: boolean
         default: false
+      copy:
+        description: "Only this: put a released version's APK (like 1.18.3) where Hearth TV 1.18.1 and older look"
+        type: string
+        default: ''
 
 concurrency:
   group: android-tv-${{ github.ref }}
@@ -28,7 +32,36 @@ env:
   GRADLE_VERSION: '8.14.3'
 
 jobs:
+  # Hearth TV 1.18.1 and older read only the 15 newest public releases, and look for hearth-tv-<version>.apk in any of
+  # them. Hearth TV's own release can sit far down that list (GitHub sorts by the tagged commit's date: 1.18.2 landed under
+  # Dec 7 and the owner's TV said "up to date", Dec 24), so a copy goes on the newest one. From 1.18.2 on, TVs find theirs
+  # by its tag and never need this.
+  old-tvs:
+    if: ${{ inputs.copy }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ inputs.copy }}
+    steps:
+      - name: A copy where older versions look
+        run: |
+          echo "$V" | grep -Eq '^[0-9]+(\.[0-9]+){1,2}$' || { echo "::error::'$V' isn't a version"; exit 1; }
+          f="hearth-tv-$V.apk"
+          gh release download "tv-v$V" -p "$f" --repo "$GITHUB_REPOSITORY"
+          # the public list, as a TV reads it (no sign-in: drafts aren't in it)
+          curl -sSf "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=15" > list.json
+          at=$(jq -r '[.[]|select((.draft or .prerelease)|not)][0].tag_name // empty' list.json)
+          [ -n "$at" ] || { echo "::error::no public release among the 15 newest"; exit 1; }
+          gh release upload "$at" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          sleep 75 # the public list is kept for a minute
+          curl -sSf "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=15" \
+            | jq -e --arg f "$f" 'any(.[]; ((.draft or .prerelease)|not) and any(.assets[]; .name==$f))' > /dev/null \
+            || { echo "::error::an older Hearth TV still wouldn't see $f"; exit 1; }
+          echo "::notice title=Older TVs::$f is on $at too, where Hearth TV 1.18.1 looks"
+
   link:
+    if: ${{ !inputs.copy }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -63,7 +96,7 @@ jobs:
 
   tv:
     needs: link
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.copy }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -210,6 +243,7 @@ jobs:
   # Every screen of the page next to its mockup: the APK's own files, a pretend TV answering what Bridge.kt answers
   # and a pretend Jellyfin, at 1920×1080. Pictures on the branch ci/tv-shots-<branch> (and as a download).
   page:
+    if: ${{ !inputs.copy }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
