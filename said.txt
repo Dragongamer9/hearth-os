@@ -1,0 +1,81 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[===========================================================-] 39499/39499 100%
+made life.img (slot b: empty)
+[  11 s] ok    it starts
+[  11 s] ok    the first start's page
+[  29 s] ok    the desktop is up
+[  43 s] QEMU has no picture of this card (h-os/hearth-scratch-day-unheard-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-unheard-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  53 s] picture hearth-scratch-day-unheard-01-desktop.png (345 different colours looked at, 3221 dots of red); on it: 1:45 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe xz w Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs os eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from th
+[  54 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  64 s] picture pages/list.png (345 different colours looked at, 3221 dots of red); on it: 1:45 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe xz w Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs os eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from th
+[  80 s] picture pages/list.png (345 different colours looked at, 3221 dots of red); on it: 1:45 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Poe xz w Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs os eO@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from th
+[  93 s] picture pages/list.png (155 different colours looked at, 433 dots of red); on it: 1:45 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / 1:45 PM Sat 26 Dec @ GS Desk ~ ‘HE Welcome & Tips Foexasww Aa o x Welcome & Tips Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs
+[ 124 s] the shell answers again: False
+[ 124 s] WRONG it starts again with a serial line nobody reads at first · NIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: 
+Traceback (most recent call last):
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/life.py", line 1062, in <module>
+    day.go(PARTS)
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 737, in go
+    finish()
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 107, in finish
+    mantel_said()
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 95, in mantel_said
+    t = pc.run('cat /run/user/1000/nimbus-shell.log', 60)[0]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/../session/pc.py", line 196, in run
+    self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
+BrokenPipeError: [Errno 32] Broken pipe
+unheard took 134 s
+made life.img (slot b: empty)
+[  12 s] ok    it starts
+[  12 s] ok    the first start's page
+[  31 s] ok    the desktop is up
+[  45 s] QEMU has no picture of this card (h-os/hearth-scratch-day-unheard-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-unheard-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  55 s] picture hearth-scratch-day-unheard-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 1:47 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the 
+[  56 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  66 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:47 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the 
+[  81 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:47 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po az » A o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» eO@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the 
+[  94 s] picture pages/list.png (154 different colours looked at, 433 dots of red); on it: 1:48 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / 1:48PM Sat 26 Dec @ GS Desk ~ ‘HE Welcome & Tips Foexasww Aa o x Welcome & Tips Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs 
+[ 126 s] the shell answers again: False
+[ 126 s] WRONG it starts again with a serial line nobody reads at first · NIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: 
+Traceback (most recent call last):
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/life.py", line 1062, in <module>
+    day.go(PARTS)
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 737, in go
+    finish()
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 107, in finish
+    mantel_said()
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 95, in mantel_said
+    t = pc.run('cat /run/user/1000/nimbus-shell.log', 60)[0]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/../session/pc.py", line 196, in run
+    self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
+BrokenPipeError: [Errno 32] Broken pipe
+unheard took 131 s
+made life.img (slot b: empty)
+[  12 s] ok    it starts
+[  12 s] ok    the first start's page
+[  30 s] ok    the desktop is up
+[  44 s] QEMU has no picture of this card (h-os/hearth-scratch-day-unheard-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-unheard-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  54 s] picture hearth-scratch-day-unheard-01-desktop.png (348 different colours looked at, 3221 dots of red); on it: 1:49 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox wv aA o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the 
+[  55 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  66 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:49 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox wv aA o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the 
+[  81 s] picture pages/list.png (348 different colours looked at, 3221 dots of red); on it: 1:50 PM _ Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Pox wv aA o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a= e@O@e> 2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from th
+[  95 s] picture pages/list.png (152 different colours looked at, 433 dots of red); on it: 1:50 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / 1:50 PM = Sat 26 Dec @ GS Desk ~ ‘HE Welcome & Tips Fon vw Aa o x Welcome & Tips Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs
+[ 126 s] the shell answers again: False
+[ 126 s] WRONG it starts again with a serial line nobody reads at first · NIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: [PANIC]: 
+Traceback (most recent call last):
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/life.py", line 1062, in <module>
+    day.go(PARTS)
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 737, in go
+    finish()
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 107, in finish
+    mantel_said()
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/day.py", line 95, in mantel_said
+    t = pc.run('cat /run/user/1000/nimbus-shell.log', 60)[0]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/hearth-os/hearth-os/os-bases/scratch/qt/../session/pc.py", line 196, in run
+    self.sh.sendall(('{ %s\n} 2>&1 </dev/null; echo "%s""=$?"\n' % (cmd, mark)).encode())
+BrokenPipeError: [Errno 32] Broken pipe
+unheard took 131 s
