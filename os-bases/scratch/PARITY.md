@@ -44,7 +44,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Steam, Proton, Game Mode and back | works | nobody signs in to Steam in a test, so no game was started from it: `tests.d/40-games.sh`, `tests.d/41-games-mode.sh` |
 | Hearth Sync, Link and Music in Steam (Decky) | missing | on hearth/scratch-steam |
 | MangoHud's overlay | missing | on hearth/scratch-steam |
-| A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs; being proven on hearth/scratch-steam-2 |
+| A handheld's microSD card in Steam by itself | works | ext4, Btrfs and exFAT, in at the start and put in again, with a stand-in for Steam that writes down what it's asked; no real card reader, no signed-in Steam. On hearth/scratch-steam-2 (its `tests.d/40-games.sh`, run 52011963396) |
 | Nvidia's own driver | works | on a pretended card only: `tests.d/63-nvidia.sh` |
 | Recording and sharing the screen with an Nvidia card's encoder | not tried | FFmpeg and GStreamer have it now (`checks.d/58-programs.sh`), and x264 for a PC without one; only a real card can show it |
 | Instant replay (gpu-screen-recorder) | not tried | the version Debian's edition has is here and starts (`checks.d/58-programs.sh`); recording takes a real card |
@@ -76,7 +76,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Magnifier, colour filters, bigger text, sticky keys | works | in Firebox and Mantel, the same |
 | Languages and keyboards | works | `checks.d/20-services.sh`; 33 languages' formats here, 47 on Debian |
 | Chinese, Japanese and Korean typing | not needed | fcitx5 from Flathub, only on KWin: it doesn't type on Mantel's window manager on Debian either. Worth making for both |
-| A game kept to the processor cores chosen for it | not tried | `systemctl set-property AllowedCPUs`: being made on hearth/scratch-steam-2 |
+| A game kept to the processor cores chosen for it | not tried | each half works: `systemctl set-property AllowedCPUs` on hearth/scratch-steam-2 (run 52011963396), and the service that asks for it here. The two haven't run together yet |
 | Making a USB stick for Linux | not tried | the same helper |
 | Making a USB stick for Windows | not tried | Windows' big file is split and put together again (`checks.d/58-programs.sh`); no whole stick was made |
 | DVDs and CDs | differently | films that aren't locked play; "Add DVD decoding" can't add it here |
@@ -301,4 +301,4 @@ under them is here: the tables above. The 783 weren't each tried here. By releas
 - missing · Home server and its AI (hearth/scratch-store), Recovery's page · 1.10 1.14
 - missing · choosing the start-up picture; games kept over a restart (hibernating) · 1.11
 - missing · DVD decoding; an Nvidia card's encoder isn't tried; Fedora's own things aren't needed · 1.15 1.16
-- missing · Theater; remote play's host and the microSD card in Steam aren't tried · Planned_next
+- missing · Theater; remote play's host isn't tried · Planned_next
