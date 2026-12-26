@@ -20,7 +20,7 @@ other_linux() { # IMAGE SECTOR GIB
   fi
   rm -rf "$w/r"; mkdir -p "$w/r/home/pat" "$w/r/etc"; echo 'NAME="Ubuntu"' > "$w/r/etc/os-release"; head -c 200000000 /dev/urandom > "$w/r/home/pat/film.mkv"
   truncate -s 1G "$w/p.boot"; mkfs.ext4 -q "$w/p.boot"; truncate -s 20G "$w/p.root"; mkfs.ext4 -q -d "$w/r" "$w/p.root"
-  local at=$m n=0 rows="label: gpt"$'\n'; starts=(); sizes=()
+  local name kind mib file at=$m n=0 rows="label: gpt"$'\n'; starts=(); sizes=()
   # (name, kind, MiB, a file or nothing); "room" is left free
   while read -r name kind mib file; do
     if [ "$name" != room ]; then
