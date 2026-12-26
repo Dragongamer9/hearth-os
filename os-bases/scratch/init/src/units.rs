@@ -389,19 +389,19 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
     fn its_own_check_and_when_it_gives_up() {
         let t = "[Unit]\nStartLimitIntervalSec=300\nStartLimitBurst=4\n[Service]\nExecCondition=/bin/a enabled\nExecStart=/bin/a run\nRestartPreventExitStatus=3 4\n";
         let s = service("a", t, &Ctx::system()).unwrap();
         assert_eq!((s.check[0].argv.join(" "), s.no_restart.clone(), s.tries), ("/bin/a enabled".to_string(), vec![3, 4], Some((4, Duration::from_secs(300)))));
         assert_eq!(service("a", "[Unit]\nStartLimitIntervalSec=0\nStartLimitBurst=4\n[Service]\nExecStart=/bin/a\n", &Ctx::system()).unwrap().tries, None);
-=======
+    }
+
+    #[test]
     fn a_plus_runs_as_root_whoever_the_service_is() {
         // Home server's Ollama and Jellyfin load their firewall rule this way before they start
         let c = Ctx { home: "/root".into(), user: "root".into(), uid: 0, runtime: "/run".into(), system: true };
         assert!(exec("+/usr/sbin/nft -f /x", "a", &c).full && exec("-+/usr/bin/chcon x", "a", &c).full && exec("+-/bin/x", "a", &c).ignore);
         assert!(!exec("-/bin/x", "a", &c).full && !exec(":/bin/x", "a", &c).full);
->>>>>>> 69bfdb974565e4a8e0450c85aba9bc35e47e7ac2
     }
 
     #[test]
