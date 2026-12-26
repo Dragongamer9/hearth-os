@@ -60,7 +60,7 @@ class NoEnvironmentObjects(unittest.TestCase):
         w = (SHELL / 'SetWifi.qml').read_text()
         self.assertIn('stdinEnabled: action.psk !== ""', w)
         self.assertIn('action.write(action.psk + "\\n")', w)
-        self.assertIn('run(["nmcli", "--ask", "device", "wifi", "connect", n.ssid], "Connected to " + n.ssid, pw);', w)
+        self.assertIn('run(["sh", Quickshell.shellDir + "/hearth-wifi-join", n.ssid], "Connected to " + n.ssid, pw, n.ssid);', w)
         self.assertNotIn('HEARTH_WIFI_PSK', w)
         self.assertIn('["env", "HEARTH_PAD_SIM=" + pad.simDir, "python3", pad.helper]', (SHELL / 'Pad.qml').read_text())
 

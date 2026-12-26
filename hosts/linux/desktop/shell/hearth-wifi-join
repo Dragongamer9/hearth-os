@@ -1,0 +1,13 @@
+#!/bin/sh
+# hearth-wifi-join SSID [hidden yes]: joins a Wi-Fi network with the password on stdin (both Settings apps use it).
+# When it's wrong, NetworkManager asks for another one and waits, and nmcli with it: the page said "Connecting..." for a whole
+# minute. Asked for four seconds on end, it was wrong. (English, as the pages read the reason.)
+export LC_ALL=C.UTF-8; exec 3<&0
+nmcli --ask device wifi connect "$@" <&3 & p=$!
+exec 3<&-; n=0
+while kill -0 $p 2>/dev/null; do
+  sleep 1
+  case "$(nmcli -t -f TYPE,STATE device 2>/dev/null </dev/null | grep '^wifi:')" in *'need authentication'*) n=$((n + 1)) ;; *) n=0 ;; esac
+  if [ $n -ge 4 ]; then kill $p 2>/dev/null; wait $p 2>/dev/null; echo 'Error: Secrets were required, but not provided.'; exit 4; fi
+done
+wait $p

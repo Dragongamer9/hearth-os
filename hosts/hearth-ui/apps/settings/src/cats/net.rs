@@ -59,6 +59,14 @@ impl Wifi {
     pub fn uuid(&self, ssid: &str) -> Option<&str> {
         self.saved.iter().find(|s| s.0 == ssid).map(|s| s.1.as_str())
     }
+    /// Saved networks that no access point nearby says.
+    pub fn away(&self) -> Vec<String> {
+        let here = self.current().map(|n| n.ssid);
+        let mut v: Vec<String> = self.saved.iter().map(|s| s.0.clone()).filter(|s| here.as_ref() != Some(s) && !self.nets.iter().any(|n| n.ssid == *s)).collect();
+        v.sort_by_key(|s| s.to_lowercase());
+        v.dedup();
+        v
+    }
     /// The network you're on: the scan's IN-USE mark, else NetworkManager's active connection on the Wi-Fi device (a
     /// mesh lists one name under several access points, and right after start-up the scan can lag the link).
     pub fn current(&self) -> Option<Net> {
@@ -189,7 +197,8 @@ pub struct State {
     pub show_all: bool,
     pub show_props: bool,
     pub props: Vec<(String, String)>,
-    pub forget_ask: bool,
+    /// The saved network Forget asks about once more.
+    pub forget_ask: Option<String>,
     pub hidden_open: bool,
     pub hidden_name: String,
     pub hidden_pw: String,
@@ -216,7 +225,7 @@ pub enum Msg {
     Pw(String),
     Join,
     Disconnect(String),
-    ForgetAsk(bool),
+    ForgetAsk(Option<String>),
     Forget(String),
     ShowProps,
     ShowAll,
@@ -257,7 +266,7 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     // Folds closed again each time the page opens (Mantel: when you leave it).
     st.show_all = false;
     st.show_props = false;
-    st.forget_ask = false;
+    st.forget_ask = None;
     st.hidden_open = part == "hidden";
     st.asking = None;
     st.pw.clear();
@@ -350,9 +359,9 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Disconnect(ssid) => return disconnect(st, &ssid),
-        Msg::ForgetAsk(on) => st.forget_ask = on,
+        Msg::ForgetAsk(who) => st.forget_ask = who,
         Msg::Forget(ssid) => {
-            st.forget_ask = false;
+            st.forget_ask = None;
             st.show_props = false;
             let cmd = match st.wifi.uuid(&ssid) {
                 Some(u) => kit::a(&["nmcli", "connection", "delete", "uuid", u]),
@@ -407,17 +416,8 @@ fn props(st: &State) -> Task<Msg> {
     Task::perform(exec(vec!["nmcli".into(), "-t".into(), "-f".into(), "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,GENERAL.HWADDR".into(), "device".into(), "show".into(), dev], String::new(), 10), Msg::Props)
 }
 
-/// Joining with the password on stdin. When it's wrong, NetworkManager asks for another one and waits, and nmcli with it: the
-/// page said "Connecting…" for a whole minute. Asked for four seconds on end, it was wrong. (English, as the page reads the reason.)
-const JOIN: &str = r#"export LC_ALL=C.UTF-8; exec 3<&0
-nmcli --ask device wifi connect "$@" <&3 & p=$!
-exec 3<&-; n=0
-while kill -0 $p 2>/dev/null; do
-  sleep 1
-  case "$(nmcli -t -f TYPE,STATE device 2>/dev/null </dev/null | grep '^wifi:')" in *'need authentication'*) n=$((n + 1)) ;; *) n=0 ;; esac
-  if [ $n -ge 4 ]; then kill $p 2>/dev/null; wait $p 2>/dev/null; echo 'Error: Secrets were required, but not provided.'; exit 4; fi
-done
-wait $p"#;
+/// Joining with the password on stdin (Mantel's Settings runs the same file).
+const JOIN: &str = include_str!("../../../../../linux/desktop/shell/hearth-wifi-join");
 
 fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
     st.busy = ssid.to_string();
@@ -476,6 +476,18 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     }
 }
 
+/// Forget, asked once more.
+fn forget_line<'a>(p: &Pal, ssid: &str) -> Element<'a, Msg> {
+    row![
+        t(format!("Forget {ssid}? This device won't join it by itself any more, and you'll need its password again."), sz(13.0), p.text).width(Length::Fill),
+        btn(p, "Forget", Kind::Primary, false, Some(Msg::Forget(ssid.to_string()))),
+        btn(p, "Cancel", Kind::Normal, false, Some(Msg::ForgetAsk(None)))
+    ]
+    .spacing(8.0)
+    .align_y(iced::Center)
+    .into()
+}
+
 fn wifi(a: &App) -> Element<'_, Msg> {
     let p = a.sh.p;
     let st = &a.net;
@@ -503,15 +515,11 @@ fn wifi(a: &App) -> Element<'_, Msg> {
         let ic = container(glyph(G::Wifi, p.accent, sz(28.0), 2.0)).center_x(Length::Fixed(sz(56.0))).center_y(Length::Fixed(sz(56.0))).style(hearth_ui::ui::boxed(Pal::a(p.accent, 0.18), p.r(10.0), None));
         let mut acts = Row::new().spacing(8.0).push(btn(&p, if st.show_props { "Hide properties" } else { "Properties" }, Kind::Normal, false, Some(Msg::ShowProps))).push(btn(&p, "Disconnect", Kind::Normal, false, Some(Msg::Disconnect(n.ssid.clone()))));
         if w.uuid(&n.ssid).is_some() {
-            acts = acts.push(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(true))));
+            acts = acts.push(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(Some(n.ssid.clone())))));
         }
         let mut inner = Column::new().spacing(12.0).push(row![ic, column![tb(n.ssid.clone(), sz(20.0), p.text), t(line, sz(13.0), p.muted)].spacing(2.0).width(Length::Fill), acts].spacing(16.0).align_y(iced::Center));
-        if st.forget_ask {
-            inner = inner.push(row![
-                t(format!("Forget {}? This device won't join it by itself any more, and you'll need its password again.", n.ssid), sz(13.0), p.text).width(Length::Fill),
-                btn(&p, "Forget", Kind::Primary, false, Some(Msg::Forget(n.ssid.clone()))),
-                btn(&p, "Cancel", Kind::Normal, false, Some(Msg::ForgetAsk(false)))
-            ].spacing(8.0).align_y(iced::Center));
+        if st.forget_ask.as_deref() == Some(n.ssid.as_str()) {
+            inner = inner.push(forget_line(&p, &n.ssid));
         }
         if st.show_props {
             let pr = |k: &str| st.props.iter().find(|x| x.0 == k).map(|x| x.1.clone()).unwrap_or_default();
@@ -565,7 +573,13 @@ fn wifi(a: &App) -> Element<'_, Msg> {
             if n.secure {
                 right = right.push(glyph(G::Shield, p.muted, 14.0, 1.8));
             }
+            if saved && !n.in_use && st.busy != n.ssid {
+                right = right.push(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(Some(n.ssid.clone())))));
+            }
             c = c.push(xrow(&p, G::Wifi, n.ssid.clone(), sub, Some(right.into()), false, Some(Msg::Pick(n.ssid.clone()))));
+            if !n.in_use && st.forget_ask.as_deref() == Some(n.ssid.as_str()) {
+                c = c.push(indent(forget_line(&p, &n.ssid)));
+            }
             if st.asking.as_deref() == Some(n.ssid.as_str()) {
                 c = c.push(indent(row![
                     input(&p, &format!("Password for {}", n.ssid), &st.pw, true, Msg::Pw, Some(Msg::Join)),
@@ -579,6 +593,17 @@ fn wifi(a: &App) -> Element<'_, Msg> {
         let more_n = w.nets.len().saturating_sub(shown.len());
         if st.show_all && others.len() > room || !st.show_all && more_n > 0 {
             c = c.push(press(&p, G::Wifi, if st.show_all { "Show fewer networks".to_string() } else { format!("Show all networks ({more_n} more)") }, "", Some(Msg::ShowAll)));
+        }
+        // ---- saved ones that aren't in reach: they can be forgotten too
+        let away = w.away();
+        if !away.is_empty() {
+            c = c.push(head(&p, "Saved networks not in reach"));
+            for s in away {
+                c = c.push(xrow(&p, G::Wifi, s.clone(), "Saved", Some(btn(&p, "Forget", Kind::Normal, false, Some(Msg::ForgetAsk(Some(s.clone()))))), false, None));
+                if st.forget_ask.as_deref() == Some(s.as_str()) {
+                    c = c.push(indent(forget_line(&p, &s)));
+                }
+            }
         }
         // ---- a network that doesn't say its name
         c = c.push(expander(&p, G::Plus, "Add a hidden network", "A network that doesn't show its name: type it and its password", "", None, st.hidden_open, Msg::Hidden, Some(column![
@@ -630,8 +655,7 @@ pub fn back(st: &mut State) -> bool {
         if st.asking.take().is_some() {
             return true;
         }
-        if st.forget_ask {
-            st.forget_ask = false;
+        if st.forget_ask.take().is_some() {
             return true;
         }
     }
@@ -688,6 +712,10 @@ mod tests {
         assert_eq!(w.nets[0].freq, 5180);
         assert!(!w.nets[1].secure);
         assert_eq!(w.uuid("Home-5G"), Some("1111-aa"));
+        // every saved network can be forgotten: the ones nearby in the list, the others under it
+        assert!(w.away().is_empty());
+        let far = parse_wifi(&out.replace("1111-aa:Home-5G\n", "1111-aa:Home-5G\n2222-bb:Work\n3333-cc:Cafe\n"));
+        assert_eq!(far.away(), ["Work"]);
         assert_eq!(w.ip, "192.168.1.20");
         assert_eq!(w.current().map(|n| n.ssid), Some("Home-5G".to_string()));
         assert_eq!(band(5180), "5 GHz");
