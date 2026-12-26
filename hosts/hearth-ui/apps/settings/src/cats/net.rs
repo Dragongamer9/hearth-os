@@ -179,6 +179,11 @@ pub struct State {
     pub read: bool,
     pub scanning: bool,
     pub busy: String,
+    /// A password went with this try, and whether the network was saved before it.
+    pub typed: bool,
+    pub was_saved: bool,
+    /// A network that never joined: NetworkManager's copy of it (with the wrong password) goes away.
+    pub drop: Option<String>,
     pub asking: Option<String>,
     pub pw: String,
     pub show_all: bool,
@@ -272,6 +277,12 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.wifi = parse_wifi(&o.out);
             st.read = true;
             st.scanning = false;
+            if let Some(ssid) = st.drop.take().filter(|s| st.wifi.current().is_none_or(|n| n.ssid != *s)) {
+                if let Some(u) = st.wifi.uuid(&ssid).map(str::to_string) {
+                    st.wifi.saved.retain(|s| s.1 != u);
+                    return Task::perform(exec(kit::a(&["nmcli", "connection", "delete", "uuid", &u]), String::new(), 15), |_| Msg::Look);
+                }
+            }
             if st.show_props && st.props.is_empty() {
                 return props(st);
             }
@@ -279,16 +290,20 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Props(o) => st.props = parse_props(&o.out),
         Msg::Did(ok, o) => {
             let who = std::mem::take(&mut st.busy);
+            let typed = std::mem::take(&mut st.typed);
             if o.ok {
                 st.say.ok(ok);
             } else {
-                let (why, again) = join_failed(&o.why());
+                let (why, again) = join_failed(&run::plain(&format!("{}\n{}", o.out, o.err)), typed);
                 st.say.bad(why);
+                if typed && !st.was_saved {
+                    st.drop = Some(who.clone());
+                }
                 if again && st.wifi.nets.iter().any(|n| n.ssid == who && n.secure) {
                     // asked again right away: a wrong password kept by mistake would fail the same way every time
                     st.pw.clear();
                     st.asking = Some(who);
-                    return Task::perform(run::after(60), |_| Msg::PwBox);
+                    return Task::batch([read(), Task::perform(run::after(60), |_| Msg::PwBox)]);
                 }
             }
             st.scanning = true;
@@ -393,6 +408,8 @@ fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
     st.busy = ssid.to_string();
     st.asking = None;
     st.say.clear();
+    st.typed = !pw.is_empty();
+    st.was_saved = st.wifi.uuid(ssid).is_some();
     let ok = format!("Connected to {ssid}");
     // The password goes to nmcli on its input (it asks for it with --ask): on its command line every account on the
     // device could see it.
@@ -405,15 +422,18 @@ fn connect(st: &mut State, ssid: &str, pw: String) -> Task<Msg> {
     nm(vec!["nmcli".into(), "device".into(), "wifi".into(), "connect".into(), ssid.to_string()], String::new(), ok)
 }
 
-/// NetworkManager's reason in plain words, and whether it's the password that has to be typed again.
-fn join_failed(why: &str) -> (String, bool) {
-    let l = why.to_lowercase();
-    if l.contains("secrets were required") || l.contains("802-11-wireless-security") || l.contains("no secrets") || l.contains("passwords or encryption keys are required") {
-        ("That password didn't work. Type it again.".into(), true)
-    } else if l.contains("no network with ssid") || l.contains("network could not be found") {
+/// NetworkManager's reason (all it said) in plain words, and whether it's the password that has to be typed again.
+fn join_failed(said: &str, typed: bool) -> (String, bool) {
+    let l = said.to_lowercase();
+    let why = said.lines().rev().find_map(|x| x.trim().strip_prefix("Error: ")).or(said.lines().last()).unwrap_or("").trim();
+    if l.contains("no network with ssid") || l.contains("network could not be found") {
         ("That network isn't in reach right now. Move closer, or look again in a moment.".into(), false)
     } else if l.contains("ip configuration could not be reserved") {
         ("The network let this PC in but gave it no address. Try again, or restart the router.".into(), false)
+    } else if l.contains("secrets were required") || l.contains("802-11-wireless-security") || l.contains("no secrets") || l.contains("passwords or encryption keys are required") {
+        ("That password didn't work. Type it again.".into(), true)
+    } else if typed {
+        ("Couldn't join. Check the password and type it again.".into(), true)
     } else if why.is_empty() {
         ("That didn't work. Try again in a moment.".into(), false)
     } else {
@@ -609,11 +629,14 @@ mod tests {
     /// A wrong password asks again, in plain words (NetworkManager's were shown as they came).
     #[test]
     fn a_wrong_password_is_asked_again() {
-        let (w, again) = join_failed("Error: Connection activation failed: Secrets were required, but not provided.");
+        let (w, again) = join_failed("Error: Connection activation failed: Secrets were required, but not provided.", true);
         assert!(again && w.contains("password"));
-        assert!(!join_failed("Error: No network with SSID 'Home' found.").1);
-        assert_eq!(join_failed("Something else").0, "Something else");
-        assert!(!join_failed("").0.is_empty());
+        assert!(!join_failed("Error: No network with SSID 'Home' found.", true).1);
+        assert_eq!(join_failed("Something else", false).0, "Something else");
+        assert_eq!(join_failed("asking\nError: It was busy.\nhint", false).0, "It was busy.");
+        assert!(join_failed("", true).1 && !join_failed("", false).0.is_empty());
+        // its spinner, as it comes
+        assert_eq!(run::plain("\u{1b}[32m\r|\r\u{1b}[KError: no\u{8}\n\n"), "|\nError: no");
     }
 
     #[test]
