@@ -16,6 +16,7 @@ test-hooks = []
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 libc = "0.2"
 regex = "1"
+sha1_smol = "1"
 hearth-core = { path = "../hearth-core" }
 
 [dev-dependencies]

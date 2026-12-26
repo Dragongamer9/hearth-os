@@ -23,6 +23,7 @@ mod power;
 mod powerset;
 mod ptt;
 mod screen_power;
+mod screens;
 mod stats;
 
 pub struct Program {
@@ -53,6 +54,7 @@ const PROGRAMS: &[Program] = &[
     Program { name: "hearth-powerset", run: powerset::run, stays: never },
     Program { name: "hearth-ptt", run: ptt::run, stays: ptt::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
+    Program { name: "hearth-screens", run: screens::run, stays: never },
     Program { name: "hearth-stats", run: stats::run, stays: stats::stays },
 ];
 

@@ -15,3 +15,4 @@ python3 measure.py hearth-power status
 python3 measure.py hearth-controller status
 python3 measure.py --stays hearth-controller watch
 python3 measure.py hearth-access status
+python3 measure.py hearth-screens info

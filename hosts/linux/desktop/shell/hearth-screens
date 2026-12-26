@@ -55,6 +55,12 @@ defaults). ~/.config/nimbus/display.sh, which labwc's autostart runs, is kept in
 Display always wrote, other screens' lines kept), so going back to labwc keeps everything; a display.sh newer than
 screens.json (written by something else, like the Hearth app) counts for the settings it has.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-screens')
+    except ImportError:
+        pass
 import json
 import os
 import re
