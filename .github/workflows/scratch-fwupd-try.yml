@@ -20,3 +20,4 @@ jobs:
           mkdir t && cd t
           for u in $(gh api "repos/fwupd/fwupd/releases?per_page=20" --jq '[.[]|select(.prerelease|not)|.tag_name|select(startswith("2.0."))][0]'); do
             curl -fsSL -o f.tar.xz "https://github.com/fwupd/fwupd/releases/download/$u/fwupd-$u.tar.xz" && sha256sum f.tar.xz && tar xf f.tar.xz && cd fwupd-$u && cat meson_options.txt && grep -nE "dependency\(|find_program\(|get_option\('(udevdir|efi_os_dir)" meson.build | cut -c1-200 && cat plugins/uefi-capsule/meson.build | head -60; cat libfwupdplugin/meson.build | grep -n "generator\|python\|rustgen" | head; done
+# 1
