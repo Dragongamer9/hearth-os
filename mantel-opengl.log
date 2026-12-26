@@ -1,0 +1,180 @@
+[32m  INFO[0m: Launching config: "/mantel/desktop/shell/shell.qml"
+[32m  INFO[0m: Shell ID: "7199d5e4fd90740e934d56acd5e7f1b8" Path ID "7199d5e4fd90740e934d56acd5e7f1b8"
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/ltsaoqt/log.qslog"
+[34m DEBUG[97m qt.scenegraph.general[0m: threaded render loop
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[31m ERROR[97m quickshell.service.pipewire.loop[0m: Failed to connect pipewire context. Errno: 112
+[33m  WARN[97m quickshell.service.upower[0m: Could not connect to DBus. UPower service will not work.
+[32m  INFO[97m qml[0m: Mantel: loaded in 569 ms (labwc)
+[33m  WARN[97m quickshell.wayland.idle_notify[0m: Cannot ignore inhibitors for new idle notifier: Compositor does not support protocol version 2.
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[678:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[659:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Settings.qml[336:5]: Read of /tmp/home/.local/share/nimbus/desktop.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeskState.qml[358:5]: Read of /tmp/home/.config/nimbus/desk.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeskState.qml[331:5]: Read of /tmp/home/.local/state/nimbus/notifications.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Buttons.qml[45:5]: Read of /tmp/home/.config/nimbus/buttons.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Keyboard.qml[154:5]: Read of /tmp/home/.local/share/nimbus/osk-places.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[466:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[465:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[423:5]: Read of /tmp/home/.config/nimbus/activities.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[204:5]: Read of /tmp/home/.config/nimbus/notify.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[183:5]: Read of /tmp/xdg/hearth-vnc/clients.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[176:5]: Read of /tmp/xdg/hearth-record/state.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BarLayout.qml[114:5]: Read of /tmp/home/.config/nimbus/bar.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ScreenLayout.qml[93:5]: Read of /tmp/home/.local/share/nimbus/screen.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[343:5]: Read of /tmp/home/.cache/hearth/search/rates.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[342:5]: Read of /tmp/home/.config/hearth/search.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @MainScreen.qml[44:5]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Dwell.qml[29:5]: Read of /tmp/home/.config/nimbus/accessibility.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Firehold.qml[38:5]: Read of /tmp/home/.config/nimbus/firehold.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @WidgetStore.qml[92:5]: Read of /tmp/home/.config/nimbus/widgets.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @InkWatch.qml[19:5]: Read of /tmp/home/.local/state/nimbus/ink-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BtReceive.qml[22:5]: Read of /tmp/home/.local/state/nimbus/bt-received.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Welcome.qml[27:5]: Read of /tmp/home/.local/state/nimbus/welcome.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeviceWatch.qml[27:5]: Read of /tmp/home/.local/state/nimbus/usb-seen.json failed: File does not exist.
+[32m  INFO[97m qml[0m: Mantel: the memory watch reads /proc directly
+[33m  WARN[97m scene[0m: QML FileView at @FirmwareWatch.qml[18:5]: Read of /tmp/home/.local/state/nimbus/firmware-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Mixer.qml[66:5]: Read of /tmp/home/.config/nimbus/app-volumes.json failed: File does not exist.
+[32m  INFO[97m qml[0m: hearth-labwc-im: started /mantel/desktop/shell/../bin/hearth-labwc-im
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae21c42d60 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae14e0c020 for window 0x7fae21c42d60
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae21eff150 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae0840c020 for window 0x7fae21eff150
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae21eff420 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae4d837cb0 for window 0x7fae21eff420
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae21eff6f0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae49c0c340 for window 0x7fae21eff6f0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae21eff9c0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae4860c340 for window 0x7fae21eff9c0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: rc.xml isn't labwc's
+[32m  INFO[97m qml[0m: Mantel's password prompt: no logind session for this desktop, so it doesn't register; the classic agent asks
+[32m  INFO[97m qml[0m: hearth-labwc-im isn't here (/mantel/desktop/shell/../bin/hearth-labwc-im) or labwc has no input method: the keyboard docks at the bottom
+[33m  WARN[97m scene[0m: QML FileView at @BlockStore.qml[112:5]: Read of /tmp/home/.config/nimbus/blocks.json failed: File does not exist.
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae224c6a90 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae4820c340 for window 0x7fae224c6a90
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae29616200 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae4740c030 for window 0x7fae29616200
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[33m  WARN[97m scene[0m: QML FileView at @NotifyRules.qml[35:5]: Read of /tmp/home/.config/nimbus/notify-apps.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Sounds.qml[68:5]: Read of /tmp/home/.config/nimbus/sounds.json failed: File does not exist.
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae2232c120 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae45a0c040 for window 0x7fae2232c120
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[32m  INFO[97m qml[0m: Mantel: up 5732 ms after it started loading
+[32m  INFO[97m qml[0m: Mantel's password prompt isn't registered (another agent has this session, or polkit isn't reachable); the classic agent asks
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7fae232b2170 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.rhi.general[0m: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 8, stencilBufferSize 8, samples 0, swapBehavior QSurfaceFormat::DefaultSwapBehavior, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+[34m DEBUG[97m qt.rhi.general[0m: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 19.1.7, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.1.6-1~bpo13+1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7fae2a80c028 for window 0x7fae232b2170
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048

@@ -1,0 +1,3 @@
+dpkg-query: no packages found matching libqt6quick6*
+dpkg-query: no packages found matching quickshell*
+dpkg-query: no packages found matching labwc
