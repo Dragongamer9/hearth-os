@@ -155,6 +155,9 @@ pub fn choose(store: Option<&layers::Layer>, say: &dyn Fn(&str)) -> Option<Choic
     if cmdline("hearth.nvidia=0") {
         return skip(&version, "it's off for this start (hearth.nvidia=0)");
     }
+    if cmdline("hearth.safe=1") {
+        return skip(&version, "safe graphics was picked for this start");
+    }
     // Without a place to remember a start that went wrong, one could go wrong for ever.
     if !crate::crash::mounted("/data") || std::fs::create_dir_all("/data/system").is_err() {
         return skip(&version, "the data partition isn't open");

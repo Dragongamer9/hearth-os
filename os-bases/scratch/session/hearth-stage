@@ -5,4 +5,8 @@ while [ $# -gt 0 ]; do a="$1"; shift; [ "$a" = -- ] && break; done
 line=""
 for a in "$@"; do line="$line '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"; done
 wm=labwc; command -v labwc >/dev/null 2>&1 || wm=/usr/libexec/hearth/firebox
-exec "$wm" -C /usr/share/hearth/stage -S "$line"
+# Before the program opens: off a cooler's little screen, and kept off it (hearth-stage-screens). It can't hold the program up.
+s=/usr/libexec/hearth/hearth-stage-screens
+[ -x $s ] && line="timeout 8 $s once; $s & s=\$!; $line; kill \$s"
+line="/bin/sh -c '$(printf %s "$line" | sed "s/'/'\\\\''/g")'"
+exec "$wm" -C "${HEARTH_STAGE_CONFIG:-/usr/share/hearth/stage}" -S "$line"

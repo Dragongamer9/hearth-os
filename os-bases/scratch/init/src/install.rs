@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use crate::early::mount;
 use crate::gpt::{self, Gpt, Part};
 use crate::update::{copy_checked, copy_onto, stage};
-use crate::{drives, layers, layout, slots};
+use crate::{drives, keep, layers, layout, slots};
 
 const GIB: u64 = 1 << 30;
 const MIB: u64 = 1 << 20;
@@ -126,7 +126,7 @@ pub fn disks() -> Value {
             continue;
         }
         let size = sys(&d, "size").parse::<u64>().unwrap_or(0) * 512;
-        if size < 8 * GIB || sys(&d, "ro") == "1" {
+        if size < 8 * GIB || (sys(&d, "ro") == "1" && !keep::locked(&d)) {
             continue;
         }
         let dev = format!("/dev/{d}");
@@ -630,9 +630,13 @@ pub fn run(v: &Value) -> R<Value> {
     }
     let src = source()?;
     let _ = std::fs::write(BUSY, &name);
-    let r = put_on(&p, &src);
-    close_all();
-    unsafe { libc::sync() };
+    // Picked and confirmed: this drive, and no other, can be written to until it's done (keep.rs).
+    let r = keep::Unlocked::new(&name).map_err(|e| format!("that drive can't be unlocked ({e}). Nothing was changed")).and_then(|_open| {
+        let r = put_on(&p, &src);
+        close_all();
+        unsafe { libc::sync() };
+        r
+    });
     let _ = std::fs::remove_file(BUSY);
     r
 }
@@ -767,6 +771,12 @@ pub fn load_option(title: &str, part: &Part, id: &[u8; 16], sector: u64, file: &
 /// Adds "Hearth OS" to the firmware's list and puts it first. The other entries stay, in their order.
 fn boot_entry(at: &Places, sector: u64, file: &str) -> R<()> {
     efivars();
+    if keep::from_stick() {
+        // read-only until now
+        let c = std::ffi::CString::new(VARS).map_err(e2s)?;
+        unsafe { libc::umount2(c.as_ptr(), 0) };
+        mount("efivarfs", VARS, "efivarfs", 0, "").map_err(e2s)?;
+    }
     let var = |n: &str| format!("{VARS}/{n}-{GLOBAL}");
     let set = |n: &str, data: &[u8]| {
         let mut b = 7u32.to_le_bytes().to_vec(); // kept, and usable before and after the system starts

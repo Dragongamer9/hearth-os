@@ -88,6 +88,9 @@ impl Pc {
         if disk.is_empty() || self.hearths().contains(&disk) {
             return Err("Hearth runs from this drive, so it can't be erased or changed here. Nothing was changed.".into());
         }
+        if hearth_init::keep::locked(&disk) {
+            return Err("Hearth is running from the USB stick, so this PC's own drives can't be changed. Nothing was changed.".into());
+        }
         if ["loop", "ram", "zram", "dm-", "md", "sr"].iter().any(|p| disk.starts_with(p)) {
             return Err("Only a real drive can be formatted. Nothing was changed.".into());
         }

@@ -5,6 +5,8 @@
 . "$(dirname "$0")/../install/vm.sh"
 little_system
 SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+# (the installer's own stick: every other drive in the PC is locked until one is picked, init/src/keep.rs)
+: > "$w/yes"; mcopy -i "$w/usb.img@@1M" "$w/yes" ::/hearth/installer
 GUID_ESP=C12A7328-F81F-11D2-BA4B-00A0C93EC93B; GUID_LINUX=0FC63DAF-8483-4772-8E79-3D69D8477DE4
 plan() { # MODE: a plan for the drive the steps find
   printf '{"mode":"%s","disk":"","id":"","user":{"name":"sam","full":"Sam Smith","password":"correct horse"},"hostname":"sams-pc","timezone":"America/Chicago","keyboard":{"layout":"us"},"signin":"start","look":{},"kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}\n' "$1"
@@ -120,7 +122,7 @@ refused 'a drive that is too small' whole $r3 "$(id $r3)" 'too small'
 [ "$(id $r4)" != "$(id $r5)" ] || { echo "NOT RIGHT: two drives that look the same have the same name"; exit 1; }
 refused 'the other one of two that look the same' whole $r5 "$(id $r4)" "isn't the one you picked"
 refused 'a drive that was never picked' whole $r4 '' "isn't the one you picked"
-mkdir -p /run/m; mount ${r6}1 /run/m || exit 1; exec 7< /run/m; refused 'a drive that is in use' whole $r6 "$(id $r6)" 'in use'; exec 7<&-; umount /run/m 2>/dev/null
+mkdir -p /run/m; mount -o ro ${r6}1 /run/m || exit 1; exec 7< /run/m; refused 'a drive that is in use' whole $r6 "$(id $r6)" 'in use'; exec 7<&-; umount /run/m 2>/dev/null
 echo ALL-REFUSED
 S
 )

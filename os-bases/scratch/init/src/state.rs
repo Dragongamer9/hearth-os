@@ -46,6 +46,8 @@ pub fn kernel_folders() -> Vec<String> {
         if target.starts_with("/sys") && !Path::new(target).exists() {
             continue;
         }
+        // From the USB stick this PC's start-up list stays as it is (keep.rs); the installer opens it when it needs it.
+        let flags = if source == "efivarfs" && crate::keep::from_stick() { flags | libc::MS_RDONLY } else { flags };
         if let Err(e) = mount(source, target, source, flags, options) {
             if !target.starts_with("/sys/firmware") {
                 said.push(format!("couldn't mount {source} on {e}"));
@@ -177,6 +179,11 @@ pub fn unmount_all() {
     let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
     let mut list: Vec<(String, String)> = mounts.lines().filter_map(|l| Some((l.split(' ').nth(1)?.replace("\\040", " "), l.split(' ').nth(2)?.to_string()))).collect();
     list.reverse();
+    // People's drives first. Once they're all closed properly, what a later look finds in one's journal isn't Hearth's (keep.rs).
+    let drives: Vec<CString> = list.iter().filter(|(m, _)| m.starts_with("/run/media/")).filter_map(|(m, _)| CString::new(m.as_str()).ok()).collect();
+    if drives.iter().fold(true, |all, c| unsafe { libc::umount2(c.as_ptr(), 0) } == 0 && all) {
+        crate::keep::all_closed();
+    }
     // Twice: some are held by others in the list.
     for _ in 0..2 {
         for (m, kind) in &list {

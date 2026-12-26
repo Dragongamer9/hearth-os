@@ -51,9 +51,10 @@ fi
 
 cmd() { echo "console=ttyS0 root=PARTUUID=$1 rootfstype=squashfs ro init=/init panic=3 ip=dhcp hearth.test=1"; }
 # On a real PC: the screen instead of the serial line, no checks-then-power-off, wait for the stick to show up (USB disks
-# appear a moment after start), and no waiting for a network at start.
+# appear a moment after start), and no waiting for a network at start. When its kernel crashes nothing is kept in the PC's own memory
+# (UEFI variables), which isn't the stick's to write in; an installed Hearth does keep it.
 if [ -n "$real" ]; then
-  cmd() { echo "console=tty0 root=PARTUUID=$1 rootfstype=squashfs ro rootwait init=/init panic=10 quiet loglevel=3 vt.global_cursor_default=0"; }
+  cmd() { echo "console=tty0 root=PARTUUID=$1 rootfstype=squashfs ro rootwait init=/init panic=10 pstore.backend=none efi_pstore.pstore_disable=1 quiet loglevel=3 vt.global_cursor_default=0"; }
 fi
 esp="$work/esp.img"
 truncate -s $((ESP_SIZE * 512)) "$esp"

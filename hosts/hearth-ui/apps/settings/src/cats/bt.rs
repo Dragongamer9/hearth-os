@@ -91,6 +91,12 @@ fn read() -> Task<Msg> {
 /// to confirm ("No agent available for request type 2"; the owner's Xbox controller, Dec 9, 2026).
 /// Every bluetoothctl call has a timeout: without one, "pair" waits for ever when the device never answers, and with
 /// the Bluetooth service stopped every call (even "show") waits for it to appear.
+/// Pairing and connecting: hearth-bt keeps one pairing agent for all of it (headphones that ask to confirm were refused
+/// between the one-shot commands; an HP Chromebook, Dec 24, 2026). An older Mantel's hearth-bt has neither (it answers 2
+/// and its help): then the one-shot commands, as before.
+fn with_agent(what: &str, mac: &str, before: &str) -> String {
+    format!("o=$(python3 {} {what} {} 2>&1); c=$?; [ $c = 2 ] && {{ {before}; exit; }}; printf '%s\\n' \"$o\" | sed 's/^error: //'; exit $c", data::q(&run::shell_helper("hearth-bt")), data::q(mac))
+}
 fn act(script: String, ok: String) -> Task<Msg> {
     Task::perform(exec(data::sh(&script), String::new(), 90), move |o| Msg::Did(ok.clone(), o))
 }
@@ -150,12 +156,14 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Toggle(mac, name, connected) => {
             st.busy = mac.clone();
             let m = data::q(&mac);
-            return act(format!("bluetoothctl --timeout 20 {} {m}", if connected { "disconnect" } else { "connect" }), format!("{name}{}", if connected { " disconnected" } else { " connected" }));
+            let plain = format!("bluetoothctl --timeout 20 {} {m}", if connected { "disconnect" } else { "connect" });
+            return act(if connected { plain } else { with_agent("connect", &mac, &plain) }, format!("{name}{}", if connected { " disconnected" } else { " connected" }));
         }
         Msg::Pair(mac, name) => {
             st.busy = mac.clone();
             let m = data::q(&mac);
-            return act(format!("bluetoothctl --agent=NoInputNoOutput --timeout 40 pair {m} && bluetoothctl --timeout 10 trust {m} && bluetoothctl --timeout 20 connect {m}"), format!("{name} is paired"));
+            let plain = format!("bluetoothctl --agent=NoInputNoOutput --timeout 40 pair {m} && bluetoothctl --timeout 10 trust {m} && bluetoothctl --timeout 20 connect {m}");
+            return act(with_agent("pair", &mac, &plain), format!("{name} is paired"));
         }
         Msg::Forget(mac, name) => {
             st.found.retain(|d| d.mac != mac);
