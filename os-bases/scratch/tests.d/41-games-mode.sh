@@ -6,7 +6,7 @@ for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl libgl1-mes
   sudo apt-get install -y -qq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
 sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true; sudo chmod 666 /dev/dri/* 2>/dev/null || true
 [ -e /dev/dri/renderD128 ] || { echo "WRONG: no render node on this machine: the desktop couldn't be tried"; exit 1; }
-mkdir -p gm-drive/t; bash "$here/games/tests/lavapipe.sh" "$out" gm-drive/t; rm -rf gm-drive/t/lvp32; chmod -R a+rX gm-drive
+mkdir -p gm-drive/t; bash "$here/games/tests/lavapipe.sh" "$out" gm-drive/t; rm -rf gm-drive/t/lvp32; sudo apt-get install -y -qq libx11-dev >/dev/null; for p in xwin xpicture; do gcc -o gm-drive/t/$p "$here/games/tests/$p.c" -lX11; done; chmod -R a+rX gm-drive
 truncate -s 1500M gm-games.img; mkfs.ext4 -q -L GAMESTEST -d gm-drive gm-games.img
 truncate -s 4G gm-data.img
 printf 'label: gpt\nstart=2048, size=8384512, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"\n' | sfdisk -q gm-data.img

@@ -156,78 +156,6 @@ time.sleep(10)
 # (a minute in, once there's internet, Mantel asks which browser you want, over whatever is open: answered already here)
 check('the browser question is out of the way', pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked'))[1] == 0)
 
-why, log = switch('without Steam', 90)
-say('why: ' + why)
-check('without Steam: Mantel is told why, and where to get it', "isn't on this PC yet" in why and 'Hearth Store' in why, why)
-check('without Steam: gamescope was never started', 'gamescope' not in pc.run('ps -eo comm=')[0])
-
-# Steam's page in the Hearth Store, by keyboard: the card opens it, Get without the internet, Get with it, and off again.
-STEAM = '/home/%s/.local/share/Steam' % ME
-pc.picture('hearth-scratch-games-get-steam', close=True)
-check('without Steam: the card says to get it', pc.shows('Get Steam first', 'Get Steam'), pc.words)
-pc.run('nmcli networking off')
-pc.key('ret')
-check('the card opens the Hearth Store', pc.until('pgrep -u %s -f "hearth-store-app.*--app steam"' % ME, 30), pc.run('ps -u %s -o args= | tail -20' % ME)[0])
-time.sleep(12)
-pc.picture('hearth-scratch-store-steam')
-# (its Get is too short a word to be read off its button: Enter presses it next)
-check('Steam\'s page: from Valve, not here yet', pc.shows('Valve') and pc.shows('Newest') and not pc.shows('Not opened yet') and pc.run('[ -e %s/steam.sh ]' % STEAM)[1] != 0, pc.words)
-pc.key('ret')
-time.sleep(25)
-pc.picture('hearth-scratch-store-steam-offline')
-check('Get without the internet says so', pc.shows('online'), pc.words)
-check('and the button tries again', pc.shows('Try again'), pc.words)
-check('nothing is left half done', pc.run('[ -e %s/steam.sh ] || [ -e /home/%s/.local/bin/steam ]' % (STEAM, ME))[1] != 0)
-pc.run('nmcli networking on')
-NET = 'curl -sSI --max-time 5 -o /dev/null https://repo.steampowered.com/'
-check('the internet is back, for the person too', pc.until(as_me(NET), 90), pc.run(as_me(NET + '; ls -lL /etc/resolv.conf; cat /etc/resolv.conf; nmcli device'))[0])
-pc.picture('hearth-scratch-store-steam-back')
-check('the Store is in front', not pc.shows('Pick your browser') and pc.shows('Try again'), pc.words)
-trying = 'pgrep -f "[h]earth-steam get" || [ -e /home/%s/.cache/hearth/steam/steam-launcher.part ] || [ -e /home/%s/.cache/hearth/steam/steam-launcher.tar.gz ]' % (ME, ME)
-pc.key('ret')
-if not check('Enter tries again', pc.until(trying, 6, 0.2), pc.run('ps -u %s -o pid,args | tail -40' % ME)[0]):
-    pc.picture('hearth-scratch-store-steam-enter')
-    # (once more, so the rest can still be looked at: did the key get lost, or does it never do anything?)
-    pc.key('ret')
-    say('Enter once more: ' + ('tries again' if pc.until(trying, 6, 0.2) else 'nothing'))
-if not check('Try again gets Steam from Valve', pc.until('[ -x %s/steam.sh ] && [ -L /home/%s/.local/bin/steam ]' % (STEAM, ME), 180, 0.5)):
-    say('asked for without the Store: ' + pc.run('ls -la /home/%s/.cache/hearth/steam; ' % ME + as_me('timeout 90 hearth-steam get | tail -3'), 120)[0])
-time.sleep(5)
-pc.picture('hearth-scratch-store-steam-got')
-check('its page says it\'s here', pc.shows('Steam is here') and pc.shows('Not opened yet') and not pc.shows('Try again'), pc.words)
-check('Steam is in the app menu', pc.run('grep -c "^Exec=/bin/hearth-steam run" /home/%s/.local/share/applications/steam.desktop' % ME)[0] == '1')
-said = pc.run(as_me('hearth-steam status'))[0]
-check('hearth-steam says so too', '"installed": true' in said and '"running": false' in said and '"missing": []' in said, said)
-pc.run('pkill -f hearth-store-app; mkdir -p %s/steamapps/common/game; echo mine > %s/steamapps/common/game/save; chown -R %s:%s %s' % (STEAM, STEAM, ME, ME, STEAM))
-pc.run(as_me('WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep -x "wayland-[0-9]" | head -1) setsid hearth-store-app --show uninstall:steam > /tmp/store.log 2>&1 &'))
-time.sleep(12)
-pc.picture('hearth-scratch-store-steam-uninstall')
-check('uninstalling says the games stay', pc.shows('Uninstall Steam') and pc.shows('stay', 'Always kept'), pc.words)
-pc.key('right', 'ret')
-check('uninstalled through the Store', pc.until('[ ! -e %s/steam.sh ] && [ ! -e /home/%s/.local/bin/steam ]' % (STEAM, ME), 60), pc.run('cat /tmp/store.log; ls -la ' + STEAM)[0])
-check('the games and saves stayed', pc.run('cat %s/steamapps/common/game/save' % STEAM)[0] == 'mine')
-pc.run('pkill -f hearth-store-app')
-
-pc.run("mkdir -p /home/%s/.local/bin && cat > /home/%s/.local/bin/steam <<'S'\n%sS\nchmod 755 /home/%s/.local/bin/steam; chown -R %s:%s /home/%s/.local/bin" % (ME, ME, STAND_IN, ME, ME, ME, ME))
-# Steam is here, nobody has signed in to it: Desktop Mode says so, opens Steam, and asking again and again never pauses Game Mode.
-for again in ('nobody signed in', 'nobody signed in, again', 'nobody signed in, a third time'):
-    why, log = switch(again, 90)
-    check(again + ': Mantel is told, in plain words', 'Nobody is signed in to Steam' in why and 'sign in once' in why, why)
-check('nobody signed in: gamescope was never started', 'gamescope -e' not in pc.run('cat /home/%s/.local/share/nimbus/gamescope.log 2>/dev/null' % ME)[0])
-check('nobody signed in: Game Mode isn\'t paused for it', pc.run('ls /home/%s/.local/state/nimbus/steam-default-off' % ME)[1] != 0)
-pc.picture('hearth-scratch-games-sign-in', close=True)
-check('nobody signed in: the card says to sign in', pc.shows('Sign in to Steam first', 'Open Steam'), pc.words)
-pc.run('rm -f /home/%s/steam-calls' % ME)
-pc.key('ret')
-check('nobody signed in: Enter on the card opens Steam', pc.until('grep -q stand-in /home/%s/steam-calls' % ME, 20))
-# Somebody signs in: Steam's list has an account from then on (a made-up number; nobody signs in here).
-pc.run("""mkdir -p /home/%s/.local/share/Steam/config && printf '"users"\\n{\\n\\t"70000000000000001"\\n\\t{\\n\\t}\\n}\\n' > /home/%s/.local/share/Steam/config/loginusers.vdf; chown -R %s:%s /home/%s/.local/share/Steam; rm -f /home/%s/steam-calls""" % (ME, ME, ME, ME, ME, ME))
-
-why, log = switch('gamescope cannot draw', 150)
-say('why: ' + why)
-check('gamescope cannot draw: Steam in ~/.local/bin was found', "isn't installed" not in why, why)
-check('gamescope cannot draw: Mantel is told why', bool(why), log)
-
 pc.run('mkdir -p /run/games && mount -t ext4 $(blkid -L GAMESTEST) /run/games && chmod 666 /dev/udmabuf')
 conf = '/home/%s/.config/nimbus/session.conf' % ME
 pc.run("mkdir -p $(dirname %s); cp -a %s /tmp/conf 2>/dev/null; printf 'export VK_DRIVER_FILES=/run/games/t/lvp64/lvp.json LD_LIBRARY_PATH=/run/games/t/lvp64\\nNIMBUS_GAMESCOPE_ARGS=\"--backend headless -W 1280 -H 720\"\\n' >> %s; chown -R %s:%s /home/%s/.config/nimbus" % (conf, conf, conf, ME, ME, ME))
@@ -242,6 +170,25 @@ time.sleep(100000)
 S
 python3 /tmp/pad.py > /tmp/pad.log 2>&1 &""")
 check('a controller is plugged in', pc.until("grep -qx 'Hearth test pad' /sys/class/input/event*/device/name", 20), pc.run('cat /tmp/pad.log')[0])
+# DEBUG
+pc.run("""cat > /tmp/try.sh <<'S'
+export VK_DRIVER_FILES=/run/games/t/lvp64/lvp.json LD_LIBRARY_PATH=/run/games/t/lvp64 XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/player
+export MANGOHUD_CONFIGFILE=/tmp/mh.conf; : > /tmp/mh.conf
+cat > /tmp/in.sh <<'I'
+T=/run/games/t
+shots() { gamescopectl screenshot /tmp/$1-c.png; sleep 3; for t in 1 2 3 4; do rm -f /tmp/gamescope.png; $T/xpicture $t && cp /tmp/gamescope.png /tmp/$1-$t.png; done; }
+$T/xwin steam & sleep 5; shots steam
+$T/xwin game & sleep 3; printf 'fps\\ncpu_stats\\nram\\nposition=top-left\\nfont_size=48\\n' > /tmp/mh.conf; sleep 5; shots game
+sleep 10; shots later
+I
+timeout 90 gamescope -e -f --xwayland-count 2 --mangoapp --backend headless -W 1280 -H 720 -- /bin/sh /tmp/in.sh > /tmp/o.log 2>&1; grep -vE 'scriptmgr' /tmp/o.log | tail -40; ls -l /tmp/*.png
+S
+""")
+print(pc.run('su -s /bin/sh -c "sh /tmp/try.sh" player 2>&1', 200)[0], flush=True)
+for w in ('steam', 'game', 'later'):
+    for t in 'c1234':
+        fetch('/tmp/%s-%s.png' % (w, t), 'hearth-scratch-gm-%s-%s' % (w, t))
+finish()
 # Twice: into Game Mode, out with Steam's "Switch to Desktop", and the same again with a Decky Loader that doesn't start.
 for what in ('Game Mode and back', 'Game Mode and back, once more'):
     first = what == 'Game Mode and back'

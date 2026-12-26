@@ -1,6 +1,7 @@
 /* A window for the build machine's picture of gamescope: Hearth's orange with a band of its shades, a blue square in the middle, a
    line of text. "xwin steam": it says it's Steam's big screen and asks gamescope to show it, the way Steam does (gamescope -e shows nothing before that), and
-   something on it always moves, as on Steam's (gamescope only draws, and only takes its picture, when something changes). */
+   something on it always moves, as on Steam's (gamescope only draws, and only takes its picture, when something changes).
+   "xwin game": the same as a game Steam started and shows (the performance overlay is there over a game, not over Steam). */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <string.h>
@@ -9,13 +10,13 @@ int main(int n, char **a) {
   Display *d = XOpenDisplay(NULL); if (!d) return 1;
   int s = DefaultScreen(d), w = DisplayWidth(d, s), h = DisplayHeight(d, s);
   Window x = XCreateSimpleWindow(d, RootWindow(d, s), 0, 0, w, h, 0, 0, 0xff6600);
-  if (n > 1 && !strcmp(a[1], "steam")) {
-    unsigned long one = 1, app = 769;
-    XChangeProperty(d, x, XInternAtom(d, "STEAM_BIGPICTURE", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&one, 1);
+  if (n > 1) {
+    int game = !strcmp(a[1], "game"); unsigned long one = 1, steam = 769, app = game ? 4242 : steam, show[2] = { app, steam };
+    if (!game) XChangeProperty(d, x, XInternAtom(d, "STEAM_BIGPICTURE", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&one, 1);
     XChangeProperty(d, x, XInternAtom(d, "STEAM_GAME", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&app, 1);
-    XChangeProperty(d, RootWindow(d, s), XInternAtom(d, "GAMESCOPECTRL_BASELAYER_APPID", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&app, 1);
+    XChangeProperty(d, RootWindow(d, s), XInternAtom(d, "GAMESCOPECTRL_BASELAYER_APPID", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)show, game ? 2 : 1);
   }
-  XStoreName(d, x, "Hearth in gamescope"); XSelectInput(d, x, ExposureMask); XMapWindow(d, x);
+  XStoreName(d, x, n > 1 && !strcmp(a[1], "game") ? "A game in gamescope" : "Hearth in gamescope"); XSelectInput(d, x, ExposureMask); XMapWindow(d, x);
   GC g = XCreateGC(d, x, 0, NULL); XEvent e; const char *t = "HEARTH IN GAMESCOPE";
   for (int step = 0; ; step++) {
     if (n > 1 && !XPending(d)) { XSetForeground(d, g, step & 1 ? 0xffffff : 0x202020); XFillRectangle(d, x, g, w - 40, 20, 20, 20); XFlush(d); usleep(50000); continue; }
