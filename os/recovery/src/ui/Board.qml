@@ -20,6 +20,13 @@ Item {
     readonly property var focused: items[app.sel] && !items[app.sel].fix ? items[app.sel] : null
     // The controller's own presses, and the arrows', move the orange ring; the mouse and a finger press right away.
 
+    // Where each button is, as a part of the screen (for a test's pretend finger).
+    function spots() {
+        const at = (n, i) => { const p = i.mapToItem(null, i.width / 2, i.height / 2); return [n, p.x / board.width, p.y / board.height]; };
+        const v = fx ? [at(fx.button, go)] : [];
+        for (let i = 0; i < tools.count; i++) { const t = tools.itemAt(i); if (t && t.visible) v.push(at(t.modelData.short || t.modelData.label, t)); }
+        return v;
+    }
     component Glow: Shape {
         id: glow
         property real cx
@@ -232,6 +239,7 @@ Item {
             columns: 2
             columnSpacing: 12 * board.u; rowSpacing: 12 * board.u
             Repeater {
+                id: tools
                 model: board.items
                 delegate: Rectangle {
                     id: tool

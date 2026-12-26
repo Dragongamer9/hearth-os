@@ -556,7 +556,8 @@ ShellRoot {
             return JSON.stringify({ screen: app.screen, sel: app.sel, title: app.pg.title, items: app.pg.items.map(i => i.label + (i.off ? " (off)" : "")),
                                     big: app.pg.big || "", body: app.pg.body, systems: app.systems.length, busy: app.busy, work: app.work,
                                     osk: app.screen === "osk" ? { row: app.oskRow, col: app.oskCol, key: app.oskRows[app.oskRow][app.oskCol], typed: app.pw.length } : null,
-                                    net: app.net, pads: app.pads, hold: app.hold, health: app.health, healthView: app.healthView, board: app.board });
+                                    net: app.net, pads: app.pads, hold: app.hold, health: app.health, healthView: app.healthView, board: app.board,
+                                    spots: boardLoader.item ? boardLoader.item.spots() : [] });
         }
     }
 
