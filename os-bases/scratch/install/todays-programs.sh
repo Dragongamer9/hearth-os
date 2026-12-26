@@ -10,6 +10,8 @@ for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$b" ] && 
 for f in "$s"/session/pam.d/*; do sudo install -m644 "$f" "$r/etc/pam.d/$(basename "$f")"; done
 sudo mkdir -p "$r/var" "$r/usr/share/hearth-recovery" "$r/usr/libexec/hearth-recovery"; [ -e "$r/var/home" ] || sudo ln -sfn ../home "$r/var/home"
 sudo cp -r "$s/../../os/recovery/src/ui" "$r/usr/share/hearth-recovery/"; sudo install -m755 "$s/../../os/recovery/src/recovery-pad" "$r/usr/libexec/hearth-recovery/"
+# (the drives with a place of their own: apps/HOME-SERVER.md)
+if [ -f "$s/services/data-drives.service" ]; then sudo mkdir -p "$r/var/mnt" "$r/etc/hearth/services"; sudo install -m644 "$s/services/data-drives.service" "$r/etc/hearth/services/"; fi
 cp target/x86_64-unknown-uefi/release/hearth-boot.efi "$out/boot/BOOTX64.EFI"; touch "$out/initramfs.cpio.gz"; df -h . | tail -1
 for b in hearth-move hearth-recovery hearth-install hearth-update; do
   [ -x "$r/bin/$b" ] || { echo "::error title=Today's programs::$b isn't in the system: built: $(ls $t | grep '^hearth-' | grep -v '\.d$' | tr '\n' ' '); bin: $(ls -ld "$r/bin")"; exit 1; }; done
