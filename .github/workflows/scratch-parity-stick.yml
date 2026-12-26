@@ -33,7 +33,7 @@ jobs:
           # The programs' and the services' parts over it (programs/over.sh packs the start-up files again).
           gh run download 51931086988 -n programs-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
           gh run download 51927781140 -n qt-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
-          for a in 51956402085:1 51956402085:2 51957819998:0 51961811794:0; do gh run download ${a%:*} -n recipe-built-${a#*:} -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done
+          grep -E "^[0-9]+ (recipe|licenses|nimbus)-built" os-bases/scratch/BUILT > /tmp/built; while read -r a n; do gh run download "$a" -n "$n" -D /tmp/p </dev/null && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done < /tmp/built
           FROM=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SYSTEM_RUN" -q .head_sha); git fetch -q --depth=1 origin "$FROM"; sudo git config --global --add safe.directory "$PWD"
           sudo env "PATH=$PATH" "HOME=$HOME" bash $s/programs/over.sh out "$FROM" > over.log 2>&1 || { tail -40 over.log | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=over::/"; echo; exit 1; }
           [ -f $r/usr/lib/systemd/system/hearth-memory.service ] && [ -f $r/usr/lib/systemd/user/hearth-search.service.d/20-not-from-the-stick.conf ]; df -h . | tail -1
@@ -51,4 +51,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-${{ matrix.test }}-${{ matrix.lock }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 5)
+# (tried again by changing this number: 6)
