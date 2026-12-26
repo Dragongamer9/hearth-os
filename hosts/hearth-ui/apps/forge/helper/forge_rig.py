@@ -627,6 +627,122 @@ def stiffen(rig):
         rig.vj[v], rig.vw[v] = top4(d)
 
 
+def even(verts, side, refl, size):
+    """Whether the body really is the same left and right. One caught mid-stride, its head turned or its tail to one side
+    isn't: mirroring its skin tied paws and ears to the wrong bones (a wolf, Dec 23, 2026)."""
+    lv = [v for v in verts if side(v) >= 0]
+    rv = [v for v in verts if side(v) < 0]
+    if not lv or not rv:
+        return False
+    near = Near(lv)
+    some = rv[::max(1, len(rv) // 400)]
+    far = sorted(G.length(G.sub(lv[near.find(refl(v))], refl(v))) for v in some)
+    return far[len(far) * 3 // 4] < 0.03 * size
+
+
+def tidy(rig, verts, size, tris=()):
+    """Points tied to a bone far from them, when others are close by, let go of it; and islands of a bone's skin away
+    from the rest of it (an ear's tip tied to a front leg, a wolf, Dec 23, 2026) take the bones of the skin around
+    them. Both stretched as it moved. How many points changed."""
+    kids = {j: rig.children(j) for j in range(len(rig.pos))}
+
+    def off(v, j):
+        best = G.length(G.sub(v, rig.pos[j]))
+        for k in kids[j]:
+            ab = G.sub(rig.pos[k], rig.pos[j])
+            t = max(0.0, min(1.0, G.dot(G.sub(v, rig.pos[j]), ab) / max(G.dot(ab, ab), 1e-12)))
+            best = min(best, G.length(G.sub(v, G.add(rig.pos[j], G.mul(ab, t)))))
+        return best
+    n = 0
+    for i, v in enumerate(verts):
+        mine = [(a, w, off(v, a)) for a, w in zip(rig.vj[i], rig.vw[i]) if w > 1e-6]
+        if not mine or max(x[2] for x in mine) < 0.06 * size:
+            continue
+        near = min((off(v, j), j) for j in range(len(rig.pos)))
+        keep = {a: w for a, w, d in mine if d <= 2 * near[0] + 0.06 * size}
+        if len(keep) < len(mine):
+            rig.vj[i], rig.vw[i] = top4(keep or {near[1]: 1.0})
+            n += 1
+    if not tris:
+        return n
+    # one point per place (a picture's seams split them), and who is beside whom
+    at, first = [], {}
+    for v in verts:
+        at.append(first.setdefault(tuple(round(x / size, 5) for x in v), len(first)))
+    beside = [set() for _ in first]
+    for a, b, c in tris:
+        a, b, c = at[a], at[b], at[c]
+        beside[a].update((b, c))
+        beside[b].update((a, c))
+        beside[c].update((a, b))
+    skin = [None] * len(first)
+    for i, k in enumerate(at):
+        if skin[k] is None:
+            skin[k] = {a: w for a, w in zip(rig.vj[i], rig.vw[i]) if w > 1e-6}
+    lead = [max(d, key=d.get) if d else -1 for d in skin]
+    seen, parts = [False] * len(first), {}
+    for k0 in range(len(first)):
+        if seen[k0]:
+            continue
+        seen[k0], part, stack = True, [], [k0]
+        while stack:
+            k = stack.pop()
+            part.append(k)
+            for u in beside[k]:
+                if not seen[u] and lead[u] == lead[k0]:
+                    seen[u] = True
+                    stack.append(u)
+        parts.setdefault(lead[k0], []).append(part)
+    lost = set()
+    for ps in parts.values():
+        most = max(len(p) for p in ps)
+        for p in ps:
+            if len(p) < 0.25 * most and any(u not in p for k in p for u in beside[k]):
+                lost.update(p)
+    moved = set(lost)
+    while lost:
+        edge = {k: [u for u in beside[k] if u not in lost] for k in lost}
+        edge = {k: us for k, us in edge.items() if us}
+        if not edge:
+            break
+        for k, us in edge.items():
+            d = {}
+            for u in us:
+                for a, w in skin[u].items():
+                    d[a] = d.get(a, 0.0) + w
+            js, ws = top4(d)
+            skin[k] = {a: w for a, w in zip(js, ws) if w > 0}
+        lost -= set(edge)
+    for i, k in enumerate(at):
+        if k in moved:
+            rig.vj[i], rig.vw[i] = top4(skin[k])
+            n += 1
+    return n
+
+
+def legs_let_go(rig, verts, bd):
+    """Skin well above a leg and far from its bones (a head over a front leg, on a skeleton with no neck) goes with the
+    body the leg joins, not the leg: a wolf's ear shot forward with each step."""
+    size, over = bd['size'], {}
+    for l in bd['legs']:
+        up = rig.parent[l['chain'][0]]
+        if up >= 0:
+            pts = [rig.pos[j] for j in l['chain']]
+            for j in l['chain']:
+                over[j] = (up, pts)
+    for i, v in enumerate(verts):
+        d, hit = {}, False
+        for a, w in zip(rig.vj[i], rig.vw[i]):
+            if a in over and w > 0 and v[1] > over[a][1][0][1] + 0.1 * size:
+                up, pts = over[a]
+                near = min(G.length(G.sub(v, G.add(p, G.mul(G.sub(q, p), t / 4.0)))) for p, q in zip(pts, pts[1:] or pts) for t in range(5))
+                if near > 0.15 * size:
+                    a, hit = up, True
+            d[a] = d.get(a, 0.0) + w
+        if hit:
+            rig.vj[i], rig.vw[i] = top4(d)
+
+
 def mirror(rig, verts, sk, bd):
     """Left and right: Mirror: each joint on one side placed as the other side's reflection, and each point on the
     right weighted as its reflection on the left is (so both sides bend the same)."""
@@ -639,6 +755,8 @@ def mirror(rig, verts, sk, bd):
         return G.sub(p, G.mul(left, 2 * s))
     size = bd['size']
     pairs = {}
+    if not even(verts, side, refl, size):
+        return pairs
     lj = [k for k in range(len(rig.pos)) if side(rig.pos[k]) > 0.02 * size]
     rj = [k for k in range(len(rig.pos)) if side(rig.pos[k]) < -0.02 * size]
     for a in lj:
@@ -943,6 +1061,17 @@ def hints_from_words(s):
         out['head'] = False
     elif re.search(r'\bhead\b', w):
         out['head'] = True
+    if re.search(r'\b(?:faces?|facing|looks?|looking|walks?|goes)\s+(?:the\s+)?(?:other way|wrong way|backwards?|other direction)\b', w):
+        out['turned'] = True
+    return out
+
+
+def hints_of(d, says):
+    """What the words say the body is, and for one made from a picture, that it looks at whoever looks at the picture
+    (its front is the model's +Z): Dec 23, 2026, a wolf with a raised tail walked backwards."""
+    out = hints_from_words(says)
+    if any(os.path.isfile(os.path.join(d, f)) for f in ('photo.png', 'photo-cut.png')):
+        out['front'] = [0.0, 0.0, 1.0]
     return out
 
 
@@ -993,12 +1122,13 @@ def finish(d, rig=None, verts=None, tris=None, opts=None, rigger='', secs=0, tri
         verts, tris, _ = model_points(js, bn)
     raw_rig = rig
     rig = rig.copy()
-    hints = hints_from_words(opts.get('says', ''))
+    hints = hints_of(d, opts.get('says', ''))
     bones = opts.get('bones', 'usual')
     if bones == 'fewer':
         fewer(rig)
     elif bones == 'more':
         more(rig, verts)
+    tidy(rig, verts, max(hi - lo for lo, hi in zip(*bbox(verts))), tris)
     skin = opts.get('skin', 'natural')
     if skin == 'stiff':
         stiffen(rig)
@@ -1009,6 +1139,7 @@ def finish(d, rig=None, verts=None, tris=None, opts=None, rigger='', secs=0, tri
     if opts.get('mirror', 'mirror') == 'mirror' and (bd['legs'] or bd['arms'] or bd['wings']):
         pairs = mirror(rig, verts, sk, bd)
         sk, bd = body_of(rig, hints)
+    legs_let_go(rig, verts, bd)
     rl = roles(rig, sk, bd)
     rig.names = bone_names(rl, opts.get('names', 'plain'), len(bd['legs']))
     write_rigged(model, rig, os.path.join(d, 'rigged.glb'))
@@ -1153,7 +1284,7 @@ def edit(d, e):
         ask = read_json(os.path.join(d, 'rig-ask.json'), {})
         if ask.get('mirror', 'mirror') == 'mirror':
             # its other side moves with it (Left and right: Mirror)
-            sk, bd = body_of(rig, hints_from_words(ask.get('says', '')))
+            sk, bd = body_of(rig, hints_of(d, ask.get('says', '')))
             c, left = sk.wp[bd['root']], bd['left']
             refl = lambda p: G.sub(p, G.mul(left, 2 * G.dot(G.sub(p, c), left)))
             if abs(G.dot(G.sub(rig.pos[j], c), left)) > 0.02 * bd['size']:
@@ -1320,11 +1451,12 @@ def moves_ask(d, bd):
     """The moves you want (moves-ask.json), the body's own to start with."""
     p = os.path.join(d, 'moves-ask.json')
     ask = read_json(p, {})
-    if not ask.get('moves'):
+    kept = [m['name'] for m in ask.get('moves') or []] == ask.get('own') and all(m.get('kind') == 'auto' for m in ask.get('moves') or [])
+    if not ask.get('moves') or kept:  # none yet, or only what the body as it was read before does by itself
         names = list(bd and G.default_moves(bd) or ['Idle', 'Walk'])
         if bd and biped(bd):
             names = ['Idle', 'Walk', 'Run', 'Turn left', 'Turn right']
-        ask = dict(ask, moves=[{'name': n, 'kind': 'auto'} for n in names])
+        ask = dict(ask, moves=[{'name': n, 'kind': 'auto'} for n in names], own=names)
         write_json(p, ask)
     return ask
 

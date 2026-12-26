@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 HELPER = ROOT / 'hosts/hearth-ui/apps/forge/helper'
@@ -112,6 +113,7 @@ class WhatItFound(unittest.TestCase):
         self.assertEqual(R.hints_from_words('it has 12 legs and a tail'), {'legs': 12, 'tail': True})
         self.assertEqual(R.hints_from_words('six arms, no legs'), {'arms': 6, 'legs': 0})
         self.assertEqual(R.hints_from_words('no legs, two wings, no tail'), {'legs': 0, 'wings': 2, 'tail': False})
+        self.assertEqual(R.hints_from_words('it faces the other way'), {'turned': True})
         d, _, _ = made('tendril')
         rig, v, t = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))
         out = R.finish(d, rig, v, t, opts={'says': 'six arms, no legs'})
@@ -128,6 +130,48 @@ class WhatItFound(unittest.TestCase):
         for nm in ('pelvis', 'thigh_l', 'calf_r', 'head', 'upperarm_l'):
             self.assertIn(nm, ue)
         self.assertEqual(len(set(mx)), len(mx))
+
+    def test_only_an_even_body_is_mirrored(self):
+        """A wolf caught mid-stride had its left paws' skin put on its right ones (Dec 23, 2026)."""
+        side, refl = (lambda p: p[0]), (lambda p: (-p[0], p[1], p[2]))
+        body = [(x * 0.1, y * 0.1, z * 0.1) for x in range(-5, 6) for y in range(5) for z in range(-5, 6)]
+        self.assertTrue(R.even(body, side, refl, 1.0))
+        self.assertFalse(R.even([(x, y, z + (0.45 if x < 0 else 0.0)) for x, y, z in body], side, refl, 1.0))
+
+    def test_stray_points_let_go_of_far_bones(self):
+        rig = R.Rig(['a', 'b', 'c'], [-1, 0, 1], [(0, 0, 0), (1, 0, 0), (2, 0, 0)], [[0, 2, 0, 0], [0, 1, 0, 0], [2, 0, 0, 0]], [[0.6, 0.4, 0, 0], [0.5, 0.5, 0, 0], [1.0, 0, 0, 0]])
+        self.assertEqual(R.tidy(rig, [(0.1, 0.05, 0), (1.0, 0.05, 0), (0.0, 0.05, 0)], 2.0), 2)
+        self.assertEqual((rig.vj[0][0], rig.vw[0][0]), (0, 1.0), 'its far bone let go')
+        self.assertEqual(rig.vw[1][:2], [0.5, 0.5], 'a joint between two bones keeps both')
+        self.assertEqual((rig.vj[2][0], rig.vw[2][0]), (0, 1.0), 'tied only to a far one: the nearest instead')
+
+    def test_an_ear_tied_to_a_leg_goes_with_the_head(self):
+        """A strip of skin from a head (bone 0) to its ear, whose tip was a leg's (bone 1), the leg's own skin elsewhere."""
+        verts = [(k * 0.05, y, 0.0) for k in range(20) for y in (0.0, 0.05)] + [(k * 0.05, y, 0.3) for k in range(20) for y in (0.0, 0.05)]
+        strip = lambda o: [t for k in range(19) for a in [o + k * 2] for t in ((a, a + 1, a + 2), (a + 1, a + 3, a + 2))]
+        of = [0] * 36 + [1] * 4 + [1] * 40
+        rig = R.Rig(['head', 'leg'], [-1, 0], [(0.5, 0, 0.0), (0.5, 0, 0.3)], [[b, 0, 0, 0] for b in of], [[1.0, 0, 0, 0] for _ in of])
+        self.assertEqual(R.tidy(rig, verts, 10.0, strip(0) + strip(40)), 4)
+        self.assertEqual([j[0] for j in rig.vj], [0] * 40 + [1] * 40)
+
+    def test_a_head_over_a_leg_stays_with_the_body(self):
+        rig = R.Rig(['body', 'hip', 'foot'], [-1, 0, 1], [(0, 1, 0), (0.2, 0.9, 0), (0.2, 0, 0)], [[1, 0, 0, 0], [1, 0, 0, 0]], [[0.7, 0.3, 0, 0], [1.0, 0, 0, 0]])
+        R.legs_let_go(rig, [(0.2, 1.8, 0.3), (0.25, 0.5, 0)], {'size': 2.0, 'legs': [{'chain': [1, 2]}]})
+        self.assertEqual((rig.vj[0][0], rig.vw[0][0]), (0, 1.0))
+        self.assertEqual(rig.vj[1][0], 1, 'the leg keeps its own skin')
+
+    def test_moves_follow_the_body_when_its_read_again(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        with mock.patch.object(R.G, 'default_moves', lambda bd: ['Idle', 'Reach']):
+            self.assertEqual([m['name'] for m in R.moves_ask(d, {'legs': [], 'upright': False})['moves']], ['Idle', 'Reach'])
+        with mock.patch.object(R.G, 'default_moves', lambda bd: ['Idle', 'Walk']):
+            ask = R.moves_ask(d, {'legs': [], 'upright': False})
+            self.assertEqual([m['name'] for m in ask['moves']], ['Idle', 'Walk'])
+            ask['moves'].append({'name': 'Roar', 'kind': 'words'})
+            R.write_json(os.path.join(d, 'moves-ask.json'), ask)
+        with mock.patch.object(R.G, 'default_moves', lambda bd: ['Idle']):
+            self.assertEqual(len(R.moves_ask(d, {'legs': [], 'upright': False})['moves']), 3, 'yours are never dropped')
 
     def test_bones_skin_mirror(self):
         d, _, _ = made('crawler')

@@ -291,6 +291,58 @@ class Requirements(unittest.TestCase):
         self.assertEqual(self.h.cuda_arch('12.4'), '8.9+PTX', "an older toolkit: PTX the card's driver compiles")
 
 
+class NoGitLfs(unittest.TestCase):
+    """Git set up for LFS with git-lfs not there (Hearth OS's /etc/gitconfig): a repo with LFS files still checks out.
+    Dec 23, 2026: UniRig said "isn't the commit Hearth pinned", when git had stopped at its example files."""
+
+    def test_a_repo_with_lfs_files_checks_out(self):
+        from unittest import mock
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        h = helper(tmp)
+        repo = os.path.join(tmp, 'repo')
+        plain = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null')
+        who = ['-c', 'user.name=t', '-c', 'user.email=t@t']
+        os.makedirs(repo)
+        for name, text in (('.gitattributes', '*.glb filter=lfs\n'), ('a.glb', 'a pointer\n'), ('run.py', 'x = 1\n')):
+            pathlib.Path(repo, name).write_text(text)
+        for a in (['init', '-q'], ['add', '-A'], who + ['commit', '-qm', 'x']):
+            self.assertEqual(h.cmd(['git', '-C', repo] + a, env=plain)[0], 0)
+        conf = os.path.join(tmp, 'gitconfig')
+        pathlib.Path(conf).write_text('[filter "lfs"]\n\tsmudge = no-such-git-lfs smudge\n\tprocess = no-such-git-lfs filter-process\n\trequired = true\n')
+        env = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=conf)
+        out = os.path.join(tmp, 'out')
+        h.cmd(['git', 'init', '-q', out], env=env)
+        self.assertEqual(h.cmd(['git', '-C', out, 'fetch', '-q', '--depth', '1', repo, 'HEAD'], env=env)[0], 0)
+        self.assertNotEqual(h.cmd(['git', '-C', out, 'checkout', '-q', '--detach', 'FETCH_HEAD'], env=env)[0], 0, 'as it was')
+        with mock.patch('shutil.which', lambda n: None):
+            code, said = h.cmd(['git', '-C', out] + h.no_lfs() + ['checkout', '-q', '-f', '--detach', 'FETCH_HEAD'], env=env)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(pathlib.Path(out, 'a.glb').read_text(), 'a pointer\n')
+        with mock.patch('shutil.which', lambda n: '/usr/bin/' + n):
+            self.assertEqual(h.no_lfs(), [], 'git-lfs there: its files come as they should')
+
+
+class UniRigSkin(unittest.TestCase):
+    """UniRig's skin step stopped at "Unsupported global: box.box.Box" (Dec 23, 2026): that one type is allowed, once."""
+
+    def test_only_its_own_settings_type_is_allowed(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        h = helper(tmp)
+        p = pathlib.Path(tmp, 'run.py')
+        p.write_text('import yaml\nfrom box import Box\nimport os\nimport torch\nimport lightning as L\n')
+        for _ in range(2):
+            h.unirig_opens_its_skin(tmp)
+        t = p.read_text()
+        self.assertEqual(t.count('torch.serialization.add_safe_globals([Box])'), 1)
+        self.assertLess(t.index('import torch\n'), t.index('add_safe_globals'))
+        self.assertNotIn('weights_only=False', t)
+        p.write_text('print(1)\n')
+        with self.assertRaises(h.Fail):
+            h.unirig_opens_its_skin(tmp)
+
+
 class Runtime(unittest.TestCase):
     """Get installs the model's own code into ~/Hearth/Forge/runtimes/<runner> (no network: every program faked)."""
 

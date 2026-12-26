@@ -163,6 +163,15 @@ def cmd(args, timeout=60, cwd=None, env=None):
         return 127, str(e)
 
 
+def no_lfs():
+    """Git options for a PC whose git is set up for Git LFS while git-lfs isn't there (Hearth OS's own /etc/gitconfig, Dec 23,
+    2026: UniRig wouldn't install, its example files are LFS ones and git stopped the whole checkout). Such files stay
+    as their small pointers; where git-lfs is there, nothing changes."""
+    if shutil.which('git-lfs'):
+        return []
+    return ['-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.clean=', '-c', 'filter.lfs.required=false']
+
+
 def secret(key):
     """A key from the system's password store (secret-tool, the app's own entry), or ''. Never printed or kept."""
     if not shutil.which('secret-tool'):
@@ -897,14 +906,17 @@ def install_runner(rid, cat, step):
         if code != 0:
             shutil.rmtree(tmp, ignore_errors=True)
             raise Fail('Couldn\'t get %s: %s' % (r['name'], out.strip()[-200:]))
-        cmd(['git', '-C', tmp, 'checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
+        code, out = cmd(['git', '-C', tmp] + no_lfs() + ['checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
+        if code != 0:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise Fail('Couldn\'t get %s\'s files in place: %s' % (r['name'], out.strip()[-200:]))
         code, got = cmd(['git', '-C', tmp, 'rev-parse', 'HEAD'], 20)
         if got.strip() != r['commit']:
             shutil.rmtree(tmp, ignore_errors=True)
             raise Fail('%s isn\'t the commit Hearth pinned: not installed' % r['name'])
         if r.get('submodules'):
             step('getting the parts it includes (submodules)')
-            code, out = cmd(['git', '-C', tmp, 'submodule', 'update', '--init', '--recursive', '--depth', '1'], 3600)
+            code, out = cmd(['git', '-C', tmp] + no_lfs() + ['submodule', 'update', '--init', '--recursive', '--depth', '1'], 3600)
             if code != 0:
                 shutil.rmtree(tmp, ignore_errors=True)
                 raise Fail('Couldn\'t get %s\'s submodules: %s' % (r['name'], out.strip()[-200:]))
@@ -998,7 +1010,7 @@ def install_runner(rid, cat, step):
             shutil.rmtree(tmp, ignore_errors=True)
             cmd(['git', 'init', '-q', tmp], 60)
             code, out = cmd(['git', '-C', tmp, 'fetch', '-q', '--depth', '1', 'https://github.com/%s.git' % h['repo'], h['commit']], 1800)
-            cmd(['git', '-C', tmp, 'checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
+            cmd(['git', '-C', tmp] + no_lfs() + ['checkout', '-q', '--detach', 'FETCH_HEAD'], 300)
             if code != 0 or cmd(['git', '-C', tmp, 'rev-parse', 'HEAD'], 20)[1].strip() != h['commit']:
                 shutil.rmtree(tmp, ignore_errors=True)
                 raise Fail('Couldn\'t get %s at the commit Hearth pinned' % h['repo'])
@@ -2579,7 +2591,7 @@ def run_rig(d):
                 raise Fail('%s\'s own code isn\'t installed yet: press Get again' % m['name'])
         if not os.path.isfile(os.path.join(d, 'model.glb')):
             raise Fail('Its model isn\'t made yet')
-        hints = R.hints_from_words(ask.get('says', ''))
+        hints = R.hints_of(d, ask.get('says', ''))
         tried, best = [], None
         js, bn = R.G.glb_read(os.path.join(d, 'model.glb'))
         verts, tris, _ = R.model_points(js, bn)
@@ -2797,6 +2809,22 @@ def animate_bg(d, opts):
     threading.Thread(target=go, daemon=True, name='animate').start()
 
 
+def unirig_opens_its_skin(src):
+    """UniRig's skin checkpoint holds its settings as a python-box Box, and PyTorch 2.6 on opens only types it knows:
+    this one type is allowed (never weights_only=False, which would run anything a file says)."""
+    p = os.path.join(src, 'run.py')
+    with open(p, encoding='utf-8') as f:
+        t = f.read()
+    if 'add_safe_globals' in t:
+        return
+    new = re.sub(r'(?m)^import torch$', 'import torch\\ntorch.serialization.add_safe_globals([Box])', t, count=1)
+    if new == t or 'from box import Box' not in t.split('import torch')[0]:
+        raise Fail('UniRig\'s run.py isn\'t as Hearth knows it: press Get again')
+    with open(p + '.part', 'w', encoding='utf-8') as f:
+        f.write(new)
+    os.replace(p + '.part', p)
+
+
 def rig_inside(d, rid):
     """Inside the rigger's own Python: its own command lines, as its README shows, on model.glb."""
     R = rig_mod()
@@ -2809,6 +2837,7 @@ def rig_inside(d, rid):
     seed = str(int(read_json(os.path.join(d, 'rig-ask.json'), {}).get('seed') or 12345))
     if rid == 'unirig':
         w = os.path.join(ctx.work, 'unirig')
+        unirig_opens_its_skin(src)
         os.makedirs(w, exist_ok=True)
         ctx.stage('finding its skeleton (UniRig)', 10)
         ctx.cli(['bash', 'launch/inference/generate_skeleton.sh', '--input', model, '--output', os.path.join(w, 'skeleton.fbx'), '--seed', seed])
