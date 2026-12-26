@@ -87,7 +87,7 @@ Item {
     Component {
         id: printer
         Item {
-            readonly property var p: rf.from ? rf.from.print : null
+            readonly property var p: rf.from ? rf.from.printing : null
             RiseText { x: rf.t(24); y: rf.t(30); width: parent.width - rf.t(100); text: rf.from && rf.from.printerName !== "" ? rf.from.printerName : "3D printer"; font.pixelSize: rf.t(17); font.weight: Font.Bold }
             RiseIcon { anchors { right: parent.right; rightMargin: rf.t(24); top: parent.top; topMargin: rf.t(18) } tile: "t"; size: rf.t(50); name: "printer" }
             RiseText { visible: !parent.p; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: rf.t(24) } wrapMode: Text.Wrap; quiet: true; font.pixelSize: rf.t(15); text: rf.from && rf.from.printerName !== "" ? "Nothing printing" : "Add your printer in Settings and what it's printing shows here" }
@@ -96,10 +96,10 @@ Item {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: rf.t(24); rightMargin: rf.t(24); bottomMargin: rf.t(16) }
                 spacing: rf.t(8)
                 Item { width: parent.width; height: rf.t(48)
-                    RiseText { anchors.bottom: parent.bottom; text: rf.from && rf.from.print ? rf.from.print.pct + "%" : ""; face: "digits"; font.pixelSize: rf.t(46) }
-                    RiseText { anchors { right: parent.right; bottom: parent.bottom; bottomMargin: rf.t(6) } quiet: true; font.pixelSize: rf.t(16); text: rf.from && rf.from.print && rf.from.print.left > 0 ? R.soon(rf.from.print.left).replace("minutes", "min") + " left" : "" } }
-                RiseProgress { width: parent.width; implicitHeight: rf.t(12); height: implicitHeight; second: Rise.android; value: rf.from && rf.from.print ? rf.from.print.pct / 100 : 0 }
-                RiseText { width: parent.width; quiet: true; font.pixelSize: rf.t(15); text: rf.from && rf.from.print ? rf.from.print.file : "" }
+                    RiseText { anchors.bottom: parent.bottom; text: rf.from && rf.from.printing ? rf.from.printing.pct + "%" : ""; face: "digits"; font.pixelSize: rf.t(46) }
+                    RiseText { anchors { right: parent.right; bottom: parent.bottom; bottomMargin: rf.t(6) } quiet: true; font.pixelSize: rf.t(16); text: rf.from && rf.from.printing && rf.from.printing.left > 0 ? R.soon(rf.from.printing.left).replace("minutes", "min") + " left" : "" } }
+                RiseProgress { width: parent.width; implicitHeight: rf.t(12); height: implicitHeight; second: Rise.android; value: rf.from && rf.from.printing ? rf.from.printing.pct / 100 : 0 }
+                RiseText { width: parent.width; quiet: true; font.pixelSize: rf.t(15); text: rf.from && rf.from.printing ? rf.from.printing.file : "" }
             }
         }
     }

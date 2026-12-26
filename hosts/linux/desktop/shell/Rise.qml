@@ -22,7 +22,10 @@ Singleton {
     readonly property bool light: Settings.sunset ? sunsetLight : Settings.mode === "light"
     property bool sunsetLight: false     // (Theme.qml says, it knows the hours)
     readonly property bool follows: !/^#[0-9a-fA-F]{6}$/.test(Settings.accent || "")
-    readonly property var c: R.colors(style, ownColors ? wall : "/", foundFor === wall ? found : "", ownColors ? Settings.accent : lookAccent, light)
+    function make(l) { return R.colors(style, ownColors ? wall : "/", foundFor === wall ? found : "", ownColors ? Settings.accent : lookAccent, l, Settings.riseMix); }
+    readonly property var darkColors: make(false)
+    readonly property var lightColors: make(true)
+    readonly property var c: light ? lightColors : darkColors
     readonly property color p: c.p
     readonly property color op: c.op
     readonly property color pc: c.pc
@@ -38,7 +41,7 @@ Singleton {
     function mix(x, y, o) { return Qt.rgba(x.r + (y.r - x.r) * o, x.g + (y.g - x.g) * o, x.b + (y.b - x.b) * o, 1); }
 
     // ---- type (tools/make-theme-fonts.py): loaded only when one of these looks is on
-    readonly property url fonts: Qt.resolvedUrl("../fonts/")
+    readonly property string fonts: "file://" + Quickshell.shellDir + "/../fonts/"
     readonly property var files: !on ? [] : android ? ["HearthSoft-Regular", "HearthSoft-Medium", "HearthSoft-SemiBold", "HearthSoft-Bold", "HearthSoftWide-Bold", "HearthSoftDigits-Bold", "HearthSoftDayA-Bold", "HearthSoftDayB-Bold", "HearthSoftDayC-Bold", "HearthSoftDayD-Bold"]
         : ["HearthSans-Regular", "HearthSans-Medium", "HearthSans-SemiBold", "HearthSans-Bold", "HearthWide-Bold", "HearthDigits-Bold"]
     Instantiator { model: rise.files; delegate: FontLoader { required property string modelData; source: rise.fonts + modelData + ".ttf" } }
@@ -49,6 +52,12 @@ Singleton {
     // ---- your choices (Settings › Personalization › Look; missing = as drawn)
     readonly property string opens: ["press", "key"].indexOf(Settings.riseOpens) >= 0 ? Settings.riseOpens : "point"
     readonly property var swellOff: Array.isArray(Settings.swellOff) ? Settings.swellOff : []
+
+    readonly property var barHas: R.parts(Settings.riseBarHas)
+    // how round everything is, 0 (square) to 100; 78 as drawn. r(n): a corner drawn as n
+    readonly property int round: Settings.riseRound >= 0 && Settings.riseRound <= 100 ? Settings.riseRound : 78
+    function r(n) { return Math.max(3, n * Math.min(1.25, round / 78)); }
+    function pill(h) { return Math.max(3, h / 2 * Math.min(1, round / 78)); }
 
     // ---- the timer that's running, wherever it was started: { endsAt, left, running, add(ms), toggle(), stop() }
     property var timer: null

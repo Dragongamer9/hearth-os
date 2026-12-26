@@ -169,6 +169,7 @@ PY
       rs swell volume '{"v":0.62}'; sleep 1; shot "themes-32-$t-volume"; sleep 3; rs state | grep -q '"up":0' || err "rise: the volume stayed up: $(rs state)"
       rs swell headphones '{"name":"LEA-Sesh ANC","pct":84}'; sleep 1; shot "themes-33-$t-headphones"; sleep 5
       rs swell charger '{"pct":82,"sec":2880}'; sleep 1; shot "themes-34-$t-charger"; sleep 5
+      for g in bar colors lock; do timeout 20 quickshell ipc -p "$SH" call riselook open $g; sleep 5; shot "themes-36-$t-look-$g"; done; timeout 20 quickshell ipc -p "$SH" call riselook close; sleep 1
       for w in morning pines heather; do
         python3 - "$w" <<'PY'
 import json, os, sys

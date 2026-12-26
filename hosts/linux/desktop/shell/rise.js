@@ -68,11 +68,34 @@ function lighten(style, o) {
     if (style !== "android") { r.f1 = fromHsl(h + 0.04, 0.8 * k, Math.min(0.6, l + 0.14)); r.f3 = fromHsl(h - 0.05, 0.75 * k, l); }
     return r;
 }
+// How the colors are mixed (Settings.riseMix): each turns the drawn set a little; words stay as readable (colors() checks)
+var MIXES = [{ id: "", name: "Automatic" }, { id: "calm", name: "Calm" }, { id: "bold", name: "Expressive" }, { id: "true", name: "True to it" },
+             { id: "fruit", name: "Fruit salad" }, { id: "rainbow", name: "Rainbow" }, { id: "one", name: "One color" }];
+function remix(o, how) {
+    if (!how || !MIXES.some(function (m) { return m.id === how; })) return o;
+    function turn(hex, dh, ks) { var c = toHsl(hex); return fromHsl(c[0] + dh, c[1] * ks, c[2]); }
+    var r = {}, i;
+    for (i in o) r[i] = o[i];
+    var calm = { calm: 0.45, bold: 1.35, "true": 1, fruit: 1.1, rainbow: 1, one: 1 }[how];
+    if (how === "calm" || how === "bold") for (i in r) r[i] = turn(r[i], 0, i === "tx" || i === "dim" ? Math.min(1, calm) : calm);
+    if (how === "true") { r.t = turn(r.p, 0.05, 1); r.tc = turn(r.pc, 0.05, 1); }
+    if (how === "fruit") { r.p = turn(r.p, 0.12, 1.1); r.t = turn(o.p, -0.12, 1.1); r.tc = turn(o.pc, -0.12, 1.1); if (r.f1) { r.f1 = turn(o.f1, 0.12, 1); r.f3 = turn(o.p, -0.06, 1); } }
+    if (how === "rainbow") { r.t = turn(o.p, 0.33, 1); r.tc = turn(o.pc, 0.33, 1.1); r.pc = turn(o.pc, -0.16, 1.1); if (r.f3) { r.f1 = turn(o.p, 0.14, 1); r.f3 = turn(o.p, -0.2, 1); } }
+    if (how === "one") { var h = toHsl(o.p)[0]; for (i in r) { var c = toHsl(r[i]); r[i] = fromHsl(h, c[1], c[2]); } }
+    for (var n = 0; contrast(r.op, r.p) < 4.6 && n < 20; n++) { var q = toHsl(r.p); r.p = fromHsl(q[0], q[1], q[2] + 0.02); }
+    return r;
+}
+// What the bar can hold (Settings.riseBarHas; the clock's place never empties: without it, the day stays)
+var PARTS = [{ id: "apps", name: "Apps", icon: "grid" }, { id: "clock", name: "Clock", icon: "clock" }, { id: "weather", name: "Weather", icon: "moon" }, { id: "music", name: "Music", icon: "music" },
+             { id: "cpu", name: "CPU and memory", icon: "cpu" }, { id: "battery", name: "Battery", icon: "batt" }, { id: "capture", name: "Capture", icon: "cam" }];
+var PARTS_FIRST = ["apps", "clock", "weather", "music", "battery"];
+function parts(l) { return Array.isArray(l) && l.length ? PARTS.map(function (p) { return p.id; }).filter(function (id) { return l.indexOf(id) >= 0; }) : PARTS_FIRST.slice(); }
 function full(o) { o.f1 = o.f1 || o.p; o.f2 = o.p; o.f3 = o.f3 || o.p; return o; }
 // style: rise | android; wall: the wallpaper on show; found: that picture's main color once it's known; own: your accent
-function colors(style, wall, found, own, light) {
+function colors(style, wall, found, own, light, how) {
     var st = style === "android" ? "android" : "rise", key = String(wall || "").indexOf("builtin:") === 0 ? WALLS[String(wall).slice(8)] : wall ? undefined : "ember";
     var o = valid(own) ? make(st, own) : key ? PALS[st][key] : make(st, valid(found) ? found : "#ff8a3d");
+    o = remix(o, how);
     var c = {};
     for (var i in (light ? lighten(st, o) : o)) c[i] = (light ? lighten(st, o) : o)[i];
     return full(c);
@@ -86,13 +109,21 @@ function palette(c, light) {
 
 // ---- the bar and what it swells into: one outline. W the width, bar the bar's height, x0..x1 where the panel is, up how
 // far it has risen above the bar (0: just the bar), in a box where the bar's top is at y. open: only the lit top line.
-function outline(W, x, y, bar, x0, x1, up, r, open) {
-    var R = bar / 2, f = Math.min(36, up / 2), rr = Math.min(r, up / 2, (x1 - x0) / 2), n = function (v) { return Math.round(v * 100) / 100; };
+// corners: "" floating with round ends | "flat" from edge to edge | "hug" the same, its top corners curving up the screen's
+// sides; round: how round the ends are (1 = all the way)
+function outline(W, x, y, bar, x0, x1, up, r, open, corners, round) {
+    if (corners === "flat" || corners === "hug") {
+        var q = corners === "hug" ? Math.min(28, bar / 3) : 0, m = outline(W, 0, y, 0, x0, x1, up, r, true).replace(/^M\S+ \S+/, "").replace(/ L\S+ \S+$/, "");
+        var line = "M0 " + (y - q) + (q ? " A" + q + " " + q + " 0 0 0 " + q + " " + y : "") + m + " L" + (W - q) + " " + y + (q ? " A" + q + " " + q + " 0 0 0 " + W + " " + (y - q) : "");
+        return open ? line : line + " L" + W + " " + (y + bar) + " L0 " + (y + bar) + " Z";
+    }
+    var R = bar / 2 * (round === undefined ? 1 : Math.max(0.12, Math.min(1, round))), f = Math.min(36, up / 2), rr = Math.min(r, up / 2, (x1 - x0) / 2), n = function (v) { return Math.round(v * 100) / 100; };
     var mid = up < 1 ? "" : " L" + n(x0 - f) + " " + n(y) + " A" + n(f) + " " + n(f) + " 0 0 0 " + n(x0) + " " + n(y - f) + " L" + n(x0) + " " + n(y - up + rr)
         + " A" + n(rr) + " " + n(rr) + " 0 0 1 " + n(x0 + rr) + " " + n(y - up) + " L" + n(x1 - rr) + " " + n(y - up) + " A" + n(rr) + " " + n(rr) + " 0 0 1 " + n(x1) + " " + n(y - up + rr)
         + " L" + n(x1) + " " + n(y - f) + " A" + n(f) + " " + n(f) + " 0 0 0 " + n(x1 + f) + " " + n(y);
     var top = "M" + n(x + R) + " " + n(y) + mid + " L" + n(W - x - R) + " " + n(y);
-    return open ? top : top + " A" + n(R) + " " + n(R) + " 0 0 1 " + n(W - x - R) + " " + n(y + bar) + " L" + n(x + R) + " " + n(y + bar) + " A" + n(R) + " " + n(R) + " 0 0 1 " + n(x + R) + " " + n(y) + " Z";
+    return open ? top : top + " A" + n(R) + " " + n(R) + " 0 0 1 " + n(W - x) + " " + n(y + R) + " L" + n(W - x) + " " + n(y + bar - R) + " A" + n(R) + " " + n(R) + " 0 0 1 " + n(W - x - R) + " " + n(y + bar)
+        + " L" + n(x + R) + " " + n(y + bar) + " A" + n(R) + " " + n(R) + " 0 0 1 " + n(x) + " " + n(y + bar - R) + " L" + n(x) + " " + n(y + R) + " A" + n(R) + " " + n(R) + " 0 0 1 " + n(x + R) + " " + n(y) + " Z";
 }
 // The arch (the logo's own shape) and the scalloped shape, as outlines in a w x h box
 function arch(w, h) {

@@ -14,12 +14,12 @@ Item {
     readonly property real v: Math.max(0, Math.min(100, value)) / 100
     Accessible.role: Accessible.Button
     Accessible.name: label + (value < 0 ? " can't be read" : " " + value + " percent")
-    RiseFill { anchors.fill: parent; radius: Rise.android ? 30 : 26; kind: "k"; visible: !Rise.android; over: ma.containsMouse }
+    RiseFill { anchors.fill: parent; radius: Rise.r(Rise.android ? 30 : 26); kind: "k"; visible: !Rise.android; over: ma.containsMouse }
     // ---- the Android style
     Rectangle {
         id: card
         visible: Rise.android
-        anchors.fill: parent; radius: 30; clip: true
+        anchors.fill: parent; radius: Rise.r(30); clip: true
         color: Rise.a(m.second ? Rise.tc : Rise.pc, 0.72)
         Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: Math.max(parent.radius, parent.height * m.v); radius: 22; bottomLeftRadius: 30; bottomRightRadius: 30; visible: m.value >= 0
             color: m.second ? Rise.mix(Rise.tc, Rise.t, 0.34) : Rise.mix(Rise.pc, Rise.p, 0.34); Behavior on height { NumberAnimation { duration: Theme.still ? 0 : Theme.calm } } }

@@ -68,7 +68,7 @@ ShellRoot {
                     // …and The TV › No bar: none on the TV (the picture alone, for watching)
                     if (perScreen.isTv && Settings.barTv === "none") { builtKey = perScreen.wantKey(); newFailed = false; return; }
                     const wantDock = Theme.dockFloats;
-                    const ci = Qt.createComponent(Rise.on ? "RiseBar.qml" : "Islands.qml"), cd = wantDock ? Qt.createComponent("Dock.qml") : null;
+                    const ci = Qt.createComponent(Rise.on && !Theme.barVertical ? "RiseBar.qml" : "Islands.qml"), cd = wantDock ? Qt.createComponent("Dock.qml") : null;
                     if (ci.status !== Component.Ready || cd && cd.status !== Component.Ready) {
                         console.warn("Mantel: the top islands or the dock couldn't load; using the classic taskbar: " + (ci.errorString() + " " + (cd ? cd.errorString() : "")).trim());
                         newFailed = true;
@@ -521,6 +521,7 @@ ShellRoot {
     // either only loses that window. IPC targets "restore" and "reliability" (hearth-restore, hearth-reliability).
     Loader { source: "Restore.qml" }
     Loader { source: "Reliability.qml" }
+    Loader { source: "RiseLook.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the new Hearth look's settings (RiseLook.qml) couldn't load") }
     Loader { source: "GnomeTools.qml" }          // the GNOME theme's Tweaks and Extensions
     // 1.14: Hearth Capture (Hearth's own screenshot tool, in place of Spectacle) and Hearth's own password prompt (its
     // polkit agent; hearth-polkit-fallback starts the classic one when this isn't registered). Loaded by file name, so a

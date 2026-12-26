@@ -77,7 +77,7 @@ PanelWindow {
     readonly property var placed: Q.place(visibleList)
     // ---- in a whole theme (docs/mockups/whole-themes) it's drawn as that desktop's (QuickThemed.qml); Edit, and a
     // handheld's tall sheet, are Hearth's own in every theme
-    readonly property bool themed: Theme.whole && !editing && !compact && themedLoader.status !== Loader.Error
+    readonly property bool themed: Theme.whole && !Rise.on && !editing && !compact && themedLoader.status !== Loader.Error
     readonly property var ownIds: picked.from === "hearth" ? null : visibleList.map(x => x.id)
     // Edit in a whole theme: in place, in that theme's own shapes; what you change there stays in that theme
     property bool arranging: false

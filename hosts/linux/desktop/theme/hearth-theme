@@ -163,8 +163,22 @@ def with_sub(pal, look, sid):
     return out, s['id']
 
 
+def from_wallpaper(pal):
+    """The new Hearth look and the Android style take their colors from the wallpaper: Mantel works them out (rise.js) and leaves
+    them in ~/.local/state/nimbus/rise-colors.json; until it has, or when they can't be read, the ones in palettes.json."""
+    state = os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state')
+    got = load(os.path.join(state, 'nimbus', 'rise-colors.json'), {})
+    for k in ('_rise', '_android'):
+        v = got.get(k) if isinstance(got, dict) else None
+        if isinstance(v, dict) and isinstance(pal.get(k), dict):
+            for m in ('dark', 'light'):
+                if isinstance(v.get(m), dict) and all(re.match(r'^#[0-9a-fA-F]{6}$', x) for x in v[m].values() if isinstance(x, str)):
+                    pal[k][m] = dict(pal[k].get(m) or {}, **v[m])
+    return pal
+
+
 def choice():
-    pal = load(os.path.join(HERE, 'palettes.json'), {})
+    pal = from_wallpaper(load(os.path.join(HERE, 'palettes.json'), {}))
     d = load(os.path.join(DATA, 'nimbus', 'desktop.json'), {})
     # ("_" names aren't looks, except a whole theme's own: "whole": true)
     look = d.get('look') if d.get('look') in pal and (not str(d.get('look')).startswith('_') or (isinstance(pal[d['look']], dict) and pal[d['look']].get('whole') is True)) else 'steam'

@@ -68,16 +68,16 @@ Item {
     // ---- the 3D printer, asked only when you have one Hearth can ask: every 2 minutes, every 20 seconds while it prints
     property string printerId: ""
     property string printerName: ""
-    property var print: null             // { file, pct, left (seconds, -1) } while it prints
+    property var printing: null             // { file, pct, left (seconds, -1) } while it prints
     Process { id: prl; command: ["python3", live.dir + "/hearth_printers.py", "list"]; stdout: StdioCollector { onStreamFinished: {
         const r = live.parse(text), l = (r.printers || []).filter(p => p.kind === "flashforge-5m"), one = l.find(p => p.id === r.default) || l[0];
         live.printerId = one ? one.id : ""; live.printerName = one ? one.name || "3D printer" : "";
-        if (one) prs.running = true; else live.print = null;
+        if (one) prs.running = true; else live.printing = null;
     } } }
     Process { id: prs; command: ["python3", live.dir + "/hearth_printers.py", "state", live.printerId]; stdout: StdioCollector { onStreamFinished: {
         const s = live.parse(text);
-        live.print = ["printing", "paused", "heating"].indexOf(s.state) >= 0 && typeof s.progress === "number" ? { file: String(s.file || live.printerName).replace(/\.(gcode|3mf|gx)$/i, ""), pct: Math.round(s.progress), left: typeof s.left === "number" ? s.left : -1 } : null;
+        live.printing = ["printing", "paused", "heating"].indexOf(s.state) >= 0 && typeof s.progress === "number" ? { file: String(s.file || live.printerName).replace(/\.(gcode|3mf|gx)$/i, ""), pct: Math.round(s.progress), left: typeof s.left === "number" ? s.left : -1 } : null;
     } } }
-    Timer { interval: live.print ? 20000 : 120000; repeat: true; running: live.printerId !== ""; onTriggered: if (!prs.running) prs.running = true }
+    Timer { interval: live.printing ? 20000 : 120000; repeat: true; running: live.printerId !== ""; onTriggered: if (!prs.running) prs.running = true }
     Timer { interval: 900000; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!prl.running) prl.running = true }
 }

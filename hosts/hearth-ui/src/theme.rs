@@ -171,10 +171,36 @@ pub fn palette_map() -> Map<String, Value> {
 }
 
 fn palettes() -> Map<String, Value> {
-    read_obj(&palettes_json()).unwrap_or_else(|| match serde_json::from_str::<Value>(BUILT_IN) {
+    let m = read_obj(&palettes_json()).unwrap_or_else(|| match serde_json::from_str::<Value>(BUILT_IN) {
         Ok(Value::Object(m)) => m,
         _ => Map::new(),
-    })
+    });
+    match read_obj(&wall_colors_json()) {
+        Some(w) => from_wallpaper(m, &w),
+        None => m,
+    }
+}
+
+/// The new Hearth look's and the Android style's colors, worked out from the wallpaper by Mantel (rise.js, Theme.qml).
+fn wall_colors_json() -> PathBuf {
+    let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    state.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state")).join("nimbus/rise-colors.json")
+}
+
+/// `pal` with those two looks' colors from the wallpaper; anything that isn't a color there is left out.
+fn from_wallpaper(mut pal: Map<String, Value>, wall: &Map<String, Value>) -> Map<String, Value> {
+    for look in ["_rise", "_android"] {
+        for mode in ["dark", "light"] {
+            let Some(new) = wall.get(look).and_then(|l| l.get(mode)).and_then(Value::as_object) else { continue };
+            let Some(old) = pal.get_mut(look).and_then(|l| l.get_mut(mode)).and_then(Value::as_object_mut) else { continue };
+            for (k, v) in new {
+                if v.as_str().is_some_and(|c| c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())) {
+                    old.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    }
+    pal
 }
 
 fn s<'a>(m: &'a Map<String, Value>, k: &str) -> &'a str {
@@ -600,7 +626,7 @@ pub fn watch() -> futures::channel::mpsc::UnboundedReceiver<()> {
 }
 
 fn watch_loop(tx: futures::channel::mpsc::UnboundedSender<()>) {
-    let files = [desktop_json(), palettes_json(), apps_theme_json(), activities_json()];
+    let files = [desktop_json(), palettes_json(), apps_theme_json(), activities_json(), wall_colors_json()];
     loop {
         let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
         if fd < 0 {
@@ -666,6 +692,17 @@ fn watch_loop(tx: futures::channel::mpsc::UnboundedSender<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_wallpapers_colors_go_only_where_they_belong() {
+        let pal: Map<String, Value> = serde_json::from_str(BUILT_IN).unwrap();
+        let wall: Map<String, Value> = serde_json::from_str(r##"{"_rise": {"dark": {"ember": "#123456", "bg": "red", "glass": 0.1}}, "hearth": {"dark": {"ember": "#000000"}}}"##).unwrap();
+        let got = from_wallpaper(pal.clone(), &wall);
+        assert_eq!(got["_rise"]["dark"]["ember"], "#123456");
+        assert_eq!(got["_rise"]["dark"]["bg"], pal["_rise"]["dark"]["bg"]);
+        assert_eq!(got["hearth"], pal["hearth"]);
+        assert_eq!(got["_android"], pal["_android"]);
+    }
 
     #[test]
     fn each_desktops_window_buttons() {

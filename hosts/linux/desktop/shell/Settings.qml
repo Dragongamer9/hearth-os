@@ -130,6 +130,11 @@ Singleton {
     // The new Hearth look and the Android style (RiseBar.qml): missing = as drawn, never written by itself
     property int riseHeight: 0           // the bar's height on a 1080p screen, 56-110; 0 = 88
     property string riseOpens: ""        // what opens the dashboard: "" pointing at the clock | "press" | "key" (Super+D only)
+    property string riseMix: ""          // how the colors are mixed (rise.js MIXES): "" as drawn
+    property int riseRound: -1           // how round everything is, 0-100; -1 as drawn
+    property string riseCorners: ""      // the bar: "" floating | "hug" | "flat"
+    property var riseBarHas: []          // what's in the bar (rise.js PARTS); [] as drawn
+    property bool riseTerminal: true     // the terminal takes the colors too (theme/hearth-theme)
     property bool lockStayOn: false      // the lock screen keeps a dim clock on instead of turning the screen off (plugged in only)
     property var swellOff: []            // what you turned off making the bar swell (rise.js SWELLS)
     property bool dockGrow: false        // icons grow under the pointer
@@ -159,7 +164,7 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles", "startMenu", "themeQuick", "themeExtras"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
-        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow", "dockSide", "riseHeight", "riseOpens", "swellOff", "lockStayOn"])
+        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow", "dockSide", "riseHeight", "riseOpens", "swellOff", "lockStayOn", "riseMix", "riseRound", "riseCorners", "riseBarHas", "riseTerminal"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
@@ -218,6 +223,11 @@ Singleton {
     onRiseOpensChanged: save("riseOpens")
     onSwellOffChanged: save("swellOff")
     onLockStayOnChanged: save("lockStayOn")
+    onRiseMixChanged: save("riseMix")
+    onRiseRoundChanged: save("riseRound")
+    onRiseCornersChanged: save("riseCorners")
+    onRiseBarHasChanged: save("riseBarHas")
+    onRiseTerminalChanged: save("riseTerminal")
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
     onGlassClearChanged: save("glassClear")

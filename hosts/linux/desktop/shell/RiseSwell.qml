@@ -13,7 +13,7 @@ Item {
     signal settle()                      // settle back now
 
     component Two: ColumnLayout {
-        property alias top: a.text
+        property alias over: a.text
         property alias under: b.text
         spacing: 1
         Layout.fillWidth: true
@@ -29,7 +29,7 @@ Item {
         RowLayout {
             spacing: 16
             RiseArt { size: 64; player: sw.live.player }
-            Two { top: sw.live.song; under: sw.live.who }
+            Two { over: sw.live.song; under: sw.live.who }
             RiseIcon { tile: "on"; shape: "round"; size: 52; name: sw.live.player && sw.live.player.isPlaying ? "pause" : "play"
                 Accessible.role: Accessible.Button; Accessible.name: "Play or pause"
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (sw.live.player && sw.live.player.canTogglePlaying) sw.live.player.togglePlaying() } }
@@ -82,7 +82,7 @@ Item {
         RowLayout {
             spacing: 16
             RiseIcon { tile: "q"; size: 62; petals: 7; name: "headphones" }
-            Two { top: sw.data_.name || "Headphones"; under: "Connected" }
+            Two { over: sw.data_.name || "Headphones"; under: "Connected" }
             RiseText { visible: sw.data_.pct >= 0; text: sw.data_.pct + "%"; face: "digits"; font.pixelSize: 46 }
         }
     }
@@ -91,7 +91,7 @@ Item {
         RowLayout {
             spacing: 16
             RiseIcon { tile: "on"; size: 62; petals: 10; name: "bolt" }
-            Two { top: sw.data_.full ? "Full" : "Charging"; under: sw.data_.full ? "It runs from the charger now" : sw.data_.sec > 0 ? "Full in " + R.soon(sw.data_.sec) : "Working out how long" }
+            Two { over: sw.data_.full ? "Full" : "Charging"; under: sw.data_.full ? "It runs from the charger now" : sw.data_.sec > 0 ? "Full in " + R.soon(sw.data_.sec) : "Working out how long" }
             RiseText { text: (sw.data_.pct || 0) + "%"; face: "digits"; font.pixelSize: 46 }
         }
     }

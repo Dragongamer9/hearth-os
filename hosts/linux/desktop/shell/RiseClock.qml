@@ -26,7 +26,7 @@ Item {
                 model: 4
                 delegate: Text {
                     required property int index
-                    x: (index % 2) * rc.size * 0.58; y: Math.floor(index / 2) * rc.size * 0.77 - rc.size * 0.12
+                    x: (index % 2) * rc.size * 0.58; y: Math.floor(index / 2) * rc.size * 0.77 - rc.size * 0.2
                     z: index
                     text: parent.four.charAt(index)
                     color: index === 1 || index === 2 ? Rise.p : Rise.tx

@@ -69,7 +69,7 @@ for(const a of l){if(a.x<0||a.x+a.w>g.cols||a.y+a.h>g.rows)o.push([w,h,a.kind]);
 
     def test_a_problem_in_it_leaves_a_working_bar(self):
         sh = (SH / 'shell.qml').read_text()
-        self.assertIn('Qt.createComponent(Rise.on ? "RiseBar.qml" : "Islands.qml")', sh)
+        self.assertIn('Qt.createComponent(Rise.on && !Theme.barVertical ? "RiseBar.qml" : "Islands.qml")', sh)
         self.assertIn('active: perScreen.portrait || perScreen.newFailed', sh)
 
     def test_the_file_colors_match_the_code(self):

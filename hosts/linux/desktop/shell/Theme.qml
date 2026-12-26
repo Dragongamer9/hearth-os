@@ -253,7 +253,7 @@ Singleton {
 
     // Apps and window decorations follow (theme/apply.sh runs theme/hearth-theme, which rewrites the Qt / GTK / KDE
     // colours and labwc's theme and asks labwc to reload). Once things settle, not on every step of a change.
-    readonly property string key: look + "/" + subTheme + "/" + mode + "/" + accent + "/" + Settings.frameTint + "/" + Settings.appsFollow   // (1.14: the frames' tint and "Apps follow Hearth" too)
+    readonly property string key: look + "/" + subTheme + "/" + mode + "/" + accent + "/" + Settings.frameTint + "/" + Settings.appsFollow + (riseLook ? "/" + Rise.c.p + Rise.c.s + Rise.c.t : "")   // (1.14: the frames' tint and "Apps follow Hearth" too)
     property string appliedKey: ""
     onKeyChanged: if (Settings.loaded) applyTimer.restart()
     Timer {
@@ -265,6 +265,14 @@ Singleton {
             if (root.appliedKey === "" && Quickshell.env("HEARTH_WM") !== "kwin") { root.appliedKey = root.key; return; }
             if (root.appliedKey === root.key) return;
             root.appliedKey = root.key;
+            // The new Hearth look's and the Android style's colors come from the wallpaper: window frames and apps read them here
+            // (hearth-theme, hearth_ui theme.rs), written whole and moved into place. State, not a setting.
+            if (root.riseLook) {
+                const o = {};
+                o[root.look] = { dark: RiseColors.palette(Rise.darkColors, false), light: RiseColors.palette(Rise.lightColors, true) };
+                Quickshell.execDetached(["sh", "-c", 'd="${XDG_STATE_HOME:-$HOME/.local/state}/nimbus"; mkdir -p "$d" && printf %s "$0" > "$d/rise-colors.json.new" && mv -f "$d/rise-colors.json.new" "$d/rise-colors.json"; exec sh "$1"', JSON.stringify(o), Quickshell.shellDir + "/../theme/apply.sh"]);
+                return;
+            }
             Quickshell.execDetached(["sh", Quickshell.shellDir + "/../theme/apply.sh"]);
         }
     }

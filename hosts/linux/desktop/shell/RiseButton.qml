@@ -11,7 +11,7 @@ Item {
     property int pixels: 17
     property bool focused: false
     property string why: ""              // why it can't be pressed now
-    property real radius: height / 2
+    property real radius: Rise.pill(height)
     signal clicked()
     implicitHeight: size
     implicitWidth: text === "" ? size : row.implicitWidth + 44

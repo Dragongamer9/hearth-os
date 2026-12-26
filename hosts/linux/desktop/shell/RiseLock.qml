@@ -48,9 +48,9 @@ Item {
                 RiseDay { anchors { left: parent.left; right: parent.right; margins: 36 } anchors.verticalCenter: parent.verticalCenter; word: Qt.formatDate(clock.date, "dddd"); size: 158 }
                 Row {
                     x: 36; anchors { bottom: parent.bottom; bottomMargin: 32 } spacing: 20
-                    Row { spacing: 10; visible: !!rl.from && !!rl.from.print; RiseIcon { name: "printer"; size: 23 } RiseText { text: rl.from && rl.from.print ? rl.from.print.file + ", " + rl.from.print.pct + "%" : "" } }
+                    Row { spacing: 10; visible: !!rl.from && !!rl.from.printing; RiseIcon { name: "printer"; size: 23 } RiseText { text: rl.from && rl.from.printing ? rl.from.printing.file + ", " + rl.from.printing.pct + "%" : "" } }
                     Row { spacing: 10; visible: rl.waiting > 0; RiseIcon { name: "chat"; size: 23 } RiseText { text: rl.waiting + " waiting" } }
-                    RiseText { visible: rl.waiting === 0 && !(rl.from && rl.from.print); quiet: true; text: "Nothing waiting" }
+                    RiseText { visible: rl.waiting === 0 && !(rl.from && rl.from.printing); quiet: true; text: "Nothing waiting" }
                 }
             }
         }

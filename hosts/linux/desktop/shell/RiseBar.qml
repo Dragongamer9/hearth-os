@@ -46,10 +46,12 @@ PanelWindow {
     readonly property int wantH: Settings.riseHeight >= 56 && Settings.riseHeight <= 110 ? Settings.riseHeight : 88
     readonly property int barH: Math.round(wantH * fit)
     readonly property real u: barH / 88
-    readonly property int gap: Math.round(22 * fit)
-    readonly property int side: Math.round(30 * fit)
+    readonly property string corners: Settings.riseCorners
+    readonly property bool floats: corners !== "hug" && corners !== "flat"
+    readonly property int gap: floats ? Math.round(22 * fit) : 0
+    readonly property int side: floats ? Math.round(30 * fit) : 0
     readonly property bool autoHide: Theme.barAutoHide || DeskState.gameFront
-    readonly property int reserved: autoHide ? 0 : barH + gap + Math.round(8 * fit)
+    readonly property int reserved: autoHide ? 0 : barH + gap + (floats ? Math.round(8 * fit) : 0)
 
     // ---- how far it has risen, and to what
     property bool open: false            // the dashboard
@@ -62,10 +64,10 @@ PanelWindow {
     readonly property int dashH: Math.min(sh - barH - gap - 40 * fit, Math.round(744 * fit))
     readonly property int goal: open ? dashH : swell !== "" ? Math.round(96 * u) : 0
     property bool lastDash: false
-    onOpenChanged: { if (open) { lastDash = true; swellTo.start(); } }
+    onOpenChanged: if (open) lastDash = true
     property real up: 0                  // pixels above the bar now
-    onGoalChanged: { if (goal > 0 && !open) lastDash = false; swellTo.restart(); }
-    NumberAnimation { id: swellTo; target: bar; property: "up"; to: bar.goal; duration: Theme.still ? 0 : bar.open || bar.lastDash ? 340 : 260; easing.type: Easing.BezierSpline; easing.bezierCurve: bar.goal > 0 ? Theme.springCurve : [0.3, 0, 0.1, 1, 1, 1] }
+    onGoalChanged: { if (goal > 0 && !open) lastDash = false; swellTo.stop(); swellTo.to = goal; swellTo.start(); }
+    NumberAnimation { id: swellTo; target: bar; property: "up"; duration: Theme.still ? 0 : bar.open || bar.lastDash ? 340 : 260; easing.type: Easing.BezierSpline; easing.bezierCurve: bar.goal > 0 ? Theme.springCurve : [0.3, 0, 0.1, 1, 1, 1] }
     readonly property real x0: (sw - panelW) / 2
     readonly property real x1: x0 + panelW
     readonly property bool tall: up > 0.5 || goal > 0
@@ -74,8 +76,11 @@ PanelWindow {
     function hide() { open = false; byPoint = false; }
     function toggleDash() { open ? hide() : show(); }
 
-    anchors { bottom: true; left: true; right: true }
-    implicitHeight: tall ? Math.round(sh) : barH + gap + Math.round(16 * u)
+    // along the top instead (Settings › Look › Where): the same bar turned over, the dashboard coming down out of it. Down a side
+    // it's Islands.qml, in these colors (shell.qml): there's no room there for a dashboard.
+    readonly property bool topSide: edge === "top"
+    anchors { bottom: !bar.topSide; top: bar.topSide; left: true; right: true }
+    implicitHeight: tall ? Math.round(sh) : barH + gap + Math.round((corners === "hug" ? 30 : 16) * u)
     exclusiveZone: reserved
     color: "transparent"
     WlrLayershell.namespace: "hearth-islands"
@@ -92,26 +97,27 @@ PanelWindow {
         Region { item: bar.tall && !(bar.open && !bar.byPoint) ? riseBox : null } }
     Item { id: everywhere; anchors.fill: parent
         MouseArea { anchors.fill: parent; enabled: bar.open && !bar.byPoint; onClicked: bar.hide() } }
-    Item { id: lip; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3 }
-    Item { id: barBox; x: bar.side; width: bar.width - 2 * bar.side; height: bar.barH + bar.gap; y: bar.barY }
-    Item { id: riseBox; x: bar.x0; width: bar.panelW; y: bar.barY - bar.up; height: bar.up + 2 }
+    Item { id: lip; width: parent.width; height: 3; y: bar.topSide ? 0 : parent.height - 3 }
+    Item { id: barBox; x: bar.side; width: bar.width - 2 * bar.side; height: bar.barH + bar.gap; y: bar.topSide ? bar.barY - bar.gap : bar.barY }
+    Item { id: riseBox; x: bar.x0; width: bar.panelW; y: bar.topSide ? bar.barY + bar.barH - 2 : bar.barY - bar.up; height: bar.up + 2 }
     HoverHandler { id: hov }
     property real slide: hiddenNow ? barH + gap + 6 : 0
     Behavior on slide { NumberAnimation { duration: Theme.still ? 0 : Theme.calm; easing.type: Easing.OutCubic } }
-    readonly property real barY: height - gap - barH + slide
+    readonly property real barY: topSide ? gap - slide : height - gap - barH + slide
+    readonly property real artY: topSide ? height - barY - barH : barY       // where it is in the drawing, which is turned over whole
 
     function claim() {
         if (!primary) return;
         DeskState.barOwner = bar; DeskState.classicBar = false; DeskState.riseBar = bar;
-        DeskState.barEdge = "bottom"; DeskState.barTop = 0; DeskState.barLeft = 0; DeskState.barRight = 0;
-        DeskState.barBottom = reserved;
+        DeskState.barEdge = edge; DeskState.barLeft = 0; DeskState.barRight = 0;
+        DeskState.barTop = topSide ? reserved : 0; DeskState.barBottom = topSide ? 0 : reserved;
     }
     onPrimaryChanged: claim()
     onReservedChanged: claim()
     Component.onCompleted: claim()
     Component.onDestruction: {
         if (DeskState.riseBar === bar) DeskState.riseBar = null;
-        if (DeskState.barOwner === bar) { DeskState.barOwner = null; DeskState.barBottom = 0; }
+        if (DeskState.barOwner === bar) { DeskState.barOwner = null; DeskState.barBottom = 0; DeskState.barTop = 0; }
     }
 
     // ---- the colors come from the wallpaper on show here
@@ -159,9 +165,9 @@ PanelWindow {
     onRunningChanged: if (!running) { jobLong = false; jobWait.stop(); } else if (!jobLong && !jobWait.running) jobWait.start()
     Timer { id: jobWait; interval: 3000; onTriggered: bar.jobLong = bar.running !== null }
     property bool jobPut: false          // you settled this one back (a press on it)
-    readonly property var job: jobPut ? null : live.print ? { print: true, title: live.print.file, pct: live.print.pct, left: live.print.left > 0 ? R.soon(live.print.left) : "" }
+    readonly property var job: jobPut ? null : live.printing ? { print: true, title: live.printing.file, pct: live.printing.pct, left: live.printing.left > 0 ? R.soon(live.printing.left) : "" }
         : running && jobLong ? { print: false, title: running.title, pct: running.percent, left: running.speed > 0 && running.unit === "bytes" && running.total > 0 ? R.soon((running.total - running.processed) / running.speed) : "" } : null
-    readonly property string jobKey: live.print ? "p" + live.print.file : running ? "j" + running.id : ""
+    readonly property string jobKey: live.printing ? "p" + live.printing.file : running ? "j" + running.id : ""
     onJobKeyChanged: jobPut = false
 
     // ------------------------------------------------------------------ the glass, in one piece
@@ -172,39 +178,44 @@ PanelWindow {
         Keys.onEscapePressed: bar.hide()
 
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = bar; item.items = Qt.binding(() => bar.blurs); item.on = Qt.binding(() => bar.visible && !Theme.glassOff && !Settings.reduceSeeThrough); } }
-        Shape {
-            id: glass
+        Item {
+            id: art
             anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeWidth: Rise.android ? -1 : 1.5; strokeColor: Rise.a(Rise.tx, 0.16)
-                fillColor: Rise.a(Rise.s, Settings.reduceSeeThrough ? 1 : DeskState.firebox ? 0.74 : 0.94)
-                PathSvg { path: R.outline(bar.width, bar.side, bar.barY, bar.barH, bar.x0, bar.x1, bar.up, 46 * bar.u, false) }
+            transform: Scale { origin.y: art.height / 2; yScale: bar.topSide ? -1 : 1 }
+            Shape {
+                id: glass
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeWidth: Rise.android ? -1 : 1.5; strokeColor: Rise.a(Rise.tx, 0.16)
+                    fillColor: Rise.a(Rise.s, Settings.reduceSeeThrough ? 1 : DeskState.firebox ? 0.74 : 0.94)
+                    PathSvg { path: R.outline(bar.width, bar.side, bar.artY, bar.barH, bar.x0, bar.x1, bar.up, Rise.r(46) * bar.u, false, bar.corners, Rise.pill(100) / 50) }
+                }
             }
+            // Hearth's lit line: along the top of the bar, up and over what it swelled into
+            Shape {
+                visible: !Rise.android && bar.up >= 1
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeWidth: 7; strokeColor: Rise.a(Rise.p, 0.16); fillColor: "transparent"; PathSvg { path: R.outline(bar.width, bar.side, bar.artY, bar.barH, bar.x0, bar.x1, bar.up, Rise.r(46) * bar.u, true) } }
+                ShapePath { strokeWidth: 3; strokeColor: Rise.p; fillColor: "transparent"; startX: 0; PathSvg { path: bar.bump } }
+            }
+            Rectangle { visible: !Rise.android; x: bar.floats ? bar.side + Rise.pill(bar.barH) : 0; y: bar.artY - 1.5; height: 3; width: (bar.up >= 1 ? bar.x0 - Math.min(36, bar.up / 2) : bar.width / 2) - x
+                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Rise.a(Rise.f3, 0.25) } GradientStop { position: 0.7; color: Rise.p } GradientStop { position: 1; color: bar.up >= 1 ? Rise.p : Rise.f1 } } }
+            Rectangle { visible: !Rise.android; x: bar.up >= 1 ? bar.x1 + Math.min(36, bar.up / 2) : bar.width / 2; y: bar.artY - 1.5; height: 3; width: bar.width - (bar.floats ? bar.side + Rise.pill(bar.barH) : 0) - x
+                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: bar.up >= 1 ? Rise.p : Rise.f1 } GradientStop { position: 0.3; color: Rise.p } GradientStop { position: 1; color: Rise.a(Rise.f3, 0.25) } } }
         }
-        // Hearth's lit line: along the top of the bar, up and over what it swelled into
-        Shape {
-            visible: !Rise.android && bar.up >= 1
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath { strokeWidth: 7; strokeColor: Rise.a(Rise.p, 0.16); fillColor: "transparent"; PathSvg { path: R.outline(bar.width, bar.side, bar.barY, bar.barH, bar.x0, bar.x1, bar.up, 46 * bar.u, true) } }
-            ShapePath { strokeWidth: 3; strokeColor: Rise.p; fillColor: "transparent"; startX: 0; PathSvg { path: bar.bump } }
-        }
-        Rectangle { visible: !Rise.android; x: bar.side + bar.barH / 2; y: bar.barY - 1.5; height: 3; width: (bar.up >= 1 ? bar.x0 - Math.min(36, bar.up / 2) : bar.width / 2) - x
-            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Rise.a(Rise.f3, 0.25) } GradientStop { position: 0.7; color: Rise.p } GradientStop { position: 1; color: bar.up >= 1 ? Rise.p : Rise.f1 } } }
-        Rectangle { visible: !Rise.android; x: bar.up >= 1 ? bar.x1 + Math.min(36, bar.up / 2) : bar.width / 2; y: bar.barY - 1.5; height: 3; width: bar.width - bar.side - bar.barH / 2 - x
-            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: bar.up >= 1 ? Rise.p : Rise.f1 } GradientStop { position: 0.3; color: Rise.p } GradientStop { position: 1; color: Rise.a(Rise.f3, 0.25) } } }
 
         // ---- what it swelled into
         Item {
             id: risen
-            x: bar.x0; width: bar.panelW; y: bar.barY - bar.up; height: bar.up
+            x: bar.x0; width: bar.panelW; y: bar.topSide ? bar.barY + bar.barH : bar.barY - bar.up; height: bar.up
             clip: true
             HoverHandler { id: riseHover }
             Loader {
                 id: dash
                 active: bar.lastDash
-                width: bar.dashW; height: bar.dashH; y: 0
+                width: bar.dashW; height: bar.dashH; y: bar.topSide ? bar.up - height : 0
                 opacity: bar.up < bar.dashH * 0.35 ? 0 : Math.min(1, (bar.up / bar.dashH - 0.35) / 0.5)
                 source: "RiseDash.qml"
                 onLoaded: { item.live = live; item.bar = bar; }
@@ -212,8 +223,10 @@ PanelWindow {
             }
             Loader {
                 active: !bar.lastDash && bar.shownSwell !== "" && bar.up > 1
-                width: Math.round(520 * bar.u); height: Math.round(96 * bar.u); x: (parent.width - width) / 2
+                width: Math.round(520 * bar.u); height: Math.round(96 * bar.u); x: (parent.width - width) / 2; y: bar.topSide ? bar.up - height : 0
                 sourceComponent: Item {
+                    // a print or a download can take hours: a press puts it back into the bar until the next one
+                    MouseArea { anchors.fill: parent; enabled: bar.shownSwell === "job"; cursorShape: Qt.PointingHandCursor; onClicked: bar.jobPut = true; Accessible.role: Accessible.Button; Accessible.name: "Put it away" }
                     RiseSwell {
                         width: bar.shownSwell === "timer" ? 560 : 520; height: 96
                         transformOrigin: Item.TopLeft; scale: bar.u; x: (parent.width - width * scale) / 2
@@ -244,10 +257,11 @@ PanelWindow {
                     RiseFlame { visible: Rise.android; anchors.centerIn: parent; width: 22; height: 32; still: true; source: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 254" width="168" height="254"><path d="' + R.FLAME[0] + '" fill="' + Rise.c.op + '"/></svg>') }
                     Rectangle { visible: bar.menuOpen; anchors { fill: parent; margins: -3 } radius: 22; color: "transparent"; border.width: 2; border.color: Rise.p }
                     MouseArea { id: startArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor
-                        onClicked: m => { if (m.button === Qt.RightButton && SettingsNav.winTools) SettingsNav.winTools.winxFrom(bar.screen, start, "bottom"); else bar.launcherRequested(); } }
+                        onClicked: m => { if (m.button === Qt.RightButton && SettingsNav.winTools) SettingsNav.winTools.winxFrom(bar.screen, start, bar.edge); else bar.launcherRequested(); } }
                 }
                 Loader { active: Activities.many && !Settings.roomsOff; visible: active; source: "ActivityChip.qml"; onStatusChanged: if (status === Loader.Error) active = false }
                 Item {
+                    visible: Rise.barHas.indexOf("apps") >= 0
                     // your apps, smaller when there are more than fit beside the clock (nothing is ever cut off, red flag 16)
                     readonly property real room: row.width / 2 - middle.width / 2 - left.x - x - 16
                     readonly property int one: Math.max(30, Math.min(54, Math.floor(room / Math.max(1, apps.taskItems.length) / 1.17)))
@@ -256,7 +270,7 @@ PanelWindow {
                         id: apps
                         anchors.verticalCenter: parent.verticalCenter
                         menu: bar.menu; screen: bar.screen; primary: bar.primary
-                        side: parent.one; edge: "bottom"
+                        side: parent.one; edge: bar.edge
                         barW: bar.width; barH: bar.height
                     }
                 }
@@ -268,19 +282,19 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: Math.max(300, mid.implicitWidth + 52); height: 66
                 Accessible.role: Accessible.Button; Accessible.name: "The dashboard"
-                RiseFill { anchors.fill: parent; radius: height / 2; kind: "k"; over: midArea.containsMouse }
+                RiseFill { anchors.fill: parent; radius: Rise.pill(height); kind: "k"; over: midArea.containsMouse }
                 RowLayout {
                     id: mid
                     anchors.centerIn: parent
                     spacing: 16
-                    RiseText { text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm AP").replace(/ .*/, ""); face: "digits"; font.pixelSize: 35; color: Rise.android ? Rise.tx : Rise.p }
+                    RiseText { visible: Rise.barHas.indexOf("clock") >= 0; text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm AP").replace(/ .*/, ""); face: "digits"; font.pixelSize: 35; color: Rise.android ? Rise.tx : Rise.p }
                     ColumnLayout {
                         spacing: 0
                         RiseText { text: Qt.formatDate(clock.date, "dddd"); font.pixelSize: 16; font.weight: Font.Bold }
                         RiseText { text: Qt.formatDate(clock.date, Theme.usDates ? "MMM d" : "d MMM"); font.pixelSize: 15; quiet: true }
                     }
-                    RiseIcon { visible: !!live.weather.temp; name: live.sky; size: 24 }
-                    RiseText { visible: !!live.weather.temp; text: String(live.weather.temp || "").replace(/[FC]$/, ""); font.weight: Font.Bold }
+                    RiseIcon { visible: !!live.weather.temp && Rise.barHas.indexOf("weather") >= 0; name: live.sky; size: 24 }
+                    RiseText { visible: !!live.weather.temp && Rise.barHas.indexOf("weather") >= 0; text: String(live.weather.temp || "").replace(/[FC]$/, ""); font.weight: Font.Bold }
                 }
                 SystemClock { id: clock; precision: SystemClock.Minutes }
                 MouseArea {
@@ -302,9 +316,9 @@ PanelWindow {
                 spacing: 9
                 readonly property real room: row.width / 2 - middle.width / 2 - 30
                 Item {   // what's playing: gives way first when the bar is short
-                    visible: !!live.player && live.song !== "" && right.room > rest1.implicitWidth + 130
-                    implicitWidth: Math.min(210, Math.max(110, right.room - rest1.implicitWidth - 18)); implicitHeight: 60
-                    RiseFill { anchors.fill: parent; radius: height / 2; kind: "k"; over: playArea.containsMouse }
+                    visible: Rise.barHas.indexOf("music") >= 0 && !!live.player && live.song !== "" && right.room > rest1.implicitWidth + 170
+                    implicitWidth: Math.min(210, Math.max(150, right.room - rest1.implicitWidth - 18)); implicitHeight: 60
+                    RiseFill { anchors.fill: parent; radius: Rise.pill(height); kind: "k"; over: playArea.containsMouse }
                     MouseArea { id: playArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.show() }
                     RowLayout {
                         anchors { fill: parent; leftMargin: 7; rightMargin: 16 }
@@ -324,6 +338,18 @@ PanelWindow {
                     id: rest1
                     spacing: 9
                     RiseButton { visible: !Settings.gameModeOff; size: 60; icon: "pad"; text: row.width > 1500 ? "Game Mode" : ""; tip: "Game Mode"; pixels: 16; onClicked: Quickshell.execDetached(["nimbus-mode", "game"]) }
+                    RiseButton { visible: Rise.barHas.indexOf("capture") >= 0; size: 52; icon: "cam"; tip: "Take a picture of the screen"; onClicked: Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "capture", "take"]) }
+                    Item {   // CPU and memory: read every 5 seconds, only while it's in the bar
+                        visible: Rise.barHas.indexOf("cpu") >= 0
+                        implicitWidth: cm.implicitWidth + 30; implicitHeight: 60
+                        Accessible.role: Accessible.Button; Accessible.name: "CPU and memory"
+                        Stats { id: busy; running: bar.visible && Rise.barHas.indexOf("cpu") >= 0 && !DeskState.locked && !DeskState.screenOff }
+                        RiseFill { anchors.fill: parent; radius: Rise.pill(height); kind: "k"; over: cma.containsMouse }
+                        Row { id: cm; anchors.centerIn: parent; spacing: 9
+                            RiseIcon { name: "cpu"; size: 21 } RiseText { text: busy.cpu < 0 ? "–" : busy.cpu + "%"; font.pixelSize: 15; font.weight: Font.Bold }
+                            RiseText { text: busy.ram < 0 ? "–" : busy.ram.toFixed(1) + " GB"; font.pixelSize: 15; quiet: true } }
+                        MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "tasks", "tab", "performance"]) }
+                    }
                     RowLayout {   // apps' own tray icons
                         visible: trayRep.count > 0
                         spacing: 4
@@ -346,7 +372,7 @@ PanelWindow {
                         id: status
                         implicitWidth: st.implicitWidth + 36; implicitHeight: 60
                         Accessible.role: Accessible.Button; Accessible.name: "Quick settings"
-                        RiseFill { anchors.fill: parent; radius: height / 2; kind: "k"; over: stArea.containsMouse }
+                        RiseFill { anchors.fill: parent; radius: Rise.pill(height); kind: "k"; over: stArea.containsMouse }
                         Rectangle { visible: bar.quickOpen; anchors.fill: parent; radius: height / 2; color: "transparent"; border.width: 2; border.color: Rise.p }
                         MouseArea { id: stArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton; cursorShape: Qt.PointingHandCursor
                             onClicked: m => { if (m.button === Qt.MiddleButton) { if (live.audio) live.audio.muted = !live.audio.muted; } else if (m.button === Qt.RightButton) bar.statusMenu(); else bar.quickRequested(); }
@@ -360,7 +386,7 @@ PanelWindow {
                             RiseText { visible: (NotifyHub.layout.layouts || []).length > 1; text: NotifyHub.layoutShort; font.pixelSize: 14; font.weight: Font.Bold }
                             RiseIcon { name: NetBtWatch.netKind === "wifi" ? "wifi" : NetBtWatch.netKind ? "wired" : "offline"; size: 22 }
                             RiseIcon { visible: live.audio !== null; name: !live.audio || live.audio.muted ? "vol-mute" : live.audio.volume > 0.33 ? "vol" : "vol-low"; size: 22 }
-                            RowLayout { visible: bar.hasBatt; spacing: 7
+                            RowLayout { visible: bar.hasBatt && Rise.barHas.indexOf("battery") >= 0; spacing: 7
                                 RiseIcon { name: bar.batt && bar.batt.state === UPowerDeviceState.Charging ? "batt-charging" : bar.battPct > 20 ? "batt" : "batt-low"; size: 23 }
                                 RiseText { text: bar.battPct; font.pixelSize: 16; font.weight: Font.Bold } }
                         }
@@ -377,8 +403,8 @@ PanelWindow {
             }
         }
     }
-    readonly property string bump: { const f = Math.min(36, up / 2); return R.outline(width, side, barY, barH, x0, x1, up, 46 * u, true).replace(/^M\S+ \S+ L/, "M").replace(/ L\S+ \S+$/, ""); }
-    readonly property var blurs: [{ item: blurBar, radius: barH / 2 }].concat(up > 40 ? [{ item: riseBox, radius: Math.min(46 * u, up / 2) }] : [])
+    readonly property string bump: { const f = Math.min(36, up / 2); return R.outline(width, side, artY, barH, x0, x1, up, Rise.r(46) * u, true).replace(/^M\S+ \S+ L/, "M").replace(/ L\S+ \S+$/, ""); }
+    readonly property var blurs: [{ item: blurBar, radius: floats ? Rise.pill(barH) : 0 }].concat(up > 40 ? [{ item: riseBox, radius: Math.min(Rise.r(46) * u, up / 2) }] : [])
     Item { id: blurBar; x: bar.side; y: bar.barY; width: bar.width - 2 * bar.side; height: bar.barH }
 
     // opened by pointing: gone a moment after the pointer leaves the bar's middle and the dashboard
@@ -389,7 +415,7 @@ PanelWindow {
     function menuAt(item, title, list) {
         if (!menu) return;
         const p = item.mapToItem(null, item.width / 2, 0);
-        menu.popup(screen, Math.max(8, Math.min(sw - 300, p.x - menu.cardWidth / 2)), sh - height + p.y - 6, { title: title, above: true }, list);
+        menu.popup(screen, Math.max(8, Math.min(sw - 300, p.x - menu.cardWidth / 2)), topSide ? p.y + item.height * u + 8 : sh - height + p.y - 6, { title: title, above: !topSide }, list);
     }
     function clockMenu() { menuAt(middle, Qt.formatDate(clock.date, "dddd, MMMM d"), [
         { label: "The dashboard", icon: "grid", run: () => bar.show() }, { label: "Notifications and calendar", icon: "bell", run: () => bar.calendarRequested() },

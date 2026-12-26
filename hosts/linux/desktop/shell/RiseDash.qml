@@ -40,7 +40,7 @@ Item {
     function slide(id, by) { if (id === "volume") { if (live.audio) live.setVolume(Math.max(0, Math.min(1, live.audio.volume / Buttons.maxVolume + by))); } else if (live.brightness >= 0) live.setBrightness(live.brightness / 100 + by); }
     function press(id) {
         switch (id) {
-        case "edit": go("rise"); break;
+        case "edit": bar.hide(); if (SettingsNav.riseLook) SettingsNav.riseLook.open("bar"); else bar.settingsRequested("themes"); break;
         case "restart": case "power": bar.hide(); Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "power", "menu"]); break;
         case "settings": go(""); break;
         case "phone": go("phone"); break;
@@ -70,7 +70,7 @@ Item {
         property string stop: ""
         property bool quiet: false       // nothing to press
         default property alias content: inner.data
-        RiseFill { anchors.fill: parent; radius: Rise.android ? 30 : 26; kind: "k"; over: ca.containsMouse && !card.quiet }
+        RiseFill { anchors.fill: parent; radius: Rise.r(Rise.android ? 30 : 26); kind: "k"; over: ca.containsMouse && !card.quiet }
         Rectangle { visible: d.at === card.stop && card.stop !== ""; anchors { fill: parent; margins: -3 } radius: 30; color: "transparent"; border.width: 2; border.color: Rise.tx }
         MouseArea { id: ca; anchors.fill: parent; enabled: !card.quiet && card.stop !== ""; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: d.press(card.stop) }
         Item { id: inner; anchors.fill: parent }
@@ -138,16 +138,17 @@ Item {
             value: d.live && d.live.brightness >= 0 ? d.live.brightness / 100 : 0; why: d.live && d.live.brightness >= 0 ? "" : "set on the screen itself"; onMoved: v => d.live.setBrightness(v)
             RiseText { visible: bright.why !== ""; anchors.centerIn: parent; text: "This screen's brightness is set on the screen itself"; font.pixelSize: 15 } }
         Card {
+            id: sky
             stop: "weather"; x: 562; y: 146; width: 286; height: 268
             readonly property var w: d.live ? d.live.weather : ({})
-            RiseText { x: 24; y: 20; width: 170; text: parent.parent.w.text || "The weather"; font.weight: Font.Bold }
-            RiseText { x: 24; y: 40; text: String(parent.parent.w.temp || "–").replace(/[FC]$/, ""); face: "digits"; font.pixelSize: 62 }
+            RiseText { x: 24; y: 20; width: 170; text: sky.w.text || "The weather"; font.weight: Font.Bold }
+            RiseText { x: 24; y: 40; text: String(sky.w.temp || "–").replace(/[FC]$/, ""); face: "digits"; font.pixelSize: 62 }
             RiseIcon { anchors { right: parent.right; rightMargin: 24; top: parent.top; topMargin: 20 } tile: "on"; petals: 9; size: 62; name: d.live ? d.live.sky : "sun" }
             Column {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24; bottomMargin: 18 } spacing: 7
-                RiseText { visible: !parent.parent.parent.w.temp; width: parent.width; wrapMode: Text.Wrap; quiet: true; font.pixelSize: 15; text: "Pick a place in Hearth Weather and it shows here" }
+                RiseText { visible: !sky.w.temp; width: parent.width; wrapMode: Text.Wrap; quiet: true; font.pixelSize: 15; text: "Pick a place in Hearth Weather and it shows here" }
                 Repeater {
-                    model: (parent.parent.w.days || []).slice(1, 4)
+                    model: (sky.w.days || []).slice(1, 4)
                     delegate: RowLayout { required property var modelData; width: parent.width
                         RiseText { text: String(modelData.day || "").slice(0, 3); Layout.preferredWidth: 46 }
                         RiseIcon { name: /rain|shower|drizzle/i.test(modelData.text || "") ? "rain" : /snow/i.test(modelData.text || "") ? "snow" : /cloud|fog/i.test(modelData.text || "") ? "cloud" : "sun"; size: 21 }

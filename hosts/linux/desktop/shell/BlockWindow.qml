@@ -49,7 +49,7 @@ PanelWindow {
             id: glass
             visible: !win.bare
             anchors.fill: parent
-            rad: Rise.on ? (Rise.android ? 38 : 32) : Theme.r(Math.min(30, 12 + Math.min(win.at.w, win.at.h) / 12))
+            rad: Rise.on ? Rise.r(Rise.android ? 38 : 32) : Theme.r(Math.min(30, 12 + Math.min(win.at.w, win.at.h) / 12))
             windowAt: Qt.point(win.at.x, win.at.y)
             screenSize: Qt.size(win.screen ? win.screen.width : 1920, win.screen ? win.screen.height : 1080)
         }

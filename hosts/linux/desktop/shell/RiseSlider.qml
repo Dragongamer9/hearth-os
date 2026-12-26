@@ -17,10 +17,10 @@ Item {
     Accessible.name: label + (why === "" ? " " + Math.round(value * 100) + " percent" : ", " + why)
     readonly property real v: Math.max(0, Math.min(1, value))
     readonly property real at: Rise.android ? Math.max(48, (width - 22) * v) : Math.max(height, width * v)
-    RiseFill { visible: !Rise.android; anchors.fill: parent; radius: height / 2; kind: "k" }
+    RiseFill { visible: !Rise.android; anchors.fill: parent; radius: Rise.pill(height); kind: "k" }
     Rectangle {
         height: parent.height; width: sl.at
-        radius: Rise.android ? 18 : height / 2
+        radius: Rise.android ? Rise.r(18) : Rise.pill(height)
         topRightRadius: Rise.android ? 7 : radius; bottomRightRadius: Rise.android ? 7 : radius
         color: Rise.p
         gradient: Rise.android ? null : ember
