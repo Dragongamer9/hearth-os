@@ -222,7 +222,7 @@ p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open
 d["wallpaper"] = json.load(open(sys.argv[2] + "/../theme/palettes.json"))["_" + sys.argv[1]]["wallpaper"]
 t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
 PY
-    sleep 4; shot "themes-24-$t-lock"
+    sleep 4; wtype "abc" 2>/dev/null; sleep 1; shot "themes-24-$t-lock"; wtype -k Escape 2>/dev/null
   done
   timeout 20 quickshell ipc -p "$SH" call lock state 2>/dev/null | grep -q '"locked":true' || err "themes: the lock screen: $(timeout 20 quickshell ipc -p "$SH" call lock state 2>&1 | tail -1)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null

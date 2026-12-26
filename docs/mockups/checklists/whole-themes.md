@@ -23,7 +23,7 @@ Release: later
 - [x] Switch to this theme, and the words under it — hosts/linux/desktop/shell/SetThemes.qml: "Switch to this theme"
 - [ ] More in the Hearth Store: Hyprland, Niri, Cinnamon, COSMIC, elementary, Sway, early 2000s PC, late 2000s glass, each a theme you can get
 - [x] The same page in the Hearth Settings app — hosts/hearth-ui/apps/settings/src/cats/pers/themes.rs: "What switches"
-- [ ] Android style among the themes
+- [x] Android style among the themes — hosts/hearth-layout/themes/android.json: "Android style"
 
 ## 2. Keep this theme? (themes-2-keep)
 - [x] The question at the bottom with its countdown ring — hosts/linux/desktop/shell/ThemeQuestion.qml: "Keep this theme?"
@@ -107,9 +107,10 @@ KDE Plasma (kde-3-yours)
 - [x] Each widget's handle: size, settings, take out — hosts/linux/desktop/shell/PlasmaEdit.qml: "Take it out"
 - [x] Panel settings: where it sits, how long, hiding, height, floating, see-through — hosts/linux/desktop/shell/PlasmaEdit.qml: "When no window touches"
 Android style (android-1-yours)
-- [ ] Colors: light or dark, from your wallpaper, how it mixes them, see-through, color your apps too
-- [ ] Bar: where, corners, what's in it, hide by itself
-- [ ] The other pages in its list: Quick, Background, Dashboard, Lock screen, Pop-ups, Services, Shapes and motion, and Open the look file
+- [x] Colors: light or dark, from your wallpaper, how it mixes them, see-through, color your apps — hosts/linux/desktop/shell/RiseLook.qml: "How it mixes them"
+- [ ] Color your apps too: the terminal, its own switch
+- [x] Bar: where, corners, what's in it, hide by itself — hosts/linux/desktop/shell/RiseLook.qml: "Hide by itself"
+- [x] The other pages in its list: Quick, Background, Dashboard, Lock screen, Pop-ups, Services, Shapes and motion, and Open the look file — hosts/linux/desktop/shell/RiseLook.qml: "Open the look file"
 Every theme
 - [ ] Hearth: Blocks and Describe it, as now
 - [x] What you change in one theme stays in that theme — hosts/linux/desktop/shell/BlockStore.qml: "\"desktop-\" + themed"

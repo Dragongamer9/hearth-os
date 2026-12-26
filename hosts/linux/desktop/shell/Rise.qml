@@ -10,7 +10,9 @@ import "rise.js" as R
 Singleton {
     id: rise
     readonly property bool on: R.IDS.indexOf(Settings.theme) >= 0
-    readonly property bool android: Settings.theme === "android"
+    // (the lock screen or the icons can be one of these while the desktop is another theme: "What switches" lets you leave parts out)
+    readonly property string part: R.IDS.indexOf(Settings.lockSet) >= 0 ? Settings.lockSet : R.IDS.indexOf(Settings.iconSet) >= 0 ? Settings.iconSet : ""
+    readonly property bool android: (on ? Settings.theme : part) === "android"
     readonly property string style: android ? "android" : "rise"
     // The colors: "Colors and wallpaper" switched with the theme means from your wallpaper (or an accent you pick);
     // left out, your look's own accent, so your colors stay yours.
@@ -42,7 +44,7 @@ Singleton {
 
     // ---- type (tools/make-theme-fonts.py): loaded only when one of these looks is on
     readonly property string fonts: "file://" + Quickshell.shellDir + "/../fonts/"
-    readonly property var files: !on ? [] : android ? ["HearthSoft-Regular", "HearthSoft-Medium", "HearthSoft-SemiBold", "HearthSoft-Bold", "HearthSoftWide-Bold", "HearthSoftDigits-Bold", "HearthSoftDayA-Bold", "HearthSoftDayB-Bold", "HearthSoftDayC-Bold", "HearthSoftDayD-Bold"]
+    readonly property var files: !on && part === "" ? [] : android ? ["HearthSoft-Regular", "HearthSoft-Medium", "HearthSoft-SemiBold", "HearthSoft-Bold", "HearthSoftWide-Bold", "HearthSoftDigits-Bold", "HearthSoftDayA-Bold", "HearthSoftDayB-Bold", "HearthSoftDayC-Bold", "HearthSoftDayD-Bold"]
         : ["HearthSans-Regular", "HearthSans-Medium", "HearthSans-SemiBold", "HearthSans-Bold", "HearthWide-Bold", "HearthDigits-Bold"]
     Instantiator { model: rise.files; delegate: FontLoader { required property string modelData; source: rise.fonts + modelData + ".ttf" } }
     readonly property string sans: android ? "Hearth Soft" : "Hearth Sans"

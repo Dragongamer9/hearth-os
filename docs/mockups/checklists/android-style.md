@@ -10,33 +10,33 @@ Mockups: android-style/android-1-desktop.webp, android-style/android-2-dashboard
 Release: later
 
 ## 1. The desktop (android-1-desktop)
-- [ ] The bar along the bottom: the flame on a scalloped shape, your apps with a mark under the open ones and the one in front lit, the clock with the day and the weather in the middle, what's playing, Game Mode, Wi-Fi, sound and battery together, how many notifications
-- [ ] Widgets down both sides: the weather with three days, a clock, the 3D printer, the day with what's next, music, your devices
+- [x] The bar along the bottom: the flame on a scalloped shape, your apps with a mark under the open ones and the one in front lit, the clock with the day and the weather in the middle, what's playing, Game Mode, Wi-Fi, sound and battery together, how many notifications — hosts/linux/desktop/shell/RiseBar.qml: "how many notifications wait"
+- [x] Widgets down both sides: the weather with three days, a clock, the 3D printer, the day with what's next, music, your devices — hosts/linux/desktop/shell/RiseFace.qml: "Your devices"
 - [ ] Windows of glass in the wallpaper's colors with round corners and round window buttons
 - [ ] Hearth Files: the side list, search, folders as cards, Recent
 
 ## 2. The dashboard (android-2-dashboard)
-- [ ] The bar swells up from the clock into the dashboard, one piece of glass
-- [ ] Edit, restart, settings and power
-- [ ] Your phone with its battery, headphones with theirs
-- [ ] The clock: four big round digits, their colors crossing
-- [ ] Music with its cover, how far it is, pause and next
-- [ ] Volume and brightness sliders
-- [ ] The weather, and Today and Tomorrow with a button to add
-- [ ] CPU, memory, drive and graphics: four tall cards that fill up
-- [ ] Opens when you point at the clock, or with Super+D; closes by itself
+- [x] The bar swells up from the clock into the dashboard, one piece of glass — hosts/linux/desktop/shell/rise.js: "function outline"
+- [x] Edit, restart, settings and power — hosts/linux/desktop/shell/RiseDash.qml: "\"Edit the bar\""
+- [x] Your phone with its battery, headphones with theirs — hosts/linux/desktop/shell/RiseDash.qml: "\"No headphones\""
+- [x] The clock: four big round digits, their colors crossing — hosts/linux/desktop/shell/RiseClock.qml: "id: fireplace"
+- [x] Music with its cover, how far it is, pause and next — hosts/linux/desktop/shell/RiseDash.qml: "\"The next song\""
+- [x] Volume and brightness sliders — hosts/linux/desktop/shell/RiseSlider.qml: "put(m.x)"
+- [x] The weather, and Today and Tomorrow with a button to add — hosts/linux/desktop/shell/RiseDash.qml: "\"Add a plan\""
+- [x] CPU, memory, drive and graphics: four tall cards that fill up — hosts/linux/desktop/shell/RiseMeter.qml: "can't be read"
+- [x] Opens when you point at the clock, or with Super+D; closes by itself — hosts/linux/desktop/shell/RiseBar.qml: "bar.byPoint = true; bar.open = true"
 
 ## 3. The bar swells for what matters (android-3-swells)
-- [ ] A new song, 4 seconds
-- [ ] Volume and brightness, while you change them
-- [ ] A timer until it ends, with +1 min and Pause
-- [ ] A 3D print or a download, while it runs
-- [ ] Headphones connect, 4 seconds, with their battery
-- [ ] The charger goes in, 4 seconds, with how long until it's full
-- [ ] It stays put in a full-screen game or with Quiet on, and you choose what makes it swell
+- [x] A new song, 4 seconds — hosts/linux/desktop/shell/RiseBar.qml: "bar.swellFor(\"song\")"
+- [x] Volume and brightness, while you change them — hosts/linux/desktop/shell/RiseBar.qml: "function brightnessSaid"
+- [x] A timer until it ends, with +1 min and Pause — hosts/linux/desktop/shell/RiseSwell.qml: "\"+1 min\""
+- [x] A 3D print or a download, while it runs — hosts/linux/desktop/shell/RiseBar.qml: "live.printing ?"
+- [x] Headphones connect, 4 seconds, with their battery — hosts/linux/desktop/shell/RiseBar.qml: "bar.swellFor(\"headphones\""
+- [x] The charger goes in, 4 seconds, with how long until it's full — hosts/linux/desktop/shell/RiseSwell.qml: "\"Full in \""
+- [x] It stays put in a full-screen game or with Quiet on, and you choose what makes it swell — hosts/linux/desktop/shell/RiseLook.qml: "\"The bar swells for\""
 
 ## 4. Colors from your wallpaper (android-4-colors)
-- [ ] Every color of the desktop worked out from the wallpaper: the four examples (dusk, clear morning, pines, heather) look as drawn
+- [x] Every color of the desktop worked out from the wallpaper: the four examples (dusk, clear morning, pines, heather) look as drawn — hosts/linux/desktop/shell/rise.js: "\"rise-heather\": \"heather\""
 - [ ] Hearth's apps take the same colors
 
 ## 5. Routines (android-5-routines)
@@ -47,17 +47,17 @@ Release: later
 - [ ] Say it: a routine from a sentence
 
 ## 6. Draw on the screen (android-6-draw)
-- [ ] Pen, arrow, box, spotlight, zoom and eraser over whatever is on the screen
-- [ ] Four colors, undo, a picture of it, close
-- [ ] The bar swells to hold the tools
+- [x] Pen, arrow, box, spotlight, zoom and eraser over whatever is on the screen — hosts/linux/desktop/shell/rise-draw.js: "name: \"Spotlight\""
+- [x] Four colors, undo, a picture of it, close — hosts/linux/desktop/shell/RiseDrawTools.qml: "\"Save a picture of it\""
+- [x] The bar swells to hold the tools — hosts/linux/desktop/shell/RiseBar.qml: "\"RiseDrawTools.qml\""
 
 ## 7. The lock screen (android-7-lock)
-- [ ] The clock and the day in two cards, the date and weather, what's printing and how many are waiting
-- [ ] What's playing at the top with pause and next
-- [ ] The strip at the bottom: battery, the next alarm, the password as shapes, unlock, Game Mode, sleep, power
+- [x] The clock and the day in two cards, the date and weather, what's printing and how many are waiting — hosts/linux/desktop/shell/RiseLock.qml: "\" waiting\""
+- [x] What's playing at the top with pause and next — hosts/linux/desktop/shell/RiseLock.qml: "only steers the music"
+- [x] The strip at the bottom: battery, the next alarm, the password as shapes, unlock, Game Mode, sleep, power — hosts/linux/desktop/shell/RiseStrip.qml: "next-alarm"
 
 ## 8. The lock screen, staying on (android-8-lock-dark)
-- [ ] A black, dim version that stays on, moves a little so nothing burns in, and wakes with any key
+- [x] A black, dim version that stays on, moves a little so nothing burns in, and wakes with any key — hosts/linux/desktop/shell/RiseLock.qml: "\"Touch any key\""
 
 ## 9. The side panel (android-9-side-panel)
 - [ ] Ithil: ask or tell it what to do, with cards and buttons in its answers
@@ -65,14 +65,14 @@ Release: later
 - [ ] Phone: its battery, notifications, files, its live screen, sound and mic, answer a message
 
 ## 10. Settings, Look (android-10-look-settings)
-- [ ] The real desktop in the page, changing as you change it
-- [ ] Its list: Colors, Bar and dashboard, Wallpaper, Widgets, Lock screen, Icons and fonts, Sounds
-- [ ] Colors follow your wallpaper, with its switch
-- [ ] Point at it, Press it, Super+D only
-- [ ] Bar height, roundness, what's in it with Edit with Blocks
+- [x] The real desktop in the page, changing as you change it — hosts/linux/desktop/shell/RisePreview.qml: "The real desktop in Look"
+- [x] Its list: Colors, Bar and dashboard, Wallpaper, Widgets, Lock screen, Icons and fonts, Sounds — hosts/linux/desktop/shell/RiseLook.qml: "\"Icons and fonts\""
+- [x] Colors follow your wallpaper, with its switch — hosts/linux/desktop/shell/RiseLook.qml: "function follow(v)"
+- [x] Point at it, Press it, Super+D only — hosts/linux/desktop/shell/RiseLook.qml: "\"Super+D only\""
+- [x] Bar height, roundness, what's in it with Edit with Blocks — hosts/linux/desktop/shell/RiseLook.qml: "\"Edit with Blocks\""
 
 ## The whole of it
-- [ ] A theme on the Themes page with its picture
-- [ ] Scalloped shapes, chunky round numbers, a wavy line for how far a song is
-- [ ] Its type (Google Sans Flex, OFL) with its license, and plain round app icons in the wallpaper's colors
+- [x] A theme on the Themes page with its picture — hosts/linux/desktop/shell/SetThemes.qml: "images/themes/"
+- [x] Scalloped shapes, chunky round numbers, a wavy line for how far a song is — hosts/linux/desktop/shell/rise.js: "function scallop"
+- [x] Its type (Google Sans Flex, OFL) with its license, and plain round app icons in the wallpaper's colors — hosts/linux/desktop/shell/theme-icons.js: "function plain"
 - [ ] Every Hearth app in the same look
