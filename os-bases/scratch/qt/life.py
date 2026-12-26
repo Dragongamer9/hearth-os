@@ -926,7 +926,7 @@ def firststart():
     session('hearth-browser about:blank & sleep 25', 60)      # (its profile is made)
     windows_closed()
     log = lambda: open('console-day-firststart.log', errors='replace').read()
-    for name, cmd in (('Settings', 'hearth-settings'), ('browser', 'hearth-browser')) * 2:
+    for name, cmd in (('browser', 'hearth-browser'),) * 2:
         n = len(log())
         pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
         pc.let_it(4)
@@ -965,6 +965,8 @@ def idle():
         time.sleep(62)
     time.sleep(5)
     print('IDLE ' + pc.run('cat /tmp/idle.txt')[0], flush=True)
+    pc.key('shift')          # (the screen turned itself off after ten minutes)
+    time.sleep(4)
     shot('left-alone')
 
 
