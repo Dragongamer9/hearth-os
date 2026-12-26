@@ -82,6 +82,8 @@ Singleton {
     property bool snapShown: false
     property bool forceCloseShown: false   // ForceClose.qml's "Force close it?" (KWin): the controller types keys
     property var discord: null        // Discord (Discord.qml): the bar's Discord button toggles its small window
+    property bool browserPickShown: false   // "Pick your browser" (BrowserPick.qml)
+    property bool menuKeys: false           // a menu or window of Mantel's has the keys (Pad.qml's keysContext)
     property bool discordShown: false // its "Which Discord?" chooser is open
     property var winTools: null       // Device Manager, Run and the Super+X menu (WinTools.qml): the Start button's right-click
     property bool winxShown: false    // the Super+X menu is open
