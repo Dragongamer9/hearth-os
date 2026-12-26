@@ -14,9 +14,10 @@ Scope {
     property bool starting: false
     onWaitingChanged: SettingsNav.tourDue = waiting || starting
     onStartingChanged: SettingsNav.tourDue = waiting || starting
+    // (Mantel from the Hearth Store on a Hearth OS whose autostart still starts the tour: that one does it, or it came up twice)
     Process {
         running: !Quickshell.env("HEARTH_SEAT")
-        command: ["sh", "-c", "[ ! -e /etc/hearth-live ] && [ ! -e \"${XDG_DATA_HOME:-$HOME/.local/share}/nimbus/welcome-done\" ] && command -v hearth-tools >/dev/null"]
+        command: ["sh", "-c", "[ ! -e /etc/hearth-live ] && [ ! -e \"${XDG_DATA_HOME:-$HOME/.local/share}/nimbus/welcome-done\" ] && command -v hearth-tools >/dev/null && ! grep -qs '^[^#]*hearth-tools --app welcome --first-run' \"${NIMBUS_SHARE:-/usr/local/share/nimbus}/desktop/labwc/autostart\""]
         onExited: code => { if (code === 0) tour.waiting = true; }
     }
     Timer {
