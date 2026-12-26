@@ -42,7 +42,7 @@ Release: later
 - [ ] Files: tabs, address bar with back, forward, up and refresh, the command bar, the sidebar, details columns, the status bar
 - [ ] Settings: you at the top, Find a setting, the category list with its accent mark, cards
 - [ ] Snap choices over the maximize button
-- [ ] Quick settings: six tiles, brightness, volume, battery, pen and gear, with the music card over it
+- [x] Quick settings: six tiles, brightness, volume, battery, pen and gear, with the music card over it — hosts/linux/desktop/shell/QuickThemed.qml: "component WinTile"
 - [ ] Window buttons on the right, square, full height
 - [ ] Its shortcuts (Start+E, Start+D, Start+arrows, Alt+Tab…)
 - [ ] Its icon set, font, pointer, sounds and animations, drawn by Hearth
@@ -52,7 +52,7 @@ Release: later
 - [ ] Menu bar: the flame, the app in front with its menus, status icons, date and time
 - [ ] Dock: icons that grow under the pointer, the name over it, dots for open apps, a line, Downloads and the trash
 - [ ] Files: the buttons in the sidebar, favorites, places and tags, columns with a preview, the path at the foot
-- [ ] Control panel: the Wi-Fi, Bluetooth and Hearth Link card, Focus, Night light, Display, Sound, music
+- [x] Control panel: the Wi-Fi, Bluetooth and Hearth Link card, Focus, Night light, Display, Sound, music — hosts/linux/desktop/shell/QuickThemed.qml: "component MacRow"
 - [ ] Settings: search, you, the colored icon list, grouped rows
 - [ ] Search in the middle of the screen: the top hit, files, what's on your other PCs
 - [ ] Window buttons on the left, round
@@ -65,7 +65,7 @@ Release: later
 - [ ] Overview: Type to search, the desktop shrunk with each window and its app's icon, the desktops at the sides, the dash with the app grid button
 - [ ] Files and every app with header bars: only a round close button
 - [ ] Settings: the sidebar, Appearance with Default and Dark, accent colors, backgrounds
-- [ ] Quick settings: battery, the four round buttons, volume, brightness, six pills with their arrows
+- [x] Quick settings: battery, the four round buttons, volume, brightness, six pills with their arrows — hosts/linux/desktop/shell/QuickThemed.qml: "component GnomePill"
 - [ ] Its shortcuts
 - [ ] Its real icon set, font, pointer, sounds and animations, with their credit
 - [ ] Its lock screen
@@ -77,7 +77,7 @@ Release: later
 - [ ] Desktop widgets: the clock, This PC
 - [ ] Title bars with their three buttons
 - [ ] Settings: grouped list, Global theme with its cards, Get new and Edit
-- [ ] Status and notifications: eight buttons, volume, brightness, music
+- [x] Status and notifications: eight buttons, volume, brightness, music — hosts/linux/desktop/shell/QuickThemed.qml: "component KdeTile"
 - [ ] Its shortcuts
 - [ ] Its real icon set, font, pointer, sounds and animations, with their credit
 - [ ] Its lock screen
