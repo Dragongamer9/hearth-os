@@ -55,7 +55,6 @@ Scope {
     readonly property string frontApp: active !== null ? (active.appId || "") : ""
     // What has the keys (hearth-pad's pad.log says it, so a controller that "only does D-pad and A" shows why).
     function handheldish() { const s = MainScreen.screen; return Theme.handheld || (!!s && s.width <= 1300 && s.height <= 820); }
-    onKeysContextChanged: SettingsNav.menuKeys = keysContext
     function keysWhy() {
         if (!keysContext) return "";
         if (SettingsNav.browserPickShown) return "browser question";
@@ -138,7 +137,7 @@ Scope {
         target: Settings
         function onPointerSpeedChanged() { pad.send({ cmd: "speed", value: Settings.pointerSpeed }); }
     }
-    onKeysContextChanged: sendKeys()
+    onKeysContextChanged: { SettingsNav.menuKeys = keysContext; sendKeys(); }
     onFullscreenAppChanged: send({ cmd: "pause", on: fullscreenApp })
 
     function openMenu() {
