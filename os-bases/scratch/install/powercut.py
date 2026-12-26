@@ -180,6 +180,12 @@ def table(read):
     return out
 
 
+def sum_wrong(f, e):
+    """Whether the size and sum beside an entry's kernel are about another one (hearth-boot wouldn't start it)."""
+    s, k = f.file('hearth/%s/linux.sum' % e), f.file('hearth/%s/linux.efi' % e)
+    return s is not None and k is not None and s != b'%d %08x\n' % (len(k), zlib.crc32(k))
+
+
 def look(disk, was):
     """What's wrong with this disk (nothing: it starts), and what it would start."""
     try:
@@ -198,6 +204,8 @@ def look(disk, was):
                     return '%s is to be started, but its start line is cut off' % e, ''
                 if not any(f.same('hearth/%s/linux.efi' % e, k) for k in was['kernels']):
                     return "%s is to be started, but its kernel isn't whole" % e, ''
+                if sum_wrong(f, e):
+                    return "%s is to be started, but its kernel's sum is another's" % e, ''
             return None, 'system %s' % s['good']
         for n in MAIN:
             if not f.same(n, was[n]):
@@ -212,6 +220,8 @@ def look(disk, was):
                 return '%s is to be started, but its start line is not there' % e, ''
             if f.same('hearth/%s/linux.efi' % e, was['hearth/a/linux.efi']) is False:
                 return "%s is to be started, but its kernel isn't whole" % e, ''
+            if sum_wrong(f, e):
+                return "%s is to be started, but its kernel's sum is another's" % e, ''
         l = pick(f, 'loader')
         lt = None
         if l:

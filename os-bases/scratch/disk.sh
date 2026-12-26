@@ -63,6 +63,9 @@ mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/hearth ::/hearth/a ::/hearth/b
 mcopy -i "$esp" "$out/boot/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 kernel() { # SLOT: its kernel, and the processor's microcode when there is one
   mcopy -i "$esp" "$out/bzImage" "::/hearth/$1/linux.efi"
+  # its size and sum, looked at before it's started (state/src/lib.rs, kernel_whole)
+  python3 -c 'import sys, zlib; k = open(sys.argv[1], "rb").read(); print("%d %08x" % (len(k), zlib.crc32(k)))' "$out/bzImage" > "$work/sum"
+  mcopy -o -i "$esp" "$work/sum" "::/hearth/$1/linux.sum"
   if [ -f "$out/ucode.img" ]; then mcopy -i "$esp" "$out/ucode.img" "::/hearth/$1/ucode.img"; fi
   if [ -n "${SYSTEM_VERSION:-}" ]; then echo "$SYSTEM_VERSION" > "$work/version"; mcopy -i "$esp" "$work/version" "::/hearth/$1/version"; fi
 }

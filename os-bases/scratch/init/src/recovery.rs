@@ -317,6 +317,12 @@ pub fn health(id: &str) -> R<Value> {
                     let slot = if st.good.len() == 1 { st.good.clone() } else { d.as_ref().and_then(|d| Set::read(&d.join("system"), &st.good).ok()).map(|x| x.slot).unwrap_or("a".into()) };
                     if !dir.join(&st.good).join("cmdline").exists() || !(dir.join(&st.good).join("linux.efi").exists() || dir.join(&slot).join("linux.efi").exists()) {
                         f.broken.push("its start-up files aren't all there".into());
+                    } else {
+                        let at = [&st.good, &slot].into_iter().map(|e| dir.join(e)).find(|d| d.join("linux.efi").exists()).unwrap_or(dir.clone());
+                        let sum = std::fs::read_to_string(at.join("linux.sum")).ok();
+                        if !std::fs::read(at.join("linux.efi")).is_ok_and(|k| hearth_bootstate::kernel_whole(&k, sum.as_deref())) {
+                            f.broken.push("its kernel isn't whole".into());
+                        }
                     }
                     f.broken.extend(slot_problem(&s, (slot == "b") as usize));
                 }

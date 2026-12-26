@@ -68,20 +68,34 @@ pub fn loader_sum(program: &[u8]) -> String {
     format!("{} {:08x}\n", program.len(), crc32(program))
 }
 
+/// The same for a kernel, in `linux.sum` beside `linux.efi`. `sum`: what that file says, None when there is none (a disk made before there
+/// were any): then nothing is known against it.
+pub fn kernel_whole(kernel: &[u8], sum: Option<&str>) -> bool {
+    kernel.starts_with(b"MZ") && sum.is_none_or(|s| s == loader_sum(kernel))
+}
+
 /// Whether this can be an entry's name: a, b, or g and a number.
 pub fn is_entry(v: &str) -> bool {
     v == "a" || v == "b" || (v.len() >= 2 && v.len() <= 9 && v.starts_with('g') && v[1..].bytes().all(|c| c.is_ascii_digit()))
 }
 
-pub fn crc32(data: &[u8]) -> u32 {
-    let mut c = !0u32;
-    for b in data {
-        c ^= *b as u32;
-        for _ in 0..8 {
+const CRC: [u32; 256] = {
+    let (mut t, mut i) = ([0u32; 256], 0);
+    while i < 256 {
+        let (mut c, mut k) = (i as u32, 0);
+        while k < 8 {
             c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+            k += 1;
         }
+        t[i] = c;
+        i += 1;
     }
-    !c
+    t
+};
+
+/// (By a table: a whole kernel goes through it at each start.)
+pub fn crc32(data: &[u8]) -> u32 {
+    !data.iter().fold(!0u32, |c, b| CRC[((c ^ *b as u32) & 255) as usize] ^ (c >> 8))
 }
 
 /// Why this one was picked, for the screen and the log.
@@ -277,6 +291,16 @@ mod tests {
 
     fn text(b: &[u8]) -> &str {
         core::str::from_utf8(b).unwrap()
+    }
+
+    #[test]
+    fn a_kernel_cut_off_in_the_middle_is_not_whole() {
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        let k = b"MZ and all of the rest";
+        let sum = loader_sum(k);
+        assert!(kernel_whole(k, Some(&sum)) && kernel_whole(k, None));
+        assert!(!kernel_whole(&k[..9], Some(&sum)) && !kernel_whole(b"", None) && !kernel_whole(k, Some("")));
+        assert!(!kernel_whole(b"MZ and all of the rust", Some(&sum)));
     }
 
     #[test]

@@ -295,7 +295,7 @@ impl Here {
                 look_inside(&f, |root| {
                     for (from, to) in [("boot/linux.efi", "linux.efi"), ("boot/ucode.img", "ucode.img")] {
                         if root.join(from).exists() {
-                            copy_checked(&root.join(from), &dir.join(to))?;
+                            if to == "linux.efi" { put_kernel(&root.join(from), &dir)? } else { copy_checked(&root.join(from), &dir.join(to))? };
                         }
                     }
                     if l.id == "kernel" && !dir.join("linux.efi").exists() {
@@ -409,6 +409,19 @@ pub fn copy_checked(from: &Path, to: &Path) -> R<()> {
     }
     std::fs::rename(&tmp, to).map_err(|e| format!("can't put {} in place: {e}", to.display()))?;
     settled(to).map_err(|e| format!("can't put {} in place: {e}", to.display()))
+}
+
+/// Puts a kernel in a system's or an update's folder, with its size and sum beside it: hearth-boot looks at them before it starts it. Only for
+/// one nothing is to start until this is done.
+pub fn put_kernel(from: &Path, dir: &Path) -> R<()> {
+    let sum = dir.join("linux.sum");
+    match std::fs::remove_file(&sum) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("can't change {}: {e}", sum.display())),
+        _ => {}
+    }
+    copy_checked(from, &dir.join("linux.efi"))?;
+    let k = std::fs::read(from).map_err(|e| format!("can't read {}: {e}", from.display()))?;
+    write_file(&sum, hearth_bootstate::loader_sum(&k).as_bytes())
 }
 
 /// A file under its new name, the folder it's in, and everything before them are on the drive itself.

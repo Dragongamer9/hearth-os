@@ -51,6 +51,14 @@ printf 'x' > "$w/x"; for f in EFI/BOOT/BOOTX64.EFI EFI/Hearth/hearth-boot.efi; d
 cp --sparse=always "$pc" "$w/before.img"; stick sp-mend "$w/writes.log" || fail "Recovery"; has sp-mend MENDED
 look mending mend "$w/before.img" "$w/writes.log" "$pc" 4; try_cuts mending 1
 "$here/run-disk.sh" "$pc" "$w/sp-last" "$w/started.steps" || fail "after Recovery"; has sp-last STARTED-AFTER-A-CUT
+# ---- a kernel cut off in the middle (it still begins right), in one system, then in the other: seen, and the other one starts; in both: still tried
+for s in a b; do
+  mcopy -n -i "$pc@@1M" "::/hearth/$s/linux.efi" "$w/k-$s"; head -c 6000000 "$w/k-$s" > "$w/k-half"; mcopy -o -i "$pc@@1M" "$w/k-half" "::/hearth/$s/linux.efi"
+  "$here/run-disk.sh" "$pc" "$w/sp-half-$s" "$w/started.steps" || fail "it doesn't start with half a kernel in system $s"; has "sp-half-$s" STARTED-AFTER-A-CUT
+  mcopy -o -i "$pc@@1M" "$w/k-$s" "::/hearth/$s/linux.efi"; done
+cat "$w"/sp-half-?.txt | grep -c "kernel isn't whole" | grep -qx 0 && fail "half a kernel isn't noticed"
+grep -h "kernel isn't whole" "$w"/sp-half-?.txt | sort | uniq -c
+rm -f "$w"/k-?  "$w/k-half"
 said_() { head -1 "$w/$1.txt"; }
 rm -f "${w:?}"/{sp,usb,before}.img "${w:?}/writes.log" "${w:?}/little.sqfs" "${w:?}"/*.steps; rm -rf "${w:?}/whole"
 echo "the start-up partition at every moment of installing ($(said_ installing)), of a whole new system and back ($(said_ updating)), and of Recovery ($(said_ mending)): what starts is whole each time, never empty"

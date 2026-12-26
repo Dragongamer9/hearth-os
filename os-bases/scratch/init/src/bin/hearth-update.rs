@@ -239,10 +239,9 @@ fn put_system(h: &mut update::Here, system: &Path, kernel: &Path, ucode: Option<
         h.state.before = None;
         slots::write(&h.esp, &h.state).map_err(|e| e.to_string())?;
     }
-    let k = dir.join("linux.efi");
     // Without its kernel hearth-boot never starts it. What belonged to the system before goes too: another processor fix or
     // number than this one's would be wrong.
-    for f in ["linux.efi", "ucode.img", "version"] {
+    for f in ["linux.efi", "linux.sum", "ucode.img", "version"] {
         let _ = std::fs::remove_file(dir.join(f));
     }
     unsafe { libc::sync() };
@@ -251,7 +250,7 @@ fn put_system(h: &mut update::Here, system: &Path, kernel: &Path, ucode: Option<
     if let Some(u) = ucode {
         update::copy_checked(u, &dir.join("ucode.img"))?;
     }
-    update::copy_checked(kernel, &k)?;
+    update::put_kernel(kernel, &dir)?;
     // Store updates that are newer than what the new system comes with stay on top of it.
     let came = update::look_inside(system, |r| Ok(layers::built_in(r)))?;
     let keep: Vec<_> = now.layers.into_iter().filter(|l| came.get(&l.id).is_none_or(|v| layers::newer(&l.version, v))).collect();

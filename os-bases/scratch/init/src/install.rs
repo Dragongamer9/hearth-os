@@ -296,7 +296,7 @@ pub(crate) struct Source {
 impl Source {
     /// A slot's own start-up files beside its start line: the kernel, the processors' fixes, and the system's number.
     pub(crate) fn put_boot(&self, dir: &Path) -> R<()> {
-        copy_checked(&self.kernel, &dir.join("linux.efi"))?;
+        crate::update::put_kernel(&self.kernel, dir)?;
         if let Some(u) = &self.ucode {
             copy_checked(u, &dir.join("ucode.img"))?;
         }
