@@ -355,7 +355,8 @@ closed properly: a Windows that's asleep (Fast Startup is that too; its other dr
 journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
 without playing the journal back. One Hearth itself had open when the power went is its own to put right. Start-up, recovery and swap
 partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. `tests.d/73-other-systems-drives.sh`
-compares every byte of a PC's two drives and its UEFI variables. An XFS drive always opens read-only (how it was
+compares every byte of a PC's two drives and its UEFI variables. The finished USB image goes through its first part too, and
+is looked into (`install/usb-check.sh`), before it's handed out. An XFS drive always opens read-only (how it was
 left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
 
 **Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by

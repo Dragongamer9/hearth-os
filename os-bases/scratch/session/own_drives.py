@@ -280,7 +280,7 @@ def try_stick():
     pc.run(as_me('setsid /usr/bin/hearth-files-app "%s" >/tmp/files.log 2>&1 &' % d.get('GAMES', {}).get('path', '')))
     time.sleep(12)
     pc.picture('hearth-scratch-own-files', close=True)
-    check('Files has the drive open and says it\'s read-only, and why', pc.shows('hello') and pc.shows('read-only', 'USB stick'), pc.words[:500])
+    check('Files has the drive open and says it\'s read-only, and why', pc.shows('hello') and pc.shows('read-only') and pc.shows('running from the USB'), pc.words[:1500])
 
     for n in (1, 2):
         pc.run('(sleep 1; loginctl suspend) &')
