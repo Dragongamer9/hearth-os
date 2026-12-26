@@ -2504,7 +2504,7 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-store", (1280.0, 800.0), (960.0, 620.0)))
-        .default_font(app::INTER)
+        .default_font(app::font())
         .font(one::FONT_XB)
         .font(one::FONT_B)
         .run()

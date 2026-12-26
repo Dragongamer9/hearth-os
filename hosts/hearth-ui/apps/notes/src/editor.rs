@@ -15,7 +15,7 @@ pub fn body_font(a: &App) -> Font {
     match a.prefs.font.as_str() {
         "serif" => SERIF,
         "mono" => MONO,
-        _ => hearth_ui::app::INTER,
+        _ => hearth_ui::app::font(),
     }
 }
 

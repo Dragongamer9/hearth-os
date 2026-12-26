@@ -1580,7 +1580,7 @@ fn main() -> iced::Result {
             danger: draw::rgb(0xff8a4c),
         }))
         .window(w)
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }
 

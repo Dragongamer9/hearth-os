@@ -95,7 +95,7 @@ pub fn run(file: &std::path::Path) -> ! {
     .subscription(subscription)
     .theme(|a: &App| app::iced_theme(&a.p))
     .window(w)
-    .default_font(app::INTER)
+    .default_font(app::font())
     .run();
     if let Err(e) = made {
         eprintln!("hearth-helper ask: the window couldn't open: {e}");

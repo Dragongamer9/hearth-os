@@ -863,7 +863,7 @@ mod tests {
 /// | square). A right-click on it opens Describe it, so even an app without menus can be changed. The window can always
 /// be moved (what's left of the bar moves it), and a window without Close still closes with Alt+F4 or Super+Q.
 pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: ui::G, title: &'a str, middle: Option<Element<'a, M>>, m: ui::TitleMsgs<M>, bg: Color, open: M) -> Element<'a, M> {
-    title_bar_with(p, d, ui::glyph(mark, p.accent, 16.0, 2.0), title, middle, m, bg, open)
+    title_bar_with(p, d, ui::bar_mark(p, mark), title, middle, m, bg, open)
 }
 
 /// [`title_bar`] with the app's own mark (a lettered tile, as the open-source apps' boards draw it) for the glyph.
@@ -883,6 +883,7 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
     use iced::widget::button;
     let p = *p;
     let mut mark = Some(mark);
+    let tall = ui::bar_tall();
     let style = d.knob("winbuttons");
     let wbtn = |id: &str| -> Element<'a, M> {
         let (g, msg, red, c) = match id {
@@ -892,7 +893,7 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
         };
         if style == "dots" {
             let dot = container(Space::new()).width(Length::Fixed(12.0)).height(Length::Fixed(12.0)).style(ui::boxed(c, 6.0, None));
-            return mouse_area(container(dot).center_x(Length::Fixed(22.0)).center_y(Length::Fixed(40.0))).on_press(msg).interaction(mouse::Interaction::Pointer).into();
+            return mouse_area(container(dot).center_x(Length::Fixed(22.0)).center_y(Length::Fixed(tall))).on_press(msg).interaction(mouse::Interaction::Pointer).into();
         }
         if let (Some(glass), false) = (round, style == "square") {
             // the board's round glass buttons: a circle of glass, lit under the pointer, red for close
@@ -911,10 +912,10 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
                     shadow: iced::Shadow::default(),
                     snap: true,
                 });
-            return container(b).padding(Padding { top: 0.0, right: 4.0, bottom: 0.0, left: 4.0 }).center_y(Length::Fixed(40.0)).into();
+            return container(b).padding(Padding { top: 0.0, right: 4.0, bottom: 0.0, left: 4.0 }).center_y(Length::Fixed(tall)).into();
         }
         let sq = style == "square";
-        button(container(ui::glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(if sq { 40.0 } else { 46.0 })).center_y(Length::Fixed(if sq { 32.0 } else { 40.0 })))
+        button(container(ui::glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(if sq { 40.0 } else { 46.0 })).center_y(Length::Fixed(if sq { 32.0 } else { tall })))
             .padding(0.0)
             .on_press(msg)
             .style(move |_: &Theme, st: button::Status| button::Style {
@@ -935,14 +936,14 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
     // the desktop you picked draws the window's buttons (theme::os), unless Describe it changed them or moved the bar's pieces
     let themed = style.is_empty() && round.is_none() && d.zone("titlebar").is_none() && !matches!(crate::theme::os(), crate::theme::Os::Hearth | crate::theme::Os::Windows);
     // a Mac's, GNOME's and Plasma's title sits in the middle; with something else in the bar the name comes first
-    let order: &[&str] = if themed && middle.is_none() { &["spacer", "title", "spacer", "minimize", "maximize", "close"] } else { &["mark", "title", "spacer", "middle", "spacer", "minimize", "maximize", "close"] };
+    let order: &[&str] = if themed && middle.is_none() && !crate::desk::shaped() { &["spacer", "title", "spacer", "minimize", "maximize", "close"] } else { &["mark", "title", "spacer", "middle", "spacer", "minimize", "maximize", "close"] };
     let own: Vec<String> = order.iter().filter(|x| has_min || !matches!(**x, "minimize" | "maximize")).map(|x| x.to_string()).collect();
     let placed = d.placed();
     let items: Vec<String> = match d.zone("titlebar") {
         Some(z) => z,
         None => own.iter().filter(|i| *i == "spacer" || !placed.contains(i)).cloned().collect(),
     };
-    let drag = || -> Element<'a, M> { mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fixed(40.0))).on_press(m.drag.clone()).on_double_click(m.maximize.clone()).on_right_press(open.clone()).into() };
+    let drag = || -> Element<'a, M> { mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fixed(tall))).on_press(m.drag.clone()).on_double_click(m.maximize.clone()).on_right_press(open.clone()).into() };
     let mut r = Row::new().align_y(iced::Center);
     let mut middle = middle;
     let mut dragged = false;
@@ -955,12 +956,12 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
             }
             "title" => {
                 // the Liquid Glass bar names the app larger, as its boards do
-                let name = if round.is_some() { ui::tb(title, 17.0, p.text) } else { ui::tm(title, 13.0, p.text) };
+                let name = if round.is_some() { ui::tb(title, 17.0, p.text) } else { ui::bar_name(&p, title, 13.0) };
                 let mut tr = Row::new().align_y(iced::Center).push(name.wrapping(iced::widget::text::Wrapping::None));
                 if d.open || d.studio_editing() {
                     tr = tr.push(container(editing::<M>(&p)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 }));
                 }
-                r = r.push(mouse_area(container(tr).padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 4.0 }).center_y(Length::Fixed(40.0))).on_press(m.drag.clone()).on_right_press(open.clone()));
+                r = r.push(mouse_area(container(tr).padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 4.0 }).center_y(Length::Fixed(tall))).on_press(m.drag.clone()).on_right_press(open.clone()));
             }
             "middle" => {
                 if let Some(mid) = middle.take() {
@@ -987,13 +988,13 @@ fn title_bar_any<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a, M>,
         }
     }
     if themed {
-        let (left, right) = ui::frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), 40.0, Space::new().into());
+        let (left, right) = ui::frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), tall, Space::new().into());
         r = Row::new().push(left).push(r).push(right).align_y(iced::Center);
     }
     if let Some(fm) = ui::frame_meter() {
         r = r.push(fm);
     }
-    let bar: Element<'a, M> = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(ui::boxed(bg, 0.0, None)).into();
+    let bar: Element<'a, M> = container(r).width(Length::Fill).height(Length::Fixed(tall)).style(ui::boxed(if crate::desk::shaped() { Color::TRANSPARENT } else { bg }, 0.0, None)).into();
     outline(&p, d.zone_changing("titlebar") || d.changing("winbuttons"), bar)
 }
 

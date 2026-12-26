@@ -1144,7 +1144,7 @@ fn main() -> iced::Result {
         return captions::run();
     }
     let w = app::window("hearth-listen", (1840.0, 840.0), (1100.0, 600.0));
-    iced::application(App::new, update, shown).title(|_: &App| "Hearth Listen".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, shown).title(|_: &App| "Hearth Listen".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }
 
 fn window_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {

@@ -1519,7 +1519,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-3d", (1280.0, 800.0), (960.0, 600.0));
-    iced::application(App::new, update_all, view).title(|a: &App| format!("Hearth 3D{}", a.file.as_ref().and_then(|f| f.file_name()).map(|f| format!(" · {}", f.to_string_lossy())).unwrap_or_default())).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update_all, view).title(|a: &App| format!("Hearth 3D{}", a.file.as_ref().and_then(|f| f.file_name()).map(|f| format!(" · {}", f.to_string_lossy())).unwrap_or_default())).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }
 
 /// update, with the Overlays list's switches (Tool 100–102) taken first.

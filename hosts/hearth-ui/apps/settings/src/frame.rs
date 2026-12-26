@@ -270,6 +270,10 @@ fn together<'a>(a: &'a App, parts: Vec<(&'static str, &'static str, &'static str
     c.into()
 }
 
+fn own_part(a: &App) -> Vec<(&'static str, &'static str, &'static str)> {
+    registry::page(a.page).map(|x| (x.id, x.label, x.desc)).into_iter().collect()
+}
+
 fn page_column(a: &App, search_here: bool) -> Column<'_, Msg> {
     let p = a.sh.p;
     // a kit page laid out or being arranged is drawn block by block (secs.rs split)
@@ -285,6 +289,11 @@ fn page_column(a: &App, search_here: bool) -> Column<'_, Msg> {
     };
     let body: Element<Msg> = if lead.is_empty() { body } else { Column::with_children(lead).spacing(4.0).push(Space::new().height(Length::Fixed(18.0))).push(body).into() };
     let body: Element<Msg> = if split { together(a, parts, body) } else { body };
+    // the theme's own page first (pers/own.rs), Hearth's own for the same things folded under it
+    let body: Element<Msg> = match crate::cats::pers::own::page(a, a.page).filter(|_| a.query.is_empty() || !search_here) {
+        Some(o) => column![o.map(Msg::Pers), Space::new().height(Length::Fixed(20.0)), head(&p, "More"), Space::new().height(Length::Fixed(4.0)), if split { body } else { together(a, own_part(a), body) }].into(),
+        None => body,
+    };
     // An asleep PC: what it had when it was last on, greyed, and nothing on it can be pressed (board 4); it still
     // scrolls (the cover is inside the scrollable and only takes presses).
     let body: Element<Msg> = if crate::pcs::asleep(a) {
@@ -410,7 +419,10 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         return frame_own(a, w);
     }
     let p = a.sh.p;
-    let rail_bg = Pal::mix(p.bg, p.panel, 0.55);
+    // (one color all over in the new Hearth look and the Android style)
+    let rail_bg = if hearth_ui::desk::shaped() { p.bg } else { Pal::mix(p.bg, p.panel, 0.55) };
+    // a whole theme's own window (os_rail.rs)
+    let plain = hearth_ui::theme::os() != Os::Hearth;
     let initial = a.sh.info.real.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "·".into());
     // Your account picture, round (pics.rs, read once off the window's thread); your initial until then or without one.
     let avatar: Element<'_, Msg> = match crate::pics::get(&a.sh.face, crate::pics::ROUND) {
@@ -419,18 +431,21 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
     };
     let who: Column<'_, Msg> = column![
         tb(if a.sh.info.real.is_empty() { "You".to_string() } else { a.sh.info.real.clone() }, 16.0, p.text),
-        t(format!("{} · {}", if a.sh.info.admin { "Administrator" } else { "Standard account" }, a.sh.info.host), 13.0, p.muted),
+        t(match hearth_ui::theme::os() { Os::Mac => "Your account".to_string(), Os::Windows => "Local account".to_string(), _ => format!("{} · {}", if a.sh.info.admin { "Administrator" } else { "Standard account" }, a.sh.info.host) }, 13.0, p.muted),
     ]
     .spacing(2.0);
     // The search field isn't one of the page's places: Y (Ctrl+F) puts the typing there.
     // Windows 11's look again (settings-windows-11, the owner, Nov 28): "Find a setting", Y beside it, an accent line under it.
-    let field = text_input("Find a setting", &a.query).id(nav::SEARCH).on_input(Msg::Query).size(14.0).padding(10.0).style(input_style(p));
+    let field = text_input(match hearth_ui::theme::os() { Os::Mac => "Search", Os::Plasma => "Search…", _ => "Find a setting" }, &a.query).id(nav::SEARCH).on_input(Msg::Query).size(14.0).padding(if plain { 7.0 } else { 10.0 }).style(input_style(p));
     let ycap = container(tb("Y", 11.0, p.text)).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(Color::TRANSPARENT, 12.0, Some((p.muted, 1.2))));
-    let search = column![
-        row![glyph(G::Search, p.muted, 16.0, 2.0), field, ycap].spacing(8.0).align_y(iced::Center).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 12.0 }),
-        container(Space::new()).width(Length::Fill).height(Length::Fixed(2.0)).style(ui::boxed(p.accent, 1.0, None)),
-    ];
-    let search = container(search).style(surface(p, Pal::mix(rail_bg, p.text, 0.06), p.r(10.0), None));
+    // Y is a controller's button: a theme's own field shows it once one (or the keyboard) is what you use
+    let cap: Element<'_, Msg> = if plain && !nav::shown() { Space::new().into() } else { ycap.into() };
+    let mut search = Column::new().push(row![glyph(G::Search, p.muted, 16.0, 2.0), field, cap].spacing(8.0).align_y(iced::Center).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 12.0 }));
+    // the accent line under it is Windows 11's
+    if matches!(hearth_ui::theme::os(), Os::Hearth | Os::Windows) {
+        search = search.push(container(Space::new()).width(Length::Fill).height(Length::Fixed(2.0)).style(ui::boxed(p.accent, 1.0, None)));
+    }
+    let search = container(search).style(surface(p, Pal::mix(rail_bg, p.text, 0.06), if hearth_ui::desk::shaped() { 20.0 } else { p.r(10.0) }, None));
     let ring = nav::shown() && !nav::in_page();
     let mut cats = Column::new().spacing(2.0);
     for (i, (id, label, _)) in CATEGORIES.iter().enumerate() {
@@ -445,7 +460,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         }
         let on = i == a.cat && a.query.is_empty();
         let mark = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(18.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 2.0, None));
-        let line = row![mark, glyph(cat_glyph(id), if on { p.accent } else { p.muted }, 18.0, 1.8), t1(*label, 15.0, p.text)].spacing(14.0).align_y(iced::Center);
+        let line = row![mark, glyph(cat_glyph(id), if hearth_ui::theme::os() == Os::Windows { crate::os_rail::color(i) } else if on { p.accent } else { p.muted }, 18.0, 1.8), t1(*label, 15.0, p.text)].spacing(14.0).align_y(iced::Center);
         let bg = if on { Pal::mix(rail_bg, p.text, 0.07) } else { Color::TRANSPARENT };
         cats = cats.push(
             mouse_area(container(line).padding(Padding { top: 6.0, right: 12.0, bottom: 6.0, left: 4.0 }).width(Length::Fill).style(row_style(p, bg, p.r(8.0), on && ring)))
@@ -488,27 +503,27 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         move |ps| {
             // a Mac has the search over you, GNOME and Plasma have no name on the left (you're under Users)
             let os = hearth_ui::theme::os();
-            if matches!(os, Os::Mac | Os::Gnome | Os::Plasma) {
+            if matches!(os, Os::Mac | Os::Gnome | Os::Plasma | Os::Rise | Os::Android) {
                 let search = ps.take("search");
                 let brand = ps.take("brand");
                 let mut c = Column::new().push(search).push(Space::new().height(Length::Fixed(10.0)));
                 if os == Os::Mac {
                     c = c.push(brand).push(Space::new().height(Length::Fixed(10.0)));
                 }
-                c = c.push(crate::pcs::picker(a)).push(Space::new().height(Length::Fixed(8.0))).push(ps.take("cats"));
+                c = c.push(pc_pick(a, 8.0)).push(ps.take("cats"));
                 let rail = container(c)
                     .padding(Padding { top: if os == Os::Plasma { 14.0 } else { 4.0 }, right: 12.0, bottom: 10.0, left: 12.0 })
                     .width(Length::Fixed(crate::os_rail::WIDTH))
                     .height(Length::Fill)
                     .style(surface(p, rail_bg, 0.0, None));
                 let mut main = Column::new();
-                if os == Os::Plasma {
+                if !matches!(os, Os::Mac | Os::Gnome) {
                     main = main.push(ps.take("title")).push(Space::new().height(Length::Fixed(14.0)));
                 }
                 let main = container(main.push(ps.take("page"))).padding(Padding { top: 14.0, right: 30.0, bottom: 0.0, left: 30.0 }).width(Length::Fill).height(Length::Fill);
                 return row![rail, main].height(Length::Fill).into();
             }
-            let rail = container(column![ps.take("brand"), Space::new().height(Length::Fixed(12.0)), crate::pcs::picker(a), Space::new().height(Length::Fixed(10.0)), ps.take("search"), Space::new().height(Length::Fixed(14.0)), ps.take("cats")])
+            let rail = container(column![ps.take("brand"), Space::new().height(Length::Fixed(12.0)), pc_pick(a, 10.0), ps.take("search"), Space::new().height(Length::Fixed(14.0)), ps.take("cats")])
                 .padding(Padding { top: 20.0, right: 18.0, bottom: 12.0, left: 18.0 })
                 .width(Length::Fixed(320.0))
                 .height(Length::Fill)
@@ -520,10 +535,15 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         Msg::Describe,
     );
 
-    let titlebar = crate::os_rail::bar(a, rail_bg).unwrap_or_else(|| hearth_ui::describe::title_bar(&p, &a.describe, G::Gear, "Hearth Settings", None, TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, p.glass_surface(rail_bg, p.text), Msg::Describe(hearth_ui::describe::DMsg::Open)));
+    let titlebar = crate::os_rail::bar(a, rail_bg).unwrap_or_else(|| {
+        let (mark, name) = crate::os_rail::mark(a);
+        hearth_ui::describe::title_bar_with(&p, &a.describe, mark, name, None, TitleMsgs { drag: Msg::Drag, maximize: Msg::Maximize, minimize: Some(Msg::Minimize), close: Msg::Close }, p.glass_surface(rail_bg, p.text), Msg::Describe(hearth_ui::describe::DMsg::Open))
+    });
     // The controller's buttons along the bottom again (settings-windows-11: A Select, B Back, Y Find a setting, LB / RB
     // between sections, ☰ Close).
-    let page = column![titlebar, body, hints(a)];
+    // A theme's own window shows them once keys or a controller are what you use.
+    let feet: Element<'_, Msg> = if plain && !nav::shown() { Space::new().into() } else { hints(a) };
+    let page = column![titlebar, body, feet];
     let base: Element<Msg> = container(page).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, 0.0, None)).into();
     // "Saved on <PC>" with Undo, over the page's bottom right for a few seconds
     let base: Element<Msg> = match crate::pcs::toast(a) {
@@ -533,10 +553,34 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
     ui::edges(with_dialogs(a, base), Msg::Resize)
 }
 
+/// Which PC's settings these are, with `gap` under it. A theme's own window has it only when there's another to pick.
+fn pc_pick(a: &App, gap: f32) -> Element<'_, Msg> {
+    if hearth_ui::theme::os() != Os::Hearth && a.pcs.list.is_empty() && crate::pcs::picked(a).is_none() {
+        return Space::new().into();
+    }
+    column![crate::pcs::picker(a), Space::new().height(Length::Fixed(gap))].into()
+}
+
+/// The page's name over it: smaller in the Windows 11 style, as its board draws it.
+fn big_title() -> f32 {
+    if hearth_ui::theme::os() == Os::Hearth { 34.0 } else { 27.0 }
+}
+
 fn crumbs(a: &App) -> Element<'_, Msg> {
     let p = a.sh.p;
     if !a.query.is_empty() {
-        return tb("Search", 34.0, p.text).into();
+        return tb("Search", big_title(), p.text).into();
+    }
+    // The theme's own page (Personalization › Taskbar)
+    if let Some(n) = crate::cats::pers::own::title(a.page) {
+        return row![
+            mouse_area(tb(CATEGORIES[a.cat].1, big_title(), p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(Msg::Cat(a.cat)).interaction(mouse::Interaction::Pointer),
+            glyph(G::Chevron, p.text, 18.0, 2.4),
+            tb(n, big_title(), p.text).wrapping(iced::widget::text::Wrapping::None)
+        ]
+        .spacing(12.0)
+        .align_y(iced::Center)
+        .into();
     }
     // A page made of several has one title, whichever part is open: its own, after its section's when it isn't that.
     if let Some(h) = registry::together(a.page) {
@@ -545,25 +589,25 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
         let whole = registry::together(up).map(|x| x.id) == Some(h.id);
         let mut r = Row::new().spacing(12.0).align_y(iced::Center);
         if whole {
-            r = r.push(tb(cat.1, 34.0, p.text));
+            r = r.push(tb(cat.1, big_title(), p.text));
         } else {
-            r = r.push(mouse_area(tb(cat.1, 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(Msg::Cat(a.cat)).interaction(mouse::Interaction::Pointer));
+            r = r.push(mouse_area(tb(cat.1, big_title(), p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(Msg::Cat(a.cat)).interaction(mouse::Interaction::Pointer));
             r = r.push(container(glyph(G::Chevron, p.text, 22.0, 2.4)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 }));
-            r = r.push(tb(registry::name(h), 34.0, p.text).wrapping(iced::widget::text::Wrapping::None));
+            r = r.push(tb(registry::name(h), big_title(), p.text).wrapping(iced::widget::text::Wrapping::None));
         }
         if let Some(sfx) = crate::pcs::crumb_suffix(a) {
-            r = r.push(tb(sfx.trim_start().to_string(), 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None));
+            r = r.push(tb(sfx.trim_start().to_string(), big_title(), p.muted).wrapping(iced::widget::text::Wrapping::None));
         }
         return r.into();
     }
     // Its own window: just the page's name.
     if a.window.is_some() {
-        return tb(registry::page(a.page).map(|x| x.label).unwrap_or("Settings"), 34.0, p.text).into();
+        return tb(registry::page(a.page).map(|x| x.label).unwrap_or("Settings"), big_title(), p.text).into();
     }
     // A section's front page: "Settings › System" and its line (cats/sections.rs); Home: "Home" and this PC.
     if let Some(t) = crate::cats::sections::title(&p, a.page) {
         if let Some(sfx) = crate::pcs::crumb_suffix(a) {
-            return row![t, tb(sfx, 34.0, p.muted)].align_y(iced::Center).into();
+            return row![t, tb(sfx, big_title(), p.muted)].align_y(iced::Center).into();
         }
         return t;
     }
@@ -578,7 +622,7 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
         }
         // Windows 11's look (settings-windows-11 home.png): just "Home"; this PC's name and version are on its card.
         let _ = bits;
-        return tb("Home", 34.0, p.text).into();
+        return tb("Home", big_title(), p.text).into();
     }
     let cat = CATEGORIES[a.cat];
     let mut chain = registry::chain(a.page);
@@ -588,9 +632,9 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
     if landing {
         let label = registry::page(a.page).map(|x| x.label).unwrap_or(cat.1);
         if let Some(sfx) = crate::pcs::crumb_suffix(a) {
-            return row![tb(label, 34.0, p.text), tb(sfx, 34.0, p.muted)].align_y(iced::Center).into();
+            return row![tb(label, big_title(), p.text), tb(sfx, big_title(), p.muted)].align_y(iced::Center).into();
         }
-        return tb(label, 34.0, p.text).into();
+        return tb(label, big_title(), p.text).into();
     }
     chain.retain(|x| x.id != cat.2);
     // The whole path: the category, then the pages down to this one. A long one (Bluetooth & devices › Bluetooth ›
@@ -611,7 +655,7 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
     let chev = || container(glyph(G::Chevron, p.text, 22.0, 2.4)).padding(Padding { top: 6.0, right: 0.0, bottom: 0.0, left: 0.0 });
     let mut r = Row::new().spacing(12.0).align_y(iced::Center);
     if cut {
-        r = r.push(mouse_area(tb("…", 34.0, p.muted)).on_press(Msg::Cat(a.cat)).interaction(mouse::Interaction::Pointer)).push(chev());
+        r = r.push(mouse_area(tb("…", big_title(), p.muted)).on_press(Msg::Cat(a.cat)).interaction(mouse::Interaction::Pointer)).push(chev());
     }
     let n = shown.len();
     for (i, (label, go)) in shown.into_iter().enumerate() {
@@ -619,15 +663,15 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
             r = r.push(chev());
         }
         if i + 1 == n {
-            r = r.push(tb(label, 34.0, p.text).wrapping(iced::widget::text::Wrapping::None));
+            r = r.push(tb(label, big_title(), p.text).wrapping(iced::widget::text::Wrapping::None));
         } else {
-            r = r.push(mouse_area(tb(label, 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(go).interaction(mouse::Interaction::Pointer));
+            r = r.push(mouse_area(tb(label, big_title(), p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(go).interaction(mouse::Interaction::Pointer));
         }
     }
     // Another PC picked: its name after the page's, on every page (it was only on a section's front page; board 6
     // shows "Power & battery · chris-hearth").
     if let Some(sfx) = crate::pcs::crumb_suffix(a) {
-        r = r.push(tb(sfx.trim_start().to_string(), 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None));
+        r = r.push(tb(sfx.trim_start().to_string(), big_title(), p.muted).wrapping(iced::widget::text::Wrapping::None));
     }
     r.into()
 }
@@ -817,7 +861,7 @@ fn frame_b(a: &App) -> Element<'_, Msg> {
     let mut tabs = Row::new().spacing(2.0).align_y(iced::Center).push(keycap(&p, "LB")).push(Space::new().width(Length::Fixed(4.0)));
     for (i, (_, label, _)) in TABS.iter().enumerate() {
         let lit = i == tab;
-        let l = t1(*label, 14.0, if lit { p.ink } else { p.muted }).font(if lit { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER });
+        let l = t1(*label, 14.0, if lit { p.ink } else { p.muted }).font(if lit { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::font() });
         tabs = tabs.push(mouse_area(container(l).padding(Padding { top: 7.0, right: 16.0, bottom: 7.0, left: 16.0 }).style({
             move |theme| if lit { accent_surface(p, p.accent, p.ink, p.r(10.0), None)(theme) }
             else { ui::boxed(Color::TRANSPARENT, p.r(10.0), None)(theme) }
@@ -839,7 +883,7 @@ fn frame_b(a: &App) -> Element<'_, Msg> {
         for pg in tab_list(tab) {
             let lit = pg.id == top || pg.id == a.page;
             let mark = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(22.0)).style(ui::boxed(if lit { p.accent } else { Color::TRANSPARENT }, 2.0, None));
-            let l = t1(pg.label, 15.0, p.text).font(if lit { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER });
+            let l = t1(pg.label, 15.0, p.text).font(if lit { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::font() });
             let line = row![mark, glyph(page_glyph(pg.id), if lit { p.accent } else { p.muted }, 18.0, 1.8), l].spacing(12.0).align_y(iced::Center);
             list = list.push(
                 mouse_area(container(line).padding(Padding { top: 10.0, right: 14.0, bottom: 10.0, left: 4.0 }).width(Length::Fill).style(row_style(p, if lit { p.panel } else { Color::TRANSPARENT }, p.r(12.0), lit && ring)))

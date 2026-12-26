@@ -58,7 +58,7 @@ pub struct St {
 }
 
 fn txt(f: &mut Frame, s: &str, at: Point, size: f32, c: Color, bold: bool) {
-    let font = if bold { Font { weight: iced::font::Weight::Semibold, ..hearth_ui::app::INTER } } else { hearth_ui::app::INTER };
+    let font = if bold { Font { weight: iced::font::Weight::Semibold, ..hearth_ui::app::font() } } else { hearth_ui::app::font() };
     f.fill_text(Text { content: s.to_string(), position: at, color: c, size: Pixels(size), font, ..Text::default() });
 }
 

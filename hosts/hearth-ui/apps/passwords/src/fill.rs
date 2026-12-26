@@ -350,6 +350,6 @@ pub fn run_fill() -> iced::Result {
         .subscription(|_: &Chooser| Subscription::batch([iced::keyboard::listen().map(F::Key)]))
         .theme(|c: &Chooser| hearth_ui::app::iced_theme(&c.p))
         .window(w)
-        .default_font(hearth_ui::app::INTER)
+        .default_font(hearth_ui::app::font())
         .run()
 }

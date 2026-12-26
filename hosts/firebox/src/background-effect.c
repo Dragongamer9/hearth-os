@@ -26,9 +26,11 @@
 #include <wlr/util/log.h>
 #include <scenefx/types/wlr_scene.h>
 #include "common/dir.h"
+#include "common/macros.h"
 #include "common/mem.h"
 #include "config/rcxml.h"
 #include "labwc.h"
+#include "view.h"
 #include "ext-background-effect-v1-protocol.h"
 
 #define MANAGER_VERSION 1
@@ -50,6 +52,7 @@ struct effect_surface {
 	struct wl_listener blur_destroy;
 	struct wl_list link;             /* effects.surfaces */
 
+	bool square;                     /* maximized, tiled or full screen: no round corners (background_effect_round) */
 	bool automatic;                  /* Hearth's own app window, blurred without asking (background_effect_auto) */
 	int auto_w, auto_h, auto_r;      /* the rounded shape it was given last */
 	bool auto_alpha;                 /* its picture was see-through when last told (see_through) */
@@ -72,7 +75,7 @@ static void update(struct effect_surface *es);
 static char quality[16] = "auto";
 
 static char apps[64] = "hearth-";
-static int window_radius = 0;   /* Hearth's app windows are square (their own title bar, no rounded window) */
+static int window_radius = 0;   /* Hearth's app windows are square, unless the desktop's theme rounds them (Mantel writes it) */
 
 /*
  * Hearth's own frames (the owner, Dec 12, 2026: "need to remove the ugly border"): windows with this app id bring
@@ -599,11 +602,12 @@ auto_refresh(struct effect_surface *es)
 		return;
 	}
 	int w = es->surface->current.width, h = es->surface->current.height;
-	if (w != es->auto_w || h != es->auto_h || effects.window_radius != es->auto_r) {
-		rounded_region(&es->current, w, h, effects.window_radius);
+	int r = es->square ? 0 : effects.window_radius;
+	if (w != es->auto_w || h != es->auto_h || r != es->auto_r) {
+		rounded_region(&es->current, w, h, r);
 		es->auto_w = w;
 		es->auto_h = h;
-		es->auto_r = effects.window_radius;
+		es->auto_r = r;
 		es->shapes_dirty = true;
 	}
 }
@@ -646,6 +650,37 @@ background_effect_auto(struct wlr_surface *surface, const char *app_id)
 	auto_refresh(es);
 	update(es);
 	wlr_log(WLR_INFO, "firebox: Liquid Glass behind %s", app_id);
+}
+
+void
+background_effect_round(struct wlr_surface *surface, const char *app_id, bool square)
+{
+	if (!surface || !effects.apps[0] || !app_id || strncmp(app_id, effects.apps, strlen(effects.apps))) {
+		return;
+	}
+	struct wlr_addon *had = wlr_addon_find(&surface->addons, NULL, &addon_impl);
+	if (had) {
+		struct effect_surface *es = wl_container_of(had, es, addon);
+		if (es->automatic && es->square != square) {
+			es->square = square;
+			auto_refresh(es);
+			update(es);
+		}
+	}
+	struct wlr_scene_buffer *buffer = find_buffer(&server.scene->tree.node, surface);
+	if (!buffer) {
+		return;
+	}
+	int r = square ? 0 : effects.window_radius;
+	r = MIN(r, MIN(surface->current.width, surface->current.height) / 2);
+	struct fx_corner_radii corners = corner_radii_new(r, r, r, r);
+	if (fx_corner_radii_eq(buffer->corners, corners)) {
+		return;
+	}
+	buffer->corners = corners;
+	float opacity = buffer->opacity;
+	buffer->opacity = -1;   /* so the whole window is drawn again (as motion.c does) */
+	wlr_scene_buffer_set_opacity(buffer, opacity);
 }
 
 /* ---------------------------------------------------------------- the manager */
@@ -763,6 +798,13 @@ background_effect_reconfigure(void)
 			auto_refresh(es);
 		}
 		update(es);
+	}
+	if (effects.window_radius != radius_before) {
+		struct view *view;   /* the open windows too, not only at their next picture */
+		wl_list_for_each(view, &server.views, link) {
+			background_effect_round(view->surface, view->app_id, view->fullscreen
+				|| view->maximized != VIEW_AXIS_NONE || view->tiled || view->tiled_region);
+		}
 	}
 }
 

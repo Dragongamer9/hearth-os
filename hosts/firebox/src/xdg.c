@@ -264,6 +264,8 @@ handle_commit(struct wl_listener *listener, void *data)
 
 	/* Firebox: Hearth's own app windows that are see-through get the blur behind them (background-effect.c) */
 	background_effect_auto(view->surface, view->app_id);
+	background_effect_round(view->surface, view->app_id, view->fullscreen || view->maximized != VIEW_AXIS_NONE
+		|| view->tiled || view->tiled_region);
 
 	struct wlr_box size = xdg_surface->geometry;
 	bool update_required = false;

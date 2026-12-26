@@ -179,6 +179,8 @@ ShellRoot {
                     if (ch.status === Component.Ready) hintWin = ch.createObject(perScreen, { screen: perScreen.modelData });
                     else console.warn("Mantel: the controller hints couldn't load: " + ch.errorString());
                 }
+                // The corners of the screen that do something (Settings.hotCorners); by file name: a problem in it only loses the corners
+                Loader { active: Object.keys(Settings.hotCorners || {}).some(k => !!Settings.hotCorners[k]); Component.onCompleted: setSource("HotCorners.qml", { screen: perScreen.modelData }) }
                 EdgeSwipes {
                     screen: modelData
                     onSwiped: edge => {

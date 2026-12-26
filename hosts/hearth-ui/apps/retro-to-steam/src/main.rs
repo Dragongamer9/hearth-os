@@ -671,6 +671,6 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-retro-to-steam", (1600.0, 920.0), (1100.0, 640.0)))
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }

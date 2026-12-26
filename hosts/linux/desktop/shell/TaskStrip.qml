@@ -59,7 +59,9 @@ Item {
             // One of Hearth's own windows (Files…) whose app is pinned goes with its pin (the dot under it, board 1).
             const ownPin = own ? AppIcons.ownName(t.title) : "";
             if (ownPin && byKey[ownPin] && byKey[ownPin].pinned) { byKey[ownPin].windows.push(t); continue; }
-            const key = own ? "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
+            let key = own ? "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
+            // (Group windows of the same app off: the second window has its own button beside the first)
+            if (!Settings.taskGroup && byKey[key] && byKey[key].windows.length) { out.splice(out.indexOf(byKey[key]) + byKey[key].windows.length, 0, { key: key + "#" + (byKey[key].more = (byKey[key].more || 0) + 1), id: entry ? entry.id : "", entry: entry, pinned: false, own: own, windows: [t] }); continue; }
             if (!byKey[key]) {
                 byKey[key] = { key: key, id: entry ? entry.id : "", entry: entry, pinned: false, own: own, windows: [] };
                 out.push(byKey[key]);
@@ -252,6 +254,14 @@ Item {
                     source: task.modelData.own ? AppIcons.own(task.wins.length ? task.wins[0].title : "") : ""
                     icon: task.modelData.entry ? (task.modelData.entry.icon || "") : ""
                     appId: task.wins.length ? (task.wins[0].appId || "") : (task.modelData.id || "")
+                }
+                Rectangle {   // the app's own count, as in the dock (Settings.taskBadges)
+                    readonly property var info: Settings.taskBadges ? NotifyHub.badgeFor(task.modelData.id || (task.wins.length ? task.wins[0].appId : "")) : null
+                    visible: !!info && info.count > 0
+                    z: 10; x: parent.width - width; y: 0
+                    width: Math.max(height, many.implicitWidth + 8); height: Math.max(14, Math.round(strip.side * 0.36)); radius: height / 2
+                    color: Theme.accent
+                    Text { id: many; anchors.centerIn: parent; text: parent.info ? (parent.info.count > 99 ? "99+" : parent.info.count) : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: Math.round(parent.height * 0.68); font.bold: true }
                 }
             }
         }

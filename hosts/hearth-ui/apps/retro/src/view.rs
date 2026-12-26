@@ -184,15 +184,19 @@ fn top_bar(a: &App) -> E<'_> {
     if !a.game_mode {
         // in the desktop, a window: Edit layout (always findable) and its buttons
         r = r.push(gap(12.0, 1.0)).push(chip(&p, "Edit layout", Ck::Ghost, 36.0, 13.0, Some(Msg::Describe(hearth_ui::arrange::edit_layout()))));
-        for (g, m) in [(G::Minimize, Msg::Min), (G::Maximize, Msg::Max), (G::Close, Msg::Close)] {
-            r = r.push(button(container(ui::glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(36.0))).padding(0.0).on_press(m).style(move |_: &Theme, st: button::Status| button::Style {
+        let wb = |g: G, m: Msg| -> E<'_> {
+            button(container(ui::glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(36.0))).padding(0.0).on_press(m).style(move |_: &Theme, st: button::Status| button::Style {
                 background: Some(Background::Color(if matches!(st, button::Status::Hovered) { glass_tint(&p, p.hover()) } else { Color::TRANSPARENT })),
                 text_color: p.text,
                 border: Border::default(),
                 shadow: Shadow::default(),
                 snap: true,
-            }));
-        }
+            })
+            .into()
+        };
+        // the window's buttons as the desktop you picked has them, at the end it has them (ui::frame_buttons)
+        let (left, right) = ui::frame_buttons(&p, Some(Msg::Min), Msg::Max, Msg::Close, 44.0, row![wb(G::Minimize, Msg::Min), wb(G::Maximize, Msg::Max), wb(G::Close, Msg::Close)].into());
+        r = row![left, r, right].align_y(iced::Center);
     }
     container(r)
         .padding(pad(0.0, 48.0, 0.0, 48.0))

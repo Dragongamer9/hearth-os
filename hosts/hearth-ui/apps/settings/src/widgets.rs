@@ -130,6 +130,8 @@ pub fn switch<'a, M: Clone + Send + 'static>(p: &Pal, on: bool, msg: Option<M>) 
     let slot = nav::control(Kind::Toggle(on), msg.iter().cloned().map(act).collect(), Vec::new(), Vec::new(), String::new(), if on { "On".into() } else { "Off".into() });
     let k = if b { 20.0 } else { 16.0 };
     let knob_color = if on { p.ink } else if b { Pal::mix(p.text, p.muted, 0.3) } else { p.text };
+    // the other desktops' knobs are white (Hearth's new look and the Android style keep theirs)
+    let knob_color = if matches!(hearth_ui::theme::os(), hearth_ui::theme::Os::Windows | hearth_ui::theme::Os::Mac | hearth_ui::theme::Os::Gnome | hearth_ui::theme::Os::Plasma) { Color::WHITE } else { knob_color };
     let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(ui::boxed(knob_color, k / 2.0, None));
     let inner: E<'a, M> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
     let track = container(inner)
@@ -137,7 +139,7 @@ pub fn switch<'a, M: Clone + Send + 'static>(p: &Pal, on: bool, msg: Option<M>) 
         .width(Length::Fixed(if b { 52.0 } else { 46.0 }))
         .height(Length::Fixed(if b { 28.0 } else { 24.0 }))
         .style(switch_track_style(p, on, b, knob_color));
-    let r: E<'a, M> = if b { track.into() } else { row![t(if on { "On" } else { "Off" }, sz(13.0), p.muted), track].spacing(12.0).align_y(iced::Center).into() };
+    let r: E<'a, M> = if b || hearth_ui::theme::os() != hearth_ui::theme::Os::Hearth { track.into() } else { row![t(if on { "On" } else { "Off" }, sz(13.0), p.muted), track].spacing(12.0).align_y(iced::Center).into() };
     let r = match msg {
         Some(m) => mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => r,
@@ -181,7 +183,7 @@ fn segmented<'a, M: Clone + 'a>(p: Pal, items: Vec<(String, bool, Option<M>)>) -
     let mut r = Row::new().spacing(2.0);
     for (label, on, msg) in items {
         let fg = if on { p.ink } else if msg.is_some() { if b { p.muted } else { p.text } } else { Pal::a(p.muted, 0.6) };
-        let cell = container(t1(label, sz(13.0), fg).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER }))
+        let cell = container(t1(label, sz(13.0), fg).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::font() }))
             .padding(Padding { top: sz(6.0), right: if b { 18.0 } else { 14.0 }, bottom: sz(6.0), left: if b { 18.0 } else { 14.0 } })
             .style({
                 let radius = p.r(if b { 8.0 } else { 6.0 });

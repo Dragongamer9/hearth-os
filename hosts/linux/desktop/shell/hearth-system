@@ -843,6 +843,8 @@ WINDOWS_KEYS = {
     'followMouse': ('bool',),            # focus follows the pointer (<focus><followMouse>)
     'raiseOnFocus': ('bool',),           # the window under the pointer comes to the front too (<raiseOnFocus>)
     'snapEdges': ('bool',),              # drag to an edge or corner for half or a quarter (<snapping><range>)
+    'titleDouble': (('max', 'iconify', 'none'),),   # what a double click on a title bar does
+    'middlePaste': ('bool',),            # the middle button pastes what's selected (<core><primarySelection>)
     'topMaximize': ('bool',),            # drag to the top to maximize (<snapping><topMaximize>)
     'adaptiveSync': (('no', 'yes', 'fullscreen'),),   # VRR / FreeSync (<core><adaptiveSync>)
     'allowTearing': ('bool',),           # tearing in full-screen games that ask (<core><allowTearing>)
@@ -896,6 +898,9 @@ def rc_with_windows(text, w):
         text = re.sub(r'<range inner="\d+" outer="\d+"\s*/>', '<range inner="%s" outer="%s" />' % (r, r), text, count=1)
         if not w['snapEdges']:
             text = re.sub(r'<cornerRange>\d+</cornerRange>', '<cornerRange>0</cornerRange>', text, count=1)
+    if w.get('titleDouble') in ('iconify', 'none'):
+        act = '<action name="%s" />' % {'iconify': 'Iconify', 'none': 'None'}[w['titleDouble']]
+        text = text.replace('</mouse>', '  <context name="TitleBar">\n      <mousebind button="Left" action="DoubleClick">%s</mousebind>\n    </context>\n  </mouse>' % act, 1)
     if 'topMaximize' in w:
         text = re.sub(r'<topMaximize>\w+</topMaximize>', '<topMaximize>%s</topMaximize>' % _yn(w['topMaximize']), text, count=1)
     core = []
@@ -903,6 +908,8 @@ def rc_with_windows(text, w):
         core.append(('adaptiveSync', w['adaptiveSync']))
     if 'allowTearing' in w:
         core.append(('allowTearing', _yn(w['allowTearing'])))
+    if 'middlePaste' in w:
+        core.append(('primarySelection', _yn(w['middlePaste'])))
     for tag, v in core:
         if re.search(r'<%s>' % tag, text):
             text = re.sub(r'<%s>[^<]*</%s>' % (tag, tag), '<%s>%s</%s>' % (tag, v, tag), text, count=1)
@@ -916,7 +923,7 @@ def windows_status():
     rc = read(os.path.join(LABWC_DIR, 'rc.xml'))
     m = re.search(r'<desktops number="(\d+)"', rc)
     base = {'desktops': int(m.group(1)) if m else 4, 'followMouse': False, 'raiseOnFocus': False, 'snapEdges': True,
-            'topMaximize': '<topMaximize>yes' in rc, 'adaptiveSync': 'no', 'allowTearing': False}
+            'topMaximize': '<topMaximize>yes' in rc, 'titleDouble': 'max', 'middlePaste': True, 'adaptiveSync': 'no', 'allowTearing': False}
     base.update(w)
     return dict(base, labwc=os.environ.get('HEARTH_WM', 'labwc') != 'kwin')
 

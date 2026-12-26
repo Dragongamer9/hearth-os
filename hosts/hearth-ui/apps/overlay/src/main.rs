@@ -766,7 +766,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-overlay", (700.0, 780.0), (560.0, 560.0));
-    iced::application(App::new, update, view).title(|_: &App| "Hearth Overlay".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, view).title(|_: &App| "Hearth Overlay".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }
 
 #[test]

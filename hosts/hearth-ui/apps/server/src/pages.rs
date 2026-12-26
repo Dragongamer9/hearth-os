@@ -7,7 +7,6 @@
 use crate::brain;
 use crate::draw::{self, a as alpha, icon, rgb, Memo};
 use crate::{arr, f, s, truthy, App, Msg};
-use hearth_ui::app::INTER;
 use hearth_ui::ui::weight;
 use iced::font::Weight;
 use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
@@ -22,10 +21,10 @@ fn boxed(bg: Color, r: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> co
     hearth_ui::ui::boxed(bg, r, line)
 }
 fn tx<'a>(v: impl Into<String>, size: f32, c: Color) -> iced::widget::Text<'a> {
-    text(v.into()).size(size).color(c).font(INTER).wrapping(Wrapping::None)
+    text(v.into()).size(size).color(c).font(hearth_ui::app::font()).wrapping(Wrapping::None)
 }
 fn txw<'a>(v: impl Into<String>, size: f32, c: Color) -> iced::widget::Text<'a> {
-    text(v.into()).size(size).color(c).font(INTER).wrapping(Wrapping::Word)
+    text(v.into()).size(size).color(c).font(hearth_ui::app::font()).wrapping(Wrapping::Word)
 }
 fn txs<'a>(v: impl Into<String>, size: f32, c: Color) -> iced::widget::Text<'a> {
     tx(v, size, c).font(weight(Weight::Semibold))
@@ -34,7 +33,7 @@ fn txb<'a>(v: impl Into<String>, size: f32, c: Color) -> iced::widget::Text<'a> 
     tx(v, size, c).font(weight(Weight::Bold))
 }
 fn sp<'a>(v: impl Into<String>, size: f32, c: Color, bold: bool) -> Span<'a, (), Font> {
-    Span::new(v.into()).size(size).color(c).font(if bold { weight(Weight::Bold) } else { INTER })
+    Span::new(v.into()).size(size).color(c).font(if bold { weight(Weight::Bold) } else { hearth_ui::app::font() })
 }
 fn rich<'a>(v: Vec<Span<'a, (), Font>>) -> E<'a> {
     Rich::<'a, (), Msg>::from_iter(v).into()
@@ -450,7 +449,7 @@ fn ctext(f: &mut Frame, s: &str, x: f32, y: f32, size: f32, c: Color, bold: bool
         position: Point::new(x, y),
         color: c,
         size: size.max(4.0).into(),
-        font: if bold { weight(Weight::Semibold) } else { INTER },
+        font: if bold { weight(Weight::Semibold) } else { hearth_ui::app::font() },
         align_x: if center { Alignment::Center } else { Alignment::Left },
         ..canvas::Text::default()
     });

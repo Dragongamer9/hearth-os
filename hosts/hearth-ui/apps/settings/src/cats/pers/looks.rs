@@ -965,6 +965,8 @@ pub fn look_more(a: &App) -> E<'_> {
     c = c.push(head(&p, "Apps"));
     let af = sh.d_bool("appsFollow", true);
     c = c.push(irow(&p, Ic::G(G::Palette), "Apps follow Hearth", if af { "Qt, KDE and GTK apps use the look's colours and your accent" } else { "Qt, KDE and GTK apps keep their own colours (Breeze and Adwaita)" }, switch(&p, af, Some(Msg::AppsFollow(!af)))));
+    let tf = sh.d_bool("terminalFollows", true);
+    c = c.push(irow(&p, Ic::Edit, "The terminal follows too", if tf { "Hearth Terminal uses the look's colors" } else { "Hearth Terminal keeps its own colors" }, switch(&p, tf, Some(Msg::Set(json!({ "terminalFollows": !tf }))))));
     c = c.push(small(&p, "Apps already open change the next time they're opened. Hearth's own apps always follow the look."));
     c = c.push(head(&p, "After you sign in"));
     let cur = sh.d_str("signinSplash");

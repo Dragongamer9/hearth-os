@@ -17,6 +17,7 @@ pub mod kit;
 pub mod kwin;
 pub mod layout;
 pub mod looks;
+pub mod own;
 pub mod themes;
 pub mod win;
 
@@ -57,6 +58,8 @@ pub struct State {
     pub lay: layout::Lay,
     // Themes
     pub th: themes::Th,
+    /// the theme's own page (own.rs)
+    pub own: own::Own,
     // Bar and dock
     pub panels: Option<Value>,
     pub panel_err: String,
@@ -126,6 +129,10 @@ pub enum Msg {
     Open(&'static str),
     Close,
     Go(&'static str),
+    /// The theme's own page (own.rs)
+    Own(own::OMsg),
+    /// Asked of Mantel (hearth-mantel-ipc call …)
+    Mantel(&'static [&'static str]),
     // Desktop layout
     Lay(layout::LMsg),
     // Themes
@@ -213,7 +220,8 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
         ("fonts", "font") => st.pick = Some("font"),
         _ => {}
     }
-    match page {
+    let mine = own::open(&mut st.own, page);
+    let theirs = match page {
         "appearance" => Task::batch([
             Task::perform(kit::run_in(looks::status_cmd(), String::new()), Msg::LooksSt),
             Task::perform(kit::run_in(kit::sh_t(looks::PICTURES, 10), String::new()), Msg::Pictures),
@@ -243,7 +251,8 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
         }
         "windows" => Task::perform(kit::run_in(kit::job("hearth-system", &["windows"]), String::new()), Msg::Win),
         _ => Task::none(),
-    }
+    };
+    Task::batch([mine, theirs])
 }
 
 /// desktop.json: these keys, merged in (atomic, .bak, the change history: red flag 9).
@@ -257,6 +266,14 @@ pub fn kde(cmd: Vec<String>) -> Task<Msg> {
 }
 
 pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
+    // a choice made in one of own.rs's lists closes it (a corner's goes back to the corners)
+    if matches!(m, Msg::Set(_) | Msg::WinSet(_) | Msg::Own(_) | Msg::Th(_)) {
+        st.pick = match st.pick {
+            Some(id) if id.starts_with("own-corner-") => Some("own-corners"),
+            Some(id) if id.starts_with("own-") => None,
+            x => x,
+        };
+    }
     match m {
         Msg::Arrange(_) => return Task::none(),
         Msg::Did(o) => sh.result("That setting couldn't be saved", &o),
@@ -270,7 +287,17 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Set(v) => return save(sh, v),
         Msg::Lay(l) => return layout::update(&mut st.lay, l),
         Msg::Th(m) => return themes::update(&mut st.th, m),
-        Msg::Go(id) => sh.go(id),
+        Msg::Go(id) => {
+            st.pick = None;
+            sh.go(id);
+        }
+        Msg::Own(m) => return own::update(sh, &mut st.own, m),
+        Msg::Mantel(args) => {
+            st.pick = None;
+            let mut c = vec!["hearth-mantel-ipc".to_string(), "call".into()];
+            c.extend(args.iter().map(|x| x.to_string()));
+            return Task::perform(run::spawn(c), Msg::Did);
+        }
         Msg::Win(o) => match kit::answer(&o) {
             Ok(v) if v.is_object() => st.win = Some(v),
             _ => sh.result("Couldn't read the window settings", &o),
@@ -324,6 +351,9 @@ pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
         return None;
     }
     let id = st.pick?;
+    if let Some(d) = own::dialog(a, id) {
+        return Some((d, Some(Msg::Close)));
+    }
     let d = match a.page {
         "appearance" => looks::dialog(a, id),
         "bar-dock" | "wallpaper-more" => desk::dialog(a, id),

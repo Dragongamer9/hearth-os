@@ -1274,7 +1274,7 @@ pub fn choices<'a, M: Clone + Send + 'static>(p: &Pal, items: Vec<(String, bool,
     let mut r = Row::new().spacing(6.0);
     for (label, on, msg) in items {
         let fg = if on { p.ink } else if msg.is_some() { p.text } else { p.muted };
-        let cell = container(t1(label, sz(13.0), fg).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER }))
+        let cell = container(t1(label, sz(13.0), fg).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::font() }))
             .padding(Padding { top: sz(6.0), right: 14.0, bottom: sz(6.0), left: 14.0 })
             .style(crate::widgets::accent_surface(p.to_owned(), if on { p.accent } else { Pal::mix(p.panel, p.bg, 0.4) }, if on { p.ink } else { p.text }, p.r(6.0), None));
         r = r.push(match msg {

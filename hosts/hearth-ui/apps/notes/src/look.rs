@@ -272,7 +272,7 @@ pub fn hints<'a, M: 'a>(p: &Pal, left: Vec<E<'a, M>>, right: Vec<E<'a, M>>) -> E
 /// Hearth Notes' mark: the accent square with its N.
 pub fn mark<'a, M: 'a>(p: &Pal, size: f32) -> E<'a, M> {
     let a = p.accent;
-    container(text("N").size(size * 0.5).color(p.ink).font(Font { weight: iced::font::Weight::ExtraBold, ..hearth_ui::app::INTER }))
+    container(text("N").size(size * 0.5).color(p.ink).font(Font { weight: iced::font::Weight::ExtraBold, ..hearth_ui::app::font() }))
         .center_x(Length::Fixed(size))
         .center_y(Length::Fixed(size))
         .style(grad(135.0, Pal::mix(a, Color::WHITE, 0.08), Pal::mix(a, Color::BLACK, 0.18), (size * 0.22).round(), None))

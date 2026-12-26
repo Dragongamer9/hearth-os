@@ -658,7 +658,7 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-reliability", (1000.0, 680.0), (760.0, 520.0)))
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }
 

@@ -215,6 +215,7 @@ Scope {
                     Layout.alignment: Qt.AlignTop
                     Head { text: "Color your apps too" }
                     Toggle { text: "Files, Settings, older apps"; sub: "Window frames and every app that takes a color"; on: Settings.appsFollow; onFlipped: v => Settings.appsFollow = v }
+                    Toggle { text: "The terminal"; on: Settings.terminalFollows; onFlipped: v => Settings.terminalFollows = v }
                 }
             }
         }

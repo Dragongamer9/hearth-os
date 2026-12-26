@@ -110,7 +110,7 @@ pub fn chips<'a>(p: &Pal, key: &str, opts: &[(String, String)], cur: &str) -> E<
     let mut r = Row::new().spacing(0.0);
     for (v, label) in opts {
         let on = v == cur;
-        let cell = container(t1(label.clone(), 12.0, if on { p.ink } else { p.text }).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER }))
+        let cell = container(t1(label.clone(), 12.0, if on { p.ink } else { p.text }).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::font() }))
             .padding(Padding { top: 6.0, right: 11.0, bottom: 6.0, left: 11.0 })
             .style(ui::boxed(if on { glass_ink(&p, p.accent) } else { glass_tint(&p, p.panel2) }, p.r(6.0), rim(&p, Some((p.line, 1.0)))));
         r = r.push(mouse_area(cell).on_press(Msg::Pick(key.to_string(), v.clone())).interaction(mouse::Interaction::Pointer));

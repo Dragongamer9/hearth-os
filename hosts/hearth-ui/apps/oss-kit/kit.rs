@@ -54,16 +54,17 @@ pub fn pad(t: f32, r: f32, b: f32, l: f32) -> Padding {
 #[allow(clippy::too_many_arguments)]
 pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, letters: &'a str, from: Color, to: Color, name: &'a str, line: &'a str, right: Vec<E<'a, M>>, m: ui::TitleMsgs<M>, describe: M) -> E<'a, M> {
     let p = *p;
+    let tall = ui::bar_tall().max(44.0);
     let mark = container(tb(letters, 10.0, Color::WHITE).wrapping(text::Wrapping::None)).center_x(Length::Fixed(22.0)).center_y(Length::Fixed(22.0)).style(gradient(135.0, from, to, 7.0, None));
     let drag = |e: E<'a, M>| -> E<'a, M> { mouse_area(e).on_press(m.drag.clone()).on_double_click(m.maximize.clone()).on_right_press(describe.clone()).into() };
-    let name_row = row![mark, ts(name, 14.0, p.text).wrapping(text::Wrapping::None), t(format!("· {line}"), 14.0, p.muted).wrapping(text::Wrapping::None)].spacing(10.0).align_y(iced::Center);
-    let mut r = Row::new().align_y(iced::Center).push(drag(container(name_row).padding(pad(0.0, 8.0, 0.0, 16.0)).center_y(Length::Fixed(44.0)).into()));
-    r = r.push(drag(container(Space::new()).width(Length::Fill).height(Length::Fixed(44.0)).into()));
+    let name_row = row![mark, if hearth_ui::desk::shaped() { ui::bar_name(&p, name, 14.0) } else { ts(name, 14.0, p.text).wrapping(text::Wrapping::None) }, t(format!("· {line}"), 14.0, p.muted).wrapping(text::Wrapping::None)].spacing(10.0).align_y(iced::Center);
+    let mut r = Row::new().align_y(iced::Center).push(drag(container(name_row).padding(pad(0.0, 8.0, 0.0, 16.0)).center_y(Length::Fixed(tall)).into()));
+    r = r.push(drag(container(Space::new()).width(Length::Fill).height(Length::Fixed(tall)).into()));
     for x in right {
         r = r.push(container(x).padding(pad(0.0, 6.0, 0.0, 0.0)));
     }
     let wbtn = |g: ui::G, msg: M, red: bool| -> E<'a, M> {
-        button(container(ui::glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(44.0)))
+        button(container(ui::glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(tall)))
             .padding(0.0)
             .on_press(msg)
             .style(move |_: &Theme, st: button::Status| button::Style {
@@ -85,13 +86,13 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, letters: &'a str, from: Color, to: 
         own = own.push(wbtn(ui::G::Maximize, m.maximize.clone(), false));
     }
     own = own.push(wbtn(ui::G::Close, m.close.clone(), true));
-    let (left, right) = ui::frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), 44.0, own.into());
+    let (left, right) = ui::frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), tall, own.into());
     r = Row::new().push(left).push(r).push(right).align_y(iced::Center);
     if let Some(fm) = ui::frame_meter() {
         r = r.push(fm);
     }
     column![
-        container(r).width(Length::Fill).height(Length::Fixed(44.0)).style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)),
+        container(r).width(Length::Fill).height(Length::Fixed(tall)).style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)),
         ui::hline(p.line)
     ]
     .into()

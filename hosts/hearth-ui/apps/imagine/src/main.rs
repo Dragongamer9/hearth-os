@@ -1309,7 +1309,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-imagine", (1840.0, 970.0), (1200.0, 640.0));
-    iced::application(App::new, update, shown).title(|_: &App| "Hearth Imagine".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, shown).title(|_: &App| "Hearth Imagine".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }
 
 fn field_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {

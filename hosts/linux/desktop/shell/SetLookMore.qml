@@ -66,6 +66,12 @@ SetPage {
             checked: Settings.appsFollow
             onToggled: v => Settings.appsFollow = v
         }
+        SetSwitch {
+            icon: "edit"; title: "The terminal follows too"
+            sub: Settings.terminalFollows ? "Hearth Terminal uses the look's colors" : "Hearth Terminal keeps its own colors"
+            checked: Settings.terminalFollows
+            onToggled: v => Settings.terminalFollows = v
+        }
         Text {
             Layout.fillWidth: true; Layout.leftMargin: 4
             text: "Apps already open change the next time they're opened. Hearth's own apps always follow the look."

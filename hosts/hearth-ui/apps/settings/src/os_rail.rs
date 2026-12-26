@@ -8,7 +8,8 @@ use crate::registry::{self, CATEGORIES};
 use crate::widgets::*;
 use crate::{App, Msg};
 use hearth_ui::theme::{self, Os};
-use hearth_ui::ui::{self, glyph, t1, tb, G};
+use hearth_ui::desk::{self, Fill};
+use hearth_ui::ui::{self, glyph, t1, tb, tm, G};
 use hearth_ui::Pal;
 use iced::widget::{container, mouse_area, row, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding};
@@ -77,7 +78,7 @@ const PLASMA: &[L] = &[
     Go("link", "Hearth Link", G::Link, 0),
     Head("Appearance and style"),
     Go("wallpaper-more", "Wallpaper", G::Picture, 0),
-    Go("themes", "Colors and themes", G::Palette, 0),
+    Go("appearance", "Colors and themes", G::Palette, 0),
     Go("fonts", "Text and fonts", G::Pencil, 0),
     Head("Apps and windows"),
     Go("windows", "Window management", G::Display, 0),
@@ -92,7 +93,7 @@ fn of(os: Os) -> Option<&'static [L]> {
         Os::Mac => Some(MAC),
         Os::Gnome => Some(GNOME),
         Os::Plasma => Some(PLASMA),
-        Os::Hearth | Os::Windows => None,
+        _ => None,
     }
 }
 fn rgb(v: u32) -> Color {
@@ -130,6 +131,9 @@ fn line<'a>(p: &Pal, os: Os, rail_bg: Color, label: String, g: G, sq: u32, on: b
 /// The list on the left; None: frame.rs's own.
 pub fn list<'a>(a: &App, rail_bg: Color, ring: bool) -> Option<Column<'a, Msg>> {
     let os = theme::os();
+    if desk::shaped() {
+        return Some(pills(a));
+    }
     let l = of(os)?;
     let p = a.sh.p;
     let here = if a.query.is_empty() { lit(l, a.page) } else { None };
@@ -154,9 +158,35 @@ pub fn list<'a>(a: &App, rail_bg: Color, ring: bool) -> Option<Column<'a, Msg>> 
     Some(c)
 }
 
+/// Hearth's new look and the Android style: every section a pill, its icon on the look's own shape (boards
+/// mantel-rise/hearth-10 and android-style/android-10).
+fn pills<'a>(a: &App) -> Column<'a, Msg> {
+    let p = a.sh.p;
+    let mut c = Column::new().spacing(5.0);
+    for (i, (id, name, _)) in CATEGORIES.iter().enumerate() {
+        if registry::HEARTH_CATS.first() == Some(id) {
+            c = c.push(container(t1("Hearth", 12.0, p.muted)).padding(Padding { top: 10.0, right: 0.0, bottom: 3.0, left: 12.0 }));
+        }
+        let on = i == a.cat && a.query.is_empty();
+        let ink = if on { p.ink } else { p.text };
+        let r = row![desk::tile(&p, desk::like(cat_glyph(id)), if on { Fill::Card } else { Fill::Second }, 32.0), tm(*name, 14.5, ink)].spacing(12.0).align_y(iced::Center);
+        let bg = on.then(|| Fill::On.background(&p));
+        let lit = on && crate::nav::shown() && !crate::nav::in_page();
+        c = c.push(
+            mouse_area(container(r).padding(Padding { top: 5.0, right: 14.0, bottom: 5.0, left: 7.0 }).width(Length::Fill).style(move |_: &iced::Theme| container::Style { border: iced::Border { color: if lit { p.text } else { Color::TRANSPARENT }, width: if lit { 2.0 } else { 0.0 }, radius: 22.0.into() }, background: bg.clone(), ..container::Style::default() }))
+                .on_press(Msg::Cat(i))
+                .interaction(mouse::Interaction::Pointer),
+        );
+    }
+    c
+}
+
 fn page_name(a: &App) -> String {
     if !a.query.is_empty() {
         return "Search".into();
+    }
+    if let Some(n) = crate::cats::pers::own::title(a.page) {
+        return n.to_string();
     }
     if let Some(l) = of(theme::os()) {
         if let Some(Go(_, name, ..)) = lit(l, a.page).and_then(|i| l.get(i)) {
@@ -172,15 +202,47 @@ fn page_name(a: &App) -> String {
 /// The page's name over it (Plasma; the Mac style and GNOME have it in the window's top: `bar`). None: the usual one.
 pub fn title<'a>(a: &App) -> Option<Element<'a, Msg>> {
     match theme::os() {
-        Os::Hearth | Os::Windows => None,
-        _ => Some(tb(page_name(a), 23.0, a.sh.p.text).into()),
+        Os::Plasma => {
+            let name = tb(page_name(a), 23.0, a.sh.p.text);
+            Some(match crate::cats::pers::own::title_buttons(a) {
+                Some(b) => row![container(name).width(Length::Fill), b].align_y(iced::Center).into(),
+                None => name.into(),
+            })
+        }
+        Os::Mac | Os::Gnome => Some(tb(page_name(a), 23.0, a.sh.p.text).into()),
+        // the looks with big round windows: the page's name in the face for names
+        Os::Rise | Os::Android => Some(ui::t(page_name(a), 26.0, a.sh.p.text).font(hearth_ui::desk::wide()).into()),
+        _ => None,
     }
+}
+
+/// What's at the left of the window's top and its name there: the Windows 11 style has the way back and "Settings".
+pub fn mark<'a>(a: &App) -> (Element<'a, Msg>, &'static str) {
+    let p = a.sh.p;
+    match theme::os() {
+        Os::Hearth => (ui::bar_mark(&p, G::Gear), "Hearth Settings"),
+        Os::Windows => (mouse_area(container(desk::icon("left", p.muted, 16.0, 1.9)).padding(Padding { top: 4.0, right: 6.0, bottom: 4.0, left: 2.0 })).on_press(Msg::Back).interaction(mouse::Interaction::Pointer).into(), "Settings"),
+        _ => (ui::bar_mark(&p, G::Gear), "Settings"),
+    }
+}
+/// A section's icon in the Windows 11 style: each its own color.
+pub fn color(i: usize) -> Color {
+    rgb([0x5bb5e0, 0x4f9ff0, 0x3fae9c, 0x4f9ff0, 0xff9d57, 0xa7aebb, 0x7ac065, 0x4fb3d8, 0xa78bfa, 0x58a6ff, 0xb9c0cc][i % 11])
 }
 
 /// The window's top: over the list in its color, over the page in the page's, with that desktop's buttons. None: the
 /// usual title bar (and when Describe it moved the bar's pieces or changed the buttons).
 pub fn bar<'a>(a: &'a App, rail_bg: Color) -> Option<Element<'a, Msg>> {
     let os = theme::os();
+    if os == Os::Plasma && a.describe.zone("titlebar").is_none() && a.describe.knob("winbuttons").is_empty() {
+        let p = a.sh.p;
+        const H: f32 = 34.0;
+        let (left, right) = ui::frame_buttons(&p, Some(Msg::Minimize), Msg::Maximize, Msg::Close, H, Space::new().into());
+        let mark = container(desk::icon("tune", p.text, 15.0, 1.9)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 12.0 });
+        let r = row![left, mark, container(tm(format!("{}, Settings", page_name(a)), 13.5, p.text)).center_x(Length::Fill), right].height(Length::Fixed(H)).align_y(iced::Center);
+        let r = mouse_area(container(r).width(Length::Fill).height(Length::Fixed(H)).style(ui::boxed(p.glass_surface(Pal::mix(p.bg, p.text, 0.06), p.text), 0.0, None))).on_right_press(Msg::Describe(hearth_ui::describe::DMsg::Open));
+        return Some(ui::drag_band(r, Msg::Drag, Msg::Maximize));
+    }
     if !matches!(os, Os::Mac | Os::Gnome) || a.describe.zone("titlebar").is_some() || !a.describe.knob("winbuttons").is_empty() {
         return None;
     }

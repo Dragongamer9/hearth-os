@@ -247,7 +247,7 @@ pub fn run() -> iced::Result {
         .theme(|a: &Place| app::iced_theme(&a.p))
         .style(|a: &Place, _t: &iced::Theme| iced::theme::Style { background_color: Color::TRANSPARENT, text_color: a.p.text })
         .window(s)
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }
 

@@ -1087,7 +1087,7 @@ fn main() {
         .style(|a: &App, _t: &iced::Theme| iced::theme::Style { background_color: iced::Color::TRANSPARENT, text_color: a.p.text })
         .settings(Settings {
             layer_settings: LayerShellSettings { start_mode: StartMode::Background, ..LayerShellSettings::default() },
-            default_font: app::INTER,
+            default_font: app::font(),
             ..Settings::default()
         })
         .run();

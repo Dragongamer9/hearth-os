@@ -52,6 +52,8 @@ impl View {
             Os::Mac => (View::Columns, "view-macos"),
             Os::Gnome => (View::Grid, "view-gnome"),
             Os::Plasma => (View::Grid, "view-plasma"),
+            Os::Rise => (View::Grid, "view-rise"),
+            Os::Android => (View::Grid, "view-android"),
         }
     }
     pub fn from(s: &str) -> Option<View> {
@@ -72,7 +74,12 @@ impl View {
         match self {
             View::XLarge => (250.0, 214.0),
             View::Large => (143.0, 122.0),
-            View::Grid => (104.0, 100.0),
+            View::Grid => match hearth_ui::theme::os() {
+                hearth_ui::theme::Os::Gnome => (124.0, 104.0),
+                hearth_ui::theme::Os::Plasma => (120.0, 108.0),
+                hearth_ui::theme::Os::Rise | hearth_ui::theme::Os::Android => (140.0, 126.0),
+                _ => (104.0, 100.0),
+            },
             View::Small => (190.0, 30.0),
             View::Tiles => (260.0, 58.0),
             View::Compact => (230.0, 26.0),
@@ -111,6 +118,8 @@ pub struct NavItem {
     pub empty: bool,
     pub sub: String,
     pub pinned: bool,
+    /// One of your folders or what you pinned (Home's Quick access has them), whatever group a desktop's list puts it in.
+    pub fav: bool,
     pub raw: Value,
 }
 
@@ -419,6 +428,11 @@ pub enum Msg {
     Places(Reply),
     Listed(u64, String, String, bool, Reply),
     Recent(Reply),
+    /// Home's folders as cards, read (themed.rs); a 3D model's size and points, for a Mac's preview
+    Cards(Vec<crate::themed::Card>),
+    Model3d(String, Option<crate::themed::Model3d>),
+    /// The search button of a bar that has no field until it's pressed
+    FindOpen,
     ThisPc(Reply),
     CDrive(Reply),
     Apps(Reply),
@@ -587,6 +601,13 @@ pub struct App {
     pub app_list: Vec<Value>,
     pub apps_loading: bool,
     pub recent: Vec<Entry>,
+    pub cards: Vec<crate::themed::Card>,
+    pub model3d: Option<(String, Option<crate::themed::Model3d>)>,
+    pub search_open: bool,
+    /// Searched from Home: the whole of your home folder is looked through once it's open.
+    pub search_next: String,
+    /// A folder opened to be shown one way this once (Gallery: Pictures, big).
+    pub view_once: Option<(String, View)>,
     pub templates: Vec<Value>,
     pub query: String,
     pub found: Option<Vec<Entry>>,
@@ -643,6 +664,8 @@ pub struct App {
     pub area: Cell<(f32, f32)>,
     pub cols: Cell<usize>,
     pub last_click: (usize, std::time::Instant),
+    /// what opens when the button is let go (click_opens): in the split pane?, which one
+    pub click_open: Option<(bool, usize)>,
     pub show: String,
     /// You clicked or moved in this folder (the row you're on is lit from then on).
     pub touched: bool,
@@ -736,6 +759,11 @@ impl App {
             app_list: vec![],
             apps_loading: false,
             recent: vec![],
+            cards: vec![],
+            model3d: None,
+            search_open: false,
+            search_next: String::new(),
+            view_once: None,
             templates: vec![],
             query: String::new(),
             found: None,
@@ -786,6 +814,7 @@ impl App {
             area: Cell::new((900.0, 560.0)),
             cols: Cell::new(1),
             last_click: (usize::MAX, std::time::Instant::now()),
+            click_open: None,
             show: happ::arg("--show").unwrap_or_default(),
             touched: false,
             saved_games: 0,
@@ -1050,6 +1079,9 @@ impl App {
         if p == HOME_PAGE {
             return vec![Crumb { label: "Home".into(), path: HOME_PAGE.into() }];
         }
+        if let Some(c) = crate::themed::crumbs(self) {
+            return c;
+        }
         if p == THIS_PC {
             return vec![Crumb { label: "This PC".into(), path: THIS_PC.into() }];
         }
@@ -1243,7 +1275,8 @@ impl App {
             }
             View::Columns => {
                 for i in 0..self.entries.len() {
-                    out.push((i, iced::Rectangle { x: 6.0, y: 6.0 + i as f32 * ROW_H, width: (w - 12.0).max(1.0), height: ROW_H }));
+                    let rh = crate::columns::row_h();
+                    out.push((i, iced::Rectangle { x: 6.0, y: 6.0 + i as f32 * rh, width: (w - 12.0).max(1.0), height: rh }));
                 }
             }
             View::Compact => {
@@ -1529,6 +1562,9 @@ impl App {
         if let Some(v) = happ::arg("--view").and_then(|v| View::from(&v)) {
             self.view = v;
         }
+        if let Some((_, v)) = self.view_once.take_if(|x| x.0 == p) {
+            self.view = v;
+        }
         let s = f.get("sort").and_then(Value::as_str).unwrap_or("name");
         self.sort = if ["name", "date", "size", "type"].contains(&s) { s.into() } else { "name".into() };
         self.desc = f.get("desc").and_then(Value::as_bool).unwrap_or(false);
@@ -1704,6 +1740,7 @@ impl App {
                 }
                 let mut it = item(q, "folders", 0);
                 it.pinned = true;
+                it.fav = true;
                 out.push(it);
             }
         }
@@ -1716,6 +1753,7 @@ impl App {
                 }
                 let mut it = item(q, "folders", 0);
                 it.pinned = true;
+                it.fav = true;
                 out.push(it);
             }
         }
@@ -1754,6 +1792,10 @@ impl App {
             }
         }
         let net_open = *self.nav_open.get("network").unwrap_or(&false);
+        // A desktop's own list has your devices in it, not behind Network (themed.rs)
+        let themed = crate::themed::on() && !self.picking();
+        let (own, devs): (Vec<&Value>, Vec<&Value>) = devs.into_iter().partition(|q| themed && sv(q, "section") == "devices" && q.get("child") != Some(&Value::Bool(true)));
+        out.extend(own.into_iter().map(|q| item(q, "pc", 0)));
         // Windows PCs can't be found without wsdd: a line that says so and gets it (red flags 20 and 22).
         let no_wsdd = !self.picking() && crate::extras::wsdd_missing();
         out.push(NavItem { id: "netroot".into(), label: "Network".into(), kind: "network".into(), section: "pc".into(), tree: "network".into(), open: net_open, empty: devs.is_empty() && !no_wsdd, ..Default::default() });
@@ -1776,14 +1818,14 @@ impl App {
                 }
             }
         }
-        out
+        if themed { crate::themed::arrange(hearth_ui::theme::os(), out, &self.home) } else { out }
     }
 
     /// Quick access on the Home page: your folders and what you pinned.
     pub fn quick_access(&self) -> Vec<&NavItem> {
         self.places
             .iter()
-            .filter(|q| !q.path.is_empty() && q.path != HOME_PAGE && q.depth == 0 && q.section == "folders" && q.kind != "trash")
+            .filter(|q| q.fav && !q.path.is_empty())
             .take(15)
             .collect()
     }
@@ -1824,6 +1866,7 @@ impl App {
                 self.fwd.clear();
             }
             self.query.clear();
+            self.search_open = false;
             self.search_text.clear();
             self.search = None;
             self.found = None;
@@ -1933,6 +1976,10 @@ impl App {
             }
         }
         let mut tasks = vec![self.want_thumbs(), crate::extras::folder_loaded(self), crate::briefcase::opened(self)];
+        if self.path == self.home && !self.search_next.is_empty() {
+            self.search_text = std::mem::take(&mut self.search_next);
+            tasks.push(Task::done(Msg::SearchGo));
+        }
         if changed {
             tasks.push(operation::scroll_to(SCROLL_ID, operation::AbsoluteOffset { x: None, y: Some(0.0) }));
         } else {
@@ -2032,6 +2079,9 @@ impl App {
 
     /// The Home page's list starts under Quick access.
     pub fn home_top(&self) -> f32 {
+        if hearth_ui::desk::shaped() {
+            return crate::themed::home_top(self);
+        }
         let cols = 3usize;
         let n = self.quick_access().len();
         let rows = n.div_ceil(cols).max(1);
@@ -2061,7 +2111,9 @@ impl App {
                 add(e, &mut want, &self.thumbs, &self.thumb_pending);
             }
         }
-        if self.details_pane {
+        // (a Mac's last column shows the file that's picked)
+        let shows = self.details_pane || (v == View::Columns && crate::themed::on());
+        if shows {
             if let Some(c) = self.entries.get(self.cur) {
                 add(c, &mut want, &self.thumbs, &self.thumb_pending);
             }
@@ -2076,7 +2128,7 @@ impl App {
         for w in &want {
             self.thumb_pending.insert(w.0.clone());
         }
-        let max = if v == View::XLarge || self.details_pane { 420 } else { 260 };
+        let max = if v == View::XLarge || shows { 420 } else { 260 };
         let mut tasks = vec![];
         for chunk in want.chunks(8) {
             tasks.push(Task::perform(crate::thumbs::load(chunk.to_vec(), max), Msg::Thumbs));
@@ -2087,6 +2139,18 @@ impl App {
     /// What the details pane looks up for the item picked: its earlier versions (snapshots of your files).
     pub fn details_lookups(&mut self) -> Task<Msg> {
         let mut t = vec![self.want_thumbs()];
+        if self.shown_view() == View::Columns && crate::themed::on() {
+            let want = self.current().filter(|c| !c.dir && c.path.to_lowercase().ends_with(".glb") && self.model3d.as_ref().map(|m| m.0 != c.path).unwrap_or(true)).map(|c| c.path.clone());
+            if let Some(p) = want {
+                self.model3d = Some((p.clone(), None));
+                let (tx, rx) = futures::channel::oneshot::channel();
+                let q = p.clone();
+                let _ = std::thread::Builder::new().name("hearth-files-model".into()).spawn(move || {
+                    let _ = tx.send(crate::themed::model3d(&q));
+                });
+                t.push(Task::perform(async move { rx.await.ok().flatten() }, move |m| Msg::Model3d(p.clone(), m)));
+            }
+        }
         if self.details_pane {
             let want = self.current().filter(|c| c.path.starts_with('/') && c.path != self.versions_of).map(|c| c.path.clone());
             if let Some(p) = want {
@@ -2219,6 +2283,9 @@ impl App {
             let t = sv(&p.raw, "tag");
             return crate::extras::open_tag(self, &t);
         }
+        if p.id == "gallery" {
+            self.view_once = Some((p.path.clone(), View::XLarge));
+        }
         if p.id == "getwsdd" {
             return Task::done(Msg::Fx(crate::extras::XMsg::WsddAsk));
         }
@@ -2246,6 +2313,10 @@ impl App {
         self.navigate(&p.path, "")
     }
 
+    /// One click opens a file or folder (files.json clickOpens; off unless turned on in Settings).
+    pub fn click_opens(&self) -> bool {
+        self.prefs.get("clickOpens").and_then(Value::as_bool).unwrap_or(false)
+    }
     pub fn go_up(&mut self, close_at_top: bool) -> Task<Msg> {
         if self.found.is_some() {
             self.found = None;
@@ -2899,6 +2970,9 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
                     }
                 }
                 app.rebuild();
+                if app.on_home() {
+                    tasks.push(crate::themed::read_cards(app));
+                }
                 if app.show == "netsign" && app.listing.is_some() {
                     if let Some(net) = app.raw_places.iter().find_map(|q| q.get("net").filter(|n| n.is_object()).cloned()) {
                         app.show.clear();
@@ -2921,7 +2995,18 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
                     }
                 }
                 app.rebuild();
+                return crate::themed::read_cards(app);
             }
+        }
+        Msg::Cards(l) => app.cards = l,
+        Msg::Model3d(p, m) => {
+            if app.model3d.as_ref().is_some_and(|x| x.0 == p) {
+                app.model3d = Some((p, m));
+            }
+        }
+        Msg::FindOpen => {
+            app.search_open = true;
+            return operation::focus(SEARCH_ID);
         }
         Msg::ThisPc(r) => {
             if r.ok() {
@@ -3090,6 +3175,12 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::SearchGo => {
             let q = app.search_text.trim().to_string();
+            // from Home: your whole home folder
+            if app.on_home() && !q.is_empty() {
+                app.search_next = q;
+                let h = app.home.clone();
+                return app.navigate(&h, "");
+            }
             if q.is_empty() || app.listing.is_none() || app.in_trash() || app.on_cview() || !app.path.starts_with('/') {
                 return Task::none();
             }
@@ -3109,6 +3200,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
             app.rebuild();
         }
         Msg::SearchClear => {
+            app.search_open = false;
             app.found = None;
             app.search = None;
             app.query.clear();
@@ -3141,6 +3233,9 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
             let now = std::time::Instant::now();
             let double = app.last_click.0 == i && now.duration_since(app.last_click.1).as_millis() < 450;
             app.last_click = (i, now);
+            // "Clicking files: opens them" (Settings › Global theme; files.json clickOpens): when the button is let
+            // go without a drag. Ctrl or Shift still picks.
+            app.click_open = (!double && app.click_opens() && !app.mods.control() && !app.mods.shift() && app.renaming.is_none()).then_some((false, i));
             if double {
                 app.last_click = (usize::MAX, now);
                 return app.activate(i);
@@ -3364,6 +3459,12 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::Dnd(m) => {
             if matches!(m, crate::dnd::DMsg::Release) {
                 app.band = None;
+                if let Some((split, i)) = app.click_open.take().filter(|_| app.drag.is_none()) {
+                    app.last_click = (usize::MAX, std::time::Instant::now());
+                    let done = crate::dnd::update(app, m);
+                    let open = if split { crate::split::activate(app, i) } else { app.activate(i) };
+                    return Task::batch([done, open]);
+                }
             }
             return crate::dnd::update(app, m);
         }
@@ -3475,7 +3576,7 @@ pub fn run(mode: Mode) -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| happ::iced_theme(&a.p))
         .window(happ::window(id, size, min))
-        .default_font(happ::INTER)
+        .default_font(happ::font())
         .run()
 }
 

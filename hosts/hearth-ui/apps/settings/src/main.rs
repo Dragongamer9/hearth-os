@@ -356,7 +356,8 @@ impl App {
             "sec-hs" if self.window.is_some() => "hs-overview",
             _ => id,
         };
-        self.folded = false;
+        // a theme's own page leads there; Hearth's for the same things starts folded under it (pers/own.rs)
+        self.folded = cats::pers::own::is(id) && self.sh.part.is_empty();
         // Home's "You use these most": one more opening of this page, counted in a small state file (not a
         // setting) by hearth-settings-values, in the background. Section front pages and Home aren't counted.
         if id != "home" && !id.starts_with("sec-") && registry::page(id).is_some() {
@@ -959,6 +960,6 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.sh.p))
         .window(app::window("hearth-settings", (1180.0, 760.0), (820.0, 540.0)))
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }

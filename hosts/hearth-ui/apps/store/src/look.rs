@@ -338,7 +338,7 @@ pub fn app_icon<'a, M: 'a>(e: &Entry, size: f32) -> E<'a, M> {
         letters => {
             let n = letters.chars().count().max(1) as f32;
             let s = if n <= 1.0 { size * 0.42 } else if n <= 2.0 { size * 0.36 } else { size * 0.28 };
-            text(letters.to_string()).size(s).color(Color::WHITE).font(Font { weight: iced::font::Weight::ExtraBold, ..hearth_ui::app::INTER }).wrapping(text::Wrapping::None).into()
+            text(letters.to_string()).size(s).color(Color::WHITE).font(Font { weight: iced::font::Weight::ExtraBold, ..hearth_ui::app::font() }).wrapping(text::Wrapping::None).into()
         }
     };
     container(inner).center_x(Length::Fixed(size)).center_y(Length::Fixed(size)).style(grad(135.0, from, to, r, None)).into()
@@ -559,7 +559,7 @@ pub fn hints<'a, M: 'a>(p: &Pal, left: Vec<E<'a, M>>, right: Vec<E<'a, M>>) -> E
 
 /// The Store's mark: the orange square with its S (title bar, controller look).
 pub fn mark<'a, M: 'a>(size: f32) -> E<'a, M> {
-    container(text("S").size(size * 0.5).color(INK).font(Font { weight: iced::font::Weight::ExtraBold, ..hearth_ui::app::INTER }))
+    container(text("S").size(size * 0.5).color(INK).font(Font { weight: iced::font::Weight::ExtraBold, ..hearth_ui::app::font() }))
         .center_x(Length::Fixed(size))
         .center_y(Length::Fixed(size))
         .style(grad(135.0, Color::from_rgb8(0xff, 0x8a, 0x3d), Color::from_rgb8(0xd9, 0x53, 0x1e), (size * 0.27).round(), None))

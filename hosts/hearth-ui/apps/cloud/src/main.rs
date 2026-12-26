@@ -1030,5 +1030,5 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-cloud", (1840.0, 880.0), (1180.0, 620.0));
-    iced::application(App::new, update, shown).title(|_: &App| "Hearth Cloud".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, shown).title(|_: &App| "Hearth Cloud".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }

@@ -3,7 +3,6 @@
 //! a colour swatch. The controller's focus ring (an accent line and a soft glow) when the keyboard / D-pad is on it.
 
 use crate::glyph;
-use hearth_ui::app::INTER;
 use hearth_ui::ui::weight;
 use hearth_ui::Pal;
 use iced::widget::{button, container, row, text, Space};
@@ -127,6 +126,6 @@ impl B {
 
 /// Inter text, for labels outside buttons.
 pub fn label<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color, semi: bool) -> iced::widget::Text<'a> {
-    let f = if semi { weight(font::Weight::Semibold) } else { INTER };
+    let f = if semi { weight(font::Weight::Semibold) } else { hearth_ui::app::font() };
     text(s).size(size).color(c).font(f)
 }

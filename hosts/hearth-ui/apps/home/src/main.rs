@@ -731,7 +731,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         tb("Hearth Home", 34.0, p.text),
         row![tab("home", "Home"), tab("rooms", "Rooms"), tab("cameras", "Cameras"), tab("energy", "Energy"), tab("routines", "Routines")].spacing(10.0).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 36.0 }),
         Space::new().width(Length::Fill),
-        column![t(hearth_ui::time::clock(hearth_oss::now()), 30.0, p.text).font(iced::Font { weight: iced::font::Weight::Light, ..app::INTER }), t(format!("{}{weather} · on {on}", DAYS[now.wday]), 15.0, p.muted)].align_x(iced::Right),
+        column![t(hearth_ui::time::clock(hearth_oss::now()), 30.0, p.text).font(iced::Font { weight: iced::font::Weight::Light, ..app::font() }), t(format!("{}{weather} · on {on}", DAYS[now.wday]), 15.0, p.muted)].align_x(iced::Right),
     ]
     .spacing(18.0)
     .align_y(iced::Center);
@@ -879,7 +879,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-home", (1920.0, 1080.0), (1100.0, 640.0));
-    iced::application(App::new, update, shown).title(|_: &App| "Hearth Home".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, shown).title(|_: &App| "Hearth Home".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }
 
 #[test]

@@ -1282,6 +1282,13 @@
     "frame": "plain",
     "deskClock": false,
     "whole": true,
+    "subThemes": [
+      {"id": "breeze", "label": "Breeze", "desc": "KDE's own blue", "own": true},
+      {"id": "twilight", "label": "Breeze Twilight", "desc": "Light apps with a dark panel and menus", "wallpaper": "builtin:cabin-heather", "shell": "dark", "dark": {"bg": "#1b1e20", "bg2": "#202427", "panel": "#2a2e32", "panel2": "#33383c", "panel3": "#41474c", "line": "#3f454a", "text": "#fcfcfc", "muted": "#a9b1b8", "ember": "#3daee9", "flame": "#7cc8f0", "ink": "#08202e"}, "light": {"bg": "#eff1f3", "bg2": "#e4e7ea", "panel": "#f7f8f9", "panel2": "#ffffff", "panel3": "#dfe3e6", "line": "#cdd2d6", "text": "#232629", "muted": "#5c656d", "ember": "#2a77b8", "flame": "#2a77b8", "ink": "#ffffff"}},
+      {"id": "hearth", "label": "Hearth", "desc": "Ember on warm brown", "wallpaper": "builtin:cabin-ember", "dark": {"bg": "#120b08", "bg2": "#1a110d", "panel": "#241712", "panel2": "#30201a", "panel3": "#432e25", "line": "#4a342b", "text": "#f8efe6", "muted": "#c9b3a3", "ember": "#ff8a3d", "flame": "#ffd166", "ink": "#2a1206"}, "light": {"bg": "#f6ede6", "bg2": "#efe3da", "panel": "#fdf8f4", "panel2": "#ffffff", "panel3": "#ecdccf", "line": "#d9c5b6", "text": "#2b1a12", "muted": "#6d5344", "ember": "#b35619", "flame": "#b35619", "ink": "#ffffff"}},
+      {"id": "pine", "label": "Pine", "desc": "Pine green", "wallpaper": "builtin:cabin-pine", "dark": {"bg": "#081510", "bg2": "#0d1c16", "panel": "#13241d", "panel2": "#1b3128", "panel3": "#28453a", "line": "#2c4a3f", "text": "#eef7f2", "muted": "#a3bfb2", "ember": "#4fb286", "flame": "#9be0bf", "ink": "#04150d"}, "light": {"bg": "#eaf3ee", "bg2": "#dfebe5", "panel": "#f6fbf8", "panel2": "#ffffff", "panel3": "#d3e4db", "line": "#bdd3c8", "text": "#13241c", "muted": "#4a6257", "ember": "#2a7a55", "flame": "#2a7a55", "ink": "#ffffff"}},
+      {"id": "heather", "label": "Heather", "desc": "Heather purple", "wallpaper": "builtin:cabin-heather", "dark": {"bg": "#120a1c", "bg2": "#190f25", "panel": "#21122f", "panel2": "#2d1b3f", "panel3": "#402a57", "line": "#452f5c", "text": "#f5effb", "muted": "#bba9cb", "ember": "#b88cf0", "flame": "#dcc2ff", "ink": "#1a0830"}, "light": {"bg": "#f2ecf8", "bg2": "#e9e0f2", "panel": "#faf7fd", "panel2": "#ffffff", "panel3": "#e1d5ee", "line": "#cfbfe0", "text": "#22142f", "muted": "#5f4d70", "ember": "#7a45b8", "flame": "#7a45b8", "ink": "#ffffff"}}
+    ],
     "dark": {
       "bg": "#1b1e20",
       "bg2": "#202427",

@@ -512,6 +512,16 @@ impl App {
         items.push(MenuItem::new("termpanel", if self.term.on { "Hide the terminal panel" } else { "Terminal panel" }).key("F4").icon(Ic::Terminal));
         items.push(MenuItem::new("splitview", if self.split.is_some() { "Close split view" } else { "Split view" }).key("F9").icon(Ic::Split));
         items.push(MenuItem::new("newtab", "New tab").key("Ctrl+T").icon(Ic::Plus));
+        // a bar without New and Sort has them here (themed.rs)
+        if crate::themed::on() && hearth_ui::theme::os() != hearth_ui::theme::Os::Windows && !self.on_home() {
+            items.push(MenuItem::sep());
+            if self.writable() {
+                items.push(MenuItem::new("newfolder", "New folder").key("Ctrl+Shift+N").icon(Ic::Folder));
+            }
+            for (id, label) in [("name", "Sort by name"), ("date", "Sort by date"), ("size", "Sort by size"), ("type", "Sort by type")] {
+                items.push(MenuItem::new(&format!("sort:{id}"), label).check(self.sort == id));
+            }
+        }
         if !self.on_home() {
             items.push(MenuItem::sep());
             items.push(MenuItem::new("props", "Properties").key("Alt+Enter").icon(Ic::Info));
@@ -716,6 +726,14 @@ pub fn command(a: &mut App, c: &str) -> Task<Msg> {
             return Task::batch(vec![t, a.details_lookups()]);
         }
         "more" => a.more_menu(),
+        // the tag button of a Mac's bar: the tags of what's picked
+        "tagmenu" => {
+            let t: Vec<String> = a.targets().into_iter().filter(|p| p.starts_with('/')).collect();
+            if t.is_empty() {
+                return a.say("Pick a file first, then its tags", false);
+            }
+            crate::extras::tag_menu(a, t);
+        }
         "undo" => return a.run_undo(true),
         "redo" => return a.run_undo(false),
         "home" => return a.navigate(HOME_PAGE, ""),
@@ -1991,7 +2009,7 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
                 "a" => run_menu(a, "markall"),
                 "i" => run_menu(a, "invert"),
                 "h" => run_menu(a, "hidden"),
-                "f" | "e" => operation::focus(SEARCH_ID),
+                "f" | "e" => update(a, Msg::FindOpen),
                 "l" => update(a, Msg::EditPath),
                 "r" => a.reload(),
                 "d" => run_menu(a, "bookmark"),
@@ -2031,7 +2049,7 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
     }
     match named {
         Some(Named::ContextMenu) => {
-            a.cursor = Point::new(a.nav_w + 300.0, 220.0);
+            a.cursor = Point::new(crate::themed::side_w(a) + 300.0, 220.0);
             if a.zone == Zone::Places {
                 place_menu(a);
             } else {
@@ -2046,7 +2064,7 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
             return Task::none();
         }
         Some(Named::F5) => return update(a, Msg::Refresh),
-        Some(Named::F3) => return operation::focus(SEARCH_ID),
+        Some(Named::F3) => return update(a, Msg::FindOpen),
         Some(Named::F4) if shift => return run_menu(a, "terminal"),
         Some(Named::F4) if !a.picking() => return crate::terminal::update(a, crate::terminal::TMsg::Toggle),
         Some(Named::F9) if !a.picking() => return crate::split::update(a, crate::split::SMsg::Toggle),

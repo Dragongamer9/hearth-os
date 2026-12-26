@@ -668,6 +668,6 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-cleanup", (1400.0, 900.0), (980.0, 640.0)))
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }
