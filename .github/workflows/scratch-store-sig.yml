@@ -1,0 +1,36 @@
+name: The ransomware guard on Debian's own Samba
+on:
+  push:
+    branches: ['hearth/scratch-home']
+    paths: ['.github/workflows/scratch-store-sig.yml']
+permissions: { contents: read }
+jobs:
+  debian:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p x/helpers; cp $(ls -d os/system_files/usr/libexec/nimbus/* | grep -v '\.png') x/helpers/ 2>/dev/null; chmod 755 x/helpers/*
+          cat > x/Dockerfile <<'D'
+          FROM debian:trixie
+          RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -yqq systemd systemd-sysv dbus samba smbclient python3 nftables procps >/dev/null && useradd -m chris && systemctl disable smbd nmbd samba-ad-dc winbind >/dev/null 2>&1; mkdir -p /usr/libexec/nimbus
+          COPY helpers/ /usr/libexec/nimbus/
+          CMD ["/sbin/init"]
+          D
+          sed -i 's/^          //' x/Dockerfile; docker build -t t x > b.log 2>&1 || { tail -c 1500 b.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; docker run -d --name deb --privileged --tmpfs /run --tmpfs /tmp t > r.log 2>&1 || { tail -c 900 r.log | tr '\n' ' ' | sed 's/^/::error::/'; echo; exit 1; }; sleep 8
+          cat > try.sh <<'S'
+          H=/usr/libexec/nimbus/hearth-home-server-helper; export PKEXEC_UID=$(id -u chris)
+          smbd --version; systemctl is-system-running; mkdir -p /home/chris/Films; for i in $(seq 1 520); do echo $i > /home/chris/Films/g$i; done; chown -R chris: /home/chris/Films
+          echo '{"shares":[{"id":"abcdef123456","name":"Films","path":"/home/chris/Films","on":true,"write":true,"recycle":true}],"guard":{"on":true,"limit":500}}' > /tmp/p
+          python3 $H apply < /tmp/p | tail -c 700; echo; printf 'only for this test 1\n' | python3 $H smb-password | tail -c 200; echo; sleep 2
+          grep -n "audit\|vfs" /etc/samba/hearth-home-server.conf; systemctl is-active smbd
+          s() { smbclient //127.0.0.1/Films -U 'chris%only for this test 1' -m SMB3 -c "$1" 2>&1 | tail -3; }
+          L=/var/lib/hearth/home-server-guard-check.json; python3 $H services run >/dev/null; echo "healthy: $(cat $L)"; rm $L
+          sed -i 's/full_audit //' /etc/samba/hearth-home-server.conf; python3 $H services run >/dev/null; echo "Samba not telling: $(cat $L)"; rm $L; python3 $H apply < /tmp/p >/dev/null
+          mv /dev/log /dev/log.away; python3 $H services run >/dev/null; echo "log cut off: $(cat $L)"; rm $L; mv /dev/log.away /dev/log; sleep 1
+          s 'del g*'; echo "left: $(ls /home/chris/Films | wc -l)"; sleep 1
+          journalctl -t smbd_audit --no-pager | tail -2; journalctl -q -o cat -t smbd_audit --since "5 min ago" --no-pager | wc -l
+          python3 $H services run | tail -c 500; echo; cat /var/lib/hearth/home-server-guard.json; echo; sleep 2; echo x > /tmp/after.txt; s 'put /tmp/after.txt after.txt'
+          S
+          docker cp try.sh deb:/try.sh; docker exec deb bash /try.sh > log 2>&1 || true
+          tr -d '\r' < log | cut -c1-900 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' | cut -c1-3900 | sed 's/^/::notice title=debian::/'; echo
