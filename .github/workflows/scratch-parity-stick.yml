@@ -8,7 +8,7 @@ on:
     paths: ['.github/workflows/scratch-parity-stick.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-parity-stick, cancel-in-progress: true }
-env: { SYSTEM_RUN: '51942019392' }
+env: { SYSTEM_RUN: '51956352834' }
 jobs:
   vm:
     runs-on: ubuntu-24.04
@@ -51,4 +51,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-${{ matrix.test }}-${{ matrix.lock }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 4)
+# (tried again by changing this number: 5)
