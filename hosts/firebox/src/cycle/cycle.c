@@ -11,6 +11,7 @@
 #include "config/rcxml.h"
 #include "config/types.h"
 #include "labwc.h"
+#include "motion.h"
 #include "node.h"
 #include "output.h"
 #include "scaled-buffer/scaled-font-buffer.h"
@@ -161,6 +162,8 @@ cycle_begin(enum lab_cycle_dir direction,
 	if (server.input_mode != LAB_INPUT_STATE_PASSTHROUGH) {
 		return;
 	}
+
+	motion_end_all();   /* Firebox: its previews move the windows in the scene */
 
 	if (!init_cycle(filter)) {
 		return;

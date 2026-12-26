@@ -125,6 +125,7 @@ avahi-browse services
 powerprofilesctl services
 ufw services
 timedatectl services
+timeout have
 localectl services
 resolvectl services
 journalctl session

@@ -4,10 +4,10 @@ name: Hearth from scratch, start-up and installer (quick)
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
     paths: ['os-bases/scratch/init/**', 'os-bases/scratch/state/**', 'os-bases/scratch/boot/**', '.github/workflows/scratch-install-quick.yml']
 permissions: { contents: read }
-concurrency: { group: scratch-install-quick, cancel-in-progress: true }
+concurrency: { group: "scratch-install-quick-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   rust:
     runs-on: ubuntu-24.04
@@ -24,3 +24,6 @@ jobs:
           cargo build --release --manifest-path boot/Cargo.toml --target x86_64-unknown-uefi 2>&1 | tail -120 || f=1
           ls -la init/target/x86_64-unknown-linux-musl/release/hearth-* boot/target/x86_64-unknown-uefi/release/*.efi; exit $f
         shell: bash
+# 2
+# 3
+# 4

@@ -35,6 +35,7 @@ no hearth-groups.service          hearth-people gives a new person their groups
 no hearth-home-repair.service     a fault of Debian's image updates; the home folder is on a partition of its own here
 no hearth-hosts.service           hearth-sys writes the PC's name
 no hearth-hosts.path              the same
+no hearth-machine-fit.service      hearth-init and hearth-devices do a Chromebook's sound and touch (part 60), and Handheld Daemon starts on a handheld only
 no hearth-oem-account.service     the first start's page makes the account
 no hearth-recovery.service        Recovery is hearth-boot's menu here
 no hearth-scrub.service           Btrfs only; the data partition is ext4 here, checked at every start

@@ -1,0 +1,50 @@
+# Fixes from the logs of real PCs that nothing else in CI tries: Mantel's network icon with a slow NetworkManager, and
+# what a Gemini Lake Chromebook's speakers and touchscreen need from Debian (hearth-machine-fit).
+name: Hardware fixes
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [store]
+    paths: ['hosts/linux/desktop/shell/NetBtWatch.qml', 'os/system_files/usr/libexec/nimbus/hearth-machine-fit', 'os/system_files/usr/libexec/nimbus/hearth-screen-psr',
+            '.github/scripts/net-watch-test.sh', '.github/scripts/chromebook-check.sh', '.github/workflows/hardware-fixes.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hardware-fixes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  network-icon:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 20
+    steps:
+      - name: Quickshell
+        run: |
+          dnf -y install dnf5-plugins git procps-ng diffutils >/dev/null
+          dnf -y copr enable errornointernet/quickshell >/dev/null
+          dnf -y install quickshell >/dev/null
+      - uses: actions/checkout@v4
+      - run: bash .github/scripts/net-watch-test.sh
+  chromebook:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/scripts/chromebook-check.sh
+  helpers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Their tests
+        run: |
+          for t in test_machine_fit test_hearth_screen_psr test_mantel_rest test_signin_start test_firebox_session; do
+            python3 -m unittest discover -s hosts/linux/test -p "$t.py" > /tmp/t.log 2>&1 && echo "::notice title=$t::$(tail -3 /tmp/t.log | tr '\n' ' ')" \
+              || { grep -E '^(FAIL|ERROR|AssertionError)' /tmp/t.log | head -5 | while read -r l; do echo "::error title=$t::$l"; done; bad=1; }
+          done
+          exit ${bad:-0}

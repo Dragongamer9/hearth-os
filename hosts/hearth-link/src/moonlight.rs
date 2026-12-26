@@ -675,25 +675,45 @@ fn bind_here(addr: Ipv4Addr, base: u16) -> std::io::Result<(Vec<std::net::TcpLis
 
 /// `bind_here`; when this PC's own Sunshine holds those ports (its Remote play is on), that Sunshine is paused for
 /// the session: a PC playing on another one isn't being played on. Never while someone IS playing on this PC.
+///
+/// The ports can also be this PC's own from a moment ago: a try that just ended (its tunnel is closing, and the paused
+/// Sunshine is coming back). That said "Something else on this PC is using Remote play's ports" to the next try (the
+/// owner's laptop, Dec 24, 2026, log K9UZ), so it's asked again for a few seconds, pausing Sunshine whenever it's back.
 fn bind_or_pause(addr: Ipv4Addr, base: u16) -> Result<(Vec<std::net::TcpListener>, Vec<std::net::UdpSocket>), String> {
-    match bind_here(addr, base) {
-        Ok(x) => return Ok(x),
-        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {}
-        Err(e) => return Err(format!("{PORTS_BUSY} ({e})")),
+    let mut checked = false;
+    let r = again(40, Duration::from_millis(250), || {
+        match bind_here(addr, base) {
+            Ok(x) => return Some(Ok(x)),
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {}
+            Err(e) => return Some(Err(format!("{PORTS_BUSY} ({e})"))),
+        }
+        if !checked {
+            checked = true;
+            let st = helper(&["status"], 12).unwrap_or(Value::Null);
+            if st["stream"]["connected"] == true { return Some(Err("Someone is playing on this PC right now, so it can't play on another PC at the same time".into())); }
+        }
+        if let Some(unit) = SUNSHINE_UNITS.iter().copied().find(|u| systemctl_user(&["is-active", "--quiet", *u])) {
+            // Written first: if Hearth Link stops in between, its next start puts Sunshine back.
+            let _ = crate::write_atomic(&paused_file(), unit.as_bytes());
+            if !systemctl_user(&["stop", unit]) { let _ = std::fs::remove_file(paused_file()); return Some(Err(PORTS_BUSY.into())); }
+            eprintln!("hearth-link: moonlight: this PC's own Remote play is paused while this PC plays on another one");
+        }
+        None
+    });
+    match r {
+        Some(Ok(x)) => Ok(x),
+        Some(Err(e)) => { resume_own_sunshine(); Err(e) }
+        None => { resume_own_sunshine(); Err(PORTS_BUSY.into()) }
     }
-    let st = helper(&["status"], 12).unwrap_or(Value::Null);
-    if st["stream"]["connected"] == true { return Err("Someone is playing on this PC right now, so it can't play on another PC at the same time".into()); }
-    let Some(unit) = SUNSHINE_UNITS.iter().copied().find(|u| systemctl_user(&["is-active", "--quiet", *u])) else { return Err(PORTS_BUSY.into()) };
-    // Written first: if Hearth Link stops in between, its next start puts Sunshine back.
-    let _ = crate::write_atomic(&paused_file(), unit.as_bytes());
-    if !systemctl_user(&["stop", unit]) { let _ = std::fs::remove_file(paused_file()); return Err(PORTS_BUSY.into()); }
-    eprintln!("hearth-link: moonlight: this PC's own Remote play is paused while this PC plays on another one");
-    for _ in 0..25 {
-        if let Ok(x) = bind_here(addr, base) { return Ok(x); }
-        std::thread::sleep(Duration::from_millis(200));
+}
+
+/// Asks `f` until it has an answer, `times` times at most, with `pause` between.
+fn again<T>(times: u32, pause: Duration, mut f: impl FnMut() -> Option<T>) -> Option<T> {
+    for i in 0..times {
+        if i > 0 { std::thread::sleep(pause); }
+        if let Some(x) = f() { return Some(x); }
     }
-    resume_own_sunshine();
-    Err(PORTS_BUSY.into())
+    None
 }
 
 fn grant_json(g: &Grant) -> Value {
@@ -1305,6 +1325,20 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ports_a_try_just_let_go_are_asked_for_again() {
+        // Dec 24, 2026: a second try right after the first said something else was using the ports.
+        let base = 41000 + (std::process::id() % 2000) as u16 * 8;
+        let addr = Ipv4Addr::new(127, 0, 0, 1);
+        let held = super::bind_here(addr, base);
+        let Ok(held) = held else { return };
+        std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(600)); drop(held); });
+        assert!(super::bind_here(addr, base).is_err());
+        let got = super::again(20, Duration::from_millis(100), || super::bind_here(addr, base).ok());
+        assert!(got.is_some());
+        assert!(super::again(3, Duration::from_millis(1), || None::<u8>).is_none());
+    }
 
     #[test]
     fn a_late_it_ended_does_not_end_the_next_session() {

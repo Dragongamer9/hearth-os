@@ -37,6 +37,8 @@ Singleton {
         // made by branding/icons/make-icons.py). Other looks, and every other app, keep the installed icon.
         // (Liquid Glass layout only: the classic bar keeps the installed icons, as in 1.18.21, glass or not)
         if (Theme.liquid && GlassIcons.names[i]) return Qt.resolvedUrl("images/glass-icons/" + i + ".svg");
+        // The Trash in Hearth's own look (Breeze's is drawn with a black box behind it here).
+        if (i === "user-trash") return Qt.resolvedUrl("images/place-trash.svg");
         const t = themed(i);
         if (t) return t;
         const bare = i.replace(/\.(png|svg|svgz|xpm|ico|jpe?g)$/i, "");
@@ -124,6 +126,9 @@ Singleton {
         if (pinned[name] && pinned[name].pinned) return name;
         return Object.keys(pinned).find(k => pinned[k].pinned && pinned[k].entry && pinned[k].entry.icon === name) || "";
     }
+    // The picture of a window that's one of Hearth's own (`source` for AppIcon), "" for any other: by app id they're all
+    // Quickshell's, whose own picture (a green one) showed for Files.
+    function ofWindow(t) { return t && /quickshell/i.test(t.appId || "") ? own(t.title || "") : ""; }
     function own(title) {
         const name = ownName(title);
         // (Glass: the coloured glass picture, through fromIcon)

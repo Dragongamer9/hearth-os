@@ -8,6 +8,7 @@ CT=x86_64-unknown-linux-gnu; eval "$(sed -n '/^cbuild() {/,/^}/p' "$here/build.s
 cp -a "$sys"/usr/lib/*.so* "$root/usr/lib/"
 install -m755 "$sys/usr/bin/quickshell" "$root/bin/quickshell"; "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" "$root/bin/quickshell"
 for d in plugins qml; do cp -a "$sys/usr/lib/qt6/$d/." "$root/usr/lib/qt6/$d/"; done
+cp -a "$sys/usr/lib/gstreamer-1.0/." "$root/usr/lib/gstreamer-1.0/"; for b in ffmpeg ffprobe; do install -m755 "$sys/usr/bin/$b" "$root/bin/$b"; "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" "$root/bin/$b"; done
 for d in security gio; do cp -a "$sys/usr/lib/$d/." "$root/usr/lib/$d/"; done
 "$sys/usr/lib/ld-linux-x86-64.so.2" --library-path "$sys/usr/lib" "$sys/usr/bin/gio-querymodules" "$root/usr/lib/gio/modules"
 cp "$sys"/usr/share/glib-2.0/schemas/*.xml "$root/usr/share/glib-2.0/schemas/"
@@ -28,6 +29,6 @@ cp "$here"/services/user/*.service "$root/etc/hearth/user-services/"; for f in "
 cp "$here/services/data/fun.hearth.System1.policy" "$root/usr/share/polkit-1/actions/"; cp "$here/qt/programs.list" "$root/usr/share/hearth/qt/"
 eval "$(sed -n '/^svc_get() {/,/^}/p' "$here/parts.d/20-services.sh")"
 # shellcheck disable=SC1091
-. "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/98-input-rights.sh"
+. "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/59-more-programs.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/98-input-rights.sh"
 rm -rf "$root"/usr/share/hearth/checks.d/*; cp "$here"/checks.d/{58-programs,59-hearth-services}.sh "$root/usr/share/hearth/checks.d/"; chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
 (cd "$root" && find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -1) > "$out/initramfs.cpio.gz"; ls -la "$out/initramfs.cpio.gz"

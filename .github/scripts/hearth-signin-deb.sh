@@ -22,6 +22,7 @@ UNIT
 # Handheld Daemon off on a PC that isn't a handheld, and the fingerprint lists there (once, when this goes in; nothing at
 # start-up). See hearth-machine-fit.
 install -Dm755 "$src/hearth-machine-fit" "$root$lib/hearth-machine-fit"
+install -Dm644 os/system_files/usr/lib/udev/rules.d/70-hearth-power-plug.rules "$root$lib/70-hearth-power-plug.rules"
 mkdir -p "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<CONTROL
 Package: hearth-signin-bootstrap

@@ -180,7 +180,7 @@ for s in bootc-fetch-apply-updates.timer uupd.timer bootloader-update.service po
          hearth-boot-first.service hearth-clean-install.service hearth-bls-grub.service hearth-bls-grub-refresh.path \
          hearth-boot-guard.service hearth-boot-guard-refresh.path hearth-boot-good.service \
          hearth-unlock.service hearth-unlock-units.service hearth-unlock-good.service hearth-unlock-reapply.service hearth-unlock-ldcache.service \
-         hearth-flatpak-setup.service hearth-home-repair.service hearth-groups.service hearth-hosts.service hearth-hosts.path \
+         hearth-flatpak-setup.service hearth-home-repair.service hearth-groups.service hearth-machine-fit.service hearth-hosts.service hearth-hosts.path \
          hearth-hwset.service hearth-diskguard.service hearth-gamecores.service hearth-app-rules.service \
          hearth-scrub.timer hearth-snapshots.timer hearth-update-mirror.socket hearth-steam.service \
          smartd.service smartmontools.service tailscaled.service sunshine.service cups.socket; do

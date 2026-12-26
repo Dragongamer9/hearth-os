@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   var N = window.HearthTVNative || null;   // Android (Bridge.kt); null in a plain browser (CI's page check)
+  var HL = window.HearthTVLooks;            // looks.js
   var waiting = {}, seq = 0;
   var T = window.hearthTV = {
     N: N, screens: {}, cur: null, arg: null, stack: [], data: {}, toastText: '', layer: null,
@@ -31,6 +32,8 @@
   // ---------- Settings (red flag 9: only changed keys go to Android, which merges them into the file) ----------
   var DEFAULTS = {
     setupDone: false, look: 'steam', sub: '', mode: 'dark', accent: '', wallpaper: '',
+    // Hearth's own look (looks.js): "own" is the palette in look and sub. hearthMoved: it has come up once.
+    hearthLook: 'arcade', hearthMoved: false, followPc: true, followPcId: '',
     home: { hero: true, rotate: 7, rowApps: true, rowKeep: true, rowNew: true, rowTheater: false },
     homeApps: null,                // package names in order; null = the first-start choice
     cleanup: { watch: true },
@@ -54,7 +57,8 @@
     return o;
   }
   T.loadSettings = function () {
-    var raw = T.json('settings') || (function () { try { return JSON.parse(localStorage.getItem('hearthtv.settings') || '{}'); } catch (e) { return {}; } })();
+    var got = T.json('settings'); T.readOk = !!got;
+    var raw = got || (function () { try { return JSON.parse(localStorage.getItem('hearthtv.settings') || '{}'); } catch (e) { return {}; } })();
     T.raw = raw; T.settings = filled(raw);
     T.state = T.json('state') || {};
     var ev = T.n('settingsEvent'); if (ev) setTimeout(function () { T.toast(ev); }, 1500);
@@ -71,6 +75,23 @@
     if (merged) { try { T.raw = JSON.parse(merged); } catch (e) {} }
     else { T.raw = T.raw || {}; T.raw[top] = patch[top]; try { localStorage.setItem('hearthtv.settings', JSON.stringify(T.raw)); } catch (e) {} }
     T.settings = filled(T.raw);
+  };
+  /** Several settings in one save (null takes a key away). */
+  T.setMany = function (patch) {
+    var merged = T.n('settingsMerge', JSON.stringify(patch));
+    if (merged) { try { T.raw = JSON.parse(merged); } catch (e) {} }
+    else { T.raw = T.raw || {}; Object.keys(patch).forEach(function (k) { if (patch[k] === null) delete T.raw[k]; else T.raw[k] = patch[k]; }); try { localStorage.setItem('hearthtv.settings', JSON.stringify(T.raw)); } catch (e) {} }
+    T.settings = filled(T.raw);
+  };
+  /** Hearth's look comes up once on a TV that had another (looks.js); what it had is kept for the one press back. */
+  T.moveToHearth = function () {
+    if (N && !T.readOk) return false;          // the settings couldn't be read: change nothing, ask again next time
+    var p = HL.moveToHearth(T.raw); if (!p) return false;
+    T.setMany(p); return !!p.styleBefore;
+  };
+  T.backToBefore = function () {
+    var p = HL.backToBefore(T.raw); if (!p) return false;
+    T.setMany(p); T.applyLook(); T.toast('Back to how it looked before · Settings › Personalization has Hearth\'s looks'); T.render(); return true;
   };
   T.setState = function (patch) { var r = T.n('stateMerge', JSON.stringify(patch)); if (r) try { T.state = JSON.parse(r); } catch (e) {} else Object.assign(T.state, patch); };
 
@@ -92,21 +113,33 @@
     return out;
   };
   T.applyLook = function () {
-    var s = T.settings, p = T.palettes, root = document.documentElement.style;
+    var s = T.settings, p = T.palettes, el = document.documentElement, root = el.style;
+    var e = T.settingsLook = HL.effective(s, T.pcLook), v = HL.vars(e.look, e.mode, e.accent), wall = document.getElementById('wall');
+    T._vars = T._vars || [];
+    if (e.look !== 'own' || p) { T._vars.forEach(function (k) { root.removeProperty(k); }); T._vars = []; }
+    el.setAttribute('data-look', e.look); el.setAttribute('data-mode', e.mode);
+    var pic = e.look === 'own' ? '' : e.wallpaper === 'pc' ? (T.pcLook && T.pcLook.wallpaper) || '' : e.wallpaper === 'look' ? '' : T.wallpaperUrl(e.wallpaper);
+    if (pic) el.setAttribute('data-wall', '1'); else el.removeAttribute('data-wall');
+    if (wall) wall.style.backgroundImage = pic ? 'url("' + pic.replace(/["\\\n]/g, '') + '")' : '';
+    if (v) {
+      Object.keys(v).forEach(function (k) { root.setProperty(k, v[k]); T._vars.push(k); });
+      T.lookWallpaper = pic || (e.look === 'solid' ? '' : 'look/' + e.look + '.jpg');
+      return;
+    }
     if (!p) return;
     var look = p[s.look] || p.steam || p.hearth;
     var sub = null;
     (look.subThemes || []).forEach(function (x) { if (x.id === s.sub) sub = x; });
     (p.blackSet || []).forEach(function (x) { if (x.id === s.sub) sub = x; });
-    var mode = s.mode === 'light' ? 'light' : 'dark';
+    var mode = e.mode;
     var c = Object.assign({}, look[mode] || look.dark, sub ? (sub[mode] || sub.dark) : {});
     var map = { bg: '--bg', bg2: '--bg2', panel: '--panel', panel2: '--panel2', panel3: '--panel3', line: '--line', text: '--text', muted: '--muted', ember: '--acc', flame: '--focus', ink: '--ink', danger: '--danger' };
-    Object.keys(map).forEach(function (k) { if (c[k]) root.setProperty(map[k], c[k]); });
-    if (s.accent) { root.setProperty('--acc', s.accent); root.setProperty('--focus', s.accent); }
+    Object.keys(map).forEach(function (k) { if (c[k]) { root.setProperty(map[k], c[k]); T._vars.push(map[k]); } });
+    if (e.accent) { root.setProperty('--acc', e.accent); root.setProperty('--focus', e.accent); }
     root.setProperty('--soft', c.text ? 'color-mix(in srgb, ' + c.text + ' 82%, ' + (c.muted || c.text) + ')' : '#c3ccd4');
-    root.setProperty('--r', Math.min(look.corner || 4, 12) + 'px');
+    root.setProperty('--r', Math.min(look.corner || 4, 12) + 'px'); T._vars.push('--soft', '--r', '--font', '--acc', '--focus');
     if (look.font) root.setProperty('--font', "'" + look.font + "', Inter, 'Noto Sans', Roboto, sans-serif");
-    T.lookWallpaper = T.wallpaperUrl(s.wallpaper || (sub && sub.wallpaper) || look.wallpaper);
+    T.lookWallpaper = T.wallpaperUrl((s.wallpaper === 'pc' || s.wallpaper === 'look' ? '' : s.wallpaper) || (sub && sub.wallpaper) || look.wallpaper);
   };
   /** The look's colours for the pointer over a website (pointer.html, drawn outside this page). */
   T.pointerLook = function () {
@@ -114,6 +147,7 @@
     return { accent: g('--focus'), panel: g('--panel'), text: g('--text'), font: g('--font') };
   };
   T.lookName = function () {
+    var h = T.settingsLook && HL.LOOKS[T.settingsLook.look]; if (h) return h.label;
     var p = T.palettes || {}, l = p[T.settings.look];
     if (!l) return 'Steam-style';
     var sub = null; (l.subThemes || []).concat(p.blackSet || []).forEach(function (x) { if (x.id === T.settings.sub) sub = x; });
@@ -132,52 +166,70 @@
 
   // ---------- Small helpers ----------
   T.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  T.ic = window.hearthTVIcon;                // icons.js: Hearth's own icons, T.ic('home', 32)
   T.ICON = {
-    flame: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--focus)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.6 2.4-4.8C10.6 7 11.6 5.5 12 3z"/><path d="M12 21a2.2 2.2 0 0 1-2.2-2.2c0-1.4 1.2-2.2 2.2-3.6 1 1.4 2.2 2.2 2.2 3.6A2.2 2.2 0 0 1 12 21z"/></svg>',
-    search: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
-    gear: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
-    inputs: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M10 11h4M12 9l2 2-2 2"/></svg>',
-    play: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
-    pause: '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
-    list: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
-    star: function (fill) { return '<svg width="22" height="22" viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17.3 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9L12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5z"/></svg>'; },
-    restart: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
-    subs: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h7"/></svg>',
-    check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    pc: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--focus)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
-    phone: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--focus)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>',
-    mic: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
+    flame: T.ic('flame', 38, 1.7, 'color:var(--acc)'), search: T.ic('search', 28), gear: T.ic('settings', 28), inputs: T.ic('input', 26), play: T.ic('play', 28), pause: T.ic('pause', 34, 2.6),
+    list: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex:none"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    star: function (fill) { return '<svg width="24" height="24" viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 17.3 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9L12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5z"/></svg>'; },
+    restart: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+    subs: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex:none"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h7"/></svg>',
+    check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    pc: T.ic('desk', 30, 1.8, 'color:var(--focus)'),
+    phone: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--focus)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+    mic: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex:none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
   };
   T.clockText = function () { var d = new Date(), h = d.getHours(), m = d.getMinutes(); return ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'AM' : 'PM'); };
+  /** The bar's clock, as on the PC: 7:06. */
+  T.clockShort = function () { return T.clockText().replace(/ .*/, ''); };
   T.mins = function (m) { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
 
-  /** The header of Home, Apps, My Media and Theater. */
-  T.header = function (active) {
-    var tabs = [['Home', 'home'], ['Apps', 'apps'], ['My Media', 'media'], ['Theater', 'theater']];
-    var p = T.currentProfile(), link = T.data.linkPeer;
-    var h = '<header class="top"><span class="brand">' + T.ICON.flame + '<span>Hearth TV</span></span>';
-    tabs.forEach(function (t, i) { h += '<button class="tab' + (t[1] === active ? ' on' : '') + '" data-f data-key="tab' + i + '" data-act="go" data-arg="' + t[1] + '">' + t[0] + '</button>'; });
-    h += '<button class="iconbtn" aria-label="Search" data-f data-key="search" data-act="go" data-arg="search">' + T.ICON.search + '</button>';
-    if (T.settings.inputs.button !== false && active === 'home') h += '<button class="iconbtn" style="width:auto;padding:0 18px;gap:10px;font-size:19px;font-weight:500" data-f data-key="inputsBtn" data-act="inputs">' + T.ICON.inputs + 'Inputs</button>';
-    h += '<div style="flex:1"></div>';
-    h += '<span style="display:flex;align-items:center;gap:8px;font-size:17px;color:var(--muted)"><span class="dot' + (link && link.online ? '' : ' off') + '"></span>' + T.esc(link ? 'Hearth Link · ' + link.name : (T.data.mediaName ? 'My Media · ' + T.data.mediaName : 'Hearth Link · not paired')) + '</span>';
-    h += '<span class="clock" data-clock>' + T.clockText() + '</span>';
-    if (!T.kids()) h += '<button class="iconbtn" aria-label="Settings" data-f data-key="gear" data-act="go" data-arg="settings">' + T.ICON.gear + '</button>';
-    h += '<button class="avatar" aria-label="Profile" data-f data-key="profile" data-act="profiles" style="background:' + T.esc(p.color && p.color[0] === '#' ? p.color : T.PROFILE_COLORS[0]) + '">' + T.esc((p.name || '?').slice(0, 1).toUpperCase()) + '</button>';
-    return h + '</header>';
+  /** Room at the top of a page (the places are on Hearth's bar, along the bottom). */
+  T.header = function () { return '<header class="top"></header>'; };
+
+  // ---------- Hearth's bar: the flame, the places, Wi-Fi, settings, the clock and who's watching ----------
+  /** The place a screen belongs to (which one is lit). */
+  T.PLACE = { home: 'home', apps: 'apps', media: 'media', show: 'media', theater: 'theater', games: 'games', search: 'search', quick: 'search' };
+  T.places = function () {
+    var p = [['home', 'home', 'Home'], ['apps', 'apps', 'Apps'], ['media', 'photos', 'My Media'], ['theater', 'film', 'Theater']];
+    if (!T.kids()) p.push(['games', 'games', 'Games']);
+    if (T.settings.inputs.button !== false) p.push(['inputs', 'input', 'Inputs']);
+    p.push(['search', 'search', 'Search']);
+    return p;
   };
-  T.footer = function (keys, toastDefault) {
-    var f = '<footer class="keys">';
-    keys.forEach(function (k) {
-      if (k[2]) f += '<button class="hint" data-f data-key="fk' + k[0] + '" data-act="' + k[2] + '"' + (k[3] ? ' data-arg="' + k[3] + '"' : '') + '><span class="k">' + k[0] + '</span>' + k[1] + '</button>';
-      else f += '<span class="hint"><span class="k">' + k[0] + '</span>' + k[1] + '</span>';
+  T.bar = function () {
+    var at = T.PLACE[T.cur] || '', ps = T.places(), e = T.settingsLook, arcade = e && e.look === 'arcade', idx = -1, p = T.currentProfile(), net = navigator.onLine !== false;
+    ps.forEach(function (x, i) { if (x[0] === at) idx = i; });
+    var h = '<nav class="hbar' + (arcade ? '' : ' hpanel') + '" aria-label="Hearth">';
+    if (arcade) {
+      // The lit line steps up round the place you're on.
+      var sx = 236 + 176 * idx + 4, d = idx >= 0 ? 'M0 22 H' + sx + ' l20 -18 h128 l20 18 H1920' : 'M0 22 H1920';
+      h += '<svg class="edge" aria-hidden="true" width="1920" height="116"><path class="in" d="' + d + ' V116 H0z"/><path d="' + d + '" fill="none" stroke="var(--acc)" stroke-width="3.5"/></svg>';
+    }
+    h += '<button class="hflame hon" aria-label="Hearth" data-f data-key="flame" data-act="flame">' + T.ic('flame', 42) + '<span class="n">Hearth</span></button>';
+    ps.forEach(function (x) {
+      var on = x[0] === at;
+      h += '<button class="hplace' + (on ? arcade ? ' at' : ' hon at' : '') + '" data-f data-key="bar-' + x[0] + '" data-act="' + (x[0] === 'inputs' ? 'inputs' : 'go') + '" data-arg="' + x[0] + '">' + T.ic(x[1], 32) + x[2] + '</button>';
     });
-    return f + '<span class="toast" data-toast>' + T.esc(T.toastText || toastDefault || '') + '</span></footer>';
+    h += '<span class="hend"><button class="sm' + (net ? '' : ' off') + '" aria-label="' + (net ? 'Network: connected' : 'Network: not connected') + '" data-f data-key="bar-wifi" data-act="quick" data-arg="wifi">' + T.ic('wifi', 30) + '</button>';
+    if (!T.kids()) h += '<button class="sm" aria-label="Settings" data-f data-key="gear" data-act="quick" data-arg="">' + T.ic('settings', 32) + '</button>';
+    h += '<span class="clock" data-clock="short">' + T.clockShort() + '</span>';
+    h += '<button class="avatar hon" aria-label="Who\'s watching: ' + T.esc(p.name) + '" data-f data-key="profile" data-act="profiles">' + T.esc((p.name || '?').slice(0, 1).toUpperCase()) + '</button></span>';
+    return h + '</nav>';
+  };
+  /** The bottom of a page: what the remote's buttons do here (none on Home), then Hearth's bar. */
+  T.footer = function (keys, tip) {
+    var f = '';
+    if (keys && keys.length) {
+      f = '<div class="hints">';
+      keys.forEach(function (k) { f += '<span class="hint"' + (k[2] ? ' data-act="' + k[2] + '"' + (k[3] ? ' data-arg="' + k[3] + '"' : '') : '') + '><span class="k">' + k[0] + '</span>' + k[1] + '</span>'; });
+      f += '<span class="tip">' + T.esc(tip || '') + '</span></div>';
+    }
+    return f + '<div class="barspace"></div>' + T.bar();
   };
   T.toast = function (text) {
     T.toastText = text;
-    var el = document.querySelector('[data-toast]'); if (el) el.textContent = text;
-    clearTimeout(T._tt); T._tt = setTimeout(function () { T.toastText = ''; var e = document.querySelector('[data-toast]'); if (e && e.textContent === text) e.textContent = (T.screens[T.cur] && T.screens[T.cur].toast) || ''; }, 6000);
+    var el = document.getElementById('toast'); if (el) { el.textContent = text; T.lineUp(el); }
+    clearTimeout(T._tt); T._tt = setTimeout(function () { T.toastText = ''; var e = document.getElementById('toast'); if (e) e.textContent = ''; }, 6000);
   };
 
   // ---------- Screens ----------
@@ -188,7 +240,7 @@
     if (name === 'settings' && T.settings.pinOn && T.settings.pin && !T._pinOk) { T.askPin(function () { T._pinOk = true; T.go(name, arg, opts); }); return; }
     if (T.cur && !(opts && opts.replace)) T.stack.push({ name: T.cur, arg: T.arg, key: T.focusKey() });
     if (T.cur && T.screens[T.cur].leave) T.screens[T.cur].leave();
-    T.cur = name; T.arg = arg; T.layer = null; T.toastText = '';
+    T.cur = name; T.arg = arg; T.layer = null;
     var s = T.screens[name];
     if (s.enter) s.enter(arg);
     T.render(opts && opts.focus);
@@ -198,9 +250,9 @@
     var s = T.screens[T.cur];
     if (s && s.back && s.back()) return;
     var prev = T.stack.pop();
-    if (!prev) { if (T.cur !== 'home') T.go('home', null, { replace: true }); return; }
+    if (!prev) { if (T.cur !== 'home') T.go('home', null, { replace: true }); else T.focus('bar-home'); return; }   // Back on Home: down to the bar
     if (s && s.leave) s.leave();
-    T.cur = prev.name; T.arg = prev.arg; T.toastText = '';
+    T.cur = prev.name; T.arg = prev.arg;
     if (T.screens[T.cur].enter) T.screens[T.cur].enter(prev.arg, true);
     T.render(prev.key);
   };
@@ -210,17 +262,26 @@
   T.render = function (focusKey) {
     var want = focusKey || T.focusKey();
     var s = T.screens[T.cur];
+    document.getElementById('stage').setAttribute('data-cur', T.cur || '');
     app.innerHTML = s ? s.render(T.arg) : '';
     layerEl.innerHTML = T.layer ? T.layer.render() : '';
     if (s && s.after) s.after();
     if (T.layer && T.layer.after) T.layer.after();
+    T.lineUp();
     T.focus(want) || T.focus((T.layer && T.layer.first) || (s && s.first)) || T.focusFirst();
+  };
+  /** Glass: each panel shows the piece of the (already blurred) color that's behind it. */
+  T.lineUp = function (one) {
+    if (!T.settingsLook || T.settingsLook.look !== 'glass') return;
+    var st = document.getElementById('stage').getBoundingClientRect(), k = stageScale();
+    [].forEach.call(one ? [one] : document.querySelectorAll('.hpanel, .dialog, .atile'), function (e) { var b = e.getBoundingClientRect(); e.style.setProperty('--gx', -Math.round((b.left - st.left) / k) + 'px'); e.style.setProperty('--gy', -Math.round((b.top - st.top) / k) + 'px'); });
   };
   /** Re-draws only the pop-up layer (dialogs over a screen). */
   T.renderLayer = function (focusKey) {
     var want = focusKey || T.focusKey();
     layerEl.innerHTML = T.layer ? T.layer.render() : '';
     if (T.layer && T.layer.after) T.layer.after();
+    T.lineUp();
     T.focus(want) || T.focus(T.layer && T.layer.first) || T.focusFirst();
   };
   T.open = function (layer) { T.layer = layer; T.renderLayer(layer.first); };
@@ -240,7 +301,8 @@
     var row = el.closest('.row-scroll');
     if (row) { var r = el.getBoundingClientRect(), rr = row.getBoundingClientRect(), sc = stageScale(); if (r.right > rr.right - 40 * sc) row.scrollLeft += (r.right - rr.right) / sc + 80; if (r.left < rr.left + 10 * sc) row.scrollLeft -= (rr.left - r.left) / sc + 80; }
     var col = el.closest('[data-scrolly]');
-    if (col) { var a = el.getBoundingClientRect(), c = col.getBoundingClientRect(), k = stageScale(); if (a.bottom > c.bottom - 20 * k) col.scrollTop += (a.bottom - c.bottom) / k + 60; if (a.top < c.top + 20 * k) col.scrollTop -= (c.top - a.top) / k + 60; }
+    if (col && el.closest('[data-totop]')) col.scrollTop = 0;
+    else if (col) { var a = el.getBoundingClientRect(), c = col.getBoundingClientRect(), k = stageScale(); if (a.bottom > c.bottom - 20 * k) col.scrollTop += (a.bottom - c.bottom) / k + (el.closest('.lowrow') ? 26 : 60); if (a.top < c.top + 20 * k) col.scrollTop -= (c.top - a.top) / k + 60; }
     var h = el.getAttribute('data-hover'); if (h && T.hover) T.hover(h, el);
     if (el.tagName === 'INPUT') el.focus(); else if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     return true;
@@ -255,9 +317,17 @@
   function move(dir) {
     var c = candidates(); if (!focused || !focused.isConnected || c.indexOf(focused) < 0) return T.focusFirst();
     var a = focused.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2, best = null, bd = 1e12;
+    var inCol = focused.closest('[data-scrolly]'), more = inCol && c.some(function (e) {
+      if (e === focused || !inCol.contains(e)) return false;
+      var b = e.getBoundingClientRect(); return dir === 'up' ? b.bottom <= a.top + 2 : b.top >= a.bottom - 2;
+    });
     c.forEach(function (e) {
       if (e === focused) return;
-      var b = e.getBoundingClientRect(), bx = (b.left + b.right) / 2, by = (b.top + b.bottom) / 2, main, cross;
+      var b = e.getBoundingClientRect(), col = e.closest('[data-scrolly]');
+      // Up and down stay in the page's own list while it has more; a row that's scrolled out of sight isn't next to the bar.
+      if (inCol && col !== inCol && (dir === 'up' || dir === 'down') && more) return;
+      if (col && col !== inCol) { var cr = col.getBoundingClientRect(); if (b.top > cr.bottom - 4 || b.bottom < cr.top + 4) return; }
+      var bx = (b.left + b.right) / 2, by = (b.top + b.bottom) / 2, main, cross;
       if (dir === 'left') { if (b.right > a.left + 2) return; main = a.left - b.right; cross = Math.abs(by - ay); }
       else if (dir === 'right') { if (b.left < a.right - 2) return; main = b.left - a.right; cross = Math.abs(by - ay); }
       else if (dir === 'up') { if (b.bottom > a.top + 2) return; main = a.top - b.bottom; cross = Math.abs(bx - ax); }
@@ -286,6 +356,12 @@
     if (act === 'go') { if (arg === 'home') T.home(); else T.go(arg); }
     else if (act === 'back') T.back();
     else if (act === 'inputs') T.showInputs();
+    else if (act === 'flame') T.hearthMenu();
+    else if (act === 'quick') {
+      if (T.openQuick) T.openQuick(arg);
+      else if (arg === 'wifi') { if (!T.n('openSystem', 'network')) T.toast(navigator.onLine === false ? 'The TV isn\'t connected to a network' : 'The TV is connected'); }
+      else T.go('settings');
+    }
     else if (act === 'profiles') T.showProfiles();
     else if (act === 'screensaver') T.go('screensaver');
     else if (act === 'close') T.close();
@@ -306,7 +382,7 @@
       e.preventDefault(); activate(focused);
     } else if (e.key === 'Escape' || e.key === 'Backspace' && !inInput) { e.preventDefault(); T.back(); }
   });
-  document.addEventListener('click', function (e) { var el = e.target.closest('[data-f]'); if (el) { T.focusEl(el); activate(el); } });
+  document.addEventListener('click', function (e) { var el = e.target.closest('[data-f],[data-act]'); if (el) { if (el.hasAttribute('data-f')) T.focusEl(el); activate(el); } });
   document.addEventListener('mouseover', function (e) { var el = e.target.closest('[data-f]'); if (el && el !== focused) T.focusEl(el); });
 
   // ---------- Events from Android ----------
@@ -377,12 +453,12 @@
         ins.forEach(function (x, i) {
           var on = x.state === 'signal', short = x.kind === 'tuner' ? 'TV' : x.kind === 'hdmi' ? 'H' + ((x.port.match(/\d/) || [''])[0]) : x.kind === 'av' ? 'AV' : '•';
           var sig = x.kind === 'tuner' ? 'Channels' : on ? 'Signal' : x.state === 'standby' ? 'Standby' : 'No signal';
-          h += '<button class="tile" data-f data-key="in' + i + '" data-act="input" data-arg="' + T.esc(x.id) + '" style="height:230px;border-radius:6px;background:var(--panel2);flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px;padding:22px;box-sizing:border-box;text-align:left;color:var(--text)">' +
-            '<span style="width:56px;height:56px;border-radius:28px;background:' + (on ? 'var(--panel3)' : 'var(--line)') + ';display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700">' + short + '</span>' +
-            '<span style="font-size:22px;font-weight:700">' + T.esc(x.name) + '</span><span class="muted" style="font-size:16px;font-weight:400">' + T.esc(x.port) + '</span>' +
-            '<span style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:' + (on ? 'var(--ok)' : 'var(--muted)') + '"><span class="dot' + (on ? '' : ' off') + '" style="width:9px;height:9px"></span>' + sig + '</span></button>';
+          h += '<button class="tile" data-f data-key="in' + i + '" data-act="input" data-arg="' + T.esc(x.id) + '" style="height:240px;border-radius:var(--rs);border:1px solid var(--line);background:var(--panel2);flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px;padding:22px;box-sizing:border-box;text-align:left;color:var(--text)">' +
+            '<span style="display:flex;align-items:center;gap:12px;font-size:21px;font-weight:700">' + T.ic(x.kind === 'tuner' ? 'info' : 'input', 46, 1.7, 'color:' + (on ? 'var(--focus)' : 'var(--muted)')) + short + '</span>' +
+            '<span style="font-size:22px;font-weight:700">' + T.esc(x.name) + '</span><span class="muted" style="font-size:19px;font-weight:400">' + T.esc(x.port) + '</span>' +
+            '<span style="display:flex;align-items:center;gap:8px;font-size:19px;font-weight:600;color:' + (on ? 'var(--ok)' : 'var(--muted)') + '"><span class="dot' + (on ? '' : ' off') + '" style="width:9px;height:9px"></span>' + sig + '</span></button>';
         });
-        h += '</div><div style="display:flex;align-items:center;gap:16px"><span class="muted" style="flex:1;font-size:17px">Rename inputs, hide the ones you don\'t use, and turn on automatic switching in Settings › TV inputs.</span>' +
+        h += '</div><div style="display:flex;align-items:center;gap:16px"><span class="muted" style="flex:1;font-size:19px">Rename inputs, hide the ones you don\'t use, and turn on automatic switching in Settings › TV, inputs & remote.</span>' +
           (T.kids() ? '' : '<button class="btn small" data-f data-key="inSettings" data-act="inSettings">Input settings</button>') + '<button class="btn small" data-f data-key="inBack" data-act="close">↩ Back</button></div></div></div>';
         return h;
       },
@@ -401,12 +477,12 @@
     T.open({
       id: 'profiles', first: 'pp0',
       render: function () {
-        var h = '<div class="dim" style="background:rgba(10,12,16,.9);flex-direction:column;gap:48px"><span style="font-size:44px;font-weight:700">Who\'s watching?</span><div style="display:flex;gap:40px">';
+        var h = '<div class="dim" style="background:rgba(6,3,14,.93);color:#f4f1ff;flex-direction:column;gap:48px"><span style="font-size:44px;font-weight:700">Who\'s watching?</span><div style="display:flex;gap:40px">';
         ps.forEach(function (p, i) {
-          h += '<button data-f data-key="pp' + i + '" data-act="pick" data-arg="' + T.esc(p.id) + '" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:' + T.esc(p.color && p.color[0] === '#' ? p.color : T.PROFILE_COLORS[i % 6]) + ';display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">' + T.esc((p.name || '?').slice(0, 1).toUpperCase()) + '</span><span style="font-size:22px;font-weight:600">' + T.esc(p.name) + (p.kids ? ' (kids)' : '') + '</span></button>';
+          h += '<button data-f data-key="pp' + i + '" data-act="pick" data-arg="' + T.esc(p.id) + '" class="who" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:' + T.esc(p.color && p.color[0] === '#' ? p.color : T.PROFILE_COLORS[i % 6]) + ';display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">' + T.esc((p.name || '?').slice(0, 1).toUpperCase()) + '</span><span style="font-size:22px;font-weight:600">' + T.esc(p.name) + (p.kids ? ' (kids)' : '') + '</span></button>';
         });
-        if (!T.kids()) h += '<button data-f data-key="ppAdd" data-act="add" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">+</span><span style="font-size:22px;font-weight:600">Add profile</span></button>';
-        return h + '</div><span class="muted" style="font-size:17px">Each profile keeps its own Keep watching row, pinned shows and apps</span></div>';
+        if (!T.kids()) h += '<button data-f data-key="ppAdd" data-act="add" class="who" style="display:flex;flex-direction:column;align-items:center;gap:16px;border-radius:80px"><span style="width:160px;height:160px;border-radius:80px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700">+</span><span style="font-size:22px;font-weight:600">Add profile</span></button>';
+        return h + '</div><span class="muted" style="font-size:19px">Each profile keeps its own Keep watching row, pinned shows and apps</span></div>';
       },
       act: function (act, arg) {
         if (act === 'pick') {
@@ -468,12 +544,13 @@
     app = document.getElementById('app'); layerEl = document.getElementById('layer');
     fit(); window.addEventListener('resize', fit); setTimeout(fit, 500);
     T.loadSettings();
+    var moved = location.hash === '#screensaver' ? false : T.moveToHearth(); T.applyLook();
     fetch('theme/palettes.json').then(function (r) { return r.json(); }).then(function (p) { T.palettes = p; T.applyLook(); if (T.cur) T.render(); }).catch(function () {});
-    setInterval(function () { [].forEach.call(document.querySelectorAll('[data-clock]'), function (e) { e.textContent = T.clockText(); }); }, 15000);
+    setInterval(function () { [].forEach.call(document.querySelectorAll('[data-clock]'), function (e) { e.textContent = e.getAttribute('data-clock') === 'short' ? T.clockShort() : T.clockText(); }); }, 15000);
     if (location.hash === '#screensaver') { T.dream = true; T.go('screensaver'); return; }
     if (T.Media && T.Media.init) T.Media.init();
     if (T.linkInit) T.linkInit();
-    if (!T.settings.setupDone && T.N) T.go('setup'); else T.go('home');
+    if (!T.settings.setupDone && T.N) T.go('setup'); else { T.go('home'); if (moved) T.hearthNew(); }
     T.idle();
   };
 
@@ -484,7 +561,8 @@
       T.call('link', 'status', '{}').then(function (r) {
         var d = r && r.ok ? r.data : null, peers = (d && d.peers) || [], best = null;
         peers.forEach(function (p) { if (!p.friend && (!best || (p.online && !best.online))) best = p; });
-        T.data.link = d; T.data.linkPeer = best;
+        T.data.link = d; T.data.linkPeer = best; T.data.linkAt = Date.now();
+        if (T.linkSeen) T.linkSeen();
       });
     };
     tick(); setInterval(tick, 20000);

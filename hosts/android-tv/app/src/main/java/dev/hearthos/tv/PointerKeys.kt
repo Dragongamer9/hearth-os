@@ -47,7 +47,7 @@ enum class PointerKey(val js: String = "") {
     }
 }
 
-/** Settings › Remote and controllers › Pointer on websites (settings.json "pointer"; defaults here are never written). */
+/** Settings › Theater › Pointer on websites (settings.json "pointer"; defaults here are never written). */
 data class PointerSettings(val speed: String, val size: String, val startOn: Boolean) {
     companion object {
         val SPEEDS = setOf("slow", "normal", "fast")

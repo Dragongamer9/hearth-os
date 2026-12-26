@@ -311,7 +311,7 @@ jobs:
   usb:
     needs: [build, check, tests]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: Tools, and the system as it was built
@@ -322,12 +322,29 @@ jobs:
       - name: A USB image for a real PC
         run: |
           s=os-bases/scratch
-          HEARTH_REAL=1 $s/disk.sh out hearth-scratch-usb.img 'good=a' good
-          xz -T0 -1 hearth-scratch-usb.img
-          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (13 GB written out): in this run's files as hearth-scratch-usb"
+          # Without the lock on the PC's own drives (the real-PC part, whose test is 73) it's only for the tests here: its name says so.
+          n=hearth-scratch-usb; [ -f $s/tests.d/73-other-systems-drives.sh ] || n=DO-NOT-USE-on-a-PC-no-drive-lock
+          echo "NAME=$n" >> "$GITHUB_ENV"
+          HEARTH_REAL=1 $s/disk.sh out $n.img 'good=a' good
+          [ $n != hearth-scratch-usb ] || $s/install/usb-check.sh out $n.img
+          rm -f out/system-real.sqfs; xz -k -T0 -1 $n.img; df -h / | tail -1
+          echo "::notice title=USB image::$n.img.xz, $(du -h $n.img.xz | cut -f1) (13 GB written out): in this run's files as $n"
+      # The image itself, started in a virtual PC with two drives of other systems in it: nothing on them may change.
+      - name: The image tried, before anybody gets it
+        run: |
+          [ "$NAME" = hearth-scratch-usb ] || exit 0
+          sudo rm -rf out/root out/sysroot out/toolchain out/host; mkdir -p tried; df -h / | tail -1
+          if STICK_IMG="$PWD/$NAME.img" PARTS=try timeout 6000 bash os-bases/scratch/tests.d/73-other-systems-drives.sh out > tried/usb.log 2>&1; then echo "::notice title=The image itself::$(tail -1 tried/usb.log | cut -c1-500)"; c=0; else c=1; fi
+          grep -E 'ok  |WRONG|every byte|settings \(' tried/usb.log | cut -c1-260 | head -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=The image itself::/"; echo
+          [ $c = 0 ] || { grep -E 'WRONG' tried/usb.log | cut -c1-900 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=The image itself::/"; echo; tail -30 tried/usb.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=The image itself::/"; echo; }
+          cp hearth-scratch-own-*.png tried/ 2>/dev/null || true; exit $c
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: usb-tried, path: tried, retention-days: 7, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with:
-          name: hearth-scratch-usb
-          path: hearth-scratch-usb.img.xz
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.img.xz
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0

@@ -86,11 +86,8 @@ rm -f "$w/small.img"
 # ---- a Chromebook: built-in storage (/dev/mmcblk0), and firmware that won't have anything written in its start-up list. Nothing
 # in the firmware knows Hearth afterwards: it finds EFI/BOOT/BOOTX64.EFI on the drive by itself.
 rm -f "${w:?}/mmc.img" "${w:?}/mmc.vars"; truncate -s 64G "$w/mmc.img"
-# (QEMU's pretend card copies a few MB a second: this stick's system goes without the big files nothing here uses)
-find "$out/root" -xdev -type f -size +2M ! -path '*/bin/*' ! -name 'libc.so*' ! -name 'libcrypto*' ! -name 'libpython*' ! -name 'libstdc*' -printf '%P\n' > "$w/big"
-find "$out/root/bin/" "$out/root/usr/bin/" -maxdepth 1 -type f -size +25M ! -name 'python*' -printf '%p\n' 2>/dev/null | sed "s#^$out/root/##" >> "$w/big"
-mksquashfs "$out/root" "$w/little.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -ef "$w/big"
-echo "a system of $(du -m "$w/little.sqfs" | cut -f1) MB for the built-in storage"
+# (QEMU's pretend card copies a few MB a second)
+little_system
 SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb-little.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
 esp="$w/usb-little.img@@1M"
 mcopy -n -i "$esp" ::/hearth/a/cmdline "$w/line.was"

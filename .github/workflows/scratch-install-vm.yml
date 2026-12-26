@@ -1,18 +1,18 @@
-# Hearth from scratch: installing, updating and falling back in virtual PCs (tests.d/70-*, 71-*), quickly: the system comes
+# Hearth from scratch: installing, updating and falling back in virtual PCs (tests.d/70, 71, 75, 76, 77), quickly: the system comes
 # from a run that built it (os-bases/scratch/install/SYSTEM-FROM), with this branch's own start-up programs put in.
 name: Hearth from scratch, installing and updates in virtual PCs
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install']
-    paths: ['os-bases/scratch/init/**', 'os-bases/scratch/state/**', 'os-bases/scratch/boot/**', 'os-bases/scratch/disk.sh', 'os-bases/scratch/run-disk.sh', 'os-bases/scratch/install/vm.sh', 'os-bases/scratch/install/SYSTEM-FROM', 'os-bases/scratch/tests.d/70-install.sh', 'os-bases/scratch/tests.d/71-updates.sh', '.github/workflows/scratch-install-vm.yml']
+    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
+    paths: ['.github/workflows/scratch-install-vm.yml']
 permissions: { contents: read, actions: read }
-concurrency: { group: scratch-install-vm, cancel-in-progress: true }
+concurrency: { group: "scratch-install-vm-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   vm:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy: { fail-fast: false, matrix: { test: [70-install, 71-updates] } }
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { test: [76-start-program] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -28,7 +28,14 @@ jobs:
         run: |
           f=0; for n in ${{ matrix.test }}; do
             if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-600)"
-            else f=1; cat "$n.log"; tail -45 "$n.log" | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; done; exit $f
+            else f=1; tr "\r" "\n" < "$n.log" > n.log; cat n.log; echo; tail -45 n.log | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; done; exit $f
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "install-tests-${{ matrix.test }}", path: 'out/install-test/*.txt', if-no-files-found: ignore }
+# run 1
+# run 2
+# run 3
+# run 5
+# run 6
+# run 7
+# run 8

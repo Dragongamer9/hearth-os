@@ -22,7 +22,7 @@ jobs:
   system:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env: { RUN: "51671333714", PROGRAMS_RUN: "51931086988", QT_RUN: "51927781140", PR_MAY_MISS: "" }   # PROGRAMS_RUN: the run of scratch-programs-try.yml whose programs are used; PR_MAY_MISS: ones still being made
+    env: { RUN: "51942019392", PROGRAMS_RUN: "51931086988", QT_RUN: "51927781140", PR_MAY_MISS: "" }   # PROGRAMS_RUN: the run of scratch-programs-try.yml whose programs are used; PR_MAY_MISS: ones still being made
     steps:
       - uses: actions/checkout@v4
       - name: The system RUN built, with the programs over it

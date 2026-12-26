@@ -354,6 +354,19 @@ SetPage {
     // ------------------------------------------------ motion (moved here from Appearance: the same setting, Settings.reduceMotion)
     SetHeader { text: "Motion" }
     SetSwitch { icon: "motion"; title: "Reduce motion"; sub: "Still wallpapers and fewer animations (animated ones also hold still on battery and behind fullscreen games)"; checked: Settings.reduceMotion; onToggled: v => Settings.reduceMotion = v }
+    SetChoice {
+        // Firebox's (hosts/firebox/src/motion.c); an older Firebox and stock labwc have none
+        readonly property bool here: Quickshell.env("FIREBOX_MOTION") === "1"
+        enabled: here && !Settings.reduceMotion
+        opacity: enabled ? 1 : 0.55
+        icon: "motion"; title: "Window animations"
+        sub: !here ? "Needs the newest Firebox: update Session in the Hearth Store, then sign out and in"
+            : Settings.reduceMotion ? "Off while Reduce motion is on. Your choice here is kept"
+            : "How windows open, close, minimize and snap into place"
+        options: [{ value: "off", label: "Off" }, { value: "fast", label: "Fast" }, { value: "normal", label: "Normal" }, { value: "slow", label: "Slow" }]
+        current: ["off", "fast", "slow"].indexOf(Settings.windowAnimations) >= 0 ? Settings.windowAnimations : "normal"
+        onChosen: v => Settings.windowAnimations = v
+    }
 
     // ------------------------------------------------ More
     // (The archived Game Mode's own zoom, gameZoom, isn't offered: Steam Game Mode has its own magnifier in Steam's

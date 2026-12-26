@@ -461,6 +461,8 @@ pub struct Manager {
     services: BTreeMap<String, Service>,
     running: BTreeMap<String, Running>,
     timers: BTreeMap<String, Timer>,
+    /// systemd-run --on-active: services that start once, at that moment.
+    later: BTreeMap<String, (Instant, Service)>,
     pub env: BTreeMap<String, String>,
     pub log: Vec<String>,
     last_rotate: Instant,
@@ -497,6 +499,7 @@ impl Manager {
             services: services.into_iter().map(|s| (s.name.clone(), s)).collect(),
             running: BTreeMap::new(),
             timers: BTreeMap::new(),
+            later: BTreeMap::new(),
             env: BTreeMap::new(),
             log: Vec::new(),
             last_rotate: Instant::now(),
@@ -694,6 +697,7 @@ impl Manager {
             if let Some(t) = self.timers.get_mut(unit) {
                 t.active = false;
             }
+            self.later.remove(unit.trim_end_matches(".timer"));
             return Ok(());
         }
         if unit.ends_with(".target") {
@@ -786,12 +790,45 @@ impl Manager {
         }
     }
 
+    /// Nothing made on the spot has this name already, running or waiting for its time.
+    fn free(&self, n: &str) -> Result<(), String> {
+        if self.later.contains_key(n) {
+            return Err(format!("Unit {n}.timer was already loaded or has a fragment file."));
+        }
+        if self.running.get(n).is_some_and(|r| !matches!(r.state, State::Off | State::Failed | State::Done)) {
+            return Err(format!("Unit {n}.service was already loaded or has a fragment file."));
+        }
+        Ok(())
+    }
+
+    /// systemd-run --on-active: the same, once, that much later. `systemctl stop NAME.timer` before then calls it off.
+    pub fn run_later(&mut self, s: Service, wait: Duration) -> Result<(), String> {
+        self.free(&s.name)?;
+        self.later.insert(s.name.clone(), (Instant::now() + wait, s));
+        Ok(())
+    }
+
+    /// How long until the next of those starts.
+    pub fn soonest(&self) -> Option<Duration> {
+        self.later.values().map(|(at, _)| at.saturating_duration_since(Instant::now())).min()
+    }
+
+    fn run_due(&mut self) {
+        let now = Instant::now();
+        let due: Vec<String> = self.later.iter().filter(|(_, (at, _))| *at <= now).map(|(n, _)| n.clone()).collect();
+        for n in due {
+            if let Some((_, s)) = self.later.remove(&n) {
+                if let Err(e) = self.run_now(s) {
+                    self.log.push(format!("{n}: {e}"));
+                }
+            }
+        }
+    }
+
     /// systemd-run: a service made on the spot; forgotten once it's over.
     pub fn run_now(&mut self, mut s: Service) -> Result<(), String> {
         let n = s.name.clone();
-        if self.running.get(&n).is_some_and(|r| !matches!(r.state, State::Off | State::Failed | State::Done)) {
-            return Err(format!("Unit {n}.service was already loaded or has a fragment file."));
-        }
+        self.free(&n)?;
         s.path = PathBuf::new();
         self.running.remove(&n);
         self.services.insert(n.clone(), s);
@@ -907,13 +944,13 @@ impl Manager {
 
     pub fn info(&mut self, unit: &str) -> Info {
         if unit.ends_with(".timer") || unit.ends_with(".target") {
-            let on = if unit.ends_with(".timer") { self.timers.get(unit).is_some_and(|t| t.active) } else { true };
+            let on = if unit.ends_with(".timer") { self.timers.get(unit).is_some_and(|t| t.active) || self.later.contains_key(unit.trim_end_matches(".timer")) } else { true };
             let path = self.unit_file(unit).unwrap_or_default();
             let there = !path.as_os_str().is_empty();
             return Info {
                 name: unit.into(),
                 description: units::sections(&std::fs::read_to_string(&path).unwrap_or_default()).one("Unit", "Description").unwrap_or_else(|| unit.into()),
-                load: if there || unit.ends_with(".target") { "loaded" } else { "not-found" },
+                load: if there || on || unit.ends_with(".target") { "loaded" } else { "not-found" },
                 state: if on { State::On } else { State::Off },
                 pid: 0,
                 enabled: self.enabled(unit),
@@ -976,6 +1013,7 @@ impl Manager {
     pub fn loaded(&self) -> Vec<String> {
         let mut v: Vec<String> = self.running.keys().map(|n| format!("{n}.service")).collect();
         v.extend(self.timers.iter().filter(|(_, t)| t.active).map(|(n, _)| n.clone()));
+        v.extend(self.later.keys().map(|n| format!("{n}.timer")));
         v
     }
 
@@ -1412,6 +1450,7 @@ impl Manager {
     /// Notices services that stopped and starts them (again) when it's time. Call often.
     pub fn tick(&mut self) {
         self.run_timers();
+        self.run_due();
         // More than one round, so a chain of quick starts doesn't take a tick each.
         for _ in 0..4 {
             let mut moved = false;
@@ -1569,6 +1608,7 @@ impl Manager {
         for t in self.timers.values_mut() {
             t.active = false;
         }
+        self.later.clear();
         loop {
             let up: Vec<String> = self.running.iter().filter(|(_, r)| !matches!(r.state, State::Off | State::Failed)).map(|(n, _)| n.clone()).collect();
             if up.is_empty() || begun.elapsed() > limit {
@@ -1829,6 +1869,39 @@ mod tests {
         assert_eq!(m.enabled("x"), "masked");
         m.mask("x", false).unwrap();
         assert_eq!(m.enabled("x"), "disabled");
+        m.stop_all(Duration::from_secs(5));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Until Dec 26, 2026 --on-active was passed over and the program ran at once: "Restart and keep games" lost its safety net,
+    /// and a charger's first change (before the rest had come) was the only one looked at.
+    #[test]
+    fn on_active_waits_runs_once_and_can_be_called_off() {
+        let d = place("later");
+        let mut m = manager(&d);
+        let make = |name: &str| {
+            let mut s = Service::new(name);
+            s.run = vec![Exec { argv: vec!["/bin/sh".into(), "-c".into(), format!("echo x >> {}/{name}", d.display())], ignore: false }];
+            s.autostart = false;
+            s
+        };
+        let ran = |name: &str| std::fs::read_to_string(d.join(name)).unwrap_or_default().lines().count();
+        m.run_later(make("plug"), Duration::from_millis(400)).unwrap();
+        m.run_later(make("off"), Duration::from_millis(400)).unwrap();
+        assert!(m.run_later(make("plug"), Duration::from_millis(400)).is_err(), "one name, one wait");
+        assert!(m.run_now(make("plug")).is_err());
+        assert_eq!(m.info("plug.timer").state, State::On);
+        assert!(m.soonest().unwrap() <= Duration::from_millis(400));
+        m.stop_unit("off.timer").unwrap();
+        m.tick();
+        assert_eq!(ran("plug"), 0, "not before its time");
+        until(&mut m, "it runs", |_| ran("plug") == 1);
+        std::thread::sleep(Duration::from_millis(500));
+        m.tick();
+        assert_eq!((ran("plug"), ran("off"), m.soonest()), (1, 0, None));
+        until(&mut m, "it's over", |m| m.state("plug") == State::Off);
+        m.run_later(make("plug"), Duration::ZERO).unwrap();
+        until(&mut m, "again, for the next charger", |_| ran("plug") == 2);
         m.stop_all(Duration::from_secs(5));
         std::fs::remove_dir_all(&d).unwrap();
     }

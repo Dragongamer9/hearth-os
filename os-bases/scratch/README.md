@@ -53,7 +53,7 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
 - **Services** (`init/src/services.rs`): order (`after`, `needs`), readiness (`ready = path`, `bus`, `notify`), oneshots, `user =`, a control
   group each, and a log each in `/run/log` (put aside over 2 MB). hearth-init runs the PC's (`/etc/hearth/services`), `hearth-session` yours
   (`/etc/hearth/user-services`: the message bus, sound). Both read systemd's unit files and timers too (`units.rs`, `timers.rs`; not sockets,
-  paths or its sandboxing), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
+  paths or its sandboxing; `systemd-run --on-active` waits as it should, `--on-calendar` is refused), and `hearth-ctl` is `systemctl`, `journalctl` and `systemd-run` for Hearth's helpers. `systemctl disable NAME` keeps one of Hearth's
   own off (`/etc/hearth/services-off`). One that fails is said and holds nothing up.
 - **Signing in**: Linux-PAM (`session/pam.d`), greetd, Hearth's login screen on stock labwc (`hearth-stage`), as its own account
   (`greeter`). `hearth-login` runs it: with the card's own driver, else drawn on the processor, else a text sign-in; `/run/hearth/started-ok` is made
@@ -71,6 +71,8 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   sign-in and the installer are never on it while there's another screen, one that comes late too (`tests.d/74-two-screens.sh`).
 - **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`; the log says what's written on each picture);
   `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
+  `tests.d/35-first-day.sh` is the least a first day needs, on a PC that starts from its own drive at 1920x1080; the long parts
+  (`qt/life.sh`) run in `scratch-everyday.yml`, on the same built system.
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Installing, updating and starting (the install part, Dec 23, 2026)
@@ -87,7 +89,15 @@ hearth-init and hearth-update): one disk sector with a sum, written over in plac
 whole copy. An update gets one try. It's kept only when something makes `/run/hearth/started-ok` (the sign-in screen or the
 desktop is really on the screen); otherwise the next start goes back. A main one that doesn't get to the screen twice goes back to
 the one before it. The start menu shows when a key is held, when asked for (`hearth-update menu`), or after a failed start.
-**Secure Boot has to be off**: nothing here is signed with a key firmware knows.
+**Secure Boot has to be off**: nothing here is signed with a key firmware knows ("Secure Boot" below says what it would take).
+Opening the start menu says nothing about Hearth: Windows started from it, or the PC turned off there, isn't a start that failed.
+
+**hearth-boot updates itself** by the same rules (`init/src/loader.rs`, `newer_one` in `boot/`). The one the installer put where the firmware
+looks is **never written over**. A newer one goes beside it (`\hearth\boot\g1.efi`, with its size and CRC), and the first one starts it in its place: one try,
+kept once Hearth is on the screen, back to the one before when it's damaged, ends, hangs (the firmware's watchdog restarts the PC after a minute) or
+never gets there. Which one is in `\hearth\loader`, written the way `\hearth\state` is. It needs nothing of the firmware (no BootNext), so it's the same on a
+Chromebook. A mistake inside hearth-boot counts as a failed start: the PC starts again only while there's something before it to go to, else it's
+turned off, so it never goes round for ever; and it says nothing through a console that refused a line. The price: the first one stays for good, so what it does is little and must stay right. `hearth-update boot FILE | back`, or the Store's part `hearth-boot`.
 
 **Before anything else runs** (`init/src/early.rs`): the data partition is checked and repaired (e2fsck) and opened, this start's
 updates go on top of the slot (overlay) and hearth-init starts again from there; then `/etc` with this PC's changes on top
@@ -113,11 +123,21 @@ screen rotation, Bluetooth controllers paired by themselves, the language button
 `docs/mockups/checklists/installer-from-scratch.md`. Making Windows smaller isn't in it: it uses space that's free already. In a
 test's virtual PC only, it also says in its log where its controls are (`stops.rs`, `telling`).
 
-**Not done**: updating hearth-boot itself (it needs a try of its own through the firmware's BootNext, or a bad one could stop a PC
-starting); a page in the Store and Settings for system parts (hearth-update gives them the JSON); building and publishing
-layers (nothing is published); Recovery (put Hearth back, keeping your files).
+**An install that was stopped halfway** (the power) leaves partitions named `HEARTH-UNFINISHED-...`; the next install takes their place, and nothing takes
+them for a Hearth. Two drives that look the same (no serial number) are told apart by where they're plugged in and what's on them, and a drive that's picked stays
+that drive when the list changes on the screen.
 
-Tests: `tests.d/70-install.sh`, `tests.d/71-updates.sh` (virtual PCs, `install/vm.sh`); `tests.d/72-install-screens.sh`, which installs by
+**Publishing an update**: `.github/workflows/scratch-publish.yml`, by hand, from a whole run that passed, with the owner's number. Without "publish" it only makes
+the files and what would go into the list (`publish/publish.py`, checked by `tools/store-check.py`). With it, only from main: a GitHub release, the `store` branch's
+list, and the website's workflow signs it, as for every other quick update. **Never run yet**: nothing for this system is published, so a real PC finds no updates.
+
+**Not done**: a page in the Store and Settings for system parts (hearth-update gives them the JSON); parts other than `hearth-boot` made ready one by one (kernel,
+Mesa...: today that's a whole system); Recovery (put Hearth back, keeping your files).
+
+Tests, in virtual PCs (`install/vm.sh`): `tests.d/70-install.sh`; `71-updates.sh` (parts, power cuts); `76-start-program.sh` (hearth-boot: newer ones that
+don't work; every moment the power can go, on a drive that loses what it hadn't written: `install/powercut.py`); `77-updates-whole.sh` (from an older system to a newer
+one and back from a pretend hearthos.fun on a bad line, looking at everything of the person's each time); `75-install-drives.sh` (beside another Linux on NVMe, SATA, USB and
+eMMC, its partitions byte for byte the same, and every refusal); `tests.d/72-install-screens.sh`, which installs by
 using the installer with a keyboard, a controller, a finger and a mouse, each alone (`session/drive_install.py`, `install/test/hands.rs`); and the
 quick workflows `scratch-install-quick.yml`, `scratch-install-app.yml` (pictures beside the page) and `scratch-install-use.yml`.
 
@@ -205,7 +225,8 @@ because it uses the session part's PAM and polkit).
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
-- **Not here yet**, and Settings says so where it matters: firmware updates (fwupd). Hibernating isn't offered (`programs/README.md` says why).
+- **Not here yet**, and Settings says so where it matters: firmware updates (fwupd: begun on the branch hearth/scratch-firmware).
+  Hibernating isn't offered (`programs/README.md` says why).
 
 ### Saved passwords (part 55, `keyring/`)
 
@@ -226,7 +247,9 @@ written for it. The window that asks for a password is GNOME's too (gcr).
 - **Speakers**: `modules.rs` asks for the sound processor's driver (SOF) on a Chromebook's own firmware, whoever its maker is; its firmware,
   wiring and profiles (Dialog and Realtek headphones) are in `firmware.list` and checked by name in `firmware.sh`.
 - **Touchscreen**: `touch.rs`: several are listed on one power pin, so they're tried one at a time, at start and after a sleep.
-- **For Hearth OS on Debian**: the same as files, `devices/for-debian/`. What the board is made of: `devices/parts/hp-blooguard.txt`.
+- **The charger**: Linux 6.19 to 7.3.4 stopped dead when it went in or out on some of these (CVE-2026-99581). Hearth from scratch's
+  kernel (7.3.11) has the fix, so the driver stays in; Hearth OS on Debian keeps it off (`hearth-machine-fit`).
+- **For Hearth OS on Debian**: `hearth-machine-fit` does the sound and the touchscreen there since Dec 24, 2026; `devices/for-debian/` was the first try. What the board is made of: `devices/parts/hp-blooguard.txt`.
 - **Not tried on the real one yet**: all of it.
 
 ## Games (the games part)
@@ -244,7 +267,7 @@ written for it. The window that asks for a password is GNOME's too (gcr).
   Steam or gamescope can't run.
 - **gamescope goes on when nothing has the keyboard** (`recipes/patches/gamescope-no-surface.patch`): it stopped with an assert when the
   keyboard or the pointer went to a window without a surface. `games/tests/xnosurface.c` makes that happen in the test. gamescope 3.16.22,
-  which Debian has, has the same code, and the patch fits it too; it isn't used there.
+  which Debian has, has the same code: Hearth OS there has the same patch in the Session part's gamescope (`hosts/gamescope-hearth`).
 - **The first sign-in to Steam is in Desktop Mode**: `/usr/share/nimbus/steam-sign-in-first` tells nimbus-session so. With nobody signed in,
   Game Mode isn't started; Mantel's card says to sign in first and opens Steam. Hearth OS on Debian doesn't have that file, and signs in on
   Steam's own big screen as before.
@@ -285,6 +308,37 @@ restart keeps all of it) and `tests.d/24-services-person.sh` (a normal person, n
 - **Checked** by `checks.d/50-apps.sh` (in the started system) and `tests.d/50-apps.sh` (each app's window with a picture, an https page and a video in the browser, an AppImage, a Flatpak app).
 - `BUILT` can name several runs, one a line, each with the name of its files when that isn't `scratch-built`; the newer copy of a file wins (`apps/built.sh`).
 
+## Secure Boot (not done: what it would take, Dec 26, 2026)
+
+Today it has to be off. The firmware only starts what's signed with a key it knows, and it knows Microsoft's. Nobody has made or handled any key for this.
+
+**Way 1, for everybody: Microsoft signs a small first program (shim).** What a PC in a shop needs.
+1. The owner registers a company or himself with Microsoft's Hardware Dev Center. That takes an **EV code signing certificate** in his name (from a certificate company,
+   on a hardware token or in a cloud key store; paid each year) and proof of who he is. Only he can do this.
+2. He makes **Hearth's own signing key**, kept offline on a hardware token (a YubiKey or an HSM), and says where it lives and who can use it. The certificate that goes
+   with it is built into shim. This key is the crown: whoever has it can sign something every such PC starts.
+3. shim (its source, unchanged, built so others get the same bytes) goes to the **shim review board** (rhboot/shim-review), with answers about how the key is kept, which
+   kernel and patches, and how bad ones are taken back (SBAT). Expect questions and weeks. Then Microsoft signs it.
+   Since the end of June 2026 that's only with its newer certificate (Microsoft UEFI CA 2023), so a PC whose firmware never got that one won't start it: a check
+   to make before anybody moves. (Sources: [Microsoft's page on submitting UEFI files](https://learn.microsoft.com/windows-hardware/drivers/dashboard/file-signing-reqs),
+   [Debian on the new certificates](https://wiki.debian.org/SecureBoot/CAChanges).)
+4. `EFI\BOOT\BOOTX64.EFI` becomes shim, and hearth-boot the program it starts (`grubx64.efi` to it).
+
+**Way 2, for his own PCs: his own key in the firmware.** No Microsoft, no money: he makes the three keys (PK, KEK, db) on his PC, and puts them in each PC's firmware settings by hand
+("setup mode"). Microsoft's stay beside them, or Windows and some graphics cards' own firmware stop working. A step a person has to do at each PC; not for others.
+
+**What has to be built, for either** (none of it is there):
+- hearth-boot signed, and checking what *it* starts: today it hands the kernel to the firmware from memory, which refuses an unsigned one; with shim it has to ask shim's
+  protocol (`MokManager` for people's own keys), also for a newer hearth-boot (`\hearth\boot\g1.efi`).
+- Each kernel signed, and hearth-boot's start line and microcode covered too (a unified image: kernel, line and microcode in one signed file), or somebody could change the line.
+- The kernel then in lockdown, so every driver signed: ours are (a key made in each build), Nvidia's too. A Store kernel brings its own.
+- The system itself checked at start (dm-verity over the slot and each layer, its root hash in the signed file), or signing the kernel protects little.
+- An SBAT number in each signed file, and a plan for taking a bad one back.
+- **Signing on a machine that isn't GitHub's**, or with a hosted key that only signs when the owner says so: the key must never be a repository secret a branch can read.
+- Tests: OVMF with Secure Boot on and *test* keys made in the run: ours starts, a changed byte anywhere doesn't, a taken-back one doesn't, and the fallbacks still work.
+
+**What the owner would have to decide**: way 1, way 2 or neither for now; and for way 1, the certificate, where the key lives, and who may ask for a signature.
+
 ## What's Rust
 
 Everything Hearth writes, and the Rust versions of standard parts where they're good: uutils coreutils, sudo-rs.
@@ -303,16 +357,18 @@ closed properly: a Windows that's asleep (Fast Startup is that too; its other dr
 journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
 without playing the journal back. One Hearth itself had open when the power went is its own to put right. Start-up, recovery and swap
 partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. `tests.d/73-other-systems-drives.sh`
-compares every byte of a PC's two drives and its UEFI variables. An XFS drive always opens read-only (how it was
+compares every byte of a PC's two drives and its UEFI variables. The finished USB image goes through its first part too, and
+is looked into (`install/usb-check.sh`), before it's handed out. An XFS drive always opens read-only (how it was
 left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.
 
 **Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by
 the kernel before anything else runs (`init/src/keep.rs` says what that stops): files on them can be opened and copied, not changed.
-So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (run 51671333714 and older) did **not** do
+So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (runs 51671333714 and 51684522956, and older) did **not** do
 that: they opened every drive for writing. Don't use those on a PC with something on it.
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
    It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
+   One named **DO-NOT-USE-on-a-PC-no-drive-lock** is from before Hearth kept its hands off the PC's own drives: never put that on a stick.
 2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
    Nothing needs unpacking first except the zip.
 3. Turn the PC off, put the stick in, turn it on and keep pressing the key for its start menu: **F12** on the Lenovo laptop,

@@ -8,7 +8,7 @@ on:
     paths: ['.github/workflows/scratch-parity-stick.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-parity-stick, cancel-in-progress: true }
-env: { SYSTEM_RUN: '51671333714' }
+env: { SYSTEM_RUN: '51942019392' }
 jobs:
   vm:
     runs-on: ubuntu-24.04

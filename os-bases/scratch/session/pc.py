@@ -5,9 +5,11 @@ import hashlib
 import os
 import random
 import re
+import select
 import shutil
 import socket
 import subprocess
+import threading
 import time
 
 fails = []
@@ -39,9 +41,10 @@ def straight(ppm):
 
 
 class Pc:
-    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False):
+    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False, sound='none,id=snd'):
         """plain: an ordinary screen that needs no driver of its own. deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
-        gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
+        gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from. sound: where
+        what it plays goes ("wav,id=snd,path=FILE": into a file)."""
         self.tag = tag
         self.inside = False
         self.red = 0
@@ -50,18 +53,25 @@ class Pc:
             if os.path.exists(f):
                 os.remove(f)
         accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
-        card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci'] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci']
+        # (PC_SIZE=1920x1080 in the environment: the screen's own size, instead of QEMU's 1280x800)
+        size = ',xres=%s,yres=%s' % tuple(os.environ['PC_SIZE'].split('x')) if os.environ.get('PC_SIZE') else ''
+        card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci' + size] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci' + size]
         if plain:
             card = ['-display', 'none', '-vga', 'std']
         disks = [w for d in drives for w in ('-drive', 'file=%s,format=raw,if=virtio,discard=unmap' % d)]
         self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
             '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci'] + (['-chardev', 'socket,id=con,path=con.sock,server=on,wait=off,logfile=console-%s.log' % tag, '-serial', 'chardev:con'] if deaf else ['-serial', 'stdio'] if typed else ['-serial', 'file:console-%s.log' % tag]) + [
             '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
-            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
+            '-nic', 'user,model=virtio-net-pci', '-audiodev', sound, '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
         self.mon = self.connect('mon.sock')
         self.sh = self.connect('sh.sock')
         # (Each letter takes a place in the socket: after a few hundred that nobody reads the serial line stands still.)
         self.con = self.connect('con.sock') if deaf else None
+        # The firmware talks on the shell's line as well, and what it says is cut short when nobody reads it: read until listen().
+        self.idle = typed and not deaf
+        self.idler = threading.Thread(target=self.drain, daemon=True)
+        if self.idle:
+            self.idler.start()
 
     def connect(self, path):
         for _ in range(100):
@@ -75,6 +85,11 @@ class Pc:
                 time.sleep(0.2)
         raise SystemExit('no ' + path)
 
+    def drain(self):
+        while self.idle and self.p.poll() is None:
+            if select.select([self.sh], [], [], 0.05)[0] and not self.sh.recv(65536):
+                break
+
     def serial(self, keys):
         self.p.stdin.write(keys.encode())
         self.p.stdin.flush()
@@ -86,14 +101,6 @@ class Pc:
     def said(self, text, limit):
         end = time.time() + limit
         while time.time() < end:
-            # The firmware talks on the shell's line as well, and stands still when nobody reads it.
-            self.sh.setblocking(False)
-            try:
-                while self.sh.recv(65536):
-                    pass
-            except OSError:
-                pass
-            self.sh.setblocking(True)
             if text in self.console():
                 return True
             if self.p.poll() is not None:
@@ -191,6 +198,9 @@ class Pc:
 
     def listen(self):
         """The shell answers (again): after a start or a restart."""
+        if self.idle:
+            self.idle = False
+            self.idler.join()
         self.buf = b''
         end = time.time() + 240
         while time.time() < end:
@@ -226,12 +236,27 @@ class Pc:
         buf = b''
         try:
             while not re.search(mark.encode() + rb'=\d+\r?\n', buf):      # (the whole number: half of one left the rest for the next answer)
-                buf += self.sh.recv(65536)
-        except socket.timeout:
+                more = self.sh.recv(65536)
+                if not more:        # (the virtual PC is off: nothing more comes, ever)
+                    return buf.decode(errors='replace'), 125
+                buf += more
+        except (socket.timeout, OSError):
             return buf.decode(errors='replace'), 124
         t = buf.decode(errors='replace').replace('\r', '')
         m = re.search(mark + r'=(\d+)\n', t)
         return t[:m.start()].strip(), int(m[1])
+
+    def let_it(self, seconds):
+        """Waits while it restarts, reading what the shell's line says: the firmware writes there too, and stops when nobody reads."""
+        end = time.time() + seconds
+        self.sh.setblocking(True)
+        while time.time() < end:
+            self.sh.settimeout(max(end - time.time(), 0.1))
+            try:
+                if not self.sh.recv(65536):
+                    return
+            except OSError:
+                return
 
     def until(self, cmd, limit, every=1.0):
         end = time.time() + limit

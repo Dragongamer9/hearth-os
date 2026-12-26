@@ -77,3 +77,5 @@ swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
 
 # Settings › Keyboard (the keyboard under the text, board 4): Where it opens, Bigger with a controller, Look, Open by itself
 run settings-sections-15-keyboard-osk hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page keyboard:osk
+# On a Firebox with window animations: their row under Reduce motion
+run settings-sections-90-window-animations hearth-settings 0 env "$SEC_ENV" FIREBOX_MOTION=1 "$BIN/hearth-settings-app" --page sec-a11y

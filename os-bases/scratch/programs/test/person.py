@@ -59,6 +59,9 @@ if not check('it starts', pc.listen()):
 if not check('the first start\'s page is on the screen', pc.until('[ -e /run/hearth/started-ok ] && ls /run/user/*/hearth-greeter-ready', 120)):
     finish()
 time.sleep(4)
+# As on every day but the first: the tour is an app with a window of its own, which wakes the portals, GVfs and the accessibility bus as any
+# app's window may. What a desktop with nothing open does is looked at below.
+pc.run('(until [ -d /home/chris ]; do sleep 0.1; done; sleep 0.2; for d in .local .local/share .local/share/nimbus; do install -d -m755 /home/chris/$d; chown 1000:1000 /home/chris/$d; done; touch /home/chris/.local/share/nimbus/welcome-done; chown 1000:1000 /home/chris/.local/share/nimbus/welcome-done) >/dev/null 2>&1 &')
 pc.type('Chris Test')
 pc.key('ret', 'ret')
 pc.type(PASSWORD)
@@ -79,6 +82,8 @@ check('nothing of the programs part runs on a desktop left alone', not extra, ex
 # another PC's folder or a phone). Who asked is in the bus's own words.
 say('asked of the bus: ' + ' | '.join(x.split('Activating service ')[-1] for x in pc.run('grep -h "Activating service" /home/chris/.local/state/hearth/log/dbus.log')[0].splitlines()))
 waiting = [x for x in idle.splitlines() if any(w in x for w in ('gvfsd', 'at-spi'))]
+say('WirePlumber has: ' + pc.run('tr "\\0" "\\n" < /proc/$(pgrep -o wireplumber)/environ | grep GIO; grep -c gvfs /proc/$(pgrep -o wireplumber)/maps')[0].replace('\n', ' '))
+check('the tour is put away', pc.run('test -e /home/chris/.local/share/nimbus/welcome-done; pgrep -f "hearth-tools --app welcome"')[1] != 0)
 if not check("nor GVfs, nor the accessibility bus", not waiting, [' '.join(x.split()[1:4]) for x in waiting]):
     say('what runs: ' + pc.run('ps -eo pid=,ppid=,args= --sort=pid | tail -70 | cut -c1-110')[0].replace('\n', ' | '))
 

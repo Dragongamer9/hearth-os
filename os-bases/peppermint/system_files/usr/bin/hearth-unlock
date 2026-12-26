@@ -68,7 +68,7 @@ SOURCE = 'hearth-usr'
 # finalizing, Recovery (their drop-ins: BindReadOnlyPaths=-/run/hearth/usr-image:/usr).
 IMAGE_USR = E('HEARTH_UNLOCK_IMAGE_USR', '/run/hearth/usr-image')
 STOP_FLAG = E('HEARTH_UNLOCK_STOP', '/run/hearth/unlock-stop')
-UP_PROCS = ('gamescope', 'gamescope-wl', 'labwc', 'sddm-greeter', 'sddm-greeter-qt6', 'plasmashell',
+UP_PROCS = ('gamescope', 'gamescope-wl', 'labwc', 'firebox', 'sddm-greeter', 'sddm-greeter-qt6', 'plasmashell',
             'kwin_wayland', 'cinnamon', 'gnome-shell', 'xfce4-session')
 UP_SECONDS = 45
 # Starts in a row with your changes that never reached Hearth before the next one goes without them (safe start).

@@ -43,6 +43,31 @@ pub struct State {
     pub seq: u32,
 }
 
+// ------------------------------------------------------------------ which start program
+
+/// hearth-boot itself is updated by the same rules, with a state of its own (`\hearth\loader` and `\hearth\loader.bak`, the
+/// same format). `a` is the start program the PC's firmware starts, put there by the installer and **never written over**;
+/// `g1`, `g2`... are newer ones, `\hearth\boot\g1.efi`, which `a` starts in its place. So whatever a newer one does, the PC's
+/// firmware always finds the same whole file, on every PC, also one whose firmware keeps no start-up list.
+pub const LOADER: [&str; 2] = ["loader", "loader.bak"];
+
+/// What `a` hands the newer one it starts (its load options): its own name. One started without it was started by the firmware.
+pub const LOADER_WORD: &str = "hearth.loader=";
+
+/// The name in a start program's load options (UTF-16, as UEFI has them), or None: the firmware started it. Firmware puts
+/// things of its own there, so only exactly what `a` writes counts.
+pub fn loader_told(options: &[u8]) -> Option<String> {
+    let units = options.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0);
+    let text: String = char::decode_utf16(units).map(|c| c.unwrap_or('?')).collect();
+    let name = text.trim().strip_prefix(LOADER_WORD)?;
+    (is_entry(name) && name.len() > 1).then(|| name.to_string())
+}
+
+/// What's kept beside a newer start program (`g1.sum`): its size and CRC-32, looked at each time before it's started.
+pub fn loader_sum(program: &[u8]) -> String {
+    format!("{} {:08x}\n", program.len(), crc32(program))
+}
+
 /// Whether this can be an entry's name: a, b, or g and a number.
 pub fn is_entry(v: &str) -> bool {
     v == "a" || v == "b" || (v.len() >= 2 && v.len() <= 9 && v.starts_with('g') && v[1..].bytes().all(|c| c.is_ascii_digit()))
@@ -202,6 +227,37 @@ impl State {
         *self != was
     }
 
+    /// `choose` counted a start of `entry` that doesn't happen after all: somebody is in the start menu, and may start Windows,
+    /// another Hearth or nothing. That says nothing about `entry`. `tried`: this start was its one try, and it keeps it.
+    pub fn uncount(&mut self, entry: &str, tried: bool) {
+        if tried && self.trying.as_deref() == Some(entry) {
+            self.tries += 1;
+        } else if !tried && self.good == entry {
+            self.starts = self.starts.saturating_sub(1);
+        }
+    }
+
+    /// ... and it happens after all.
+    pub fn count(&mut self, entry: &str, tried: bool) {
+        if tried && self.trying.as_deref() == Some(entry) {
+            self.tries = self.tries.saturating_sub(1);
+        } else if !tried && self.good == entry {
+            self.starts = self.starts.saturating_add(1);
+        }
+    }
+
+    /// `entry` can't even be started (its file is damaged, or it stopped at once): the one before it, straight away.
+    pub fn cannot_start(&mut self, entry: &str) {
+        if self.trying.as_deref() == Some(entry) {
+            self.trying = None;
+            self.tries = 0;
+        } else if self.good == entry {
+            self.good = self.before.take().filter(|b| b != entry).unwrap_or_else(|| "a".into());
+        }
+        self.failed = Some(entry.into());
+        self.starts = 0;
+    }
+
     /// Asks for `entry` to be tried once at the next start.
     pub fn try_next(&mut self, entry: &str) {
         self.trying = Some(entry.into());
@@ -304,6 +360,50 @@ mod tests {
         // one good start clears the count
         s.started("a");
         assert_eq!(s.choose(), ("a".into(), Why::Main));
+    }
+
+    #[test]
+    fn starting_windows_from_the_menu_says_nothing_about_hearth() {
+        // (it used to count as a start that never got to the screen: Windows twice, and Hearth went back an update)
+        let mut s = State { before: Some("a".into()), ..State::new("g1") };
+        for _ in 0..5 {
+            let (e, why) = s.choose();
+            assert_eq!((e.as_str(), why.clone()), ("g1", Why::Main));
+            s.uncount(&e, matches!(why, Why::Try(_)));
+        }
+        s.try_next("g2");
+        let (e, _) = s.choose();
+        let was = s.clone();
+        s.uncount(&e, true);
+        let mut again = s.clone();
+        again.count(&e, true);
+        assert_eq!(again, was);
+        assert_eq!(s.choose(), ("g2".into(), Why::Try(0)), "it still has its try");
+    }
+
+    #[test]
+    fn one_that_cannot_start_gives_way_at_once() {
+        let mut s = State::new("a");
+        s.try_next("g1");
+        s.choose();
+        s.cannot_start("g1");
+        assert_eq!((s.good.as_str(), s.trying.clone(), s.failed.as_deref()), ("a", None, Some("g1")));
+        let mut s = State { before: Some("g1".into()), ..State::new("g2") };
+        s.cannot_start("g2");
+        assert_eq!((s.good.as_str(), s.before.clone()), ("g1", None));
+        s.cannot_start("g1");
+        assert_eq!(s.good, "a", "the firmware's own is always left");
+    }
+
+    #[test]
+    fn a_start_program_knows_who_started_it() {
+        let wide = |t: &str| t.encode_utf16().chain([0]).flat_map(|c| c.to_le_bytes()).collect::<alloc::vec::Vec<u8>>();
+        assert_eq!(loader_told(&wide("hearth.loader=g12")).as_deref(), Some("g12"));
+        for t in ["", "hearth.loader=a", "hearth.loader=../x", "hearth.loader=", "Hearth OS", "\u{1}hearth.loader=g1"] {
+            assert_eq!(loader_told(&wide(t)), None, "{t}");
+        }
+        assert_eq!(loader_told(&[1, 2, 3]), None);
+        assert_eq!(loader_sum(b"123456789"), "9 cbf43926\n");
     }
 
     #[test]

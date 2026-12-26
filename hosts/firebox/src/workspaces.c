@@ -20,6 +20,7 @@
 #include "config/rcxml.h"
 #include "input/keyboard.h"
 #include "labwc.h"
+#include "motion.h"
 #include "output.h"
 #include "show-desktop.h"
 #include "theme.h"
@@ -439,6 +440,8 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 		return;
 	}
 
+	motion_switch_begin(server.workspaces.current, target);   /* Firebox */
+
 	/* Disable the old workspace */
 	wlr_scene_node_set_enabled(
 		&server.workspaces.current->tree->node, false);
@@ -471,6 +474,8 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	if (grabbed_view) {
 		view_move_to_workspace(grabbed_view, target);
 	}
+
+	motion_switch_end(target);   /* Firebox */
 
 	/*
 	 * Make sure we are focusing what the user sees. Only refocus if
