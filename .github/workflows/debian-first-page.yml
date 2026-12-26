@@ -1,5 +1,6 @@
 # One picture: "How do you want your desktop?" (FirstStart.qml) on Hearth OS's own Debian image, drawn both ways Mantel
 # can be (with the graphics card's way and with Qt's software way). The branch ci/debian-first-page.
+# (podman: the image has more layers than docker takes.)
 name: The first page on Debian
 on:
   workflow_dispatch:
@@ -39,9 +40,9 @@ jobs:
           done
           IN
           I=ghcr.io/dragongamer9/hearth-peppermint:testing
-          for i in 1 2 3; do sudo docker pull -q $I > pull.log 2>&1 && break; sleep 20; done
+          for i in 1 2 3; do sudo podman pull -q $I > pull.log 2>&1 && break; sleep 20; done
           echo "::notice title=pull::$(tail -c 600 pull.log | tr '\n' ' ') / $(df -h / | tail -1)"
-          sudo docker run --rm --privileged -v "$PWD/shots:/shots" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh:ro" --user root \
+          sudo podman run --rm --privileged -v "$PWD/shots:/shots" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh:ro" --user root \
             --entrypoint /bin/bash ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh > run.log 2>&1 || echo "::error title=image::the image's run failed: $(tail -c 900 run.log | tr '\n' ' ')"
           sudo chown -R "$(id -u)" shots; ls -la shots
           echo "::notice title=versions::$(tr '\n\t' '; ' < shots/versions.txt)"
