@@ -479,7 +479,7 @@ def more():
         said += run(['openssl', 'x509', '-req', '-days', '2', '-in', '%s/%s.csr' % (d, who), '-CA', d + '/ca.crt', '-CAkey', d + '/ca.key', '-CAcreateserial', '-extfile', '%s/%s.ext' % (d, who), '-out', '%s/%s.crt' % (d, who)])[1]
     log = open(d + '/server.log', 'w')
     run(ns('mkdir', '-p', '/dev/net'))
-    server = subprocess.Popen(ns('openvpn', '--dev', 'tun9', '--dev-type', 'tun', '--server', '10.88.0.0', '255.255.255.0', '--topology', 'subnet', '--port', '1194', '--dh', 'none', '--ca', d + '/ca.crt',
+    server = subprocess.Popen(ns('openvpn', '--dev', 'tun9', '--dev-type', 'tun', '--server', '10.99.0.0', '255.255.255.0', '--topology', 'subnet', '--port', '1194', '--dh', 'none', '--ca', d + '/ca.crt',
                                  '--cert', d + '/server.crt', '--key', d + '/server.key', '--keepalive', '5', '20'), stdout=log, stderr=log)
     text = open(d + '/ca.crt').read()
     inline = '\n'.join('<%s>\n%s</%s>' % (k, open(d + '/' + f).read(), k) for k, f in (('ca', 'ca.crt'), ('cert', 'chris.crt'), ('key', 'chris.key')))
@@ -493,11 +493,11 @@ def more():
         net += run(['nmcli', '--wait', '30', 'connection', 'up', 'to-far'], timeout=45)[1]
         code, out = run(['nmcli', '--wait', '40', 'connection', 'up', 'uuid', r['uuid']], timeout=60)
         out = net + out
-        there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.88.0.1'])[0] == 0, 15)
-        check('and connects: the other side answers through it', code == 0 and there, out + open(d + '/server.log').read()[-500:] + run(['journalctl', '-u', 'network', '-n', '12'])[1])
+        there = until(lambda: run(['ping', '-c', '1', '-W', '1', '10.99.0.1'])[0] == 0, 15)
+        check('and connects: the other side answers through it', code == 0 and there, ' '.join(run(c)[1] for c in (['ip', 'route', 'get', '10.99.0.1'], ['ip', '-br', 'addr'], ns('ip', '-br', 'addr'), ['sh', '-c', 'nft list ruleset | grep -iE "chain|drop|reject|policy" | head -40'])) + out[-200:] + open(d + '/server.log').read()[-200:])
         check('once connected it is nobody any more', run(['ps', '-o', 'user=', '-C', 'openvpn'])[1].split().count('nm-openvpn') == 1, run(['ps', '-eo', 'user,args'])[1][-600:])
         run(['nmcli', 'connection', 'down', 'uuid', r['uuid']])
-        check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.88.0.') == 0, 10), run(['ip', 'addr'])[1])
+        check('and nothing of it stays when it is off', until(lambda: run(['ip', 'addr'])[1].count('10.99.0.') == 0, 10), run(['ip', 'addr'])[1])
         run(['nmcli', 'connection', 'delete', 'uuid', r['uuid']])
         run(['nmcli', 'connection', 'delete', 'to-far'])
     server.terminate()
