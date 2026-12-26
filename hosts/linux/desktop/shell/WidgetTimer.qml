@@ -38,9 +38,20 @@ WidgetBase {
             }
         }
     }
+    // the bar of the new Hearth look and the Android style swells for it while it runs (RiseBar.qml, Rise.timer)
+    readonly property var shared: QtObject {
+        readonly property bool running: w.timerRunning
+        readonly property double endsAt: w.endsAt
+        readonly property double left: w.leftMs
+        function add(ms) { if (w.timerRunning) w.endsAt += ms; else w.leftMs += ms; }
+        function toggle() { w.timerRunning ? w.pauseTimer() : w.startTimer(); }
+        function stop() { w.resetTimer(); }
+    }
+    onTimerRunningChanged: if (timerRunning) Rise.timer = shared; else if (Rise.timer === shared && leftMs <= 0) Rise.timer = null
+    Component.onDestruction: if (Rise.timer === shared) Rise.timer = null
     function startTimer() { if (leftMs <= 0) leftMs = minutes * 60000; done = false; now = Date.now(); endsAt = now + leftMs; }
     function pauseTimer() { leftMs = remaining; endsAt = 0; }
-    function resetTimer() { endsAt = 0; leftMs = minutes * 60000; done = false; }
+    function resetTimer() { if (Rise.timer === shared) Rise.timer = null; endsAt = 0; leftMs = minutes * 60000; done = false; }
     function pick(m) { set("minutes", Math.max(1, Math.min(600, m))); if (!timerRunning) { leftMs = Math.max(1, Math.min(600, m)) * 60000; done = false; } }
 
     RowLayout {

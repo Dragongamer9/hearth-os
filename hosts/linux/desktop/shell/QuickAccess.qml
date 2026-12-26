@@ -362,11 +362,21 @@ PanelWindow {
     // Timer (a control of its own: counts down five minutes, a notification at the end)
     property double timerEnd: 0
     property int timerLeft: 0
+    readonly property var sharedTimer: QtObject {     // (the bar of the new Hearth look and the Android style shows it, RiseBar.qml)
+        property double held: 0
+        readonly property bool running: root.timerEnd > 0
+        readonly property double endsAt: root.timerEnd
+        readonly property double left: held
+        function add(ms) { if (running) root.timerEnd += ms; else held += ms; }
+        function toggle() { if (running) { held = Math.max(0, root.timerEnd - Date.now()); root.timerEnd = 0; Rise.timer = root.sharedTimer; } else if (held > 0) root.timerEnd = Date.now() + held; }
+        function stop() { held = 0; root.timerEnd = 0; Rise.timer = null; }
+    }
+    onTimerEndChanged: if (timerEnd > 0) Rise.timer = sharedTimer; else if (Rise.timer === sharedTimer) Rise.timer = null
     Timer {
         interval: 1000; repeat: true; running: root.timerEnd > 0
         onTriggered: {
             root.timerLeft = Math.max(0, Math.round((root.timerEnd - Date.now()) / 1000));
-            if (root.timerLeft === 0) { root.timerEnd = 0; root.run(["notify-send", "-a", "Timer", "Time's up", "Your five-minute timer is done"]); }
+            if (root.timerLeft === 0) { root.timerEnd = 0; root.run(["notify-send", "-a", "Timer", "Time's up", "Your timer is done"]); }
         }
     }
     function app(id) { return AppEntries.byId(id) || AppEntries.byId(id + ".desktop"); }

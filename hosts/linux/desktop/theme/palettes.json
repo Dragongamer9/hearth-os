@@ -1312,5 +1312,7 @@
       "ink": "#ffffff",
       "glass": 0.94
     }
-  }
+  },
+  "_rise": {"label": "Mantel Rise", "font": "Hearth Sans", "corner": 34, "windowCorner": 30, "wallpaper": "builtin:rise-dusk", "islandStyle": "bar", "bar": {"layout": "one", "edge": "bottom", "dock": "off"}, "frame": "plain", "deskClock": false, "whole": true, "dark": {"bg": "#0d0806", "bg2": "#19100c", "panel": "#241712", "panel2": "#34221a", "panel3": "#4a3226", "line": "#463a34", "text": "#f8efe6", "muted": "#d3bfae", "danger": "#ff6b6b", "ember": "#ff8a3d", "flame": "#ffd166", "ink": "#2a1206", "glass": 0.9}, "light": {"bg": "#f7eee8", "bg2": "#f9f3ef", "panel": "#fdfbf9", "panel2": "#f6e9e1", "panel3": "#f1d7c6", "line": "#e0d5ce", "text": "#2c1c11", "muted": "#655143", "danger": "#b3261e", "ember": "#b35619", "flame": "#e79f23", "ink": "#ffffff", "glass": 0.9}},
+  "_android": {"label": "Android style", "font": "Hearth Soft", "corner": 40, "windowCorner": 30, "wallpaper": "builtin:rise-dusk", "islandStyle": "bar", "bar": {"layout": "one", "edge": "bottom", "dock": "off"}, "frame": "plain", "deskClock": false, "whole": true, "dark": {"bg": "#1c0b10", "bg2": "#2b1419", "panel": "#3a1c22", "panel2": "#5c2923", "panel3": "#8a3c25", "line": "#5a3e42", "text": "#fff1ec", "muted": "#e6c7be", "danger": "#ff6b6b", "ember": "#ffb598", "flame": "#cfbcff", "ink": "#451405", "glass": 0.9}, "light": {"bg": "#f7ece8", "bg2": "#f9f2ef", "panel": "#fdfaf9", "panel2": "#f6e7e1", "panel3": "#f1d2c6", "line": "#e0d3ce", "text": "#2c1911", "muted": "#654d43", "danger": "#b3261e", "ember": "#c44b1c", "flame": "#4e358d", "ink": "#ffffff", "glass": 0.9}}
 }

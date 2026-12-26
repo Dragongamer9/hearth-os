@@ -34,10 +34,10 @@ const LOOK_KEYS: &[(&str, &str, Kind)] = &[
     ("fontFamily", "type", Kind::Text),
     ("soundSet", "sounds", Kind::One(&["", "hearth", "soft", "glass", "freedesktop", "off"])),
     // each whole theme's own app icons (theme-icons.js), keyboard shortcuts (hearth-system) and lock screen (Lock.qml)
-    ("iconSet", "type", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
+    ("iconSet", "type", Kind::One(&["", "rise", "android", "windows11", "macos", "gnome", "plasma"])),
     // how every Hearth app draws its window (hearth_ui theme::os)
-    ("appSet", "apps", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
-    ("lockSet", "lock", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
+    ("appSet", "apps", Kind::One(&["", "rise", "android", "windows11", "macos", "gnome", "plasma"])),
+    ("lockSet", "lock", Kind::One(&["", "rise", "android", "windows11", "macos", "gnome", "plasma"])),
     ("keySet", "shortcuts", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
     ("look", "colors", Kind::Text),
     ("mode", "colors", Kind::One(&["dark", "light"])),
@@ -76,6 +76,8 @@ pub struct Theme {
 /// Hearth's own themes, each with its layout. In the program, so a Mantel from the Store brings its themes with it.
 const BUILT_IN: &[&str] = &[
     include_str!("../themes/hearth.json"),
+    include_str!("../themes/rise.json"),
+    include_str!("../themes/android.json"),
     include_str!("../themes/windows11.json"),
     include_str!("../themes/macos.json"),
     include_str!("../themes/gnome.json"),

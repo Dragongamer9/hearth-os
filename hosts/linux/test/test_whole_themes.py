@@ -69,7 +69,7 @@ const o = {};
 for (const t of Object.keys(SETS)) o[t] = { tiles: tiles(t, null), rows: rows(t, null, true), own: rows(t, ["vpn", "volume", "wifi", "media"], false) };
 console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, text=True, check=True)
         sets, extra = json.loads(r.stdout)
-        self.assertEqual(sorted(sets), sorted(set(THEMES) - {'hearth'}))
+        self.assertEqual(sorted(sets), sorted(set(THEMES) - {'hearth', 'rise', 'android'}))
         known = set(re.findall(r'\{ id: "(\w+)", name:', (shell / 'quick.js').read_text())) | set(extra)
         quick = (shell / 'QuickAccess.qml').read_text()
         for t, s in sets.items():

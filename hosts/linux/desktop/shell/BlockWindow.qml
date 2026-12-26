@@ -20,6 +20,9 @@ PanelWindow {
     readonly property var drawn: placed.find(b => b.id === bid) || block
     readonly property var at: BlockStore.moving && BlockStore.moving.id === bid ? BlockStore.moving : drawn && grid ? B.rect(drawn, grid) : { x: 0, y: 0, w: 10, h: 10 }
 
+    // the new Hearth look's and the Android style's clock is its own shape, with no glass round it
+    readonly property bool bare: Rise.on && !!block && block.kind === "clock" && at.w < at.h * 1.9
+
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "hearth-block"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -44,8 +47,9 @@ PanelWindow {
 
         Frame {
             id: glass
+            visible: !win.bare
             anchors.fill: parent
-            rad: Theme.r(Math.min(30, 12 + Math.min(win.at.w, win.at.h) / 12))
+            rad: Rise.on ? (Rise.android ? 38 : 32) : Theme.r(Math.min(30, 12 + Math.min(win.at.w, win.at.h) / 12))
             windowAt: Qt.point(win.at.x, win.at.y)
             screenSize: Qt.size(win.screen ? win.screen.width : 1920, win.screen ? win.screen.height : 1080)
         }
@@ -73,6 +77,6 @@ PanelWindow {
     Loader {
         active: DeskState.firebox
         source: "FireboxBlur.qml"
-        onLoaded: { item.window = win; item.glass = glass; item.radius = Qt.binding(() => glass.rad); }
+        onLoaded: { item.window = win; item.on = Qt.binding(() => !win.bare); item.glass = glass; item.radius = Qt.binding(() => glass.rad); }
     }
 }

@@ -47,6 +47,14 @@ function mix(a, b, k) {
     function p(h, i) { return parseInt(h.substr(i, 2), 16); }
     return "#" + [1, 3, 5].map(function (i) { return ("0" + Math.round(p(a, i) + (p(b, i) - p(a, i)) * k).toString(16)).slice(-2); }).join("");
 }
+// The Android style: every app one picture on a round tile, in the wallpaper's own two colors (rise.js); an app Hearth has no
+// picture for keeps its own icon
+function plain(icon, c, icons) {
+    var a = APPS[icon];
+    if (!a) return "";
+    return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="96" height="96"><circle cx="24" cy="24" r="24" fill="' + c.pc
+        + '"/><g transform="translate(12 12)" fill="none" stroke="' + c.tx + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + glyph(a[0], icons).replace(/\{c\}/g, c.tx) + "</g></svg>");
+}
 function glyph(name, icons) {
     if (EXTRA[name]) return EXTRA[name];
     var s = icons[name] || icons.box || "";

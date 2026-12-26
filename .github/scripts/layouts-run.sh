@@ -72,7 +72,8 @@ XML
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f 'hearth-mantel session' 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; pkill -x foot 2>/dev/null; sleep 1
 }
 
-ids="plasma gnome windows11 macos steam hearth"; [ "${LAYOUTS_ONLY:-}" = themes ] && ids=hearth
+ids="plasma gnome windows11 macos steam hearth"; case "${LAYOUTS_ONLY:-}" in themes | rise) ids=hearth ;; esac
+THEMES="windows11 macos gnome plasma rise android"; [ "${LAYOUTS_ONLY:-}" = rise ] && THEMES="rise android"
 for id in $ids; do
   command -v quickshell >/dev/null && run_one qml "$id"
   command -v hearth-mantel >/dev/null && run_one rust "$id"
@@ -94,6 +95,17 @@ run_themes() {
   printf 'quickshell -p %s >%s/shell.log 2>&1 &\n' "$SH" "$XDG_RUNTIME_DIR" >/tmp/rc-themes/autostart
   dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
   python3 "$SH/hearth-browser" asked >/dev/null 2>&1
+  # stand-in weather and plans for the pictures only (Hearth's calendar and weather aren't built here)
+  mkdir -p /tmp/themebin; cat >/tmp/themebin/hearth-time <<'PY'
+#!/usr/bin/env python3
+import datetime, json, sys
+t = datetime.date.today(); d = lambda n: (t + datetime.timedelta(n))
+if sys.argv[1:2] == ["--weather-summary"]:
+    print(json.dumps({"place": "Home", "temp": "38°", "unit": "°F", "text": "Clear tonight", "day": False, "line": "38° Clear", "days": [{"day": d(i).strftime("%a"), "hi": h, "lo": l, "text": w} for i, (h, l, w) in enumerate((("44°", "36°", "Clear"), ("51°", "33°", "Clear"), ("54°", "36°", "Mostly clear"), ("47°", "31°", "Cloudy")))]}))
+elif sys.argv[1:2] == ["--events"]:
+    print(json.dumps({"events": [{"title": "Back up Dad's PC", "start": t.isoformat() + "T23:59:00", "date": t.isoformat()}, {"title": "Change the truck's oil", "date": d(1).isoformat(), "allDay": True}]}))
+PY
+  chmod +x /tmp/themebin/hearth-time; export PATH=/tmp/themebin:$PATH
   # one nobody kept, left from before a crash: Mantel's start puts it back
   hearth-layout theme try windows11 >/dev/null 2>&1 || err "themes: try windows11 failed"
   labwc -C /tmp/rc-themes >"$OUT/labwc-themes.log" 2>&1 &
@@ -105,7 +117,7 @@ run_themes() {
   desk() { python3 -c 'import json,os,sys;d=json.load(open(os.path.expanduser("~/.local/share/nimbus/desktop.json")));print(d.get("layout",""),d.get("look",""),d.get("dockIconSize",""))'; }
   [ "$(desk)" = " hearth 40" ] || err "themes: Mantel started and the theme nobody kept is still there: $(desk)"
   ipc settings page themes; sleep 6; shot "themes-1-page"; ipc settings close; sleep 1
-  for t in windows11 macos gnome plasma; do
+  for t in $THEMES; do
     hearth-layout theme try "$t" >/dev/null 2>&1 || err "themes: try $t failed"
     sleep 6; shot "themes-2-$t"
     hearth-layout theme keep >/dev/null 2>&1; sleep 1; ipc launcher toggle; sleep 3; shot "themes-4-$t-menu"
@@ -149,6 +161,23 @@ t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
 PY
       sleep 3
     fi
+    if [ "$t" = rise ] || [ "$t" = android ]; then   # the bar rising into the dashboard, its swells, and the colors of each wallpaper
+      rs() { timeout 20 quickshell ipc -p "$SH" call rise "$@" 2>/dev/null; }
+      foot -T "Fix list" >/dev/null 2>&1 & sleep 3; shot "themes-30-$t-window"
+      rs open; sleep 4; shot "themes-31-$t-dashboard"; note "rise: $(rs state)"; rs state | grep -q '"open":true' || err "rise: the dashboard didn't open: $(rs state)"
+      rs close; sleep 2; pkill -x foot; rs state | grep -q '"up":0' || err "rise: it didn't settle back: $(rs state)"
+      rs swell volume '{"v":0.62}'; sleep 1; shot "themes-32-$t-volume"; sleep 3; rs state | grep -q '"up":0' || err "rise: the volume stayed up: $(rs state)"
+      rs swell headphones '{"name":"LEA-Sesh ANC","pct":84}'; sleep 1; shot "themes-33-$t-headphones"; sleep 5
+      rs swell charger '{"pct":82,"sec":2880}'; sleep 1; shot "themes-34-$t-charger"; sleep 5
+      for w in morning pines heather; do
+        python3 - "$w" <<'PY'
+import json, os, sys
+p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open(p)); d["wallpaper"] = "builtin:rise-" + sys.argv[1]
+t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
+PY
+        sleep 4; shot "themes-35-$t-$w"
+      done
+    fi
     if [ "$t" = macos ]; then   # the widget gallery, one on its way to the desktop, and one taken back
       mc() { timeout 20 quickshell ipc -p "$SH" call macedit "$@" 2>/dev/null; }
       ipc blocks edit; sleep 4; mc add calendar; sleep 1; mc add weather; sleep 1; mc add battery; sleep 1; mc add printer; sleep 3; shot "themes-15-$t-gallery"
@@ -182,7 +211,7 @@ PY
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   # each theme's lock screen: locked once, the set changed under it (the run ends locked: nothing is unlocked here)
   ipc lock lock; sleep 3
-  for t in windows11 macos gnome plasma; do
+  for t in $THEMES; do
     python3 - "$t" "$SH" <<'PY'
 import json, os, sys
 p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open(p)); d["lockSet"] = sys.argv[1]
@@ -193,14 +222,14 @@ PY
   done
   timeout 20 quickshell ipc -p "$SH" call lock state 2>/dev/null | grep -q '"locked":true' || err "themes: the lock screen: $(timeout 20 quickshell ipc -p "$SH" call lock state 2>&1 | tail -1)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|LockBlocks|LockPassword|LayoutBlock|Dock.qml|BlockFace|PersonalSets|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|LockBlocks|LockPassword|LayoutBlock|Dock.qml|Rise[A-Z]?[a-zA-Z]*.qml|BlockFace|PersonalSets|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|MacEdit|DeskBlocks|GnomeTools|TweaksLook|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|MenuGrid|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v -e 'File does not exist' -e 'Cannot open' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image
 for f in glob.glob(sys.argv[1]+"/themes-*.png"): Image.open(f).convert("RGB").save(f[:-4]+".jpg",quality=92)' "$OUT"
 }
 command -v quickshell >/dev/null && run_themes
-[ "${LAYOUTS_ONLY:-}" = themes ] && exit $FAIL
+case "${LAYOUTS_ONLY:-}" in themes | rise) exit $FAIL ;; esac
 
 # Build anything (docs/mockups/checklists/build-anything.md): the QML Mantel with pretend games, each ready-made
 # whole-screen desktop put in place as Settings › Your desktop does (quickshell ipc call screen use ID), the first-start

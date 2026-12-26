@@ -24,9 +24,10 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {}                      // clicks go through
 
-    function show(v, m) { bright = false; volume = v; muted = m; showing = true; hide.restart(); }
+    readonly property bool inBar: DeskState.riseBar !== null && Rise.swellOff.indexOf("volume") < 0   // the bar swells for it instead
+    function show(v, m) { if (inBar) return; bright = false; volume = v; muted = m; showing = true; hide.restart(); }
     // Brightness, 0-100 (from brightnessctl after the change).
-    function showBrightness(pct) { bright = true; volume = pct / 100; muted = false; showing = true; hide.restart(); }
+    function showBrightness(pct) { if (inBar) { DeskState.riseBar.brightnessSaid(pct / 100); return; } bright = true; volume = pct / 100; muted = false; showing = true; hide.restart(); }
     function brightness(up) { brightProc.command = ["brightnessctl", "-m", "-c", "backlight", "set", up ? "5%+" : "5%-"]; brightProc.running = true; }
     Process {
         id: brightProc

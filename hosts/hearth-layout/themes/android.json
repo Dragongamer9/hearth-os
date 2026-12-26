@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "id": "android",
+  "name": "Android style",
+  "about": "Round, bold and in your wallpaper's colors",
+  "layout": {
+    "format": 1,
+    "id": "android",
+    "name": "Android style",
+    "about": "Round, bold and in your wallpaper's colors",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "bottom",
+      "dockFloat": "off",
+      "barStyle": "bar"
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "iconify",
+        "max",
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "fontFamily": "Hearth Soft",
+    "iconSet": "android",
+    "lockSet": "android",
+    "appSet": "android",
+    "soundSet": "soft",
+    "look": "_android",
+    "mode": "dark",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "builtin:rise-dusk"
+  }
+}

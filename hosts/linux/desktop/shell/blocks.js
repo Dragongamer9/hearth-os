@@ -719,6 +719,8 @@ function movesPassword(before, after, id) {
 // ---- a ready-made first desktop for a room (only when Start from / a copy is asked for; never by itself)
 var READY = {
     plasma: [["clock", 12, 0, 3, 2], ["thispc", 12, 2, 3, 2]],
+    // the new Hearth look and the Android style: [kind, side (0 left, 1 right), place, w, h]
+    rise: [["weather", 0, 0, 3, 3], ["clock", 0, 1, 3, 3], ["printer", 0, 2, 3, 2], ["calendar", 1, 0, 3, 2], ["media", 1, 1, 3, 4], ["pcs", 1, 2, 3, 2]],
     desk: [["clock", 0, 0, 4, 2], ["calendar", 0, 2, 4, 2], ["media", 0, 4, 4, 1], ["downloads", 0, 5, 4, 2], ["pcs", 12, 0, 4, 2], ["thispc", 12, 2, 4, 2], ["fixlist", 12, 4, 4, 2]],
     // Today (desk-07): the month with the next event, weather, a timer, now playing, Your PCs; 4 across
     today: [["calendar", 0, 0, 2, 4], ["weather", 2, 0, 2, 2], ["timer", 2, 2, 2, 2], ["media", 0, 4, 4, 1], ["pcs", 0, 5, 4, 2]],
@@ -728,6 +730,20 @@ var READY = {
 };
 function ready(name) {
     return (READY[name] || []).map(function (r, i) { return { id: name + i, kind: r[0], page: 0, x: r[1], y: r[2], w: r[3], h: r[4], float: false, items: [], cfg: {}, from: null }; });
+}
+
+// READY's blocks down the two sides of a screen COLS x ROWS squares: each side in order from the top, as many as fit
+function sides(blocks, cols, rows) {
+    var y = [0, 0], out = [];
+    for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i], s = b.x ? 1 : 0;
+        if (y[s] + b.h > rows || cols < b.w * 2) continue;
+        var o = {};
+        for (var k in b) o[k] = b[k];
+        o.x = s ? cols - b.w : 0; o.y = y[s]; y[s] += b.h;
+        out.push(o);
+    }
+    return out;
 }
 
 // A smaller screen than the layout was made on (the handheld, 150 %): every block that still fits stays where it is;

@@ -63,6 +63,37 @@ pub fn icon(code: i64, day: bool) -> &'static str {
     }
 }
 
+/// Each day of the forecast from today on, for the weather block and the dashboard: {date, day ("Sat"), hi, lo, text}.
+fn days_of(f: &Value) -> Vec<Value> {
+    let d = &f["daily"];
+    let deg = |k: &str, i: usize| d[k][i].as_f64().map(|t| format!("{}°", t.round() as i64)).unwrap_or_default();
+    d["time"].as_array().map(|l| l.iter().enumerate().filter_map(|(i, t)| {
+        let date = t.as_str()?;
+        Some(json!({"date": date, "day": weekday(date)?, "hi": deg("temperature_2m_max", i), "lo": deg("temperature_2m_min", i), "text": describe(d["weather_code"][i].as_i64().unwrap_or(-1))}))
+    }).collect()).unwrap_or_default()
+}
+/// The next hours: {time ("3 PM"), temp}.
+fn hours_of(f: &Value) -> Vec<Value> {
+    let h = &f["hourly"];
+    let now = f["current"]["time"].as_str().unwrap_or("").get(..13).unwrap_or("").to_string();
+    h["time"].as_array().map(|l| l.iter().enumerate().filter_map(|(i, t)| {
+        let t = t.as_str()?;
+        let n: u32 = t.get(11..13)?.parse().ok()?;
+        if t.get(..13)? <= now.as_str() { return None; }
+        let word = format!("{} {}", (n + 11) % 12 + 1, if n < 12 { "AM" } else { "PM" });
+        Some(json!({"time": word, "temp": format!("{}°", h["temperature_2m"][i].as_f64()?.round() as i64)}))
+    }).take(6).collect()).unwrap_or_default()
+}
+/// "2026-12-26" → "Sat" (Sakamoto's method)
+fn weekday(date: &str) -> Option<&'static str> {
+    let mut p = date.split('-').map(|x| x.parse::<i64>().ok());
+    let (mut y, m, d) = (p.next()??, p.next()??, p.next()??);
+    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    if !(1..=12).contains(&m) { return None; }
+    if m < 3 { y -= 1; }
+    Some(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][((y + y / 4 - y / 100 + y / 400 + t[(m - 1) as usize] + d) % 7) as usize])
+}
+
 /// The short summary from a forecast.
 pub fn summary_of(place: &Value, f: &Value, imperial: bool) -> Value {
     let c = &f["current"];
@@ -79,7 +110,7 @@ pub fn summary_of(place: &Value, f: &Value, imperial: bool) -> Value {
     json!({
         "place": name, "temp": temp, "unit": unit, "text": text, "code": code, "icon": icon(code, day), "day": day,
         "high": hi.map(|x| x.round() as i64), "low": lo.map(|x| x.round() as i64),
-        "line": line,
+        "line": line, "days": days_of(f), "hours": hours_of(f),
         "updated": f["fetchedAt"],
     })
 }
@@ -167,5 +198,17 @@ mod tests {
         assert_eq!(s["high"], 21);
         assert_eq!(s["low"], 13);
         assert_eq!(s["unit"], "°C");
+    }
+
+    #[test]
+    fn the_days_and_hours_ahead() {
+        let f = json!({"current": {"time": "2026-12-26T14:15"}, "daily": {"time": ["2026-12-26", "2026-12-27"], "temperature_2m_max": [51.4, 54.0], "temperature_2m_min": [33.0, 36.4], "weather_code": [0, 61]},
+            "hourly": {"time": ["2026-12-26T14:00", "2026-12-26T15:00", "2026-12-27T00:00"], "temperature_2m": [50.0, 48.6, 40.0]}});
+        let s = summary_of(&json!({"name": "Home"}), &f, true);
+        assert_eq!(s["days"][0]["day"], "Sat");
+        assert_eq!(s["days"][1], json!({"date": "2026-12-27", "day": "Sun", "hi": "54°", "lo": "36°", "text": "Light rain"}));
+        assert_eq!(s["hours"][0], json!({"time": "3 PM", "temp": "49°"}));
+        assert_eq!(s["hours"][1]["time"], "12 AM");
+        assert_eq!(summary_of(&json!({}), &json!({}), false)["days"], json!([]));
     }
 }

@@ -57,7 +57,7 @@ ShellRoot {
                 // the bar's look and, from the desktop editor (drag and drop board 2), the main bar's own edge
                 // the TV (desk-09: Screens › The TV ▾): a screen that isn't the main one and that a room sends its picture to
                 readonly property bool isTv: !primary && Activities.tvScreens.indexOf(modelData.name) >= 0
-                function wantKey() { return Theme.barKey + "|" + BarLayout.mainKey + "|" + (perScreen.primary ? "" : Settings.barScreens) + "|" + (perScreen.isTv ? Settings.barTv : ""); }
+                function wantKey() { return (Rise.on ? "rise|" : "") + Theme.barKey + "|" + BarLayout.mainKey + "|" + (perScreen.primary ? "" : Settings.barScreens) + "|" + (perScreen.isTv ? Settings.barTv : ""); }
                 function makeNew() {
                     dropNew();
                     // Build anything: a whole-screen desktop that does what the bar and dock do (its guide, menu and
@@ -68,7 +68,7 @@ ShellRoot {
                     // …and The TV › No bar: none on the TV (the picture alone, for watching)
                     if (perScreen.isTv && Settings.barTv === "none") { builtKey = perScreen.wantKey(); newFailed = false; return; }
                     const wantDock = Theme.dockFloats;
-                    const ci = Qt.createComponent("Islands.qml"), cd = wantDock ? Qt.createComponent("Dock.qml") : null;
+                    const ci = Qt.createComponent(Rise.on ? "RiseBar.qml" : "Islands.qml"), cd = wantDock ? Qt.createComponent("Dock.qml") : null;
                     if (ci.status !== Component.Ready || cd && cd.status !== Component.Ready) {
                         console.warn("Mantel: the top islands or the dock couldn't load; using the classic taskbar: " + (ci.errorString() + " " + (cd ? cd.errorString() : "")).trim());
                         newFailed = true;
@@ -115,6 +115,10 @@ ShellRoot {
                 Connections {
                     target: Theme
                     function onBarKeyChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
+                }
+                Connections {
+                    target: Rise
+                    function onOnChanged() { if (perScreen.settingsReady && !perScreen.portrait) { perScreen.newFailed = false; rebuild.restart(); } }
                 }
                 Connections {
                     target: BarLayout
@@ -748,7 +752,15 @@ ShellRoot {
             if (DeskState.mainBar) DeskState.mainBar.activateNth(n);
         }
         function app(n: int): void { if (DeskState.mainBar) DeskState.mainBar.activateNth(n); }
-        function showDesktop(): void { if (DeskState.mainBar) DeskState.mainBar.toggleShowDesktop(); }
+        function showDesktop(): void { if (DeskState.riseBar) DeskState.riseBar.toggleDash(); else if (DeskState.mainBar) DeskState.mainBar.toggleShowDesktop(); }   // Super+D: the dashboard in the new Hearth look and the Android style
+    }
+    // The new Hearth look's and the Android style's bar (RiseBar.qml): the dashboard, and a swell shown for pictures and checks
+    IpcHandler {
+        target: "rise"
+        function open(): void { if (DeskState.riseBar) DeskState.riseBar.show(); }
+        function close(): void { if (DeskState.riseBar) DeskState.riseBar.hide(); }
+        function swell(kind: string, json: string): void { let o = {}; try { o = JSON.parse(json || "{}"); } catch (e) {} if (DeskState.riseBar) { DeskState.riseBar.started = true; DeskState.riseBar.swellFor(kind, o); } }
+        function state(): string { const b = DeskState.riseBar; return JSON.stringify(b ? { open: b.open, swell: b.swell, up: Math.round(b.up), colors: Rise.c, wall: Rise.wall } : {}); }
     }
     IpcHandler {
         target: "live"

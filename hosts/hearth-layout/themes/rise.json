@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "id": "rise",
+  "name": "Mantel Rise",
+  "about": "A bar that rises into a dashboard, lit by the fire",
+  "layout": {
+    "format": 1,
+    "id": "rise",
+    "name": "Mantel Rise",
+    "about": "A bar that rises into a dashboard, lit by the fire",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "bottom",
+      "dockFloat": "off",
+      "barStyle": "bar"
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "iconify",
+        "max",
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "fontFamily": "Hearth Sans",
+    "iconSet": "rise",
+    "lockSet": "rise",
+    "appSet": "rise",
+    "soundSet": "hearth",
+    "look": "_rise",
+    "mode": "dark",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "builtin:rise-dusk"
+  }
+}

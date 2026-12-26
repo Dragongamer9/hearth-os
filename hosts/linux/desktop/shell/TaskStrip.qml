@@ -26,7 +26,7 @@ Item {
     property real barW: 0                   // the bar window's size (its position follows from the edge)
     property real barH: 0
     // (in the Liquid Glass pill an app is its icon, the room round it only what a press needs)
-    readonly property int iconSize: Math.round(side * (Theme.lookBar.mark === "dot" ? 0.84 : 0.68))
+    readonly property int iconSize: rise ? side : Math.round(side * (Theme.lookBar.mark === "dot" ? 0.84 : 0.68))
     implicitWidth: vertical ? side : lay.implicitWidth
     implicitHeight: vertical ? lay.implicitHeight : side
 
@@ -40,6 +40,7 @@ Item {
         const a = t.appId || "";
         return /quickshell/i.test(a) || (a === "" && /^(Hearth Settings|Task Manager|Files)$/.test(t.title || ""));
     }
+    readonly property bool rise: Rise.on          // the new Hearth look and the Android style: the icon is its own tile, its mark under it (RiseBar.qml)
     readonly property bool kde: Settings.theme === "plasma"      // its open apps have their line on the inner side
     readonly property var taskItems: {
         const out = [], byKey = {};
@@ -203,7 +204,7 @@ Item {
         rows: strip.vertical ? -1 : 1
         columns: strip.vertical ? 1 : -1
         rowSpacing: 4
-        columnSpacing: 4
+        columnSpacing: strip.rise ? Math.round(strip.side * 0.17) : 4
         TaskButton {   // Task view (KWin): the Overview; right-click for Present windows and the Desktop grid
             id: taskViewBtn
             visible: WinList.kwin
@@ -316,9 +317,15 @@ Item {
             readonly property bool tiles: Theme.lookBar.tiles === true && !Theme.whole
             readonly property bool glassIcon: Theme.lookBar.mark === "dot"
             radius: glassIcon ? Theme.r(14) : Theme.r(tiles ? 13 : 10)
-            color: Theme.whole && !area.containsMouse ? (btn.active ? Qt.rgba(strip.kde ? Theme.accent.r : Theme.text.r, strip.kde ? Theme.accent.g : Theme.text.g, strip.kde ? Theme.accent.b : Theme.text.b, strip.kde ? 0.26 : 0.12) : "transparent") : glassIcon ? (area.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent") : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
+            color: strip.rise ? "transparent" : Theme.whole && !area.containsMouse ? (btn.active ? Qt.rgba(strip.kde ? Theme.accent.r : Theme.text.r, strip.kde ? Theme.accent.g : Theme.text.g, strip.kde ? Theme.accent.b : Theme.text.b, strip.kde ? 0.26 : 0.12) : "transparent") : glassIcon ? (area.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent") : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
             border.width: tiles && !glassIcon ? 1 : 0
             border.color: tiles && Theme.clearTiles ? Theme.tileEdge : Theme.line
+        }
+        Rectangle {   // the app in front in the new Hearth look and the Android style: lit from behind
+            visible: strip.rise && (btn.active || area.containsMouse)
+            anchors { fill: parent; margins: -3 }
+            radius: Rise.android ? (btn.active ? 20 : height / 2) : height * 0.27
+            color: Rise.a(Rise.p, btn.active ? (Rise.android ? 1 : 0.45) : 0.2)
         }
         Item { id: holder; anchors.fill: parent; opacity: btn.dragging ? 0.75 : 1 }
         Rectangle {
@@ -334,12 +341,12 @@ Item {
             readonly property bool tiles: Theme.lookBar.tiles === true && !Theme.whole   // board 10: an ember line under the open ones
             // Glass (board 1, the look's "bar": {mark: "dot"}): a round dot under each open app instead
             readonly property bool dot: Theme.lookBar.mark === "dot"
-            readonly property int len: strip.kde ? strip.side - 8 : dot ? 5 : tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
+            readonly property int len: strip.rise ? Math.round(strip.side * (btn.active ? 0.4 : 0.11)) : strip.kde ? strip.side - 8 : dot ? 5 : tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
             width: strip.vertical ? (dot ? 5 : 3) : len
-            height: strip.vertical ? len : (dot ? 5 : 3)
-            radius: dot ? 2.5 : 1.5
+            height: strip.vertical ? len : strip.rise ? Math.max(3, Math.round(strip.side * 0.09)) : (dot ? 5 : 3)
+            radius: strip.rise ? height / 2 : dot ? 2.5 : 1.5
             x: strip.vertical ? ((strip.edge === "left") !== strip.kde ? 0 : parent.width - width) : (parent.width - width) / 2
-            y: strip.vertical ? (parent.height - height) / 2 : ((strip.edge === "top") !== strip.kde ? 0 : parent.height - height)
+            y: strip.rise ? parent.height + Math.round(strip.side * 0.08) : strip.vertical ? (parent.height - height) / 2 : ((strip.edge === "top") !== strip.kde ? 0 : parent.height - height)
             color: dot ? Theme.text : btn.active || tiles ? Theme.accent : Theme.muted
         }
         MouseArea {

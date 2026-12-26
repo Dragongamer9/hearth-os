@@ -127,6 +127,10 @@ Singleton {
     property string barTv: ""            // the TV (a room's Picture goes to screen): "" its own bar | "big" bigger, for the couch | "none" no bar
     property int dockIconSize: 0         // the dock's icons, 0 = the look's own size, else 28–64 pixels
     property string dockSide: ""        // the Mac theme's dock: "" (the bottom) | left | right
+    // The new Hearth look and the Android style (RiseBar.qml): missing = as drawn, never written by itself
+    property int riseHeight: 0           // the bar's height on a 1080p screen, 56-110; 0 = 88
+    property string riseOpens: ""        // what opens the dashboard: "" pointing at the clock | "press" | "key" (Super+D only)
+    property var swellOff: []            // what you turned off making the bar swell (rise.js SWELLS)
     property bool dockGrow: false        // icons grow under the pointer
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
     // a room's own look (desk-05): Font and text, Sounds. Missing = the look's own font, sounds.json's set
@@ -154,7 +158,7 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles", "startMenu", "themeQuick", "themeExtras"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
-        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow", "dockSide"])
+        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow", "dockSide", "riseHeight", "riseOpens", "swellOff"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
@@ -209,6 +213,9 @@ Singleton {
     onDockIconSizeChanged: save("dockIconSize")
     onDockGrowChanged: save("dockGrow")
     onDockSideChanged: save("dockSide")
+    onRiseHeightChanged: save("riseHeight")
+    onRiseOpensChanged: save("riseOpens")
+    onSwellOffChanged: save("swellOff")
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
     onGlassClearChanged: save("glassClear")

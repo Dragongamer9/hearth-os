@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "themes: only the whole themes part"
+        description: "themes: only the whole themes part; rise: only the new Hearth look and the Android style"
         default: ''
 
 permissions:

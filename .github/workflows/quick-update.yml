@@ -232,7 +232,7 @@ jobs:
             # Mantel reads its looks and sounds next to its own folder (Theme.qml: shellDir/../theme/palettes.json;
             # Sounds.qml: shellDir/../sounds), so they come along; without them every look showed as Hearth's
             # (Mantel 1.17.1 on the owner's dad's PC, Nov 21).
-            for d in theme sounds pointers; do cp -a "hosts/linux/desktop/$d" "/tmp/part/$d"; done
+            for d in theme sounds pointers fonts; do cp -a "hosts/linux/desktop/$d" "/tmp/part/$d"; done
             rm -rf /tmp/part/theme/__pycache__
             test -f /tmp/part/theme/palettes.json
             # Build anything needs a newer hearth-layout than the Hearth OS it goes on may have (describe-screen,

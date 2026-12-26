@@ -35,7 +35,7 @@ Singleton {
 
     // Each whole theme has widgets of its own on the desktop (what you change in one theme stays in that theme): the same
     // rooms, kept as "desktop-<theme>". Everything here goes through on(), so nobody else has to know.
-    readonly property string themed: ["windows11", "macos", "gnome", "plasma"].indexOf(Settings.theme) >= 0 ? Settings.theme : ""
+    readonly property string themed: ["windows11", "macos", "gnome", "plasma", "rise", "android"].indexOf(Settings.theme) >= 0 ? Settings.theme : ""
     function on(surf) { return surf === "desktop" && themed !== "" ? "desktop-" + themed : surf; }
     // the desktop's grid on the main screen
     function gridFor(density, blocks) { const scr = MainScreen.screen; return B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, density, { top: DeskState.topInset + B.handInset(scr ? scr.width : 1920, scr ? scr.height : 1080, Theme.handheld), bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset }, B.extent(blocks)); }
@@ -46,6 +46,11 @@ Singleton {
         if (u === "desktop-plasma" && room !== "*" && loaded && s.blocks.length === 0 && raw[B.surfaceKey(room, u)] === undefined) {
             const cols = gridFor(s.density, B.ready("plasma")).cols;      // along the right edge, whatever the screen
             return Object.assign({}, s, { blocks: B.ready("plasma").map(b => Object.assign({}, b, { x: Math.max(0, cols - b.w) })) });
+        }
+        // The new Hearth look and the Android style start with widgets down both sides (board 1), the same way
+        if ((u === "desktop-rise" || u === "desktop-android") && room !== "*" && loaded && s.blocks.length === 0 && raw[B.surfaceKey(room, u)] === undefined) {
+            const g = gridFor(s.density, []);
+            return Object.assign({}, s, { blocks: B.sides(B.ready("rise"), g.cols, g.rows) });
         }
         return s;
     }

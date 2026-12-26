@@ -10,6 +10,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "subthemes.js" as SubThemes
+import "rise.js" as RiseColors
 
 Singleton {
     id: root
@@ -36,7 +37,13 @@ Singleton {
     readonly property string subTheme: subDef ? subDef.id : ""
     readonly property bool subOwn: !subDef || subDef.own === true
     readonly property string subLabel: subDef ? subDef.label : "Default"
-    readonly property var p: SubThemes.palette(lookDef[mode] || ({}), palettes, look, Settings.subTheme, mode)
+    // The new Hearth look and the Android style: from the wallpaper on show (Rise.qml), not from the file
+    readonly property bool riseLook: Rise.on && Rise.ownColors
+    onLookAccentChanged: Rise.lookAccent = riseLook ? "" : "" + accent
+    onAccentChanged: Rise.lookAccent = riseLook ? "" : "" + accent
+    Component.onCompleted: Rise.lookAccent = riseLook ? "" : "" + accent
+    Binding { target: Rise; property: "sunsetLight"; value: root.mode === "light" }
+    readonly property var p: riseLook ? RiseColors.palette(Rise.c, mode === "light") : SubThemes.palette(lookDef[mode] || ({}), palettes, look, Settings.subTheme, mode)
     readonly property var pDark: SubThemes.palette(lookDef.dark || ({}), palettes, look, Settings.subTheme, "dark")
     function c(k, d) { return p[k] || d; }
     // A colour as a CSS string, for Canvas drawing ("rgba(r,g,b,a)"; alpha from the colour unless given).

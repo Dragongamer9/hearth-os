@@ -31,6 +31,9 @@ Item {
     readonly property string shellDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "")).replace(/\/$/, "")
     clip: true
 
+    // the new Hearth look and the Android style draw their own (RiseFace.qml)
+    readonly property bool risen: Rise.on && ["weather", "clock", "printer", "calendar", "media", "pcs"].indexOf(kind) >= 0 && fixedK === 0 && width < height * 1.9
+    Component { id: riseFace; RiseFace { kind: face.kind; live: face.live; shellDir: face.shellDir } }
     function t(px) { return Math.round(px * k); }
     component Line: Text { color: Theme.text; font.family: Theme.font; elide: Text.ElideRight; textFormat: Text.PlainText }
     component Muted: Line { color: Theme.muted }
@@ -49,8 +52,8 @@ Item {
 
     Loader {
         id: body
-        anchors { fill: parent; margins: face.kind === "own" ? 0 : face.t(18) }
-        sourceComponent: face.kind === "clock" ? clockFace : face.kind === "printer" ? printerFace : face.kind === "battery" && Theme.whole ? batteriesFace
+        anchors { fill: parent; margins: face.kind === "own" || face.risen ? 0 : face.t(18) }
+        sourceComponent: face.risen ? riseFace : face.kind === "clock" ? clockFace : face.kind === "printer" ? printerFace : face.kind === "battery" && Theme.whole ? batteriesFace
             : face.kind === "calendar" && Theme.whole && face.width < face.height * 1.25 ? dayFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
             : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
             : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "continue" || face.kind === "friends" || face.kind === "remote" ? playFace : face.kind === "jump" ? jumpFace
