@@ -18,7 +18,10 @@ hearth_rust() {
   fi
   if [ "$hr_stamp" != "$hr_s" ]; then
     hr_names=$(timeout 3 "$hr_bin" --check 2>/dev/null </dev/null) || return 0
-    case $hr_names in 'hearth-helpers ok '*) ;; *) return 0 ;; esac
+    case $hr_names in 'hearth-helpers ok '*) hr_names=${hr_names#hearth-helpers ok } ;; *) hr_names="" ;; esac
+    if [ -n "$hr_notes" ] && mkdir -p "$hr_notes" 2>/dev/null; then   # asked once for each copy
+      printf '%s\n%s' "$hr_s" "$hr_names" 2>/dev/null > "$hr_notes/checked.$$" && mv -f "$hr_notes/checked.$$" "$hr_notes/checked" 2>/dev/null
+    fi
   fi
   case " $hr_names " in *" $hr_name "*) ;; *) return 0 ;; esac
   hr_sep=$(printf '\037')
