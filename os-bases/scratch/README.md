@@ -71,6 +71,8 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   sign-in and the installer are never on it while there's another screen, one that comes late too (`tests.d/74-two-screens.sh`).
 - **Tests**: `checks.d/30-session.sh` (services, PAM, sudo, accounts) and `tests.d/30-session.sh`, which uses it in a virtual PC with keys and pictures (`session/drive.py`; the log says what's written on each picture);
   `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
+  `tests.d/35-first-day.sh` is the least a first day needs, on a PC that starts from its own drive at 1920x1080; the long parts
+  (`qt/life.sh`) run in `scratch-everyday.yml`, on the same built system.
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Installing, updating and starting (the install part, Dec 23, 2026)
@@ -361,7 +363,7 @@ left can't be told). Known limit: a Btrfs that Hearth had open when the power we
 
 **Trying it on a PC from a USB stick** (16 GB stick or bigger, everything on the stick is erased). The PC's own drives are locked by
 the kernel before anything else runs (`init/src/keep.rs` says what that stops): files on them can be opened and copied, not changed.
-So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (run 51671333714 and older) did **not** do
+So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (runs 51671333714 and 51684522956, and older) did **not** do
 that: they opened every drive for writing. Don't use those on a PC with something on it.
 
 1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
