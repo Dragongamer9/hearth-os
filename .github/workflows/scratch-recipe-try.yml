@@ -16,7 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { recipes: "jansson samba gvfs wsdd" }
           - { recipes: "leptonica tesseract" }
           - { recipes: "mesa-demos" }
     name: "${{ matrix.recipes }}"
@@ -47,7 +46,7 @@ jobs:
           grep '^::notice' try.log || true
           if [ $c != 0 ]; then sed -n '/^error/,$p' try.log | sed "s#$PWD#.#g" > e.log; [ -s e.log ] || tail -40 try.log > e.log; head -120 e.log | pieces "$(grep -oE '^::group::[a-z][^ ]* [0-9a-z.]*' try.log | tail -1 | sed 's/::group:://')"; exit 1; fi
           find out/sysroot -cnewer /tmp/before \( -type f -o -type l \) > new.txt
-          s="$PWD/out/sysroot"; t="$PWD/out/toolchain/bin/x86_64-hearth-linux-gnu-"
+          s="out/sysroot"; t="$PWD/out/toolchain/bin/x86_64-hearth-linux-gnu-"
           # What's put into the system: how big without what only builders need, whose libraries, and no build folder named in it.
           bad=0; for f in $(grep -E '/(s?bin|libexec|lib)/' new.txt | grep -vE '\.(a|la|pc|h|cmake)$'); do
             [ -L "$f" ] && continue
@@ -62,6 +61,11 @@ jobs:
           grep -v '^::' sizes.txt | awk '{n+=$1} END {print n" KB in all"}' > top.txt; grep -v '^::' sizes.txt | sort -rn | head -70 >> top.txt; note notice "what's new, big first" < top.txt
           grep -E 'pkgconfig/|/licenses/' new.txt | sed "s#$s##" | tr '\n' ' ' | note notice "for builders, and licenses"
           exit $bad
+      # (a line "RUN recipe-built-N" in BUILT uses them)
+      - name: Kept
+        run: cd out; find sysroot -cnewer /tmp/before \( -type f -o -type l \) -print0 | tar --zstd -cf ../built.tar.zst --null -T -; ls -la ../built.tar.zst
+      - uses: actions/upload-artifact@v4
+        with: { name: "recipe-built-${{ strategy.job-index }}", path: built.tar.zst, retention-days: 14, compression-level: 0 }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: "try-${{ strategy.job-index }}", path: "try.log\nout/src/*/bin/config.log\nout/src/*/*.log", retention-days: 3, if-no-files-found: ignore }
