@@ -31,11 +31,12 @@ DEP=$(sudo sh -c "ls -d $M/ostree/deploy/default/deploy/*.0 | head -1"); CI=$M/o
 sudo mkdir -p "$CI" "$DEP/etc/systemd/system/graphical.target.wants"
 sudo tee "$CI/job.sh" >/dev/null <<'JOB'
 #!/bin/bash
-exec > >(sed -u 's/^/HCI| /' > /dev/ttyS0) 2>&1
+# (the line is opened for each word: the sign-in prompt that starts on it hangs up whoever had it open, and in run 52018988383 nothing was heard after that)
+exec > >(while IFS= read -r l; do printf 'HCI| %s\n' "$l" > /dev/ttyS0; done) 2>&1
 C=/var/lib/hearth-ci; n=$(($(cat $C/n 2>/dev/null || echo 0) + 1)); echo $n > $C/n; sync
 u=1000; R=/run/user/$u
 [ $n = 1 ] && . /etc/os-release && echo "VERSION $PRETTY_NAME $VERSION_ID $IMAGE_VERSION"
-[ $n -gt 1 ] && journalctl -b -1 --no-pager -o short-monotonic 2>/dev/null | grep -iE "timed out|with signal SIGKILL" | tail -6 | cut -c1-220 | sed "s/^/LAST-TIME /"
+[ $n -gt 1 ] && journalctl -b -1 --no-pager -o short-monotonic 2>/dev/null | grep -E "stop-.*timed out|with signal SIGKILL" | tail -6 | cut -c1-220 | sed "s/^/LAST-TIME /"
 for i in $(seq 150); do [ -e $R/hearth-shell-up ] && break; sleep 2; done
 echo "START$n desktop=$([ -e $R/hearth-shell-up ] && echo up || echo no) $(pgrep -xl 'labwc|firebox|quickshell' | tr '\n' ' ')"
 sleep 40
@@ -61,7 +62,7 @@ esac
 systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ' | sed "s/^/FAILED$n /"; echo
 # systemd says on the serial line what it stops, as it stops it
 echo on > /proc/sys/kernel/printk_devkmsg; dmesg -n 8; systemctl log-target kmsg; systemctl log-level info; sync
-echo "TURN-OFF $n"
+printf '\nHCI| TURN-OFF %s\n' "$n" > /dev/ttyS0
 [ $n = 4 ] && exec systemctl --no-block reboot
 exec systemctl --no-block poweroff
 JOB
