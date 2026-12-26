@@ -528,6 +528,9 @@ def more():
     lic = '/usr/share/licenses/'
     said = open(lic + 'LIST.txt').read() if os.path.exists(lic + 'LIST.txt') else ''
     check('every part has its license to read, in a list', all(re.search(r'^%s +\S+ +%s' % (re.escape(n), l), said, re.M) and os.listdir(lic + n) for n, l in (('ffmpeg', 'GPL-3.0'), ('x264', 'GPL-2.0'), ('linux', 'GPL-2.0'), ('qtbase', 'LGPL-3.0'), ('nvidia', 'LicenseRef'))) and len(os.listdir(lic + 'rust')) > 900, said[:300])
+    code, out = run(['gpu-screen-recorder', '--version'])
+    code2, out2 = run(['sh', '-c', 'ldd /bin/gpu-screen-recorder /bin/gsr-kms-server | grep "not found"'])
+    check("Recorder's own recorder starts (instant replay)", code == 0 and re.search(r'\d+\.\d+', out) and code2 != 0, out + out2)
     # (what PC Remote Play and Recorder put together; a card's own encoders show up only where such a card is)
     gone = [e for e in ('pipewiresrc', 'videoconvert', 'videoconvertscale', 'x264enc', 'h264parse', 'h265parse', 'opusenc', 'mp4mux', 'appsink') if run(['gst-inspect-1.0', '--exists', e], timeout=60)[0] != 0]
     check('the pieces PC Remote Play and Recorder put together are here', not gone, gone)
@@ -574,6 +577,26 @@ def buttons():
     code, out = person('busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager APIVersion; busctl --system get-property org.freedesktop.ratbag1 /org/freedesktop/ratbag1 org.freedesktop.ratbag1.Manager Devices')
     check("the mice's helper starts when Mouse asks, and says there is none here", 'i 2' in out and 'ao 0' in out, out)
     run(['pkill', 'ratbagd'])
+
+
+def tuning():
+    """Task Manager's Tuning page: LACT's helper is off, starts when it's turned on, and answers on the socket the page asks."""
+    r = helper('hearth-gputune', 'status')
+    check('tuning a graphics card: here, and off until it is used', r.get('installed') is True and r.get('lact') is False and not pid_of('lact'), r)
+    code, out = run(['systemctl', 'enable', '--now', 'lactd.service'])
+    up = until(lambda: os.path.exists('/run/lactd.sock'), 20)
+    said = ''
+    if up:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(10)
+            s.connect('/run/lactd.sock')
+            s.sendall(b'{"command": "list_devices"}\n')
+            said = s.recv(65536).decode()
+    check('turned on, it answers', up and '"status":"ok"' in said.replace(' ', ''), out + said + run(['journalctl', '-u', 'lactd', '-n', '15'])[1][-800:])
+    r = helper('hearth-gputune', 'status')
+    check('and the page says what it found, in words', bool(r) and 'Traceback' not in str(r), r)
+    run(['systemctl', 'disable', '--now', 'lactd.service'])
+    check('and off again it ends', until(lambda: not pid_of('lact'), 15))
 
 
 def bring():
@@ -639,7 +662,7 @@ def main():
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
     os.chmod(T, 0o755)
-    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons, bring):
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons, tuning, bring):
         begun = time.time()
         try:
             part()

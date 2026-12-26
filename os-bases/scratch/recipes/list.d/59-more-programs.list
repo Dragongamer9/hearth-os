@@ -16,3 +16,5 @@ libratbag        0.18    https://github.com/libratbag/libratbag/archive/refs/tag
 nano             8.3     https://mirrors.kernel.org/gnu/nano/nano-8.3.tar.xz                                                    551b717b2e28f7e90f749323686a1b5bbbd84cfa1390604d854a3ca3778f111e pr-tidy --disable-nls --disable-libmagic --enable-utf8
 # --- older scanners, which need a driver of their own (SANE; the same source Debian builds from)
 sane-backends    1.3.1   https://deb.debian.org/debian/pool/main/s/sane-backends/sane-backends_1.3.1.orig.tar.gz          first pr-sane
+# --- Recorder's best way to record, and its instant replay (GPL-3.0-only; the version Hearth OS on Debian has)
+gpu-screen-recorder 5.13.8 https://dec05eba.com/snapshot/gpu-screen-recorder.git.5.13.8.tar.gz first meson --buildtype=release -Dsystemd=false -Dcapabilities=false -Dnvidia_suspend_fix=false

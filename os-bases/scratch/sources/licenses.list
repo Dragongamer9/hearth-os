@@ -46,7 +46,7 @@ firebox-libxkbcommon MIT
 firebox-pixman MIT
 firebox-scenefx MIT
 firebox-wlroots MIT
-firefox MPL-2.0 | toolkit/content/license.html
+firefox MPL-2.0
 flac BSD-3-Clause AND GPL-2.0-or-later AND LGPL-2.1-or-later
 flatpak LGPL-2.1-or-later
 fontconfig HPND-sell-variant AND MIT
@@ -74,6 +74,7 @@ glibc LGPL-2.1-or-later
 gmp LGPL-3.0-or-later OR GPL-2.0-or-later
 gnome-keyring GPL-2.0-or-later AND LGPL-2.1-or-later
 gnupg GPL-3.0-or-later
+gpu-screen-recorder GPL-3.0-only
 gnutls LGPL-2.1-or-later
 gocryptfs MIT AND BSD-3-Clause AND Apache-2.0 | **
 gpgme LGPL-2.1-or-later
@@ -108,6 +109,7 @@ jemalloc BSD-2-Clause
 jq MIT
 json-glib LGPL-2.1-or-later
 kernel-headers GPL-2.0-only WITH Linux-syscall-note
+lact MIT
 labwc GPL-2.0-only
 lame LGPL-2.0-or-later
 lcms2 MIT

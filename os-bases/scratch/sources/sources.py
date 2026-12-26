@@ -52,7 +52,7 @@ def parts():
     lists = ['recipes/list'] + sorted('recipes/list.d/' + f for f in os.listdir(os.path.join(S, 'recipes/list.d')) if f.endswith('.list')) + ['apps/webkit.list']
     for l in lists:
         out += [Part(*w[:4]) for w in rows(l) if len(w) > 4]
-    out += [Part(*w[:4]) for w in rows('session/sources.list')]
+    out += [Part(*w[:4]) for w in rows('session/sources.list') + rows('parity/rust.list')]
     for l in ('devices/handheld.list', 'parity/remap.list'):
         for f, sha, url in (w[:3] for w in rows(l)):
             n, v = re.match(r'(.+?)-(\d[\w.]*?)(?:-py|\.tar)', f).groups()
@@ -266,6 +266,9 @@ def crates(to, work):
                     continue
                 seen.add((p['name'], p['version']))
                 at = os.path.dirname(p['manifest_path'])
+                if p['source'].startswith('git+'):   # not from crates.io: as cargo fetched it, for the bundle
+                    with tarfile.open(os.path.join(work, '%s-%s.git.tar.gz' % (p['name'], p['version'])), 'w:gz') as t:
+                        t.add(at, '%s-%s' % (p['name'], p['version']), filter=lambda i: None if '/.git' in i.name or '/target/' in i.name else i)
                 files = [(n, open(os.path.join(at, n), 'rb').read()) for n in sorted(os.listdir(at)) if os.path.isfile(os.path.join(at, n)) and (TEXT.search(n) or n == p.get('license_file'))]
                 if not files and not p['license']:
                     bad.append('the Rust crate %s %s says no license' % (p['name'], p['version']))
@@ -273,7 +276,7 @@ def crates(to, work):
                     files = [('LICENSE.txt', ('%s %s is under %s. Its authors: %s. %s\nIts own package has no license text in it.\n' % (
                         p['name'], p['version'], p['license'], ', '.join(p['authors']) or 'not named', p['repository'] or '')).encode())]
                 put(os.path.join(to, 'rust', p['name']), files)
-                out.append((p['name'], p['version'], p['license'] or 'see its text', p['repository'] or ''))
+                out.append((p['name'], p['version'], p['license'] or 'see its text', p['repository'] or '', p['source']))
     return out, bad
 
 
@@ -326,7 +329,7 @@ def collect(out):
             f.write('%-28s %-16s %-44s %s\n' % (p.name, p.version, lic.get(p.name, ('?',))[0], p.url))
         f.write('\nRust parts\n\n')
         for r in sorted(rust):
-            f.write('%-28s %-16s %-44s %s\n' % r)
+            f.write('%-28s %-16s %-44s %s\n' % r[:4])
     with open(os.path.join(to, '.made-from'), 'w') as f:
         f.write(stamp() + '\n')
     with open(os.path.join(out, 'SOURCES.txt'), 'w') as f:
@@ -334,7 +337,7 @@ def collect(out):
             sha, size, looks = done.get(p[:3], ('', 0, ''))
             f.write('\t'.join([p.name, p.version, p.url, sha, str(size), lic.get(p.name, ('?',))[0], looks]) + '\n')
         for r in sorted(rust):
-            f.write('\t'.join(('crate:' + r[0], r[1], 'https://static.crates.io/crates/%s/%s-%s.crate' % (r[0], r[0], r[1]), '', '', r[2], '')) + '\n')
+            f.write('\t'.join(('crate:' + r[0], r[1], r[4] if r[4].startswith('git+') else 'https://static.crates.io/crates/%s/%s-%s.crate' % (r[0], r[0], r[1]), '', '', r[2], '')) + '\n')
     print('::notice title=Sources::%d parts, %d MB of source as fetched; %d Rust parts; %d without all they need' % (len(have), room[0] >> 20, len(rust), len(bad)))
     return bad
 
@@ -412,7 +415,7 @@ def check(to, ours=None):
     have = set(sums.values())
     for w in listed(os.path.join(to, 'SOURCES.txt')):
         if w[0].startswith('crate:'):
-            if 'crates/%s-%s.crate' % (w[0][6:], w[1]) not in sums:
+            if ('%s-%s.git.tar.gz' if w[2].startswith('git+') else 'crates/%s-%s.crate') % (w[0][6:], w[1]) not in sums:
                 bad.append('the Rust part %s %s is missing' % (w[0][6:], w[1]))
         elif w[3] not in have:
             bad.append('%s %s is missing (%s)' % (w[0], w[1], w[2]))
