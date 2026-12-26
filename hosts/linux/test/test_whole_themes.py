@@ -3,6 +3,8 @@ colours can be read, and its look isn't offered as a look of its own."""
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import unittest
 
 D = pathlib.Path(__file__).resolve().parents[1] / 'desktop'
@@ -57,6 +59,30 @@ class WholeThemes(unittest.TestCase):
         for i, t in THEMES.items():
             if i != 'hearth':
                 self.assertIn(t['layout']['desktop'].get('gameModeAt', ''), ('', 'start', 'before-status'))
+
+    @unittest.skipUnless(shutil.which('node'), 'node is needed')
+    def test_quick_settings_in_every_theme(self):
+        shell = D / 'shell'
+        js = (shell / 'quick-themes.js').read_text().replace('.pragma library', '')
+        r = subprocess.run(['node', '-e', js + """
+const o = {};
+for (const t of Object.keys(SETS)) o[t] = { tiles: tiles(t, null), rows: rows(t, null, true), own: rows(t, ["vpn", "volume", "wifi", "media"], false) };
+console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, text=True, check=True)
+        sets, extra = json.loads(r.stdout)
+        self.assertEqual(sorted(sets), sorted(set(THEMES) - {'hearth'}))
+        known = set(re.findall(r'\{ id: "(\w+)", name:', (shell / 'quick.js').read_text())) | set(extra)
+        quick = (shell / 'QuickAccess.qml').read_text()
+        for t, s in sets.items():
+            flat = [x for row in s['rows'] for x in row]
+            self.assertEqual(len(flat), len(set(flat)), t)
+            for x in s['tiles']:
+                self.assertIn(x, known, t)
+                self.assertIn(x, flat, 'the controller reaches it')
+            for x in ('volume', 'brightness', 'media', 'edit'):
+                self.assertIn(x, flat, t)
+            self.assertIn('vpn', [x for row in s['own'] for x in row], 'a set you made is used in every theme')
+        for x in extra:
+            self.assertIn('case "%s": close()' % x, quick, 'red flag 17: it does something')
 
     def test_both_settings_apps_have_the_page(self):
         ui = D.parents[1] / 'hearth-ui/apps/settings/src'

@@ -21,6 +21,7 @@ import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import "quick.js" as Q
+import "quick-themes.js" as QT
 import "activities.js" as A
 
 PanelWindow {
@@ -71,6 +72,10 @@ PanelWindow {
     // Shown: the device-only ones (power limit, fan) only where the device has them, unless you're editing.
     readonly property var visibleList: setList.filter(it => editing || !Q.info(it.id).device || has(it.id))
     readonly property var placed: Q.place(visibleList)
+    // ---- in a whole theme (docs/mockups/whole-themes) it's drawn as that desktop's (QuickThemed.qml); Edit, and a
+    // handheld's tall sheet, are Hearth's own in every theme
+    readonly property bool themed: Theme.whole && !editing && !compact && themedLoader.status !== Loader.Error
+    readonly property var ownIds: picked.from === "hearth" ? null : visibleList.map(x => x.id)
     function has(id) { return id === "tdp" ? tdp.supported : id === "fan" ? fanKey !== "" : true; }
 
     function startEdit() {
@@ -377,6 +382,7 @@ PanelWindow {
         case "music": return !app("hearth-player") ? { d: "Not installed", why: "Get Hearth Music in the Hearth Store" } : { d: mediaOn ? "Playing" : "Play your list" };
         case "homeserver": return { d: "Your server" };
         case "printercam": return printers < 0 ? { d: "No printing", why: "Printing (CUPS) isn't installed" } : { d: printers === 1 ? "1 printer" : printers + " printers" };
+        case "clipboard": return Settings.clipboardHistory ? { d: "" } : { d: "Off", why: "Clipboard history is off (Settings › System › Clipboard)" };
         case "timer": return { d: timerEnd > 0 ? Math.floor(timerLeft / 60) + ":" + String(timerLeft % 60).padStart(2, "0") : "5 min", lit: timerEnd > 0 };
         }
         return { d: "" };
@@ -435,6 +441,9 @@ PanelWindow {
         case "settings": case "allsettings": close(); root.settingsRequested(); break;
         case "lock": close(); root.lockRequested(); break;
         case "power": close(); root.powerRequested(); break;
+        case "access": close(); root.pageRequested("accessibility"); break;
+        case "printers": close(); root.pageRequested("printers"); break;
+        case "clipboard": close(); SettingsNav.clipShown = true; break;
         case "gmbig": if (!Settings.gameModeOff) run(["nimbus-mode", "game"]); else SettingsNav.toast("Game Mode is off on this PC (Settings › Gaming)"); break;
         case "perf": if (profile === "") SettingsNav.toast("This PC has no power modes"); else menu = menu === "perf" ? "" : "perf"; break;
         case "speakers": menu = menu === "speakers" ? "" : "speakers"; break;
@@ -455,6 +464,7 @@ PanelWindow {
     readonly property var headRow: editing ? ["roomchip", "undo", "redo", "edit"] : compact ? ["roomchip", "edit"] : ["roomchip", "edit", "settings", "lock", "power"]
     readonly property var footRow: editing ? [] : compact ? ["gmbig", "settings", "power"] : (profile !== "" ? ["perf", "allsettings"] : ["allsettings"])
     readonly property var navRows: {
+        if (themed) return QT.rows(Settings.theme, ownIds, mediaOn);
         const g = [headRow].concat(Q.rows(placed));
         if (!compact && !editing && setList.some(x => x.id === "volume") && sinks.length > 1) {
             for (const row of g) if (row.length === 1 && row[0] === "volume") row.push("speakers");
@@ -698,8 +708,18 @@ PanelWindow {
         }
     }
 
+    Loader {
+        id: themedLoader
+        anchors.fill: parent
+        active: Theme.whole && root.shown
+        visible: root.themed && !root.closingNow
+        source: "QuickThemed.qml"
+        onLoaded: item.q = root
+    }
+
     Item {
         id: panel
+        visible: !root.themed
         // Next to the main bar, wherever it is: from the bottom right over a bottom bar, the top right under a top bar,
         // beside a left or right one. A handheld: a tall sheet down the right side.
         readonly property bool fromLeft: DeskState.barEdge === "left" && !DeskState.classicBar
@@ -714,6 +734,7 @@ PanelWindow {
         // Liquid Glass on Firebox: the sheet, the notification cards above it and the gallery beside it, one blur list
         // for the window (a second FireboxBlur on the same window would replace the first). Glass on any layout.
         readonly property var glassShapes: {
+            if (root.themed) return themedLoader.item ? themedLoader.item.glassShapes : [];
             void cardsRep.count; void notes.visible; void gallery.visible; void gallery.width; void gallery.height;
             const a = [];
             if (panel.width > 0 && panel.height > 0) a.push({ item: panel, radius: 36 });
