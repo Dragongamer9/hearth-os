@@ -42,6 +42,10 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 sha1_smol = "1"
 
+[dev-dependencies]
+# settings_file.rs's own tests.
+tempfile = "3"
+
 [profile.release]
 opt-level = 3
 lto = "thin"

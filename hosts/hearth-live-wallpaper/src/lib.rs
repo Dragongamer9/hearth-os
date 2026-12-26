@@ -21,3 +21,21 @@ pub mod still;
 pub mod sys;
 pub mod turns;
 pub mod worker;
+
+#[cfg(test)]
+mod admin {
+    /// hearth-core's, for settings_file.rs's own test.
+    pub fn write_start_mode(text: &str, mode: &str) -> String {
+        let line = format!("NIMBUS_START_MODE={mode}");
+        if text.lines().any(|l| l.trim_start().starts_with("NIMBUS_START_MODE=")) {
+            let mut out: Vec<String> = text
+                .lines()
+                .map(|l| if l.trim_start().starts_with("NIMBUS_START_MODE=") { line.clone() } else { l.to_string() })
+                .collect();
+            out.push(String::new());
+            out.join("\n")
+        } else {
+            format!("{}{}{line}\n", text, if !text.is_empty() && !text.ends_with('\n') { "\n" } else { "" })
+        }
+    }
+}

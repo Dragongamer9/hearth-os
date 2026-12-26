@@ -56,7 +56,8 @@ jobs:
           set -o pipefail
           git config --global --add safe.directory '*'
           cd hosts/hearth-live-wallpaper; mkdir -p /tmp/out
-          if [ ! -f Cargo.lock ]; then cargo generate-lockfile || exit 1; cp Cargo.lock /tmp/out/; echo "::warning title=Cargo.lock::not in the repository yet; made here, on the pictures branch"; fi
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile || exit 1; cp Cargo.lock /tmp/out/; echo "::warning title=Cargo.lock::not in the repository yet; made here, on the branch ci/live-wallpaper-lock"
+            (mkdir /tmp/lock && cp Cargo.lock /tmp/lock/ && cd /tmp/lock && git init -q . && git add Cargo.lock && git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Cargo.lock for the live wallpaper player" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci/live-wallpaper-lock); fi
           tools/check-pin.sh || exit 1
           sed -i "s/^f/0/" FRAME-RUST.pin; if tools/check-pin.sh >/dev/null; then echo "::error title=Pinned source::the check doesn't notice another commit"; exit 1; fi; git checkout -q FRAME-RUST.pin
           run() {
@@ -133,6 +134,5 @@ jobs:
         shell: bash
         run: |
           ls shots 2>/dev/null || exit 0
-          cp lw/Cargo.lock shots/ 2>/dev/null
           cd shots && git init -q . && git add -A && git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Live wallpaper pictures (${GITHUB_SHA::9})"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci/live-wallpaper-shots
