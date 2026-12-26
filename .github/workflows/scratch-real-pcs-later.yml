@@ -6,13 +6,13 @@ on:
     branches: ['hearth/realpc-try']
     paths: ['.github/workflows/scratch-real-pcs-later.yml']
 permissions: { contents: read, actions: read }
-concurrency: { group: scratch-real-pcs-later, cancel-in-progress: true }
+concurrency: { group: "scratch-real-pcs-later-${{ github.sha }}", cancel-in-progress: true }
 env: { SYSTEM_RUN: '51939444185' }
 jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 170
-    strategy: { fail-fast: false, matrix: { test: [76-logs-on-the-stick, 78-soak] } }
+    strategy: { fail-fast: false, matrix: { test: [76-logs-on-the-stick] } }
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
@@ -36,9 +36,9 @@ jobs:
       - name: In virtual PCs
         run: |
           n=${{ matrix.test }}
-          if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-900)"; else touch failed; cat "$n.log"; grep -E 'WRONG|FAILED|NO DRIVER' "$n.log" | cut -c1-900 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; tail -45 "$n.log" | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
+          if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-900)"; else touch failed; cat "$n.log"; grep -E 'WRONG|FAILED|NO DRIVER' "$n.log" | cut -c1-900 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; grep -aE -A14 'Directory for|bytes, beginning' "$n.log" | cat -v | cut -c1-300 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, the log::/"; echo; tail -45 "$n.log" | cat -v | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
           grep -E '^\[ *[0-9]+ s\]' "$n.log" | grep -v picture | cut -c1-420 | tail -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo; [ ! -e failed ]
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-later-${{ matrix.test }}", path: "*.log\n*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 2)
+# (tried again by changing this number: 3)
