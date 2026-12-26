@@ -539,7 +539,10 @@ pub fn pick_dialog<'a, M: Clone + Send + 'static>(p: &Pal, title: &str, items: V
 
 /// A slider with its value written next to it; it changes the setting as it moves (the page saves it a moment later).
 pub fn slide<'a, M: Clone + Send + 'static>(p: &Pal, v: f32, range: std::ops::RangeInclusive<f32>, step: f32, value: impl Into<String>, on: impl Fn(f32) -> M + 'a) -> E<'a, M> {
-    row![iced::widget::slider(range, v, on).step(step).width(Length::Fixed(sz(240.0))), container(t1(value.into(), sz(13.0), p.muted)).width(Length::Fixed(sz(70.0)))].spacing(12.0).align_y(iced::Center).into()
+    let value: String = value.into();
+    // room for words as well as a number ("52 px (Medium)" was cut off), and the same while it's dragged
+    let w = if value.chars().count() > 9 { 112.0 } else { 70.0 };
+    row![iced::widget::slider(range, v, on).step(step).width(Length::Fixed(sz(240.0))), container(t1(value, sz(13.0), p.muted)).width(Length::Fixed(sz(w)))].spacing(12.0).align_y(iced::Center).into()
 }
 
 /// A text field for a password: what's typed shows as dots.
