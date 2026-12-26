@@ -18,6 +18,8 @@ LOG = 'tail -20 /run/log/server-finish.log; %s; systemctl status hearth-jellyfin
 if check('the new Hearth starts, and its shell answers', pc.listen()):
     check('Jellyfin answers before anybody signs in', pc.until('curl -fsS -m 4 -o /dev/null %s/System/Info/Public' % U, 300, 4), pc.run(LOG)[0])
     check('it is sam\'s, not root\'s', pc.run('ps -o user= -p $(pgrep -f apps/jellyfin | head -1)')[0].strip() == 'sam')
+    # (while it starts, Jellyfin answers with a small server of its own first, and closes that before the real one is there)
+    pc.until('[ "$(curl -fsS -m 4 %s/health)" = Healthy ] && sleep 5 && [ "$(curl -fsS -m 4 %s/health)" = Healthy ]' % (U, U), 240, 3)
     a = pc.run("curl -fsS -m 30 -H '%s' -H 'Content-Type: application/json' -d '%s' %s/Users/AuthenticateByName" % (WHO, json.dumps({'Username': 'sam', 'Pw': WORD}), U))
     m = re.search(r'"AccessToken":"(\w+)"', a[0])
     if check('it lets the account from Debian in', m, a[0][-400:]):
