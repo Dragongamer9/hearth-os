@@ -16,6 +16,10 @@ test-crash = []
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 libc = "0.2"
 regex = "1"
+# Files: its checksums; settings: the names of what the person was told.
+sha1_smol = "1"
+md-5 = "0.10"
+sha2 = "0.10"
 hearth-core = { path = "../hearth-core" }
 
 [dev-dependencies]

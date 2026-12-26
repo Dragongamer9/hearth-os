@@ -28,6 +28,15 @@ struct Back {
 static BACK: OnceLock<Back> = OnceLock::new();
 static CHILD: AtomicI32 = AtomicI32::new(0);
 static KEPT: AtomicBool = AtomicBool::new(false);
+static CHANGING: OnceLock<&'static str> = OnceLock::new();
+
+/// From here this program changes things that must not be done twice (a file being moved): a crash isn't answered by the
+/// Python one doing it all again, but with these words ("error: …"). What it prints is let out at once from now on.
+pub fn changing(words: &'static str) { let _ = CHANGING.set(words); crate::common::out::release(); }
+
+/// A command this program doesn't have (yet): the Python one does it, in this process, with nothing noted against us.
+/// Comes back only when there is none.
+pub fn leave_to_python() { if CHANGING.get().is_none() { crate::common::out::release(); become_python(); } }
 
 pub fn begin(name: &'static str, args: &[String], stays: bool) {
     let mut cmd = Vec::new();
@@ -77,7 +86,17 @@ fn python_instead() {
         let _ = std::fs::create_dir_all(&d);
         let _ = std::fs::write(d.join(format!("{}.failed", b.name)), s);
     }
+    if let Some(w) = CHANGING.get() {
+        let t = format!("error: {w}\n");
+        // SAFETY: writes a string that lives long enough, then ends the process.
+        unsafe { libc::write(1, t.as_ptr().cast(), t.len()); libc::_exit(1) }
+    }
     eprintln!("hearth-helpers: the Python {} takes over", b.name);
+    become_python();
+}
+
+fn become_python() {
+    let Some(b) = BACK.get().filter(|b| !b.cmd.is_empty()) else { return };
     let skip = CString::new(format!("HEARTH_HELPERS_SKIP={}", b.name)).unwrap();
     let mut argv: Vec<*const libc::c_char> = b.cmd.iter().map(|c| c.as_ptr()).collect();
     argv.push(std::ptr::null());
