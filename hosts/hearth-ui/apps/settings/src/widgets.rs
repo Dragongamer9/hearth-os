@@ -254,19 +254,6 @@ pub fn srow<'a, M: 'a>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<S
     ring(p, r.lit, p.r(14.0), row)
 }
 
-/// Anything pressed whole (a row, a tile, a choice in a list) that `el` draws: the arrows, a controller and the mouse
-/// all get to it, and it's outlined when it has the focus. `r`: its corners. `grid`: left and right move through it too.
-/// (Dec 26, 2026: rows that were only a mouse area couldn't be reached without a mouse.)
-pub fn tappable<'a, M: Clone + Send + 'static>(p: &Pal, r: f32, name: &str, sub: &str, grid: bool, el: impl Into<E<'a, M>>, msg: M) -> E<'a, M> {
-    nav::flush_working();
-    nav::control(Kind::Open, vec![act(msg.clone())], Vec::new(), Vec::new(), String::new(), String::new());
-    let place = nav::item(name, sub, grid);
-    let line = if place.lit { p.accent } else { Color::TRANSPARENT };
-    let width = if big() { 3.0 } else { 2.0 };
-    let edge = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_: &Theme| container::Style { border: Border { color: line, width, radius: r.into() }, ..container::Style::default() });
-    mouse_area(container(iced::widget::stack![el.into(), edge]).id(place.key)).on_press(msg).interaction(mouse::Interaction::Pointer).into()
-}
-
 /// A row that opens something (another page, an app): › on the right (in the accent in the controller look).
 pub fn link_row<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<String>, msg: M) -> E<'a, M> {
     nav::control(Kind::Open, vec![act(msg.clone())], Vec::new(), Vec::new(), String::new(), String::new());

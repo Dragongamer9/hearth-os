@@ -513,7 +513,7 @@ fn firewall<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
         let hearth = kit::b_of(r, "hearth");
         let title = if label.is_empty() { format!("Port {port}") } else if !proto.is_empty() { format!("{label}  ·  {port}") } else { label.clone() };
         let sub = format!("{}{}{}", if proto.is_empty() { String::new() } else { format!("{} · ", proto.to_uppercase()) }, match from.as_str() { "local" => "From this home network".to_string(), "any" => "From anywhere".into(), f => format!("From {f}") }, if hearth { " · opened by Hearth while the app runs" } else { "" });
-        c = c.push(crate::widgets::tappable(&p, p.r(10.0), &title.clone(), "", false, irow(&p, if hearth { Ic::Sparkle } else { Ic::G(G::Link) }, title, sub, E::from(iced::widget::Space::new())), Msg::Confirm(id.clone())));
+        c = c.push(iced::widget::mouse_area(irow(&p, if hearth { Ic::Sparkle } else { Ic::G(G::Link) }, title, sub, E::from(iced::widget::Space::new()))).on_press(Msg::Confirm(id.clone())).interaction(iced::mouse::Interaction::Pointer));
         if st.confirm == id {
             c = c.push(indent(iact(&p, Ic::Trash, "Stop letting this in", "", true, Some(Msg::FwAct(vec!["firewall-remove".into()], json!({"id": id}).to_string(), "Removed.".into(), "remove")))));
         }
@@ -549,7 +549,7 @@ fn vaults<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
         let mount = kit::s_of(v, "mount");
         let cry = kit::s_of(v, "backend") == "cryfs";
         let sub = format!("{} · {}", if open { format!("Unlocked · {mount}") } else { "Locked".into() }, if cry { "CryFS" } else { "gocryptfs" });
-        c = c.push(crate::widgets::tappable(&p, p.r(10.0), &name, "", false, irow(&p, Ic::Vault, name.clone(), sub, if open { chip(&p, "Open", Kind::Ok) } else { E::from(iced::widget::Space::new()) }), Msg::Pick(id.clone())));
+        c = c.push(iced::widget::mouse_area(irow(&p, Ic::Vault, name.clone(), sub, if open { chip(&p, "Open", Kind::Ok) } else { E::from(iced::widget::Space::new()) })).on_press(Msg::Pick(id.clone())).interaction(iced::mouse::Interaction::Pointer));
         if st.picked != id {
             continue;
         }
@@ -702,7 +702,7 @@ fn firmware<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
         let system = kit::b_of(d, "system");
         let sub = format!("{}{}{}", { let v = kit::s_of(d, "vendor"); if v.is_empty() { v } else { format!("{v} · ") } }, { let v = kit::s_of(d, "version"); if v.is_empty() { v } else { format!("Version {v}") } }, match &up { Some(u) => format!(" → {}", kit::s_of(u, "version")), None if kit::b_of(d, "updatable") => " · up to date".into(), None => String::new() });
         let ch = up.as_ref().map(|_| chip(&p, if system { "Update (not from Hearth)" } else { "Update" }, Kind::Warn)).unwrap_or_else(|| E::from(iced::widget::Space::new()));
-        c = c.push(crate::widgets::tappable(&p, p.r(10.0), &name, "", false, irow(&p, if system { Ic::Cpu } else { Ic::Box }, name.clone(), sub, ch), Msg::Confirm(format!("pick:{id}"))));
+        c = c.push(iced::widget::mouse_area(irow(&p, if system { Ic::Cpu } else { Ic::Box }, name.clone(), sub, ch)).on_press(Msg::Confirm(format!("pick:{id}"))).interaction(iced::mouse::Interaction::Pointer));
         if st.confirm == format!("pick:{id}") || st.confirm == id {
             let mut inner = Column::new().spacing(8.0);
             if let Some(u) = &up {

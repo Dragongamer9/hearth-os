@@ -7,8 +7,8 @@
 use crate::widgets::*;
 use hearth_ui::ui::{self, chip, glyph, t, tm, G};
 use hearth_ui::Pal;
-use iced::widget::{column, container, row, Column, Row, Space};
-use iced::{Color, Element, Length, Padding, Task};
+use iced::widget::{column, container, mouse_area, row, Column, Row, Space};
+use iced::{mouse, Color, Element, Length, Padding, Task};
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::Stdio;
@@ -425,10 +425,9 @@ impl<M: Clone + Send + 'static> R<M> {
         if self.chev {
             right = right.push(glyph(G::Chevron, p.muted, 14.0, 2.0));
         }
-        let (title, sub) = (self.title.clone(), self.sub.clone());
         let e = line_row(p, self.g, self.title, if self.danger { p.danger } else { p.text }, self.sub, right.into());
         let e: E<'a, M> = match self.msg {
-            Some(m) => tappable(p, p.r(10.0), &title, &sub, false, e, m),
+            Some(m) => mouse_area(e).on_press(m).interaction(mouse::Interaction::Pointer).into(),
             None => e,
         };
         if self.indent {
@@ -483,9 +482,7 @@ pub fn expander<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<S
         right = right.push(t(value, sz(13.0), p.muted));
     }
     right = right.push(glyph(if open { G::Down } else { G::Chevron }, p.muted, 14.0, 2.0));
-    let (title, sub): (String, String) = (title.into(), sub.into());
-    let r = line_row(p, g, title.clone(), p.text, sub.clone(), right.into());
-    tappable(p, p.r(10.0), &title, &sub, false, r, msg)
+    mouse_area(line_row(p, g, title.into(), p.text, sub.into(), right.into())).on_press(msg).interaction(mouse::Interaction::Pointer).into()
 }
 /// What an open expander holds, set in under it.
 pub fn inside<'a, M: 'a>(items: Vec<E<'a, M>>) -> E<'a, M> {
