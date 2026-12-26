@@ -98,6 +98,23 @@ pub fn resize(at: &Path, bytes: Option<u64>) -> Result<()> {
     sync(&f)
 }
 
+/// Bytes that can still be used on it. The kernel's own answer leaves out the emptied parts of a drive it may only read (a stick's locked
+/// ones), so it's counted from what's used: everything twice that's kept twice, and a little kept for btrfs itself.
+pub fn free(at: &Path, total: u64) -> Result<u64> {
+    let f = File::open(at)?;
+    let mut b = vec![0u64; 2 + 3 * 64];
+    b[0] = 64;
+    call(&f, 0xc010_9414, b.as_mut_ptr().cast())?;
+    Ok(free_of(total, &b[2..2 + 3 * (b[1].min(64) as usize)]))
+}
+
+/// `spaces`: (flags, size, used) of each kind of space.
+fn free_of(total: u64, spaces: &[u64]) -> u64 {
+    // GLOBAL_RSV (1 << 49) is part of the metadata; RAID1 (1 << 4) and DUP (1 << 5) are there twice
+    let used: u64 = spaces.chunks_exact(3).filter(|s| s[0] & (1 << 49) == 0).map(|s| s[2] * if s[0] & (3 << 4) != 0 { 2 } else { 1 }).sum();
+    total.saturating_sub(used + (1 << 30))
+}
+
 /// Everything written so far is on the drive.
 pub fn sync(f: &File) -> Result<()> {
     if unsafe { libc::syncfs(f.as_raw_fd()) } == 0 { Ok(()) } else { Err(Error::last_os_error()) }
@@ -212,6 +229,14 @@ mod tests {
         let s = read_super(&b).unwrap();
         assert_eq!((s.uuid.as_str(), s.total, s.used, s.devices), ("0f0e0d0c-0102-0304-0506-0708090a0b0c", 40 << 30, 0, 1));
         assert_eq!(read_super(&b[..100]), None);
+    }
+
+    #[test]
+    fn room_is_counted_from_what_is_used() {
+        const G: u64 = 1 << 30;
+        // data once, metadata twice, and the reserve that's in the metadata
+        assert_eq!(free_of(100 * G, &[1, 60 * G, 10 * G, 4 | 1 << 5, 2 * G, G, 1 << 49, G, G]), 87 * G);
+        assert_eq!(free_of(G, &[1, G, G]), 0);
     }
 
     #[test]

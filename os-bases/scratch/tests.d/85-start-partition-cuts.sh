@@ -5,8 +5,8 @@
 # not there or partly there: what's to be started is whole, by size and by content; and some of those drives are started for real.   85-start-partition-cuts.sh OUT
 BIG=1
 . "$(dirname "$0")/../install/vm.sh"
-little_system
-SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
+tiny_system
+SYSTEM="$w/tiny.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
 pc="$w/sp.img" v="$w/sp.vars"; rm -f "$pc" "$v" "$w"/cut-*.img; truncate -s 64G "$pc"
 stick() { # NAME WRITES: from the stick, every write to the PC's drive kept
   : > "$2"; SECONDS_MOST=1200 VARS="$w/sp-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" \
@@ -24,12 +24,12 @@ look() { # NAME RULE BEFORE WRITES AFTER MADE
 # ---- installing
 steps sp-put < <(echo 'hearth-install run < /run/test/plan.json')
 echo '{"mode":"whole","disk":"/dev/vdc","id":"|THEPC|134217728","user":{"name":"sam","full":"Sam","password":"correct horse"},"hostname":"sams-pc","timezone":"UTC","signin":"start","kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}' > "$w/sp-put.d/plan.json"; pack sp-put
-cp --sparse=always "$pc" "$w/before.img"; stick sp-put "$w/writes.log" || fail "installing"
+cp --sparse=always "$pc" "$w/before.img"; stick sp-put "$w/writes.log" || fail "installing (the list of writes: $(du -m "$w/writes.log" | cut -f1) MB; $(said sp-put | grep -a "I/O error, dev" | head -2 | tr "\n" " "))"
 look installing install "$w/before.img" "$w/writes.log" "$pc" 2; rm -f "$w"/cut-*.img "$w/writes.log" "$w/before.img"
 "$here/run-disk.sh" "$pc" "$w/sp-first" "$w/started.steps" || fail "starting it"
 
 # ---- a whole new system into the other slot, tried and kept; then back
-rm -rf "${w:?}/whole"; mkdir -p "$w/whole"; cp "$w/little.sqfs" "$w/whole/system.sqfs"; cp "$out/bzImage" "$w/whole/linux.efi"
+rm -rf "${w:?}/whole"; mkdir -p "$w/whole"; cp "$w/tiny.sqfs" "$w/whole/system.sqfs"; cp "$out/bzImage" "$w/whole/linux.efi"
 steps sp-new "$w/whole" < <(cat <<'S'
 n="$(cat /data/system/step 2>/dev/null || echo 0)"; next() { echo $((n + 1)) > /data/system/step; sync; exit 10; }; slot="$(hearth-update status --json | jq -r .running.slot)"
 echo "STEP $n on $slot"
@@ -61,5 +61,5 @@ cat "$w"/sp-half-?.txt | grep -c "kernel isn't whole" | grep -qx 0 && fail "half
 grep -h "kernel isn't whole" "$w"/sp-half-?.txt | sort | uniq -c
 rm -f "$w"/k-?  "$w/k-half"
 said_() { head -1 "$w/$1.txt"; }
-rm -f "${w:?}"/{sp,usb,before}.img "${w:?}/writes.log" "${w:?}/little.sqfs" "${w:?}"/*.steps; rm -rf "${w:?}/whole"
+rm -f "${w:?}"/{sp,usb,before}.img "${w:?}/writes.log" "${w:?}/tiny.sqfs" "${w:?}"/*.steps; rm -rf "${w:?}/whole"
 echo "the start-up partition at every moment of installing ($(said_ installing)), of a whole new system and back ($(said_ updating)), and of Recovery ($(said_ mending)): what starts is whole each time, never empty"

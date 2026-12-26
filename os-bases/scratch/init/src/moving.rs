@@ -426,7 +426,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                     Err(e) => stops.push(format!("Not all of the drive can be read ({e}).")),
                 }
             }
-            let free = crate::layout::free_bytes(&at.to_string_lossy()).unwrap_or(0);
+            let free = btrfs::free(at, o.sup.total).unwrap_or(0);
             let there = free_beside(o).max(slack(o));
             v["free"] = free.into();
             v["take"] = match (there >= LEAST, how_much(free)) {
@@ -529,7 +529,7 @@ fn make_room(o: &Old, top: Open) -> R<()> {
         return Ok(());
     }
     if slack(o) < LEAST {
-        let free = crate::layout::free_bytes(&top.0.to_string_lossy()).unwrap_or(0);
+        let free = btrfs::free(&top.0, o.sup.total).unwrap_or(0);
         let mut take = how_much(free).ok_or("there isn't enough room on the drive")?;
         stage("room", 8.0, "Making room beside Hearth OS on Debian");
         loop {

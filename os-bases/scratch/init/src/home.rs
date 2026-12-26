@@ -8,7 +8,8 @@
 //!    like lost files, and what's changed in it would be in the wrong place. Restarting tries again;
 //!  * a system that's asleep (hibernated) has that partition open in its memory: it isn't opened then either;
 //!  * what's made for one of the two systems only is each system's own, in the same place: the Store's copies of Hearth's apps
-//!    (`OWN`), kept on Hearth's data partition and laid over the other's.
+//!    (`OWN`), and what an older version of a program can't open any more once a newer one had it (`COPIED`, the browser's profile), kept on
+//!    Hearth's data partition and laid over the other's.
 
 use std::path::Path;
 
@@ -24,6 +25,9 @@ const NOLOGIN: &str = "/run/nologin";
 const KEPT: &str = "/data/system/home-own";
 /// In each person's folder: made for the system that's running, not for whoever's files they are.
 const OWN: [&str; 2] = [".local/share/hearth/parts", ".local/state/hearth/parts"];
+/// ... and what the older of two versions of a program refuses once the newer has had it: each system goes on with a copy of its own from
+/// the first start on. Hearth Browser's profile: a Firefox won't open one a newer Firefox used.
+const COPIED: [&str; 1] = [".local/share/nimbus/hearth-browser"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Elsewhere {
@@ -176,7 +180,10 @@ fn own(homes: &Path, p: &etc::Person) -> Vec<String> {
     if !home.is_dir() {
         return said;
     }
-    for f in OWN {
+    for f in COPIED {
+        said.extend(copy_once(&home.join(f), &Path::new(KEPT).join(&p.name).join(f)));
+    }
+    for f in OWN.into_iter().chain(COPIED) {
         let (kept, at) = (Path::new(KEPT).join(&p.name).join(f), home.join(f));
         let made = std::fs::create_dir_all(&kept).and_then(|()| give(&kept, p)).and_then(|()| folders(&home, f, p));
         if let Err(e) = made.and_then(|()| early::mount(&kept.to_string_lossy(), &at.to_string_lossy(), "", libc::MS_BIND, "")) {
@@ -184,6 +191,20 @@ fn own(homes: &Path, p: &etc::Person) -> Vec<String> {
         }
     }
     said
+}
+
+/// This system's own copy of a folder, made once (whole, or not at all: under another name until it's done).
+fn copy_once(from: &Path, to: &Path) -> Option<String> {
+    if to.exists() || !from.is_dir() {
+        return None;
+    }
+    let half = to.with_extension("half");
+    let _ = std::fs::remove_dir_all(&half);
+    let made = std::fs::create_dir_all(to.parent()?).and_then(|()| crate::btrfs::copy_tree(from, &half)).and_then(|_| crate::btrfs::sync(&std::fs::File::open(&half)?)).and_then(|()| std::fs::rename(&half, to));
+    let e = made.err()?;
+    // (never the other system's own instead: it couldn't open it any more)
+    let _ = std::fs::remove_dir_all(&half);
+    Some(format!("a copy of {} couldn't be made ({e}): it starts empty here, and is as it was in the other Hearth", from.display()))
 }
 
 fn give(at: &Path, p: &etc::Person) -> std::io::Result<()> {
@@ -234,6 +255,21 @@ mod tests {
         assert!(!holds_a_sleeper(&b) && !holds_a_sleeper(&[]) && !holds_a_sleeper(&b[..100]));
         b[4086..4096].copy_from_slice(b"S1SUSPEND\0");
         assert!(holds_a_sleeper(&b));
+    }
+
+    #[test]
+    fn a_copy_is_made_once_and_whole() {
+        let d = std::env::temp_dir().join(format!("hearth-home-c-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("p/x")).unwrap();
+        std::fs::write(d.join("p/x/places"), "1").unwrap();
+        assert_eq!(copy_once(&d.join("p"), &d.join("own/p")), None);
+        std::fs::write(d.join("p/x/places"), "2").unwrap();
+        assert_eq!(copy_once(&d.join("p"), &d.join("own/p")), None);
+        assert_eq!(std::fs::read_to_string(d.join("own/p/x/places")).unwrap(), "1", "its own from then on");
+        assert_eq!(copy_once(&d.join("not there"), &d.join("own/q")), None);
+        assert!(!d.join("own/q").exists() && !d.join("own/p.half").exists());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
