@@ -31,8 +31,10 @@ pub fn latest(e: &catalog::Entry, test: bool) -> Result<Option<Rel>, Fail> {
         }
         None => match net::fetch(&release::api_url(e, test), 2_000_000, 20) {
             Ok(b) => serde_json::from_slice(&b).map_err(|_| Fail::Other("GitHub's answer couldn't be read".into()))?,
-            Err(Fail::Missing) => return Ok(None),
-            Err(x) => return Err(x),
+            Err(Fail::Offline) => return Err(Fail::Offline),
+            // GitHub answers a home's (or a dorm's) 61st question in an hour with a no, which looks like "there's none": asked
+            // again the way a browser asks, which has no such limit.
+            Err(x) => return from_site(e).unwrap_or(Err(match x { Fail::Missing => Fail::Other("GitHub didn't say".into()), x => x })),
         },
     };
     let Some(mut r) = release::pick(e, &answer, test) else { return Ok(None) };
@@ -42,6 +44,18 @@ pub fn latest(e: &catalog::Entry, test: bool) -> Result<Option<Rel>, Fail> {
         }
     }
     Ok(Some(r))
+}
+
+/// The newest release off its web page: its tag (where "latest" leads), its checksums' list, the file's size. No notes.
+/// None: the page didn't answer; Ok(None): there's no release.
+fn from_site(e: &catalog::Entry) -> Option<Result<Option<Rel>, Fail>> {
+    let to = net::run_short(20, &["curl", "-sS", "-o", "/dev/null", "-w", "%{redirect_url}", &format!("https://github.com/{}/releases/latest", e.github)])?;
+    let Some(tag) = to.trim().split_once("/releases/tag/").map(|(_, t)| t.to_string()) else { return (!to.trim().is_empty()).then_some(Ok(None)) };
+    let base = format!("https://github.com/{}/releases/download/{tag}", e.github);
+    let sums = String::from_utf8_lossy(&net::fetch(&format!("{base}/{}", e.sums), 64_000, 20).ok()?).to_string();
+    let Some(mut r) = release::from_sums(e, &tag, &sums) else { return Some(Ok(None)) };
+    r.size = net::run_short(20, &["curl", "-sSIL", "-o", "/dev/null", "-w", "%header{content-length}", &r.url]).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+    Some(Ok(Some(r)))
 }
 
 /// Every app's newest release, merged into what was seen before (an app that couldn't be asked keeps what was seen).
@@ -55,6 +69,8 @@ pub fn check_all(cat: &Catalog, test: bool) -> Seen {
         }
         asked += 1;
         match latest(e, test) {
+            // (off the web page there are no notes: the same version seen before, with them, stays)
+            Ok(Some(r)) if r.notes.is_empty() && seen.rel(&e.id).is_some_and(|o| o.version == r.version && o.sha256 == r.sha256) => {}
             Ok(Some(r)) => {
                 seen.apps.insert(e.id.clone(), release::to_json(&r));
             }

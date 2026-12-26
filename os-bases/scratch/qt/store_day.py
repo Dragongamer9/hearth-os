@@ -81,8 +81,9 @@ def store(d):
         d.check('and answers', extra_version(d, 'tailscale') and extra_version(d, 'tailscale') in t, t)
         d.windows_closed()
     # what Settings' switch runs
-    t, c = d.session('pkexec /usr/libexec/nimbus/hearth-home-server-helper tailscale start', 90)
-    d.check('Settings can start it', c == 0 and '"ok": true' in t, t)
+    # (started in their session, as Settings is: only somebody at the PC may)
+    d.opened('sh', '-c', '"exec pkexec /usr/libexec/nimbus/hearth-home-server-helper tailscale start > /tmp/ts.log 2>&1"')
+    d.check('Settings can start it, without a password', pc.until('grep -q \'"ok": true\' /tmp/ts.log', 60, 2), root(d, 'cat /tmp/ts.log')[0])
     d.check('and it waits to be signed in to', pc.until('tailscale status 2>&1 | grep -qiE "logged out|needs login|NeedsLogin"', 40, 2), root(d, 'tailscale status; tail -15 /run/log/tailscaled.log')[0])
     d.opened('hearth-settings-app', '--page', 'hs-tailscale')
     time.sleep(8)
