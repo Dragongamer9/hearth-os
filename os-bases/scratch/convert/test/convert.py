@@ -34,7 +34,7 @@ for what in sys.argv[5:]:
     code = pc.run('cd /; HEARTH_CONVERT=/data/convert timeout -k 5 3000 /run/tools/hearth-convert make %s > /run/tools/last 2>&1' % how, 3100)[1]
     text = pc.run('tail -c 14000 /run/tools/last')[0]
     r = {}
-    for l in reversed(text.splitlines()):
+    for l in reversed(text.splitlines()):  # (its last line)
         try:
             r = json.loads(l)
             if 'ok' in r:

@@ -60,7 +60,15 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
             match std::fs::read_link(&at) {
                 Ok(to) => add(&["--symlink", &to.to_string_lossy(), &at]),
                 _ if !e.path().is_dir() => {}
-                _ if ["etc", "var"].contains(&n.as_str()) || files.join(&n).is_dir() => {
+                // (what's kept between starts is mounted in /var, and can't be laid under something else: it's the app's own, empty but for its files)
+                _ if n == "var" => {
+                    if files.join(&n).is_dir() {
+                        add(&["--overlay-src", &files.join(&n).to_string_lossy(), "--tmp-overlay", &at]);
+                    } else {
+                        add(&["--tmpfs", &at]);
+                    }
+                }
+                _ if n == "etc" || files.join(&n).is_dir() => {
                     add(&["--overlay-src", &at]);
                     if files.join(&n).is_dir() {
                         add(&["--overlay-src", &files.join(&n).to_string_lossy()]);
@@ -89,7 +97,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
             }
         }
     }
-    add(&["--proc", "/proc", "--dev", "/dev", "--ro-bind", "/sys", "/sys", "--tmpfs", "/tmp", "--tmpfs", "/run", "--dir", "/run/user"]);
+    add(&["--proc", "/proc", "--dev", "/dev", "--ro-bind", "/sys", "/sys", "--tmpfs", "/tmp", "--tmpfs", "/run", "--dir", "/run/user", "--tmpfs", "/home"]);
     for d in ["/dev/dri", "/dev/input", "/dev/snd", "/dev/shm", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm"] {
         if Path::new(d).exists() {
             add(&["--dev-bind", d, d]);
@@ -102,7 +110,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
     if let Some(gl) = app["gl"][0].as_str() {
         add(&["--symlink", gl, "/run/opengl-driver"]);
     }
-    for f in ["/etc/resolv.conf", "/etc/hosts", "/etc/localtime", "/etc/machine-id"] {
+    for f in ["/etc/resolv.conf", "/etc/hosts", "/etc/machine-id"] {
         if let (true, Ok(real)) = (how == "own", std::fs::canonicalize(f)) {
             add(&["--ro-bind", &real.to_string_lossy(), f]);
         }
@@ -222,10 +230,15 @@ pub fn start(id: &str, cmd: &[&str]) -> R<()> {
 /// ("window", "service" or "command"; what's started)
 fn main_command(app: &Value) -> R<(&'static str, Vec<String>)> {
     let m = &app["main"];
-    if let Some(t) = m["desktop"].as_str().and_then(|d| file(app, &format!("usr/share/applications/{d}"))).and_then(|p| std::fs::read_to_string(p).ok()) {
-        if let Some(c) = exec_of(&t, "[Desktop Entry]", "Exec=") {
-            let terminal = t.lines().any(|l| l == "Terminal=true");
-            return Ok((if terminal { "command" } else { "window" }, c));
+    // (the entry people see: others only say what opens a kind of address)
+    for d in m["desktops"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        let Some(t) = file(app, &format!("usr/share/applications/{d}")).and_then(|p| std::fs::read_to_string(p).ok()) else { continue };
+        let own: String = t.split("\n[Desktop Action").next().unwrap_or("").into();
+        if own.lines().any(|l| l == "NoDisplay=true" || l == "Hidden=true") {
+            continue;
+        }
+        if let Some(c) = exec_of(&own, "[Desktop Entry]", "Exec=") {
+            return Ok((if own.lines().any(|l| l == "Terminal=true") { "command" } else { "window" }, c));
         }
     }
     if let Some(s) = m["service"].as_str() {
@@ -235,7 +248,7 @@ fn main_command(app: &Value) -> R<(&'static str, Vec<String>)> {
         }
     }
     let c = m["command"].as_str().ok_or("it has nothing that can be started: it's a part of other packages")?;
-    Ok(("command", vec![c.to_string()]))
+    Ok((if m["window"] == true { "window" } else { "command" }, vec![c.to_string()]))
 }
 
 /// Tried where nobody sees it, without anybody's files: does its window come and stay, does its command answer, does its service stay up?
@@ -243,7 +256,7 @@ pub fn try_it(id: &str) -> R<Value> {
     let app = read_app(id)?;
     let (what, cmd) = main_command(&app)?;
     let who: u32 = std::env::var("HEARTH_CONVERT_AS").ok().and_then(|w| w.parse().ok()).unwrap_or(1000);
-    let s = screen::Screen::open(&root().join("try"), who)?;
+    let s = screen::Screen::open(Path::new("/run/hearth-convert-try"), who)?;
     let w = Who {
         uid: who,
         home: s.dir.join("home"),

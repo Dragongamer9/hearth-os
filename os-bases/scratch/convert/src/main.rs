@@ -118,6 +118,14 @@ impl Kind {
         if code != 0 {
             return Err(format!("the small system couldn't be made ready: {}", tail(&t)));
         }
+        // Places something of Hearth's is put at later: who starts an app may make nothing in it.
+        let (code, t) = self
+            .a_box(self.common_dir(), None, false, false)
+            .run(&["/bin/sh", "-c", "mkdir -p /usr/local/share/fonts /usr/local/share/icons /home /run /opt; touch /etc/hosts /etc/machine-id /etc/resolv.conf"], LONG)
+            .map_err(e2s)?;
+        if code != 0 {
+            return Err(format!("the small system couldn't be made ready: {}", tail(&t)));
+        }
         std::fs::write(done, digest).map_err(e2s)
     }
 }
@@ -258,10 +266,18 @@ const ADDED: &str = "usr/lib/hearth-added";
 /// Every library the programs in `own` need: in it, in Hearth, or brought from `pool`. (What's brought, what a part of it would miss); or
 /// why it can't run on what Hearth has. A library nothing in it asks for by name (an add-on for another desktop, often) may miss something:
 /// the program goes on without it.
-fn libraries(own: &Path, pool: &Path) -> R<(BTreeSet<String>, BTreeSet<String>)> {
+fn libraries(own: &Path, pools: &[PathBuf]) -> R<(BTreeSet<String>, BTreeSet<String>)> {
     let (mut mine, mut theirs) = (vec![], vec![]);
     walk(own, &mut mine);
-    walk(pool, &mut theirs);
+    for p in pools {
+        // (its own libraries' folders: a small system has more)
+        for d in ["usr/lib", "usr/lib64", "lib", "lib64"] {
+            if !p.join(d).is_symlink() {
+                walk(&p.join(d), &mut theirs);
+            }
+        }
+    }
+    theirs.retain(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".so")));
     let mut have = BTreeSet::new();
     for l in ["libc.so.6", "libm.so.6", "libstdc++.so.6", "libgcc_s.so.1"] {
         have.extend(std::fs::read(Path::new("/usr/lib").join(l)).ok().and_then(|b| elf::read(&b)).map(|e| e.defines).unwrap_or_default());
@@ -418,8 +434,8 @@ fn make(what: &str, only_own: bool) -> R<Value> {
                 std::fs::write(mark, "").map_err(e2s)?;
             }
             take_out(&p, &files, None, true).map_err(e2s)?;
-            let (added, missed) = libraries(&files, &pool.join("files"))?;
-            let m = json!({"id": id, "how": "light", "kind": k.id, "main": {"desktop": d, "command": n, "service": s}});
+            let (added, missed) = libraries(&files, &[pool.join("files"), k.base(), k.common_dir()])?;
+            let m = json!({"id": id, "how": "light", "kind": k.id, "main": {"desktops": d, "command": n, "service": s}});
             write_json(&app.join("app.json"), &m)?;
             Ok(json!({"libraries_added": added, "parts_that_miss_something": missed, "size": size_of(&files), "tried": view::try_it(&id)?}))
         })();
@@ -443,7 +459,7 @@ fn make(what: &str, only_own: bool) -> R<Value> {
         out["kind"] = json!("neither");
         return Ok(out);
     }
-    write_json(&app.join("app.json"), &json!({"id": id, "how": "own", "kind": k.id, "main": {"desktop": d, "command": n, "service": s}}))?;
+    write_json(&app.join("app.json"), &json!({"id": id, "how": "own", "kind": k.id, "main": {"desktops": d, "command": n, "service": s}}))?;
     let tried = view::try_it(&id)?;
     out["kind"] = json!(if tried["ok"] == true { "own" } else { "neither" });
     out["own"] = json!({"size": size_of(&layer), "shared": size_of(&k.base()) + size_of(&k.common_dir()), "tried": tried, "its_tools_said": tail(&t)});
@@ -456,7 +472,7 @@ fn found_main(f: &Value) -> (Value, Value, Value) {
     let name = f["name"].as_str().unwrap_or("");
     let l = |k: &str| f[k].as_array().cloned().unwrap_or_default();
     let pick = |k: &str| l(k).iter().find(|x| x.as_str().is_some_and(|x| x.starts_with(name))).or(l(k).first()).cloned().unwrap_or(Value::Null);
-    (pick("menu"), pick("commands"), pick("services"))
+    (json!(l("menu")), pick("commands"), pick("services"))
 }
 
 const NIX: &str = "https://releases.nixos.org/nix/nix-2.31.2/nix-2.31.2-x86_64-linux.tar.xz";
@@ -464,6 +480,7 @@ const LIST: &str = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
 
 /// From Nix: got by Nix itself in the box, from its own signed cache; what's kept is the package and all it needs, in Nix's own places.
 fn nix(name: &str, begun: Instant) -> R<Value> {
+    let (name, window) = name.split_once('/').map(|(n, w)| (n, Some(w))).unwrap_or((name, None));
     if !name.chars().all(|c| c.is_ascii_alphanumeric() || ".+-_".contains(c)) || name.starts_with('-') {
         return Err("that's no package's name".into());
     }
@@ -546,12 +563,23 @@ fn nix(name: &str, begun: Instant) -> R<Value> {
     let (_, plan) = run(&format!("nix build --dry-run --impure '{list}{name}'"), !free)?;
     let to_build = plan.lines().skip_while(|l| !l.contains("will be built")).skip(1).take_while(|l| l.trim_start().starts_with("/nix/store")).count();
     say("get", &format!("from Nix's own cache, each part's signature checked; to be built here: {to_build}"));
-    let (c, t) = run(&format!("nix build --no-link --print-out-paths --impure '{list}{name}' '{list}mesa' && echo CLOSURE && nix path-info --impure '{list}{name}' && echo GL && nix path-info '{list}mesa' && echo ALL && nix path-info -r --impure '{list}{name}' '{list}mesa'"), !free)?;
+    let one = format!("nix build --no-link --impure '{list}{name}' && echo CLOSURE && nix path-info --impure '{list}{name}' && echo ALL && nix path-info -r --impure '{list}{name}'");
+    let (c, mut t) = run(&one, !free)?;
+    // Something that draws in 3D asks for the driver where NixOS has it: Mesa of the same list.
+    if c == 0 && ["-libglvnd-", "-vulkan-loader-"].iter().any(|w| t.contains(w)) {
+        let (c, g) = run(&format!("nix build --no-link '{list}mesa' && echo GL && nix path-info '{list}mesa' && echo GLALL && nix path-info -r '{list}mesa'"), false)?;
+        if c != 0 {
+            return Err(format!("the graphics driver can't be got: {}", tail(&g)));
+        }
+        t += &format!("\n{g}");
+    }
     if c != 0 {
         return Ok(json!({"id": id, "kind": "neither", "found": about, "why": tail(&t), "to_build": to_build}));
     }
     let after = |m: &str| -> Vec<String> { t.lines().skip_while(|l| *l != m).skip(1).take_while(|l| l.starts_with("/nix/store/")).map(String::from).collect() };
-    let (mine, gl, all) = (after("CLOSURE"), after("GL"), after("ALL"));
+    let (mine, gl, mut all, driver) = (after("CLOSURE"), after("GL"), after("ALL"), after("GLALL"));
+    let itself = all.len();
+    all.extend(driver.into_iter().filter(|p| !all.contains(p)).collect::<Vec<_>>());
     let app = root().join("apps").join(&id);
     std::fs::create_dir_all(&app).map_err(e2s)?;
     let real = |p: &str| [&store, &base].iter().map(|r| r.join(p.trim_start_matches('/'))).find(|x| x.symlink_metadata().is_ok());
@@ -566,13 +594,17 @@ fn nix(name: &str, begun: Instant) -> R<Value> {
         cmds.extend(names("bin", ""));
         services.extend(names("lib/systemd/system", ".service"));
     }
-    let main = about["main"].as_str().filter(|m| cmds.iter().any(|c| c == m)).map(String::from).or(cmds.iter().find(|c| name.starts_with(c.as_str())).cloned()).or(cmds.first().cloned());
-    let size: u64 = all.iter().filter_map(|p| real(p)).map(|p| if p.is_dir() { size_of(&p) } else { p.metadata().map(|m| m.len()).unwrap_or(0) }).sum();
-    write_json(&app.join("app.json"), &json!({"id": id, "how": "nix", "kind": "nix", "paths": all, "out": mine, "gl": gl, "main": {"desktop": menu.first(), "command": main, "service": Value::Null}}))?;
+    let main = window.map(String::from).or(about["main"].as_str().filter(|m| cmds.iter().any(|c| c == m)).map(String::from)).or(cmds.iter().find(|c| name.starts_with(c.as_str())).cloned()).or(cmds.first().cloned());
+    let sizes: Vec<u64> = all.iter().map(|p| real(p).map(|p| if p.is_dir() { size_of(&p) } else { p.metadata().map(|m| m.len()).unwrap_or(0) }).unwrap_or(0)).collect();
+    let (size, driver): (u64, u64) = (sizes[..itself].iter().sum(), sizes[itself..].iter().sum());
+    write_json(
+        &app.join("app.json"),
+        &json!({"id": id, "how": "nix", "kind": "nix", "paths": all, "out": mine, "gl": gl, "main": {"desktops": menu, "command": main, "service": Value::Null, "window": window.is_some()}}),
+    )?;
     let tried = view::try_it(&id)?;
     Ok(
         json!({"id": id, "kind": if tried["ok"] == true { "light" } else { "neither" }, "found": {"about": about, "menu": menu, "commands": cmds.iter().take(12).collect::<Vec<_>>(), "services": services, "free": free}, "to_build": to_build,
-        "light": {"size": size, "parts": all.len(), "tried": tried}, "seconds": begun.elapsed().as_secs()}),
+        "light": {"size": size, "driver": driver, "parts": itself, "tried": tried}, "seconds": begun.elapsed().as_secs()}),
     )
 }
 
