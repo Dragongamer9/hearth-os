@@ -131,14 +131,16 @@ Singleton {
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
     // a room's own look (desk-05): Font and text, Sounds. Missing = the look's own font, sounds.json's set
     property string fontFamily: ""       // "" (the look's own) | a font family Mantel draws its text in
-    property string soundSet: ""         // "" (Sound's own choice) | "hearth" | "freedesktop" | "off"
+    property string soundSet: ""         // "" (Sound's own choice) | "hearth" | "soft" | "glass" | "freedesktop" | "off"
+    property string iconSet: ""          // a whole theme's own app icons (theme-icons.js): "" | windows11 | macos | gnome | plasma
+    property string keySet: ""           // a whole theme's own shortcuts (hearth-system rc_with_theme_keys): the same names
     // A layout's keys go back to their default when the file doesn't have them (a layout put in place, or Undo), so the
     // desktop follows the file; every other key keeps what it had (the file is never written from this).
     readonly property var layoutKeys: ["barLayout", "barEdge", "dockFloat", "dockMode", "appMenu", "menuStyle", "barStyle", "layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"]
     // Whole themes (hosts/hearth-layout theme.rs; Settings › Themes). `theme` is only read here: hearth-layout writes it
     // with a theme's settings in one go. When it changes, a theme's keys the file doesn't have go back to their default.
     property string theme: ""
-    readonly property var themeKeys: ["dockGrow", "dockIconSize", "deskClock", "fontFamily", "soundSet", "look", "mode", "accent", "accentFrom", "subTheme", "wallpaper", "glassMaterial", "frameTint"]
+    readonly property var themeKeys: ["dockGrow", "dockIconSize", "deskClock", "fontFamily", "soundSet", "iconSet", "keySet", "look", "mode", "accent", "accentFrom", "subTheme", "wallpaper", "glassMaterial", "frameTint"]
     property bool loaded: false
     // Which defaults this file was made with (its "defaults" key, read only, never written by Hearth): 2 = made for a new
     // install (/etc/skel), whose Steam-style look gets the Sky accent by default (Theme.qml); files without it keep the
@@ -158,7 +160,7 @@ Singleton {
         .concat(["restoreApps"])
         .concat(["gameModeOff"])
         .concat(["roomAccent", "quickHidden", "roomsOff"])
-        .concat(["fontFamily", "soundSet"])
+        .concat(["fontFamily", "soundSet", "iconSet", "keySet"])
         .concat(["kbdLights", "confirmLogout", "leaveDefault"])
         .concat(["dockScrollVolume", "pttOn", "pttKey", "screenOffBattery", "sleepBattery", "wallScreens", "wallShow", "frameTint",
                  "signinSplash", "removable", "usbNotify", "firmwareNotify", "welcomeAfterUpdates", "oomNotice"])
@@ -196,6 +198,10 @@ Singleton {
     onBarTvChanged: save("barTv")
     onFontFamilyChanged: save("fontFamily")
     onSoundSetChanged: save("soundSet")
+    onIconSetChanged: save("iconSet")
+    onKeySetChanged: { save("keySet"); if (loaded) keysOn.restart(); }
+    // another theme's shortcuts: Desktop Mode's keys made again and read (only when they change)
+    Timer { id: keysOn; interval: 700; onTriggered: Quickshell.execDetached(["python3", decodeURIComponent(Qt.resolvedUrl("hearth-system").toString().replace(/^file:\/\//, "")), "window-buttons"]) }
     onDockIconSizeChanged: save("dockIconSize")
     onDockGrowChanged: save("dockGrow")
     onDockSideChanged: save("dockSide")

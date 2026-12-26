@@ -9,7 +9,7 @@ var NAMES = {
     screenOffMinutes: "Screen off after", sleepMinutes: "Sleep after", look: "Look", mode: "Mode", accent: "Accent colour",
     countMe: "Count me in the player count", barStyle: "Bar style", dockMode: "Dock", deskClock: "Desktop clock",
     panelGlass: "Panel transparency", sunset: "Sunset mode", sunsetLight: "Light from", sunsetDark: "Dark from",
-    barLayout: "Bar layout", barEdge: "Main bar's edge", dockFloat: "Floating dock", dockSide: "Where the dock sits", appMenu: "App menu",
+    barLayout: "Bar layout", barEdge: "Main bar's edge", dockFloat: "Floating dock", dockSide: "Where the dock sits", iconSet: "App icons", keySet: "Keyboard shortcuts' set", soundSet: "Sounds", appMenu: "App menu",
     shareStatus: "Share this device's status", menuStyle: "Right-click menu", subTheme: "Sub theme", wallMatch: "Match sub theme",
     nightTemp: "Night light warmth", nightMode: "Night light on", nightFrom: "Night light from", nightTo: "Night light until",
     nightPlace: "Night light's place", nightFade: "Night light's fade",

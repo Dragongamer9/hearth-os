@@ -42,6 +42,8 @@
   },
   "look": {
     "fontFamily": "Noto Sans",
+    "iconSet": "plasma",
+    "keySet": "plasma",
     "soundSet": "freedesktop",
     "look": "_plasma",
     "mode": "light",

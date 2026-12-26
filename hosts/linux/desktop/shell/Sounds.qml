@@ -30,7 +30,7 @@ Singleton {
         { id: "bell", label: "Caps Lock", sub: "As Caps Lock goes on or off", on: false, icon: "kbd" }
     ]
     // a room's own sounds (Settings.soundSet, desk-05) first, then Sound's own choice (sounds.json)
-    readonly property string set: ["hearth", "freedesktop", "off"].indexOf(Settings.soundSet) >= 0 ? Settings.soundSet : raw.set === "freedesktop" || raw.set === "off" ? raw.set : "hearth"
+    readonly property string set: ["hearth", "soft", "glass", "freedesktop", "off"].indexOf(Settings.soundSet) >= 0 ? Settings.soundSet : raw.set === "freedesktop" || raw.set === "off" ? raw.set : "hearth"
     property bool fdoInstalled: false
     function isOn(id) {
         const e = events.find(x => x.id === id);
@@ -40,7 +40,7 @@ Singleton {
     function fileFor(id, which) {
         const s = which || set;
         if (s === "off") return "";
-        return s === "freedesktop" ? fdoDir + "/" + id + ".oga" : ownDir + "/" + id + ".wav";
+        return s === "freedesktop" ? fdoDir + "/" + id + ".oga" : s === "soft" || s === "glass" ? Quickshell.shellDir + "/../sounds/" + s + "/stereo/" + id + ".wav" : ownDir + "/" + id + ".wav";
     }
     // Plays an event (when it's on and the set isn't Off). The freedesktop set falls back to Hearth's own file for
     // the few names it hasn't got.

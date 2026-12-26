@@ -78,6 +78,50 @@ SOUNDS = {
 }
 
 
+# The whole themes' own sets (Settings › Personalization › Themes), made the same way: "soft" (round, slow, low chords)
+# and "glass" (short and clear). Only the everyday events: anything else plays Hearth's own.
+G3, C4, D4, F4, B5, D6 = 196.0, 261.63, 293.66, 349.23, 987.77, 1174.66
+ROUND, CLEAR = (1.0, 0.08), (1.0, 0.0, 0.0, 0.22, 0.0, 0.0, 0.0, 0.0, 0.05)
+
+
+def soft(freqs, dur, vol=0.3, bend=0.0):
+    return tone(freqs, dur, vol, attack=0.03, bend=bend, harmonics=ROUND)
+
+
+def glass(freqs, dur, vol=0.26, bend=0.0):
+    return tone(freqs, dur, vol, attack=0.002, decay=dur / 4.5, bend=bend, harmonics=CLEAR)
+
+
+THEME_SETS = {
+    'soft': {
+        'message-new-instant': lambda: mix(soft([G4, D5], 0.34), soft([B4, G5], 0.6), 0.13),
+        'dialog-information': lambda: soft([D5, A5], 0.5),
+        'dialog-warning': lambda: mix(soft([F4, C5], 0.4), soft([F4, C5], 0.55), 0.24),
+        'dialog-error': lambda: mix(soft([E4, B4], 0.34), soft([C4, G4], 0.7), 0.17),
+        'complete': lambda: mix(soft([C5, G5], 0.4), soft([E5, C6], 0.8), 0.16),
+        'device-added': lambda: mix(soft([D5], 0.24), soft([A5], 0.5), 0.12),
+        'device-removed': lambda: mix(soft([A5], 0.24), soft([D5], 0.5), 0.12),
+        'audio-volume-change': lambda: tone([G5], 0.09, 0.2, attack=0.008, decay=0.03, harmonics=ROUND),
+        'battery-low': lambda: mix(soft([G4], 0.4), soft([D4], 0.7), 0.22),
+        'desktop-login': lambda: mix(mix(soft([C4, G4], 1.0, 0.22), soft([E5], 0.9, 0.18), 0.22), soft([G5, C6], 1.2, 0.18), 0.44),
+        'trash-empty': lambda: soft([F4], 0.3, 0.24, bend=-0.35),
+    },
+    'glass': {
+        'message-new-instant': lambda: mix(glass([E6], 0.4), glass([B5, G6], 0.8), 0.1),
+        'dialog-information': lambda: glass([C6, G6], 0.7),
+        'dialog-warning': lambda: tone([G3, G4], 0.22, 0.34, attack=0.002, decay=0.06, harmonics=(1.0, 0.4, 0.2)),
+        'dialog-error': lambda: seq(tone([G3], 0.13, 0.34, attack=0.002, decay=0.05, harmonics=(1.0, 0.4, 0.2)), tone([G3], 0.24, 0.34, attack=0.002, decay=0.06, harmonics=(1.0, 0.4, 0.2)), gap=0.03),
+        'complete': lambda: mix(mix(glass([G5], 0.4), glass([C6], 0.4), 0.07), glass([E6, G6], 0.9), 0.14),
+        'device-added': lambda: mix(glass([C6], 0.3), glass([G6], 0.5), 0.07),
+        'device-removed': lambda: mix(glass([G6], 0.3), glass([C6], 0.5), 0.07),
+        'audio-volume-change': lambda: tone([D6], 0.06, 0.22, attack=0.001, decay=0.015, harmonics=(1.0, 0.3, 0.15)),
+        'battery-low': lambda: mix(glass([A5], 0.4), glass([D5], 0.7), 0.16),
+        'desktop-login': lambda: mix(tone([C4, G4, C5, E5], 1.8, 0.34, attack=0.02, decay=0.6), glass([G5], 1.0, 0.1), 0.05),
+        'trash-empty': lambda: seq(*[tone([f], 0.035, 0.16, attack=0.001, decay=0.01, harmonics=(1.0, 0.6, 0.4)) for f in (B5, G5, D6, A5, F5)], gap=0.012),
+    },
+}
+
+
 def write(path, samples):
     with wave.open(path, 'wb') as w:
         w.setnchannels(1)
@@ -94,6 +138,13 @@ def main(argv):
         s += [0.0] * int(RATE * 0.02)
         write(os.path.join(out, name + '.wav'), s)
         print(name, '%.2f s' % (len(s) / RATE))
+    if len(argv) > 1:
+        return 0
+    for which, sounds in THEME_SETS.items():
+        d = os.path.join(out, '..', '..', which, 'stereo')
+        os.makedirs(d, exist_ok=True)
+        for name, make in sorted(sounds.items()):
+            write(os.path.join(d, name + '.wav'), make() + [0.0] * int(RATE * 0.02))
     return 0
 
 

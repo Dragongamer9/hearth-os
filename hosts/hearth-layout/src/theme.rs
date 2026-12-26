@@ -32,7 +32,10 @@ const LOOK_KEYS: &[(&str, &str, Kind)] = &[
     ("dockIconSize", "windows", Kind::Number),
     ("deskClock", "windows", Kind::Text),
     ("fontFamily", "type", Kind::Text),
-    ("soundSet", "sounds", Kind::One(&["", "hearth", "freedesktop", "off"])),
+    ("soundSet", "sounds", Kind::One(&["", "hearth", "soft", "glass", "freedesktop", "off"])),
+    // each whole theme's own app icons (theme-icons.js), keyboard shortcuts (hearth-system) and lock screen (Lock.qml)
+    ("iconSet", "type", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
+    ("keySet", "shortcuts", Kind::One(&["", "windows11", "macos", "gnome", "plasma"])),
     ("look", "colors", Kind::Text),
     ("mode", "colors", Kind::One(&["dark", "light"])),
     ("accent", "colors", Kind::Text),

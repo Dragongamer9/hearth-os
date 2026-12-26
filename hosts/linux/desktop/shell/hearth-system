@@ -706,6 +706,7 @@ def labwc_config(src=None, dest=None):
     rc = rc_with_theme(rc)
     rc = rc_with_search_key(rc, parse_env(env))
     rc = rc_with_titlebar(rc, room['windowButtons'] if isinstance(room.get('windowButtons'), str) and room.get('windowButtons') else window_buttons_saved())
+    rc = rc_with_theme_keys(rc, theme_keys_saved())
     rc = rc_with_room_keys(rc, room.get('shortcuts') or [])
     rc = rc_with_ptt(rc, ptt_key())
     rc = rc_with_fullscreen(rc)
@@ -752,6 +753,55 @@ def room_overlay():
     v['shortcuts'] = [x for x in sc if isinstance(x, dict) and re.fullmatch(r'([WCAS]-){1,4}[A-Za-z0-9_]+', str(x.get('keys', '')))
                       and re.fullmatch(r'[A-Za-z0-9_.+-]{1,200}\.desktop', str(x.get('app', '')))] if isinstance(sc, list) else []
     return v
+
+
+# ---- a whole theme's own shortcuts (Settings › Personalization › Themes; desktop.json "keySet"): what that desktop's
+# keys do, over Hearth's own for the same key. Only keys no app needs while you type in it (a Mac's Cmd+C stays Ctrl+C
+# here: an app must get its own keys). Everything else stays as rc.xml has it.
+def _ipc(call):
+    return '<action name="Execute" command="sh -c \'hearth-mantel-ipc call %s\'" />' % call
+
+
+def _open(what):
+    return '<action name="Execute" command="sh -c \'sh $NIMBUS_SHARE/desktop/open.sh %s\'" />' % what
+
+
+_MIN, _MAX, _CLOSE, _FULL = ('<action name="%s" />' % a for a in ('Iconify', 'ToggleMaximize', 'Close', 'ToggleFullscreen'))
+_NEXT, _PREV = '<action name="NextWindow" />', '<action name="PreviousWindow" />'
+THEME_KEYS = {
+    'windows11': [('W-Tab', _ipc('overview toggle')), ('W-Home', _ipc('taskbar showDesktop'))],
+    'macos': [('W-Tab', _NEXT), ('W-S-Tab', _PREV), ('W-w', _CLOSE), ('W-m', _MIN), ('W-h', _MIN), ('W-C-f', _FULL), ('C-Up', _ipc('overview toggle')),
+              ('W-S-3', _open('screenshot')), ('W-S-4', _open('screenshot-region')), ('W-S-5', _open('capture-region')), ('W-comma', _ipc('settings open')),
+              ('W-A-Escape', _ipc('tasks toggle')), ('W-C-q', _ipc('lock lock')), ('W-C-space', '<action name="Execute" command="sh -c \'pkill -x hearth-emoji || hearth-emoji\'" />')],
+    'gnome': [('Super_L', _ipc('overview toggle')), ('W-a', _ipc('launcher toggle')), ('W-s', _ipc('quick toggle')), ('W-h', _MIN), ('A-F1', _ipc('overview toggle')),
+              ('A-F2', _ipc('run toggle')), ('W-Tab', _NEXT), ('W-S-Tab', _PREV), ('W-Prior', '<action name="GoToDesktop" to="left" wrap="no" />'),
+              ('W-Next', '<action name="GoToDesktop" to="right" wrap="no" />'), ('W-S-Prior', '<action name="SendToDesktop" to="left" wrap="no" />'),
+              ('W-S-Next', '<action name="SendToDesktop" to="right" wrap="no" />')],
+    'plasma': [('W-w', _ipc('overview toggle')), ('C-F8', _ipc('overview toggle')), ('C-F10', _ipc('overview toggle')), ('W-Prior', _MAX), ('W-Next', _MIN),
+               ('W-t', _ipc('snap toggle')), ('C-A-l', _ipc('lock lock')), ('W-A-p', _ipc('blocks edit')),
+               ('C-F1', '<action name="GoToDesktop" to="1" />'), ('C-F2', '<action name="GoToDesktop" to="2" />'),
+               ('C-F3', '<action name="GoToDesktop" to="3" />'), ('C-F4', '<action name="GoToDesktop" to="4" />')],
+}
+
+
+def theme_keys_saved():
+    try:
+        v = saved_json(os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'nimbus', 'desktop.json'))
+    except ValueError:
+        return ''
+    v = v.get('keySet') if isinstance(v, dict) else ''
+    return v if v in THEME_KEYS else ''
+
+
+def rc_with_theme_keys(text, which):
+    """rc.xml text with the theme's own shortcuts before </keyboard>, each instead of Hearth's line for that key."""
+    if which not in THEME_KEYS or '</keyboard>' not in text:
+        return text
+    lines = []
+    for key, action in THEME_KEYS[which]:
+        text = re.sub(r'[ \t]*<keybind key="%s"[^>]*?(?:/>|>.*?</keybind>)[ \t]*\n?' % re.escape(key), '', text, flags=re.S)
+        lines.append('    <keybind key="%s"%s>%s</keybind>\n' % (key, ' onRelease="yes"' if key == 'Super_L' else '', action))
+    return text.replace('</keyboard>', "  <!-- the theme's own shortcuts (Settings › Personalization › Themes) -->\n" + ''.join(lines) + '  </keyboard>', 1)
 
 
 def rc_with_room_keys(text, shortcuts):
@@ -1033,6 +1083,7 @@ ACTION_WORDS = {
     'ToggleShowDesktop': 'Show the desktop, or the windows again',
 }
 COMMAND_WORDS = [
+    (r'call overview toggle', 'All your windows and desktops'), (r'call blocks edit', 'Edit the desktop'), (r'hearth-emoji', 'Emoji'), (r'open\.sh capture-region', 'Screenshot or record an area'),
     (r'call launcher toggle', 'Open or close the app launcher'), (r'call launcher open', 'Search apps'),
     (r'open\.sh terminal', 'Open a terminal'), (r'open\.sh files', 'Open Files'),
     # Hearth Recorder (rc.xml's Super+Alt+R / Super+Alt+Shift+R / Super+Alt+G)

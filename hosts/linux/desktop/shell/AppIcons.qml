@@ -36,7 +36,7 @@ Singleton {
         if (/^(file|image|qrc|data|https?):/.test(i)) return i;
         if (i.startsWith("/")) return "file://" + encodeURI(i);
         // A whole theme's own icons (theme-icons.js), for Hearth's apps and the names every app menu has
-        if (Theme.whole) { const w = ThemeIcons.url(i, Settings.theme, Theme.mode === "light", IconData.icons); if (w) return w; }
+        if (Settings.iconSet !== "") { const w = ThemeIcons.url(i, Settings.iconSet, Theme.mode === "light", IconData.icons); if (w) return w; }
         // Glass (board 1): Hearth's own apps as white glyphs on a tile of their own colour (images/glass-icons,
         // made by branding/icons/make-icons.py). Other looks, and every other app, keep the installed icon.
         // (Liquid Glass layout only: the classic bar keeps the installed icons, as in 1.18.21, glass or not)

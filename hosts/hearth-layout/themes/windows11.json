@@ -48,6 +48,9 @@
   },
   "look": {
     "fontFamily": "Noto Sans",
+    "iconSet": "windows11",
+    "keySet": "windows11",
+    "soundSet": "soft",
     "look": "_windows11",
     "mode": "dark",
     "accent": "",

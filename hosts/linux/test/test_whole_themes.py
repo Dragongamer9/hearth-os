@@ -281,6 +281,34 @@ console.log(JSON.stringify({ pics: out, names: Object.keys(APPS), none: [svg('fi
         missing = {p.stem for p in (D.parents[2] / 'branding/icons/apps').glob('hearth-*.svg')} - set(o['names']) - {'hearth-generic-app'}
         self.assertEqual(missing, set())
 
+    def test_each_theme_has_its_own_shortcuts(self):
+        """Over Hearth's own for the same key, each key once, in words Settings › Keyboard can show."""
+        import importlib.machinery
+        import importlib.util
+        path = str(D / 'shell/hearth-system')
+        ld = importlib.machinery.SourceFileLoader('hearth_system_themes', path)
+        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('hearth_system_themes', ld))
+        ld.exec_module(mod)
+        rc = (D / 'labwc/rc.xml').read_text()
+        self.assertEqual(mod.rc_with_theme_keys(rc, ''), rc, "Hearth's own theme changes nothing")
+        for t in mod.THEME_KEYS:
+            out = mod.rc_with_theme_keys(rc, t)
+            keys = re.findall(r'<keybind key="([^"]+)"', out)
+            self.assertEqual([k for k in set(keys) if keys.count(k) > 1 and k != 'XF86Sleep'], [], t)
+            binds = {b['key']: b for b in mod.parse_keybinds(out)}
+            for k, _ in mod.THEME_KEYS[t]:
+                self.assertIn(k, binds)
+                self.assertNotRegex(binds[k]['action'], r'^Run (sh|a command)', k)
+            self.assertIn('W-l', binds, 'the lock stays where it was')
+            self.assertIn('C-A-Delete', binds)
+        self.assertEqual({t for t in THEMES if THEMES[t]['look'].get('keySet')}, set(mod.THEME_KEYS))
+
+    def test_sound_sets(self):
+        for t, s in (('windows11', 'soft'), ('macos', 'glass')):
+            self.assertEqual(THEMES[t]['look']['soundSet'], s)
+            for n in ('message-new-instant', 'dialog-warning', 'complete', 'desktop-login'):
+                self.assertTrue((D / 'sounds' / s / 'stereo' / (n + '.wav')).exists(), n)
+
 
 if __name__ == '__main__':
     unittest.main()
