@@ -1,0 +1,26 @@
+# Hearth from scratch's licenses and sources (os-bases/scratch/sources/sources.py): each part's source fetched and checked, its license kept.
+# What it makes, licenses-built, goes in by a line in BUILT. Run again when a part is added or changes its version. Free machine.
+name: Hearth from scratch, licenses and sources
+on:
+  push:
+    branches: ['hearth/scratch-parity']
+    paths: ['.github/workflows/scratch-sources.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-sources, cancel-in-progress: true }
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          c=0; PYTHONUNBUFFERED=1 python3 -B os-bases/scratch/sources/sources.py collect out > l.log 2>&1 || c=1
+          grep '^::' l.log || true; grep -v '^::' l.log | split -C 3700 -d - /tmp/p.; for p in $(ls /tmp/p.* | head -8); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::error title=sources::/"; echo; done
+          echo "::notice title=The licenses::$(du -sm out/sysroot/usr/share/licenses | cut -f1) MB, $(find out/sysroot/usr/share/licenses -type f | wc -l) files"
+          cp out/SOURCES.txt hearth-scratch-sources.txt && gh release upload hearth-scratch-pictures hearth-scratch-sources.txt --clobber
+          tar --zstd -cf built.tar.zst -C out sysroot/usr/share/licenses; exit $c
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: licenses-built, path: "built.tar.zst", retention-days: 30, compression-level: 0 }
+# (try 1)
