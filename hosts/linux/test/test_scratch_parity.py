@@ -1,0 +1,57 @@
+"""Hearth from scratch beside Hearth OS on Debian (os-bases/scratch/PARITY.md): everything Debian has is spoken for, and every proof is there."""
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parents[3] / 'os-bases/scratch/parity'
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True
+import parity  # noqa: E402
+import units  # noqa: E402
+
+
+class Parity(unittest.TestCase):
+    def test_everything_debian_has_is_spoken_for(self):
+        self.assertEqual(parity.wrong(), [])
+
+    def test_it_would_notice(self):
+        """A package, a file, a command, a page, a Store item or a release nobody spoke for is named."""
+        keep = parity.COVERED
+        try:
+            parity.COVERED = tuple((t, lambda f=f: f() | {'brand-new-thing'}) for t, f in keep)
+            self.assertEqual(sum('brand-new-thing' in w for w in parity.wrong()), len(keep))
+        finally:
+            parity.COVERED = keep
+        self.assertGreater(len(parity.packages()), 300)
+        self.assertGreater(len(parity.files()), 500)
+        self.assertGreater(len(parity.admin_commands()), 60)
+
+    def test_hearths_own_services(self):
+        self.assertEqual(units.wrong(), [])
+        with tempfile.TemporaryDirectory() as t:
+            root = pathlib.Path(t)
+            subprocess.run([sys.executable, '-B', str(HERE / 'units.py'), 'put', t], check=True, stdout=subprocess.DEVNULL)
+            for name, (what, _) in units.listed().items():
+                found = list((root / 'usr/lib/systemd').glob('*/' + name))
+                self.assertEqual(len(found), 1 if what in ('on', 'there') else 0, name)
+                links = list((root / 'usr/lib/systemd').glob('*/*.wants/' + name))
+                self.assertEqual(len(links), 1 if what == 'on' else 0, name)
+                for link in links:
+                    self.assertTrue(link.exists(), link)
+            # nothing of theirs is started again for ever, or needs something this service manager doesn't have
+            for f in root.glob('usr/lib/systemd/*/*.service'):
+                text = f.read_text()
+                self.assertFalse(re.search(r'^(StandardInput=socket|TTYPath=|PAMName=)', text, re.M), f.name)
+
+    def test_a_timer_has_its_service(self):
+        listed = units.listed()
+        for name, (what, _) in listed.items():
+            if name.endswith('.timer') and what in ('on', 'there'):
+                self.assertIn(listed[name[:-6] + '.service'][0], ('on', 'there'), name)
+
+
+if __name__ == '__main__':
+    unittest.main()
