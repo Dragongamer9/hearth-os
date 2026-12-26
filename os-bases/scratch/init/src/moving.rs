@@ -319,6 +319,18 @@ pub fn server_words(apps: &[String], can: bool) -> Vec<Value> {
     }).collect()
 }
 
+/// The packages somebody added to Debian's own system (hearth-unlock's record), by name.
+fn added_packages(record: std::io::Result<Vec<u8>>) -> Option<String> {
+    let b = match record {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(_) => return Some("packages added to Debian's own system (their list can't be read)".into()),
+    };
+    let Ok(v) = serde_json::from_slice::<Value>(&b) else { return Some("packages added to Debian's own system (their list can't be read)".into()) };
+    let names: Vec<&str> = v["manual"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    (!names.is_empty()).then(|| format!("packages added to Debian's own system: {}", names.join(", ")))
+}
+
 /// Things on it that this Hearth has nothing for yet, as (what's in the way, what only doesn't come along, the server apps).
 fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>, Vec<Value>) {
     let (mut stops, mut stays) = (Vec::new(), Vec::new());
@@ -335,7 +347,8 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>,
     if !apps.is_empty() {
         server.push(format!("server apps ({})", apps.join(", ")));
     }
-    if some(var.join("lib/containers/storage/overlay-containers")) {
+    // (the folder itself, with its lock, is on every Hearth OS on Debian: a container has a folder of its own in it)
+    if std::fs::read_dir(var.join("lib/containers/storage/overlay-containers")).is_ok_and(|d| d.flatten().any(|e| e.path().is_dir())) {
         server.push("containers of the whole PC".into());
     }
     if some(var.join("lib/hearth/apps")) || var.join("lib/hearth/home-server-backups.json").exists() {
@@ -350,9 +363,7 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>,
     if b.people.iter().any(|p| top.join("home").join(&p.name).join("homebrew/plugins").is_dir()) {
         stays.push("Decky and its plugins".into());
     }
-    if some(var.join("lib/hearth/unlock")) {
-        stays.push("packages added to Debian's own system (.deb)".into());
-    }
+    stays.extend(added_packages(std::fs::read(var.join("lib/hearth/unlock/record.json"))));
     stays.push("apps from the Hearth Store that aren't built in: get them again (their settings are there)".into());
     (stops, stays, server_words(&apps, !apps.is_empty() && podman()))
 }
@@ -879,6 +890,14 @@ mod tests {
         differences(&d.join("was"), &d.join("now"), "", &mut out);
         assert_eq!(out, ["*sam/b", "-sam/gone", "+sam/new", "+sam/new/c"]);
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn added_packages_are_named() {
+        assert_eq!(added_packages(Err(std::io::ErrorKind::NotFound.into())), None);
+        assert_eq!(added_packages(Ok(br#"{"manual": [], "removed": ["x"]}"#.to_vec())), None);
+        assert_eq!(added_packages(Ok(br#"{"manual": ["htop", "vlc"]}"#.to_vec())).unwrap(), "packages added to Debian's own system: htop, vlc");
+        assert!(added_packages(Ok(b"{".to_vec())).unwrap().contains("can't be read"));
     }
 
     #[test]
