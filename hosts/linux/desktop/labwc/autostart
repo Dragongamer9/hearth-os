@@ -230,6 +230,13 @@ fi
 # USB (the installer has its own welcome) or a second player's seat.
 if [ -z "$HEARTH_SEAT" ] && [ ! -e /etc/hearth-live ] && command -v hearth-tools >/dev/null 2>&1 \
    && [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/nimbus/welcome-done" ]; then
-  (sleep 6; hearth-tools --app welcome --first-run >/dev/null 2>&1) &
+  # After the first start's "How do you want your desktop?", never under or over it: Mantel says when it's answered. One that can't
+  # say (an older one, or not up in half a minute) holds nothing up.
+  (sleep 6; n=0; dumb=0
+   while [ $n -lt 720 ] && [ $dumb -lt 6 ]; do
+     case "$(timeout 5 hearth-mantel-ipc call screen firstStartDue 2>/dev/null)" in yes) dumb=0 ;; no) break ;; *) dumb=$((dumb+1)) ;; esac
+     n=$((n+1)); sleep 5
+   done
+   hearth-tools --app welcome --first-run >/dev/null 2>&1) &
 fi
 # ---- end Welcome & Tips

@@ -226,8 +226,9 @@ class Pc:
         gone = not shutil.which('tesseract') or 'want your desktop' not in self.words.lower()
         check('Enter picks Hearth OS Mantel, and the desktop is there', gone, self.words[:300])
 
-    def browser_question(self, limit=100):
-        """Then, a while later, "Pick your browser": closed as it is, before anything is opened under it."""
+    def other_questions(self, limit=130):
+        """What comes after it, one at a time and never over an open app: the first-run tour (Welcome & Tips, a window), then "Pick your browser".
+        Closed as a person would, before anything is opened."""
         end = time.time() + limit
         while time.time() < end:
             self.picture('second-question')
@@ -235,7 +236,11 @@ class Pc:
                 self.key('esc')
                 time.sleep(2)
                 return
-            time.sleep(5)
+            if shutil.which('tesseract') and self.shows('Welcome & Tips'):
+                say('the tour is open: closed')
+                self.key('alt-f4')
+                time.sleep(2)
+            time.sleep(4)
 
     def shows(self, *words):
         """Whether the last picture has one of these words on it."""

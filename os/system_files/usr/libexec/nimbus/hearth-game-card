@@ -3,6 +3,7 @@
 Legion Go S, Nov 28, 2026: its SteamOS card, ext4 "USD00", wasn't picked up and Steam didn't see it).
 
   hearth-game-card mount mmcblk0p1     (root, from hearth-game-card@.service) mount it, then tell Steam
+  hearth-game-card tell mmcblk0p1 FOLDER (root) it's open at FOLDER already: only tell Steam
   hearth-game-card unmount mmcblk0p1   (root) unmount it (the card was taken out, or the PC is shutting down)
 
 Where: /run/media/<the person signed in>/<the card's name> (its UUID when it has none), the place the desktop's own
@@ -10,8 +11,8 @@ mounting uses too. ext4 and btrfs keep their own owners (a SteamOS card's files 
 exFAT, FAT and NTFS cards are mounted as the person. Steam is told with steam://addlibraryfolder (as SteamOS's
 sdcard-mount does) once it runs, for up to 10 minutes. Anything wrong is logged and nothing else changes: this never
 runs at the PC's start (only when the card is there) and never stops anything starting.
-(Hearth from scratch: hearth-drives opens the card, under its drive letter, and runs `mount` after, which then only tells Steam;
-Steam's command is in the person's own ~/.local/bin there.)"""
+(Hearth from scratch: hearth-drives opens and closes the card, under its drive letter, and runs `tell` after, which only tells Steam and
+never mounts anything itself; Steam's command is in the person's own ~/.local/bin there.)"""
 import json
 import os
 import pwd
@@ -86,12 +87,12 @@ def options(fs, user):
 
 
 def tell_steam(user, path):
-    """steam://addlibraryfolder/<path> once Steam runs for the person (up to 10 minutes; from the background)."""
+    """steam://addlibraryfolder/<path> once Steam runs for the person (up to 10 minutes; from the background), if the card is still there."""
     url = 'steam://addlibraryfolder/' + urllib.parse.quote(path)
     env = {'HOME': user.pw_dir, 'USER': user.pw_name, 'XDG_RUNTIME_DIR': '/run/user/%d' % user.pw_uid, 'PATH': '/usr/bin:/bin'}
     code, _ = run(['systemd-run', '--quiet', '--collect', '--uid=%d' % user.pw_uid, '--gid=%d' % user.pw_gid,
                    '--setenv=HOME=%s' % env['HOME'], '--setenv=XDG_RUNTIME_DIR=%s' % env['XDG_RUNTIME_DIR'],
-                   '/bin/sh', '-c', 'i=0; while [ $i -lt 600 ]; do pgrep -u "$(id -u)" -x steam >/dev/null && { sleep 5; PATH="$HOME/.local/bin:$PATH" steam -ifrunning "$1"; exit 0; }; sleep 1; i=$((i+1)); done', 'sh', url], 15)
+                   '/bin/sh', '-c', 'i=0; while [ $i -lt 600 ]; do pgrep -u "$(id -u)" -x steam >/dev/null && { sleep 5; [ -d "$2" ] || exit 0; PATH="$HOME/.local/bin:$PATH" steam -ifrunning "$1"; exit 0; }; sleep 1; i=$((i+1)); done', 'sh', url, path], 15)
     if code != 0:
         log('couldn\'t ask Steam to add %s (it can be added in Steam › Settings › Storage)' % path)
 
@@ -155,7 +156,17 @@ def unmount(dev_name):
     return 0
 
 
+def tell(dev_name, where):
+    """Somebody else opened it (hearth-drives) and will close it."""
+    user = person()
+    if NAME_RE.fullmatch(dev_name) and where.startswith('/run/media/') and os.path.isdir(where) and user:
+        tell_steam(user, where)
+    return 0
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == 'tell':
+        return tell(argv[2], argv[3])
     if len(argv) != 3 or argv[1] not in ('mount', 'unmount'):
         sys.exit(__doc__)
     try:
