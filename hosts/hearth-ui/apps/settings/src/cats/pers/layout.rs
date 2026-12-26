@@ -20,7 +20,7 @@ use hearth_ui::run;
 use hearth_ui::ui::{self, glyph, t, t1, ts, G};
 use hearth_ui::Pal;
 use iced::widget::canvas::{self, Frame, Geometry, Path};
-use iced::widget::{column, container, mouse_area, row, Canvas, Column, Row, Space};
+use iced::widget::{column, container, row, Canvas, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding, Point, Rectangle, Renderer, Size, Task, Theme};
 use serde_json::Value;
 
@@ -375,10 +375,10 @@ pub fn page(a: &App) -> E<'_> {
         let pic = container(Canvas::new(Mini { lay: l.clone(), p }).width(Length::Fixed(170.0)).height(Length::Fixed(96.0)))
             .padding(3.0)
             .style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 }))));
-        g = g.push(mouse_area(column![pic, if on { ts(label, sz(14.0), p.text) } else { t(label, sz(14.0), p.text) }].spacing(8.0).width(Length::Fixed(176.0))).on_press(Msg::Lay(LMsg::Use(l.id.clone()))).interaction(mouse::Interaction::Pointer));
+        g = g.push(crate::widgets::tappable(&p, p.r(10.0), &l.name, "", true, column![pic, if on { ts(label, sz(14.0), p.text) } else { t(label, sz(14.0), p.text) }].spacing(8.0).width(Length::Fixed(176.0)), Msg::Lay(LMsg::Use(l.id.clone()))));
     }
     let empty = container(t1("+", 30.0, p.muted)).center(Length::Fixed(176.0)).height(Length::Fixed(102.0)).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((p.line, 1.0))));
-    g = g.push(mouse_area(column![empty, t("Start from empty", sz(14.0), p.text)].spacing(8.0)).on_press(Msg::Lay(LMsg::Empty)).interaction(mouse::Interaction::Pointer));
+    g = g.push(crate::widgets::tappable(&p, p.r(10.0), "Start from empty", "", true, column![empty, t("Start from empty", sz(14.0), p.text)].spacing(8.0), Msg::Lay(LMsg::Empty)));
     c = c.section("Layouts to start from", g.wrap().vertical_spacing(14.0));
 
     c = c.section("The bars", bars(&p, st, d));
@@ -406,7 +406,7 @@ fn places<'a>(p: &Pal) -> E<'a> {
         .spacing(13.0)
         .align_y(iced::Center);
         let card = container(face).padding(Padding { top: 14.0, right: 16.0, bottom: 14.0, left: 16.0 }).width(Length::Fixed(sz(330.0))).style(ui::boxed(Pal::a(p.panel, 0.7), p.r(12.0), Some((p.line, 1.0))));
-        g = g.push(mouse_area(card).on_press(Msg::Lay(LMsg::Open(open))).interaction(mouse::Interaction::Pointer));
+        g = g.push(crate::widgets::tappable(&p, p.r(12.0), name, line, true, card, Msg::Lay(LMsg::Open(open))));
     }
     column![
         g.wrap().vertical_spacing(12.0),

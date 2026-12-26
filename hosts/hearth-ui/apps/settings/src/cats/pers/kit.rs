@@ -10,7 +10,7 @@ use hearth_ui::run;
 use hearth_ui::ui::{self, glyph, t, t1, tm, ts, G};
 use hearth_ui::Pal;
 use iced::widget::canvas::{self, Frame, Geometry, LineCap, LineJoin, Path, Stroke};
-use iced::widget::{column, container, mouse_area, row, scrollable, text_input, Column, Row, Space};
+use iced::widget::{column, container, row, scrollable, text_input, Column, Row, Space};
 use iced::{mouse, Color, Length, Padding, Point, Rectangle, Renderer, Theme};
 use serde_json::Value;
 use std::future::Future;
@@ -429,21 +429,23 @@ pub fn irow_if<'a, M: 'a>(p: &Pal, on: bool, i: Ic, title: impl Into<String>, su
 }
 /// A row that opens something: its value (if any) and › on the right.
 pub fn ilink<'a, M: Clone + Send + 'static>(p: &Pal, i: Ic, title: impl Into<String>, sub: impl Into<String>, value: impl Into<String>, msg: M) -> E<'a, M> {
-    let value: String = value.into();
+    let (title, sub, value): (String, String, String) = (title.into(), sub.into(), value.into());
     let mut right = Row::new().spacing(12.0).align_y(iced::Center);
     if !value.is_empty() {
         right = right.push(t1(value, sz(13.0), p.muted));
     }
     right = right.push(glyph(G::Chevron, p.muted, 14.0, 2.0));
-    mouse_area(irow(p, i, title, sub, right.into())).on_press(msg).interaction(mouse::Interaction::Pointer).into()
+    let r = irow(p, i, title.clone(), sub.clone(), right.into());
+    tappable(p, p.r(10.0), &title, &sub, false, r, msg)
 }
 /// A row that does something when pressed (no ›), red when it deletes or removes.
 pub fn iact<'a, M: Clone + Send + 'static>(p: &Pal, i: Ic, title: impl Into<String>, sub: impl Into<String>, danger: bool, msg: Option<M>) -> E<'a, M> {
     let c = if msg.is_none() { p.muted } else if danger { p.danger } else { p.text };
     let pi = Pal { text: c, ..*p };
-    let r = boxed_row(p, row![ibox(&pi, i), words(p, title.into(), sub.into(), c).width(Length::Fill)].spacing(16.0).align_y(iced::Center), msg.is_none());
+    let (title, sub): (String, String) = (title.into(), sub.into());
+    let r = boxed_row(p, row![ibox(&pi, i), words(p, title.clone(), sub.clone(), c).width(Length::Fill)].spacing(16.0).align_y(iced::Center), msg.is_none());
     match msg {
-        Some(m) => mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer).into(),
+        Some(m) => tappable(p, p.r(10.0), &title, &sub, false, r, m),
         None => r.into(),
     }
 }
@@ -502,11 +504,12 @@ pub fn small<'a, M: 'a>(p: &Pal, s: impl Into<String>) -> E<'a, M> {
 /// A drop-down's button: what's chosen, and ▾. Pressing it opens the list (`pick_dialog`).
 pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, label: impl Into<String>, msg: Option<M>) -> E<'a, M> {
     let on = msg.is_some();
-    let c = container(row![t1(label.into(), sz(13.0), if on { p.text } else { p.muted }), glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
+    let label: String = label.into();
+    let c = container(row![t1(label.clone(), sz(13.0), if on { p.text } else { p.muted }), glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
         .padding(Padding { top: sz(7.0), right: 12.0, bottom: sz(7.0), left: 14.0 })
         .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
     match msg {
-        Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
+        Some(m) => tappable(p, p.r(8.0), &label, "", true, c, m),
         None => c.into(),
     }
 }
@@ -516,15 +519,14 @@ pub fn pick_dialog<'a, M: Clone + Send + 'static>(p: &Pal, title: &str, items: V
     let n = items.len();
     let mut c = Column::new().spacing(4.0);
     for (label, sub, on, m) in items {
+        let (name, line) = (label.clone(), sub.clone());
         let mut w = Column::new().spacing(2.0).push(if on { ts(label, sz(14.0), p.accent) } else { tm(label, sz(14.0), p.text) });
         if !sub.is_empty() {
             w = w.push(t(sub, sz(12.0), p.muted));
         }
         let mark: E<'a, M> = if on { glyph(G::Check, p.accent, 16.0, 2.4) } else { Space::new().width(Length::Fixed(16.0)).into() };
         c = c.push(
-            mouse_area(container(row![w.width(Length::Fill), mark].spacing(10.0).align_y(iced::Center)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), if on { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(8.0), None)))
-                .on_press(m)
-                .interaction(mouse::Interaction::Pointer),
+            tappable(p, p.r(8.0), &name, &line, false, container(row![w.width(Length::Fill), mark].spacing(10.0).align_y(iced::Center)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), if on { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(8.0), None)), m),
         );
     }
     let body = column![
