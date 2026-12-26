@@ -209,7 +209,7 @@ class NothingChangesAfterUpdating(unittest.TestCase):
         t = (SHELL / 'Theme.qml').read_text()
         self.assertIn('readonly property string key: look + "/" + subTheme + "/" + mode + "/" + accent', t)
         self.assertIn('import "subthemes.js" as SubThemes', t)
-        self.assertIn('readonly property var p: SubThemes.palette(lookDef[mode] || ({}), palettes, look, Settings.subTheme, mode)', t)
+        self.assertIn(': SubThemes.palette(lookDef[mode] || ({}), palettes, look, Settings.subTheme, mode)', t)
 
 
 class Fallbacks(unittest.TestCase):

@@ -30,6 +30,7 @@ var CATEGORIES = [
     { id: "remote", icon: "desktops", label: "Remote play", landing: "remote-play-desktop", group: "hearth" },
     { id: "ai", icon: "ai", label: "AI", landing: "ai", group: "hearth" },
     { id: "rooms", icon: "couch", label: "Rooms", landing: "rooms", group: "hearth" },
+    { id: "routines", icon: "refresh", label: "Routines", landing: "routines", group: "hearth" },
     { id: "hs", icon: "server", label: "Home server", landing: "hs-overview", group: "hearth" },
     { id: "help", icon: "info", label: "Help", landing: "help", group: "hearth" },
 ];
@@ -72,6 +73,7 @@ var PAGES = [
     // picture, sound, who can reach you, night light and what makes Hearth walk in. (Couch, Desk and Away, Firehold on
     // Plasma's, went with KDE Plasma; its old page names open Rooms.)
     { id: "rooms", file: "SetRooms.qml", cat: "rooms", label: "Rooms", icon: "couch", desc: "Desk, Couch, Away: where you are, and what Hearth sets when you walk in", words: "rooms room desk couch away game night activity activities colour color accent where are you walk in tv controller picture sound reach do not disturb night light couch desk away switching rules resolution scale vpn shortcuts keyboard layout default apps microphone pointer icon theme sleep export import share hearthroom duplicate reorder super every room own", landing: true },
+    { id: "routines", file: "SetRoutines.qml", cat: "routines", label: "Routines", icon: "refresh", desc: "Your PC does things by itself when something happens, and puts them back after", words: "routines routine automation automatic by itself when then if schedule time of day charger unplugged battery headphones controller game wifi phone leaves sign in on off", landing: true },
     { id: "boot", file: "SetBoot.qml", cat: "system", parent: "startup", label: "Boot splash", icon: "sparkle", desc: "The boot splash Hearth OS shows while it starts", words: "boot splash startup plymouth", old: "Boot & startup", props: { part: "splash" } },
     { id: "remote-desktop", file: "SetRemoteDesktop.qml", cat: "remote", parent: "remote-play-desktop", label: "Remote desktop", icon: "desktops", desc: "This PC's desktop in a VNC app on your other devices, through Tailscale", words: "vnc remote desktop control screen share tigervnc remmina krdc krfb tailscale view only password" },
     { id: "datetime", file: "SetDateTime.qml", cat: "time", label: "Date & time", icon: "clock", desc: "Time zone, 24-hour clock", words: "clock time zone 24-hour", old: "Date & time" },
@@ -245,7 +247,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections, and the home server
-    { id: "hearth", label: "Hearth", cats: ["link", "remote", "ai", "rooms", "help"] },
+    { id: "hearth", label: "Hearth", cats: ["link", "remote", "ai", "rooms", "routines", "help"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

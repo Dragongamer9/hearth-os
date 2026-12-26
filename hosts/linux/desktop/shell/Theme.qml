@@ -27,7 +27,7 @@ Singleton {
         return (a <= b ? (m >= a && m < b) : (m >= a || m < b)) ? "light" : "dark";
     }
     // A sub theme can keep the shell dark while the apps are light (KDE's Breeze Twilight: "shell": "dark").
-    readonly property bool shellDark: { const l = lookDef.subThemes; for (let i = 0; l && i < l.length; i++) if (l[i].id === Settings.subTheme) return l[i].shell === "dark"; return false; }
+    readonly property bool shellDark: { if (lookDef.shell === "dark") return true; const l = lookDef.subThemes; for (let i = 0; l && i < l.length; i++) if (l[i].id === Settings.subTheme) return l[i].shell === "dark"; return false; }
     readonly property string mode: shellDark ? "dark" : sunsetMode !== "" ? sunsetMode : Settings.mode === "light" ? "light" : "dark"
     readonly property bool dark: mode === "dark"
     readonly property bool steam: look === "steam"
@@ -255,7 +255,7 @@ Singleton {
 
     // Apps and window decorations follow (theme/apply.sh runs theme/hearth-theme, which rewrites the Qt / GTK / KDE
     // colours and labwc's theme and asks labwc to reload). Once things settle, not on every step of a change.
-    readonly property string key: look + "/" + subTheme + "/" + mode + "/" + accent + "/" + Settings.frameTint + "/" + Settings.appsFollow + "/" + Settings.terminalFollows + (riseLook ? "/" + Rise.c.p + Rise.c.s + Rise.c.t : "")   // (1.14: the frames' tint and "Apps follow Hearth" too)
+    readonly property string key: look + "/" + subTheme + "/" + mode + "/" + accent + "/" + Settings.frameTint + "/" + Settings.appsFollow + "/" + Settings.terminalFollows + (shellDark ? "/" + Settings.mode : "") + (riseLook ? "/" + Rise.c.p + Rise.c.s + Rise.c.t : "")   // (1.14: the frames' tint and "Apps follow Hearth" too)
     property string appliedKey: ""
     onKeyChanged: if (Settings.loaded) applyTimer.restart()
     Timer {

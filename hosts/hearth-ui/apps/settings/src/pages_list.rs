@@ -19,12 +19,13 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
     ("remote", "Remote play", "remote-play-desktop"),
     ("ai", "AI", "ai"),
     ("rooms", "Rooms", "rooms"),
+    ("routines", "Routines", "routines"),
     ("hs", "Home server", "hs-overview"),
     ("help", "Help", "help"),
 ];
 
 /// The sections under the side list's "Hearth" divider (red flag 24): every Hearth feature in its own section.
-pub const HEARTH_CATS: &[&str] = &["link", "remote", "ai", "rooms", "hs", "help"];
+pub const HEARTH_CATS: &[&str] = &["link", "remote", "ai", "rooms", "routines", "hs", "help"];
 
 #[rustfmt::skip]
 pub const PAGES: &[Page] = &[
@@ -55,6 +56,7 @@ pub const PAGES: &[Page] = &[
     Page { id: "drives", cat: "system", label: "Drives & folders", desc: "Hearth (C:) with Windows folder names, the address bar, Copy path, drive letters", words: "c: drive letter program files users windows appdata linux folders address bar copy path hearth files explorer", parent: "storage", hidden: false, landing: false, live: false, together: "", window: false },
     Page { id: "startup", cat: "system", label: "Startup", desc: "Start in Game Mode, Desktop Mode or Server mode, an optional schedule, and Game Mode on this PC (on or off)", words: "start in boot mode schedule server mode game mode desktop mode turn on turn off game modes off disable game mode", parent: "", hidden: false, landing: false, live: false, together: "Startup", window: false },
     Page { id: "rooms", cat: "rooms", label: "Rooms", desc: "Desk, Couch, Away: where you are, and what Hearth sets when you walk in", words: "rooms room desk couch away game night activity activities colour color accent where are you walk in tv controller picture sound reach do not disturb night light couch desk away switching rules resolution scale vpn shortcuts keyboard layout default apps microphone pointer icon theme sleep export import share hearthroom duplicate reorder super every room own", parent: "", hidden: false, landing: true, live: false, together: "", window: false },
+    Page { id: "routines", cat: "routines", label: "Routines", desc: "Your PC does things by itself when something happens, and puts them back after", words: "routines routine automation automatic by itself when then if schedule time of day charger unplugged battery headphones controller game wifi phone leaves sign in on off", parent: "", hidden: false, landing: true, live: false, together: "", window: false },
     Page { id: "boot", cat: "system", label: "Boot splash", desc: "The boot splash Hearth OS shows while it starts", words: "boot splash startup plymouth", parent: "startup", hidden: false, landing: false, live: false, together: "", window: false },
     Page { id: "remote-desktop", cat: "remote", label: "Remote desktop", desc: "This PC's desktop in a VNC app on your other devices, through Tailscale", words: "vnc remote desktop control screen share tigervnc remmina krdc krfb tailscale view only password", parent: "remote-play-desktop", hidden: false, landing: false, live: false, together: "", window: false },
     Page { id: "datetime", cat: "time", label: "Date & time", desc: "Time zone, 24-hour clock", words: "clock time zone 24-hour", parent: "", hidden: false, landing: false, live: false, together: "", window: false },

@@ -25,7 +25,11 @@ pub enum TMsg {
     Pick(String),
     Part(String, bool),
     Find(String),
+    /// one from the Hearth Store (its app there)
+    Get(String),
     Naming(bool),
+    /// Make your own, from another page (own.rs Edit)
+    NameIt,
     Name(String),
     Save,
     Use,
@@ -144,7 +148,9 @@ pub fn update(st: &mut Th, m: TMsg) -> Task<Msg> {
             }
         }
         TMsg::Find(s) => st.find = s,
+        TMsg::Get(id) => run::detached(&["hearth-store-app", "--app", id.as_str()]),
         TMsg::Naming(on) => st.naming = on,
+        TMsg::NameIt => return Task::done(Msg::Go("themes")).chain(Task::done(Msg::Th(TMsg::Naming(true)))),
         TMsg::Name(s) => st.name = s,
         TMsg::Save => {
             let n = st.name.trim().to_string();
@@ -274,6 +280,24 @@ fn side<'a>(p: &Pal, st: &Th, v: &Value) -> E<'a> {
     container(c).padding(18.0).width(Length::Fixed(sz(320.0) + 36.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.line, 1.0)))).into()
 }
 
+/// More in the Hearth Store: each opens there to Get; one that isn't in the Store's list yet is dim, and says so.
+fn more<'a>(p: &Pal, st: &Th) -> Option<E<'a>> {
+    let l: Vec<&Value> = st.v["more"].as_array()?.iter().filter(|m| !yes(m, "have")).collect();
+    if l.is_empty() {
+        return None;
+    }
+    let mut r = Row::new().spacing(10.0);
+    for m in &l {
+        let go = yes(m, "inStore").then(|| Msg::Th(TMsg::Get(m["app"].as_str().unwrap_or("").to_string())));
+        r = r.push(btn(p, m["name"].as_str().unwrap_or("").to_string(), ui::Kind::Normal, false, go));
+    }
+    let mut c = Column::new().spacing(12.0).push(ts("More in the Hearth Store", sz(15.0), p.text)).push(r.wrap().vertical_spacing(10.0));
+    if l.iter().any(|m| !yes(m, "inStore")) {
+        c = c.push(t("The dim ones aren't in the Hearth Store on this PC yet. Open the Store to look for new things.", sz(12.5), p.muted));
+    }
+    Some(c.into())
+}
+
 pub fn page(a: &App) -> E<'_> {
     let p = a.sh.p;
     let st = &a.pers.th;
@@ -322,6 +346,10 @@ pub fn page(a: &App) -> E<'_> {
         }
     }
     let cards: E<'_> = if n == 0 { t("No theme is called that.", sz(14.0), p.muted).into() } else { g.wrap().vertical_spacing(20.0).into() };
+    let cards: E<'_> = match more(&p, st).filter(|_| find.is_empty()) {
+        Some(m) => column![cards, m].spacing(26.0).into(),
+        None => cards,
+    };
     let mut both = Row::new().spacing(22.0).push(container(cards).width(Length::Fill));
     if let Some(v) = picked(st) {
         both = both.push(side(&p, st, v));

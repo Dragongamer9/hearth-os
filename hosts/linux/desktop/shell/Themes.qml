@@ -12,6 +12,7 @@ Singleton {
     id: root
     property var themes: []              // [{id, name, about, mine, inUse, usedBefore, groups, layout}]
     property var groups: []              // what a theme can switch: [{id, name}]
+    property var more: []                // the Hearth Store's: [{id, name, app, have, inStore}]
     property string current: "hearth"
     property var trying: null            // {to, from, left} while a new one waits for "Keep it"
     property int countdown: 0
@@ -64,6 +65,7 @@ Singleton {
                 if (!o || !Array.isArray(o.themes)) return;
                 root.themes = o.themes;
                 root.groups = o.groups || [];
+                root.more = o.more || [];
                 root.current = o.theme || "hearth";
                 root.trying = o.trying || null;
                 if (o.problem) root.problem = o.problem;

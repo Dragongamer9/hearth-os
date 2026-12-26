@@ -53,7 +53,7 @@ pub const TABS: &[(&str, &str, &[&str])] = &[
     ("gaming", "Gaming", &["gaming"]),
     ("look", "Look", &["pers"]),
     ("accounts", "Accounts", &["accounts", "privacy"]),
-    ("hearth", "Hearth", &["link", "remote", "ai", "rooms", "help"]),
+    ("hearth", "Hearth", &["link", "remote", "ai", "rooms", "routines", "help"]),
     ("server", "Server", &["hs"]),
 ];
 
@@ -200,7 +200,7 @@ mod tests {
     fn every_category_and_page_is_there() {
         // docs/mockups/settings-rework: 28 sections became 18
         assert_eq!(CATEGORIES.iter().map(|c| c.1).collect::<Vec<_>>(), ["Home", "System", "Bluetooth & devices", "Network & internet", "Personalization", "Apps", "Accounts", "Time & language", "Gaming & Game Mode", "Accessibility", "Privacy & security", "Updates", "Your devices", "Remote play", "AI", "Rooms", "Home server", "Help"]);
-        assert_eq!(HEARTH_CATS, ["link", "remote", "ai", "rooms", "hs", "help"]);
+        assert_eq!(HEARTH_CATS, ["link", "remote", "ai", "rooms", "routines", "hs", "help"]);
         for c in CATEGORIES {
             assert!(page(c.2).is_some(), "{} has no landing page {}", c.0, c.2);
         }

@@ -84,6 +84,42 @@ const BUILT_IN: &[&str] = &[
     include_str!("../themes/plasma.json"),
 ];
 
+/// More whole themes people Get in the Hearth Store (themes/store has their files; whole-themes.md "More in the Hearth
+/// Store"): (id, name). Each is a Store part called theme-<id> with its theme.json in it.
+pub const MORE: &[(&str, &str)] = &[
+    ("hyprland", "Hyprland"),
+    ("niri", "Niri"),
+    ("cinnamon", "Cinnamon"),
+    ("cosmic", "COSMIC"),
+    ("elementary", "elementary"),
+    ("sway", "Sway"),
+    ("early2000s", "Early 2000s PC"),
+    ("late2000s", "Late 2000s glass"),
+];
+
+/// Where the Store puts the parts it installs (hosts/hearth-ui/apps/store parts.rs).
+fn parts_dir() -> PathBuf {
+    std::env::var_os("HEARTH_PARTS").map(PathBuf::from).unwrap_or_else(|| paths::home().join(".local/share/hearth/parts"))
+}
+/// The theme the Store installed as `theme-<id>`: the copy its part.json names.
+fn from_store(id: &str) -> Option<Theme> {
+    let d = parts_dir().join(format!("theme-{id}"));
+    let p: Value = serde_json::from_str(&std::fs::read_to_string(d.join("part.json")).ok()?).ok()?;
+    let v = p["version"].as_str().filter(|v| !v.is_empty() && !v.contains('/') && !v.starts_with('.'))?;
+    let t: Theme = serde_json::from_str(&std::fs::read_to_string(d.join(v).join("theme.json")).ok()?).ok()?;
+    (t.id == id && check(&t).is_empty()).then_some(t)
+}
+/// The Store's list, as this PC last read it, has this theme (a chip that leads nowhere is never pressable).
+fn store_has(id: &str) -> bool {
+    let cache = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| paths::home().join(".cache"));
+    let lists = [cache.join("hearth/hearth-store/catalog.json"), PathBuf::from("/usr/share/hearth/store/catalog.json")];
+    let want = format!("theme-{id}");
+    lists.iter().any(|f| {
+        let v: Value = std::fs::read(f).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+        v["apps"].as_array().is_some_and(|a| a.iter().any(|e| e["id"] == want.as_str()))
+    })
+}
+
 fn dir() -> PathBuf {
     paths::layouts_dir().with_file_name("themes")
 }
@@ -130,10 +166,11 @@ fn built_in() -> Vec<Theme> {
     BUILT_IN.iter().filter_map(|t| serde_json::from_str(t).ok()).collect()
 }
 
-/// Every theme: Hearth's, then yours (a file of yours that can't be used is left out). A theme of yours never takes
+/// Every theme: Hearth's, those from the Hearth Store, then yours (a file of yours that can't be used is left out). A theme of yours never takes
 /// the place of one of Hearth's.
 pub fn all() -> Vec<(Theme, bool)> {
     let mut out: Vec<(Theme, bool)> = built_in().into_iter().map(|t| (t, false)).collect();
+    out.extend(MORE.iter().filter_map(|(id, _)| from_store(id)).map(|t| (t, false)));
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir()).map(|r| r.flatten().map(|e| e.path()).collect()).unwrap_or_default();
     files.sort();
     for f in files {
@@ -320,11 +357,27 @@ pub fn save(name: &str) -> Result<String, String> {
     Ok(id)
 }
 
+/// A theme from a file (Get new › From a file): checked, then one of yours. Its name.
+pub fn add(text: &str) -> Result<String, String> {
+    let t: Theme = serde_json::from_str(text).map_err(|_| "That isn't a Hearth theme.".to_string())?;
+    let bad = check(&t);
+    if !bad.is_empty() {
+        return Err(format!("That theme can't be used. {}", bad.join(" ")));
+    }
+    if all().iter().any(|(o, _)| o.id == t.id) {
+        return Err(format!("You already have {}.", t.name));
+    }
+    std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
+    sf::write_json(&dir().join(format!("{}.json", t.id)), &serde_json::to_value(&t).unwrap()).map_err(|e| e.to_string())?;
+    Ok(t.name)
+}
+
 /// Delete a theme of yours (never one in use or being tried, never one of Hearth's).
 pub fn remove(id: &str) -> Result<(), String> {
     let (t, mine) = all().into_iter().find(|(t, _)| t.id == id).ok_or("There's no such theme.")?;
     if !mine {
-        return Err(format!("{} comes with Hearth.", t.name));
+        let store = MORE.iter().any(|m| m.0 == id);
+        return Err(format!("{} {}", t.name, if store { "is from the Hearth Store. Remove it there." } else { "comes with Hearth." }));
     }
     let mut st = state()?;
     if current() == id || st.get("trying").map(|x| x["to"] == id).unwrap_or(false) {
@@ -354,7 +407,8 @@ pub fn status() -> Value {
         .collect();
     let trying = m.get("trying").map(|t| json!({ "to": t["to"], "from": t["from"], "left": left(t) })).unwrap_or(Value::Null);
     let groups: Vec<Value> = GROUPS.iter().map(|(id, n)| json!({ "id": id, "name": n })).collect();
-    json!({ "theme": cur, "trying": trying, "groups": groups, "themes": themes, "problem": st.err().unwrap_or_default() })
+    let more: Vec<Value> = MORE.iter().map(|(id, n)| json!({ "id": id, "name": n, "app": format!("theme-{id}"), "have": themes.iter().any(|t| t["id"] == *id), "inStore": store_has(id) })).collect();
+    json!({ "theme": cur, "trying": trying, "groups": groups, "themes": themes, "more": more, "problem": st.err().unwrap_or_default() })
 }
 
 #[cfg(test)]
@@ -391,6 +445,50 @@ mod tests {
         for t in built_in() {
             assert!(check(&t).is_empty(), "{}: {:?}", t.id, check(&t));
         }
+    }
+
+    #[test]
+    fn the_stores_themes_can_be_used_and_only_once_theyre_here() {
+        let (d, _g) = home(MINE);
+        std::env::remove_var("HEARTH_PARTS");
+        std::env::set_var("XDG_CACHE_HOME", d.path().join("cache"));
+        assert_eq!(all().len(), BUILT_IN.len(), "none of them is there before you Get it");
+        for (id, name) in MORE {
+            let f = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("themes/store/{id}.json"));
+            let text = std::fs::read_to_string(f).unwrap();
+            let t: Theme = serde_json::from_str(&text).unwrap();
+            assert!(check(&t).is_empty(), "{id}: {:?}", check(&t));
+            assert_eq!((t.id.as_str(), t.name.as_str()), (*id, *name));
+            let part = d.path().join(format!(".local/share/hearth/parts/theme-{id}"));
+            std::fs::create_dir_all(part.join("1.18.1")).unwrap();
+            std::fs::write(part.join("part.json"), r#"{"version":"1.18.1"}"#).unwrap();
+            std::fs::write(part.join("1.18.1/theme.json"), text).unwrap();
+            switch(id, &[]).unwrap();
+            assert_eq!(desk()["look"], format!("_{id}").as_str());
+            assert!(settle(true).unwrap());
+            assert_eq!(plain(), serde_json::from_str::<Value>(MINE).unwrap(), "{id}: back exactly");
+            assert!(remove(id).unwrap_err().contains("Hearth Store"));
+        }
+        let s = status();
+        assert!(s["more"].as_array().unwrap().iter().all(|m| m["have"] == true && m["inStore"] == false));
+        let list = d.path().join("cache/hearth/hearth-store");
+        std::fs::create_dir_all(&list).unwrap();
+        std::fs::write(list.join("catalog.json"), r#"{"apps":[{"id":"theme-niri"}]}"#).unwrap();
+        assert!(store_has("niri") && !store_has("sway"));
+        std::env::remove_var("XDG_CACHE_HOME");
+    }
+
+    #[test]
+    fn a_theme_from_a_file() {
+        let (_d, _g) = home(MINE);
+        assert!(add("not a theme").is_err());
+        assert!(add(BUILT_IN[3]).unwrap_err().contains("already have"));
+        let mine = BUILT_IN[3].replacen("\"windows11\"", "\"cousins\"", 1);
+        add(&mine).unwrap();
+        assert!(all().iter().any(|(t, m)| t.id == "cousins" && *m));
+        assert!(add(&mine).is_err(), "never over one you have");
+        assert!(add(&BUILT_IN[3].replacen("\"windows11\"", "\"x\"", 1).replacen("\"look\": {", "\"look\": {\"password\": \"x\",", 1)).is_err());
+        remove("cousins").unwrap();
     }
 
     #[test]

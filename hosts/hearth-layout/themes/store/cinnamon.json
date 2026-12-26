@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "cinnamon",
+  "name": "Cinnamon",
+  "about": "Panel, menu with categories",
+  "layout": {
+    "format": 1,
+    "id": "cinnamon",
+    "name": "Cinnamon",
+    "about": "One panel along the bottom: the menu with its categories, your windows, and the clock at the end.",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "bottom",
+      "dockFloat": "off",
+      "barStyle": "bar",
+      "gameModeAt": "before-status",
+      "appMenu": "kickoff",
+      "clockAt": "end-one"
+    },
+    "bar": {
+      "start": [
+        "menu"
+      ],
+      "end": [
+        "tray",
+        "network",
+        "volume",
+        "battery",
+        "notifications",
+        "showdesktop"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search",
+        "desktops",
+        "window"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "iconify",
+        "max",
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "look": "_cinnamon",
+    "mode": "dark",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Noto Sans",
+    "iconSet": "plasma",
+    "keySet": "windows11",
+    "lockSet": "plasma",
+    "appSet": "gnome",
+    "soundSet": "freedesktop"
+  }
+}

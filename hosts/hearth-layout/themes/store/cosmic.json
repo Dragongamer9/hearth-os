@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "id": "cosmic",
+  "name": "COSMIC",
+  "about": "Top bar and dock, round corners",
+  "layout": {
+    "format": 1,
+    "id": "cosmic",
+    "name": "COSMIC",
+    "about": "A bar along the top with workspaces and apps, and a dock along the bottom.",
+    "desktop": {
+      "barLayout": "split",
+      "barStyle": "bar",
+      "dockFloat": "on",
+      "dockStyle": "floating",
+      "appMenu": "appgrid",
+      "gameModeAt": "before-status"
+    },
+    "bar": {
+      "start": [
+        "overview",
+        "menu"
+      ],
+      "end": [
+        "tray",
+        "network",
+        "volume",
+        "battery",
+        "notifications",
+        "power"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search",
+        "desktops",
+        "window"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "iconify",
+        "max",
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "look": "_cosmic",
+    "mode": "dark",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Inter",
+    "iconSet": "gnome",
+    "keySet": "gnome",
+    "lockSet": "gnome",
+    "appSet": "gnome",
+    "soundSet": "freedesktop",
+    "dockGrow": false,
+    "dockIconSize": 48
+  }
+}

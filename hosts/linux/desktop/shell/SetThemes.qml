@@ -93,6 +93,29 @@ SetPage {
                     MouseArea { id: tcArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.picked = tc.modelData.id }
                 }
             }
+            // More in the Hearth Store: each opens there to Get; one that isn't in the Store's list yet says so
+            ColumnLayout {
+                readonly property var left: Themes.more.filter(m => !m.have)
+                visible: left.length > 0 && page.words === ""
+                Layout.columnSpan: cards.columns; Layout.fillWidth: true; Layout.topMargin: 14
+                spacing: 12
+                Text { text: "More in the Hearth Store"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Repeater {
+                        model: parent.parent.left
+                        SetButton {
+                            required property var modelData
+                            text: modelData.name
+                            enabled: modelData.inStore
+                            opacity: enabled ? 1 : 0.5
+                            onActivated: Quickshell.execDetached(["hearth-store-app", "--app", modelData.app])
+                        }
+                    }
+                }
+                Text { visible: parent.left.some(m => !m.inStore); Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "The dim ones aren't in the Hearth Store on this PC yet. Open the Store to look for new things."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+            }
             Text { visible: page.shown.length === 0 && page.all.length > 0; text: "No theme is called that."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
         }
 

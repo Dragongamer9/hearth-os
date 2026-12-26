@@ -15,7 +15,7 @@ Scope {
         else if (what === "menu") call(["launcher", "toggle"]);
         else if (what === "lock") call(["lock", "lock"]);
         else if (what === "desktop" && DeskState.mainBar && DeskState.mainBar.toggleShowDesktop) DeskState.mainBar.toggleShowDesktop();
-        else if (what === "note") Quickshell.execDetached(["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-notes-app --new"]);
+        else if (what === "note") Quickshell.execDetached(["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; command -v hearth-notes-app >/dev/null || exec notify-send -a Hearth \"No notes app here\" \"Get Hearth Notes in the Hearth Store, and this corner opens a quick note.\"; exec hearth-notes-app --page today"]);
     }
     Variants {
         model: ["tl", "tr", "bl", "br"].filter(c => ["windows", "note", "desktop", "lock", "menu"].indexOf(hc.does[c]) >= 0)

@@ -26,7 +26,7 @@
 //!   hearth-layout theme list         every whole theme and the one being tried (JSON, for Settings › Themes)
 //!   hearth-layout theme try ID [GROUP…]   switch (all of it, or these parts); it goes back unless kept
 //!   hearth-layout theme keep · back · settle [--start]   keep it · go back now · put back one nobody kept
-//!   hearth-layout theme save NAME · remove ID   today's desktop as a theme of yours · delete one of yours
+//!   hearth-layout theme save NAME · add FILE · remove ID   today's desktop as a theme of yours · delete one of yours
 //! After apply and undo the window buttons are put on (hearth-system window-buttons: labwc or KWin).
 
 use hearth_layout::{apply, feature, layout, theme};
@@ -316,11 +316,18 @@ fn main() {
                     }
                     Err(e) => fail(&e),
                 },
+                "add" => match std::fs::read_to_string(arg(2)).map_err(|_| "That file can't be read.".to_string()).and_then(|t| theme::add(&t)) {
+                    Ok(n) => {
+                        println!("added: {n}");
+                        0
+                    }
+                    Err(e) => fail(&e),
+                },
                 "remove" => match theme::remove(&arg(2)) {
                     Ok(()) => 0,
                     Err(e) => fail(&e),
                 },
-                _ => fail("hearth-layout theme list | try ID [GROUP…] | keep | back | settle [--start] | save NAME | remove ID"),
+                _ => fail("hearth-layout theme list | try ID [GROUP…] | keep | back | settle [--start] | save NAME | add FILE | remove ID"),
             }
         }
         "current" => {

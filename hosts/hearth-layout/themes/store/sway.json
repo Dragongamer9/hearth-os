@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "id": "sway",
+  "name": "Sway",
+  "about": "Square, plain, keyboard first",
+  "layout": {
+    "format": 1,
+    "id": "sway",
+    "name": "Sway",
+    "about": "A plain square bar along the top: numbered desktops, the window in front, and the PC in words.",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "top",
+      "dockFloat": "none",
+      "barStyle": "bar",
+      "gameModeAt": "before-status",
+      "appMenu": "spot",
+      "clockAt": "end-one"
+    },
+    "bar": {
+      "start": [
+        "desktops",
+        "menu",
+        "window"
+      ],
+      "end": [
+        "cpugpu",
+        "tray",
+        "network",
+        "volume",
+        "battery"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "look": "_sway",
+    "mode": "dark",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Noto Sans",
+    "iconSet": "plasma",
+    "appSet": "plasma",
+    "soundSet": "off"
+  }
+}

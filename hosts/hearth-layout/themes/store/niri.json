@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "id": "niri",
+  "name": "Niri",
+  "about": "One thin bar, calm colors",
+  "layout": {
+    "format": 1,
+    "id": "niri",
+    "name": "Niri",
+    "about": "A thin bar along the top, the overview in its corner, and a box to type an app into.",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "top",
+      "dockFloat": "none",
+      "barStyle": "bar",
+      "gameModeAt": "before-status",
+      "appMenu": "spot"
+    },
+    "bar": {
+      "start": [
+        "overview",
+        "menu",
+        "window"
+      ],
+      "end": [
+        "tray",
+        "network",
+        "volume",
+        "battery"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search",
+        "desktops"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "look": "_niri",
+    "mode": "dark",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Inter",
+    "iconSet": "gnome",
+    "appSet": "gnome",
+    "soundSet": "off"
+  }
+}

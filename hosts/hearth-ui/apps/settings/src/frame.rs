@@ -39,6 +39,7 @@ pub fn cat_glyph(id: &str) -> G {
         "remote" => G::Display,
         "ai" => G::Asterisk,
         "rooms" => G::Display,
+        "routines" => G::Clock,
         "help" => G::Help,
         _ => G::Update,
     }
