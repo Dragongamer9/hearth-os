@@ -227,6 +227,7 @@ Item {
             id: wx
             readonly property var blk: parent.blk
             st: parent.st
+            visible: st.quiet !== true || lb.editing || place !== ""       // (quiet: a theme's lock screen shows it only when there's something in it)
             readonly property string place: blk.place || Settings.nightPlace || ""
             readonly property real lat: blk.lat !== undefined ? blk.lat : Settings.nightLat
             readonly property real lon: blk.lon !== undefined ? blk.lon : Settings.nightLon
@@ -262,6 +263,7 @@ Item {
         Card {
             id: md
             st: parent.st
+            visible: st.quiet !== true || lb.editing || !!pl
             readonly property var pl: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values[0] || null
             property real pos: 0
             Timer { interval: 1000; running: md.visible && !!md.pl; repeat: true; triggeredOnStart: true; onTriggered: md.pos = md.pl && md.pl.positionSupported ? md.pl.position : 0 }
@@ -309,7 +311,7 @@ Item {
             id: nt
             st: parent.st
             readonly property string mode: lb.privacy.notifications || "names"
-            visible: mode !== "none"
+            visible: mode !== "none" && (st.quiet !== true || list.length > 0)
             readonly property var list: lb.editing ? [{ summary: "Mantel is ready in the Store", body: "" }, { summary: "Dad", body: "trains 2010 crashed again" }]
                 : (DeskState.history || []).filter(h => h.lock && h.time >= lb.lockedAt)
             Column {

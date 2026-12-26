@@ -66,7 +66,8 @@
    "style": {
     "colour": "#2a2e32",
     "seeThrough": 30,
-    "corners": 6
+    "corners": 6,
+    "quiet": true
    }
   },
   {

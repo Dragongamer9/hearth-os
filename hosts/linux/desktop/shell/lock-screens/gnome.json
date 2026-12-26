@@ -54,7 +54,8 @@
    "style": {
     "colour": "#36363a",
     "seeThrough": 20,
-    "corners": 16
+    "corners": 16,
+    "quiet": true
    }
   },
   {

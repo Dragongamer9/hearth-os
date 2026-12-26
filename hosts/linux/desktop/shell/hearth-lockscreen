@@ -36,7 +36,7 @@ BLOCKS = {
     'downloads': 'Downloads', 'battery': 'Battery', 'calendar': 'Calendar', 'picture': 'Picture', 'text': 'Words',
     'friends': 'Friends online', 'icons': 'Desktop icons', 'bar': 'Locked bar', 'password': 'Password and fingerprint',
 }
-STYLE_KEYS = {'plain', 'underline', 'fieldRadius', 'align', 'colour', 'background', 'text', 'corners', 'seeThrough', 'font', 'weight', 'size', 'animation'}
+STYLE_KEYS = {'plain', 'quiet', 'underline', 'fieldRadius', 'align', 'colour', 'background', 'text', 'corners', 'seeThrough', 'font', 'weight', 'size', 'animation'}
 BACKGROUNDS = {'', 'gradient', 'colour', 'paper', 'picture', 'wallpaper', 'none'}
 ICON_ITEMS = {'home', 'bin', 'files', 'games', 'store', 'music', 'notes', 'settings'}
 PRIVACY_NOTES = ('names', 'messages', 'count', 'none')
@@ -84,7 +84,7 @@ def _style(st, problems, name):
         if k in ('colour', 'background', 'text'):
             if isinstance(v, str) and COLOUR.match(v):
                 out[k] = v
-        elif k in ('plain', 'underline'):
+        elif k in ('plain', 'underline', 'quiet'):
             if isinstance(v, bool):
                 out[k] = v
         elif k in ('corners', 'size', 'fieldRadius'):

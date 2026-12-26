@@ -68,7 +68,8 @@
    "style": {
     "colour": "#17141f",
     "seeThrough": 45,
-    "corners": 8
+    "corners": 8,
+    "quiet": true
    }
   },
   {
@@ -81,7 +82,8 @@
    "style": {
     "colour": "#17141f",
     "seeThrough": 45,
-    "corners": 8
+    "corners": 8,
+    "quiet": true
    }
   },
   {

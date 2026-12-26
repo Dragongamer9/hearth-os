@@ -46,7 +46,7 @@ Release: later
 - [ ] Window buttons on the right, square, full height
 - [x] Its shortcuts (Start+E, Start+D, Start+arrows, Alt+Tab…) — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its icon set, font, pointer, sounds and animations, drawn by Hearth
-- [ ] Its lock screen
+- [x] Its lock screen — hosts/linux/desktop/shell/LockBlocks.qml: "themeSets: [\"windows11\""
 
 ## 5. Mac style (mac-1-desktop, mac-2-settings)
 - [x] Menu bar: the flame, the app in front with its menus, status icons, date and time — hosts/linux/desktop/shell/mac-menus.js: "Keyboard shortcuts"
@@ -58,7 +58,7 @@ Release: later
 - [ ] Window buttons on the left, round
 - [x] Its shortcuts — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its icon set, font, pointer, sounds and animations (minimize pours into the dock), drawn by Hearth
-- [ ] Its lock screen
+- [x] Its lock screen — hosts/linux/desktop/shell/LockBlocks.qml: "themeSets: [\"windows11\""
 
 ## 6. GNOME (gnome-1-overview, gnome-2-settings)
 - [ ] Black top bar: the desktops pill, date and time in the middle, the status pill
@@ -68,7 +68,7 @@ Release: later
 - [x] Quick settings: battery, the four round buttons, volume, brightness, six pills with their arrows — hosts/linux/desktop/shell/QuickThemed.qml: "component GnomePill"
 - [x] Its shortcuts — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its real icon set, font, pointer, sounds and animations, with their credit
-- [ ] Its lock screen
+- [x] Its lock screen — hosts/linux/desktop/shell/LockBlocks.qml: "themeSets: [\"windows11\""
 
 ## 7. KDE Plasma (kde-1-desktop, kde-2-settings)
 - [ ] Floating panel: the menu, the desktops pager, app icons with a line on top, the tray, clock on two lines, show desktop
@@ -80,7 +80,7 @@ Release: later
 - [x] Status and notifications: eight buttons, volume, brightness, music — hosts/linux/desktop/shell/QuickThemed.qml: "component KdeTile"
 - [x] Its shortcuts — hosts/linux/desktop/shell/hearth-system: "THEME_KEYS = {"
 - [ ] Its real icon set, font, pointer, sounds and animations, with their credit
-- [ ] Its lock screen
+- [x] Its lock screen — hosts/linux/desktop/shell/LockBlocks.qml: "themeSets: [\"windows11\""
 
 ## 8. Android style (hearth-workspace 2026-12-25-mantel-rise, Soft1-10)
 - [ ] Its own checklist, from the ten Soft boards, before it's built

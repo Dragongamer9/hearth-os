@@ -53,9 +53,10 @@
    "w": 8,
    "h": 2,
    "style": {
-    "colour": "#ffffff",
-    "seeThrough": 85,
-    "corners": 22
+    "colour": "#1d1624",
+    "seeThrough": 55,
+    "corners": 22,
+    "quiet": true
    }
   },
   {
