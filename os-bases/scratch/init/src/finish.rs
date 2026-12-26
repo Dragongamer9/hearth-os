@@ -285,7 +285,8 @@ pub fn lines(note: &Value, steps: &Value, now: &impl Now) -> Value {
         if w.contains("check the internet connection") {
             "There's no internet right now. It goes on by itself once there is.".to_string()
         } else {
-            let mut w = w.trim_end_matches('.').to_string();
+            // (a program's own words are for the log)
+            let mut w = if w.starts_with("Unit ") || w.starts_with("Failed to ") || w.starts_with("Job for ") { "it couldn't be started".into() } else { w.trim_end_matches('.').to_string() };
             if let Some(c) = w.get(..1).map(str::to_uppercase) {
                 w.replace_range(..1, &c);
             }
@@ -471,15 +472,20 @@ fn container(user: &str, uid: u32, gid: u32, home: &str, what: &str) -> R<()> {
             .env("PATH", "/run/hearth/extras/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin").env("XDG_RUNTIME_DIR", format!("/run/user/{uid}")).env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path=/run/user/{uid}/bus")))
     };
     let (kind, id) = what.split_once(':').ok_or("it isn't one of the servers")?;
-    let python = |tool: &str, args: [&str; 2]| run(Command::new("/usr/bin/python3").arg(format!("{shell}/{tool}")).args(args));
+    let python = |tool: &str, args: &[&str]| run(Command::new("/usr/bin/python3").arg(format!("{shell}/{tool}")).args(args));
     if kind == "oss-off" {
-        python("hearth-oss-server", ["install", id])
+        python("hearth-oss-server", &["install", id])
     } else if kind == "oss" {
-        python("hearth-oss-server", ["install", id])?;
-        python("hearth-oss-server", ["on", id])
+        python("hearth-oss-server", &["install", id])?;
+        python("hearth-oss-server", &["on", id])
+    } else if !containers(Path::new(home)).iter().any(|c| c == what) {
+        // (switched off here since the move: it stays off)
+        Ok(())
     } else {
-        python("hearth-server-apps", ["job", id])?;
-        run(Command::new("/usr/bin/systemctl").args(["--user", "start", &format!("hearth-app@{id}.service")]))
+        python("hearth-server-apps", &["job", id])?;
+        // (as Settings turns it on: its service is written for where this Hearth keeps its programs. What Debian's Mantel wrote can lead to a copy of
+        // it from the Hearth Store, which each system has of its own.)
+        python("hearth-server-apps", &["set", id, "on", "on"])
     }
 }
 

@@ -150,7 +150,11 @@ fn small(b: u64) -> String {
 
 impl Page {
     pub fn room(&self) -> String {
-        if self.takes > 0 { format!("{} free now, {} after", gb(&json!(self.free)), gb(&json!(self.left))) } else { format!("{} free, and it stays so", gb(&json!(self.free))) }
+        // (in whole GB what's free now, less the new Hearth's part, has to be what's free after)
+        const G: u64 = 1_000_000_000;
+        let whole = |b: u64| (b + G / 2) / G;
+        let after = if self.free >= 10 * G { whole(self.free).saturating_sub(whole(self.takes)) * G } else { self.left };
+        if self.takes > 0 { format!("{} free now, {} after", gb(&json!(self.free)), gb(&json!(after))) } else { format!("{} free, and it stays so", gb(&json!(self.free))) }
     }
     pub fn new_room(&self) -> String {
         if self.takes > 0 { format!("The new Hearth, {}", gb(&json!(self.takes))) } else { "The new Hearth, in room that nothing uses".into() }
@@ -189,6 +193,9 @@ mod tests {
         assert_eq!(p.comes[1].text, "Chris · the way you sign in stays");
         assert_eq!((p.side_title, p.side[0].sign, p.side[1].sign, p.side[1].text.as_str()), ("What doesn't come along", Sign::Mind, Sign::No, "htop"));
         assert_eq!((p.room().as_str(), p.new_room().as_str()), ("412 GB free now, 375 GB after", "The new Hearth, 37 GB"));
+        let mut v = example(false);
+        (v["free"], v["take"]) = (64_400_000_000u64.into(), 36_600_000_000u64.into());
+        assert_eq!((page(&v).room().as_str(), page(&v).new_room().as_str()), ("64 GB free now, 27 GB after", "The new Hearth, 37 GB"));
         let p = page(&example(true));
         assert_eq!((p.can, p.title.as_str(), p.lead.as_str()), (Can::Server, "This PC is a home server", "Two parts of it can't run on the new Hearth yet, so we'd leave this PC as it is for now."));
         let t: Vec<(&str, &str)> = p.side.iter().map(|l| (l.title.as_str(), l.text.as_str())).collect();

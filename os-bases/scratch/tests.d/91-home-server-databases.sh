@@ -40,6 +40,9 @@ open(sys.argv[1],'wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBB
 photo="$(curl -fsS -m 60 -H "Authorization: Bearer $tok" -F "assetData=@$w/photo.png" -F deviceAssetId=one -F deviceId=test -F fileCreatedAt=2026-01-02T03:04:05.000Z -F fileModifiedAt=2026-01-02T03:04:05.000Z http://127.0.0.1:12283/api/assets | jq -r .id)"; [ ${#photo} -gt 20 ] || fail "Immich takes no photo, even before the move: $photo"
 sleep 5; sudo podman stop -t 30 im-server im-redis im-db >/dev/null; sudo podman pod rm -f im >/dev/null
 echo '{"apps": {"immich": {"on": true}}}' > "$h/.config/nimbus/server-apps.json"; echo "{\"immich\": {\"db\": \"$db\"}}" > "$h/.local/state/nimbus/server-apps-secrets.json"; chmod 600 "$h/.local/state/nimbus/server-apps-secrets.json"
+# (its service as Debian's Mantel wrote it when Mantel came from the Hearth Store: with the path of that copy, which isn't in the new Hearth)
+u="$h/.config/systemd/user"; printf '[Unit]\nDescription=Hearth server app: %%i\n[Service]\nExecStart=/usr/bin/python3 /home/sam/.local/share/hearth/parts/mantel/shell/hearth-server-apps run %%i\n' > "$u/hearth-app@.service"
+printf '[Unit]\nDescription=Hearth server app %%i, a minute after sign-in\n[Timer]\nOnStartupSec=1min\n[Install]\nWantedBy=timers.target\n' > "$u/hearth-app@.timer"; ln -s "/home/sam/.config/systemd/user/hearth-app@.timer" "$u/timers.target.wants/hearth-app@immich.timer"
 # Rootless Podman's numbers: root in a container is sam (1000), anybody else there the 600000s (/etc/subuid on that Debian).
 sudo python3 - "$h" <<'P'
 import os, sys

@@ -317,8 +317,8 @@ impl Brought {
 
 // ------------------------------------------------------------------ the look
 
-/// What of a home server was seen to work here after a move, with its data (tests.d/86, 87). What isn't here isn't said to start.
-const SERVER_TRIED: [&str; 2] = ["Shared folders", "oss:vaultwarden"];
+/// What of a home server was seen to work here after a move, with its data (tests.d/86, 87, 92). What isn't here isn't said to start.
+const SERVER_TRIED: [&str; 3] = ["Shared folders", "Jellyfin", "oss:vaultwarden"];
 
 /// What a page calls it: "app:ID" (Settings' Server apps), "oss:NAME" (Hearth's open-source servers), or a container's own name.
 pub fn server_name(key: &str) -> String {
@@ -1362,7 +1362,7 @@ mod tests {
         let w = server_words(&[], &server_apps(&d), false);
         assert!(w.iter().all(|a| a["starts"] == false && a["why"].as_str().unwrap().contains("containers")));
         let w = server_words(&["Shared folders", "Jellyfin"], &["app:immich".into(), "oss:vaultwarden".into(), "app:vaultwarden".into()], true);
-        assert_eq!(w.iter().map(|a| (a["name"].as_str().unwrap(), a["starts"] == true)).collect::<Vec<_>>(), [("Shared folders", true), ("Jellyfin", false), ("Immich", false), ("Vaultwarden", true), ("Vaultwarden", false)]);
+        assert_eq!(w.iter().map(|a| (a["name"].as_str().unwrap(), a["starts"] == true)).collect::<Vec<_>>(), [("Shared folders", true), ("Jellyfin", true), ("Immich", false), ("Vaultwarden", true), ("Vaultwarden", false)]);
         assert!(w[2]["why"].as_str().unwrap().contains("Not tried"));
         put(&d, ".config/nimbus/server-apps.json", "{");
         assert_eq!(server_apps(&d).len(), 2, "a list that can't be read isn't none");
