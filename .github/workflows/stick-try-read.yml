@@ -1,4 +1,4 @@
-# A few lines of the sources that are built, read out.
+# Is what the server sends for grim 1.5.0 now the same source as its tag? (its archive's checksum isn't the recorded one any more)
 name: Hearth from scratch, sources read
 on:
   push:
@@ -10,9 +10,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          line=$(grep '^upower ' os-bases/scratch/recipes/list.d/20-services.list); set -- $line; curl -fsSL --retry 5 -o up.tgz "$3"; echo "$4  up.tgz" | sha256sum -c; mkdir up; tar xzf up.tgz -C up --strip-components=1
-          say() { awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$1::/"; echo; }
-          sed -n '412,480p' up/src/up-device-battery.c | say "UPower, at a battery's first look"
-          { sed -n '270,300p' up/src/up-kbd-backlight.c; grep -nE 'write \(|pwrite' up/src/up-kbd-backlight.c; } | say "UPower, keyboard light"
+          u=https://gitlab.freedesktop.org/emersion/grim; git clone -q --branch v1.5.0 $u g; cd g; c=$(git rev-parse HEAD); mkdir ../tag; git archive HEAD | tar x -C ../tag; cd ..
+          { echo "tag v1.5.0 is $c, tree $(git -C g rev-parse 'HEAD^{tree}')"
+          for i in 1 2 3 4 5 6; do curl -fsSL --retry 5 -D h -o a$i.gz $u/-/archive/v1.5.0/grim-v1.5.0.tar.gz; rm -rf x; mkdir x; tar xzf a$i.gz -C x --strip-components=1
+            echo "$i: gz $(sha256sum < a$i.gz | cut -c1-12) $(stat -c %s a$i.gz) bytes, tar inside $(zcat a$i.gz | sha256sum | cut -c1-12), $(diff -r x tag >/dev/null && echo 'every file is the tag'"'"'s' || echo DIFFERENT) $(grep -i '^x-gitlab-meta\|^via\|^age' h | tr -d '\r' | cut -c1-80 | tr '\n' ' ')"; sleep 20; done
+          echo "recorded: 9e72a98f7621"; for l in 1 6 9; do echo "gzip -$l of that tar: $(zcat a1.gz | gzip -n -$l | sha256sum | cut -c1-12)"; done; } | tee r; awk 'BEGIN{ORS="%0A"} {print}' r | sed 's/^/::notice title=grim::/'
