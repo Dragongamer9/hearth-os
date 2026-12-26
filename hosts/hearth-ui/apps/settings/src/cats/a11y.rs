@@ -251,7 +251,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     // ------------------------------------------------ screen reader
     c = c.push(head(&p, "Screen reader"));
     let sr = kit::b_of(&sv, "screenReader");
-    c = c.push(irow(&p, Ic::G(G::Sound), if kit::b_of(&av, "ownReader") { "Screen reader" } else { "Screen reader (Orca)" }, if st.st.is_none() { "Checking…" } else if !kit::b_of(&av, "orca") { "Orca isn't installed" } else { "Reads out what's on the screen and what you type. Super+Alt+S turns it on or off" }, switch(&p, sr, Some(ch(json!({"screenReader": !sr}), true)))));
+    c = c.push(irow(&p, Ic::G(G::Sound), if kit::b_of(&av, "ownReader") { "Screen reader" } else { "Screen reader (Orca)" }, if st.st.is_none() { "Checking…" } else if !kit::b_of(&av, "orca") { "Orca isn't installed" } else if kit::b_of(&av, "ownReader") { "Reads out the desktop, the browser and what you type; Hearth's own apps, like this one, are still silent. Super+Alt+S turns it on or off" } else { "Reads out what's on the screen and what you type. Super+Alt+S turns it on or off" }, switch(&p, sr, Some(ch(json!({"screenReader": !sr}), true)))));
 
     // ------------------------------------------------ typing and the mouse (kaccessrc: Firebox's and KWin's)
     c = c.push(head(&p, if kw.saving > 0 { "Typing and the mouse · saving…" } else { "Typing and the mouse" }));
