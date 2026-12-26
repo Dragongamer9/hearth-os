@@ -421,9 +421,13 @@ for wm in ('firebox', 'labwc'):
     whole, words = settle('%s-%s-0-whole' % (CARD, wm)), pc.words
     # The wallpaper moves by itself on a card that draws in 3D (Wallpaper.qml): how much, with nobody touching the screen. Then what's
     # written on the bar and the dock is compared, and not every dot.
-    time.sleep(20)
-    moves = differ(whole, look('%s-%s-0-later' % (CARD, wm))[1])
-    say('  by itself %.1f %% of the screen changes in 20 s' % (moves * 100))
+    moves, t0 = 0, time.time()
+    for k in range(1 if CARD == 'std' else 5):
+        time.sleep(20)
+        now = look('%s-%s-0-later%d' % (CARD, wm, k))[1]
+        moves = max(moves, differ(whole, now))
+        far = [abs(a - b) for a, b in zip(whole[::300], now[::300])]
+        say('  drift: untouched for %.0f s, %.1f %% of the screen differs (on average %.1f of 255)' % (time.time() - t0, differ(whole, now) * 100, sum(far) / max(len(far), 1)))
     for n in (1, 2):
         screen_is('off')
         time.sleep(3)
@@ -433,6 +437,8 @@ for wm in ('firebox', 'labwc'):
         time.sleep(5)
         now = settle('%s-%s-%d-same' % (CARD, wm, n))
         same = differ(whole, now)
+        far = [abs(a - b) for a, b in zip(whole[::300], now[::300])]
+        say('  drift: %.0f s after the first picture, with the screen gone in between, %.1f %% differs (on average %.1f of 255)' % (time.time() - t0, same * 100, sum(far) / max(len(far), 1)))
         if moves < 0.005:
             check('%s: the whole desktop is there again as it was (%d), %.1f %% of it differs' % (wm, n, same * 100), same < 0.03, 'it said: %s · now: %s' % (words[:300], pc.words[:300]))
         else:
