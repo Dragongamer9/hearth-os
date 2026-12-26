@@ -512,11 +512,28 @@ fn installed_apps(installation: &Path) -> Vec<String> {
     v
 }
 
+/// A command's end, or an error when it takes longer than `most`: nothing here may wait for ever for a program that doesn't answer.
+/// (For programs that say little and leave nothing running.)
+fn within(c: &mut std::process::Command, most: std::time::Duration) -> R<std::process::Output> {
+    use std::process::Stdio;
+    let mut child = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("it doesn't start ({e})"))?;
+    let end = std::time::Instant::now() + most;
+    while child.try_wait().map_err(e2s)?.is_none() {
+        if std::time::Instant::now() > end {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("it didn't answer in {} seconds", most.as_secs()));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    child.wait_with_output().map_err(e2s)
+}
+
 /// Apps that came along stay in the version Debian has while both systems use their data: an older app may not be able to read what a newer one
 /// wrote. Flatpak's own way for it (a mask): `flatpak update` and the Store leave them alone, on this system only. `on` false: they
-/// update again.
+/// update again. Nothing of it needs the internet.
 fn hold(installation: &Path, apps: &[String], on: bool) -> R<()> {
-    let run = |args: &[&str]| std::process::Command::new("flatpak").args(args).env("FLATPAK_SYSTEM_DIR", installation).env("LC_ALL", "C").stdin(std::process::Stdio::null()).output().map_err(|e| format!("flatpak doesn't start ({e})"));
+    let run = |args: &[&str]| within(std::process::Command::new("flatpak").args(args).env("FLATPAK_SYSTEM_DIR", installation).env("LC_ALL", "C"), std::time::Duration::from_secs(30)).map_err(|e| format!("flatpak: {e}"));
     let have = run(&["mask", "--system"])?;
     if !have.status.success() {
         return Err(format!("flatpak: {}", String::from_utf8_lossy(&have.stderr).trim()));
@@ -539,8 +556,16 @@ fn held() -> Vec<String> {
     std::fs::read(HELD).ok().and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()).unwrap_or_default()
 }
 
+/// Those of them that really are held now, as Flatpak's own settings say it.
+fn really_held(installation: &Path, apps: Vec<String>) -> Vec<String> {
+    let set = std::fs::read_to_string(installation.join("repo/config")).unwrap_or_default();
+    let masked: Vec<&str> = set.lines().filter_map(|l| l.trim().strip_prefix("xa.masked")).flat_map(|l| l.split(['=', ';', '/', ' '])).collect();
+    apps.into_iter().filter(|a| masked.contains(&a.as_str())).collect()
+}
+
 /// What only has to be there: the picture of the home folders, how the drive was, and this Hearth's copy of the apps from Flathub.
-fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<()> {
+/// The answer: what the person should know that didn't stop it.
+fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<Option<String>> {
     let ours = top.join(OURS);
     std::fs::create_dir_all(&ours).map_err(e2s)?;
     let note = ours.join(BEFORE);
@@ -555,7 +580,7 @@ fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<()> {
         stage("snapshot", 2.0, "Keeping your files as they are now");
         btrfs::snapshot(&top.join("home"), &was).map_err(|e| format!("a picture of the home folders can't be made ({e})"))?;
     }
-    let apps = top.join(FLATPAK);
+    let (apps, mut note) = (top.join(FLATPAK), None);
     if flatpak && !apps.exists() {
         stage("apps", 4.0, "Bringing your apps from Flathub");
         // Under another name until all of it is there: a power cut leaves half of one.
@@ -565,11 +590,14 @@ fn put_aside(o: &Old, top: &Path, flatpak: bool) -> R<()> {
         }
         btrfs::create(&half).map_err(e2s)?;
         btrfs::copy_tree(&top.join(DEPLOY).join("var/lib/flatpak"), &half).map_err(|e| format!("the apps from Flathub can't be brought along ({e})"))?;
-        hold(&half, &installed_apps(&half), true).map_err(|e| format!("the apps from Flathub can't be kept in the version they have ({e})"))?;
+        if let Err(e) = hold(&half, &installed_apps(&half), true) {
+            note = Some(format!("Your apps from Flathub came along, but they aren't held in the version they have ({e}). Don't update them until you've chosen which Hearth to keep"));
+        }
         done(&half)?;
         std::fs::rename(&half, &apps).map_err(e2s)?;
     }
-    done(top)
+    done(top)?;
+    Ok(note)
 }
 
 /// Makes room at the end of Debian's partition. The file system gets smaller first, then its partition.
@@ -653,14 +681,20 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
         return Err(format!("this Hearth doesn't know the time zone {}. Nothing was changed", p.timezone));
     }
     install::divide(LEAST, src.size, FILES)?;
-    {
+    let note = {
         let _held = install::hold(&disk);
         let top = Open::top(&o.dev, true)?;
-        put_aside(o, &top.0, b.home.as_ref().is_some_and(|h| h.flatpak.is_some()))?;
+        let note = put_aside(o, &top.0, b.home.as_ref().is_some_and(|h| h.flatpak.is_some()))?;
         make_room(o, top)?;
-    }
+        note
+    };
     p.from = Some(b);
-    install::put_on(&p, src)
+    let mut done = install::put_on(&p, src)?;
+    if let Some(n) = note {
+        println!("log: {n}");
+        done["note"] = n.into();
+    }
+    Ok(done)
 }
 
 /// It's all there already (the power went at the very end, or the person wants to try it again): the next start is this Hearth's.
@@ -697,7 +731,7 @@ pub fn ordered(order: &[u16], ours: &[u16], first: bool) -> Vec<u16> {
 pub fn status() -> Value {
     let both = matches!(home::read(Path::new(home::FILE)), Ok(Some(_)) | Err(_));
     let first = our_esp().ok().map(|id| install::entries_on(&id)).and_then(|ours| install::boot_order().first().map(|n| ours.contains(n)));
-    json!({"beside": both && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists(), "heldApps": if first == Some(true) { Vec::new() } else { held() }})
+    json!({"beside": both && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists(), "heldApps": if first == Some(true) { Vec::new() } else { really_held(Path::new("/var/lib/flatpak"), held()) }})
 }
 
 /// `first`: this Hearth starts from now on. Otherwise the one from before does again.
@@ -727,7 +761,10 @@ pub fn put_first(first: bool) -> R<Value> {
     let apps = held();
     let there = Path::new("/var/lib/flatpak/repo").is_dir() && !apps.is_empty();
     if there && !first {
-        hold(Path::new("/var/lib/flatpak"), &apps, true).map_err(|e| format!("the apps from Flathub can't be kept in their version ({e})"))?;
+        // (never in the way of going back)
+        if let Err(e) = hold(Path::new("/var/lib/flatpak"), &apps, true) {
+            println!("log: the apps from Flathub aren't held in their version: {e}");
+        }
     }
     if want != order {
         install::set_boot_order(&want)?;
@@ -1014,6 +1051,26 @@ mod tests {
         let mut out = Vec::new();
         differences(&d.join("was"), &d.join("now"), "", &mut out);
         assert_eq!(out, ["*sam/b", "-sam/gone", "+sam/new", "+sam/new/c"]);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_program_that_never_answers_is_not_waited_for() {
+        let t = std::time::Instant::now();
+        let e = within(std::process::Command::new("sleep").arg("60"), std::time::Duration::from_secs(1)).unwrap_err();
+        assert!(e.contains("didn't answer") && t.elapsed().as_secs() < 10, "{e}");
+        assert_eq!(within(std::process::Command::new("echo").arg("yes"), std::time::Duration::from_secs(20)).unwrap().stdout, b"yes\n");
+        assert!(within(&mut std::process::Command::new("no-such-program-here"), std::time::Duration::from_secs(1)).is_err());
+    }
+
+    #[test]
+    fn only_apps_that_are_held_are_said_to_be() {
+        let d = std::env::temp_dir().join(format!("hearth-held-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("repo")).unwrap();
+        let apps = || vec!["org.example.App".to_string(), "org.example.Ap".to_string()];
+        assert!(really_held(&d, apps()).is_empty());
+        std::fs::write(d.join("repo/config"), "[core]\nmode=bare-user-only\nxa.masked=app/org.example.App/*;\n[remote \"x\"]\nurl=org.example.Ap\n").unwrap();
+        assert_eq!(really_held(&d, apps()), ["org.example.App"]);
         std::fs::remove_dir_all(d).unwrap();
     }
 

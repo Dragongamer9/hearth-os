@@ -35,6 +35,7 @@ for n in 1 2 3; do
   deb "real-deb$n"                                             # nobody said "keep"
   from_stick "real-undo$n" "$pc" undo "$v" || fail "undoing ($n)"; has "real-undo$n" UNDONE
   sfdisk -d "$pc" | grep -v '^device' | sed "s#$pc##" | diff "$w/table.before" - || fail "the partitions aren't what they were ($n)"
+  table_right "$pc" "after undoing ($n)"
   deb "real-end$n"
 done
 rm -f "$pc" "$w/stick.img" "${w:?}"/*.steps

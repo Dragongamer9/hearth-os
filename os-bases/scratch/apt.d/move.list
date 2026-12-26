@@ -3,3 +3,4 @@ btrfs-progs
 grub-efi-amd64-bin
 grub-common
 busybox-static
+gdisk

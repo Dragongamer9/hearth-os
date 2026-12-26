@@ -79,8 +79,10 @@ Both systems use the same folders. Until "Keep using this one", Debian has to be
 | The drives' letters | one file, the same form in both |
 | Everything else (settings, keyring, Steam, Flatpak's data) | shared. The folders as they were are kept (a snapshot, until `undo`), `changed` names what's different, `restore` puts one back |
 
-Not solved: an app from Flathub that's updated here may use its data in a newer form than Debian's copy of the app reads. Updating it on Debian too
-puts that right; Debian isn't told to.
+An app from Flathub that's updated here may use its data in a newer form than Debian's copy of the app reads. So the apps that came along keep the
+version they have until somebody has chosen "keep" (`hold` in `moving.rs`); after that they update as always. Holding them needs no
+internet; if Flatpak doesn't answer in 30 seconds the move says so and goes on, and `status` lists only what's really held. Not solved: an app that's got here and
+not on Debian, or one updated after "keep" and used on Debian again later.
 
 ## What was tried
 

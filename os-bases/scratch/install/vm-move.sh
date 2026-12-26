@@ -19,3 +19,9 @@ move_steps() {
   steps run < <(echo "hearth-move look > /run/look; jq -c . /run/look; jq -c '$PLAN' /run/look > /run/plan; hearth-move run < /run/plan && echo MOVED")
   steps undo < <(echo "hearth-move look | jq -c '$PLAN' > /run/plan; hearth-move undo < /run/plan && echo UNDONE")
 }
+# The drive's list of partitions: both copies of it whole and the same, as another program (sgdisk) and the bytes say.
+table_right() { # IMG WHEN
+  local s; s="$(sgdisk -v "$1" 2>&1)" || fail "the partition table, $2: $(tr '\n' ' ' <<<"$s")"
+  grep -q '^No problems found' <<<"$s" && ! grep -qiE 'problem:|mismatch|corrupt|differ|damaged' <<<"$s" || fail "the partition table, $2: $(tr '\n' ' ' <<<"$s")"
+  cmp <(dd if="$1" bs=512 skip=2 count=32 status=none) <(tail -c $((33 * 512)) "$1" | head -c $((32 * 512))) || fail "the partition table's two copies differ, $2"
+}

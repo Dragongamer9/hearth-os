@@ -62,6 +62,7 @@ for n in 1 2 3; do
     debian_starts "deb-back$n" "$pc" "$v"; from_stick "undo$n" "$pc" undo "$v" || fail "undoing from the stick"; has "undo$n" UNDONE
   else debian_starts "deb-back$n" "$pc" "$v" from-debian; has "deb-back$n" UNDONE-FROM-DEBIAN; fi
   table "$pc" > "$w/table.after"; diff "$w/table.before" "$w/table.after" || fail "the partitions aren't what they were ($n)"
+  table_right "$pc" "after undoing ($n)"
   debian_starts "deb-end$n" "$pc" "$v"
 done
 l="$(sudo losetup -fP --show "$pc")"; sudo btrfs check --readonly "${l}p3" > "$w/check.txt" 2>&1 || { sudo losetup -d "$l"; tail -20 "$w/check.txt"; fail "Debian's file system"; }
