@@ -1,11 +1,11 @@
 # Hearth from scratch: firmware updates' own pieces (recipes/list.d/75-firmware.list), looked up and built with what an earlier run
-# built (BUILT), without the rest of the system. Free machine. (try: 1798325423)
+# built (BUILT), without the rest of the system. Free machine. (try: 1798326113)
 name: Hearth from scratch, firmware updates tried
 on:
   push:
     branches: ['hearth/scratch-out']
     paths: ['.github/workflows/scratch-fwupd-try.yml']
-permissions: { contents: read, actions: read }
+permissions: { contents: write, actions: read }
 concurrency: { group: scratch-fwupd-try, cancel-in-progress: true }
 jobs:
   apps:
@@ -14,13 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          sudo apt-get update -qq; sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev libudev-dev libasound2-dev libpipewire-0.3-dev libclang-dev pkg-config musl-tools >/dev/null
-          f=0
+          sudo apt-get update -qq; sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev libwayland-dev libxkbcommon-dev libudev-dev libasound2-dev libpipewire-0.3-dev libclang-dev pkg-config musl-tools >/dev/null
+          f=0; export PYTHONUTF8=1 LANG=C.UTF-8
           t() { n=$1; shift; "$@" > $n.log 2>&1 || { f=1; { grep -B2 -A22 -E '^error|panicked|FAILED|^(FAIL|ERROR):' $n.log || tail -40 $n.log; } | head -150 | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; }; grep -hE '^test result|^Ran ' $n.log | head -3 | sed "s/^/::notice title=$n::/" || true; }
           t apps cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app -p hearth-notes -p hearth-helper -- --test-threads=1
           t tools cargo test --manifest-path hosts/hearth-tools/Cargo.toml
           t core cargo test --manifest-path hosts/hearth-core/Cargo.toml version
-          t words python3 -m unittest hosts/linux/test/test_hearth_os_words.py hosts/linux/test/test_system_settings_114.py hosts/linux/test/test_mockups.py hosts/linux/test/test_scratch_parity.py
+          t words python3 -m unittest hosts/linux/test/test_hearth_os_words.py hosts/linux/test/test_system_settings_114.py hosts/linux/test/test_mockups.py hosts/linux/test/test_scratch_parity.py hosts/linux/test/test_hearth_steam_mode.py hosts/linux/test/test_settings_persistence.py hosts/linux/test/test_settings_redesign.py hosts/linux/test/test_scratch_sources.py
           exit $f
   build:
     runs-on: ubuntu-24.04
@@ -63,3 +63,14 @@ jobs:
 # 7
 # 8
 # 9
+  # Only for a picture of Steam's sign-in window (the games' own test, on the system its last green run made).
+  picture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52011963396" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          os-bases/scratch/ci-system.sh out && command -v convert || sudo apt-get install -y -qq imagemagick >/dev/null
+          timeout 6600 bash os-bases/scratch/tests.d/40-games.sh out > g.log 2>&1 || { grep -E '^GAMES BAD|^error' g.log | cut -c1-300 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=games::/'; echo; }
+          identify hearth-scratch-steam-sign-in.png | sed 's/^/::notice title=The picture::/'; gh release upload hearth-scratch-pictures hearth-scratch-steam-sign-in.png --clobber
