@@ -4,7 +4,7 @@
 // "Must Have For Xodus Nexus" in red under it. Closing it keeps Hearth Browser and it isn't shown again; Settings ›
 // Web browser changes it any time. Your choice is saved by the hearth-browser helper (one key, atomic, .bak).
 // It never comes over what you're doing (it did, and the Enter meant for a window under it picked a browser): it waits until no window is
-// open and no menu has the keys, and steps aside, not answered, when a window opens. So while it's there the keys are its, a
+// open, no menu has the keys and the first start's page is answered (SettingsNav.calm), and steps aside, not answered, when a window opens. So while it's there the keys are its, a
 // controller's too: Left/Right, A to pick, B to close. Loaded by shell.qml by file name, so a problem here only loses this.
 import QtQuick
 import QtQuick.Layouts
@@ -18,10 +18,11 @@ Scope {
     property bool shown: false
     property bool waiting: false     // to be asked, at a calm moment
     property bool opened: false      // by the person (or being answered): it stays, whatever opens
-    readonly property bool windowsOpen: WinList.toplevels.values.some(t => !t.minimized)
-    onWindowsOpenChanged: if (windowsOpen && shown && !opened && !busy) { shown = false; waiting = true; }
+    readonly property bool aside: SettingsNav.windowsOpen || SettingsNav.firstStartDue
+    onAsideChanged: if (aside && shown && !opened && !busy) { shown = false; waiting = true; }
     onShownChanged: SettingsNav.browserPickShown = shown
-    Timer { interval: 4000; running: bp.waiting && !bp.shown && !bp.windowsOpen && !SettingsNav.menuKeys; onTriggered: { bp.waiting = false; bp.opened = false; bp.shown = true; } }
+    onWaitingChanged: SettingsNav.browserPickWaiting = waiting
+    Timer { interval: 4000; running: bp.waiting && !bp.shown && SettingsNav.calm; onTriggered: { bp.waiting = false; bp.opened = false; bp.shown = true; } }
     property int pick: 0
     property bool busy: false
     property string line: ""
