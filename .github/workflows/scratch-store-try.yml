@@ -7,7 +7,7 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-store-try, cancel-in-progress: true }
-# try 3. MADE: a run of this workflow whose recipes and apps are used again ("" makes them).
+# try 4. MADE: a run of this workflow whose recipes and apps are used again ("" makes them).
 env: { RUN: "51684522956", MADE: "" }
 jobs:
   units:
@@ -43,14 +43,23 @@ jobs:
           touch before; sleep 1
           os-bases/scratch/cbase.sh out > c.log 2>&1 || said c.log recipes
           grep -a '^::notice' c.log
-          mkdir -p made/sys made/apps; (cd out/sysroot && find usr/bin usr/lib usr/libexec usr/share -newer ../../before \( -type f -o -type l \) | grep -vE '\.(a|h)$' | tar -cf - -T - | tar -C ../../made/sys -xf -)
-          { cargo build --release --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store -p hearth-settings-app --target-dir t; } > b.log 2>&1 || said b.log apps
-          cp t/release/hearth-store-app t/release/hearth-settings-app made/apps/; strip made/apps/*
+          mkdir -p made/sys; (cd out/sysroot && find usr/bin usr/lib usr/libexec usr/share -newer ../../before \( -type f -o -type l \) | grep -vE '\.(a|h)$' | tar -cf - -T - | tar -C ../../made/sys -xf -)
           find made -type f | wc -l; du -sh made; ls made/sys/usr/lib made/sys/usr/bin | tr '\n' ' ' | sed 's/^/::notice title=made::/'; echo
       - uses: actions/upload-artifact@v4
         with: { name: store-made, path: made, retention-days: 14 }
+  apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null; mkdir apps
+          cargo build --release --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-store -p hearth-settings-app --target-dir t > b.log 2>&1 || { grep -A12 '^error' b.log | head -90 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=apps $f::/"; echo; done; exit 1; }
+          cp t/release/hearth-store-app t/release/hearth-settings-app apps/; strip apps/*
+      - uses: actions/upload-artifact@v4
+        with: { name: store-apps, path: apps, retention-days: 14 }
   used:
-    needs: made
+    needs: [made, apps]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     strategy: { fail-fast: false, matrix: { what: ["store", "store-parts", "store-bad"] } }
@@ -59,6 +68,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: store-made, path: made }
+      - uses: actions/download-artifact@v4
+        with: { name: store-apps, path: made/apps }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out >/dev/null
