@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 339,
+  "serial": 340,
   "apps": [
     {
       "id": "command-center",
@@ -251,15 +251,14 @@
       "open": "hearth-files-app",
       "part": {
         "id": "hearth-files-app",
-        "version": "1.18.9",
+        "version": "1.18.10",
         "os": "1.18",
         "path": "hearth-files-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.9/hearth-files-app-1.18.9.tar.gz",
-        "sha256": "64003d1d883492032210ac69c03cd5578d941484539f3d4f21a5ed6fd07815e8",
-        "size": 9095578,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.10/hearth-files-app-1.18.10.tar.gz",
+        "sha256": "609e72fc19d9221fad558a0c727642ae570008886f3d121414ad7efd3a68be0b",
+        "size": 9099758,
         "notes": [
-          "An AppImage on a USB stick starts, from a copy in Applications when the stick can't run apps",
-          "An AppImage that isn't marked as runnable yet is asked about first"
+          "Settings that can't be read for a moment are kept as they are, never written over with the defaults"
         ]
       },
       "group": "apps"
