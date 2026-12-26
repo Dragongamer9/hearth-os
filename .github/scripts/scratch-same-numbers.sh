@@ -23,8 +23,9 @@ if [ "$kind" = debian ]; then
   sudo mount -o subvol=root "${loop}p3" "$W/m" || { echo "WRONG: couldn't open the installed system"; exit 1; }
   dep=$(sudo sh -c "ls -d $W/m/ostree/deploy/default/deploy/*.0 | head -1"); sudo grep -h '^\(PRETTY_NAME\|VERSION\)=' "$dep/usr/lib/os-release"
   # The test's own line in, as Hearth from scratch has one (hearth.test.shell): a shell on the second serial port, used by nothing else.
+  # (Ended at once when the PC turns off: a shell like this one takes no notice of being asked, and turning off waited 90 seconds for it.)
   sudo mkdir -p "$dep/etc/systemd/system/multi-user.target.wants"
-  printf '%s\n' '[Unit]' 'Description=The test line' '[Service]' 'ExecStart=/bin/bash --noprofile --norc' 'StandardInput=tty' 'StandardOutput=tty' 'StandardError=tty' 'TTYPath=/dev/ttyS1' 'Restart=always' 'RestartSec=1' \
+  printf '%s\n' '[Unit]' 'Description=The test line' '[Service]' 'ExecStart=/bin/bash --noprofile --norc' 'StandardInput=tty' 'StandardOutput=tty' 'StandardError=tty' 'TTYPath=/dev/ttyS1' 'Restart=always' 'RestartSec=1' 'KillSignal=SIGKILL' \
     | sudo tee "$dep/etc/systemd/system/hearth-ci-line.service" >/dev/null
   sudo ln -sf /etc/systemd/system/hearth-ci-line.service "$dep/etc/systemd/system/multi-user.target.wants/hearth-ci-line.service"
   sync; sudo umount "$W/m"; sudo losetup -d "$loop"
