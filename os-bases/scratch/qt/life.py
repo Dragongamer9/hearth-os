@@ -607,12 +607,94 @@ def wifiwrong():
     check('the right password joins it', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device')[0])
     time.sleep(4)
     shot('joined-after-all')
-    # ---- what nmcli itself says for a wrong password, as Settings runs it (the words Settings has to understand)
-    pc.run('nmcli connection delete "Hearth Test"')
+    forget()
+
+
+SAVED = 'nmcli -t -f NAME,TYPE connection | grep wireless'
+
+
+def forget():
+    """Forget, for a saved network nearby that isn't connected, and for one that isn't in reach."""
+    pc.run('nmcli connection down "Hearth Test"; nmcli connection add type wifi ifname "*" con-name "Far Away" ssid "Far Away" autoconnect no')
+    settings_page('home')
     time.sleep(3)
-    put('/tmp/nm.py', "import subprocess\nr = subprocess.run(['nmcli', '--ask', 'device', 'wifi', 'connect', 'Hearth Test'], input='wrong word 1\\n', capture_output=True, text=True)\nprint(r.returncode, repr(r.stdout[-900:]), repr(r.stderr[-900:]))")
-    say('nmcli says: ' + session('python3 -I /tmp/nm.py', 100)[0])
-    say('and keeps: ' + pc.run('nmcli -c no -f NAME,TYPE connection')[0])
+    settings_page('wifi')
+    time.sleep(10)
+    shot('forget-both')
+    for name in ('Hearth Test', 'Far Away'):
+        row = pc.find(name, tries=2, left=pc.w * 0.25)
+        b = row and pc.find('Forget', tries=2, left=pc.w * 0.4, top=row[1] - 30, bottom=row[1] + 45)
+        if not check('%s can be forgotten' % name, bool(b), pc.words[:600]):
+            continue
+        pc.click(*b)
+        time.sleep(1.5)
+        shot('forget-asked-' + name.split()[0])
+        again = pc.find('Forget', tries=2, left=pc.w * 0.5, top=b[1] + 30, bottom=b[1] + 120, exact=True)
+        if check('and it asks once more', again is not None and name in pc.run(SAVED)[0], pc.words[:600]):
+            pc.click(*again)
+            check('%s is gone' % name, pc.until('! { %s | grep -q "%s"; }' % (SAVED, name), 15), pc.run(SAVED)[0])
+            time.sleep(4)
+            shot('forgotten-' + name.split()[0])
+
+
+def wifiqml():
+    """The same in Mantel's own Settings, which opens where the Rust one isn't."""
+    pc.run('mount --bind /dev/null /bin/hearth-settings-app; pkill -u %s -x quickshell' % ME)
+    time.sleep(15)
+    pc.until('pgrep -u %s -x quickshell' % ME, 40)
+    time.sleep(8)
+    wifiwrong()
+
+
+def wifiout():
+    """After a wrong password was kept: does a restart clear it, and is there a way out in Settings?"""
+    near()
+    if not pick():
+        return
+    b = pc.find('Password for', tries=3, left=pc.w * 0.25)
+    if not check('it asks for the password', b is not None, pc.words[:600]):
+        return
+    pc.click(*b)
+    pc.type('wrong word 1')
+    pc.key('ret')
+    time.sleep(3)
+    pc.until('! pgrep -f "nmcli.*wifi connect"', 90)
+    say('kept after the wrong password: ' + pc.run(SAVED)[0])
+    windows_closed()
+    pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+    pc.let_it(20)
+    if not check('it restarts', pc.listen()) or not check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        return
+    say('kept after a restart: ' + (pc.run(SAVED)[0] or 'nothing'))
+    near()
+    time.sleep(3)
+    pc.type(PASSWORD)
+    pc.key('ret')
+    check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120))
+    time.sleep(10)
+    settings_page('wifi')
+    time.sleep(12)
+    shot('after-the-restart')
+    p = pc.find('Add a hidden network', tries=3, left=pc.w * 0.25)
+    if not p:
+        return
+    pc.click(*p)
+    time.sleep(2)
+    shot('hidden')
+    a, b = pc.find('Network name', tries=2, left=pc.w * 0.25), pc.find('Password (leave', tries=1, left=pc.w * 0.25)
+    if check('the hidden network has its two boxes', a and b, pc.words[:600]):
+        pc.click(*a)
+        pc.key('shift-h')
+        pc.type('earth')
+        pc.key('spc', 'shift-t')
+        pc.type('est')
+        pc.click(*b)
+        pc.type('correct horse')
+        shot('hidden-typed')
+        pc.key('ret')
+        check('joined by typing its name as a hidden network', pc.until(ON_AIR, 75) and pc.until(ADDRESS, 20), pc.run('nmcli -c no device; ' + SAVED)[0])
+        time.sleep(4)
+        shot('hidden-joined')
 
 
 def clip():
@@ -626,7 +708,7 @@ def clip():
     pc.key('a', 'b')
     time.sleep(1)
     shot('typed-by-hand')
-    for name, cmd in (('wtype-word', 'wtype hello'), ('wtype-ctrl-v', 'wtype -M ctrl -k v -m ctrl'), ('wtype-ctrl-v-slow', 'wtype -s 200 -M ctrl -s 50 -k v -s 50 -m ctrl'), ('hand-ctrl-v', None)):
+    for name, cmd in (('wtype-word', 'wtype hello'), ('wtype-ctrl-v', 'wtype -M ctrl -k v -m ctrl'), ('wtype-ctrl-v-text', 'wtype -M ctrl v -m ctrl'), ('hearth-type-ctrl-v', 'HEARTH_TYPE_ROUTE=kwin python3 /usr/share/nimbus/desktop/shell/hearth-type -M ctrl -k v -m ctrl'), ('hand-ctrl-v', None)):
         if cmd:
             say('%s: %s' % (name, session(cmd + '; echo "ended $?"')))
         else:
@@ -651,6 +733,7 @@ def clip():
     time.sleep(3)
     shot('from-the-list')
     say('now to paste: ' + session('timeout 5 wl-paste')[0])
+    check('what was picked in the list is in the text', pc.words.lower().replace(' ', '').count('thingcopied') >= 3, pc.words[:400])
     windows_closed()
 
 
@@ -1267,7 +1350,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'rows': rows}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'packed': packed, 'speed': speed, 'clip': clip, 'wifi': wifi, 'wifiwrong': wifiwrong, 'wifiqml': wifiqml, 'wifiout': wifiout, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
