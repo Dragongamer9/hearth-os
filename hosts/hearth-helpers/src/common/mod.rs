@@ -5,6 +5,7 @@ pub mod busy;
 pub mod evdev;
 pub mod files;
 pub mod json;
+pub mod kconfig;
 pub mod keys;
 pub mod out;
 pub mod run;

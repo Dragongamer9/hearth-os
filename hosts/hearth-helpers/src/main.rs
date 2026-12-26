@@ -11,6 +11,7 @@
 mod common;
 mod switch;
 
+mod access;
 mod buttons;
 mod controller;
 mod gputune;
@@ -40,6 +41,7 @@ fn always(_: &[String]) -> bool { true }
 /// One line a program, in alphabetical order.
 #[rustfmt::skip]
 const PROGRAMS: &[Program] = &[
+    Program { name: "hearth-access", run: access::run, stays: never },
     Program { name: "hearth-buttons", run: buttons::run, stays: buttons::stays },
     Program { name: "hearth-controller", run: controller::run, stays: controller::stays },
     Program { name: "hearth-gputune", run: gputune::run, stays: never },

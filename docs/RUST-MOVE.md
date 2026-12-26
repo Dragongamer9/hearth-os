@@ -35,6 +35,7 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-hhd | 611 | SetHandheld.qml, hearth-core hhd.rs, hearth-controller, hearth-power | Rust written, not built or tested yet | |
 | hearth-controller | 556 | SetController.qml, hearth-core guide.rs, nimbus-session (`watch`) | Rust written, not built or tested yet | |
 | hearth-power | 439 | Quick Access, Settings › Power, hearth-core, the Hearth Link plugin | Rust written, not built or tested yet | |
+| hearth-access | 818 | SetAccessibility.qml, hearth-core access.rs, nimbus-session; hearth-system loads the Python file itself for rc.xml | Rust written (Firebox, labwc, Game Mode), not built or tested yet | |
 
 ## Not moved, and why
 
@@ -44,5 +45,5 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-type | On Firebox and labwc it only becomes `wtype`; the rest (its own typing service) is for KWin, which is retired |
 | hearth-overlay | A shell script that sets up Hearth Overlay's programs, not Python; its app is already Rust (hosts/hearth-ui/apps/overlay) |
 | hearth-controller with InputPlumber | Not on Hearth OS any more (Handheld Daemon is); where it does run, the Rust one hands over to the Python one |
-| hearth-ptt on KWin | KWin is retired; the Rust one hands that back to the Python one |
+| hearth-ptt and hearth-access on KWin | KWin is retired; the Rust ones hand that back to the Python ones |
 | hearth-pad's `--plasma`, `--osk`, `--gnome` and `--cosmic` | KDE Plasma, GNOME and COSMIC are retired; those modes stay in the Python file, which runs them itself |

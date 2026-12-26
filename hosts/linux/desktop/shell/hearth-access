@@ -37,6 +37,12 @@ Game Mode's Settings › Accessibility through hearth-core's access.* calls). On
   hearth-access look NAME            print the path of a colour filter's .cube file (made if needed)
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-access')
+    except ImportError:
+        pass
 import json
 import os
 import re
