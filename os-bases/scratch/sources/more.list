@@ -1,0 +1,14 @@
+# What's fetched outside recipes/list and the parts' own lists: name version url sha256 ("signed": checked another way where it's fetched;
+# "tag": the project's own tag, fetched with git by the build)
+gcc              13.3.0  https://gcc.gnu.org/pub/gcc/releases/gcc-13.3.0/gcc-13.3.0.tar.xz signed
+glibc            2.39    https://mirrors.kernel.org/gnu/glibc/glibc-2.39.tar.xz f77bd47cf8170c57365ae7bf86696c118adb3b120d3259c64c502d3dc1e2d926
+font-Inter       4.1     https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip 9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e
+ldacbt           2.0.2.6 https://github.com/EHfive/ldacBT/releases/download/v2.0.2.6/ldacBT-2.0.2.6.tar.gz tag
+# Firebox's and labwc's own wlroots, and what that brings (session/programs.sh, hosts/firebox/subprojects)
+firebox-wlroots  0.20    https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/0.20/wlroots-0.20.tar.gz tag
+firebox-scenefx  0.5     https://github.com/wlrfx/scenefx/archive/0.5.tar.gz tag
+firebox-pixman   0.46.4  https://gitlab.freedesktop.org/pixman/pixman/-/archive/pixman-0.46.4/pixman-pixman-0.46.4.tar.gz tag
+firebox-libdrm   2.4.134 https://gitlab.freedesktop.org/mesa/drm/-/archive/libdrm-2.4.134/drm-libdrm-2.4.134.tar.gz tag
+firebox-libxkbcommon 1.11.0 https://github.com/xkbcommon/libxkbcommon/archive/xkbcommon-1.11.0.tar.gz tag
+firebox-libliftoff 0.5.0 https://gitlab.freedesktop.org/emersion/libliftoff/-/archive/v0.5.0/libliftoff-v0.5.0.tar.gz tag
+dictionary-en    4.0.0   https://registry.npmjs.org/dictionary-en/-/dictionary-en-4.0.0.tgz 160cba5e6c0230d43d70b0c929e498566ff2c3c4bcf840318d98ce28e31ee756

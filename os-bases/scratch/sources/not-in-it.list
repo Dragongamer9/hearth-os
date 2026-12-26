@@ -1,0 +1,4 @@
+# Fetched, and nothing of it ends up in the system by that address (the address, then why)
+https://repo.steampowered.com/steam/archive/stable/steam_1.0.0.87.tar.gz the person's own PC gets it from Valve
+https://sourceware.org/pub/binutils/releases/binutils-2.44.tar.xz only builds
+https://curl.se/ca/cacert-2026-12-03.pem the web's certificates (Mozilla, MPL-2.0): a list, kept with its own words at its top

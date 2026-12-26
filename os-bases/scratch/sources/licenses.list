@@ -1,0 +1,324 @@
+# Each part's license by its SPDX name (what the part as a whole is under; a part's own texts say more, file by file). "| FILE": the file of its source
+# that says it, when it isn't an ordinary COPYING or LICENSE. A 32-bit copy (NAME-32) and a font (OFL-1.1) needn't be here.
+acl GPL-2.0-or-later AND LGPL-2.1-or-later | doc/COPYING
+adwaita-icon-theme LGPL-3.0-only OR CC-BY-SA-3.0
+alsa-lib LGPL-2.1-or-later
+alsa-ucm-conf BSD-3-Clause
+alsa-ucm-conf-cros BSD-3-Clause
+appstream LGPL-2.1-or-later
+at-spi2-core LGPL-2.1-or-later
+attr GPL-2.0-or-later AND LGPL-2.1-or-later | doc/COPYING
+bash GPL-3.0-or-later
+basu LGPL-2.1-or-later
+bluez GPL-2.0-or-later AND LGPL-2.1-or-later
+breeze-cursors LGPL-2.1-or-later AND GPL-2.0-or-later
+breeze-icons LGPL-3.0-or-later
+brightnessctl MIT
+btrfs-progs GPL-2.0-only
+bubblewrap LGPL-2.0-or-later
+bzip2 bzip2-1.0.6
+cairo LGPL-2.1-only OR MPL-1.1
+cli11 BSD-3-Clause
+cups Apache-2.0 WITH LLVM-exception
+cups-filters Apache-2.0 WITH LLVM-exception
+curl curl
+dav1d BSD-2-Clause
+dbus AFL-2.1 OR GPL-2.0-or-later
+dbus-python MIT
+desktop-file-utils GPL-2.0-or-later
+dictionary-en (MIT AND BSD)
+diffutils GPL-3.0-or-later
+dnsmasq GPL-2.0-only OR GPL-3.0-only
+dosfstools GPL-3.0-or-later
+duktape MIT
+e2fsprogs GPL-2.0-only AND LGPL-2.0-only AND BSD-3-Clause AND MIT
+e2fsprogs-libs GPL-2.0-only AND LGPL-2.0-only AND BSD-3-Clause AND MIT
+elogind LGPL-2.1-or-later
+espeak-ng GPL-3.0-or-later
+exfatprogs GPL-2.0-or-later
+expat MIT
+fcft MIT
+ffmpeg GPL-3.0-or-later
+findutils GPL-3.0-or-later
+firebox-libdrm MIT | README.rst
+firebox-libliftoff MIT
+firebox-libxkbcommon MIT
+firebox-pixman MIT
+firebox-scenefx MIT
+firebox-wlroots MIT
+flac BSD-3-Clause AND GPL-2.0-or-later AND LGPL-2.1-or-later
+flatpak LGPL-2.1-or-later
+fontconfig HPND-sell-variant AND MIT
+foot MIT
+fprintd GPL-2.0-or-later
+freetype FTL OR GPL-2.0-only
+fribidi LGPL-2.1-or-later
+fuse2 GPL-2.0-only AND LGPL-2.1-only
+fuse3 GPL-2.0-only AND LGPL-2.1-only
+gamescope BSD-2-Clause
+gamescope-libliftoff MIT
+gamescope-reshade BSD-3-Clause
+gamescope-spirv-headers MIT AND Apache-2.0
+gamescope-vkroots MIT OR Apache-2.0
+gamescope-wlroots MIT
+gawk GPL-3.0-or-later
+gcc GPL-3.0-or-later WITH GCC-exception-3.1
+gcr LGPL-2.1-or-later
+gdk-pixbuf LGPL-2.1-or-later
+git GPL-2.0-only
+glib LGPL-2.1-or-later
+glib-networking LGPL-2.1-or-later WITH OpenSSL-exception
+glib-typelibs LGPL-2.1-or-later
+glibc LGPL-2.1-or-later
+gmp LGPL-3.0-or-later OR GPL-2.0-or-later
+gnome-keyring GPL-2.0-or-later AND LGPL-2.1-or-later
+gnupg GPL-3.0-or-later
+gnutls LGPL-2.1-or-later
+gocryptfs MIT AND BSD-3-Clause AND Apache-2.0 | **
+gpgme LGPL-2.1-or-later
+greetd GPL-3.0-only
+grep GPL-3.0-or-later
+grim MIT
+gsettings-desktop-schemas LGPL-2.1-or-later
+gst-libav LGPL-2.1-or-later
+gst-plugins-bad LGPL-2.1-or-later
+gst-plugins-base LGPL-2.1-or-later
+gst-plugins-good LGPL-2.1-or-later
+gst-plugins-ugly LGPL-2.1-or-later
+gstreamer LGPL-2.1-or-later
+gtk3 LGPL-2.1-or-later
+gvfs LGPL-2.0-or-later
+gzip GPL-3.0-or-later
+harfbuzz MIT-Modern-Variant
+hhd LGPL-2.1-or-later
+hicolor-icon-theme GPL-2.0-only
+hostapd BSD-3-Clause
+hwdata GPL-2.0-or-later OR XFree86-1.1
+icu Unicode-3.0
+iio-sensor-proxy GPL-3.0-or-later
+inih BSD-3-Clause
+input-remapper GPL-3.0-or-later
+intel-ucode LicenseRef-Intel-microcode
+iproute2 GPL-2.0-only
+iputils BSD-3-Clause AND GPL-2.0-or-later
+iw ISC
+jansson MIT
+jemalloc BSD-2-Clause
+jq MIT
+json-glib LGPL-2.1-or-later
+kernel-headers GPL-2.0-only WITH Linux-syscall-note
+labwc GPL-2.0-only
+lame LGPL-2.0-or-later
+lcms2 MIT
+ldacbt Apache-2.0
+leptonica BSD-2-Clause | leptonica-license.txt
+less GPL-3.0-or-later OR BSD-2-Clause
+libICE MIT-open-group
+libSM MIT-open-group
+libX11 MIT
+libXau MIT-open-group
+libXcomposite MIT
+libXcursor HPND-sell-variant
+libXdamage HPND-sell-variant
+libXdmcp MIT-open-group
+libXext MIT
+libXfixes MIT
+libXfont2 MIT
+libXi MIT
+libXinerama MIT
+libXmu MIT
+libXrandr HPND-sell-variant
+libXrender HPND-sell-variant
+libXres MIT
+libXt MIT
+libXtst MIT
+libXxf86vm MIT
+libarchive BSD-2-Clause
+libass ISC
+libassuan LGPL-2.1-or-later
+libcap BSD-3-Clause OR GPL-2.0-only
+libcap-ng LGPL-2.1-or-later
+libcupsfilters Apache-2.0 WITH LLVM-exception
+libdecor MIT
+libdisplay-info MIT
+libdrm MIT | README.rst
+libei MIT
+libepoxy MIT
+libevdev MIT
+libffi MIT
+libfontenc MIT
+libfprint LGPL-2.1-or-later
+libfreeaptx LGPL-2.1-or-later
+libgcrypt LGPL-2.1-or-later
+libglvnd MIT | README.md
+libgpg-error LGPL-2.1-or-later
+libgudev LGPL-2.1-or-later
+libgusb LGPL-2.1-or-later
+libical LGPL-2.1-only OR MPL-2.0
+libinput MIT
+libjpeg-turbo BSD-3-Clause AND IJG
+libksba LGPL-3.0-or-later OR GPL-2.0-or-later
+liblc3 Apache-2.0
+libmnl LGPL-2.1-or-later
+libmtp LGPL-2.1-or-later
+libndp LGPL-2.1-or-later
+libnftnl GPL-2.0-or-later
+libnl LGPL-2.1-only
+libnotify LGPL-2.1-or-later
+libogg BSD-3-Clause
+libpng libpng-2.0
+libppd Apache-2.0 WITH LLVM-exception
+libpsl MIT
+libpulse LGPL-2.1-or-later
+libratbag MIT
+librsvg LGPL-2.1-or-later
+libseat MIT
+libseccomp LGPL-2.1-only
+libsecret LGPL-2.1-or-later
+libsndfile LGPL-2.1-or-later
+libsoup LGPL-2.0-or-later
+libtasn1 LGPL-2.1-or-later
+libunistring LGPL-3.0-or-later OR GPL-2.0-or-later
+libusb LGPL-2.1-or-later
+libva MIT
+libva-utils MIT
+libvorbis BSD-3-Clause
+libvpx BSD-3-Clause
+libwebp BSD-3-Clause
+libxcb MIT
+libxcrypt LGPL-2.1-or-later
+libxcvt MIT
+libxkbcommon MIT
+libxkbfile MIT-open-group
+libxml2 MIT
+libxmlb LGPL-2.1-or-later
+libxshmfence HPND-sell-variant
+libxslt MIT
+libyaml MIT
+linux GPL-2.0-only WITH Linux-syscall-note
+linux-firmware LicenseRef-linux-firmware-WHENCE
+linux-pam BSD-3-Clause OR GPL-2.0-only
+luajit MIT
+markdown-it-py MIT
+mdurl MIT
+mesa MIT
+mesa-demos MIT
+mtdev MIT
+nano GPL-3.0-or-later
+ncurses X11-distribute-modifications-variant
+nettle LGPL-3.0-or-later OR GPL-2.0-or-later
+networkmanager GPL-2.0-or-later AND LGPL-2.1-or-later
+networkmanager-openvpn GPL-2.0-or-later
+nftables GPL-2.0-only
+nghttp2 MIT
+npth LGPL-2.1-or-later
+ntfsprogs GPL-2.0-or-later
+nv-codec-headers MIT
+nvidia LicenseRef-NVIDIA-driver
+nvidia-open-modules MIT OR GPL-2.0-only
+openssh SSH-OpenSSH
+openssl Apache-2.0
+openvpn GPL-2.0-only WITH openvpn-openssl-exception
+opus BSD-3-Clause
+orc BSD-3-Clause
+ostree LGPL-2.0-or-later
+p11-kit BSD-3-Clause
+packaging Apache-2.0 OR BSD-2-Clause
+pango LGPL-2.1-or-later
+parted GPL-3.0-or-later
+pciutils GPL-2.0-or-later
+pcre2 BSD-3-Clause WITH PCRE2-exception
+pipewire MIT
+pixman MIT
+playerctl LGPL-3.0-or-later
+polkit LGPL-2.1-or-later
+poppler GPL-2.0-only OR GPL-3.0-only
+procps-ng GPL-2.0-or-later AND LGPL-2.1-or-later
+proton-ge BSD-3-Clause AND LGPL-2.1-or-later AND LicenseRef-Proton-parts
+pydantic MIT
+pydbus LGPL-2.1-or-later
+pygments BSD-2-Clause
+pygobject LGPL-2.1-or-later
+pyroute2 GPL-2.0-or-later OR Apache-2.0
+pyserial BSD-3-Clause | pyserial-3.5.dist-info/METADATA
+python PSF-2.0
+python-evdev BSD-3-Clause
+python-xlib LGPL-2.1-or-later
+python-yaml MIT
+qpdf Apache-2.0
+qrencode LGPL-2.1-or-later
+qtbase LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+qtdeclarative LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+qtimageformats LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+qtshadertools GPL-3.0-only WITH Qt-GPL-exception-1.0
+qtsvg LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+qtwayland LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+quickshell LGPL-3.0-only
+readline GPL-3.0-or-later
+rich MIT
+rsync GPL-3.0-or-later
+samba GPL-3.0-or-later
+sbc LGPL-2.1-or-later
+seatd MIT
+sed GPL-3.0-or-later
+shadow BSD-3-Clause
+shared-mime-info GPL-2.0-or-later
+six MIT
+slurp MIT
+smartmontools GPL-2.0-or-later
+sof-bin BSD-3-Clause
+sqlite blessing | sqlite3.c
+sshfs GPL-2.0-or-later
+sudo-rs Apache-2.0 OR MIT
+tar GPL-3.0-or-later
+tesseract Apache-2.0
+tllist MIT
+typing-extensions PSF-2.0
+tz BSD-3-Clause AND LicenseRef-Public-Domain
+tzdata LicenseRef-Public-Domain
+udev LGPL-2.1-or-later AND GPL-2.0-or-later
+upower GPL-2.0-or-later
+utf8proc MIT AND Unicode-DFS-2015
+util-linux GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause
+volk MIT
+vulkan-headers Apache-2.0 OR MIT
+vulkan-loader Apache-2.0
+vulkan-tools Apache-2.0
+wayland MIT
+wayland-protocols MIT
+wayland-utils MIT
+webkitgtk LGPL-2.0-or-later AND BSD-2-Clause | Source/WebCore/LICENSE-LGPL-2.1
+wf-recorder MIT
+which GPL-3.0-or-later
+wimlib GPL-3.0-or-later OR LGPL-3.0-or-later
+wireless-regdb ISC
+wireplumber MIT
+wl-clipboard GPL-3.0-or-later
+wlopm GPL-3.0-only
+wlr-randr MIT
+wlsunset MIT
+wpa_supplicant BSD-3-Clause
+wsdd MIT
+wtype MIT
+x264 GPL-2.0-or-later
+xcb-proto MIT
+xcb-util MIT
+xcb-util-errors MIT
+xcb-util-image MIT
+xcb-util-keysyms MIT
+xcb-util-renderutil MIT
+xcb-util-wm MIT
+xdg-dbus-proxy LGPL-2.1-or-later
+xdg-desktop-portal LGPL-2.1-or-later
+xdg-desktop-portal-gtk LGPL-2.1-or-later
+xdg-desktop-portal-wlr MIT
+xdg-user-dirs GPL-2.0-or-later
+xdg-utils MIT
+xkbcomp MIT
+xkeyboard-config MIT
+xorgproto MIT
+xtrans MIT
+xwayland MIT
+xz 0BSD AND GPL-2.0-or-later AND LGPL-2.1-or-later
+zlib Zlib
+zstd BSD-3-Clause OR GPL-2.0-only
