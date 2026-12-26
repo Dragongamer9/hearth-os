@@ -1,0 +1,21 @@
+# What Hearth OS on Debian has and a built Hearth from scratch doesn't, looked up in both (os-bases/scratch/parity/look.py). Free machine.
+name: Hearth from scratch, beside Debian
+on:
+  push:
+    branches: ['hearth/scratch-parity']
+    paths: ['.github/workflows/scratch-parity-look.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-parity-look, cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env: { RUN: "51671333714" }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > ci.log 2>&1 || { tail -5 ci.log; exit 1; }
+          for s in main contrib non-free; do curl -fsSL --retry 3 -o "/tmp/$s.gz" "https://deb.debian.org/debian/dists/trixie/$s/Contents-amd64.gz"; curl -fsSL --retry 3 -o "/tmp/$s-all.gz" "https://deb.debian.org/debian/dists/trixie/$s/Contents-all.gz" || rm -f "/tmp/$s-all.gz"; done
+          sudo python3 -B os-bases/scratch/parity/look.py out/root /tmp/*.gz
+# try 1
