@@ -77,6 +77,12 @@ extra = [x for x in idle.splitlines() if any(w in x for w in ('smbd', 'gvfsd-smb
 check('nothing of the programs part runs on a desktop left alone', not extra, extra)
 say('what other parts brought along: ' + '; '.join(' '.join(x.split()[:2]) for x in idle.splitlines() if 'gvfs' in x or 'at-spi' in x))
 
+# What a new desktop asks once (the tour, which browser): put away first, or it would take what's typed below.
+time.sleep(45)
+for _ in range(4):
+    pc.key('esc', wait=1.5)
+pc.picture('hearth-scratch-programs-ready')
+
 # ---------------------------------------------------------------- a USB stick that isn't trusted
 found = "python3 %shearth-usbdev list" % SHELL
 r = said(me(found)[0])
@@ -118,6 +124,9 @@ pc.key('esc')
 
 r = said(me('python3 %shearth-info graphics' % SHELL)[0])
 check('Device info says which OpenGL draws', any(k in json.dumps(r) for k in ('Mesa', 'llvmpipe', 'virgl')) and 'mesa-utils' not in json.dumps(r), str(r) + me('eglinfo -B')[0][-600:])
+
+t = me('git ls-remote --heads https://github.com/octocat/Hello-World master')
+check('git talks https', t[1] == 0 and 'refs/heads/master' in t[0], t)
 
 # ---------------------------------------------------------------- a folder shared from Files
 log = me('mkdir -p ~/Documents/Recipes; echo soup > ~/Documents/Recipes/soup.txt; python3 %shearth-files share ~/Documents/Recipes on; echo "ended $?"' % SHELL, wait=False)

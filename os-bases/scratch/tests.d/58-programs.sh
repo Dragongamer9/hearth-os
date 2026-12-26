@@ -4,9 +4,9 @@
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
 python3 -B "$here/../../hosts/linux/test/test_scratch_programs.py" || exit 1
-rm -f programs-*.img; truncate -s 4G programs-disk.img; truncate -s 300M programs-stick.img
-printf 'label: gpt\nstart=2048, size=8384512, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"\n' | sfdisk -q programs-disk.img
-mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 programs-disk.img 1048064k
+rm -f programs-*.img; truncate -s 12G programs-disk.img; truncate -s 300M programs-stick.img
+printf 'label: gpt\nstart=2048, size=25161728, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"\n' | sfdisk -q programs-disk.img
+mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 programs-disk.img 12580864k
 printf 'label: dos\nstart=2048, type=c\n' | sfdisk -q programs-stick.img
 mkfs.vfat -F 32 -n "FROM SHOP" --offset 2048 programs-stick.img 306176 >/dev/null
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1; do

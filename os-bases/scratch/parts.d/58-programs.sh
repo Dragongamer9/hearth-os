@@ -62,6 +62,7 @@ mkdir -p "$root"/usr/share/dbus-1/{system.d,system-services} "$root/usr/share/po
 for f in net.reactivated.Fprint.conf:usr/share/dbus-1/system.d net.reactivated.Fprint.service:usr/share/dbus-1/system-services net.reactivated.fprint.device.policy:usr/share/polkit-1/actions; do
   at="$(find "$sys" -name "${f%%:*}" -type f -print -quit)"; [ -n "$at" ] || { echo "error: fprintd's ${f%%:*} isn't in the C groundwork: $(find "$sys" -iname '*reactivated*' | head | tr '\n' ' ')"; exit 1; }
   install -m644 "$at" "$root/${f#*:}/${f%%:*}"; done
+at="$(find "$sys" -name fprintd.conf -type f -print -quit)"; [ -n "$at" ] && install -m644 "$at" "$root/etc/fprintd.conf"
 pam="$(find "$sys" -name pam_fprintd.so -type f -print -quit)"; [ -n "$pam" ] && install -Dm755 "$pam" "$root/usr/lib/security/pam_fprintd.so" && "$pr_strip" "$root/usr/lib/security/pam_fprintd.so"
 [ -f "$root/usr/lib/security/pam_fprintd.so" ] && [ -f "$root/usr/share/dbus-1/system-services/net.reactivated.Fprint.service" ] || { echo "error: fprintd's PAM module or its bus file isn't in (30-session copies them)"; exit 1; }
 install -m644 "$pr/data/hearth-fingerprint" "$root/etc/pam.d/hearth-fingerprint"
