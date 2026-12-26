@@ -170,8 +170,21 @@ PY
       rs swell headphones '{"name":"LEA-Sesh ANC","pct":84}'; sleep 1; shot "themes-33-$t-headphones"; sleep 5
       rs swell charger '{"pct":82,"sec":2880}'; sleep 1; shot "themes-34-$t-charger"; sleep 5
       dw() { timeout 20 quickshell ipc -p "$SH" call draw "$@" 2>/dev/null; }
-      dw open; sleep 3; dw strokes '[{"t":"box","c":"#ffb598","w":12,"pts":[640,310,890,440]},{"t":"arrow","c":"#cfbcff","w":12,"pts":[892,420,940,458,1000,480,1060,474,1130,452]},{"t":"pen","c":"#ffe08a","w":12,"pts":[640,640,900,632,1160,642]}]'; dw light 1330 250; sleep 2; shot "themes-37-$t-draw"
+      dw open; sleep 3; dw strokes '{"list":[{"t":"box","c":"#ffb598","w":12,"pts":[640,310,890,440]},{"t":"arrow","c":"#cfbcff","w":12,"pts":[892,420,940,458,1000,480,1060,474,1130,452]},{"t":"pen","c":"#ffe08a","w":12,"pts":[640,640,900,632,1160,642]}]}'; dw light 1330 250; sleep 2; shot "themes-37-$t-draw"
       dw state | grep -q '"strokes":3' || err "draw: $(dw state)"; dw close; sleep 2
+      # a routine: a window opens, it's quiet; it closes, that's put back. Then the window, a sentence, and an idea's list
+      ro() { timeout 20 quickshell ipc -p "$SH" call routines "$@" 2>/dev/null; }
+      ro make '{"id":"","name":"","on":true,"when":{"k":"app","v":"foot"},"then":[{"k":"quiet","v":true}],"back":true}'; sleep 4
+      foot -T "Fix list" >/dev/null 2>&1 & sleep 5; ro state | grep -q '"quiet":true' || err "routines: opening the app didn't make it quiet: $(ro state)"
+      pkill -x foot; sleep 5; ro state | grep -q '"quiet":false' || err "routines: it wasn't put back: $(ro state)"
+      ro make '{"id":"","name":"","on":true,"when":{"k":"headphones"},"then":[{"k":"volume","v":45},{"k":"music","v":"play"}],"back":true}'
+      ro make '{"id":"","name":"","on":true,"when":{"k":"game"},"then":[{"k":"quiet","v":true},{"k":"power","v":"performance"}],"back":true}'
+      ro make '{"id":"","name":"","on":false,"when":{"k":"phone"},"then":[{"k":"wait","v":2},{"k":"lock"}]}'
+      ro make '{"id":"","name":"","on":true,"when":{"k":"time","v":"22:30"},"then":[{"k":"night","v":true}]}'
+      ro open; sleep 4; ro say "When the charger is unplugged, brightness 50, balanced, and wait for Wi-Fi"; sleep 3; shot "themes-38-$t-routines"
+      note "routines: $(ro state)"; ro state | grep -q '"n":5' || err "routines: they weren't kept: $(ro state)"; ro state | grep -q '"k":"waitwifi"' || err "routines: the sentence didn't become one: $(ro state)"
+      python3 -c 'import json,os;d=json.load(open(os.path.expanduser("~/.local/share/nimbus/routines.json")));assert len(d["list"])==5' || err "routines: the file doesn't hold them"
+      ro wipe; sleep 2; ro close; sleep 1
       for g in bar colors lock; do timeout 20 quickshell ipc -p "$SH" call riselook open $g; sleep 5; shot "themes-36-$t-look-$g"; done; timeout 20 quickshell ipc -p "$SH" call riselook close; sleep 1
       for w in morning pines heather; do
         python3 - "$w" <<'PY'

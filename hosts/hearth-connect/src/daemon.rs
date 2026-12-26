@@ -866,7 +866,7 @@ impl Daemon {
             "accept" => self.accept_pair(&s("id")?),
             "reject" => self.reject_pair(&s("id")?),
             "unpair" | "forget" => self.unpair(&s("id")?),
-            "ping" => self.send_body(&s("id")?, "kdeconnect.ping", json!({"message": "Ping from Hearth"})).map(|_| json!({})),
+            "ping" => self.send_body(&s("id")?, "kdeconnect.ping", json!({"message": a.get("message").and_then(|v| v.as_str()).filter(|m| !m.trim().is_empty()).unwrap_or("Ping from Hearth").chars().take(500).collect::<String>()})).map(|_| json!({})),
             "ring" => self.send_body(&s("id")?, "kdeconnect.findmyphone.request", json!({})).map(|_| json!({})),
             "share" => {
                 let paths: Vec<PathBuf> = a.get("paths").and_then(|v| v.as_array()).map(|v| v.iter().filter_map(|x| x.as_str().map(PathBuf::from)).collect()).unwrap_or_default();

@@ -44,7 +44,8 @@ Singleton {
 
     // ---- type (tools/make-theme-fonts.py): loaded only when one of these looks is on
     readonly property string fonts: "file://" + Quickshell.shellDir + "/../fonts/"
-    readonly property var files: !on && part === "" ? [] : android ? ["HearthSoft-Regular", "HearthSoft-Medium", "HearthSoft-SemiBold", "HearthSoft-Bold", "HearthSoftWide-Bold", "HearthSoftDigits-Bold", "HearthSoftDayA-Bold", "HearthSoftDayB-Bold", "HearthSoftDayC-Bold", "HearthSoftDayD-Bold"]
+    property bool wanted: false          // a window drawn in this look is open while the desktop is another theme (Routines)
+    readonly property var files: !on && part === "" && !wanted ? [] : android ? ["HearthSoft-Regular", "HearthSoft-Medium", "HearthSoft-SemiBold", "HearthSoft-Bold", "HearthSoftWide-Bold", "HearthSoftDigits-Bold", "HearthSoftDayA-Bold", "HearthSoftDayB-Bold", "HearthSoftDayC-Bold", "HearthSoftDayD-Bold"]
         : ["HearthSans-Regular", "HearthSans-Medium", "HearthSans-SemiBold", "HearthSans-Bold", "HearthWide-Bold", "HearthDigits-Bold"]
     Instantiator { model: rise.files; delegate: FontLoader { required property string modelData; source: rise.fonts + modelData + ".ttf" } }
     readonly property string sans: android ? "Hearth Soft" : "Hearth Sans"

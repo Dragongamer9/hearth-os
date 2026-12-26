@@ -47,8 +47,8 @@ Scope {
         function toggle(): void { dr.toggle(); }
         function open(): void { dr.open(); }
         function close(): void { dr.close(); }
-        // for the checks' pictures: strokes given as JSON, the spotlight put somewhere
-        function strokes(json: string): void { try { dr.strokes = JSON.parse(json); dr.changed(); } catch (e) {} }
+        // for the checks' pictures: strokes given as JSON {"list": [...]} (a bare list is split up by quickshell's own command line), the spotlight put somewhere
+        function strokes(json: string): void { try { dr.strokes = JSON.parse(json).list; dr.changed(); } catch (e) {} }
         function light(x: real, y: real): void { dr.spot = true; dr.spotSet = true; dr.spotX = x; dr.spotY = y; dr.changed(); }
         function state(): string { return JSON.stringify({ on: dr.on, tool: dr.tool, strokes: dr.strokes.length, zoom: dr.zoom, spot: dr.spot }); }
     }

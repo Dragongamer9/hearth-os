@@ -523,6 +523,7 @@ ShellRoot {
     Loader { source: "Reliability.qml" }
     Loader { source: "RiseDraw.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: drawing on the screen (RiseDraw.qml) couldn't load") }
     Loader { source: "RiseLook.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the new Hearth look's settings (RiseLook.qml) couldn't load") }
+    Loader { source: "Routines.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: Routines (Routines.qml) couldn't load") }
     Loader { source: "GnomeTools.qml" }          // the GNOME theme's Tweaks and Extensions
     // 1.14: Hearth Capture (Hearth's own screenshot tool, in place of Spectacle) and Hearth's own password prompt (its
     // polkit agent; hearth-polkit-fallback starts the classic one when this isn't registered). Loaded by file name, so a

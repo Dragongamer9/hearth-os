@@ -21,7 +21,8 @@ Scope {
         { id: "widgets", t: "Widgets", icon: "folder", w: "desktop blocks" },
         { id: "lock", t: "Lock screen", icon: "lock", w: "stays on clock" },
         { id: "icons", t: "Icons and fonts", icon: "store", w: "type letters" },
-        { id: "sounds", t: "Sounds", icon: "vol", w: "chime quiet" }]
+        { id: "sounds", t: "Sounds", icon: "vol", w: "chime quiet" },
+        { id: "routines", t: "Routines", icon: "bolt", w: "automatic by itself when battery headphones game time" }]
         .concat(Rise.android ? [{ id: "quick", t: "Quick settings", icon: "bolt", w: "tiles wifi" }, { id: "popups", t: "Pop-ups", icon: "bell", w: "notifications do not disturb" }, { id: "services", t: "Services", icon: "share", w: "weather calendar phone" }] : [])
     readonly property var found: pages.filter(p => words === "" || (p.t + " " + p.w).toLowerCase().indexOf(words.toLowerCase()) >= 0)
     function open(p) { if (p && pages.some(x => x.id === p)) page = p; if (Rise.on) shown = true; else SettingsNav.openPage("themes"); }
@@ -103,7 +104,7 @@ Scope {
             ColumnLayout {
                 id: nav
                 x: 20; y: 88; width: win.side; height: parent.height - 108
-                spacing: rk.pages.length > 7 ? 3 : 6
+                spacing: rk.pages.length > 8 ? 3 : 6
                 Item {
                     visible: !win.slim
                     Layout.fillWidth: true; implicitHeight: 56; Layout.bottomMargin: 6
@@ -119,14 +120,14 @@ Scope {
                         id: nv
                         required property var modelData
                         readonly property bool on: rk.page === modelData.id
-                        Layout.fillWidth: true; implicitHeight: rk.pages.length > 7 ? 45 : 56
+                        Layout.fillWidth: true; implicitHeight: rk.pages.length > 8 ? 45 : 56
                         activeFocusOnTab: true
                         Accessible.role: Accessible.PageTab; Accessible.name: modelData.t
                         Keys.onReturnPressed: rk.page = modelData.id
                         RiseFill { anchors.fill: parent; radius: Rise.r(28); kind: "on"; visible: nv.on }
                         Rectangle { anchors.fill: parent; radius: Rise.r(28); visible: !nv.on && na.containsMouse; color: Rise.a(Rise.tx, 0.07) }
                         Rectangle { anchors.fill: parent; radius: Rise.r(28); visible: nv.activeFocus; color: "transparent"; border.width: 2; border.color: Rise.tx }
-                        RiseIcon { x: win.slim ? (parent.width - width) / 2 : 9; anchors.verticalCenter: parent.verticalCenter; tile: "q"; shape: "round"; size: rk.pages.length > 7 ? 34 : 40; name: nv.modelData.icon }
+                        RiseIcon { x: win.slim ? (parent.width - width) / 2 : 9; anchors.verticalCenter: parent.verticalCenter; tile: "q"; shape: "round"; size: rk.pages.length > 8 ? 34 : 40; name: nv.modelData.icon }
                         RiseText { visible: !win.slim; x: 63; width: parent.width - 74; anchors.verticalCenter: parent.verticalCenter; text: nv.modelData.t; font.weight: Font.Bold; color: nv.on ? Rise.op : Rise.tx }
                         MouseArea { id: na; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rk.page = nv.modelData.id }
                     }
@@ -134,7 +135,7 @@ Scope {
                 Item { Layout.fillHeight: true }
                 Item {   // colors follow your wallpaper
                     visible: !win.slim && nav.height > 700
-                    Layout.fillWidth: true; implicitHeight: rk.pages.length > 7 ? 146 : 176
+                    Layout.fillWidth: true; implicitHeight: rk.pages.length > 8 ? 146 : 176
                     clip: true
                     RiseFill { anchors.fill: parent; radius: Rise.r(32); kind: "q" }
                     RiseText { x: 22; y: 20; width: parent.width - 40; text: "Colors follow\nyour wallpaper"; face: "wide"; font.pixelSize: 20; elide: Text.ElideNone }
@@ -154,7 +155,7 @@ Scope {
                     width: body.width
                     spacing: 14
                     RisePreview { visible: rk.page === "bar" || rk.page === "colors" || rk.page === "widgets"; Layout.fillWidth: true; implicitHeight: Math.min(330, body.height * 0.48); dash: rk.page === "bar" }
-                    Loader { Layout.fillWidth: true; sourceComponent: ({ colors: colors, bar: barPage, wall: wallPage, widgets: widgetsPage, lock: lockPage, icons: iconsPage, sounds: soundsPage, quick: quickPage, popups: popupsPage, services: servicesPage })[rk.page] || null }
+                    Loader { Layout.fillWidth: true; sourceComponent: ({ colors: colors, bar: barPage, wall: wallPage, widgets: widgetsPage, lock: lockPage, icons: iconsPage, sounds: soundsPage, routines: routinesPage, quick: quickPage, popups: popupsPage, services: servicesPage })[rk.page] || null }
                 }
             }
             onWidthChanged: body.returnToBounds()
@@ -382,6 +383,15 @@ Scope {
             Head { text: "The sounds" }
             Pick { options: [["hearth", "Hearth"], ["soft", "Soft"], ["glass", "Glass"], ["freedesktop", "Classic"], ["off", "None"]]; value: Settings.soundSet; onPicked: v => Settings.soundSet = v }
             Go { text: "Which moments make a sound"; to: "sounds" }
+        }
+    }
+    Component {
+        id: routinesPage
+        Panel {
+            readonly property var ro: SettingsNav.routines
+            Head { text: "Routines" }
+            Say { text: "When something happens, your PC does a few things by itself and puts them back after. " + (!ro ? "They couldn't be loaded." : ro.list.length ? ro.list.filter(r => r.on).length + " of " + ro.list.length + " are on." : "You have none yet.") }
+            RiseButton { kind: "on"; text: "Open Routines"; why: SettingsNav.routines ? "" : "they couldn't be loaded"; activeFocusOnTab: true; focused: activeFocus; Keys.onReturnPressed: clicked(); onClicked: { rk.shown = false; SettingsNav.routines.open(); } }
         }
     }
     Component { id: quickPage; Panel { Head { text: "Quick settings" } Say { text: "The buttons and sliders that open from Wi-Fi, sound and battery in the bar." }

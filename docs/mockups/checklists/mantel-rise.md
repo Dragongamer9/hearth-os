@@ -40,11 +40,12 @@ Release: later
 - [ ] Hearth's apps take the same colors
 
 ## 5. Routines (hearth-5-routines)
-- [ ] The list: each with its switch, what it does and when it last ran, Yours and Ideas
-- [ ] How many are ready, and What happened
-- [ ] New routine: When, Then with steps, Add a step
-- [ ] Put it back after, Try it, Save
-- [ ] Say it: a routine from a sentence
+- [x] The list: each with its switch, what it does and when it last ran, Yours and Ideas — hosts/linux/desktop/shell/RoutinesWindow.qml: "RT.foot("
+- [x] How many are ready, and What happened — hosts/linux/desktop/shell/RoutinesWindow.qml: "routines are ready"
+- [x] New routine: When, Then with steps, Add a step — hosts/linux/desktop/shell/RoutinesWindow.qml: "Add a step"
+- [x] Put it back after, Try it, Save — hosts/linux/desktop/shell/Routines.qml: "function end(r)"
+- [x] Say it: a routine from a sentence — hosts/linux/desktop/shell/rise-routines.js: "function parse("
+- [ ] Routines has its own section under Hearth in Settings, found by search
 
 ## 6. Draw on the screen (hearth-6-draw)
 - [x] Pen, arrow, box, spotlight, zoom and eraser over whatever is on the screen — hosts/linux/desktop/shell/rise-draw.js: "name: \"Spotlight\""
