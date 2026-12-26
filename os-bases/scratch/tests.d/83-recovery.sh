@@ -8,7 +8,7 @@ SYSTEM="$w/little.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hear
 pc="$w/rec.img" v="$w/rec.vars"; rm -f "$pc" "$v" "$w/rec-stick.vars"; truncate -s 64G "$pc"
 # (a person picks the stick in the PC's own start menu; here the stick is started by firmware with a list of its own, so the PC's list in $v stays)
 stick() { # NAME (steps on stdin) [FILES]: from the stick, with the PC's drive as vdc
-  steps "$1" "${@:2}"; SECONDS_MOST=900 VARS="${LIST:-$w/rec-stick.vars}" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$pc,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c ${MORE:-}; }
+  steps "$1" "${@:2}"; rm -f "$w/rec-stick.vars"; SECONDS_MOST=900 VARS="${LIST:-$w/rec-stick.vars}" "$here/run-disk.sh" "$w/usb.img" "$w/$1" "" -drive "file=$w/$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$pc,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c ${MORE:-}; }
 S=/dev/vdc4
 # Windows' partition first, then Hearth in the rest
 sfdisk -q "$pc" <<'P'
