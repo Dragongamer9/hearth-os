@@ -1,0 +1,81 @@
+couldn't install linux-modules-extra-7.0.0-1020-azure: E: Unable to locate package linux-modules-extra-7.0.0-1020-azure
+E: Couldn't find any package by glob 'linux-modules-extra-7.0.0-1020-azure'
+[===========================================================|] 39499/39499 100%
+made life.img (slot b: empty)
+-rw-r--r-- 1 runner runner 112414720 Dec 26 13:37 life-xz.img
+-rw-r--r-- 1 runner runner 120803328 Dec 26 13:38 life-zstd.img
+[   8 s] ok    it starts
+[   8 s] ok    the first start's page
+[  28 s] ok    the desktop is up
+[  42 s] QEMU has no picture of this card (rth-os/hearth-scratch-day-packed-01-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/hearth-scratch-day-packed-01-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  53 s] picture hearth-scratch-day-packed-01-desktop.png (350 different colours looked at, 3221 dots of red); on it: 1:38 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from t
+[  54 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+[  65 s] picture pages/list.png (350 different colours looked at, 3221 dots of red); on it: 1:39 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from t
+[  82 s] picture pages/list.png (350 different colours looked at, 3221 dots of red); on it: 1:39 PM Sat 26 Dec @ Game Mode @ GD Desk ~ i Welcome & Tips Po za » Aa o x Welcome & Tips | a | Welcome & Tips Hearth 0s scratch | Welcome ( How dol... ) ( Controller ) ( System tools ) Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from the app menu (Welcome & Tips). mesesea Skip the tour (@ Choose (B)Back (BRB Switch tabs a=» e@O@e> a2) / © Desk ~ Welcome & Tips Hearth 0s scratch 7 Sa ea Welcome to Hearth OS Hearth OS is a gaming system that is also a full computer. This quick tour shows where things are. It takes a minute, and you can open it again any time from t
+[  96 s] picture pages/list.png (157 different colours looked at, 433 dots of red); on it: 1:39 PM (a) Desk ~ | H Welcome & Tips Welcome & Tips o x | a | Welcome & Tips Welcome H nt | Pick your browser New in Hearth OS 1.12: Google Chrome is a choice now. Links from other apps open in the browser you pick. You can change it any time in Settings » Web browser. Google Chrome Downloaded from Google - about 120 MB Google's own browser, checked against Google's signature and kept in your home folder. Must Have For Xodus Nexus A pick B keep Hearth Browser Skip the tour LBAB r @ @ $2 A / ‘HE Welcome & Tips 1:39 PM Sat 26 Dec Foun Aa @ GS Desk ~ Welcome & Tips o x Welcome & Tips Hearth 0s scratch Welcome How dol... Controller System tools Skip the tour A Choose B Back LERB Switch tabs @ @
+[ 102 s] this system is packed with (1 gzip, 4 xz, 5 lz4, 6 zstd): 6
+     0
+4
+8192
+[ 117 s] application.ini
+browser
+crashhelper
+/data/ff-plain
+[ 120 s] the drive itself: 112414720 bytes (112 MB, 107 MiB) copied, 0.330882 s, 341 MB/s
+120803328 bytes (121 MB, 115 MiB) copied, 0.371178 s, 326 MB/s
+[ 138 s] READ xz         real 0m17.538s user 0m0.004s sys 0m8.895s
+[ 139 s] READ zstd       real 0m0.930s user 0m0.001s sys 0m0.704s
+[ 139 s] READ plain      real 0m0.109s user 0m0.002s sys 0m0.076s
+[ 140 s] READ the system real 0m0.804s user 0m0.000s sys 0m0.601s
+[ 191 s] START xz         None ms
+[ 224 s] START zstd       21312 ms
+[ 247 s] START plain      8825 ms
+[ 282 s] START the system 22985 ms
+[ 319 s] START xz         None ms
+[ 352 s] START zstd       20291 ms
+[ 373 s] START plain      8987 ms
+[ 407 s] START the system 22364 ms
+[  117.384251] sh (135): drop_caches: 3
+[  120.044586] busctl (2539) used greatest stack depth: 11192 bytes left
+[  135.079419] sh (135): drop_caches: 3
+[  136.054484] sh (135): drop_caches: 3
+[  136.190373] sh (135): drop_caches: 3
+[  157.805175] sh (135): drop_caches: 3
+[  195.627454] sh (135): drop_caches: 3
+[  228.943145] sh (135): drop_caches: 3
+[  251.376166] sh (135): drop_caches: 3
+[  287.006615] sh (135): drop_caches: 3
+[  291.242183] quickshell (6318) used greatest stack depth: 11144 bytes left
+[  323.593466] sh (135): drop_caches: 3
+[  349.107291] su (6982) used greatest stack depth: 11136 bytes left
+[  356.673990] sh (135): drop_caches: 3
+[  377.275051] sh (135): drop_caches: 3
+2026-12-26 13:38:24 desktop mode
+2026-12-26 13:38:24 desktop mode: Hearth Classic
+2026-12-26 13:38:24 desktop: labwc
+2026-12-26 13:38:24 desktop mode: Mantel on Firebox (Liquid Glass behind windows; the default)
+2026-12-26 13:38:26 desktop mode: running after 2s
+2026-12-26 13:38:35 firebox: Mantel up after 11s
+steam warm: no Steam here
+265928 chris   quickshell -p /usr/share/nimbus/desktop/shell
+59500 chris    /usr/libexec/hearth/firebox -C /run/user/1000/hearth-labwc
+36588 chris    /usr/bin/hearth-time --service
+34804 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-files watch /home/chris/Desktop
+32996 chris    python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+32604 chris    /usr/bin/hearth-link serve
+30780 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-notifyd serve --stdio
+28336 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-pad
+24100 chris    /usr/libexec/xdg-desktop-portal-gtk
+22604 chris    /usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-buttons
+20788 chris    /bin/wireplumber
+20540 chris    python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+15884 root     /bin/NetworkManager --no-daemon
+13964 chris    /usr/libexec/xdg-desktop-portal
+12436 chris    /bin/pipewire
+12168 chris    /usr/libexec/xdg-desktop-portal-wlr
+10532 polkitd  /usr/lib/polkit-1/polkitd --no-debug
+10484 chris    nmcli monitor
+ 8424 chris    /usr/bin/gnome-keyring-daemon --daemonize --login
+ 7832 chris    /usr/libexec/at-spi-bus-launcher
+day, packed: everything worked
+packed took 465 s
