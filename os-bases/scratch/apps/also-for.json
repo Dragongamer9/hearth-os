@@ -78,7 +78,8 @@
   "reader": "Reader is KDE's Okular, which needs KDE's own system parts. Hearth Documents opens PDFs and books here, and Okular itself is in the Store's Flatpak list.",
   "hearth-overlay": "The overlay is drawn by MangoHud, which this Hearth doesn't have yet. Task Manager shows how fast a PC runs on the desktop.",
   "hearth-remap-app": "Hearth Remap works through Input Remapper, which only comes as a Debian package for now. Controllers can be changed in Steam (Steam Input) here.",
-  "hearth-memory-app": "Its half that works as the administrator is a Debian package. This Hearth gives the memory more room by itself (packed memory, zram)."
+  "hearth-memory-app": "Its half that works as the administrator is a Debian package. This Hearth gives the memory more room by itself (packed memory, zram).",
+  "theater": "Hearth Theater's windows are drawn by Hearth's own Chromium, which isn't in this Hearth yet. Hearth Browser plays the same services."
  },
  "notYet": {
   "console-remote-play": [

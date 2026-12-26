@@ -36,8 +36,12 @@ def root(d, cmd, limit=60):
 
 
 def admin(d, *words, limit=600):
-    """What the Store asks of hearth-admin, after the password."""
-    return d.pc.run('( set -o pipefail; PKEXEC_UID=1000 timeout %d /usr/libexec/nimbus/hearth-admin %s </dev/null 2>&1 | tail -4 )' % (limit, ' '.join(words)), limit + 20)
+    """What the Store asks of hearth-admin, after the password, with its newest signed list on stdin (as it does)."""
+    root(d, '''cd /tmp && { [ -s list.in ] || python3 -c 'import json, subprocess as s
+g = lambda u: s.run(["curl", "-fsS", "--retry", "3", u], capture_output=True, check=True).stdout.decode()
+u = "https://hearthos.fun/store/catalog.json"
+open("list.in", "w").write(json.dumps({"catalog": g(u), "sig": g(u + ".sig").strip()}))'; }''', 60)
+    return d.pc.run('( set -o pipefail; PKEXEC_UID=1000 timeout %d /usr/libexec/nimbus/hearth-admin %s </tmp/list.in 2>&1 | tail -4 )' % (limit, ' '.join(words)), limit + 20)
 
 
 def page(d, app, name):
@@ -49,12 +53,17 @@ def page(d, app, name):
     return True
 
 
-def main_button(d):
-    """The big button on an app's page: right over "Check for updates" (white on blue can't be read off a picture)."""
+def main_button(d, then):
+    """The big button on an app's page: right over "Check for updates" (white on blue can't be read off a picture). `then`: what is so
+    once it was pressed; a click on a busy PC is sometimes lost, so it's pressed up to three times, as anybody would."""
     p = d.pc.find('Check for updates', right=d.pc.w * 0.45)
-    if d.check('its page has its buttons', p is not None, d.pc.words[:400]):
+    if not d.check('its page has its buttons', p is not None, d.pc.words[:400]):
+        return False
+    for _ in range(3):
         d.pc.click(p[0], p[1] - 50)
-    return p is not None
+        if d.pc.until(then, 15, 1):
+            return True
+    return d.check('its button does something', False)
 
 
 def extra_version(d, i):
@@ -69,7 +78,7 @@ def store(d):
     pc = d.pc
     # ---- Tailscale, by mouse, with the administrator's password
     d.check('Tailscale isn\'t here before', root(d, 'command -v tailscale || echo none')[0].strip().endswith('none'))
-    if page(d, 'tailscale', 'tailscale') and main_button(d):
+    if page(d, 'tailscale', 'tailscale') and main_button(d, 'pgrep -x pkexec'):
         time.sleep(4)
         d.shot('tailscale-password')
         pc.type(d.PASSWORD)
@@ -98,8 +107,8 @@ def store(d):
 
     # ---- an AppImage from the live list
     e = 'capture-card'
-    if page(d, e, 'appimage') and main_button(d):
-        f = d.HOME + '/.local/share/hearth/store/apps/' + e
+    f = d.HOME + '/.local/share/hearth/store/apps/' + e
+    if page(d, e, 'appimage') and main_button(d, 'ls -A %s | grep -q .' % f):
         d.check('an AppImage is got', pc.until('ls %s/*.AppImage' % f, 300, 4), root(d, 'ls -la %s' % f)[0])
         time.sleep(6)
         d.shot('appimage-got')
@@ -126,16 +135,23 @@ def store(d):
 def electron(d):
     """The AI Command Center: Electron, which asks the system for NSS."""
     pc = d.pc
-    if not page(d, 'command-center', 'command-center') or not main_button(d):
-        return
     f = d.HOME + '/.local/share/hearth/store/apps/command-center'
+    if not page(d, 'command-center', 'command-center') or not main_button(d, 'ls -A %s | grep -q .' % f):
+        return
     if d.check('the AI Command Center is got', pc.until('ls %s/*.AppImage' % f, 400, 5), root(d, 'ls -la %s' % f)[0]):
         time.sleep(8)
         d.windows_closed()
         d.opened('sh', '-c', '"exec %s/*.AppImage > /tmp/cc.log 2>&1"' % f)
         d.check('and opens', d.running('type=renderer', 60), root(d, 'tail -15 /tmp/cc.log')[0])
-        time.sleep(10)
+        seen = False
+        for _ in range(8):
+            time.sleep(6)
+            pc.see('pages/cc')
+            seen = pc.shows('Command Center', 'Claude', 'ChatGPT', 'team')
+            if seen:
+                break
         d.shot('command-center-open')
+        d.check('with its window', seen, root(d, 'tail -15 /tmp/cc.log')[0] + pc.words[:300])
         root(d, 'pkill -u chris -f command-center')
 
 
@@ -296,8 +312,12 @@ def store_parts(d):
     # ---- removed: the copy goes to the Trash, the person's own files stay
     d.session('mkdir -p ~/.config/hearth-keep && echo mine > ~/.config/hearth-keep/file; hearth-part remove hearth-task-manager')
     d.check('removed, and the built-in one is back', root(d, 'ls -d %s/hearth-task-manager 2>/dev/null | wc -l' % APPS)[0].strip() == '0' and d.session('cat ~/.config/hearth-keep/file')[0].strip() == 'mine')
-    d.by_name('task manager')
-    d.check('Task Manager still opens', d.running('hearth-task-manager', 20))
+    pc.point(pc.w * 0.3, pc.h * 0.4)
+    time.sleep(2)
+    d.windows_closed()
+    d.by_name('task manager', 'task-manager-in-menu')
+    d.check('Task Manager still opens', d.running('apps/hearth-task-manager', 25), root(d, 'ps -u chris -o args= | tail -8')[0])
+    d.shot('task-manager')
 
 
 # ================================================================ store-bad

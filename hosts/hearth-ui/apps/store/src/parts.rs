@@ -160,7 +160,8 @@ pub fn offer<'a>(p: &'a Part, h: Option<&Have>, hearth: &str) -> Option<&'a Part
     let h = h.filter(|h| !h.missing);
     let own = built_in(&p.id, hearth);
     let base = match h {
-        Some(h) if fits(&h.os, hearth) && crate::newer(&h.version, &own) => h.version.clone(),
+        // (where the built-in copy's own version is known, an older copy that's in use, after going back, counts as what runs)
+        Some(h) if fits(&h.os, hearth) && (crate::newer(&h.version, &own) || (also().built_in.contains_key(&p.id) && !h.gave_up() && !h.failed_now)) => h.version.clone(),
         _ => own,
     };
     (crate::newer(&p.version, &base) && h.map(|h| h.version != p.version).unwrap_or(true)).then_some(p)

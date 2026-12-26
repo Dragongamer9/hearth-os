@@ -5,6 +5,6 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"; out="$1"; shift
 [ $# -gt 0 ] || set -- store store-parts store-bad store-server
 curl -fsSL --retry 3 -o live-catalog.json https://hearthos.fun/store/catalog.json || { echo "WRONG: the live list couldn't be fetched"; exit 1; }
-# the list as it was on Dec 23, 2026 (the store branch): an older version of an app to update from
-curl -fsSL --retry 3 -o old-catalog.json https://raw.githubusercontent.com/Dragongamer9/hearth-os/20693b38a7b0d4092d0746aab79fe84cd6af020a/catalog.json || echo "WRONG: no older list"
+# the list as it was before Dec 22, 2026 (the store branch): an older version of an app to update from
+curl -fsSL --retry 3 -o old-catalog.json https://raw.githubusercontent.com/Dragongamer9/hearth-os/95c33de07d1880f1df24d9d6edc65d096b19bfa3/catalog.json || echo "WRONG: no older list"
 bash "$here/tests.d/34-qt-day.sh" "$out" "$@"

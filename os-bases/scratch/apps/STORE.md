@@ -27,7 +27,7 @@ Only the last one needs a restart; it says so and never restarts by itself.
 | Hearth's built-in apps: G15, Notes, Task Manager, Capture, Family, Server mode, System Restore, Reliability, Resource monitor, Controller, File chooser, Desktop layouts, Hearth Link, Ideas, Controller Lab, Saves, Mods, Hearth Games, Calculator, Camera, Clock, Contacts, Disks, Documents, Emoji, Fonts, Connect, Player, Write, Maps, Nearby, Paint, Photos, Recorder, Share Screen, System Info, Terminal, Text Editor | `hearth-part` | yes: the copies made for Debian | the Store said none of them was made for this Hearth, so they never updated |
 | The ones inside those: Calendar, Weather, Notes (Clock), Sheets, Slides (Write), Disk Usage, Benchmark, Logs, Network Tools, Passwords & Keys, Printers, Welcome (System Info), USB maker (Disks), Accessibility (Settings), Wallpapers, Sounds, AI engines (Mantel) | with the app they're in | yes | the same |
 | **Mantel, Files, Settings, the Hearth Store** | `hearth-part` | **only copies that know this Hearth.** One made from bughunt before this work is merged there is refused, in words, and the built-in one stays | what makes them work here is only in the from-scratch branches |
-| Hearth's Store apps: Game Fixer, Proton Manager, Imagine, Retro, Retro to Steam, Beat Maker, Forge, Listen, Bottles, 3D, Cleanup, PC Remote Play, Helper, Passwords, Cloud, Trivet, Pilot, Cooler screen, Theater | `hearth-part` | yes | they all said "Coming" and couldn't be got |
+| Hearth's Store apps: Game Fixer, Proton Manager, Imagine, Retro, Retro to Steam, Beat Maker, Forge, Listen, Bottles, 3D, Cleanup, PC Remote Play, Helper, Passwords, Cloud, Trivet, Pilot, Cooler screen | `hearth-part` | yes | they all said "Coming" and couldn't be got |
 | Test versions: Trivet | `hearth-part` | yes | the same |
 | Test version: Mantel 1.17.5 | - | no: made for 1.17 (on Debian 1.18 too) | - |
 | AI Command Center | AppImage (Electron) | yes | NSS: now in the system (`recipes/list.d/58-store.list`) |
@@ -45,6 +45,7 @@ Only the last one needs a restart; it says so and never restarts by itself.
 | Boot checks, Recovery | - | no: made for how Debian starts | says what to do instead |
 | Hearth Sync, Link and Music in Steam; Sync's test version | Decky | no: Decky Loader isn't here | - |
 | Hearth's own Game Mode, Hearth Core | - | no: archived; Steam's Game Mode is used | - |
+| Theater | - | no: its windows are drawn by Hearth's own Chromium (`hearth-electron`), which isn't here yet | that Chromium |
 | Beacon | - | no: only a `.deb` from its own project | an AppImage of it would do |
 | Reader (Okular) | - | no: KDE's libraries. Documents, or Okular from Flathub | - |
 | Overlay | - | no: MangoHud isn't here | MangoHud |
