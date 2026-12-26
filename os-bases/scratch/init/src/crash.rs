@@ -36,11 +36,17 @@ pub fn keep_starts(base: &Path) -> std::io::Result<PathBuf> {
 
 /// Moves the kernel's last words into `dir`: the PC's memory for them is small, so they're only taken away once they're
 /// safely on the disk.
-fn keep_crash(pstore: &Path, dir: &Path) -> Vec<String> {
+///
+/// `leave`: Hearth runs from the USB stick, and the PC's memory is the PC's: nothing is taken out of it, and only what was said after
+/// that time (since the last start from the stick) is this Hearth's own.
+fn keep_crash(pstore: &Path, dir: &Path, leave: Option<std::time::SystemTime>) -> Vec<String> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(pstore).into_iter().flatten().flatten().map(|e| e.path()).collect();
     files.sort();
     let mut kept = Vec::new();
     for f in files {
+        if leave.is_some_and(|since| std::fs::metadata(&f).and_then(|m| m.modified()).map_or(true, |t| t < since)) {
+            continue;
+        }
         let mut data = Vec::new();
         if std::fs::File::open(&f).and_then(|mut h| h.read_to_end(&mut data)).is_err() || data.is_empty() {
             continue;
@@ -48,7 +54,9 @@ fn keep_crash(pstore: &Path, dir: &Path) -> Vec<String> {
         let name = format!("crash-{}.txt", f.file_name().unwrap_or_default().to_string_lossy());
         let saved = std::fs::File::create(dir.join(&name)).and_then(|mut o| o.write_all(&data).and_then(|()| o.sync_all()));
         if saved.is_ok() {
-            let _ = std::fs::remove_file(&f);
+            if leave.is_none() {
+                let _ = std::fs::remove_file(&f);
+            }
             kept.push(name);
         }
     }
@@ -95,7 +103,12 @@ pub fn setup(disk: bool, mount: &dyn Fn(&str, &str, &str, libc::c_ulong) -> bool
     if !last.is_dir() {
         return said;
     }
-    let kept = keep_crash(Path::new("/sys/fs/pstore"), &last);
+    // (when that start began: its oldest log)
+    let leave = crate::keep::from_stick().then(|| {
+        let began = std::fs::read_dir(&last).into_iter().flatten().flatten().filter_map(|e| e.metadata().ok()?.modified().ok()).min();
+        began.unwrap_or_else(std::time::SystemTime::now)
+    });
+    let kept = keep_crash(Path::new("/sys/fs/pstore"), &last, leave);
     let how = ended(&last, !kept.is_empty());
     let words = match how {
         "clean" => "turned off properly",
@@ -166,7 +179,12 @@ mod tests {
         assert_eq!(ended(&logs.join("2"), false), "clean");
         // the kernel's last words go with the start they belong to, and leave the PC's memory
         std::fs::write(ps.join("dmesg-efi_pstore-1"), "Kernel panic").unwrap();
-        let kept = keep_crash(&ps, &logs.join("1"));
+        // from the USB stick: what the PC kept before isn't touched, nor taken for ours; what's new is copied and stays
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        assert!(keep_crash(&ps, &logs.join("2"), Some(later)).is_empty());
+        assert_eq!(keep_crash(&ps, &logs.join("2"), Some(std::time::UNIX_EPOCH)).len(), 1);
+        assert!(ps.join("dmesg-efi_pstore-1").exists());
+        let kept = keep_crash(&ps, &logs.join("1"), None);
         assert_eq!(kept, ["crash-dmesg-efi_pstore-1.txt"]);
         assert!(logs.join("1").join(&kept[0]).exists() && !ps.join("dmesg-efi_pstore-1").exists());
         for _ in 0..10 {

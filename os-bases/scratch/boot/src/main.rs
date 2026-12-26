@@ -10,7 +10,7 @@
 //! got to the screen) goes back to the one before it too. So an update can never leave the computer unable to start.
 //!
 //! **The start menu** shows only when a key is held while the computer starts (any arrow, Space or Esc; the volume
-//! buttons on a handheld), when Settings asked for it, or when a start failed: Hearth, Hearth as it was before the
+//! buttons on a handheld), always on the USB stick (for 15 seconds, then the installer), when Settings asked for it, or when a start failed: Hearth, Hearth as it was before the
 //! last update, safe graphics, each slot on its own, the other systems on this computer (Windows...), the firmware's
 //! own settings, and turning off.
 //!
@@ -25,6 +25,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
+use core::fmt::Write as _;
 use core::ffi::c_void;
 use core::time::Duration;
 use hearth_bootstate::{State, Why, is_entry};
@@ -38,7 +39,26 @@ use uefi::proto::loaded_image::LoadedImage;
 use uefi::proto::media::file::{Directory, File, FileAttribute, FileInfo, FileMode, RegularFile};
 use uefi::proto::media::fs::SimpleFileSystem;
 use uefi::runtime::{self, ResetType, VariableAttributes, VariableVendor};
-use uefi::{CStr16, CString16, print, println, system};
+use uefi::{CStr16, CString16, system};
+
+// What's said goes to the PC's screen and serial line. One that doesn't take it (a serial line nobody reads) must never keep the PC from
+// starting: uefi's own print! stops hearth-boot, and turns the PC off, when a line can't be written.
+struct Said<'a>(&'a mut uefi::proto::console::text::Output);
+impl core::fmt::Write for Said<'_> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        // (a piece that didn't go through doesn't take the rest of the line with it)
+        let _ = self.0.write_str(s);
+        Ok(())
+    }
+}
+macro_rules! print {
+    ($($t:tt)*) => {{
+        let _ = system::with_stdout(|o| core::fmt::Write::write_fmt(&mut Said(o), format_args!($($t)*)));
+    }};
+}
+macro_rules! println {
+    ($($t:tt)*) => { print!("{}\n", format_args!($($t)*)) };
+}
 
 // ------------------------------------------------------------------ files on the EFI partition
 
@@ -298,6 +318,7 @@ fn choices(root: &mut Directory, s: &State, installer: bool) -> Vec<(String, Act
     if installer {
         v.push(("Install Hearth OS".into(), Act::Start(s.good.clone(), INSTALLER)));
         v.push(("Try Hearth OS from this USB stick (nothing is installed)".into(), Act::Start(s.good.clone(), "")));
+        v.push(("Try it with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), SAFE)));
         v.push(("Install with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), " hearth.installer=1 nomodeset hearth.safe=1")));
     } else {
         v.push(("Hearth OS".into(), Act::Start(s.good.clone(), "")));
@@ -439,12 +460,13 @@ fn main() -> Status {
     }
     write_state(&mut root, &mut state);
     let held = key_held();
-    if held || asked || !told.is_empty() {
+    // The USB stick always asks: installing isn't the only thing it's for.
+    if held || asked || installer || !told.is_empty() {
         let mut why = told.clone();
         loop {
             let items = choices(&mut root, &state, installer);
             // After a failed start it goes on by itself; opened by hand, it waits.
-            let n = menu(&items, &why, if held || asked { 0 } else { 5 });
+            let n = menu(&items, &why, if held || asked { 0 } else if installer { 15 } else { 5 });
             println!("[hearth-boot] picked: {}", items[n].0);
             match items[n].1.clone() {
                 Act::Start(e, m) => {
@@ -475,7 +497,8 @@ fn main() -> Status {
         if done.contains(&name) || !is_entry(&name) {
             continue;
         }
-        match read_entry(&mut root, &name, more) {
+        // Every start from the stick says so: hearth-init then locks this PC's own drives, or doesn't start (init/src/keep.rs).
+        match read_entry(&mut root, &name, &format!("{more}{}", if installer { " hearth.stick=1" } else { "" })) {
             Ok(e) => {
                 if let Err(x) = start(&e, esp) {
                     println!("[hearth-boot] {x}");
