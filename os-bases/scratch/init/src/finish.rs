@@ -40,9 +40,87 @@ pub fn programs(home: &Path, tailscale: bool) -> Vec<&'static str> {
     v
 }
 
-/// What the move writes down for it.
-pub fn note(user: &str, programs: &[&str]) -> Value {
-    json!({"user": user, "programs": programs, "failed": {}, "applied": false, "done": false})
+/// What the move writes down for it. `was`: what was open to the network on Debian (`open_on_debian`).
+pub fn note(user: &str, programs: &[&str], was: Value) -> Value {
+    json!({"user": user, "programs": programs, "was": was, "failed": {}, "applied": false, "done": false})
+}
+
+/// What Debian's home server really let others at, from the files its helper made (not from the settings, which may say something that was
+/// never made true there): `etc` is Debian's. Names only, no secrets.
+pub fn open_on_debian(etc: &Path) -> R<Value> {
+    let text = |f: &str| match std::fs::read_to_string(etc.join(f)) {
+        Ok(t) => Ok(t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(format!("{f} on Hearth OS on Debian can't be read ({e})")),
+    };
+    let mut shares = serde_json::Map::new();
+    let mut at: Option<String> = None;
+    for l in text("samba/hearth-home-server.conf")?.lines().map(str::trim) {
+        if let Some(n) = l.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            at = (n != "global").then(|| n.to_string());
+            if let Some(n) = &at {
+                shares.insert(n.clone(), json!({"write": false, "tailscale": false, "people": []}));
+            }
+        } else if let (Some(s), Some((k, v))) = (at.as_ref().and_then(|n| shares.get_mut(n)), l.split_once('=')) {
+            match (k.trim(), v.trim()) {
+                ("read only", v) => s["write"] = (v == "no").into(),
+                ("hosts allow", _) => s["tailscale"] = true.into(),
+                ("path", v) => s["path"] = v.into(),
+                ("valid users", v) => s["people"] = v.split_whitespace().collect(),
+                ("read list", v) => s["readers"] = v.split_whitespace().collect(),
+                _ => {}
+            }
+        }
+    }
+    let plan: Value = serde_json::from_str(&text("hearth/home-server.json")?).unwrap_or_default();
+    let firewall = text("ufw/ufw.conf")?.lines().any(|l| l.trim() == "ENABLED=yes") || etc.join("systemd/system/multi-user.target.wants/firewalld.service").symlink_metadata().is_ok();
+    Ok(json!({"shares": shares, "media": plan["media"], "ai": plan["ai"], "receive": etc.join("hearth/backup-receiver").is_dir(), "firewall": firewall}))
+}
+
+fn names(v: &Value) -> Vec<&str> {
+    v.as_array().into_iter().flatten().filter_map(Value::as_str).collect()
+}
+
+/// What's asked for, made no wider than it was on Debian: a folder that wasn't shared there isn't shared by this, one that could only be read or
+/// only be reached through Tailscale stays so, and nobody gets in who didn't.
+pub fn no_wider(mut ask: Value, was: &Value) -> Value {
+    // (/var/home is /home here: the same folder)
+    let same = |a: &Value, b: &Value| a.as_str().map(|p| p.trim_start_matches("/var")) == b.as_str().map(|p| p.trim_start_matches("/var")) && a.is_string();
+    if let Some(l) = ask["shares"].as_array_mut() {
+        l.retain(|s| s["name"].as_str().is_some_and(|n| same(&s["path"], &was["shares"][n]["path"])));
+        for s in l {
+            let old = &was["shares"][s["name"].as_str().unwrap_or_default()];
+            if old["write"] != true {
+                s["write"] = false.into();
+            }
+            if old["tailscale"] == true {
+                s["reach"] = "tailscale".into();
+            }
+            if let Some(p) = s["people"].as_object_mut() {
+                p.retain(|n, _| names(&old["people"]).contains(&n.as_str()));
+                for (n, how) in p.iter_mut() {
+                    if names(&old["readers"]).contains(&n.as_str()) && how == "write" {
+                        *how = "read".into();
+                    }
+                }
+            }
+        }
+    }
+    if let Some(l) = ask["people"].as_array_mut() {
+        l.retain(|p| p["folder"].as_str().is_none_or(str::is_empty) || p["name"].as_str().is_some_and(|n| same(&p["folder"], &was["shares"][n]["path"])));
+    }
+    for k in ["media", "ai"] {
+        if was[k]["on"] != true && ask[k]["on"] == true {
+            ask[k]["on"] = false.into();
+        }
+    }
+    if ask["media"]["on"] == true && was["media"]["reach"] == "tailscale" {
+        ask["media"]["reach"] = "tailscale".into();
+    }
+    if was["receive"] != true && ask["receive"]["on"] == true {
+        ask["receive"]["on"] = false.into();
+    }
+    ask
 }
 
 fn there(id: &str) -> bool {
@@ -86,7 +164,10 @@ fn last_line(b: &[u8]) -> String {
 }
 
 /// The home server's switches made true from the person's settings: read as the person, done by the helper that Settings asks too.
-fn apply(user: &str) -> R<()> {
+fn apply(user: &str, was: &Value) -> R<()> {
+    if was["firewall"] == true {
+        return Err("a firewall was added to Hearth OS on Debian, and its rules aren't here: turn the home server on in Settings when you've looked at what may be open".into());
+    }
     let passwd = std::fs::read_to_string("/etc/passwd").map_err(e2s)?;
     let l: Vec<&str> = passwd.lines().map(|l| l.split(':').collect::<Vec<_>>()).find(|l| l.len() > 6 && l[0] == user).ok_or("there's no such person")?;
     let (uid, gid, home): (u32, u32, &str) = (l[2].parse().map_err(e2s)?, l[3].parse().map_err(e2s)?, l[5]);
@@ -100,8 +181,9 @@ fn apply(user: &str) -> R<()> {
     if !asked.status.success() {
         return Err(last_line(&asked.stdout));
     }
+    let ask = no_wider(serde_json::from_slice(&asked.stdout).map_err(|_| "what the settings ask for can't be read")?, was).to_string();
     let mut c = Command::new(HELPER).arg("apply").env("PKEXEC_UID", uid.to_string()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(e2s)?;
-    std::io::Write::write_all(&mut c.stdin.take().ok_or("it takes nothing")?, &asked.stdout).map_err(e2s)?;
+    std::io::Write::write_all(&mut c.stdin.take().ok_or("it takes nothing")?, ask.as_bytes()).map_err(e2s)?;
     let o = c.wait_with_output().map_err(e2s)?;
     let said: Value = String::from_utf8_lossy(&o.stdout).lines().rev().find_map(|l| serde_json::from_str(l).ok()).unwrap_or_default();
     if said["ok"] == true { Ok(()) } else { Err(said["error"].as_str().unwrap_or("it didn't say why").to_string()) }
@@ -136,7 +218,7 @@ pub fn run() -> R<()> {
         }
         // (once with what's there: shared folders don't wait for a download; and again when a program came)
         if note["applied"] != true || new {
-            match apply(&user) {
+            match apply(&user, &note["was"]) {
                 Ok(()) => {
                     note["applied"] = true.into();
                     if let Some(f) = note["failed"].as_object_mut() {
@@ -182,8 +264,40 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_open_that_was_not_on_debian() {
+        let d = std::env::temp_dir().join(format!("hearth-open-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("samba")).unwrap();
+        std::fs::create_dir_all(d.join("hearth")).unwrap();
+        std::fs::create_dir_all(d.join("ufw")).unwrap();
+        std::fs::write(d.join("samba/hearth-home-server.conf"), "# x\n[global]\n  smb ports = 445\n[Films]\n   path = /var/home/sam/Films\n   valid users = sam tv\n   read only = yes\n[Work]\n   path = /var/mnt/Big/Work\n   valid users = sam ann bob\n   read list = bob\n   read only = no\n   hosts allow = 100.64.0.0/10\n").unwrap();
+        std::fs::write(d.join("hearth/home-server.json"), r#"{"media": {"on": true, "reach": "tailscale"}, "ai": {"on": false}}"#).unwrap();
+        let was = open_on_debian(&d).unwrap();
+        assert_eq!((&was["firewall"], &was["receive"]), (&json!(false), &json!(false)));
+        let ask = json!({"shares": [
+            {"name": "Films", "path": "/home/sam/Films", "write": true, "reach": "home", "people": {"tv": "write", "new": "read"}},
+            {"name": "Work", "path": "/var/mnt/Big/Work", "write": true, "reach": "home", "people": {"ann": "write", "bob": "write"}},
+            {"name": "Secret", "path": "/home/sam/Secret", "write": false, "reach": "home"},
+            {"name": "Films", "path": "/home/sam", "write": false, "reach": "home"}],
+            "people": [{"name": "tv", "folder": "/home/sam/All"}, {"name": "ann", "folder": ""}],
+            "media": {"on": true, "reach": "home"}, "ai": {"on": true}, "receive": {"on": true, "path": "/x"}, "keep": 1});
+        let got = no_wider(ask, &was);
+        assert_eq!(got["shares"], json!([
+            {"name": "Films", "path": "/home/sam/Films", "write": false, "reach": "home", "people": {"tv": "write"}},
+            {"name": "Work", "path": "/var/mnt/Big/Work", "write": true, "reach": "tailscale", "people": {"ann": "write", "bob": "read"}}]));
+        assert_eq!(got["people"], json!([{"name": "ann", "folder": ""}]));
+        assert_eq!((&got["media"]["reach"], &got["ai"]["on"], &got["receive"]["on"], &got["keep"]), (&json!("tailscale"), &json!(false), &json!(false), &json!(1)));
+        // nothing was shared there: nothing is here
+        assert_eq!(no_wider(json!({"shares": [{"name": "Films", "path": "/home/sam/Films"}]}), &json!({"shares": {}}))["shares"], json!([]));
+        std::fs::write(d.join("ufw/ufw.conf"), "ENABLED=yes\n").unwrap();
+        assert_eq!(open_on_debian(&d).unwrap()["firewall"], true);
+        assert!(apply("sam", &open_on_debian(&d).unwrap()).unwrap_err().contains("firewall"));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
     fn a_step_is_only_ready_when_it_is() {
-        let mut n = note("sam", &["podman", "restic"]);
+        let mut n = note("sam", &["podman", "restic"], json!({}));
         let s = steps(&n, |p| p == "restic", false);
         assert_eq!((s["steps"].as_array().unwrap().len(), &s["done"]), (3, &json!(false)));
         assert_eq!(s["steps"][0], json!({"id": "restic", "state": "ready"}));

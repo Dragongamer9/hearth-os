@@ -16,7 +16,7 @@ sudo test -s "$sv/var/lib/samba/private/passdb.tdb" || fail "there's no password
 printf 'tv:x:890:889:Hearth home server person (sharing only):/nonexistent:/usr/sbin/nologin\n' > "$sv/add/passwd"
 printf 'hearth-share:x:888:tv\ntv:x:889:\n' > "$sv/add/group"; printf 'tv:!:20100::::::\n' > "$sv/add/shadow"
 printf '[global]\n   workgroup = WORKGROUP\n   passdb backend = tdbsam\n   include = /etc/samba/hearth-home-server.conf\n' > "$sv/etc/samba/smb.conf"
-printf '[Films]\n   path = /var/home/sam/Films\n   valid users = tv\n   force user = sam\n   read only = no\n' > "$sv/etc/samba/hearth-home-server.conf"; touch "$sv/etc/samba/.hearth-home-server-started"
+printf '[Films]\n   path = /var/home/sam/Films\n   valid users = sam tv\n   force user = sam\n   read only = yes\n' > "$sv/etc/samba/hearth-home-server.conf"; touch "$sv/etc/samba/.hearth-home-server-started"
 echo '{}' > "$sv/etc/hearth/home-server.json"; echo 'a pretend one' > "$sv/etc/hearth/backup/password"; chmod 600 "$sv/etc/hearth/backup/password"
 echo '{"pretend": true}' > "$sv/var/lib/tailscale/tailscaled.state"; chmod 700 "$sv/var/lib/tailscale"; echo '{}' > "$sv/var/lib/hearth/home-server-backups.json"
 # two more drives of the PC's: one Hearth's home server gave a place by its number, one written down by its order
@@ -34,7 +34,7 @@ debian_starts deb0 "$pc" "$v"
 steps refused < <(echo "hearth-move look > /run/look; jq -r '.systems[0].stops[]' /run/look; jq -c '$PLAN' /run/look > /run/plan; hearth-move run < /run/plan || echo REFUSED")
 from_stick refused "$pc" refused "$w/look.vars" || fail "looking"; has refused REFUSED; has refused "This PC is a home server"
 # ---- with it
-steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\", \"What the server apps keep, as a copy\"] and (.systems[0].stays | any(contains(\"/dev/sdb1 at /mnt/Order\")))' /run/look && echo NAMED
+steps try < <(echo "hearth-move look > /run/look; jq -c '.systems[0].server' /run/look; jq -e '[.systems[0].server[].name] == [\"Shared folders\", \"Settings of the home server\", \"Backups\", \"Tailscale\", \"People who only share: tv\", \"The drive at /var/mnt/Big\", \"What the server apps keep, as a copy\"] and (.systems[0].serverStarts | startswith(\"Your home server starts here too, with the same settings\")) and (.systems[0].stays | any(contains(\"/dev/sdb1 at /mnt/Order\")))' /run/look && echo NAMED
   jq -c '($PLAN) + {homeServer: \"try\"}' /run/look > /run/plan; hearth-move run < /run/plan && echo MOVED")
 steps new < <(cat <<'S'
 # (what this Hearth finishes by itself, first of all: no internet here, so the program for backups waits, and the shared folders don't wait for it)
@@ -62,6 +62,11 @@ pdbedit -L 2>/dev/null | grep -q '^tv:890:' || { echo "NOT RIGHT: Samba doesn't 
 for _ in $(seq 40); do smbclient -N -L 127.0.0.1 >/dev/null 2>&1 && break; sleep 0.5; done
 is "the film, with tv's password from before" "$(cd /tmp && rm -f film && smbclient //127.0.0.1/Films -U 'tv%words of tv' -c 'get film' >/run/smb 2>&1; cat /tmp/film 2>/dev/null || tail -3 /run/smb)" 'a film'
 smbclient //127.0.0.1/Films -U 'tv%other words' -c ls >/dev/null 2>&1 && { echo "NOT RIGHT: any password opens it"; exit 1; }
+# the settings also say "Never" (which Debian never really shared) and that Films may be written to (there it couldn't): neither is so here
+c=/etc/samba/hearth-home-server.conf; grep -q '^\[Films\]' $c && ! grep -q '^\[Never\]' $c && [ "$(grep -c 'read only = yes' $c)" = 1 ] && ! grep -q 'read only = no' $c || { echo "NOT RIGHT: more is shared than on Debian: $(grep -E '^\[|read only' $c | tr '\n' ' ')"; exit 1; }
+smbclient //127.0.0.1/Films -U 'tv%words of tv' -c 'put /etc/hostname mine' >/dev/null 2>&1; [ ! -e /home/sam/Films/mine ] || { echo "NOT RIGHT: it can be written to"; exit 1; }
+# and nothing listens for others but the shared folders (445 = 01BD)
+o="$(cat /proc/net/tcp /proc/net/tcp6 | awk '$4 == "0A" {split($2, a, ":"); if (a[1] !~ /7F$/ && a[1] != "00000000000000000000000001000000") print a[2]}' | sort -u | tr '\n' ' ')"; is "what's open to the network" "$o" "01BD "
 echo SERVER-THERE
 S
 )
