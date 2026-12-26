@@ -44,8 +44,9 @@ if check('and it answers', pc.until('curl -fsS -m 4 -o /dev/null http://127.0.0.
     check('with the account Debian\'s had, as it was there', re.search(r'"kdfIterations": ?%s\b' % KDF, a[0]), a)
     a = pc.run('curl -fsS -m 8 -H "Content-Type: application/json" -d \'{"email": "nobody@example.test"}\' http://127.0.0.1:8222/identity/accounts/prelogin')
     check('(somebody it doesn\'t know gets another answer)', 'kdfIterations' in a[0] and KDF not in a[0], a)
-m = pc.run('grep "hearth/vaultwarden \\|hearth/containers \\|state/nimbus " /proc/mounts')
-check('its data and Podman\'s store are this Hearth\'s own copy', m[0].count('subvol=/hearth-server') == 3, m)
+m = pc.run('grep " /home/sam/" /proc/mounts')
+own = [f for f in ('.local/share/hearth/vaultwarden', '.local/share/hearth/containers', '.local/state/nimbus') if re.search(r' /home/sam/%s btrfs \S*subvol=/hearth-server ' % re.escape(f), m[0])]
+check('its data and Podman\'s store are this Hearth\'s own copy', len(own) == 3, (own, m))
 o = pc.run('ss -Hltn 2>/dev/null || cat /proc/net/tcp')
 check('the vault is only open to this PC and your own devices', not re.search(r'(0\.0\.0\.0|\*|\[::\]):8222\b|00000000:201E', o[0]), o)
 pc.picture('hearth-scratch-moved-server')
