@@ -234,7 +234,7 @@ ln -sfn home "$root/Users"; ln -sfn data/apps "$root/Program Files"; ln -sfn dat
 # ProgramData: what apps share between people (Linux's /var/lib), hidden as on Windows.
 mkdir -p "$root/var/lib"; ln -sfn var/lib "$root/ProgramData"
 printf '%s\n' ProgramData bin boot data dev etc home init lib lib64 lost+found media mnt opt proc root run sbin srv sys tmp usr var > "$root/.hidden"
-printf 'NAME="Hearth"\nID=hearth\nPRETTY_NAME="Hearth (from scratch, test)"\n' > "$root/etc/os-release"
+printf 'NAME="Hearth OS"\nID=hearth\nPRETTY_NAME="Hearth OS"\n' > "$root/etc/os-release"
 # Each part of the system that isn't the base above: parts.d/NN-name.sh, run here with $root (the system's folder), $sys
 # (what the C groundwork built), $out, $here and cbuild (a Rust program on the C groundwork).
 for part in "$here"/parts.d/*.sh; do

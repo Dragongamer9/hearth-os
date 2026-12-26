@@ -33,7 +33,7 @@ pub fn pc_facts(_: &Value) -> Result<Value, String> {
     let os = read("/etc/os-release");
     let mem = read("/proc/meminfo");
     let cpu = read("/proc/cpuinfo");
-    let hearth = ["/usr/share/nimbus/version", "/usr/lib/hearth-release"].iter().map(|p| read(p).trim().to_string()).find(|s| !s.is_empty());
+    let hearth = ["/usr/share/nimbus/version", "/usr/lib/hearth-release"].iter().map(|p| read(p).trim().to_string()).find(|s| s.starts_with(|c: char| c.is_ascii_digit()));
     Ok(json!({
         "linux": os_release_value(&os, "PRETTY_NAME"),
         "kernel": read("/proc/sys/kernel/osrelease").trim(),

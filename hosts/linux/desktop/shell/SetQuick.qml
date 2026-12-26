@@ -84,7 +84,7 @@ SetPage {
     }
     function run(cmd) { Quickshell.execDetached(cmd); }
     readonly property string updText: !updates ? "Checking…" : updates.error ? "Open to check" : updates.staged ? "Restart to finish"
-        : updates.available ? "Hearth " + (updates.available.version || "") + " is ready" : "Up to date · Hearth OS " + (updates.current || updates.version || "").replace(/\.0$/, "")
+        : updates.available ? "Hearth " + (updates.available.version || "") + " is ready" : ("Up to date · Hearth OS " + (/^\d/.test(updates.current || updates.version || "") ? (updates.current || updates.version).replace(/\.0$/, "") : "")).trim()
     readonly property string sleepText: Settings.sleepMinutes === 0 ? "sleeps never" : "sleeps after " + (Settings.sleepMinutes >= 60 ? Settings.sleepMinutes / 60 + " h" : Settings.sleepMinutes + " min")
     readonly property string profileText: profile === "power-saver" ? "Power saver" : profile === "performance" ? "Performance" : profile === "balanced" ? "Balanced" : "Power"
 

@@ -152,7 +152,7 @@ fn updates_page<'a>(a: &'a App) -> E<'a, Msg> {
         "Keeps working while it downloads; finishes when you restart".into()
     } else {
         let img = s(u, "booted.image");
-        kit::join(&[format!("Hearth OS {}", ver(at(u, "booted"))), if img.is_empty() { "Running now".into() } else { img }], " · ")
+        kit::join(&[format!("Hearth OS {}", ver(at(u, "booted"))).trim().to_string(), if img.is_empty() { "Running now".into() } else { img }], " · ")
     };
     let ic = if staged || available || phase != "idle" { G::Update } else if can { G::Check } else { G::Info };
     let mut hero = Row::new().spacing(18.0).align_y(iced::Center).push(container(glyph(ic, p.accent, 28.0, 2.2)).center_x(Length::Fixed(56.0)).center_y(Length::Fixed(56.0)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.accent, 0.18), p.r(12.0), None))).push(column![ts(title, sz(19.0), p.text), t(sub, sz(13.0), p.muted)].spacing(3.0).width(Length::Fill));

@@ -153,10 +153,26 @@ pub fn edition() -> String {
         .unwrap_or_default()
 }
 
-/// Hearth's version (the image's), or this program's.
+/// Hearth's version (the image's), or this program's. "" from scratch, which has no number yet (its file says "scratch").
 pub fn version() -> String {
-    std::fs::read_to_string("/usr/share/nimbus/version").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
-        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
+    version_in(std::fs::read_to_string("/usr/share/nimbus/version").ok().as_deref())
+}
+
+fn version_in(file: Option<&str>) -> String {
+    match file.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(v) if v.starts_with(|c: char| c.is_ascii_digit()) => v.to_string(),
+        Some(_) => String::new(),
+        None => env!("CARGO_PKG_VERSION").to_string(),
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    #[test]
+    fn only_a_number_is_a_version() {
+        assert_eq!((super::version_in(Some("1.18.0\n")), super::version_in(Some("scratch\n"))), ("1.18.0".to_string(), String::new()));
+        assert_eq!(super::version_in(None), env!("CARGO_PKG_VERSION"));
+    }
 }
 
 /// A string argument from the page.

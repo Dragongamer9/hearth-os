@@ -85,7 +85,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Mouse | not tried | its helper starts when it's asked (`checks.d/58-programs.sh`); no gaming mouse was there |
 | Lights | missing | OpenRGB can come from Flathub. Lights on a cable inside the PC could work; USB ones need a right that would open keyboards to every program: the owner's decision |
 | Tuning the graphics card (LACT) | not tried | its helper is here, off until it's used, and answers the page (`checks.d/58-programs.sh`); no card was there to tune |
-| Firmware updates | missing | on hearth/scratch-firmware |
+| Firmware updates | works | a pretend part's, put in, and cut halfway by a power cut: `tests.d/76-firmware.sh`; no real part's was ever written |
 | Send logs | works | `tests.d/64-send-logs.sh` |
 | `ssh`, `rsync` in the terminal, `nano`, a phone's files by sshfs | works | `checks.d/58-programs.sh`; `sshd` isn't here, so nobody gets in that way |
 | Two people's games side by side | missing | needs its service to open a second screen |
@@ -180,7 +180,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - differently · FFmpeg and tracepath are used instead · iputils-tracepath traceroute ffmpeg
 - missing · on hearth/scratch-steam · mangohud mangoapp gamemode libgamemode0
 - missing · an app to Get on hearth/scratch-store · tailscale podman syncthing restic rclone slirp4netns passt libnss3
-- missing · on hearth/scratch-firmware · fwupd
+- works · `tests.d/76-firmware.sh` · fwupd
 - works · `tests.d/59-phone-pictures.sh` · libheif-examples libheif-plugin-libde265
 - works · `checks.d/58-programs.sh` · wimtools network-manager-openvpn openssh-client rsync sshfs nano input-remapper gstreamer1.0-plugins-ugly
 - not tried · an Nvidia card's encoder and a gaming mouse: only real ones can show · gstreamer1.0-plugins-bad ratbagd
@@ -240,7 +240,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - differently · Handheld Daemon and the makers' own switches (`checks.d/62-handheld.sh`); `ryzenadj` isn't here · tdp tdp-info
 - not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-install system-part-remove system-part-retry system-part-back system-part-erase
 - missing · on hearth/scratch-steam · decky-install decky-remove decky-start decky-stop
-- missing · on hearth/scratch-firmware · firmware-refresh firmware-update
+- works · `tests.d/76-firmware.sh` · firmware-refresh firmware-update
 - missing · only for Fedora · dvd-decoding-add dvd-decoding-remove
 - works · `checks.d/58-programs.sh` · import-scan import-run import-unmount
 - missing · made for a Btrfs drive; they say no here · takeover-plan takeover-run space-status space-grow space-clear-journal
@@ -269,7 +269,7 @@ Mantel's pages; Settings in Rust has the same ones. `tests.d/32-qt-desktop.sh` o
 - missing · the six start-up pictures (Use this is greyed out and says why); Game Mode's animations can be chosen · SetBoot
 - missing · Hearth's own sign-in is the only one here, so the choice between two does nothing · SetLoginScreen
 - differently · WireGuard and OpenVPN work, the others say they aren't here · SetVpn
-- missing · on hearth/scratch-firmware · SetFirmware SetFirmwareHistory
+- works · their helpers: `tests.d/76-firmware.sh` · SetFirmware SetFirmwareHistory
 - missing · its service or program is on hearth/scratch-store · SetHomeServer SetHomeSetup SetHomeServices SetHomeApps SetHomeAI SetHomeAIDevices SetHomeAlerts SetHomeBackups SetHomeDrives SetHomeFamily SetHomeFiles SetHomeGaming SetHomePeople SetHomePhone SetHomeSafety SetHomeTailscale SetServerMode SetAIEngine SetAIModels SetAIDescribe SetRemote SetRemoteDesktop SetSaveSync SetSavedGames
 - missing · needs a Store app that isn't tried here · SetHearthHelper SetHearthMemory SetCoolerScreen SetPrinters3D
 - not needed · says it needs KWin, on Debian too · SetInputMethods

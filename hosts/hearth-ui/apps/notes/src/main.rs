@@ -513,6 +513,8 @@ fn this_pc() -> String {
     let ver = std::fs::read_to_string("/usr/share/nimbus/version").map(|s| s.trim().to_string()).unwrap_or_default();
     let info: Value = std::fs::read("/usr/share/nimbus/image-info.json").ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let ver = if ver.is_empty() { info.get("version").and_then(|x| x.as_str()).unwrap_or("").to_string() } else { ver };
+    // (from scratch there's no number yet: its file says "scratch")
+    let ver = if ver.starts_with(|c: char| c.is_ascii_digit()) { ver } else { String::new() };
     let ver: String = {
         let p: Vec<&str> = ver.split('.').collect();
         if p.len() >= 3 && p[2..].iter().all(|x| *x == "0") { p[..2].join(".") } else { ver.clone() }
