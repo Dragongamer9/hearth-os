@@ -432,6 +432,92 @@ def kinds():
 
 
 # ================================================================ doubles
+ASKS = ('Extract here', 'Run in Terminal')
+
+
+def browser():
+    """Why the browser's first start is slow: the same start with and without its files in memory, and with and without a profile."""
+    put('/tmp/open.py', OPEN)
+    put('/tmp/watch.py', WATCH)
+    ff, profile = '/usr/lib/hearth-browser/firefox', HOME + '/.local/share/nimbus/hearth-browser'
+    say('its files: ' + pc.run('du -sh %s; ls -laS %s | head -6; ls -la %s/browser/omni.ja' % (ff, ff, ff))[0])
+    fresh, cold = 'rm -rf %s ~chris/.cache/mozilla' % profile, 'sync; echo 3 > /proc/sys/vm/drop_caches'
+    for name, before in (('new-profile-cold', (fresh, cold)), ('new-profile-in-memory', (fresh,)), ('second-start-in-memory', ()), ('second-start-cold', (cold,)), ('new-profile-in-memory-again', (fresh,))):
+        for c in before:
+            pc.run(c, 60)
+        session('python3 -I /tmp/watch.py > /tmp/watch.txt 2>&1 &')
+        a = tell('open gtk-launch hearth-browser')
+        say('BROWSER %-28s %s ms' % (name, a.get('ms')))
+        time.sleep(3)
+        shot(name)
+        print(session('pkill -f /tmp/watch.py; cat /tmp/watch.txt; tail -5 /tmp/app.log')[0][-6000:], flush=True)
+        windows_closed()
+        pc.until('! pgrep -f hearth-browser/firefox/firefox', 20)
+    pc.run(cold, 60)
+    say('all its files read once: ' + pc.run('time cat $(find %s -type f) > /dev/null' % ff, 120)[0])
+
+
+WATCH = r'''#!/usr/bin/env python3
+# every half second: what each of the person's processes that began since then used and waits for
+import os, time
+def now():
+    r = {}
+    for p in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            if os.stat('/proc/' + p).st_uid != os.getuid(): continue
+            s = open('/proc/%s/stat' % p).read(); f = s[s.rindex(')') + 2:].split()
+            io = dict(l.split(': ') for l in open('/proc/%s/io' % p).read().splitlines())
+            r[p] = (s[s.index('(') + 1:s.rindex(')')], f[0], int(f[11]) + int(f[12]), int(f[9]), int(io['read_bytes']) >> 20, open('/proc/%s/wchan' % p).read())
+        except (OSError, ValueError, KeyError): pass
+    return r
+old = now(); t = time.time(); last = {}
+while time.time() - t < 25:
+    time.sleep(0.5); n = now()
+    rows = ['%s[%s] %s cpu+%d major+%d read+%dMB %s' % (v[0], p, v[1], v[2] - last.get(p, (0,)*6)[2], v[3] - last.get(p, (0,)*6)[3], v[4] - last.get(p, (0,)*6)[4], v[5]) for p, v in n.items() if p not in old and int(p) != os.getpid()]
+    cpu = open('/proc/stat').readline().split()[1:6]
+    print('%.1f s  all: %s | %s' % (time.time() - t, ' '.join(cpu), ' · '.join(rows)), flush=True); last = n
+'''
+
+
+def unheard():
+    """Restarted while nobody reads the second serial line: hearth-boot once stopped in a loop of panics there."""
+    log = lambda: open('console-day-unheard.log', errors='replace').read()
+    n = len(log())
+    pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
+    end = time.time() + 120
+    while time.time() < end and '[hearth-init]' not in log()[n:]:
+        time.sleep(2)
+    t = log()[n:]
+    check('it starts again with a serial line nobody reads', '[hearth-init]' in t and 'PANIC' not in t, t[-1500:])
+
+
+def rows():
+    """Settings' rows by the keyboard and by a controller: the outline is there, and Enter / A does what a click does."""
+    dev = pc.run("for d in /dev/vd?; do head -c 4 $d | grep -q ELF && echo $d; done")[0].strip()
+    pc.run('cp %s /run/hands && chmod 755 /run/hands; mkfifo /run/pad.in; { /run/hands pad < /run/pad.in > /run/pad.out 2>&1 & }; exec 9> /run/pad.in; sleep 3' % dev)
+    for page in ('wifi', 'bluetooth', 'keyboard', 'printers', 'appearance', 'signin', 'online-accounts', 'hs-overview', 'browser', 'steam'):
+        settings_page(page)
+        time.sleep(5)
+        seen = {}
+        for how in ('keys', 'controller'):
+            for n in range(3):
+                if how == 'keys':
+                    pc.key('down')
+                else:
+                    pc.run('echo down 90 >&9')
+                    time.sleep(0.5)
+            time.sleep(0.6)
+            shot('row-%s-%s' % (page, how))
+            seen[how] = pc.words
+            if how == 'keys':
+                pc.key('ret')
+                time.sleep(2)
+                shot('row-%s-entered' % page)
+                settings_page(page)
+                time.sleep(3)
+        windows_closed()
+
+
 def doubles():
     """The same files, by a double click in Hearth Files, as a person opens them."""
     put('/tmp/make.sh', MAKE)
@@ -443,7 +529,7 @@ def doubles():
         time.sleep(5)
         if f == files[0]:
             shot('in-files')
-        had = {w['id'] for w in windows()}
+        had = [(w['appId'], w['title']) for w in windows()]      # (an id is only a place in the list)
         p = pc.find(f, tries=1, left=pc.w * 0.28) or pc.find(f.split('.')[0], tries=2, left=pc.w * 0.28)
         if not p:
             note('%s could not be read on the picture, so it was not tried' % f)
@@ -456,7 +542,9 @@ def doubles():
             pc.button(False)
         new = []
         while time.time() - t < 14 and not new:
-            new = [w for w in windows() if w['id'] not in had]
+            new = [w for w in windows() if (w['appId'], w['title']) not in had]
+            if not new and pc.shows(*ASKS):
+                new = [{'appId': 'files', 'title': 'a question in Files'}]
         took = time.time() - t
         time.sleep(3)
         shot(f.replace('.', '-'))
@@ -910,7 +998,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest}
+    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A first day in a virtual PC that starts from its own drive at 1920x1080 (qt/life.py says what each part does).
-#   life.sh OUT first|apps|kinds|settings|changes|hands|full|web|store|crash|rest ...
+#   life.sh OUT first|apps|kinds|settings|changes|hands|full|web|store|crash|rest|browser|unheard|rows ...
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"; shift
 for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr imagemagick; do
@@ -17,9 +17,11 @@ for part in "$@"; do
   # as a real PC starts, and the test's shell on a line of its own
   at=$((2048 * 512)); mcopy -n -i "life.img@@$at" ::/hearth/a/cmdline life.cmd || exit 1
   sed 's/hearth.test=1//; s/ip=dhcp//; s/$/ hearth.test.shell=ttyS1/' life.cmd | tr -d '\n' > life.new && mcopy -o -i "life.img@@$at" life.new ::/hearth/a/cmdline || exit 1
+  # (BOOT_EFI: another start program than the system's own, tried)
+  [ -z "${BOOT_EFI:-}" ] || mcopy -o -i "life.img@@$at" "$BOOT_EFI" ::/EFI/BOOT/BOOTX64.EFI || exit 1
   cp /usr/share/OVMF/OVMF_VARS_4M.fd life.vars
   case "$part" in
-    hands) rustc --edition 2024 -O --target x86_64-unknown-linux-musl -o life-hands.img "$here/install/test/hands.rs" && truncate -s 8M life-hands.img || exit 1; more=life-hands.img ;;
+    hands|rows) rustc --edition 2024 -O --target x86_64-unknown-linux-musl -o life-hands.img "$here/install/test/hands.rs" && truncate -s 8M life-hands.img || exit 1; more=life-hands.img ;;
     web) command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1
       rm -rf life-web; mkdir life-web; python3 "$here/qt/life-web.py" life-web 8900 > life-web.log 2>&1 & web=$!; sleep 15 ;;
   esac
