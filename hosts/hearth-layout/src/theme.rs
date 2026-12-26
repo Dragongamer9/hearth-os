@@ -67,13 +67,13 @@ pub struct Theme {
     pub look: Map<String, Value>,
 }
 
-/// Hearth's own themes: (theme, layout). In the program, so a Mantel from the Store brings its themes with it.
-const BUILT_IN: &[(&str, &str)] = &[
-    (include_str!("../../linux/desktop/themes/hearth.json"), include_str!("../../linux/desktop/layouts/hearth.json")),
-    (include_str!("../../linux/desktop/themes/windows11.json"), include_str!("../../linux/desktop/layouts/windows11.json")),
-    (include_str!("../../linux/desktop/themes/macos.json"), include_str!("../../linux/desktop/layouts/macos.json")),
-    (include_str!("../../linux/desktop/themes/gnome.json"), include_str!("../../linux/desktop/layouts/gnome.json")),
-    (include_str!("../../linux/desktop/themes/plasma.json"), include_str!("../../linux/desktop/layouts/plasma.json")),
+/// Hearth's own themes, each with its layout. In the program, so a Mantel from the Store brings its themes with it.
+const BUILT_IN: &[&str] = &[
+    include_str!("../../linux/desktop/themes/hearth.json"),
+    include_str!("../../linux/desktop/themes/windows11.json"),
+    include_str!("../../linux/desktop/themes/macos.json"),
+    include_str!("../../linux/desktop/themes/gnome.json"),
+    include_str!("../../linux/desktop/themes/plasma.json"),
 ];
 
 fn dir() -> PathBuf {
@@ -119,14 +119,7 @@ pub fn check(t: &Theme) -> Vec<String> {
 }
 
 fn built_in() -> Vec<Theme> {
-    BUILT_IN
-        .iter()
-        .filter_map(|(t, l)| {
-            let mut v: Value = serde_json::from_str(t).ok()?;
-            v["layout"] = serde_json::from_str(l).ok()?;
-            serde_json::from_value(v).ok()
-        })
-        .collect()
+    BUILT_IN.iter().filter_map(|t| serde_json::from_str(t).ok()).collect()
 }
 
 /// Every theme: Hearth's, then yours (a file of yours that can't be used is left out). A theme of yours never takes

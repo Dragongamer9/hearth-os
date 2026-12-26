@@ -4,7 +4,6 @@
   "name": "macOS-style",
   "about": "Like macOS: a menu bar along the top with the app in front and its menus, and a floating dock.",
   "desktop": {
-    "barLayout": "split",
     "barStyle": "bar",
     "dockFloat": "on",
     "gameModeAt": "before-status",

@@ -1243,7 +1243,11 @@ PanelWindow {
         id: gmb
         visible: !Settings.gameModeOff
         objectName: "gameModeButton"
-        implicitWidth: isl.vertical ? isl.islandH - 6 : gmRow.implicitWidth + (isl.shelf ? 56 : 36)
+        // A whole theme's bar has it as one of its own icons (docs/mockups/whole-themes), its name as its tip
+        readonly property bool quiet: Theme.whole
+        Accessible.role: Accessible.Button
+        Accessible.name: "Game Mode"
+        implicitWidth: isl.vertical ? isl.islandH - 6 : quiet ? Math.max(26, isl.islandH - 12) : gmRow.implicitWidth + (isl.shelf ? 56 : 36)
         Layout.alignment: Qt.AlignCenter
         readonly property bool white: Theme.liquid   // the glass board's white Game Mode button: the Liquid Glass layout's
         Repeater {   // Cabin: an ember glow around it
@@ -1261,7 +1265,7 @@ PanelWindow {
             // Glass (the overhaul's boards: desk-02, desk-09, hand-2): a round pill of glass inset in the bar, white words
             visible: !isl.gaming
             radius: gmb.white ? height / 2 : isl.style === "bar" ? Theme.r(6) : Theme.r(height / 2)
-            color: gmb.white ? Qt.rgba(1, 1, 1, gmArea.containsMouse ? 0.32 : 0.2) : gmArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
+            color: gmb.quiet ? (gmArea.containsMouse ? Theme.panel3 : "transparent") : gmb.white ? Qt.rgba(1, 1, 1, gmArea.containsMouse ? 0.32 : 0.2) : gmArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
             border.width: gmb.white ? 1 : 0
             border.color: Qt.rgba(1, 1, 1, 0.45)
         }
@@ -1294,9 +1298,9 @@ PanelWindow {
             id: gmRow
             anchors.centerIn: parent
             spacing: 8
-            Icon { name: "pad"; size: 20 * isl.k; color: gmb.white ? "white" : Theme.accentInk }
+            Icon { name: "pad"; size: (gmb.quiet ? 18 : 20) * isl.k; color: gmb.quiet ? Theme.text : gmb.white ? "white" : Theme.accentInk }
             Text {
-                visible: !isl.vertical   // down a side: just the controller icon, in the accent
+                visible: !isl.vertical && !gmb.quiet   // down a side: just the controller icon, in the accent
                 text: isl.gaming ? "GAME MODE" : "Game Mode"
                 color: gmb.white ? "white" : Theme.accentInk
                 font.family: Theme.font; font.bold: true; font.pixelSize: Math.round((Theme.thin ? 12 : 14) * isl.k)

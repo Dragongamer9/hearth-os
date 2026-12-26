@@ -26,7 +26,7 @@ class WholeThemes(unittest.TestCase):
         self.assertIn('hearth', THEMES)
         for i, t in THEMES.items():
             self.assertEqual(t['id'], i)
-            self.assertTrue((D / 'layouts' / (i + '.json')).is_file(), i)
+            self.assertEqual(t['layout']['id'], i)
             self.assertTrue((D / 'shell/images/themes' / (i + '.jpg')).is_file(), i)
             if i == 'hearth':
                 self.assertEqual(t['look'], {}, 'Hearth is your own desktop: it sets nothing')
@@ -48,6 +48,18 @@ class WholeThemes(unittest.TestCase):
     def test_the_core_carries_every_theme(self):
         core = (D.parents[1] / 'hearth-layout/src/theme.rs').read_text()
         self.assertEqual(sorted(re.findall(r'desktop/themes/([\w-]+)\.json', core)), sorted(THEMES))
+
+
+    def test_the_bar_is_that_desktops(self):
+        shell = D / 'shell'
+        self.assertIn('Theme.whole && Activities.cur && Activities.cur.id === A.DEFAULT', (shell / 'ActivityChip.qml').read_text())
+        self.assertIn('readonly property bool quiet: Theme.whole', (shell / 'Islands.qml').read_text(), 'Game Mode stays in every bar')
+        for i, t in THEMES.items():
+            if i != 'hearth':
+                self.assertIn(t['layout']['desktop'].get('gameModeAt', ''), ('', 'start', 'before-status'))
+
+    def test_the_question_is_never_covered(self):
+        self.assertIn('up: DeskState.menuShown || DeskState.overlayShown', (D / 'shell/ThemeQuestion.qml').read_text())
 
 
 if __name__ == '__main__':

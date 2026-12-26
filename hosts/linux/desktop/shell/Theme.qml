@@ -147,6 +147,8 @@ Singleton {
     // A whole theme (Settings.theme; palettes.json "_<theme>", "whole": true) brings its own bar whatever the colours are:
     // with "Colors and wallpaper" left out, your look keeps its colours and the bar is still the theme's.
     readonly property var wholeDef: { const w = Settings.theme ? palettes["_" + Settings.theme] : null; return w && w.whole === true && w.bar && typeof w.bar === "object" ? w.bar : null; }
+    readonly property bool taskbarTheme: Settings.theme === "windows11"
+    readonly property bool whole: wholeDef !== null      // a whole theme's desktop (Windows 11 style, Mac style, GNOME, KDE Plasma)
     readonly property var lookBar: liquid ? (liquidDef.bar && typeof liquidDef.bar === "object" ? liquidDef.bar : ({})) : wholeDef ? wholeDef
         : lookDef.bar && typeof lookDef.bar === "object" ? lookDef.bar : ({})
     readonly property bool oneBar: Settings.barLayout === "one" || liquid || (Settings.barLayout === "" && lookBar.layout === "one")

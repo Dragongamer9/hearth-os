@@ -14,8 +14,10 @@ PanelWindow {
     WlrLayershell.namespace: "hearth-theme-question"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
-    anchors.bottom: true
-    margins.bottom: 88
+    // along the bottom; at the top while a menu is open, so nothing covers it
+    readonly property bool up: DeskState.menuShown || DeskState.overlayShown
+    anchors { bottom: !q.up; top: q.up }
+    margins { bottom: q.up ? 0 : 88; top: q.up ? DeskState.topInset + 12 : 0 }
     implicitWidth: Math.min(680, (screen ? screen.width : 1920) - 40)
     implicitHeight: row.implicitHeight + 40
     color: "transparent"

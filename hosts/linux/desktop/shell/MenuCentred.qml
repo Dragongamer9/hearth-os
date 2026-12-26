@@ -15,21 +15,24 @@ Item {
     id: st
     property var menu: null
     // (Glass: the board's desktop stays bright behind the menu, the bar and its icons too)
-    readonly property color scrim: Theme.liquid ? Qt.rgba(0.02, 0.02, 0.03, 0.06) : Qt.rgba(0.02, 0.02, 0.03, 0.35)
+    readonly property color scrim: win ? Qt.rgba(0.02, 0.02, 0.03, 0.04) : Theme.liquid ? Qt.rgba(0.02, 0.02, 0.03, 0.06) : Qt.rgba(0.02, 0.02, 0.03, 0.35)
     readonly property bool wantsLive: false
     property string view: "home"            // home | all
     property int page: 0
     property int cur: 0                     // the item with the focus ring (home: pinned then recommended; all: the list)
     readonly property bool searching: field.text.trim() !== ""
     // Mantel refreshed (board 12): two rows of six, "Jump back in", the board's search words
-    readonly property bool refreshed: Theme.lookBar.tiles === true
+    readonly property bool refreshed: Theme.lookBar.tiles === true && !win
+    // The centered-taskbar theme (docs/mockups/whole-themes, the first desktop): a smaller sheet, three rows of six pins with no tiles,
+    // Recommended, and only you and Power along the bottom (Lock, Sleep and the rest are in Power's menu).
+    readonly property bool win: Theme.taskbarTheme
     // Glass (board 2): one see-through sheet, the icons as their own coloured tiles, four "Jump back in" glass cards,
     // and you (picture, name, this PC's name) with lock and power as round glass buttons.
     readonly property bool glass: Theme.liquid && Theme.clearTiles
     property string pcName: ""
     // Glass on a short screen (a 1920x1080 handheld at 150 % is 720 tall): smaller cells so every row fits (red flag 16)
     readonly property bool roomy: panel.height >= 760
-    readonly property int pad: glass && !roomy ? 18 : 26
+    readonly property int pad: win ? 30 : glass && !roomy ? 18 : 26
     Process {
         running: true
         command: ["sh", "-c", "cat /etc/hostname 2>/dev/null || hostname"]
@@ -52,8 +55,8 @@ Item {
 
     Item {
         id: panel
-        width: Math.min(st.width - 32, 860)
-        height: Math.min(st.height - (DeskState.topInset + DeskState.bottomInset) - 24, 820)
+        width: Math.min(st.width - 32, st.win ? 650 : 860)
+        height: Math.min(st.height - (DeskState.topInset + DeskState.bottomInset) - 24, st.win ? 640 : 820)
         readonly property point pos: st.menu ? st.menu.panelPos(width, height, "centre") : Qt.point(0, 0)
         x: pos.x; y: pos.y
         MouseArea { anchors.fill: parent }
@@ -68,10 +71,10 @@ Item {
             // ---- search
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: st.glass ? 54 : 48
-                radius: st.glass ? height / 2 : Theme.r(24)
+                implicitHeight: st.glass ? 54 : st.win ? 38 : 48
+                radius: st.glass || st.win ? height / 2 : Theme.r(24)
                 color: st.glass ? Theme.tile : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
-                border.width: st.glass && !(field.activeFocus && (st.searching || st.cur < 0)) ? 1 : 2
+                border.width: (st.glass || st.win) && !(field.activeFocus && (st.searching || st.cur < 0)) ? 1 : 2
                 border.color: field.activeFocus && (st.searching || st.cur < 0) ? Theme.accent : st.glass ? Theme.tileEdge : Theme.line
                 Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: Theme.muted }
                 TextInput {
@@ -79,13 +82,14 @@ Item {
                     anchors { fill: parent; leftMargin: 48; rightMargin: 52 }
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text; selectionColor: Theme.accent
-                    font.family: Theme.font; font.pixelSize: 16
+                    font.family: Theme.font; font.pixelSize: st.win ? 14 : 16
                     focus: true
                     onTextChanged: { results.query = text; st.cur = 0; }
-                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: "Search apps, games, files, settings and the web"; color: Theme.muted; font: field.font }
+                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text && !st.win; text: "Search apps, games, files, settings and the web"; color: Theme.muted; font: field.font }
+                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text && st.win; text: "Search for apps, settings, and documents"; color: Theme.muted; font: field.font }
                     Keys.onPressed: e => st.key(e)
                 }
-                MenuHints { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
+                MenuHints { visible: !st.win || SettingsNav.input === "pad"; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
             }
 
             // ---- search results
@@ -106,6 +110,7 @@ Item {
                 menu: st.menu
                 showPins: false
                 allApps: true
+                plain: st.win
                 ember: st.glass   // board 2: the ember "All apps ›"
                 onAllAppsPicked: { st.view = "all"; st.cur = 0; }
             }
@@ -150,7 +155,8 @@ Item {
                 visible: !st.searching && st.view === "home" && recRep.count > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                Text { text: "Jump back in"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Text { text: "Jump back in"; visible: !st.win; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Text { text: "Recommended"; visible: st.win; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
                 Item { Layout.fillWidth: true }
             }
             GridLayout {
@@ -237,7 +243,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: -st.pad; Layout.rightMargin: -st.pad
-                implicitHeight: st.glass ? (st.roomy ? 84 : 60) : 66
+                implicitHeight: st.glass ? (st.roomy ? 84 : 60) : st.win ? 62 : 66
                 color: st.glass ? "transparent" : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.45)
                 radius: Theme.r(18)
                 Rectangle { visible: !st.glass; anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.line }
@@ -245,25 +251,29 @@ Item {
                     anchors { fill: parent; leftMargin: st.pad; rightMargin: 20 }
                     spacing: 12
                     Rectangle {
-                        implicitWidth: st.glass ? 46 : 36; implicitHeight: implicitWidth; radius: implicitWidth / 2; color: Theme.accent
+                        implicitWidth: st.glass ? 46 : st.win ? 33 : 36; implicitHeight: implicitWidth; radius: implicitWidth / 2; color: Theme.accent
                         clip: true
                         Text { anchors.centerIn: parent; text: st.menu ? st.menu.userName.charAt(0).toUpperCase() : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: st.glass ? 19 : 16; font.bold: true }
                         // Glass: your picture (~/.face, as the lock screen shows it); the letter without one
                         Image { anchors.fill: parent; visible: status === Image.Ready; source: "file://" + Quickshell.env("HOME") + "/.face"; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
                     Text { text: st.menu ? st.menu.userName : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: st.glass ? 17 : 15; font.weight: Font.DemiBold }
-                    Text { visible: st.pcName !== ""; text: st.pcName; color: Theme.muted; font.family: Theme.font; font.pixelSize: 15 }
+                    Text { visible: st.pcName !== "" && !st.win; text: st.pcName; color: Theme.muted; font.family: Theme.font; font.pixelSize: 15 }
                     Item { Layout.fillWidth: true }
-                    MenuHints { visible: st.width > 1100 && (!st.glass || SettingsNav.input === "pad"); model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
+                    MenuHints { visible: st.width > 1100 && !st.win && (!st.glass || SettingsNav.input === "pad"); model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
+                    RowLayout {   // (the taskbar theme has these in Power's menu)
+                    visible: !st.win
+                    spacing: 12
                     RoundButton { visible: !st.glass; icon: "gear"; tip: "Settings"; onPicked: st.menu.power("settings") }   // (Glass: Settings is pinned, and found by search)
                     // desk-08: Lock, Sleep, Power ▾ (as the Hearth menu)
                     // (Glass, board 2: as round glass buttons, Sleep beside them)
                     MenuPill { visible: !st.glass; icon: "lock"; label: "Lock"; onPicked: st.menu.power("lock") }
                     MenuPill { visible: !st.glass; icon: "sleep"; label: "Sleep"; onPicked: st.menu.power("sleep") }
                     MenuPill { id: powerBtn; visible: !st.glass; icon: "power"; label: "Power ▾"; onPicked: st.menu.powerMenu(powerBtn, true) }
+                    }
                     RoundButton { visible: st.glass; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }
                     RoundButton { visible: st.glass; icon: "sleep"; tip: "Sleep"; onPicked: st.menu.power("sleep") }
-                    RoundButton { id: powerRound; visible: st.glass; icon: "power"; tip: "Power ▾"; onPicked: st.menu.powerMenu(powerRound, true) }
+                    RoundButton { id: powerRound; visible: st.glass || st.win; icon: "power"; tip: "Power ▾"; onPicked: st.menu.powerMenu(powerRound, true) }
                 }
             }
         }
@@ -342,7 +352,7 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: st.glass ? (st.roomy ? 126 : 86) : st.refreshed ? 112 : 96
+        implicitHeight: st.glass ? (st.roomy ? 126 : 86) : st.refreshed ? 112 : st.win ? 88 : 96
         radius: Theme.r(st.refreshed ? 14 : 10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ca.containsMouse ? Theme.panel2 : "transparent"
         border.width: lit ? 2 : 0
@@ -352,9 +362,9 @@ Item {
             spacing: 8
             Rectangle {   // Mantel refreshed (board 12): each app's icon sits in its own rounded tile (Glass: the icon is the tile)
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: st.glass ? (st.roomy ? 64 : 46) : st.refreshed ? 60 : 40; height: width; radius: Theme.r(14)
+                width: st.glass ? (st.roomy ? 64 : 46) : st.refreshed ? 60 : st.win ? 36 : 40; height: width; radius: Theme.r(14)
                 color: st.refreshed && !st.glass ? Theme.panel2 : "transparent"; border.width: st.refreshed && !st.glass ? 1 : 0; border.color: Theme.line
-                AppIcon { anchors.centerIn: parent; size: st.glass ? (st.roomy ? 64 : 46) : st.refreshed ? 36 : 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
+                AppIcon { anchors.centerIn: parent; size: st.glass ? (st.roomy ? 64 : 46) : st.refreshed || st.win ? 36 : 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
             }
             Text { width: c.width - 10; horizontalAlignment: Text.AlignHCenter; text: c.entry ? c.entry.name : ""; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; color: Theme.text; font.family: Theme.font; font.pixelSize: st.glass ? 14 : 12 }
         }
@@ -410,7 +420,7 @@ Item {
         signal picked()
         implicitWidth: st.glass ? 48 : 42; implicitHeight: implicitWidth
         radius: st.glass ? width / 2 : Theme.r(12)
-        color: st.glass ? (rba.containsMouse ? Theme.tileOver : Theme.tile) : rba.containsMouse ? Theme.panel3 : Theme.panel2
+        color: st.glass ? (rba.containsMouse ? Theme.tileOver : Theme.tile) : rba.containsMouse ? Theme.panel3 : st.win ? "transparent" : Theme.panel2
         border.width: st.glass ? 1 : 0
         border.color: Theme.tileEdge
         Icon { anchors.centerIn: parent; name: rb.icon; size: 20 }

@@ -21,6 +21,7 @@ Singleton {
     property var history: []               // newest first: {key, app, summary, body, icon, entry, time, urgency, progress, actions}
     property int unseen: 0                 // added since the panel was last opened
     property double seq: Date.now()       // history keys: increasing across restarts too
+    property bool menuShown: false         // the app menu or quick settings is open (ThemeQuestion.qml goes to the top)
     property bool overlayShown: false      // a menu, dialog or the clock's panel is open (Pad.qml: the controller types keys)
     property var mainDesktop: null         // the main screen's Desktop (for `quickshell ipc ... call desktop menu`)
     // Glass's clock and weather card (DeskClock.qml, on the wallpaper): where it is on the main screen and what a click

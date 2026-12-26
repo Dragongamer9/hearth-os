@@ -411,6 +411,7 @@ ShellRoot {
         function close(): void { if (addIconsLoader.item) addIconsLoader.item.close(); popMenu.close(); }
     }
     NotifySheet { id: calendar }   // the Mantel overhaul (desk-07, hand-5): notifications and Today in one sheet (ClockPanel.qml before it)
+    Binding { target: DeskState; property: "menuShown"; value: launcher.shown || quick.shown }
     Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown || (!!addIconsLoader.item && addIconsLoader.item.shown) }
     // ---- end taskbar & desktop
     Notifications {}

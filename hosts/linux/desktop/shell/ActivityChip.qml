@@ -12,7 +12,9 @@ import QtQuick.Window
 Rectangle {
     id: chip
     readonly property bool wanted: true
-    visible: !Settings.roomsOff
+    // In a whole theme (docs/mockups/whole-themes) the bar is that desktop's, with no chip while you're in your main room;
+    // walk into another one and it says so. Super+Tab opens your rooms in every theme.
+    visible: !Settings.roomsOff && !(Theme.whole && Activities.cur && Activities.cur.id === A.DEFAULT)
     property real pillSize: 24
     property bool portrait: false
     property real tall: 0                  // in the Liquid Glass pill: as tall as what's beside it, and a pill of glass itself (its icon in the room's colour), not a solid block

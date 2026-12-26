@@ -85,6 +85,11 @@ run_themes() {
   rm -rf "$XDG_RUNTIME_DIR" "$HOME"; mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus" "$HOME/.config/nimbus"; chmod 700 "$XDG_RUNTIME_DIR"
   : >"$HOME/.local/share/nimbus/welcome-done"
   printf '{"look":"hearth","mode":"dark","screenOffMinutes":0,"dockIconSize":40}\n' >"$HOME/.local/share/nimbus/desktop.json"
+  mkdir -p "$HOME/.local/share/applications" "$HOME/Documents"; local n pins=
+  for n in "Files:system-file-manager" "Browser:web-browser" "Games:applications-games" "Store:system-software-install" "Settings:preferences-system" "Notes:accessories-text-editor" "Music:multimedia-audio-player" "Forge:applications-graphics" "Photos:image-x-generic" "Calendar:x-office-calendar" "Mail:mail-unread" "Disks:drive-harddisk"; do
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=foot\nIcon=%s\n' "${n%%:*}" "${n#*:}" >"$HOME/.local/share/applications/t-${n%%:*}.desktop"; pins="$pins,\"t-${n%%:*}\""
+  done
+  printf '{"pins":[%s]}\n' "${pins#,}" >"$HOME/.config/nimbus/desk.json"
   mkdir -p /tmp/rc-themes && cp /tmp/rc-hearth/rc.xml /tmp/rc-themes/rc.xml
   printf 'quickshell -p %s >%s/shell.log 2>&1 &\n' "$SH" "$XDG_RUNTIME_DIR" >/tmp/rc-themes/autostart
   dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"

@@ -19,6 +19,7 @@ ColumnLayout {
     readonly property bool empty: pins.length === 0
     readonly property color chipInk: Activities.cur && Activities.cur.color ? "white" : Theme.accentInk
     property bool allApps: false            // an "All apps ›" pill at the end of the header (Centred)
+    property bool plain: false              // a whole theme's menu: just "Pinned" and "All ›", no room chip
     property bool ember: false              // …as the ember button (Glass, board 2)
     signal launched()
     signal allAppsPicked()
@@ -27,9 +28,11 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: 10
-        Text { text: "Pinned in"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16 * rp.k; font.weight: Font.DemiBold }
+        Text { text: "Pinned in"; visible: !rp.plain; color: Theme.text; font.family: Theme.font; font.pixelSize: 16 * rp.k; font.weight: Font.DemiBold }
+        Text { text: "Pinned"; visible: rp.plain; color: Theme.text; font.family: Theme.font; font.pixelSize: 16 * rp.k; font.weight: Font.DemiBold }
         Rectangle {   // the room chip, in the room's colour: opens "Where are you?"
             id: chip
+            visible: !rp.plain
             implicitWidth: chipRow.implicitWidth + 22 * rp.k; implicitHeight: 30 * rp.k; radius: height / 2
             color: Activities.cur && Activities.cur.color ? Activities.cur.color : Theme.accent
             Accessible.role: Accessible.Button
@@ -46,7 +49,7 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         MenuPill { visible: !rp.empty; k: rp.k; label: rp.editing ? "Done" : "Edit"; lit: rp.editing; onPicked: rp.editing = !rp.editing }
-        MenuPill { visible: rp.allApps && !rp.ember; k: rp.k; label: "All apps ›"; onPicked: rp.allAppsPicked() }
+        MenuPill { visible: rp.allApps && !rp.ember; k: rp.k; label: rp.plain ? "All ›" : "All apps ›"; onPicked: rp.allAppsPicked() }
         EmberButton { visible: rp.allApps && rp.ember; label: "All apps ›"; implicitHeight: 32; onClicked: rp.allAppsPicked() }
     }
 
