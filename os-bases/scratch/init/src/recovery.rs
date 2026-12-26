@@ -16,7 +16,7 @@ use crate::gpt::{self, Gpt, Part};
 use crate::home;
 use crate::install::{self, e2s, R};
 use crate::layers::Set;
-use crate::update::{self, copy_checked, copy_onto, stage, write_file};
+use crate::update::{self, copy_onto, stage, write_file};
 use crate::{accounts, drives, keep, layout, slots};
 
 const AT: &str = "/run/hearth/recovery";
@@ -609,10 +609,7 @@ pub fn update(id: &str) -> R<Value> {
             write_file(&to.join("cmdline"), format!("{line}\n").as_bytes())?;
         }
         stage("boot", 92.0, "Setting up starting up");
-        for f in ["EFI/BOOT/BOOTX64.EFI", "EFI/Hearth/hearth-boot.efi"] {
-            std::fs::create_dir_all(esp.0.join(f).parent().unwrap_or(&esp.0)).map_err(e2s)?;
-            copy_checked(&src.loader, &esp.0.join(f))?;
-        }
+        update::replace_starter(&src.loader, [&esp.0.join("EFI/Hearth/hearth-boot.efi"), &esp.0.join("EFI/BOOT/BOOTX64.EFI")])?;
         let new = ["a", "b"][targets[0]].to_string();
         let mut st = slots::State::new(&new);
         st.before = match (&state, &now) {
@@ -717,6 +714,12 @@ pub fn left_out(rel: &str) -> bool {
     let rel = rel.replacen("AppData/Local/Temp", ".cache", 1).replacen("AppData/Local", ".local/share", 1);
     let app = rel.strip_prefix(".var/app/").and_then(|r| r.split_once('/')).is_some_and(|r| r.1 == "cache" || r.1.starts_with("cache/"));
     app || SKIP.iter().any(|s| rel == *s || rel.strip_prefix(s).is_some_and(|r| r.starts_with('/')))
+}
+
+/// Made again by itself when it's gone.
+pub fn only_a_cache(rel: &str) -> bool {
+    let rel = rel.replacen("AppData/Local/Temp", ".cache", 1);
+    rel == ".cache" || rel.starts_with(".cache/") || rel.strip_prefix(".var/app/").and_then(|r| r.split_once('/')).is_some_and(|r| r.1 == "cache" || r.1.starts_with("cache/"))
 }
 
 const STEAMOS: [&str; 7] = ["rootfs-A", "rootfs-B", "var-A", "var-B", "efi-A", "efi-B", "home"];

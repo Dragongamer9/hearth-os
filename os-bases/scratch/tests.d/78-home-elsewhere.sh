@@ -38,10 +38,22 @@ go() { SECONDS_MOST=600 "$here/run-disk.sh" "$w/he.img" "$w/$1" "$w/$2.steps" -d
 go he he "$b" || fail "people's folders on another partition"
 has he USED-WHERE-THEY-ARE; has he NOTHING-ELSE-MADE
 theirs "$b" > "$w/theirs.after"
-# (only the folders the bind mounts sit on were made: .local/state/hearth/parts, and the times of the folders they're in)
-diff <(sed -E 's/ [0-9.]+ $/ /; s/ [0-9.]+( [^ ]*)$/\1/' "$w/theirs.before") <(sed -E 's/ [0-9.]+ $/ /; s/ [0-9.]+( [^ ]*)$/\1/' "$w/theirs.after") > "$w/theirs.diff" || true
-grep '^[<>]' "$w/theirs.diff" | grep -vE '\./home/hearth/\.local(/state(/hearth(/parts)?)?)? d ' && fail "a start changed something in their folders: $(grep '^[<>]' "$w/theirs.diff" | head -12 | tr '\n' '|')"
-echo "their folders after three starts: only the empty .local/state/hearth/parts is new"
+# What a start may write there: the folders its own parts' copies are laid over, and the drives' letters, which both systems keep in the same file.
+cut_times() { sed -E 's/ [0-9.]+ $/ /; s/ [0-9.]+( [^ ]*)$/\1/' "$1"; }
+diff <(cut_times "$w/theirs.before") <(cut_times "$w/theirs.after") > "$w/theirs.diff" || true
+if grep '^[<>]' "$w/theirs.diff" | grep -vE '\./home/hearth/(\.local(/state(/hearth(/parts)?)?)?|\.config/hearth) d |\./home/hearth/\.config/hearth/drive-letters\.json( f 1000:1000 |$)' > "$w/theirs.more"; then
+  fail "a start changed something in their folders: $(head -12 "$w/theirs.more" | tr '\n' '|')"; fi
+# ... which Debian's own code reads: the letters in it stay, and it adds to them
+sudo mount -o loop,ro "$b" "$m"; mkdir -p "$w/letters/hearth"; sudo cat "$m/home/hearth/.config/hearth/drive-letters.json" > "$w/letters/hearth/drive-letters.json"; sudo umount "$m"
+PYTHONDONTWRITEBYTECODE=1 python3 - "$here/../../hosts/linux/desktop/shell" "$w/letters/hearth/drive-letters.json" <<'P' || fail "Debian can't read the drives' letters"
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import hearth_drive_letters as d
+was = d.load(sys.argv[2]); print('letters written here:', was); assert was and all(len(v['letter']) == 1 for v in was.values())
+new = d._write(lambda x: x.__setitem__('uuid:new', {'letter': 'Y', 'name': 'n', 'path': '/p', 'kind': 'drive'}), sys.argv[2])
+assert {k: v['letter'] for k, v in was.items()}.items() <= {k: v['letter'] for k, v in d.load(sys.argv[2]).items()}.items() and 'uuid:new' in new
+P
+echo "their folders after three starts: only the drives' letters (which Debian reads) and the empty .local/state/hearth/parts are new"
 # ---- and when it can't be used
 steps no "$w/signin.py" < <(cat <<'S'
 wrong() { echo "NOT RIGHT: $*"; exit 1; }

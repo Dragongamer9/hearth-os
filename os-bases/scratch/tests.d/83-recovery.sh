@@ -31,7 +31,7 @@ VARS="$v" "$here/run-disk.sh" "$pc" "$w/rec-more" "$w/rec-more.steps" || fail "s
 # ---- looking changes nothing; everything is found
 rm -f "$w/usb-drive.img"; truncate -s 300M "$w/usb-drive.img"; mkfs.vfat -F 32 -n MYSTICK "$w/usb-drive.img" >/dev/null
 was="$(stat -c '%y %b' "$pc")"
-MORE="-drive file=$w/usb-drive.img,format=raw,if=virtio" stick rec-look < <(cat <<'E2'
+MORE="-drive file=$w/usb-drive.img,format=raw,if=none,id=u -device virtio-blk-pci,drive=u,addr=0x1d" stick rec-look < <(cat <<'E2'
 S=/dev/vdc5; hearth-recovery scan > /run/s; cat /run/s; jq -e --arg s $S '.systems | length == 1 and .[0].id == $s and .[0].hostname == "sams-pc" and .[0].users[0].name == "sam" and (.[0].deployments | length) == 2' /run/s || exit 1
 hearth-recovery health $S > /run/h; cat /run/h; jq -e '.fix == null and (.checks[] | select(.id == "starts") | .state) == "ok" and (.checks[] | select(.id == "system") | .state) == "ok"' /run/h || exit 1
 hearth-recovery factory-check $S | jq -e '.mode == "hearth" and (.others | length) == 1 and .user == "sam"' || exit 1
@@ -42,7 +42,7 @@ E2
 has rec-look LOOKED; [ "$(stat -c '%y %b' "$pc")" = "$was" ] || fail "looking wrote to the drive"
 
 # ---- the display settings, files copied to a USB drive, the logs sent (to a pretend log service on the stick)
-MORE="-drive file=$w/usb-drive.img,format=raw,if=virtio" stick rec-tools < <(cat <<'E2'
+MORE="-drive file=$w/usb-drive.img,format=raw,if=none,id=u -device virtio-blk-pci,drive=u,addr=0x1d" stick rec-tools < <(cat <<'E2'
 S=/dev/vdc5; hearth-recovery reset-display $S --desktop > /run/r || exit 1; cat /run/r; jq -e '.users[0].changed | length == 3' /run/r || exit 1
 hearth-recovery copy-home $S sam /dev/vdd || exit 1
 cat > /run/srv.py <<'P'

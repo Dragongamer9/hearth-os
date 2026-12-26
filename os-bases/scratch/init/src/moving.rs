@@ -677,6 +677,45 @@ pub fn put_first(first: bool) -> R<()> {
     if install::boot_order() == want { Ok(()) } else { Err("the PC didn't keep the new order. Pick what starts first in the PC's own settings (BIOS)".into()) }
 }
 
+// ------------------------------------------------------------------ what changed in people's folders since
+
+/// Compares two folders: every file that's in only one of them, or not the same size, time or owner. "+" new, "-" gone, "*" changed.
+/// What can be made again (caches) is left out.
+fn differences(was: &Path, now: &Path, rel: &str, out: &mut Vec<String>) {
+    use std::os::unix::fs::MetadataExt;
+    let names = |d: &Path| -> std::collections::BTreeSet<std::ffi::OsString> { std::fs::read_dir(d.join(rel)).into_iter().flatten().flatten().map(|e| e.file_name()).collect() };
+    for n in names(was).union(&names(now)) {
+        let r = if rel.is_empty() { n.to_string_lossy().into_owned() } else { format!("{rel}/{}", n.to_string_lossy()) };
+        // (each person's folder first: sam/.cache)
+        if r.split_once('/').is_some_and(|x| crate::recovery::only_a_cache(x.1)) {
+            continue;
+        }
+        let m = |d: &Path| std::fs::symlink_metadata(d.join(&r)).ok();
+        match (m(was), m(now)) {
+            (Some(a), Some(b)) if a.is_dir() && b.is_dir() => differences(was, now, &r, out),
+            (Some(a), Some(b)) if a.file_type() == b.file_type() && (a.len(), a.mtime(), a.mtime_nsec(), a.uid(), a.gid(), a.mode()) == (b.len(), b.mtime(), b.mtime_nsec(), b.uid(), b.gid(), b.mode()) => {}
+            (Some(_), Some(_)) => out.push(format!("*{r}")),
+            (None, Some(b)) => {
+                out.push(format!("+{r}"));
+                if b.is_dir() {
+                    differences(was, now, &r, out);
+                }
+            }
+            (Some(_), None) => out.push(format!("-{r}")),
+            (None, None) => {}
+        }
+    }
+}
+
+/// Every file in people's folders that isn't what it was before the move (the snapshot of then is still there). Changes nothing.
+pub fn changed() -> R<Value> {
+    let o = olds().into_iter().find(|o| Open::top(&o.dev, false).is_ok_and(|t| t.0.join(OURS).join(HOME_BEFORE).is_dir())).ok_or("nothing was moved on this PC, or how the folders were then isn't kept any more")?;
+    let top = Open::top(&o.dev, false)?;
+    let mut out = Vec::new();
+    differences(&top.0.join(OURS).join(HOME_BEFORE), &top.0.join("home"), "", &mut out);
+    Ok(json!({"changed": out}))
+}
+
 // ------------------------------------------------------------------ and all of it back
 
 /// Takes out what a move put on the drive, from wherever it got to, and gives Debian its room back. Home folders aren't touched:
@@ -822,6 +861,23 @@ mod tests {
         assert!(f("shadow").contains("sam:$y$j9T$a$b:20000:0:99999:7:::\nkid::20000:"));
         put(&d, "passwd", "hearth:x:1000:1000::/var/home/hearth:/bin/bash\n");
         assert!(people(&d).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn what_changed_is_named() {
+        let d = folder("changed");
+        for f in ["was/sam/a", "was/sam/b", "was/sam/gone", "was/sam/.cache/x"] {
+            put(&d, f, "1");
+        }
+        btrfs::copy_tree(&d.join("was"), &d.join("now")).unwrap();
+        put(&d, "now/sam/b", "22");
+        put(&d, "now/sam/new/c", "3");
+        put(&d, "now/sam/.cache/y", "4");
+        std::fs::remove_file(d.join("now/sam/gone")).unwrap();
+        let mut out = Vec::new();
+        differences(&d.join("was"), &d.join("now"), "", &mut out);
+        assert_eq!(out, ["*sam/b", "-sam/gone", "+sam/new", "+sam/new/c"]);
         std::fs::remove_dir_all(d).unwrap();
     }
 

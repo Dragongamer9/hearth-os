@@ -52,17 +52,17 @@ sudo umount "$d/m"
 cp "$(command -v busybox)" "$d/i/bin/busybox"; cp "$out/root/bin/hearth-move" "$d/i/bin/hearth-move"
 cat > "$d/i/init" <<'S'
 #!/bin/busybox sh
-/bin/busybox mkdir -p /proc /sys /dev /run /m /b /t /tmp; /bin/busybox --install -s /bin; export PATH=/bin
+/bin/busybox mkdir -p /proc /sys /dev /run /m /b /t /h /tmp; /bin/busybox --install -s /bin; export PATH=/bin
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev; mount -t tmpfs run /run; mount -t efivarfs efivarfs /sys/firmware/efi/efivars
 say() { echo "[debian] $*"; }
 bad() { say "DEBIAN-FAILED: $*"; sleep 1; poweroff -f; }
-p="$(blkid | grep 'LABEL="hearth"' | head -1 | cut -d: -f1)"; [ -n "$p" ] || bad "its partition isn't there"
+p=/dev/vda3; [ -b $p ] || bad "its partition isn't there"
 mount -t btrfs -o subvol=root "$p" /m && mkdir -p /h && mount -t btrfs -o subvol=home "$p" /h || bad "its partition doesn't open"
-mount "$(blkid | grep 'LABEL="boot"' | head -1 | cut -d: -f1)" /b || bad "its kernels' partition doesn't open"
+mount -t ext4 /dev/vda2 /b || bad "its kernels' partition doesn't open"
 [ -s /b/files ] || { (cd / && find m h -type f -exec sha256sum {} + ) > /b/files; sync; say "wrote down $(wc -l < /b/files) files"; }
 (cd / && sha256sum -c /b/files 2>&1 | grep -v ': OK$') > /run/wrong; [ -s /run/wrong ] && { cat /run/wrong; bad "files aren't what they were"; }
 say "DEBIAN-STARTED: $(wc -l < /b/files) files are what they were"; df -k /h | tail -1
-[ -b /dev/vdb ] && mount -o ro /dev/vdb /t 2>/dev/null && [ -f /t/run.sh ] && { sh /t/run.sh || bad "the steps"; say DEBIAN-STEPS-DONE; }
+[ -b /dev/vdb ] && mount -t ext4 -o ro /dev/vdb /t 2>/dev/null && [ -f /t/run.sh ] && { sh /t/run.sh || bad "the steps"; say DEBIAN-STEPS-DONE; }
 umount /t /b /h /m 2>/dev/null; sync; poweroff -f
 S
 chmod +x "$d/i/init"; (cd "$d/i" && find . | cpio -o -H newc --quiet | gzip -1) > "$d/initrd"

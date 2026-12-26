@@ -7,7 +7,12 @@ them: everything up to the last flush, and of what came after it all, none, or a
   - the start program where the firmware looks, and the main system's kernel and start line, are byte for byte what they were
   - at least one of the two copies of each state is whole, and what it says to start next is there, whole
 
-  powercut.py BEFORE.img WRITES [--made N DIR]     --made: also makes N of those disks, whole, to be started (DIR/cut-1.img ...)"""
+With RULE=mend in the environment (Hearth Recovery puts a PC right): the start program is whole in one of its two places at every moment, not
+both unchanged. With RULE=install (a new drive): as soon as the partitions have their own names, everything on them is whole.
+In every case no file that's to be started is empty or cut off: the sizes are looked at, too.
+
+  powercut.py BEFORE.img WRITES [--made N DIR]     --made: also makes N of those disks, whole, to be started (DIR/cut-1.img ...)
+  (AFTER=IMG with RULE=mend or install: the drive when it was done, for what the files have to be)"""
 import os
 import random
 import struct
@@ -18,7 +23,9 @@ import zlib
 SECTOR = 512
 # (the test of this test: as if nothing had ever told the drive to keep anything. It has to find disks that can't start then.)
 NO_FLUSH = bool(os.environ.get('NO_FLUSH'))
-ESP_AT, ESP_LEN = 1 << 20, 512 << 20        # disk.sh's
+ESP_AT, ESP_LEN = 1 << 20, 512 << 20        # disk.sh's; main() asks the drive's own table
+RULE = os.environ.get('RULE', 'main')
+STARTERS = ['EFI/Hearth/hearth-boot.efi', 'EFI/BOOT/BOOTX64.EFI']
 MAIN = ['EFI/BOOT/BOOTX64.EFI', 'hearth/a/linux.efi', 'hearth/a/cmdline']
 
 
@@ -162,10 +169,36 @@ def pick(fat, name):
     return main or bak
 
 
+def table(read):
+    """{name: (first byte, bytes)} of a drive's partitions."""
+    t, out = read(2 * SECTOR, 128 * 128), {}
+    for i in range(128):
+        e = t[i * 128:i * 128 + 128]
+        if any(e[:16]):
+            a, b = struct.unpack_from('<QQ', e, 32)
+            out[e[56:128].decode('utf-16-le', 'replace').split('\0')[0]] = (a * SECTOR, (b - a + 1) * SECTOR)
+    return out
+
+
 def look(disk, was):
     """What's wrong with this disk (nothing: it starts), and what it would start."""
     try:
+        if RULE == 'install' and 'HEARTH-ESP' not in table(disk.read):
+            return None, 'not finished: nothing looks for a Hearth on it'
         f = Fat(disk)
+        if RULE != 'main':
+            if not any(f.same(n, was['starter']) for n in STARTERS):
+                return 'the start program is whole in neither of its places', ''
+            s = pick(f, 'state')
+            if not s:
+                return ('neither copy of the state can be read', '') if was['state'] else (None, 'as damaged as before')
+            for e in {s['good']}:
+                line = f.file('hearth/%s/cmdline' % e)
+                if not line or b'root=PARTUUID=' not in line or b'init=/init' not in line:
+                    return '%s is to be started, but its start line is cut off' % e, ''
+                if not any(f.same('hearth/%s/linux.efi' % e, k) for k in was['kernels']):
+                    return "%s is to be started, but its kernel isn't whole" % e, ''
+            return None, 'system %s' % s['good']
         for n in MAIN:
             if not f.same(n, was[n]):
                 return '%s changed' % n, ''
@@ -212,18 +245,32 @@ def main():
     before, log = sys.argv[1:3]
     made, folder = (int(sys.argv[4]), sys.argv[5]) if len(sys.argv) > 5 else (0, '')
     rnd = random.Random(20261226)
+    global ESP_AT, ESP_LEN
     d = Disk(before)
-    was = {n: Fat(d).file(n) for n in MAIN}
-    assert all(was.values()), 'the disk before is not whole'
+    after = Disk(os.environ['AFTER']) if RULE != 'main' else d
+    ESP_AT, ESP_LEN = table(after.read)['HEARTH-ESP']
+    if RULE == 'main':
+        was = {n: Fat(d).file(n) for n in MAIN}
+        assert all(was.values()), 'the disk before is not whole'
+    else:
+        f = Fat(after)
+        was = {'starter': f.file(STARTERS[1]), 'kernels': [k for k in (f.file('hearth/%s/linux.efi' % s) for s in 'ab') if k], 'state': None}
+        assert was['starter'] and was['kernels'], 'the disk after is not whole'
+        if RULE == 'mend':
+            try:
+                was['state'] = pick(Fat(d), 'state')
+            except (ValueError, struct.error, AssertionError, IndexError):
+                pass
     kept, waiting = {}, []          # what's really on the disk, and what the drive may still lose: [(sector, bytes)]
     seen, tried, ends, bad = 0, 0, {}, []
     lo, hi = ESP_AT // SECTOR, (ESP_AT + ESP_LEN) // SECTOR
     chosen = []                     # disks to start for real: (index of the write, which waiting sectors arrived)
     for i, (at, data, count, flush) in enumerate(writes(log)):
-        esp = data is not None and at < hi and at + count > lo
+        ours = lambda k: lo <= k < hi or (RULE == 'install' and k < 34)
+        esp = data is not None and ((at < hi and at + count > lo) or (RULE == 'install' and at < 34))
         if data:
             new = [(at + k, data[k * SECTOR:(k + 1) * SECTOR]) for k in range(count)]
-            waiting += [w for w in new if lo <= w[0] < hi]
+            waiting += [w for w in new if ours(w[0])]
         if esp or (flush and waiting):
             seen += 1
             n = len(waiting)
@@ -274,7 +321,7 @@ def main():
                 f.seek(held[k][0] * SECTOR)
                 f.write(held[k][1])
         print('made %s: after write %d' % (to, stop))
-    sys.exit(1 if bad or seen < 20 or len(ends) < 3 else 0)
+    sys.exit(1 if bad or seen < 20 or len(ends) < (3 if RULE == 'main' else 1) else 0)
 
 
 if __name__ == '__main__':
