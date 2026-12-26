@@ -4,6 +4,7 @@
 pub mod busy;
 pub mod evdev;
 pub mod files;
+pub mod http;
 pub mod json;
 pub mod net;
 pub mod out;

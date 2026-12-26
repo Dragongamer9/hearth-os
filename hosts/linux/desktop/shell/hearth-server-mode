@@ -44,6 +44,12 @@ under the lock; defaults are filled in when read and never saved). What pauses w
 the countdown, what idle power changed). Nothing here goes through a shell. Output: one JSON line; failures print
 "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-server-mode')
+    except ImportError:
+        pass
 import fcntl
 import hashlib
 import hmac
@@ -1117,7 +1123,7 @@ def dash():
                      'rows': [['While you play', 'Pauses' if pauses.get('voices') == 'pause' else 'Keeps running']],
                      'actions': ['restart', 'pause'] if voi_on else []})
     app_list = [a for a in (sa.get('apps') or []) if isinstance(a, dict)]
-    app_run = [a.get('name') or '' for a in app_list if a.get('state') == 'running']
+    app_run = [a.get('name') or '' for a in app_list if a.get('state') in ('active', 'running')]      # hearth-server-apps says "active"
     tiles.append({'id': 'apps', 'title': 'Server apps', 'engine': ('%d on' % len(app_list)) if app_list else 'None added',
                   'icon': 'grid', 'state': ('stopped' if sa.get('failed') else 'running') if sa.get('on') else 'off',
                   'chip': 'Check' if sa.get('failed') else 'Running' if app_run else 'Off',

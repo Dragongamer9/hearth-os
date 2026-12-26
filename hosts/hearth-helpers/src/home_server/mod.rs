@@ -20,6 +20,11 @@ use system::*;
 /// Switches that start or stop one of your own AI services: still the Python one's.
 const APP_SWITCHES: [&str; 4] = ["picturesOn", "voicesOn", "studioOn", "colibriOn"];
 
+// What Server mode (server_mode/) uses of it.
+pub use settings::{clock, config_home, digits, load, on_off, peek, state_home};
+pub use status::quick;
+pub use system::{root_helper, unit_active};
+
 pub fn run(args: &[String]) -> i32 {
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     let stdin = std::env::var("HEARTH_INPUT").unwrap_or_default();

@@ -8,6 +8,9 @@
 //! Adding a program: a folder (or file) of its own under src/, a `mod` line and one line in PROGRAMS here, the
 //! hand-over in the Python file, a side-by-side test in test/. Rules every module keeps: test/README.md.
 
+// json! of the dashboard's whole answer goes deep.
+#![recursion_limit = "512"]
+
 mod common;
 mod switch;
 
@@ -17,6 +20,7 @@ mod home_server;
 mod kbd_lights;
 mod posture;
 mod screen_power;
+mod server_mode;
 mod store_units;
 
 pub struct Program {
@@ -40,6 +44,7 @@ const PROGRAMS: &[Program] = &[
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
+    Program { name: "hearth-server-mode", run: server_mode::run, stays: server_mode::stays },
     Program { name: "hearth-store-units", run: store_units::run, stays: never },
 ];
 

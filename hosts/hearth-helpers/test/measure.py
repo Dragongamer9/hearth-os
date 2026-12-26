@@ -38,6 +38,9 @@ def main(argv):
     stays = argv[:1] == ['--stays']
     prog, args = argv[stays], argv[stays + 1:]
     home = tempfile.mkdtemp()
+    os.makedirs(os.path.join(home, '.config', 'nimbus'))
+    with open(os.path.join(home, '.config', 'nimbus', 'server-mode.json'), 'w') as f:
+        f.write('{"on": true}')      # its helper that stays only stays while it's on
     base = dict(os.environ, HOME=home, XDG_RUNTIME_DIR=home, HEARTH_HELPERS_BIN=BIN, PYTHONDONTWRITEBYTECODE='1')
     ways = {'Python': (start(prog), dict(base, HEARTH_HELPERS='python')), 'Rust': (start(prog), base),
             'Rust without the switch': ([BIN, prog], base)}

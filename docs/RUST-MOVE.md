@@ -29,6 +29,7 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-home-server | 4587 | Settings › Home server, Quick Settings, Game Mode's Quick Access, Server mode | Half in Rust, tested side by side (below); the rest answers from the Python one | |
 | hearth-flatpak | 283 | Settings › Apps, Files, hearth-store | Rust, tested side by side | |
 | hearth-flatpak-perms | 173 | Settings › Apps › App permissions | Rust, tested side by side | |
+| hearth-server-mode | 2170 | Server mode's dashboard, Settings, Quick Access, Hearth Link | Written in Rust, not built or tested yet (below) | |
 | hearth-store-units | 118 | Mantel, a few seconds after it starts | Rust, tested side by side | |
 
 ## Not moved, and why
@@ -52,11 +53,18 @@ gaming, family. So the Rust one has no command that stops, removes or changes a 
 - Stand-ins answer for pkexec, systemctl, findmnt, lsblk, tailscale, hearth-link, journalctl, podman and docker. Changing commands are
   compared word for word, in order; the ones that only look aren't compared, only what comes of them.
 
+**hearth-server-mode.** In Rust: everything the dashboard asks for and does (`dash`, `summary`, `ithil-brain`, services, power,
+idle power, switching, countdown, requests, the ad blocker's, cache's and rules' switches) and the `agent` that stays. Still the Python one's: what the PC
+starts in (`start-in`, `start-mode`, `session-check`), the PIN, the web page (`serve`), and starting, showing, restarting or putting Ithil to sleep.
+- Ithil's log is an SQLite file: the program carries SQLite itself (the `rusqlite` package; SQLite is public domain), opened read only.
+- Two faults found while moving it. Fixed in both: the Server apps tile never counted a running app (it looked for "running", they say "active").
+  Fixed in the Rust one: with a drive record over 6 hours old, every ask (every 4 seconds) started another look at the drives until the first was done;
+  now at most one in 30 minutes.
+
 Next, by how much it would save on a PC that's always on:
 
 | Program | Lines | Runs | Why it's where it is |
 |---|---|---|---|
-| hearth-server-mode | 2170 | `dash` every 4 seconds on the dashboard; `agent` and `serve` all the time | The most to gain. Also reads Ithil's database (hearth_ithil.py) and asks four other programs. `start-mode` and `session-check` choose what the PC starts in: last |
 | hearth-home-server-web | 380 | all the time while Files on the web or a link is on | Serves files to others: needs its own path and sign-in tests |
 | hearth-vnc | 1454 | all the time while Remote desktop is on | Encryption and the keyring; needs a real desktop |
 | hearth-ai-share | 1192 | all the time while AI sharing is on | |

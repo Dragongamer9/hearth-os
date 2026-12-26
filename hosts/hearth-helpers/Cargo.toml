@@ -20,6 +20,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # The web password's hash, as the home server's web page checks it.
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha2 = "0.10"
+# Ithil's event log, only read. SQLite (public domain) is built in, so nothing is needed from the system.
+rusqlite = { version = "0.32", features = ["bundled"] }
 hearth-core = { path = "../hearth-core" }
 
 [dev-dependencies]
