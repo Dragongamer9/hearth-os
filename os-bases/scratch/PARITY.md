@@ -30,7 +30,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | The app menu's search for files | works | the file index wasn't started here: `checks.d/59-hearth-services.sh` |
 | Settings | works | the same app; pages below: `tests.d/32-qt-desktop.sh` |
 | Files, USB sticks, drive letters, 7-Zip, thumbnails, vaults | works | `tests.d/34-qt-day.sh`, `checks.d/58-programs.sh` |
-| Photos from an iPhone (HEIC) | missing | Photos and Files can't open them yet |
+| Photos from an iPhone (HEIC) | not tried | FFmpeg decodes them and hearth-handy's `heif-dec` puts the pieces together, the right way up; its run isn't green yet |
 | Windows PCs' shared folders, and yours for them | works | `checks.d/58-programs.sh` |
 | Snapshots of your files (Btrfs) | missing | the data partition is ext4; restore points and backups are there |
 | Bringing games and files over from other drives; giving another system's room to Hearth | missing | Debian's helpers grow Btrfs; the installer uses free room only |
@@ -41,7 +41,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Steam, Proton, Game Mode and back | works | nobody signs in to Steam in a test, so no game was started from it: `tests.d/40-games.sh`, `tests.d/41-games-mode.sh` |
 | Hearth Sync, Link and Music in Steam (Decky) | missing | on hearth/scratch-steam |
 | MangoHud's overlay | missing | on hearth/scratch-steam |
-| A handheld's microSD card in Steam by itself | missing | the card opens in Files; it isn't given to Steam |
+| A handheld's microSD card in Steam by itself | not tried | hearth-drives opens it and tells Steam, once Steam runs |
 | Nvidia's own driver | works | on a pretended card only: `tests.d/63-nvidia.sh` |
 | Recording and sharing the screen with an Nvidia card's encoder | missing | FFmpeg and GStreamer here are built without it, and GStreamer without x264: slow recordings, and no sharing or remote play from such a PC |
 | Instant replay (gpu-screen-recorder) | missing | Recorder says so |
@@ -179,8 +179,8 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - differently · `hearth-sleep` notes when it woke · /usr/lib/systemd/system-sleep/hearth-resumed
 - differently · part 30's own files say this · /etc/sudoers.d/hearth-wheel /usr/share/polkit-1/rules.d/48-hearth-wheel-admin.rules /usr/lib/systemd/logind.conf.d/50-hearth-power.conf /usr/lib/sysusers.d/hearth-greeter.conf /usr/lib/tmpfiles.d/hearth-greeter.conf
 - differently · hearth-init keeps the last five starts' logs · /usr/lib/systemd/journald.conf.d/10-hearth-persistent-journal.conf
-- differently · hearth-splash draws the start-up picture; the six to choose from aren't here, and Settings' Use this says so only once it's pressed · /usr/share/plymouth/themes/*
-- missing · the card opens in Files, but isn't given to Steam · /usr/lib/udev/rules.d/70-hearth-game-card.rules
+- differently · hearth-splash draws the start-up picture; the six to choose from aren't here, and Settings' Use this is greyed out and says why · /usr/share/plymouth/themes/*
+- differently · hearth-drives opens the card and tells Steam; not tried with one · /usr/lib/udev/rules.d/70-hearth-game-card.rules
 - missing · programs in your own `~/.local/bin` aren't found by name · /etc/profile.d/hearth-local-bin.sh /etc/fish/conf.d/hearth-local-bin.fish
 - missing · a new person starts without Debian's first settings for Mantel · /etc/skel/.local/share/nimbus/desktop.json
 - not needed · hibernating · /usr/lib/systemd/system-sleep/hearth-restart-keep
@@ -225,7 +225,7 @@ Mantel's pages; Settings in Rust has the same ones. `tests.d/32-qt-desktop.sh` o
 - works · `checks.d/62-handheld.sh` · SetHandheld
 - works · `tests.d/41-games-mode.sh` · SetGames SetGamePerf SetSteam
 - missing · there's nothing to update from until something is published · SetUpdates
-- missing · the six start-up pictures · SetBoot
+- missing · the six start-up pictures (Use this is greyed out and says why); Game Mode's animations can be chosen · SetBoot
 - missing · Hearth's own sign-in is the only one here, so the choice between two does nothing · SetLoginScreen
 - missing · WireGuard works, the others say they aren't here · SetVpn
 - missing · on hearth/scratch-firmware · SetFirmware SetFirmwareHistory

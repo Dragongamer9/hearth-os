@@ -24,7 +24,7 @@ no hearth-bls-grub-refresh.service      the same
 no hearth-bls-grub-refresh.path         the same
 no hearth-clean-install.service   moving from Debian is hearth-install's
 no hearth-flatpak-setup.service   flatpak (part 50) does the same
-no hearth-game-card@.service      hearth-drives opens the card; adding it to Steam by itself isn't here yet
+no hearth-game-card@.service      hearth-drives opens the card and has Steam told
 no hearth-greeter-pad.service     hearth-stage starts it with the login screen
 no hearth-greetd.service          login (part 30)
 no hearth-login-fallback.service  hearth-login has its own ways back

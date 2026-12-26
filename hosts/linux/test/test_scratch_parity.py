@@ -1,4 +1,5 @@
 """Hearth from scratch beside Hearth OS on Debian (os-bases/scratch/PARITY.md): everything Debian has is spoken for, and every proof is there."""
+import json
 import os
 import pathlib
 import re
@@ -73,6 +74,14 @@ class Parity(unittest.TestCase):
                                env=dict(os.environ, HEARTH_FROM_STICK=str(mark), HEARTH_MEMORY_ON_DRIVE=t))
             self.assertIn('from the USB stick', r.stdout + r.stderr)
             self.assertFalse((pathlib.Path(t) / 'swap').exists())
+
+    def test_a_start_up_picture_that_cant_be_chosen_says_so(self):
+        """Hearth from scratch has one of its own: Settings gets canChange false, and greys Use this out with the reason."""
+        repo = HERE.parents[2]
+        r = subprocess.run([sys.executable, '-B', str(repo / 'os/system_files/usr/libexec/nimbus/hearth-boot-look'), 'status'], capture_output=True, text=True, env=dict(os.environ, HEARTH_BLS_GRUB='/nowhere'))
+        self.assertIs(json.loads(r.stdout)['splash']['canChange'], False)
+        self.assertIn('splash.canChange ? "The boot splash can\'t be changed on this edition', (repo / 'hosts/linux/desktop/shell/SetBootPreview.qml').read_text())
+        self.assertIn('!can_change {', (repo / 'hosts/hearth-ui/apps/settings/src/cats/system_more.rs').read_text())
 
     def test_a_timer_has_its_service(self):
         listed = units.listed()
