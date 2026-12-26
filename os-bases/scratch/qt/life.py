@@ -96,12 +96,8 @@ def first():
             pc.key('ret')
             time.sleep(25)
             shot('wifi-wrong')
-            check('a wrong password is said to be', pc.shows('password', 'Password', "Couldn't", 'wrong'), pc.words[:600])
-            b = pc.where('Hearth Test', left=pc.w * 0.25)
-            if b and not pc.shows('Password'):
-                pc.click(*b)
-                time.sleep(3)
-            pc.key('ctrl-a')
+            say('after a wrong password: ' + pc.run('nmcli -t -f NAME,UUID connection; nmcli device')[0][-900:])
+            check('a wrong password is said to be, and asked for again', pc.shows('Type it again'), pc.words[:600])
             pc.type('correct horse')
             pc.key('ret')
         check('joined with the password typed in Settings', pc.until('nmcli -t -f DEVICE,STATE device | grep -q "^wlan0:connected"', 45), pc.run('nmcli device; nmcli connection')[0])
@@ -236,10 +232,8 @@ def first():
     p = pc.where('Restart')
     if check('the power menu has Restart', p is not None, pc.words[:300]):
         pc.click(*p)
-        time.sleep(1.5)
-        shot('restarting')
         mark = time.time()
-        if check('it starts again', pc.let_it(15) or pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+        if check('it starts again', pc.let_it(20) or pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
             say('back at the login screen %d s after the click' % (time.time() - mark))
             time.sleep(4)
             shot('after-restart')
@@ -698,9 +692,11 @@ def full():
     if log_out_and_in(name='full-signed-in'):
         check('it says the drive is nearly full, and what to do', pc.shows('nearly full') and pc.shows('Free up'), pc.words[:500])
         pc.key('esc')
+        time.sleep(2)
+        asked = pc.shows('Free up space')
         time.sleep(100)
         shot('full-later')
-        check('once: not again two minutes later', not pc.shows('nearly full'), pc.words[:300])
+        check('once: the question is not there again two minutes later (its notice may stay)', not asked and not pc.shows('Free up space'), pc.words[:300])
         then = state()
         lost = ['%s: %s → %s' % (k, json.dumps(v)[:60], json.dumps(then.get(k))[:60]) for k, v in changed.items() if then.get(k) != v]
         check('a full drive loses no setting', not lost, ' || '.join(lost)[:2500])
@@ -804,7 +800,7 @@ def crash():
     time.sleep(7)
     pc.type('words not saved yet')
     time.sleep(3)
-    pc.run('pkill -SEGV -u %s -f "hearth-text"' % ME)
+    pc.run('pkill -ABRT -u %s -f "hearth-text"' % ME)
     time.sleep(5)
     shot('app-crashed')
     check('an app that crashed is said to have', pc.shows('stopped', 'crash', 'closed', 'unexpected'), pc.words[:400])

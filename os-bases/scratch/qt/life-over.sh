@@ -17,6 +17,17 @@ if [ "$1" = make ]; then
     esac
     mkdir -p "$over/$(dirname "$to")"; cp "$f" "$over/$to"; if head -c2 "$f" | grep -q '^#!'; then chmod 755 "$over/$to"; fi; echo "$to"
   done <<< "$changed"
+  if grep -q '^os-bases/scratch/init/' <<< "$changed"; then
+    m=os-bases/scratch/init/Cargo.toml; sudo apt-get install -yqq musl-tools >/dev/null; rustup target add x86_64-unknown-linux-musl
+    cargo test -q --manifest-path $m --target-dir target; cargo build -q --release --manifest-path $m --target x86_64-unknown-linux-musl --target-dir target
+    # (only the ones that changed: PID 1 and the rest stay as they were built)
+    mkdir -p "$over/bin"; for b in hearth-session hearth-people hearth-ctl hearth-login; do install -m755 "target/x86_64-unknown-linux-musl/release/$b" "$over/bin/"; echo "bin/$b"; done
+  fi
+  if grep -q '^hosts/hearth-tools/' <<< "$changed"; then
+    sudo apt-get install -yqq libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev >/dev/null
+    (cd hosts/hearth-tools && cargo test --target-dir "$repo/target-tools" logs && cargo build --release --target-dir "$repo/target-tools" --bin hearth-tools)
+    mkdir -p "$over/bin"; install -m755 target-tools/release/hearth-tools "$over/bin/"; echo bin/hearth-tools
+  fi
   if grep -qE '^hosts/hearth-ui/(src|apps/settings)/' <<< "$changed"; then
     sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config >/dev/null
     cargo test --manifest-path hosts/hearth-ui/Cargo.toml -p hearth-settings-app --target-dir target-ui
@@ -25,6 +36,7 @@ if [ "$1" = make ]; then
   fi
 else
   out="$2"; root="$out/root"; [ -d "$3" ] && sudo cp -a --no-preserve=ownership "$3/." "$root/"
+  sudo grep -rlIE '^#!' "$root/usr/libexec/nimbus" "$root/usr/libexec/hearth" | sudo xargs -r chmod 755   # (as parts.d/10-qt.sh)
   # (the recipe's own lines, so what's tried is what gets built)
   sudo bash -c "$(sed -n '/KIND-BEGIN/,/KIND-END/p' "$s/recipes/build.d/qt-xdgutils.sh")
 grep -q 'kind=.*gio info' '$root/bin/xdg-mime' || kind_from_gio '$root/bin/xdg-mime'"
