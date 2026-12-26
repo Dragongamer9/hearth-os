@@ -10,6 +10,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import "menu-nav.js" as Nav
+import "start-pins.js" as P
 
 Item {
     id: st
@@ -19,6 +20,7 @@ Item {
     readonly property bool wantsLive: false
     property string view: "home"            // home | all
     property int page: 0
+    property bool allRec: false             // Recommended's More
     property int cur: 0                     // the item with the focus ring (home: pinned then recommended; all: the list)
     readonly property bool searching: field.text.trim() !== ""
     // Mantel refreshed (board 12): two rows of six, "Jump back in", the board's search words
@@ -39,14 +41,17 @@ Item {
         stdout: StdioCollector { onStreamFinished: st.pcName = text.trim() }
     }
     readonly property int perPage: refreshed ? 12 : 18
+    readonly property bool more: win && (Settings.startMenu || {}).pins === "more"     // Show more pins: five rows, no Recommended
+    readonly property bool folderOpen: win && startPins.open !== ""
     // Glass: Jump back in (real things you had lately, Launcher.qml jumpBack); the other menus: Recommended
     // desk-08 (every style gets the overhaul menu's parts): Jump back in, and this room's own pins (Pinned in [room])
     readonly property var recList: !menu ? [] : menu.jumpBack
+    readonly property var recShown: !menu || more || folderOpen ? [] : win && allRec ? menu.recommended.concat(menu.jumpBack.filter(x => !menu.recommended.some(y => menu.rowTitle(y) === menu.rowTitle(x)))) : recList
     readonly property var pinned: menu ? menu.roomPins : []
-    readonly property int pages: Math.max(1, Math.ceil(pinned.length / perPage))
+    readonly property int pages: win ? startPins.pages : Math.max(1, Math.ceil(pinned.length / perPage))
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
     function searchText(t) { field.text = t; field.cursorPosition = t.length; field.forceActiveFocus(); }   // (the "launcher query" IPC)
-    function opened() { view = "home"; page = 0; cur = 0; field.text = ""; field.forceActiveFocus(); }
+    function opened() { view = "home"; allRec = false; startPins.open = ""; page = 0; cur = 0; field.text = ""; field.forceActiveFocus(); }
     // the glass sheet and its corners (Launcher.qml asks Firebox to blur what's behind it, on Firebox)
     readonly property Item glassItem: panel
     readonly property real glassRad: st.glass ? 34 : Theme.r(18)
@@ -105,25 +110,35 @@ Item {
             // ---- Pinned in [room] with Edit (desk-08: MenuRoomPins.qml; the pins themselves are this grid)
             MenuRoomPins {
                 id: roomPins
-                visible: !st.searching && st.view === "home"
+                visible: !st.searching && st.view === "home" && !(st.win && (st.allRec || st.folderOpen))
                 Layout.fillWidth: true
                 menu: st.menu
                 showPins: false
+                pinsMenu: st.win
                 allApps: true
                 plain: st.win
                 ember: st.glass   // board 2: the ember "All apps ›"
                 onAllAppsPicked: { st.view = "all"; st.cur = 0; }
             }
+            StartPins {
+                id: startPins
+                visible: st.win && !st.searching && st.view === "home" && !st.allRec && !roomPins.empty
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                menu: st.win ? st.menu : null
+                page: st.page; perPage: st.more ? 30 : 18
+                cur: st.cur
+            }
             GridLayout {
                 id: grid
-                visible: !st.searching && st.view === "home" && !roomPins.editing
+                visible: !st.win && !st.searching && st.view === "home" && !roomPins.editing
                 Layout.fillWidth: true
                 columns: 6
                 rowSpacing: 4
                 columnSpacing: 4
                 Repeater {
                     id: pinRep
-                    model: st.view === "home" ? st.pageApps : []
+                    model: st.view === "home" && !st.win ? st.pageApps : []
                     delegate: Cell {
                         required property var modelData
                         required property int index
@@ -136,7 +151,7 @@ Item {
                 }
             }
             Row {   // page dots
-                visible: !st.searching && st.view === "home" && st.pages > 1
+                visible: !st.searching && st.view === "home" && st.pages > 1 && !st.allRec
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 6
                 Repeater {
@@ -158,6 +173,7 @@ Item {
                 Text { text: "Jump back in"; visible: !st.win; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
                 Text { text: "Recommended"; visible: st.win; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
                 Item { Layout.fillWidth: true }
+                MenuPill { visible: st.win; label: st.allRec ? "‹ Back" : "More ›"; onPicked: { st.allRec = !st.allRec; st.cur = 0; } }
             }
             GridLayout {
                 visible: !st.searching && st.view === "home"
@@ -167,15 +183,15 @@ Item {
                 columnSpacing: st.glass ? 14 : 12
                 Repeater {
                     id: recRep
-                    model: st.view === "home" ? st.recList : []
+                    model: st.view === "home" ? st.recShown : []
                     delegate: RecRow {
                         required property var modelData
                         required property int index
                         Layout.fillWidth: true
                         row: modelData
-                        lit: st.cur === pinRep.count + index
+                        lit: st.cur === st.pinCount + index
                         onPicked: st.menu.openRow(modelData)
-                        onOptions: { st.cur = pinRep.count + index; st.options(); }
+                        onOptions: { st.cur = st.pinCount + index; st.options(); }
                     }
                 }
             }
@@ -271,6 +287,11 @@ Item {
                     MenuPill { visible: !st.glass; icon: "sleep"; label: "Sleep"; onPicked: st.menu.power("sleep") }
                     MenuPill { id: powerBtn; visible: !st.glass; icon: "power"; label: "Power ▾"; onPicked: st.menu.powerMenu(powerBtn, true) }
                     }
+                    // the folders by the power button (right-click one, or Pinned's menu, for which)
+                    Repeater {
+                        model: st.win ? P.placesOf((Settings.startMenu || {}).places) : []
+                        delegate: RoundButton { required property var modelData; icon: modelData.icon; tip: modelData.name; onPicked: modelData.id === "settings" ? st.menu.power("settings") : st.menu.openFolder(Quickshell.env("HOME") + modelData.dir) }
+                    }
                     RoundButton { visible: st.glass; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }
                     RoundButton { visible: st.glass; icon: "sleep"; tip: "Sleep"; onPicked: st.menu.power("sleep") }
                     RoundButton { id: powerRound; visible: st.glass || st.win; icon: "power"; tip: "Power ▾"; onPicked: st.menu.powerMenu(powerRound, true) }
@@ -280,9 +301,11 @@ Item {
     }
 
     // ------------------------------------------------------------------ keys (the controller types these)
+    readonly property int pinCount: win ? (allRec ? 0 : startPins.cells.length) : pinRep.count
     function navItems() {
         const out = [];
-        for (let i = 0; i < pinRep.count; i++) out.push(pinRep.itemAt(i));
+        const pins = win ? startPins.rep : pinRep;
+        for (let i = 0; i < pinCount; i++) out.push(pins.itemAt(i));
         for (let i = 0; i < recRep.count; i++) out.push(recRep.itemAt(i));
         return out;
     }
@@ -290,13 +313,15 @@ Item {
         if (view === "all") { const e = menu.allApps[cur]; const it = allList.itemAtIndex(cur); if (e && it) menu.rowMenu({ kind: "app", item: e }, it); return; }
         const items = navItems(), it = items[cur];
         if (!it) return;
-        if (cur < pinRep.count) menu.rowMenu({ kind: "app", item: pageApps[cur] }, it);
-        else menu.rowMenu(recList[cur - pinRep.count], it);
+        if (win && cur < pinCount) startPins.options(cur);
+        else if (cur < pinCount) menu.rowMenu({ kind: "app", item: pageApps[cur] }, it);
+        else menu.rowMenu(recShown[cur - pinCount], it);
     }
     function activate() {
         if (view === "all") { const e = menu.allApps[cur]; if (e) menu.launch(e); return; }
-        if (cur < pinRep.count) { const e = pageApps[cur]; if (e) { if (roomPins.editing) Activities.setMenuPin(e.id, false); else menu.launch(e); } }
-        else { const r = recList[cur - pinRep.count]; if (r) menu.openRow(r); }
+        if (win && cur < pinCount) startPins.run(cur);
+        else if (cur < pinCount) { const e = pageApps[cur]; if (e) { if (roomPins.editing) Activities.setMenuPin(e.id, false); else menu.launch(e); } }
+        else { const r = recShown[cur - pinCount]; if (r) menu.openRow(r); }
     }
     function key(e) {
         if (searching) {
@@ -332,14 +357,14 @@ Item {
             const dx = e.key === Qt.Key_Left ? -1 : e.key === Qt.Key_Right ? 1 : 0, dy = e.key === Qt.Key_Up ? -1 : e.key === Qt.Key_Down ? 1 : 0;
             const n = Nav.nearest(items, cur, dx, dy);
             if (n >= 0) cur = n;
-            else if (dx !== 0 && cur < pinRep.count && pages > 1) { page = (page + dx + pages) % pages; cur = 0; }
+            else if (dx !== 0 && cur < pinCount && pages > 1) { page = (page + dx + pages) % pages; cur = 0; }
             break;
         }
         case Qt.Key_Tab: page = (page + 1) % pages; cur = 0; break;
         case Qt.Key_Backtab: page = (page - 1 + pages) % pages; cur = 0; break;
         case Qt.Key_Return: case Qt.Key_Enter: activate(); break;
         case Qt.Key_Menu: options(); break;
-        case Qt.Key_Escape: if (roomPins.editing) roomPins.editing = false; else menu.close(); break;
+        case Qt.Key_Escape: if (startPins.back()) {} else if (allRec) { allRec = false; cur = 0; } else if (roomPins.editing) roomPins.editing = false; else menu.close(); break;
         default: return;
         }
         e.accepted = true;

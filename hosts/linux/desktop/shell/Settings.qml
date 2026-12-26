@@ -74,6 +74,7 @@ Singleton {
     // itself) | "today" | "windows" (Windows 11 style) | "compact" (Compact list) | "tiles" (Tiles and groups). Theme.menuStyle.
     property string menuStyle: ""
     property var menuTiles: ({})
+    property var startMenu: ({})            // the taskbar theme's Start and GNOME's app grid: { folders: [{id, name, items}], pins: "" | "more", places: [...] } (start-pins.js)
     property var quickHidden: []         // Quick settings › Edit: the tiles you hid there (ids), only changed by you
     property bool roomsOff: false        // the Mantel overhaul: rooms replace the 1 2 3 4 desktops; true = "Turn rooms off" (one desktop, the desktops back)
     // ---- Sub themes (Settings › Personalisation; palettes.json "subThemes"). Missing = the default, never written by
@@ -144,7 +145,7 @@ Singleton {
     readonly property var keys: ["nightLight", "wallpaper", "reduceMotion", "pointerSpeed", "lockOnWake", "clock24", "clipboardHistory",
         "screenOffMinutes", "sleepMinutes", "look", "mode", "accent", "countMe"]
         .concat(["barStyle", "dockMode", "deskClock", "panelGlass", "sunset", "sunsetLight", "sunsetDark", "accentFrom", "wallSwatches"])
-        .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles"])
+        .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles", "startMenu"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
         .concat(["barScreens", "barTv", "dockIconSize", "dockGrow"])
@@ -216,6 +217,7 @@ Singleton {
     onDockFloatChanged: save("dockFloat")
     onAppMenuChanged: save("appMenu")
     onMenuTilesChanged: save("menuTiles")
+    onStartMenuChanged: save("startMenu")
     onQuickHiddenChanged: save("quickHidden")
     onRoomsOffChanged: save("roomsOff")
     onShareStatusChanged: save("shareStatus")

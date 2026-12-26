@@ -6,6 +6,7 @@
 // takes the header, the edit strip and the empty card from here.
 import QtQuick
 import QtQuick.Layouts
+import "start-pins.js" as P
 
 ColumnLayout {
     id: rp
@@ -20,6 +21,7 @@ ColumnLayout {
     readonly property color chipInk: Activities.cur && Activities.cur.color ? "white" : Theme.accentInk
     property bool allApps: false            // an "All apps ›" pill at the end of the header (Centred)
     property bool plain: false              // a whole theme's menu: just "Pinned" and "All ›", no room chip
+    property bool pinsMenu: false           // …with how many pins it shows, and the folders by the power button
     property bool ember: false              // …as the ember button (Glass, board 2)
     signal launched()
     signal allAppsPicked()
@@ -48,7 +50,21 @@ ColumnLayout {
             MouseArea { id: chipMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Activities.openSwitcherFrom(chipMa); if (rp.menu) rp.menu.close(); } }
         }
         Item { Layout.fillWidth: true }
-        MenuPill { visible: !rp.empty; k: rp.k; label: rp.editing ? "Done" : "Edit"; lit: rp.editing; onPicked: rp.editing = !rp.editing }
+        MenuPill { visible: !rp.empty && !rp.pinsMenu; k: rp.k; label: rp.editing ? "Done" : "Edit"; lit: rp.editing; onPicked: rp.editing = !rp.editing }
+        MenuPill {
+            id: morePill
+            readonly property var cfg: Settings.startMenu || {}
+            function set(ch) { Settings.startMenu = Object.assign({}, cfg, ch); }
+            visible: rp.pinsMenu; k: rp.k; label: (cfg.pins === "more" ? "Show fewer pins" : "Show more pins") + " ▾"
+            onPicked: {
+                const p = mapToItem(null, 0, height + 4);
+                rp.menu.popMenu.popup(rp.menu.screen, p.x, p.y, { title: "" }, [
+                    { label: "More pins", checked: cfg.pins === "more", run: () => set({ pins: "more" }) },
+                    { label: "Pins and Recommended", checked: cfg.pins !== "more", run: () => set({ pins: "" }) },
+                    { separator: true },
+                    { label: "Folders by the power button", icon: "folder", sub: P.PLACES.map(x => ({ label: x.name, icon: x.icon, checked: P.placesOf(cfg.places).some(y => y.id === x.id), run: () => set({ places: P.togglePlace(cfg.places, x.id) }) })) }]);
+            }
+        }
         MenuPill { visible: rp.allApps && !rp.ember; k: rp.k; label: rp.plain ? "All ›" : "All apps ›"; onPicked: rp.allAppsPicked() }
         EmberButton { visible: rp.allApps && rp.ember; label: "All apps ›"; implicitHeight: 32; onClicked: rp.allAppsPicked() }
     }

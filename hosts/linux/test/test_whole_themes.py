@@ -87,7 +87,7 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
     def test_every_icon_it_names_is_there(self):
         have = (D / 'shell/icon-data.js').read_text()
         names = re.findall(r'icon: "([\w-]+)"', (D / 'shell/quick-themes.js').read_text())
-        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml', 'ThemeMenus.qml'):
+        for f in ('QuickThemed.qml', 'SetThemes.qml', 'MenuKickoff.qml', 'MenuSpot.qml', 'PlasmaEdit.qml', 'ThemeMenus.qml', 'StartPins.qml', 'start-pins.js'):
             names += re.findall(r'(?:name|icon): "([a-z][\w-]*)"', (D / 'shell' / f).read_text())
         for n in names:
             self.assertIn('"%s"' % n, have, n)
@@ -114,6 +114,31 @@ console.log(JSON.stringify([o, Object.keys(EXTRA)]));"""], capture_output=True, 
             self.assertIn(t['layout']['desktop'].get('appMenu', ''), ids | {''})
         for v in ids:
             self.assertIn('value: "%s"' % v, (shell / 'AppMenuPicker.qml').read_text())
+
+    @unittest.skipUnless(shutil.which('node'), 'node is needed')
+    def test_folders_in_start(self):
+        js = (D / 'shell/start-pins.js').read_text().replace('.pragma library', '')
+        r = subprocess.run(['node', '-e', js + """
+const ids = ["a", "b", "c", "d", "e"];
+const one = together(ids, [], "d", "b", "f1");                         // d dropped on b
+const three = together(ids, one, "a", "folder:f1", "x");               // a dropped on the folder
+console.log(JSON.stringify({ one: shown(ids, one).map(x => x.key), three: three[0].items, moved: move(ids, one, "folder:f1", "e", true),
+  back: move(ids, one, "e", "a", false), out: takeOut(one, "d"), name: rename(one, "f1", "Making")[0].name, blank: rename(one, "f1", "  ")[0].name,
+  broken: foldersOf([null, 3, {id: "x"}, {id: "y", items: ["a"]}, {id: "z", items: ["a", "b", 4]}, {id: "q", items: ["a", "b"]}]),
+  gone: shown(["a", "c"], one).map(x => x.key), drop: [dropAt(5, 100), dropAt(50, 100), dropAt(95, 100)],
+  places: [placesOf(undefined).map(p => p.id), togglePlace(undefined, "music"), togglePlace(["files"], "files"), placesOf([])] }));"""],
+                           capture_output=True, text=True, check=True)
+        o = json.loads(r.stdout)
+        self.assertEqual(o['one'], ['a', 'folder:f1', 'c', 'e'])
+        self.assertEqual(o['three'], ['b', 'd', 'a'])
+        self.assertEqual(o['moved'], ['a', 'c', 'e', 'b', 'd'])
+        self.assertEqual(o['back'], ['e', 'a', 'b', 'c', 'd'])
+        self.assertEqual(o['out'], [], 'one app alone is not a folder')
+        self.assertEqual((o['name'], o['blank']), ('Making', 'Folder'))
+        self.assertEqual(o['broken'], [{'id': 'z', 'name': 'Folder', 'items': ['a', 'b']}])
+        self.assertEqual(o['gone'], ['a', 'c'])
+        self.assertEqual(o['drop'], ['before', 'on', 'after'])
+        self.assertEqual(o['places'], [['files', 'settings'], ['files', 'settings', 'music'], [], []])
 
     def test_right_click_menus_are_that_desktops(self):
         shell = D / 'shell'

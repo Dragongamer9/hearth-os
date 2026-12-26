@@ -112,6 +112,15 @@ run_themes() {
     case "$t" in macos | plasma) wtype "no" 2>/dev/null; sleep 3; shot "themes-7-$t-search"; wtype -k Escape 2>/dev/null; sleep 1 ;; esac
     ipc launcher toggle; sleep 1
     [ "$t" = gnome ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc overview toggle; sleep 4; shot "themes-8-$t-overview"; ipc overview toggle; pkill -x foot; sleep 1; }
+    if [ "$t" = windows11 ]; then   # Start with a folder in it, and that folder open
+      python3 - <<'PY'
+import json, os
+p = os.path.expanduser("~/.local/share/nimbus/desktop.json"); d = json.load(open(p))
+d["startMenu"] = {"folders": [{"id": "f1", "name": "Making", "items": ["t-Forge", "t-Notes", "t-Photos", "t-Music"]}]}
+t = p + ".new"; json.dump(d, open(t, "w")); os.replace(t, p)
+PY
+      sleep 2; ipc launcher toggle; sleep 3; shot "themes-14-$t-folder"; ipc launcher toggle; sleep 1
+    fi
     [ "$t" = windows11 ] && { foot -T "Fix list" >/dev/null 2>&1 & sleep 2; ipc snap toggle; sleep 2; shot "themes-9-$t-snap"; ipc snap toggle; pkill -x foot; sleep 1; }
     ipc quick toggle; sleep 3; shot "themes-6-$t-quick"; ipc quick toggle; sleep 1
     [ "$t" = windows11 ] && { hearth-layout theme keep >/dev/null 2>&1; ipc settings page bar-dock; sleep 5; shot "themes-5-$t-window"; ipc settings close; sleep 1; hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1; }
@@ -138,7 +147,7 @@ run_themes() {
   hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
   [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
   grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
-  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes|QuickThemed|QuickAccess|quick-themes|PlasmaEdit|ThemeMenus|ExtraPanels|Islands.qml|MenuKickoff|MenuSpot|MenuCentred|MenuRoomPins|StartPins|Overview.qml|Launcher.qml' "$OUT/themes-shell.log" | grep -v 'File does not exist' | head -c 700 | tr '\n' ' ')
   [ -n "$bad" ] && err "themes: the log: $bad"
   kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
   python3 -c 'import glob,sys;from PIL import Image
