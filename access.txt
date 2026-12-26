@@ -1,0 +1,8 @@
+off: plain plain 
+sticky: ctrl plain 
+sticky-two: ctrl-shift plain 
+sticky-lock: ctrl ctrl plain 
+sticky-super: super menu plain 
+app: 03 63
+slow: plain 
+bounce: plain plain 

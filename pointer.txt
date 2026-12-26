@@ -1,0 +1,31 @@
+dwell off: 
+dwell where it was turned on: 
+dwell left, once: left left-up 
+dwell a wobble: 
+dwell moved away, then a real click: left left-up 
+dwell Esc stops the ring: 
+Esc without a ring: esc 
+dwell while a button is held: left left-up 
+dwell right: right 
+dwell middle: middle middle-up 
+dwell double: double left left left-up left-up 
+dwell turned off while the ring fills: 
+dwell off again: 
+buttons as they are: extra middle middle-up side 
+back is Ctrl+F9: ctrl-f9 
+Ctrl is let go after it: f9 
+forward is a middle click: middle middle-up 
+the middle button does nothing: 
+extra 3 is Super+Tab: super-tab 
+extra 4 is a volume key: volume 
+left is always left: left left-up 
+right is always right: right 
+only the back button (its other name): extra f9 middle middle-up 
+Maximize, when Mantel didn't ask: 
+Maximize, only passing by: 
+Maximize, resting: restOpen t:snap-test t:--A 'title' front 
+Maximize, left: hoverEnd 
+Minimize, resting: 
+tile: one fills two halves
+app gets a press and a release: 27 91 77 0 / 27 91 77 3
+app gets Ctrl+C, then a plain c: 03 63

@@ -1,0 +1,43 @@
+00:00:00.044 [ERROR] [EGL] command: eglQueryDevicesEXT, error: EGL_BAD_ALLOC (0x3003), message: "EGL_BAD_ALLOC error: In eglQueryDevicesEXT: Failed to allocate device list.
+"
+00:00:00.044 [ERROR] [EGL] command: eglQueryDevicesEXT, error: EGL_BAD_ALLOC (0x3003), message: "EGL_BAD_ALLOC error: In eglQueryDevicesEXT: Failed to allocate device list.
+"
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.096 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.097 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+00:00:00.098 [ERROR] [types/output/swapchain.c:109] Swapchain for output 'Virtual-2' failed test
+Failed to connect to user scope bus via local transport: No such file or directory
+Failed to connect to user scope bus via local transport: No such file or directory
+Failed to connect to user scope bus via local transport: No such file or directory
+Failed to connect to user scope bus via local transport: No such file or directory
