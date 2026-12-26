@@ -527,6 +527,13 @@ def pick():
     return p
 
 
+def pw_box(tries=3):
+    """Where the password's box is: by its words, or left of its Connect button (a box that has the typing has a line in its words)."""
+    b = pc.find('Password for', tries=tries, left=pc.w * 0.25)
+    c = None if b else pc.where('Connect', left=pc.w * 0.4, exact=True)
+    return b or (c and (c[0] - 330, c[1]))
+
+
 ON_AIR = 'nmcli -t -f DEVICE,STATE device | grep -q "^wlan0:connected"'
 ADDRESS = 'ip -4 -o address show wlan0 | grep -q "inet "'
 
@@ -537,7 +544,7 @@ def wifi():
     if not pick():
         return
     shot('picked')
-    b = pc.find('Password for', tries=3, left=pc.w * 0.25)
+    b = pw_box(3)
     if not check('it asks for the password', b is not None, pc.words[:600]):
         return
     pc.click(*b)
@@ -575,7 +582,7 @@ def wifiwrong():
     near()
     if not pick():
         return
-    b = pc.find('Password for', tries=3, left=pc.w * 0.25)
+    b = pw_box(3)
     if not check('it asks for the password', b is not None, pc.words[:600]):
         return
     pc.click(*b)
@@ -590,14 +597,14 @@ def wifiwrong():
     shot('wrong')
     say('NetworkManager has now: ' + pc.run('nmcli -c no -f NAME,TYPE connection; nmcli -c no device')[0])
     said = check('it says the password was wrong, in words', pc.shows("password didn't work", 'Type it again', 'wrong password'), pc.words[:700])
-    again = pc.find('Password for', tries=1, left=pc.w * 0.25)
+    again = pw_box(1)
     if not check('and asks again by itself', again is not None):
         p = pc.where('Hearth Test', left=pc.w * 0.25)
         if p:
             pc.click(*p)
             time.sleep(4)
             shot('picked-again')
-            again = pc.find('Password for', tries=2, left=pc.w * 0.25)
+            again = pw_box(2)
             check('or when the network is picked again', again is not None, pc.words[:600])
     if again:
         pc.click(*again)
@@ -651,7 +658,7 @@ def wifiout():
     near()
     if not pick():
         return
-    b = pc.find('Password for', tries=3, left=pc.w * 0.25)
+    b = pw_box(3)
     if not check('it asks for the password', b is not None, pc.words[:600]):
         return
     pc.click(*b)
