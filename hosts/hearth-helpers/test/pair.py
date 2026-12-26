@@ -15,6 +15,12 @@ BIN = os.environ.get('HEARTH_HELPERS_BIN') or os.path.join(ROOT, 'hosts', 'heart
 CRASH_BIN = os.environ.get('HEARTH_HELPERS_CRASH_BIN') or os.path.join(ROOT, 'hosts', 'hearth-helpers', 'target', 'debug', 'hearth-helpers')
 
 
+def start(program):
+    """The command that starts it, as Hearth's own callers do: `python3 FILE` for one that isn't marked as a program."""
+    p = os.path.join(SHELL, program)
+    return [p] if os.access(p, os.X_OK) else ['python3', p]
+
+
 def tree(d):
     """Every file under D: {path: (kind, mode, contents)}."""
     out = {}
@@ -71,7 +77,7 @@ class Pair(unittest.TestCase):
             e = {'PATH': bindir + ':/usr/bin:/bin', 'HOME': home, 'XDG_RUNTIME_DIR': run, 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
                  'HEARTH_HELPERS': 'rust' if rust else 'python', 'HEARTH_HELPERS_BIN': BIN}
             e.update({k: v.replace('~', home) for k, v in (env or {}).items()})
-            r = subprocess.run([os.path.join(SHELL, self.program)] + [a.replace('~', home) for a in args], env=e, cwd=home,
+            r = subprocess.run(start(self.program) + [a.replace('~', home) for a in args], env=e, cwd=home,
                                input=stdin, capture_output=True, text=True, timeout=timeout)
             left = tree(home)
             took = os.path.exists(os.path.join(run, 'hearth', 'helpers-rust', 'checked')) or os.geteuid() == 0

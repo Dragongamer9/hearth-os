@@ -11,6 +11,7 @@
 mod common;
 mod switch;
 
+mod home_server;
 mod kbd_lights;
 mod posture;
 mod screen_power;
@@ -30,6 +31,7 @@ fn never(_: &[String]) -> bool { false }
 /// One line a program, in alphabetical order.
 #[rustfmt::skip]
 const PROGRAMS: &[Program] = &[
+    Program { name: "hearth-home-server", run: home_server::run, stays: never },
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },

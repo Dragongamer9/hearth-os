@@ -11,7 +11,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pair import BIN, SHELL
+from pair import BIN, start
 
 
 def family(pid):
@@ -39,7 +39,7 @@ def main(argv):
     prog, args = argv[stays], argv[stays + 1:]
     home = tempfile.mkdtemp()
     base = dict(os.environ, HOME=home, XDG_RUNTIME_DIR=home, HEARTH_HELPERS_BIN=BIN, PYTHONDONTWRITEBYTECODE='1')
-    ways = {'Python': ([os.path.join(SHELL, prog)], dict(base, HEARTH_HELPERS='python')), 'Rust': ([os.path.join(SHELL, prog)], base),
+    ways = {'Python': (start(prog), dict(base, HEARTH_HELPERS='python')), 'Rust': (start(prog), base),
             'Rust without the switch': ([BIN, prog], base)}
     said = []
     for way, (cmd, env) in ways.items():

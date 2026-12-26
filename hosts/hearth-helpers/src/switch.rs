@@ -28,6 +28,30 @@ struct Back {
 static BACK: OnceLock<Back> = OnceLock::new();
 static CHILD: AtomicI32 = AtomicI32::new(0);
 static KEPT: AtomicBool = AtomicBool::new(false);
+static ONCE: AtomicBool = AtomicBool::new(false);
+
+/// Something was done (or may have been) that mustn't be done twice, like formatting a drive or adding a person: from
+/// now on a crash says so in plain words instead of having the Python one do it all again.
+pub fn done_once() { ONCE.store(true, Ordering::SeqCst); }
+
+/// This program doesn't do this command yet: the Python one does it, as if it had been started. Only before anything was
+/// printed or changed. Started by hand, the Python one beside this file is looked for.
+pub fn python_has_it(name: &str) -> i32 {
+    match BACK.get().filter(|b| !b.cmd.is_empty()) {
+        Some(b) => become_python(b.name, &b.cmd),
+        None => {
+            let own = crate::common::files::shell_dir().join(name);
+            let raw: Vec<_> = std::env::args_os().collect();
+            let skip = if raw.first().is_some_and(|a| a.to_string_lossy().rsplit('/').next() == Some(name)) { 1 } else { 2 };
+            let mut cmd = vec![c"python3".to_owned()];
+            cmd.extend(CString::new(own.as_os_str().as_bytes()));
+            cmd.extend(raw.iter().skip(skip).filter_map(|a| CString::new(a.as_bytes()).ok()));
+            if own.is_file() { become_python(name, &cmd); }
+        }
+    }
+    crate::out!("error: This part of Hearth isn't on this PC (get it again from the Hearth Store)");
+    1
+}
 
 pub fn begin(name: &'static str, args: &[String], stays: bool) {
     let mut cmd = Vec::new();
@@ -77,9 +101,20 @@ fn python_instead() {
         let _ = std::fs::create_dir_all(&d);
         let _ = std::fs::write(d.join(format!("{}.failed", b.name)), s);
     }
+    if ONCE.load(Ordering::SeqCst) {
+        let t = b"error: That stopped before it finished. Look at the page again to see what was done before you try again\n";
+        // SAFETY: writes plain bytes to this process's own output.
+        unsafe { libc::write(1, t.as_ptr().cast(), t.len()); }
+        return;
+    }
     eprintln!("hearth-helpers: the Python {} takes over", b.name);
-    let skip = CString::new(format!("HEARTH_HELPERS_SKIP={}", b.name)).unwrap();
-    let mut argv: Vec<*const libc::c_char> = b.cmd.iter().map(|c| c.as_ptr()).collect();
+    become_python(b.name, &b.cmd);
+}
+
+/// Becomes the Python program. Comes back only when it can't.
+fn become_python(name: &str, cmd: &[CString]) {
+    let Ok(skip) = CString::new(format!("HEARTH_HELPERS_SKIP={name}")) else { return };
+    let mut argv: Vec<*const libc::c_char> = cmd.iter().map(|c| c.as_ptr()).collect();
     argv.push(std::ptr::null());
     // SAFETY: argv and the variable live until execvp replaces the process (or fails); signals are put back as a
     // new program expects them.

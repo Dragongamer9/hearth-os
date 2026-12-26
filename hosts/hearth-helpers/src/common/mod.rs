@@ -5,7 +5,9 @@ pub mod busy;
 pub mod evdev;
 pub mod files;
 pub mod json;
+pub mod net;
 pub mod out;
+pub mod py;
 pub mod run;
 
 /// Reading and saving settings (red flag 9: atomic, .bak, merge on write, never defaults over a damaged file), the

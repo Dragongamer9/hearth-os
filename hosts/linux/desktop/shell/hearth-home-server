@@ -104,6 +104,12 @@ everything again.
   hearth-home-server studio-set KEY VALUE       Voice Studio's own choices (language, voice, translateModel, speakerLabels, waitForGames)
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    try:
+        import hearth_rust
+        hearth_rust.switch('hearth-home-server')
+    except ImportError:
+        pass
 import concurrent.futures
 import getpass
 import importlib.machinery

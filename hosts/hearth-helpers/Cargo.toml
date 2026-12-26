@@ -16,6 +16,10 @@ test-crash = []
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 libc = "0.2"
 regex = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# The web password's hash, as the home server's web page checks it.
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+sha2 = "0.10"
 hearth-core = { path = "../hearth-core" }
 
 [dev-dependencies]
