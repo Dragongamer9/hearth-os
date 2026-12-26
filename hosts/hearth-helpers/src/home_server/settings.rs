@@ -7,14 +7,12 @@ use std::path::{Path, PathBuf};
 
 pub fn config_home() -> PathBuf { env_or("XDG_CONFIG_HOME", || PathBuf::from(home()).join(".config")) }
 pub fn state_home() -> PathBuf { env_or("XDG_STATE_HOME", || PathBuf::from(home()).join(".local/state")) }
-pub fn runtime_dir() -> PathBuf { env_or("XDG_RUNTIME_DIR", std::env::temp_dir) }
 pub fn settings_path() -> PathBuf { config_home().join("nimbus/home-server.json") }
 fn state(name: &str) -> PathBuf { state_home().join("nimbus").join(name) }
 pub fn applied_path() -> PathBuf { state("home-server-applied.json") }
 pub fn seen_path() -> PathBuf { state("home-server-seen.json") }
 pub fn links_path() -> PathBuf { state("home-server-links.json") }
 pub fn web_path() -> PathBuf { state("home-server-web.json") }
-pub fn recycled_path() -> PathBuf { state("home-server-recycled.json") }
 pub fn home_ai_path() -> PathBuf { state("home-ai.json") }
 fn at(env: &str, d: &str) -> PathBuf { env_or(env, || d.into()) }
 pub fn backup_state() -> PathBuf { at("HEARTH_HOME_SERVER_BACKUP_STATE", "/var/lib/hearth/home-server-backups.json") }

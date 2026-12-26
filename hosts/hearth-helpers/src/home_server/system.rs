@@ -1,7 +1,6 @@
 //! What this PC says about itself: which folders and drives may be shared (the root helper checks all of it again),
 //! snapshots, games, services, Tailscale. And the root helper itself, through pkexec.
 
-use super::settings::*;
 use crate::common::py::*;
 use crate::common::net;
 use regex::Regex;

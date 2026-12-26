@@ -124,7 +124,7 @@ fn repair_locked(path: &Path, raw: &[u8]) -> Option<Map<String, Value>> {
             let _ = atomic(path, &bak, None);
             notice(&format!("restored:{}:{hash}", path.display()),
                    &format!("Your {} settings were damaged (probably a power cut) and have been put back from the last good copy.", name_of(path)));
-            log_event(&format!("restored {} from .bak{}", path.display(), kept.map(|k| format!(" (damaged copy kept as {})", k.display())).unwrap_or_default()));
+            log_event(&format!("restored {} from {}.bak{}", path.display(), name_of(path), kept.map(|k| format!(" (damaged copy kept as {})", k.display())).unwrap_or_default()));
             return Some(m);
         }
     }
