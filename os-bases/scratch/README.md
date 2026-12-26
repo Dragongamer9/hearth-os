@@ -83,6 +83,9 @@ squashfs, read-only) and `HEARTH-DATA` (ext4, everything of yours; why ext4: dis
 at its first start (only because the stick's EFI partition has `\hearth\grow`). Hearth's partitions are always looked up on the
 disk it started from, so a stick and a PC with Hearth on both are never mixed up.
 
+**How it's packed** (`pack.sh`, one place for the drive, the stick and the Store): zstd since Dec 26, 2026, xz before. Programs start two to three times sooner from
+a drive, for about 7 % more room. A PC with an xz system updates to it and goes back (`tests.d/77`); `disk.sh` stops when the system wouldn't fit a 32 GB drive.
+
 **Starting**: hearth-boot (`boot/`) starts an *entry*, a folder in `\hearth`: `a`, `b`, or `g1`, `g2`... (a slot with Store updates on
 top, with its own kernel when an update brought one). What starts next is in `\hearth\state` (`state/`, shared by hearth-boot,
 hearth-init and hearth-update): one disk sector with a sum, written over in place, the backup first, so a power cut leaves one

@@ -40,7 +40,7 @@ jobs:
           tag="scratch-$WHAT-$VER"; url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"; echo "TAG=$tag" >> "$GITHUB_ENV"
           IFS='|' read -ra notes <<<"$NOTES"
           if [ "$WHAT" = system ]; then
-            sudo mksquashfs out/root system.sqfs -all-root -comp xz -noappend -quiet && sudo chown "$(id -u)" system.sqfs
+            . os-bases/scratch/pack.sh; sudo mksquashfs out/root system.sqfs -all-root "${squash[@]}" -noappend -quiet && sudo chown "$(id -u)" system.sqfs
             u=-; [ -f out/ucode.img ] && u=out/ucode.img
             python3 os-bases/scratch/publish/publish.py system "$VER" system.sqfs out/bzImage "$u" "$url" send "${notes[@]}"
           else
