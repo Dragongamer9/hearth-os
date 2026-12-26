@@ -70,4 +70,4 @@ jobs:
         run: |
           mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img; sudo mount -o loop,ro tools.img at; }
           for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; ls -la hearth-scratch-convert-*.png && gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png --clobber || true
-# (try 1)
+# (try 2)
