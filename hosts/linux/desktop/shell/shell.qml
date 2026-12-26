@@ -1,5 +1,8 @@
 //@ pragma UseQApplication
 //@ pragma IconTheme Adwaita
+//@ pragma Env QT_NO_XDG_DESKTOP_PORTAL = 1
+// (Qt asks at its start whether the portal can pick a color, which Mantel never uses: that woke the portals, GTK's, GVfs and the accessibility
+// bus on every desktop. Only this program has it: what Mantel starts gets the environment from before.)
 
 // Hearth Desktop Mode: taskbar, wallpaper, app launcher, notifications, Quick Access, the Hearth menu and
 // on-screen keyboard, controller support and touch gestures, on top of labwc.
