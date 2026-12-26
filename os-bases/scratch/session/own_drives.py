@@ -26,10 +26,10 @@ PASSWORD = 'quietriver42'
 def own(nvme, sata):
     """The PC's own two drives."""
     return (['-drive', 'file=%s,format=raw,if=none,id=n1,cache=writethrough' % nvme, '-device', 'nvme,serial=PCNVME,drive=n1,bootindex=5'] if nvme else []) + [
-        '-drive', 'file=%s,format=raw,if=none,id=s1,cache=writethrough' % sata, '-device', 'ide-hd,drive=s1,serial=PCSATA,bootindex=6']
+        '-drive', 'file=%s,format=raw,if=none,id=s1,cache=writethrough' % sata, '-device', 'ide-hd,bus=ide.4,drive=s1,serial=PCSATA,bootindex=6']
 
 
-OTHERS = ['-drive', 'file=outside.img,format=raw,if=none,id=o1,cache=writethrough', '-drive', 'file=hearth.img,format=raw,if=none,id=h1,cache=writethrough', '-device', 'ide-hd,drive=h1,serial=OTHERHEARTH',
+OTHERS = ['-drive', 'file=outside.img,format=raw,if=none,id=o1,cache=writethrough', '-drive', 'file=hearth.img,format=raw,if=none,id=h1,cache=writethrough', '-device', 'ide-hd,bus=ide.3,drive=h1,serial=OTHERHEARTH',
           '-device', 'pcie-root-port,id=slot1,chassis=9']
 
 
