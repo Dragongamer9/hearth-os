@@ -33,11 +33,11 @@ pub struct Server {
     system: bool,
 }
 
-fn caller(s: &UnixStream) -> u32 {
+fn caller(s: &UnixStream) -> (u32, i32) {
     let mut c: libc::ucred = unsafe { std::mem::zeroed() };
     let mut n = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
     let r = unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, &mut c as *mut _ as *mut libc::c_void, &mut n) };
-    if r == 0 { c.uid } else { u32::MAX }
+    if r == 0 { (c.uid, c.pid) } else { (u32::MAX, 0) }
 }
 
 impl Server {
@@ -65,13 +65,17 @@ impl Server {
             // One that connects and says nothing can't hold the manager up.
             let _ = s.set_read_timeout(Some(Duration::from_millis(500)));
             let _ = s.set_write_timeout(Some(Duration::from_millis(500)));
-            let uid = caller(&s);
+            let (uid, pid) = caller(&s);
             let mut line = String::new();
             if BufReader::new((&s).take(1 << 20)).read_line(&mut line).is_err() {
                 continue;
             }
             let ask: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
             let mine = uid == 0 || (!self.system && uid == unsafe { libc::geteuid() }) || (self.system && theirs(uid, &ask, Path::new("/etc"), Path::new("/run/systemd/seats")));
+            let mut ask = ask;
+            if ask["do"] == "cores" {
+                ask["by"] = json!(crate::cgroup::service_of(pid));
+            }
             let (said, p) = act(m, &ask, mine);
             power = power.or(p);
             let _ = s.write_all(format!("{said}\n").as_bytes());
@@ -219,6 +223,11 @@ fn act(m: &mut Manager, ask: &Value, allowed: bool) -> (Value, Option<Power>) {
             }
             lines.push(format!("Running as unit: {name}.service"));
         }
+        "cores" => {
+            if let Err(e) = m.keep_on_cores(ask["list"].as_str().unwrap_or(""), ask["by"].as_str().unwrap_or("")) {
+                errors.push(e);
+            }
+        }
         "power" => {
             let p = match ask["how"].as_str() {
                 Some("restart") => Power::Restart,
@@ -349,6 +358,7 @@ mod tests {
         assert!(go(json!({"do": "dance"})).0["error"].is_string());
         assert_eq!(go(json!({"do": "power", "how": "restart"})).1, Some(Power::Restart));
         // someone else: looking is fine, changing isn't
+        assert!(act(&mut m, &json!({"do": "cores", "list": "0"}), false).0["error"].as_str().unwrap().contains("administrator"));
         assert!(act(&mut m, &json!({"do": "stop", "units": ["x"]}), false).0["error"].as_str().unwrap().contains("administrator"));
         assert_eq!(act(&mut m, &json!({"do": "power"}), false).1, None);
         assert!(act(&mut m, &json!({"do": "units"}), false).0["error"].is_null());

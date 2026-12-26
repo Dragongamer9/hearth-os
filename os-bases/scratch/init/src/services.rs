@@ -452,6 +452,8 @@ pub struct Manager {
     pub log: Vec<String>,
     last_rotate: Instant,
     started: Instant,
+    /// The cores the PC's services are kept on, and the service that asked for it: when that one ends, however it does, it's over.
+    cores: Option<(String, String)>,
 }
 
 /// What systemctl shows about one unit.
@@ -488,6 +490,36 @@ impl Manager {
             log: Vec::new(),
             last_rotate: Instant::now(),
             started: Instant::now(),
+            cores: None,
+        }
+    }
+
+    /// Keeps the PC's services on these cores until `by` ends or it's asked again ("": every core again). What people run is left alone.
+    pub fn keep_on_cores(&mut self, list: &str, by: &str) -> Result<(), String> {
+        if !self.scope.system {
+            return Err("only the PC's own services can be kept on some cores".into());
+        }
+        let list = list.trim();
+        if !list.is_empty() && !crate::cgroup::real_cores(list, &crate::cgroup::online()) {
+            return Err(format!("\"{list}\" aren't cores of this PC (it has {})", crate::cgroup::online().trim()));
+        }
+        self.cores = (!list.is_empty()).then(|| (list.to_string(), by.to_string()));
+        let mut wrong = Vec::new();
+        for n in self.running.keys() {
+            if let Err(e) = crate::cgroup::cores(n, list) {
+                wrong.push(format!("{n}: {e}"));
+            }
+        }
+        self.log.push(if list.is_empty() { "the PC's services have every core again".into() } else { format!("the PC's services are kept on cores {list}{}", if by.is_empty() { String::new() } else { format!(", for {by}") }) });
+        if wrong.is_empty() { Ok(()) } else { Err(wrong.join("; ")) }
+    }
+
+    /// A service is over: what it asked of the others is too.
+    fn cores_after(&mut self, name: &str) {
+        if self.cores.as_ref().is_some_and(|(_, by)| by == name) {
+            if let Err(e) = self.keep_on_cores("", "") {
+                self.log.push(format!("giving every core back: {e}"));
+            }
         }
     }
 
@@ -1080,6 +1112,10 @@ impl Manager {
         // Everything the child needs is worked out here: after fork only plain system calls are safe.
         let ids = who.map(|w| (w.uid, gid.unwrap_or(w.gid), w.groups));
         let cgroup = if self.scope.system { crate::cgroup::procs(&s.name) } else { None };
+        if let Some((list, by)) = self.cores.as_ref().filter(|_| self.scope.system) {
+            // (never the one that asked: when it's started again it asks again)
+            let _ = crate::cgroup::cores(&s.name, if *by == s.name { "" } else { list });
+        }
         unsafe {
             cmd.pre_exec(move || {
                 libc::setsid();
@@ -1258,6 +1294,7 @@ impl Manager {
         for e in &s.after_stop {
             let _ = self.spawn(&s, e);
         }
+        self.cores_after(name);
     }
 
     fn alive(pid: u32) -> bool {
@@ -1335,6 +1372,7 @@ impl Manager {
         for e in &s.after_stop {
             let _ = self.spawn(&s, e);
         }
+        self.cores_after(name);
         if again {
             self.ask_start(name);
         }

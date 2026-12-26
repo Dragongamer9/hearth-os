@@ -25,6 +25,39 @@ judge() { # name, exit code, log
 C=/usr/share/hearth/checks.d/games
 for b in 64 32; do me $C/vkdraw$b > $D/back/vkdraw$b.log 2>&1; judge "Vulkan draws, $b-bit" $? $D/back/vkdraw$b.log; done
 me vulkaninfo --summary > $D/back/vulkaninfo.log 2>&1; judge "vulkaninfo" $? $D/back/vulkaninfo.log
+# A handheld's memory card, in when the PC started: opened, and given to Steam once Steam runs (a stand-in that writes down what it's
+# asked; the real one comes later). Taken out and put in again, the same. Never written over: the part with nothing on it stays empty.
+empty() { dd if=/dev/mmcblk0p4 bs=1M count=8 2>/dev/null | tr -d '\0' | wc -c; }
+told() { for p in 1 2 3; do at="$(findmnt -n -o TARGET --source /dev/mmcblk0p$p)"; [ -n "$at" ] && grep -qxF -- "-ifrunning steam://addlibraryfolder/$at" $H/card-calls 2>/dev/null || return 1; done; }
+cards() { # all three given to Steam, each by the folder it's open at
+  n=0; while [ $n -lt 60 ] && ! told; do sleep 1; n=$((n+1)); done; { cat $H/card-calls; findmnt -n -o SOURCE,TARGET,FSTYPE,OPTIONS -t ext4,btrfs,exfat | grep mmcblk; tail -12 /run/log/drives.log; } > $D/back/card.log 2>&1; told; }
+me mkdir -p $H/.local/bin; printf '#!/bin/sh\n[ "$1" = -ifrunning ] && { echo "$*" >> $HOME/card-calls; exit 0; }\nsleep 1000 & wait\n' > $H/.local/bin/steam; chmod 755 $H/.local/bin/steam
+sleep 3; [ ! -e $H/card-calls ]; judge "Steam isn't running: the card waits" $? /dev/null
+me $H/.local/bin/steam & cards; judge "a card that was in at the start goes to Steam (ext4, Btrfs, exFAT)" $? $D/back/card.log
+for p in 1 3; do at="$(findmnt -n -o TARGET --source /dev/mmcblk0p$p)"; me /bin/sh -c "echo a game > '$at/mine' && cat '$at/mine'"; done > $D/back/card-write.log 2>&1; [ "$(grep -c '^a game$' $D/back/card-write.log)" = 2 ]; judge "the person can put games on it" $? $D/back/card-write.log
+c="$(ls /sys/bus/mmc/drivers/mmcblk | grep '^mmc')"; echo "$c" > /sys/bus/mmc/drivers/mmcblk/unbind; n=0; while [ $n -lt 20 ] && findmnt -n -t ext4,btrfs,exfat | grep -q mmcblk; do sleep 1; n=$((n+1)); done
+{ findmnt -n -t ext4,btrfs,exfat | grep mmcblk; ls /run/media/*; } > $D/back/card-out.log 2>&1; ! grep -q mmcblk $D/back/card-out.log; judge "taken out, it's closed and its folders are gone" $? $D/back/card-out.log
+rm -f $H/card-calls; echo "$c" > /sys/bus/mmc/drivers/mmcblk/bind; cards; judge "put in again, Steam is told again" $? $D/back/card.log
+at="$(findmnt -n -o TARGET --source /dev/mmcblk0p1)"; [ "$(cat "$at/mine")" = 'a game' ] && [ "$(empty)" = 0 ] && [ -z "$(blkid -s TYPE -o value /dev/mmcblk0p4)" ]; judge "what was on it is still there, and the empty part was never formatted" $? $D/back/card.log
+pkill -x steam; rm -f $H/.local/bin/steam $H/card-calls
+# Game cores (Task Manager's): while a game runs it has cores of its own and the PC's services the others; after it, or when what
+# looks after it dies, everybody has every core again.
+on() { sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' /proc/$1/status; }; until_on() { n=0; while [ $n -lt 25 ]; do [ "$(on $1)" = "$2" ] && return 0; sleep 1; n=$((n+1)); done; return 1; }
+systemd-run --quiet --unit=t-service sleep 3000; sleep 1; S=$(systemctl show -p MainPID --value t-service)
+mkdir -p /etc/hearth; cp -a /etc/hearth/hardware.json /tmp/hardware.json 2>/dev/null; python3 - <<'PY'
+import importlib.machinery, importlib.util, json
+l = importlib.machinery.SourceFileLoader('hw', '/usr/libexec/nimbus/hearth-hwset'); s = importlib.util.spec_from_loader('hw', l); m = importlib.util.module_from_spec(s); l.exec_module(m)
+json.dump({'game.cores': '2-3'}, open(m.SETTINGS, 'w')); print('GAMES said: Game cores are kept in', m.SETTINGS)
+PY
+systemd-run --quiet --unit=t-gamecores --property=Restart=no python3 /usr/libexec/nimbus/hearth-hwset gamecores; sleep 2
+{ echo "service $S on $(on $S)"; me HEARTH_GAME=1 python3 -c 'import time; time.sleep(3000)' & } >> $D/back/cores.log 2>&1; sleep 1; GM=$(pgrep -n -u player -x python3)
+until_on $S 0-1 && until_on $GM 2-3; c=$?; systemd-run --quiet --unit=t-later sleep 3000; sleep 1; L=$(systemctl show -p MainPID --value t-later)
+{ echo "game $GM on $(on $GM), service on $(on $S), one started now on $(on $L), Hearth itself on $(on 1), this one on $(on $$)"; tail -5 /run/log/t-gamecores.log; } >> $D/back/cores.log 2>&1
+[ $c = 0 ] && [ "$(on $L)" = 0-1 ] && [ "$(on 1)" = 0-3 ]; judge "a game has its own cores, the PC's services the others" $? $D/back/cores.log
+kill $GM; until_on $S 0-3 && until_on $L 0-3; judge "after the game every service has every core again" $? $D/back/cores.log
+me HEARTH_GAME=1 python3 -c 'import time; time.sleep(3000)' & sleep 1; GM=$(pgrep -n -u player -x python3); until_on $S 0-1; c=$?; kill -9 $(systemctl show -p MainPID --value t-gamecores); until_on $S 0-3; c=$c$?; echo "$c: service on $(on $S)" >> $D/back/cores.log; [ $c = 00 ]; judge "and when Game cores itself is killed in the middle of a game" $? $D/back/cores.log
+systemctl set-property --runtime system.slice AllowedCPUs=9 > $D/back/cores-wrong.log 2>&1; [ $? != 0 ] && grep -q "aren't cores of this PC" $D/back/cores-wrong.log && [ "$(on $S)" = 0-3 ]; judge "cores the PC hasn't got are refused" $? $D/back/cores-wrong.log
+kill $GM; systemctl stop t-service t-later t-gamecores; rm -f /etc/hearth/hardware.json; [ -e /tmp/hardware.json ] && cp -a /tmp/hardware.json /etc/hearth/hardware.json
 # MangoHud's layer goes into a program that asks for it, of both kinds, and its preload for OpenGL finds the right one by itself
 for b in 64 32; do
   me MANGOHUD=1 MANGOHUD_CONFIG=fps_only VK_LOADER_DEBUG=layer $C/vkdraw$b > $D/back/mangohud$b.log 2>&1; c=$?

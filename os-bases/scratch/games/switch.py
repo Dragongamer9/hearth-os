@@ -175,8 +175,34 @@ if not check('somebody is signed in, on the desktop', pc.until('[ -e %s ]' % UP,
     pc.picture('hearth-scratch-games-no-desktop')
     finish()
 time.sleep(10)
-# (a minute in, once there's internet, Mantel asks which browser you want, over whatever is open: answered already here)
-check('the browser question is out of the way', pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked'))[1] == 0)
+# A minute in, Mantel asks once which browser you want. It comes by itself, so it mustn't take the keys from what you're doing: here the
+# Hearth Store is open on Steam's page, without internet, and Enter is for its Get.
+BROWSER = 'python3 /usr/share/nimbus/desktop/shell/hearth-browser choice'
+WAYLAND = 'WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep -x "wayland-[0-9]" | head -1) '
+pc.run('nmcli networking off')
+pc.run(as_me(WAYLAND + 'setsid hearth-store-app --app steam > /tmp/store.log 2>&1 &'))
+for _ in range(9):
+    time.sleep(12)
+    pc.picture('hearth-scratch-browser-question')
+    if pc.shows('Pick your browser'):
+        break
+if check('the browser question comes by itself', pc.shows('Pick your browser'), pc.words):
+    check('and doesn\'t say its keys while it hasn\'t got them', not pc.shows('keep Hearth Browser'), pc.words)
+    pc.key('ret')
+    time.sleep(20)
+    pc.picture('hearth-scratch-browser-question-enter')
+    check('Enter doesn\'t answer it', pc.shows('Pick your browser') and '"picked": false' in pc.run(as_me(BROWSER))[0], pc.run(as_me(BROWSER))[0])
+    check('it goes to the window you\'re in', pc.shows('be downloaded', 'Try again'), pc.words)
+    pc.run(as_me('hearth-mantel-ipc call browserpick open'))
+    time.sleep(2)
+    pc.picture('hearth-scratch-browser-question-keys')
+    check('opened by the person, it has the keys and says so', pc.shows('keep Hearth Browser'), pc.words)
+    pc.key('esc')
+    time.sleep(3)
+    pc.picture('hearth-scratch-browser-question-gone')
+    said = pc.run(as_me(BROWSER))[0]
+    check('Escape closes it, and it isn\'t asked again', not pc.shows('Pick your browser') and '"asked": true' in said and '"picked": false' in said, said)
+pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-browser asked') + '; pkill -f hearth-store-app; nmcli networking on')
 
 why, log = switch('without Steam', 90)
 say('why: ' + why)
@@ -194,6 +220,7 @@ time.sleep(12)
 pc.picture('hearth-scratch-store-steam')
 # (its Get is too short a word to be read off its button: Enter presses it next)
 check('Steam\'s page: from Valve, not here yet', pc.shows('Valve') and pc.shows('Newest') and not pc.shows('Not opened yet') and pc.run('[ -e %s/steam.sh ]' % STEAM)[1] != 0, pc.words)
+check('no made-up pictures, and it\'s called Hearth OS', not pc.shows('Screenshots') and pc.shows('Hearth OS') and not pc.shows('scratch'), pc.words)
 pc.key('ret')
 time.sleep(25)
 pc.picture('hearth-scratch-store-steam-offline')
@@ -217,6 +244,7 @@ if not check('Try again gets Steam from Valve', pc.until('[ -x %s/steam.sh ] && 
 time.sleep(5)
 pc.picture('hearth-scratch-store-steam-got')
 check('its page says it\'s here', pc.shows('Steam is here') and pc.shows('Not opened yet') and not pc.shows('Try again'), pc.words)
+check('with Steam\'s own picture, the big one of its launcher', pc.run('[ $(stat -c %%s /home/%s/.local/share/icons/hicolor/256x256/apps/steam.png) -gt 8000 ]' % ME)[1] == 0, pc.run('ls -l /home/%s/.local/share/icons/hicolor/256x256/apps' % ME)[0])
 check('Steam is in the app menu', pc.run('grep -c "^Exec=/bin/hearth-steam run" /home/%s/.local/share/applications/steam.desktop' % ME)[0] == '1')
 said = pc.run(as_me('hearth-steam status'))[0]
 check('hearth-steam says so too', '"installed": true' in said and '"running": false' in said and '"missing": []' in said, said)

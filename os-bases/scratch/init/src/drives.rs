@@ -288,6 +288,18 @@ pub fn read_start(dev: &str) -> Option<Vec<u8>> {
     Some(b)
 }
 
+/// A memory card in the PC's own reader (a handheld's microSD card), not storage that's built in the same way.
+pub fn is_card(dev: &str) -> bool {
+    let name = dev.trim_start_matches("/dev/");
+    name.starts_with("mmcblk") && name.contains('p') && std::fs::read_to_string(format!("/sys/class/block/{name}/../device/type")).is_ok_and(|t| t.trim() == "SD")
+}
+
+/// Whether a drive that was just opened is given to Steam (hearth-game-card): a card, and one that can be written to. From the USB
+/// stick every drive of the PC is opened read-only, so nothing is.
+pub fn for_steam(d: &Drive, card: bool) -> bool {
+    card && !d.read_only
+}
+
 /// How a file system is opened for a person. Windows' and cameras' file systems don't know Linux's owners, so everything
 /// on them is that person's (others may read); Linux's own keep the owners written on them.
 pub fn mount_options(kind: &str, uid: u32, gid: u32) -> String {
@@ -452,6 +464,15 @@ mod tests {
         assert_eq!(mount_options("ext4", 1001, 1002), "", "Linux's own file systems keep their owners");
         assert!(busy("sdb\n", "/dev/sdb1") && busy("sdb", "/dev/sdb") && busy("nvme1n1", "/dev/nvme1n1p2") && busy("mmcblk0\n", "/dev/mmcblk0p1"));
         assert!(!busy("sdb", "/dev/sdba") && !busy("sdb", "/dev/sda1") && !busy("", "/dev/sda1"));
+    }
+
+    #[test]
+    fn only_a_card_that_can_be_written_to_is_given_to_steam() {
+        let d = |read_only| Drive { letter: 'E', dev: "/dev/mmcblk0p1".into(), kind: "ext4", cat: "sd", id: "1".into(), label: "USD00".into(), path: "/run/media/chris/E".into(), read_only };
+        assert!(for_steam(&d(false), true));
+        assert!(!for_steam(&d(true), true), "locked, or opened from the stick");
+        assert!(!for_steam(&d(false), false), "a USB stick or a disk isn't a handheld's card");
+        assert!(!is_card("/dev/sda1") && !is_card("/dev/mmcblk0"));
     }
 
     #[test]

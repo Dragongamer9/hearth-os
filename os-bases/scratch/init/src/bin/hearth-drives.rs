@@ -127,6 +127,13 @@ fn main() {
                     let place = d.path.display().to_string();
                     changed |= letters.assign(&key, &name, &place, cat).1 || had.is_none();
                     println!("[hearth-drives] {name} ({letter}:) opened{}{}", if d.read_only { ", read-only" } else { "" }, if had.is_some() { ", the letter it had before" } else { "" });
+                    // A handheld's own card is given to Steam once it runs, as SteamOS does.
+                    if drives::for_steam(&d, drives::is_card(dev)) {
+                        let part = dev.trim_start_matches("/dev/").to_string();
+                        std::thread::spawn(move || {
+                            let _ = std::process::Command::new("/bin/python3").args(["/usr/libexec/nimbus/hearth-game-card", "mount", &part]).status();
+                        });
+                    }
                     here.push(d);
                 }
                 Err(e) => {

@@ -285,8 +285,12 @@ written for it. The window that asks for a password is GNOME's too (gcr).
 - **Only a real PC can show**: gamescope on a real screen (the tests run it without one), games on radv, anv and NVK, controllers'
   rights, and a game started from Steam, its overlay in the game, cloud saves, Steam Input, and what Decky's plugins show inside Steam (all need
   somebody signed in; nobody signs in here).
-- **Not here yet, on Debian it is**: a handheld's memory card is opened as a drive, but isn't given to Steam as a library by itself
-  (`hearth-game-card`).
+- **A handheld's memory card** is opened by `hearth-drives` as any drive (ext4, Btrfs, exFAT...), then `hearth-game-card`, the same as on
+  Debian, gives it to Steam once Steam runs (for ten minutes). Never one that can't be written to, never a USB drive, and nothing is ever
+  formatted. The test has a card in a virtual reader: in at the start, taken out, put in again.
+- **Game cores** (Task Manager): `systemctl set-property --runtime system.slice AllowedCPUs=` is the service manager's own (`init/src/cgroup.rs`):
+  every service of the PC but signing in goes on those cores, one that starts later too. It's over when the service that asked for it ends,
+  however that happens, so a crash never leaves the PC on half its cores.
 - Build paths creep in through pkg-config's folder names (Xwayland's place in gamescope, Mesa's drivers in Xwayland): the recipes put
   `/usr` back, and gamescope's stops when it didn't work.
 - Proton needs a display: without one, the test's Windows programs hung in Direct3D until they were stopped.

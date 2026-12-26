@@ -359,6 +359,24 @@ fn systemctl(args: &[String]) -> ! {
             go(&o, json!({"do": "set-env", "env": env}));
             exit(0)
         }
+        // What Hearth's Game cores asks: the PC's services on some cores, for now. Nothing else can be set this way, and it says so.
+        "set-property" => {
+            let (unit, sets) = match units.split_first() {
+                Some((u, s)) if !s.is_empty() => (u.as_str(), s),
+                _ => fail("set-property needs a unit and what to set", 1),
+            };
+            if unit != "system.slice" || !o.given.iter().any(|a| a == "--runtime") {
+                fail("Hearth's service manager only sets system.slice's AllowedCPUs, until the next restart (--runtime)", 1);
+            }
+            for s in sets {
+                let Some(list) = s.strip_prefix("AllowedCPUs=") else { fail(&format!("{s}: only AllowedCPUs can be set"), 1) };
+                let r = go(&o, json!({"do": "cores", "list": list}));
+                if let Some(e) = r["error"].as_str() {
+                    fail(e, 1);
+                }
+            }
+            exit(0)
+        }
         "daemon-reload" | "daemon-reexec" => {
             let r = go(&o, json!({"do": "reload-files"}));
             if let Some(e) = r["error"].as_str() {
