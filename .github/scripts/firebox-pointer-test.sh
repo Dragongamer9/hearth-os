@@ -99,6 +99,15 @@ mouse move 0 150 sleep 300; note "Maximize, left"
 mouse to 637 114 sleep 1200 move 0 150 sleep 300; note "Minimize, resting"
 rm -f "$XDG_RUNTIME_DIR/hearth-snap-hover"; pkill -x foot; sleep 1
 
+# ---- Tile windows (GNOME style): one window fills the screen, two share it, and nothing moves without the file
+wide() { foot -a "tile-$1" sh -c "sleep $2; stty size | cut -d' ' -f2 > /tmp/tile-$1; sleep 60" > /dev/null 2>&1 & }
+rm -f /tmp/tile-*; wide z 2; sleep 3; pkill -x foot; sleep 1
+: > "$XDG_RUNTIME_DIR/hearth-tile"
+wide a 2; sleep 3; one=$(cat /tmp/tile-a 2>/dev/null); wide b 2; sleep 3; grim /shots/pointer-tile.png
+two=$(cat /tmp/tile-b 2>/dev/null); free=$(cat /tmp/tile-z 2>/dev/null)
+echo "tile: $(awk -v f="${free:-0}" -v o="${one:-0}" -v t="${two:-0}" 'BEGIN { print (o > f * 1.2 ? "one fills" : "one " o " free " f), (t > o * 0.4 && t < o * 0.55 ? "two halves" : "two " t " one " o) }')" >> /shots/pointer.txt
+rm -f "$XDG_RUNTIME_DIR/hearth-tile"; pkill -x foot; sleep 1
+
 # ---- what an app gets, and pictures of the ring over it
 rm -f "$HOME/.config/kcminputrc"; again
 foot --fullscreen -o colors.background=f5f1e8 -o colors.foreground=111111 \

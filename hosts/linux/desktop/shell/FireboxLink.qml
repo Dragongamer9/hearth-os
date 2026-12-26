@@ -29,6 +29,13 @@ Item {
     onQualityChanged: if (blur >= 0) later.restart()
     onRingChanged: if (blur >= 0) later.restart()
     Component.onCompleted: if (blur >= 0) later.restart()
+    // GNOME's "Tile windows" extension (GnomeTools.qml): Firebox arranges the windows while this file is there
+    // (hosts/firebox/src/tiling.c); it's in RAM, so it's put there again at each sign-in while it's on.
+    readonly property bool tile: Settings.theme === "gnome" && (Settings.themeExtras || {}).tile === true && (Settings.themeExtras || {}).off !== true
+    readonly property bool tileKnown: Settings.loaded && DeskState.firebox
+    onTileChanged: if (tileKnown) tileFile.restart()
+    onTileKnownChanged: if (tileKnown && tile) tileFile.restart()
+    Timer { id: tileFile; interval: 200; onTriggered: Quickshell.execDetached(["sh", "-c", (fl.tile ? ": >" : "rm -f") + " \"${XDG_RUNTIME_DIR:?}/hearth-tile\"; [ -n \"$HEARTH_DESKTOP_PID\" ] && kill -HUP \"$HEARTH_DESKTOP_PID\""]) }
     Timer { id: later; interval: 400; onTriggered: { send.running = false; send.running = true; } }
     Process {
         id: send

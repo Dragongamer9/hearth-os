@@ -123,7 +123,9 @@ Scope {
         { id: "dash", t: "Dash on the desktop", s: "The dash stays along the bottom", on: Theme.dockFloats, page: "bar-dock", set: v => Settings.dockFloat = v ? "on" : "none" },
         { id: "blur", t: "Blur behind panels", s: "The top bar and overview", on: Settings.panelGlass !== "solid", page: "appearance", set: v => Settings.panelGlass = v ? "" : "solid" },
         { id: "tray", t: "Tray icons", s: "Apps in the top bar", on: BarLayout.shown("tray"), page: "bar-dock", set: v => BarLayout.move("tray", 0, v ? "end" : "hidden") },
-        { id: "icons", t: "Desktop icons", s: "Files on the desktop", on: DeskState.desktopIcons, page: "appearance", set: v => DeskState.setDesktopIcons(v) }
+        { id: "icons", t: "Desktop icons", s: "Files on the desktop", on: DeskState.desktopIcons, page: "appearance", set: v => DeskState.setDesktopIcons(v) },
+        { id: "tile", t: "Tile windows", s: DeskState.firebox ? "Open windows share the screen" : "Needs Firebox, which isn't running now", on: ext.tile === true && extOn, page: "windows",
+          set: v => { if (DeskState.firebox || !v) Settings.themeExtras = Object.assign({}, Settings.themeExtras || {}, { tile: v }); else SettingsNav.toast("Tile windows needs Firebox. Settings, Hearth, Firebox says why it isn't running"); } }
     ]
     // Use extensions: off puts every one away and remembers which were on; on brings just those back
     function useAll(v) {

@@ -98,7 +98,7 @@ Mac style (mac-3-yours)
 - [x] The dock's right-click menu: Keep in the dock, Open when I sign in, Turn off growing, Hide by itself, Where it sits, Dock settings — hosts/linux/desktop/shell/ThemeMenus.qml: "Where it sits"
 GNOME (gnome-3-yours)
 - [x] Tweaks: Fonts, Appearance (cursor, icons, older apps), Sound, Mouse and touchpad, Keyboard, Windows, Window title bars (minimize, maximize, side), Startup apps — hosts/linux/desktop/shell/GnomeTools.qml: "Startup apps"
-- [ ] Extensions: Use extensions, each with its switch and settings, Get more in the Hearth Store
+- [x] Extensions: Use extensions, each with its switch and settings, Get more in the Hearth Store — hosts/linux/desktop/shell/GnomeTools.qml: "Tile windows"
 - [x] App folders in the grid, with a name you can change — hosts/linux/desktop/shell/MenuGrid.qml: "folder"
 - [x] Right-click the desktop: Change the background, Display settings, Settings — hosts/linux/desktop/shell/ThemeMenus.qml: "Change the background…"
 KDE Plasma (kde-3-yours)

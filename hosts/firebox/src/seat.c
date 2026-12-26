@@ -28,6 +28,7 @@
 #include "input/access-keys.h"
 #include "input/dwell.h"
 #include "input/snap-hover.h"
+#include "tiling.h"
 #include "input/mouse-buttons.h"
 #include "input/key-state.h"
 #include "labwc.h"
@@ -766,6 +767,7 @@ seat_finish(void)
 	}
 	overlay_finish(seat);
 	snap_hover_finish();
+	tiling_finish();
 
 	input_handlers_finish(seat);
 	input_method_relay_finish(seat->input_method_relay);
@@ -816,6 +818,7 @@ seat_reconfigure(void)
 	access_keys_reload();
 	mouse_buttons_reload();
 	dwell_reload();
+	tiling_check();
 	wl_list_for_each(input, &seat->inputs, link) {
 		switch (input->wlr_input_device->type) {
 		case WLR_INPUT_DEVICE_KEYBOARD:

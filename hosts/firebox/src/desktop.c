@@ -17,6 +17,7 @@
 #include "node.h"
 #include "output.h"
 #include "show-desktop.h"
+#include "tiling.h"
 #include "ssd.h"
 #include "view.h"
 #include "workspaces.h"
@@ -256,6 +257,9 @@ desktop_focus_output(struct output *output)
 void
 desktop_update_top_layer_visibility(void)
 {
+	/* Hearth: windows came, went or changed desktop (Tile windows; nothing unless it's on) */
+	tiling_check();
+
 	struct view *view;
 	struct output *output;
 	uint32_t top = ZWLR_LAYER_SHELL_V1_LAYER_TOP;

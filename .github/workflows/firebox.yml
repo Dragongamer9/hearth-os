@@ -450,6 +450,7 @@ jobs:
           Maximize, resting: restOpen t:snap-test t:--A 'title' front 
           Maximize, left: hoverEnd 
           Minimize, resting: 
+          tile: one fills two halves
           app gets a press and a release: 27 91 77 0 / 27 91 77 3
           app gets Ctrl+C, then a plain c: 03 63
           EOF

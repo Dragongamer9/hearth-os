@@ -29,6 +29,7 @@ labwc_sources = files(
   'snap.c',
   'tearing.c',
   'theme.c',
+  'tiling.c',
   'view.c',
   'view-impl-common.c',
   'window-rules.c',
