@@ -140,6 +140,13 @@ console.log(JSON.stringify({ one: shown(ids, one).map(x => x.key), three: three[
         self.assertEqual(o['drop'], ['before', 'on', 'after'])
         self.assertEqual(o['places'], [['files', 'settings'], ['files', 'settings', 'music'], [], []])
 
+    def test_the_macs_dock(self):
+        q = (D / 'shell/Dock.qml').read_text()
+        self.assertIn('visible: !dock.shelf && Settings.theme !== "macos"', q, 'the flame is in the menu bar')
+        for words in ('tip: "Downloads"', 'tip: "Trash"', 'function swell(slot, x)', 'if (!swells || !hov.hovered || hiddenNow) return 1;'):
+            self.assertIn(words, q)
+        self.assertIn('readonly property bool swells: mac && Settings.dockGrow && !Theme.still', q, 'never with Reduce motion')
+
     def test_right_click_menus_are_that_desktops(self):
         shell = D / 'shell'
         q = (shell / 'ThemeMenus.qml').read_text()

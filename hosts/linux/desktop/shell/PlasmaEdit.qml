@@ -59,10 +59,15 @@ PanelWindow {
     }
     // each of them with its place here, so a change to one never moves the rest back to another screen's places
     function drawn() { return B.fitLayout(all, grid.cols, grid.rows).map(b => { const o = Object.assign({}, b); delete o.moved; return o; }); }
+    // a new one goes where you'd look for it: down the right side first, clear of the bar across the top and the list
+    function free(l, w, h) {
+        for (let x = grid.cols - w; x >= 0; x--) for (let y = 1; y + h <= grid.rows; y++) if (B.free(l, { page: page, x: x, y: y, w: w, h: h })) return { page: page, x: x, y: y, newPage: false };
+        return null;
+    }
     function add(kind, at) {
         const t = B.info(kind); if (!t) return;
         const l = drawn(), s = t.sizes[0], n = BlockStore.pages(room, "desktop");
-        const spot = at ? { page: page, x: Math.min(at.x, grid.cols - s.w), y: Math.min(at.y, grid.rows - s.h) } : B.findSpot(l, s.w, s.h, grid.cols, grid.rows, page, n);
+        const spot = at ? { page: page, x: Math.min(at.x, grid.cols - s.w), y: Math.min(at.y, grid.rows - s.h) } : free(l, s.w, s.h) || B.findSpot(l, s.w, s.h, grid.cols, grid.rows, page, n);
         const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: Math.max(0, spot.x), y: Math.max(0, spot.y), w: s.w, h: s.h, float: false, items: [], cfg: {}, from: null };
         if (!keep(B.makeRoom(l.concat([b]), b.id, grid.cols, grid.rows).blocks, spot.page + 1)) return;
         if (spot.page !== page) BlockStore.setPage(room, spot.page);
@@ -301,6 +306,7 @@ PanelWindow {
             Sheet {
                 readonly property bool fits: bx.v.x + bx.v.w + 50 < pe.width
                 x: fits ? parent.width + 8 : -width - 8
+                y: Math.max(0, topBar.y + topBar.height + 6 - bx.v.y)      // never under the bar across the top
                 width: 38; height: 98
                 Column {
                     anchors.centerIn: parent; spacing: 1
@@ -324,7 +330,7 @@ PanelWindow {
                             onCanceled: bx.live = null
                         }
                     }
-                    Hot { id: gearB; width: 32; height: 30; tip: "Its settings"; onPicked: { pe.picked = bx.modelData; pe.settingsOf(bx.block, gearB); } Icon { anchors.centerIn: parent; name: "gear"; size: 17; color: Theme.text } }
+                    Hot { id: gearB; width: 32; height: 30; tip: "Its settings"; onPicked: { pe.picked = bx.modelData; pe.settingsOf(bx.block, gearB); } Icon { anchors.centerIn: parent; name: "tune"; size: 17; color: Theme.text } }
                     Hot { width: 32; height: 30; tip: "Take it out"; onPicked: pe.takeOut(bx.modelData); Cross { anchors.centerIn: parent } }
                 }
             }
@@ -342,8 +348,11 @@ PanelWindow {
     readonly property bool topUsed: panelBox.y < 60 && panelBox.width > panelBox.height   // the panel's up there: just under it
     Rectangle {
         id: topBar
+        z: 10
+        readonly property bool side: pe.panelBox.height > pe.panelBox.width     // a panel down a side: beside it
+        x: side && pe.panelBox.x < 60 ? pe.panelBox.x + pe.panelBox.width + 8 : 0
         y: pe.topUsed ? pe.panelBox.y + pe.panelBox.height + 8 : 0
-        width: parent.width; height: 52
+        width: parent.width - x - (side && pe.panelBox.x > 60 ? pe.width - pe.panelBox.x + 8 : 0); height: 52
         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.97)
         MouseArea { anchors.fill: parent }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
@@ -351,10 +360,10 @@ PanelWindow {
             anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
             spacing: 6
             TopB { icon: "plus"; t: "Add widgets…"; on: pe.listShown; onPicked: pe.listShown = !pe.listShown }
-            TopB { icon: "window"; t: "Add panel…"; onPicked: { const k = draft.addPanel(["clock"]); if (k) { pe.panelId = k; pe.panelShown = true; } } }
+            TopB { icon: "columns"; t: "Add panel…"; onPicked: { const k = draft.addPanel(["clock"]); if (k) { pe.panelId = k; pe.panelShown = true; } } }
             TopB { icon: "display"; t: "Manage desktops…"; onPicked: pe.page_("rooms") }
             TopB { icon: "image"; t: "Wallpaper…"; onPicked: pe.page_("appearance") }
-            TopB { icon: "palette"; t: "Global theme…"; onPicked: pe.page_("themes") }
+            TopB { icon: "contrast"; t: "Global theme…"; onPicked: pe.page_("themes") }
             Item { Layout.fillWidth: true }
             Hot {
                 implicitWidth: doneR.implicitWidth + 28; implicitHeight: 34; color: Theme.accent; tip: "Done"
@@ -378,6 +387,8 @@ PanelWindow {
 
     // ---- the widgets
     Sheet {
+        id: listBox
+        z: 9
         visible: pe.listShown
         x: 8 + (pe.panelBox.x < 40 && pe.panelBox.height > pe.panelBox.width ? pe.panelBox.x + pe.panelBox.width : 0)
         y: topBar.y + topBar.height + 12
@@ -472,9 +483,10 @@ PanelWindow {
     // ---- Panel settings
     Sheet {
         id: ps
+        z: 9
         visible: pe.panelShown
         width: 460; height: Math.min(psCol.implicitHeight, pe.height - 80)
-        x: Math.max(8, Math.min(pe.width - width - 8, pe.edgeNow === "left" ? pe.panelBox.x + pe.panelBox.width + 14 : pe.edgeNow === "right" ? pe.panelBox.x - width - 14 : pe.width * 0.76 - width / 2 + 10))
+        x: Math.max(8, Math.min(pe.width - width - 8, pe.edgeNow === "left" ? (pe.listShown ? listBox.x + listBox.width : pe.panelBox.x + pe.panelBox.width) + 14 : pe.edgeNow === "right" ? pe.panelBox.x - width - 14 : pe.width * 0.646 - width / 2))
         y: Math.max(topBar.y + 60, Math.min(pe.height - height - 8, pe.edgeNow === "top" ? pe.panelBox.y + pe.panelBox.height + 74 : pe.edgeNow === "bottom" ? pe.panelBox.y - height - 30 : (pe.height - height) / 2))
         clip: true
         Flickable {

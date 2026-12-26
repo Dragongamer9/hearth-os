@@ -23,14 +23,14 @@ Singleton {
     function bar() {
         if (theme === "windows11") return [
             { label: "Task Manager", icon: "bolt", run: () => tm.ipc("tasks", "open") },
-            { label: "Move the taskbar", icon: "window", sub: [["bottom", "Bottom"], ["top", "Top"], ["left", "Left"], ["right", "Right"]].map(e => ({ label: e[1], checked: tm.edge === e[0], run: () => tm.setEdge(e[0]) })) },
-            { label: "Icon size", icon: "grid", sub: Theme.barSizes.map(s => ({ label: s.label, checked: Settings.barSize === s.value, run: () => Settings.barSize = s.value })) },
+            { label: "Move the taskbar", icon: "columns", sub: [["bottom", "Bottom"], ["top", "Top"], ["left", "Left"], ["right", "Right"]].map(e => ({ label: e[1], checked: tm.edge === e[0], run: () => tm.setEdge(e[0]) })) },
+            { label: "Icon size", icon: "dots9", sub: Theme.barSizes.map(s => ({ label: s.label, checked: Settings.barSize === s.value, run: () => Settings.barSize = s.value })) },
             { separator: true },
-            { label: "Taskbar settings", icon: "gear", run: () => tm.open("bar-dock") }];
+            { label: "Taskbar settings", icon: "tune", run: () => tm.open("bar-dock") }];
         if (theme === "plasma") return [
             { label: "Add widgets…", icon: "plus", run: () => tm.ipc("blocks", "edit") },
-            { label: "Panel settings…", icon: "gear", run: () => tm.ipc("bardock", "open") },
-            { label: "Add panel", icon: "window", run: () => tm.ipc("bardock", "addPanel") },
+            { label: "Panel settings…", icon: "tune", run: () => tm.ipc("bardock", "open") },
+            { label: "Add panel", icon: "columns", run: () => tm.ipc("bardock", "addPanel") },
             { separator: true },
             { label: "Enter Edit Mode", icon: "edit", run: () => tm.ipc("blocks", "edit") }];
         return null;
@@ -48,7 +48,7 @@ Singleton {
         list.push({ label: Settings.dockGrow ? "Turn off growing" : "Turn on growing", icon: "window", run: () => Settings.dockGrow = !Settings.dockGrow });
         list.push({ label: Theme.dockAutoHide ? "Always show it" : "Hide by itself", icon: "chevd", run: () => Settings.dockMode = Theme.dockAutoHide ? "shown" : "autohide" });
         list.push({ separator: true });
-        list.push({ label: "Dock settings…", icon: "gear", run: () => tm.open("bar-dock") });
+        list.push({ label: "Dock settings…", icon: "tune", run: () => tm.open("bar-dock") });
         return list;
     }
     // what starts when you sign in, read when a dock menu could need it and again after a change (hearth-autostart)
@@ -83,7 +83,7 @@ Singleton {
         const list = [
             { label: "Change the background…", icon: "image", run: () => tm.open("appearance") },
             { label: "Display settings", icon: "display", run: () => tm.open("display") },
-            { label: "Settings", icon: "gear", run: () => { if (SettingsNav.settingsApp) SettingsNav.settingsApp.open("home"); } }];
+            { label: "Settings", icon: "tune", run: () => { if (SettingsNav.settingsApp) SettingsNav.settingsApp.open("home"); } }];
         return list;
     }
 

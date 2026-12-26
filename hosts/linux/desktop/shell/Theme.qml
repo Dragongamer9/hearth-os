@@ -98,6 +98,10 @@ Singleton {
     // the layout's own size (1.18.21's bar). The icons, text, clock, orb and tray grow and shrink with it (Islands.qml k).
     readonly property int barSizeMin: 32
     readonly property int barSizeMax: 72
+    // The date in the bar, as the desktop of a whole theme writes it; Mantel's own otherwise
+    readonly property bool usDates: /^(en_US|C)/.test(Qt.locale().name)
+    readonly property string barDate: Settings.theme === "windows11" ? (usDates ? "M/d/yyyy" : "dd/MM/yyyy") : Settings.theme === "plasma" ? (usDates ? "M/d/yy" : "dd/MM/yy")
+        : Settings.theme === "macos" ? (usDates ? "ddd MMM d" : "ddd d MMM") : Settings.theme === "gnome" ? (usDates ? "MMM d" : "d MMM") : "ddd d MMM"
     readonly property var barSizes: [{ value: 40, label: "Small" }, { value: 0, label: "Medium" }, { value: 64, label: "Large" }]
     readonly property int barSize: Settings.barSize >= barSizeMin && Settings.barSize <= barSizeMax ? Settings.barSize : 0
     // Solid (board 8, "glass off"): the Glass look's shapes with no see-through at all: Panel transparency set to

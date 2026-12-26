@@ -21,7 +21,7 @@ Item {
     readonly property int pad: mac ? 13 : kde ? 13 : gnome ? 20 : 22
     // what Firebox blurs behind it
     readonly property var glassShapes: [{ item: sheet, radius: sheet.rad }].concat(win && media.has ? [{ item: mediaSheet, radius: mediaSheet.rad }] : [])
-    function info(id) { return T.EXTRA[id] || Q.info(id) || { name: id, icon: "gear" }; }
+    function info(id) { return T.EXTRA[id] || Q.info(id) || { name: id, icon: "tune" }; }
     function lit(id) { return q.current === id; }
 
     component Sheet: Rectangle {
@@ -51,7 +51,7 @@ Item {
         implicitWidth: round ? 42 : 34; implicitHeight: implicitWidth
         radius: round ? width / 2 : Theme.r(8)
         color: ima.containsMouse ? Theme.panel3 : round ? Theme.panel2 : "transparent"
-        readonly property var words: ({ edit: ["Edit quick settings", "edit"], settings: ["Settings", "gear"], lock: ["Lock", "lock"], power: ["Power (sleep, restart, shut down)", "power"], capture: ["Capture", "cam"] })[cid] || [cid, "gear"]
+        readonly property var words: ({ edit: ["Edit quick settings", "edit"], settings: ["Settings", "tune"], lock: ["Lock", "lock"], power: ["Power (sleep, restart, shut down)", "power"], capture: ["Capture", "cam"] })[cid] || [cid, "tune"]
         Accessible.role: Accessible.Button
         Accessible.name: words[0]
         Icon { anchors.centerIn: parent; name: ib.words[1]; size: 18; color: Theme.text }

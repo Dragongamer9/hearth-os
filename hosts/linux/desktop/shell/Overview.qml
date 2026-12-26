@@ -198,8 +198,8 @@ PanelWindow {
             Rectangle { visible: ov.dash.length > 0; width: 1; height: 44; color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
             Rectangle {
                 width: ov.gnome ? 64 : 56; height: width; radius: Theme.r(14)
-                color: ga.containsMouse ? Theme.panel3 : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06)
-                Icon { anchors.centerIn: parent; name: "grid"; size: 26 }
+                color: ga.containsMouse ? Theme.panel3 : ov.gnome ? "transparent" : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06)
+                Icon { anchors.centerIn: parent; name: ov.gnome ? "dots9" : "grid"; size: ov.gnome ? 34 : 26 }
                 MouseArea { id: ga; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ov.close(); ov.searchRequested(""); } }
             }
         }

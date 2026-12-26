@@ -67,7 +67,7 @@ Item {
                 }
                 Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.line }
             }
-            MenuSearch { id: results; visible: st.searching; menu: st.menu; webRow: true; preview: false; Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
+            MenuSearch { id: results; visible: st.searching; menu: st.menu; webRow: true; preview: false; plain: true; chips: SettingsNav.input === "pad"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
             GridView {
                 id: grid
                 visible: !st.searching

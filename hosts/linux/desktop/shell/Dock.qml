@@ -52,7 +52,17 @@ PanelWindow {
     readonly property int reserved: autoHide || Theme.dockDodge || keyboardOpen ? 0 : bodyH + gap + (attached ? 0 : 2)
 
     anchors { bottom: true; left: true; right: true }
-    implicitHeight: bodyH + gap + 2
+    // The Mac theme: the icons swell under the pointer, the ones beside it a little, out over the dock's top edge
+    readonly property bool mac: Settings.theme === "macos" && !shelf
+    readonly property bool swells: mac && Settings.dockGrow && !Theme.still && dragFrom < 0
+    readonly property int slots: taskItems.length + 2
+    // SLOT's size with the pointer at X on the dock (measured from the dock at rest, so nothing shakes)
+    function swell(slot, x) {
+        if (!swells || !hov.hovered || hiddenNow) return 1;
+        const d = (x - body.width / 2) - (slot - (slots - 1) / 2) * (tile + 8);
+        return 1 + 0.42 * Math.exp(-(d * d) / (tile * tile * 1.5));
+    }
+    implicitHeight: bodyH + gap + 2 + (mac ? Math.round(tile * 0.42) : 0)
     implicitWidth: 0
     exclusiveZone: reserved
     // Coming back from Game Mode the shell starts before your settings are read, so the dock used to appear with
@@ -243,6 +253,8 @@ PanelWindow {
         if (own) { const i = list.findIndex(x => /to dock$|from dock$/.test(x.label || "")); if (i >= 0) list.splice(i, 1); if (list.length && !list[list.length - 1].separator) list.push({ separator: true }); list.push(...own); ThemeMenus.readStarts(); }
         popupAt(btn, appName(it), list);
     }
+    readonly property string trashDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/Trash/files"
+    function files(path) { Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "files", "open", path]); }
     function statusLine(it) {
         const n = it.windows.length;
         return n > 1 ? n + " windows" : n === 1 ? "Running" : "";
@@ -289,7 +301,7 @@ PanelWindow {
 
                 DockButton {   // the app menu: always the Hearth flame
                     id: startMenuBtn
-                    visible: !dock.shelf
+                    visible: !dock.shelf && Settings.theme !== "macos"      // (the Mac theme: the flame is in the menu bar)
                     tip: "Apps (Super)"
                     onClicked: dock.launcherRequested()
                     onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(dock.screen, startMenuBtn, "bottom")   // the Super+X menu
@@ -306,13 +318,14 @@ PanelWindow {
                         { label: "Desktop grid (Ctrl+F8)", icon: "grid", run: () => WinList.effect("grid") }])
                     Icon { anchors.centerIn: parent; name: "desktops"; size: 26 }
                 }
-                Rectangle { visible: !dock.shelf; implicitWidth: 1; implicitHeight: dock.tile * 0.6; color: Theme.line }
+                Rectangle { visible: !dock.shelf && Settings.theme !== "macos"; implicitWidth: 1; implicitHeight: dock.tile * 0.6; color: Theme.line }
 
                 Repeater {
                     id: taskRepeater
                     model: dock.taskItems
                     delegate: DockButton {
                         id: task
+                        slot: index
                         // Grow under the pointer (desk-09): a little bigger while the pointer is on it (Reduce motion: no growing)
                         scale: Settings.dockGrow && !Theme.still && grows ? 1.22 : 1
                         transformOrigin: Item.Bottom
@@ -356,6 +369,26 @@ PanelWindow {
                     }
                 }
 
+                // the Mac theme: a line, Downloads and the Trash
+                Rectangle { visible: dock.mac; implicitWidth: 1; implicitHeight: dock.tile * 0.7; color: Theme.line; Layout.leftMargin: 4; Layout.rightMargin: 4 }
+                DockButton {
+                    id: downB
+                    visible: dock.mac
+                    slot: dock.slots - 2
+                    tip: "Downloads"
+                    onClicked: dock.files(Quickshell.env("HOME") + "/Downloads")
+                    onRightClicked: dock.popupAt(downB, "Downloads", [{ label: "Open", icon: "open", run: () => dock.files(Quickshell.env("HOME") + "/Downloads") }].concat([{ separator: true }], ThemeMenus.dock(null, false) || []))
+                    AppIcon { anchors.centerIn: parent; size: dock.iconSize; icon: "folder-download" }
+                }
+                DockButton {
+                    id: trashB
+                    visible: dock.mac
+                    slot: dock.slots - 1
+                    tip: "Trash"
+                    onClicked: dock.files(dock.trashDir)
+                    onRightClicked: dock.popupAt(trashB, "Trash", [{ label: "Open", icon: "open", run: () => dock.files(dock.trashDir) }].concat([{ separator: true }], ThemeMenus.dock(null, false) || []))
+                    AppIcon { anchors.centerIn: parent; size: dock.iconSize; icon: "user-trash" }
+                }
                 DockButton {   // Console: All apps and games, the last tile
                     visible: dock.shelf
                     label: "All apps"
@@ -367,7 +400,7 @@ PanelWindow {
                 // Show desktop: the thin strip at the end.
                 Rectangle {
                     id: showDesk
-                    visible: !dock.shelf
+                    visible: !dock.shelf && !dock.mac
                     implicitWidth: 8
                     implicitHeight: dock.tile * 0.62
                     radius: 3
@@ -478,7 +511,11 @@ PanelWindow {
     }
     component DockButton: Item {
         id: btn
-        readonly property bool grows: area.containsMouse && !btn.dragging
+        property int slot: -1              // its place along the dock (the Mac theme's swelling)
+        readonly property real mag: slot >= 0 && dock.mac ? dock.swell(slot, hov.point.position.x) : 1
+        property real magNow: mag
+        Behavior on magNow { enabled: dock.mac && !Theme.still; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        readonly property bool grows: area.containsMouse && !btn.dragging && !dock.mac
         property string tip: ""
         property string label: ""          // Console: the name under the icon
         property string status: ""         // Console: "2 windows", "Running"
@@ -518,17 +555,17 @@ PanelWindow {
             function onPressed() { btn.endPreview(true); }
         }
         onPreviewWinsChanged: if (previewShown && previewWins.length === 0) endPreview(true)
-        implicitWidth: dock.tile
+        implicitWidth: dock.tile * magNow
         implicitHeight: dock.shelf ? dock.tile * 1.18 : dock.tile
         Rectangle {
             anchors.fill: parent
             radius: Theme.r(dock.shelf ? 22 : 14)
             color: dock.shelf ? (area.containsMouse ? Theme.panel3 : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.9))
-                : area.containsMouse ? Theme.panel3 : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
+                : dock.mac ? "transparent" : area.containsMouse ? Theme.panel3 : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
             border.width: dock.shelf && btn.active ? 4 : 0
             border.color: Theme.accent
         }
-        Item { id: holder; anchors.fill: parent; opacity: btn.dragging ? 0.75 : 1 }
+        Item { id: holder; anchors.fill: parent; scale: btn.magNow; transformOrigin: Item.Bottom; opacity: btn.dragging ? 0.75 : 1 }
         Column {
             visible: btn.label !== ""
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16 }
@@ -545,11 +582,11 @@ PanelWindow {
         }
         Rectangle {   // running dot under the icon: long and lit when in front
             visible: !dock.shelf && (btn.active || btn.running)
-            readonly property int len: btn.active ? 18 : btn.count > 1 ? 10 : 5
+            readonly property int len: dock.mac ? 5 : btn.active ? 18 : btn.count > 1 ? 10 : 5
             x: (parent.width - width) / 2
             y: parent.height - height - 2
-            width: len; height: 4; radius: 2
-            color: btn.active ? Theme.accent : Theme.muted
+            width: len; height: dock.mac ? 5 : 4; radius: height / 2
+            color: dock.mac ? Theme.text : btn.active ? Theme.accent : Theme.muted
             Behavior on width { NumberAnimation { duration: Theme.quick } }
         }
         MouseArea {
@@ -590,7 +627,7 @@ PanelWindow {
             visible: area.containsMouse && btn.tip !== "" && !btn.dragging && !dock.shelf && !btn.previews
             anchor.item: btn
             anchor.rect.x: Math.round(btn.width / 2 - implicitWidth / 2)
-            anchor.rect.y: -implicitHeight - 14
+            anchor.rect.y: -implicitHeight - 14 - (dock.mac ? Math.round(dock.tile * (btn.mag - 1)) : 0)
             implicitWidth: tipBox.implicitWidth
             implicitHeight: tipBox.implicitHeight
             color: "transparent"

@@ -68,8 +68,8 @@ function dropAt(x, w) { return x < w * 0.27 ? "before" : x > w * 0.73 ? "after" 
 
 // ---- the folders by the power button
 var PLACES = [
-    { id: "files", name: "Files", icon: "folder", dir: "" }, { id: "settings", name: "Settings", icon: "gear" },
-    { id: "documents", name: "Documents", icon: "doc", dir: "/Documents" }, { id: "downloads", name: "Downloads", icon: "drive", dir: "/Downloads" },
+    { id: "files", name: "Files", icon: "folder", dir: "" }, { id: "settings", name: "Settings", icon: "tune" },
+    { id: "documents", name: "Documents", icon: "doc", dir: "/Documents" }, { id: "downloads", name: "Downloads", icon: "download", dir: "/Downloads" },
     { id: "pictures", name: "Pictures", icon: "image", dir: "/Pictures" }, { id: "music", name: "Music", icon: "music", dir: "/Music" },
     { id: "videos", name: "Videos", icon: "film", dir: "/Videos" }
 ];

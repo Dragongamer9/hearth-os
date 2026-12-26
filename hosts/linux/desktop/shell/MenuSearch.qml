@@ -13,6 +13,7 @@ Item {
     property string filter: "all"
     property bool preview: width > 760
     property bool chips: true
+    property bool plain: false               // the Mac theme's: one line each, what it is at the end, the picked one filled
     property real k: 1                       // bigger for the Start screen
     property int current: 0
     readonly property var result: menu ? menu.searchAll(query, filter) : ({ best: null, answers: [], apps: [], games: [], pages: [], files: [] })
@@ -76,25 +77,25 @@ Item {
                     readonly property bool lit: index === ms.current
                     readonly property bool head: index === 0 || ms.rows[index - 1].group !== modelData.group
                     width: ListView.view.width
-                    implicitHeight: (head ? 26 * ms.k : 0) + 52 * ms.k
+                    implicitHeight: (head ? 26 * ms.k : 0) + (ms.plain ? 44 : 52) * ms.k
                     Text {
                         visible: rowItem.head
-                        text: rowItem.modelData.group; leftPadding: 10; topPadding: 6
+                        text: ms.plain && rowItem.modelData.group === "Best match" ? "Top hit" : rowItem.modelData.group; leftPadding: 10; topPadding: 6
                         color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 * ms.k; font.weight: Font.DemiBold
                     }
                     Rectangle {
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                        height: 52 * ms.k
+                        height: (ms.plain ? 44 : 52) * ms.k
                         radius: Theme.r(10)
-                        color: rowItem.lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : rowArea.containsMouse ? Theme.panel2 : "transparent"
-                        border.width: rowItem.lit ? 2 : 0
+                        color: rowItem.lit ? ms.plain ? Theme.accent : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : rowArea.containsMouse ? Theme.panel2 : "transparent"
+                        border.width: rowItem.lit && !ms.plain ? 2 : 0
                         border.color: Theme.accent
                         RowLayout {
                             anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                             spacing: 12
                             Item {
                                 implicitWidth: 34 * ms.k; implicitHeight: 34 * ms.k
-                                AppIcon { anchors.centerIn: parent; visible: rowItem.modelData.kind === "app"; size: 32 * ms.k; icon: rowItem.modelData.kind === "app" ? (rowItem.modelData.item.icon || "") : ""; appId: rowItem.modelData.kind === "app" ? (rowItem.modelData.item.id || "") : "" }
+                                AppIcon { anchors.centerIn: parent; visible: rowItem.modelData.kind === "app"; size: (ms.plain ? 30 : 32) * ms.k; icon: rowItem.modelData.kind === "app" ? (rowItem.modelData.item.icon || "") : ""; appId: rowItem.modelData.kind === "app" ? (rowItem.modelData.item.id || "") : "" }
                                 Image {
                                     anchors.fill: parent; visible: rowItem.modelData.kind === "game" && status === Image.Ready
                                     fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 80
@@ -107,11 +108,12 @@ Item {
                                     Text { anchors.centerIn: parent; visible: rowItem.modelData.kind === "answer" && !!rowItem.modelData.item.glyph; text: rowItem.modelData.kind === "answer" ? (rowItem.modelData.item.glyph || "") : ""; font.pixelSize: 20 * ms.k }
                                 }
                             }
-                            ColumnLayout {
+                            GridLayout {
                                 Layout.fillWidth: true
-                                spacing: 1
-                                Text { Layout.fillWidth: true; text: ms.menu ? ms.menu.rowTitle(rowItem.modelData) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 15 * ms.k; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; text: ms.menu ? ms.menu.rowSub(rowItem.modelData) : ""; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 * ms.k }
+                                columns: ms.plain ? 2 : 1
+                                rowSpacing: 1; columnSpacing: 12
+                                Text { Layout.fillWidth: true; text: ms.menu ? ms.menu.rowTitle(rowItem.modelData) : ""; elide: Text.ElideRight; color: rowItem.lit && ms.plain ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 15 * ms.k; font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: !ms.plain; Layout.maximumWidth: ms.plain ? ms.width * 0.45 : -1; text: ms.menu ? ms.menu.rowSub(rowItem.modelData) : ""; elide: Text.ElideRight; color: rowItem.lit && ms.plain ? Theme.accentInk : Theme.muted; font.family: Theme.font; font.pixelSize: 12 * ms.k }
                             }
                         }
                         MouseArea {

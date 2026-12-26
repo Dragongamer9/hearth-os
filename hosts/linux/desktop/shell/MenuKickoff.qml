@@ -25,7 +25,7 @@ Item {
     // The kinds, as the freedesktop menus name them; one with no apps isn't shown.
     readonly property var allKinds: [
         { id: "fav", name: "Favorites", icon: "sparkle" },
-        { id: "all", name: "All applications", icon: "grid" },
+        { id: "all", name: "All applications", icon: "dots9" },
         { id: "Development", name: "Development", icon: "wrench", cats: ["Development"] },
         { id: "Education", name: "Education", icon: "books", cats: ["Education", "Science"] },
         { id: "Game", name: "Games", icon: "pad", cats: ["Game"] },
@@ -33,7 +33,7 @@ Item {
         { id: "Network", name: "Internet", icon: "globe", cats: ["Network"] },
         { id: "AudioVideo", name: "Multimedia", icon: "music", cats: ["AudioVideo", "Audio", "Video"] },
         { id: "Office", name: "Office", icon: "doc", cats: ["Office"] },
-        { id: "Settings", name: "Settings", icon: "gear", cats: ["Settings"] },
+        { id: "Settings", name: "Settings", icon: "tune", cats: ["Settings"] },
         { id: "System", name: "System", icon: "bolt", cats: ["System"] },
         { id: "Utility", name: "Utilities", icon: "edit", cats: ["Utility"] },
         { id: "other", name: "Other", icon: "dot", cats: [] }
@@ -54,7 +54,7 @@ Item {
         { name: "Home", icon: "home", run: () => st.menu.openFolder(st.home) },
         { name: "Desktop", icon: "display", run: () => st.menu.openFolder(st.home + "/Desktop") },
         { name: "Documents", icon: "doc", run: () => st.menu.openFolder(st.home + "/Documents") },
-        { name: "Downloads", icon: "drive", run: () => st.menu.openFolder(st.home + "/Downloads") },
+        { name: "Downloads", icon: "download", run: () => st.menu.openFolder(st.home + "/Downloads") },
         { name: "Pictures", icon: "image", run: () => st.menu.openFolder(st.home + "/Pictures") },
         { name: "Music", icon: "music", run: () => st.menu.openFolder(st.home + "/Music") },
         { name: "Games", icon: "pad", run: () => { st.menu.close(); st.menu.pageRequested("games"); } },
@@ -114,7 +114,7 @@ Item {
                         Keys.onPressed: e => st.key(e)
                     }
                 }
-                Hot { icon: "gear"; label: ""; tip: "Settings"; onPicked: st.menu.power("settings") }
+                Hot { icon: "tune"; label: ""; tip: "Settings"; onPicked: st.menu.power("settings") }
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
 
@@ -217,7 +217,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true; Layout.margins: 8; Layout.leftMargin: 12; Layout.rightMargin: 12
                 spacing: 6
-                Hot { icon: "grid"; label: "Applications"; on: st.tab === "apps"; onPicked: { st.tab = "apps"; st.zone = "kinds"; st.cur = 0; } }
+                Hot { icon: "dots9"; label: "Applications"; on: st.tab === "apps"; onPicked: { st.tab = "apps"; st.zone = "kinds"; st.cur = 0; } }
                 Hot { icon: "folder"; label: "Places"; on: st.tab === "places"; onPicked: { st.tab = "places"; st.zone = "items"; st.cur = 0; } }
                 Item { Layout.fillWidth: true }
                 Hot { icon: "sleep"; label: "Sleep"; onPicked: st.menu.power("sleep") }

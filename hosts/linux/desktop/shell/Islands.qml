@@ -562,15 +562,15 @@ PanelWindow {
                     }
                     Rectangle { visible: media.visible; implicitWidth: 1; implicitHeight: 22; color: Theme.line }
                     Text {
-                        text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm AP")
+                        text: (Settings.theme === "gnome" ? Qt.formatDate(clock.date, Theme.barDate) + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm AP")
                         color: Theme.text
                         font.family: isl.gaming || Theme.look === "synthwave" ? "DejaVu Sans Mono" : Theme.font
                         font.pixelSize: Math.round((Theme.thin ? 13 : 15) * isl.sizeK); font.weight: Font.DemiBold
                         font.letterSpacing: isl.gaming ? 1.5 : 0
                     }
                     Text {
-                        visible: !media.visible && isl.flash === null && !isl.compact
-                        text: Qt.formatDate(clock.date, "ddd d MMM")
+                        visible: !media.visible && isl.flash === null && !isl.compact && Settings.theme !== "gnome"
+                        text: Qt.formatDate(clock.date, Theme.barDate)
                         color: Theme.muted; font.family: Theme.font; font.pixelSize: Math.round(13 * isl.sizeK)
                     }
                     Rectangle {   // play / pause
@@ -809,14 +809,14 @@ PanelWindow {
                 spacing: 0
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: (Settings.clockAt === "end-one" && !isl.vertical && Theme.lookBar.mark !== "dot" ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
+                    text: (Settings.clockAt === "end-one" && !isl.vertical && Theme.lookBar.mark !== "dot" ? Qt.formatDate(clock.date, Theme.barDate) + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
                     color: Theme.text; font.family: Theme.font; font.weight: Font.DemiBold
                     font.pixelSize: Math.round((isl.vertical ? 14 : (isl.ownH > 40 ? 14 : 13)) * isl.sizeK)
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     visible: Theme.lookBar.mark === "dot" ? !isl.vertical : (Settings.clockAt === "end-one" && !isl.vertical ? false : isl.vertical ? !Settings.clock24 : isl.islandH > 40)
-                    text: isl.vertical ? Qt.formatTime(clock.date, "AP") : (Theme.lookBar.mark === "dot" ? Qt.formatDate(clock.date, "ddd, MMM d") : Qt.formatDate(clock.date, "ddd d MMM"))
+                    text: isl.vertical ? Qt.formatTime(clock.date, "AP") : (Theme.lookBar.mark === "dot" ? Qt.formatDate(clock.date, "ddd, MMM d") : Qt.formatDate(clock.date, Theme.barDate))
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: Math.round(11 * isl.sizeK)
                 }
             }
