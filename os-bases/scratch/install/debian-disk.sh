@@ -48,15 +48,19 @@ chown -R 1000:1000 $h; chmod 700 $h
 S
 hash="$(openssl passwd -6 -salt pretend 'correct horse')"
 sudo bash "$d/fill.sh" "$d/m" "$hash"
+# PLAIN_SERVER=1: only what's in FOLDER, without the pretend apps and settings made here. OWNED=FOLDER: that one in /var/lib is sam's.
 # SERVER=FOLDER: it's a home server too. FOLDER is laid over Debian's system and /var (etc/..., var/lib/...), its passwd and the like added to the ones there.
 if [ -n "${SERVER:-}" ]; then sudo bash -c "set -e; cd '$d/m/root/ostree/deploy/default'; e=deploy/bbbb.0/etc; for f in passwd group shadow; do cat '$SERVER'/add/\$f >> \$e/\$f; done
   cp -a '$SERVER'/etc/. \$e/; cp -a '$SERVER'/var/. var/; chown -R 0:0 \$e/samba \$e/hearth var/lib; mkdir -p '$d/m/home/sam/Films'; echo 'a film' > '$d/m/home/sam/Films/film'
+  if [ -z '${PLAIN_SERVER:-}' ]; then
   v='$d/m/home/sam/Server apps/Vaultwarden/data'; mkdir -p \"\$v\" '$d/m/home/sam/.local/share/hearth/nextcloud'; chmod 700 '$d/m/home/sam/.local/share/hearth/nextcloud'; echo 'the vault' > \"\$v/db.sqlite3\"; chmod 600 \"\$v/db.sqlite3\"
   echo '{\"shares\": [{\"id\": \"aabbccddeeff\", \"name\": \"Films\", \"path\": \"/var/home/sam/Films\", \"on\": true, \"write\": true, \"reach\": \"home\", \"recycle\": true, \"snapshots\": false, \"users\": [\"sam\"], \"people\": {\"tv\": \"read\"}}, {\"id\": \"aabbccddee00\", \"name\": \"Never\", \"path\": \"/var/home/sam/Pictures\", \"on\": true, \"write\": false, \"reach\": \"home\", \"users\": [\"sam\"]}, {\"id\": \"aabbccddee01\", \"name\": \"Media\", \"path\": \"/var/mnt/Big/Media\", \"on\": true, \"write\": false, \"reach\": \"home\", \"users\": [\"sam\"]}], \"people\": [{\"name\": \"tv\"}], \"backups\": [{\"id\": \"b1b2b3b4b5b6\", \"name\": \"Mine\", \"shares\": [\"aabbccddeeff\"], \"on\": false, \"target\": {\"kind\": \"drive\", \"path\": \"/var/mnt/Big/Backups\"}}]}' > '$d/m/home/sam/.config/nimbus/home-server.json'; chown 1000:1000 '$d/m/home/sam/.config/nimbus/home-server.json'
   mkdir -p '$d/m/home/sam/.local/state/nimbus/oss-server'; touch '$d/m/home/sam/.local/state/nimbus/oss-server/vaultwarden.ready'; chown -R 1000:1000 '$d/m/home/sam/.local/state'
   t='$d/m/home/sam/.config/systemd/user/timers.target.wants'; mkdir -p \"\$t\"; ln -s /usr/lib/systemd/user/hearth-vaultwarden.timer \"\$t/\"; chown -Rh 1000:1000 '$d/m/home/sam/.config/systemd'
-  [ ! -d '$SERVER/home' ] || cp -a '$SERVER'/home/. '$d/m/home/sam/'
-  chown -R 1000:1000 '$d/m/home/sam/Films' '$d/m/home/sam/Server apps' '$d/m/home/sam/.local/share/hearth/nextcloud'; chown 600032:600032 \"\$v/db.sqlite3\""; fi
+  chown -R 1000:1000 '$d/m/home/sam/Films' '$d/m/home/sam/Server apps' '$d/m/home/sam/.local/share/hearth/nextcloud'; chown 600032:600032 \"\$v/db.sqlite3\"
+  else chown -R 1000:1000 '$d/m/home/sam/Films'; fi
+  [ -z '${OWNED:-}' ] || chown -R 1000:1000 'var/lib/${OWNED:-}'
+  [ ! -d '$SERVER/home' ] || cp -a '$SERVER'/home/. '$d/m/home/sam/'"; fi
 # ... and some of it at the drive's end, where room is made: big files with the ones before them taken out again
 sudo bash -c "cd '$d/m/home/sam'; for i in \$(seq 6); do fallocate -l 7G filler-\$i 2>/dev/null || break; done; sync; head -c 200000000 /dev/urandom > Pictures/far-away; chown 1000:1000 Pictures/far-away; sync; rm -f filler-*; sync"
 sudo umount "$d/m"

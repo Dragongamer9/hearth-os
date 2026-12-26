@@ -56,7 +56,7 @@ P
 sudo podman rmi -af >/dev/null 2>&1 || true; df -h . | tail -1
 : > "$sv/add/passwd"; : > "$sv/add/group"; : > "$sv/add/shadow"; printf '[global]\n   workgroup = WORKGROUP\n' > "$sv/etc/samba/smb.conf"; echo '{}' > "$sv/etc/hearth/home-server.json"; echo '{}' > "$sv/var/lib/hearth/home-server-backups.json"
 test_system; export USED=1; SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
-SERVER="$sv" "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"; move_steps; debian_starts deb0 "$pc" "$v"
+PLAIN_SERVER=1 SERVER="$sv" "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"; move_steps; debian_starts deb0 "$pc" "$v"
 steps try < <(echo "hearth-move look | jq -c '.systems[0] | {disk, id, uuid, homeServer: \"try\", kargs: [\"console=ttyS0\", \"hearth.test.shell=ttyS1\"]}' > /run/plan; hearth-move run < /run/plan && echo MOVED")
 from_stick move "$pc" try "$v" || fail "the move"; has move MOVED
 (cd "$w" && timeout 3600 python3 "$here/session/moved_data.py" "$pc" "$v" 'correct horse' "$word" "$photo" "$(sha256sum < photo.png | cut -d' ' -f1)") 2>&1 | tee "$w/used.txt" || true
