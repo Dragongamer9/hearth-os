@@ -30,6 +30,7 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 | hearth-flatpak | 283 | Settings › Apps, Files, hearth-store | Rust, tested side by side | |
 | hearth-flatpak-perms | 173 | Settings › Apps › App permissions | Rust, tested side by side | |
 | hearth-server-mode | 2170 | Server mode's dashboard, Settings, Quick Access, Hearth Link | Written in Rust, not built or tested yet (below) | |
+| hearth-server-apps | 1659 | Settings › Home server, Server mode, Quick Access | What looks and what saves a choice is in Rust, not built or tested yet (below); every container command answers from the Python one | |
 | hearth-store-units | 118 | Mantel, a few seconds after it starts | Rust, tested side by side | |
 
 ## Not moved, and why
@@ -58,8 +59,15 @@ idle power, switching, countdown, requests, the ad blocker's, cache's and rules'
 starts in (`start-in`, `start-mode`, `session-check`), the PIN, the web page (`serve`), and starting, showing, restarting or putting Ithil to sleep.
 - Ithil's log is an SQLite file: the program carries SQLite itself (the `rusqlite` package; SQLite is public domain), opened read only.
 - Two faults found while moving it. Fixed in both: the Server apps tile never counted a running app (it looked for "running", they say "active").
-  Fixed in the Rust one: with a drive record over 6 hours old, every ask (every 4 seconds) started another look at the drives until the first was done;
+  Also fixed in both: with a drive record over 6 hours old, every ask (every 4 seconds) started another look at the drives until the first was done;
   now at most one in 30 minutes.
+
+**hearth-server-apps.** In Rust: `list`, `quick`, `logs`, `set`, `opt`, `password`, `https-renew`, `worlds`, `worlds-set`, `ntfy`, `ntfy-set`. Still the
+Python one's: everything that starts, stops, installs, updates, removes, backs up or restores an app (`run`, `stop`, `install`, `update`, `job`, `remove`,
+`world-backup`, `world-restore`, `worlds-run`), and `https`, `ntfy-test`, `ntfy-forward`.
+- The list of apps and their services is made from the Python one's (`catalog.json`, `units.json`); a test fails when they differ.
+- Different on purpose: when the saved passwords' file is damaged, the Rust one refuses to save a password and says so. The Python one starts the
+  file over with only the new password, which loses the other apps' passwords and Immich's database key. **Not fixed in the Python one yet.**
 
 Next, by how much it would save on a PC that's always on:
 
@@ -68,7 +76,7 @@ Next, by how much it would save on a PC that's always on:
 | hearth-home-server-web | 380 | all the time while Files on the web or a link is on | Serves files to others: needs its own path and sign-in tests |
 | hearth-vnc | 1454 | all the time while Remote desktop is on | Encryption and the keyring; needs a real desktop |
 | hearth-ai-share | 1192 | all the time while AI sharing is on | |
-| hearth-server-apps | 1659 | `run` for each server app, all the time | Containers with people's data: only with every podman command compared first |
+| hearth-server-apps, the rest | 1659 | `run` for each server app, all the time | Containers with people's data: only with every podman command compared first |
 | hearth-remote-desktop | 1254 | on demand; `awake` during a stream | Its `quick` is already in Rust, inside Home server's |
 | hearth-briefcase | 2359 | `autosync`, only when a Briefcase wants it | Copies and encrypts files |
 | hearth-winapps, hearth-debbox, hearth-store, hearth_store_extras.py | 1205, 904, 508, 412 | on demand | |
@@ -76,6 +84,8 @@ Next, by how much it would save on a PC that's always on:
 | hearth_net.py | 218 | inside ten others | In Rust as `src/common/net.rs`; the Python file stays for the ones still in Python |
 
 ## The system's own Python (os/system_files, os/live, os/recovery)
+
+What each program may do as root, and who may run it: [ROOT-PROGRAMS.md](ROOT-PROGRAMS.md).
 
 None is moved. Stock taken only; no tests or recorded behaviour yet. Nothing here may be switched to Rust before that.
 
