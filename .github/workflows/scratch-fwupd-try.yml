@@ -33,3 +33,4 @@ jobs:
           cd out/sysroot; find . -newer "$GITHUB_WORKSPACE/try.log" -prune -o -path '*fwupd*' -print | grep -v '/include/' | head -80; cat usr/share/dbus-1/system-services/org.freedesktop.fwupd.service; ls -la usr/bin/fwupd* usr/libexec/fwupd; cat etc/fwupd/fwupd.conf
           for f in usr/libexec/fwupd/fwupd usr/bin/fwupdmgr usr/lib/libfwupd.so.? usr/lib/fwupd-*/*.so; do echo "$f: $(../toolchain/bin/x86_64-hearth-linux-gnu-readelf -d $f | grep NEEDED | sed 's/.*\[//;s/\]//' | tr '\n' ' ')"; done
 # 3
+# 4
