@@ -23,9 +23,13 @@
 //!   hearth-layout check-screen JSON · ready-screens   is this screen usable · Mantel's ready-made desktops
 //!   hearth-layout make-block TEXT · keep-block JSON · run-block ID [--once] · block-allow ID always|no|ask · blocks-mine · block-on ID true|false
 //!                                    the blocks your AI makes (made.rs): made, kept, one boxed-in look, what you said to its ask
+//!   hearth-layout theme list         every whole theme and the one being tried (JSON, for Settings › Themes)
+//!   hearth-layout theme try ID [GROUP…]   switch (all of it, or these parts); it goes back unless kept
+//!   hearth-layout theme keep · back · settle [--start]   keep it · go back now · put back one nobody kept
+//!   hearth-layout theme save NAME · remove ID   today's desktop as a theme of yours · delete one of yours
 //! After apply and undo the window buttons are put on (hearth-system window-buttons: labwc or KWin).
 
-use hearth_layout::{apply, feature, layout};
+use hearth_layout::{apply, feature, layout, theme};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -277,6 +281,48 @@ fn main() {
             }
             Err(e) => fail(&e),
         },
+        "theme" => {
+            let changed = |r: Result<String, String>| match r {
+                Ok(s) => {
+                    window_buttons();
+                    println!("{s}");
+                    0
+                }
+                Err(e) => fail(&e),
+            };
+            match arg(1).as_str() {
+                "list" => {
+                    println!("{}", theme::status());
+                    0
+                }
+                "try" => changed(theme::switch(&arg(2), &args[3.min(args.len())..]).map(|_| "trying".into())),
+                "keep" => match theme::keep() {
+                    Ok(id) => {
+                        println!("{id}");
+                        0
+                    }
+                    Err(e) => fail(&e),
+                },
+                "back" => changed(theme::back().map(|_| "back".into())),
+                "settle" => match theme::settle(arg(2) == "--start") {
+                    Ok(true) => changed(Ok("back".into())),
+                    Ok(false) => 0,
+                    Err(e) => fail(&e),
+                },
+                "save" => match theme::save(&args[2.min(args.len())..].join(" ")) {
+                    Ok(id) => {
+                        println!("{id}");
+                        0
+                    }
+                    Err(e) => fail(&e),
+                },
+                "remove" => match theme::remove(&arg(2)) {
+                    Ok(()) => 0,
+                    Err(e) => fail(&e),
+                },
+                _ => fail("hearth-layout theme list | try ID [GROUP…] | keep | back | settle [--start] | save NAME | remove ID"),
+            }
+        }
         "current" => {
             println!("{}", apply::current());
             0

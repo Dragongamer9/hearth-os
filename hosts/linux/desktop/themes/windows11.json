@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "windows11",
+  "name": "Windows 11 style",
+  "about": "Start menu, snap choices",
+  "look": {
+    "fontFamily": "Noto Sans",
+    "look": "mantel",
+    "mode": "dark",
+    "accent": "#ff9a57"
+  }
+}

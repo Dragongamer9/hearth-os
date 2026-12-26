@@ -4,6 +4,7 @@
 //! * [`blocks`]: every block a bar or panel can hold, by the names Mantel already uses (widget-tools.js);
 //! * [`layout`]: a layout file (the bars, the panels, the dock, the app menu, the window buttons) and its check;
 //! * [`apply`]: putting a layout in place through Mantel's own settings (desktop.json, bar.json), with Undo;
+//! * [`theme`]: a whole theme: a layout and its look, tried first and put back unless you keep it;
 //! * [`feature`]: a new feature as a recipe of Hearth's own parts (what it shows, what a click does), and its check;
 //! * [`idea`]: what's sent to Hearth's makers when something needs new work, exactly as it's shown first;
 //! * [`app`]: Describe it in Hearth's own apps (their knobs, places, sources and actions; what you kept, with Undo);
@@ -24,6 +25,7 @@ pub mod made;
 pub mod offline;
 pub mod say;
 pub mod screen;
+pub mod theme;
 
 /// Drag and drop in every Hearth app (drag-drop board 3): what `layout.studio` may hold, checked with the apps' own
 /// rules (the same file hearth-ui reads it with).

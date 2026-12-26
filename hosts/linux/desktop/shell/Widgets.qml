@@ -147,6 +147,7 @@ Scope {
     ActivitySwitcher { id: actSwitcher }
     RoomPeek {}  // the room chip's peek (desk-02)
     RoomAsk {}   // the walk-in question (a rule you turned on matched; the room asks first)
+    ThemeQuestion {}  // Keep this theme? (Themes.qml: goes back by itself unless you keep it)
     RoomQuestion {}   // Keep this room's display?, Just in Couch or every room?, Open Game Mode? (Rooms, fully customizable)
     Binding { target: SettingsNav; property: "roomNotify"; value: Activities.cur && Activities.cur.pc.notify ? Activities.cur.pc.notify.sound : "on" }
     Binding { target: SettingsNav; property: "roomGamesQuiet"; value: !!(Activities.cur && Activities.cur.pc.notify && Activities.cur.pc.notify.gamesQuiet) }

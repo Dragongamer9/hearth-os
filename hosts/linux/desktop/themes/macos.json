@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "macos",
+  "name": "Mac style",
+  "about": "Menu bar, dock, columns",
+  "look": {
+    "dockGrow": true,
+    "dockIconSize": 58,
+    "fontFamily": "Inter",
+    "look": "mantel",
+    "mode": "light",
+    "accent": "#e8682c"
+  }
+}

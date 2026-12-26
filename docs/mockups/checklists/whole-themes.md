@@ -1,0 +1,95 @@
+# Whole themes (approved Dec 25, 2026)
+
+The owner, Dec 25, 10:12 PM: "instead of layouts we have why not have them entire and I mean entire themes. So when switching to
+say Mac OS look everything switch and acts like that, same for windows 11 look and all the other Linux looks. Almost a 1 to 1
+look"; 10:14 PM: "Like as close to a 1 to 1 as we can get :)"; 10:19 PM: "Include that android style I found"; 10:21 PM, asked
+whether the pictures look right and whether to build in this order (the Themes page and safe switching, the new Hearth look,
+Windows 11 style, the rest): "Looks good"; 10:23 PM: "Also needs the customization of every Desktop environment as well so when you
+pick that theme it looks and act like that DE, even editing the look ect".
+
+The icons, logos and wallpapers of the Windows 11 and Mac styles are Hearth's own, never copies of Microsoft's or Apple's. The GNOME,
+KDE and Android styles may use the real open-source themes, icons and code, with their credit and license. Everything ships as
+Mantel and app updates in the Hearth Store.
+
+Mockups: whole-themes/themes-1-pick.webp, whole-themes/themes-2-keep.webp, whole-themes/windows11-1-desktop.webp, whole-themes/windows11-2-settings.webp, whole-themes/mac-1-desktop.webp, whole-themes/mac-2-settings.webp, whole-themes/gnome-1-overview.webp, whole-themes/gnome-2-settings.webp, whole-themes/kde-1-desktop.webp, whole-themes/kde-2-settings.webp
+Release: later
+
+## 1. Themes (themes-1-pick)
+- [x] The themes with their pictures, names and what they're like — hosts/linux/desktop/shell/SetThemes.qml: "images/themes/"
+- [x] In use on the current one, Picked with a ring on the chosen one — hosts/linux/desktop/shell/SetThemes.qml: "\"In use\" : \"Picked\""
+- [x] Find a theme — hosts/linux/desktop/shell/SetThemes.qml: "Find a theme"
+- [x] Make your own — hosts/linux/desktop/shell/SetThemes.qml: "Make your own"
+- [x] What switches: seven parts, each with its switch — hosts/linux/desktop/shell/SetThemes.qml: "What switches"
+- [x] Switch to this theme, and the words under it — hosts/linux/desktop/shell/SetThemes.qml: "Switch to this theme"
+- [ ] More in the Hearth Store: Hyprland, Niri, Cinnamon, COSMIC, elementary, Sway, early 2000s PC, late 2000s glass, each a theme you can get
+- [ ] The same page in the Hearth Settings app
+- [ ] Android style among the themes
+
+## 2. Keep this theme? (themes-2-keep)
+- [x] The question at the bottom with its countdown ring — hosts/linux/desktop/shell/ThemeQuestion.qml: "Keep this theme?"
+- [x] Go back and Keep it — hosts/linux/desktop/shell/ThemeQuestion.qml: "text: \"Keep it\""
+- [x] Nobody answers: it goes back by itself — hosts/linux/desktop/shell/Themes.qml: "if (root.countdown === 0) root.goBack()"
+- [x] A crash or restart while trying: it goes back when Mantel starts — hosts/linux/desktop/shell/Themes.qml: "run([\"settle\", \"--start\"])"
+- [x] Each theme comes back as you left it — hosts/hearth-layout/src/theme.rs: "keeping_one_and_coming_back_puts_everything_where_it_was"
+
+## 3. Hearth: the new look (hearth-workspace 2026-12-25-mantel-rise, Hearth1-10)
+- [ ] Its own checklist, from the ten Hearth boards, before it's built
+
+## 4. Windows 11 style (windows11-1-desktop, windows11-2-settings)
+- [ ] Centered taskbar: Start, the Search pill, app icons with their lines, weather at the left end, the tray group, clock on two lines, bell
+- [ ] Start menu: search, Pinned in six columns with All, Recommended with More, you and Power at the foot
+- [ ] Files: tabs, address bar with back, forward, up and refresh, the command bar, the sidebar, details columns, the status bar
+- [ ] Settings: you at the top, Find a setting, the category list with its accent mark, cards
+- [ ] Snap choices over the maximize button
+- [ ] Quick settings: six tiles, brightness, volume, battery, pen and gear, with the music card over it
+- [ ] Window buttons on the right, square, full height
+- [ ] Its shortcuts (Start+E, Start+D, Start+arrows, Alt+Tab…)
+- [ ] Its icon set, font, pointer, sounds and animations, drawn by Hearth
+- [ ] Its lock screen
+
+## 5. Mac style (mac-1-desktop, mac-2-settings)
+- [ ] Menu bar: the flame, the app in front with its menus, status icons, date and time
+- [ ] Dock: icons that grow under the pointer, the name over it, dots for open apps, a line, Downloads and the trash
+- [ ] Files: the buttons in the sidebar, favorites, places and tags, columns with a preview, the path at the foot
+- [ ] Control panel: the Wi-Fi, Bluetooth and Hearth Link card, Focus, Night light, Display, Sound, music
+- [ ] Settings: search, you, the colored icon list, grouped rows
+- [ ] Search in the middle of the screen: the top hit, files, what's on your other PCs
+- [ ] Window buttons on the left, round
+- [ ] Its shortcuts
+- [ ] Its icon set, font, pointer, sounds and animations (minimize pours into the dock), drawn by Hearth
+- [ ] Its lock screen
+
+## 6. GNOME (gnome-1-overview, gnome-2-settings)
+- [ ] Black top bar: the desktops pill, date and time in the middle, the status pill
+- [ ] Overview: Type to search, the desktop shrunk with each window and its app's icon, the desktops at the sides, the dash with the app grid button
+- [ ] Files and every app with header bars: only a round close button
+- [ ] Settings: the sidebar, Appearance with Default and Dark, accent colors, backgrounds
+- [ ] Quick settings: battery, the four round buttons, volume, brightness, six pills with their arrows
+- [ ] Its shortcuts
+- [ ] Its real icon set, font, pointer, sounds and animations, with their credit
+- [ ] Its lock screen
+
+## 7. KDE Plasma (kde-1-desktop, kde-2-settings)
+- [ ] Floating panel: the menu, the desktops pager, app icons with a line on top, the tray, clock on two lines, show desktop
+- [ ] Menu: you, search, categories, favorites, Applications and Places, Sleep, Restart and Shut down
+- [ ] Files: the toolbar with Icons, Details and Split, places, two panes, the status bar with free space and the size slider
+- [ ] Desktop widgets: the clock, This PC
+- [ ] Title bars with their three buttons
+- [ ] Settings: grouped list, Global theme with its cards, Get new and Edit
+- [ ] Status and notifications: eight buttons, volume, brightness, music
+- [ ] Its shortcuts
+- [ ] Its real icon set, font, pointer, sounds and animations, with their credit
+- [ ] Its lock screen
+
+## 8. Android style (hearth-workspace 2026-12-25-mantel-rise, Soft1-10)
+- [ ] Its own checklist, from the ten Soft boards, before it's built
+- [ ] The credit and license of github.com/P3DROVFX/ii-p3drovfx (GPL-3.0) with any of its code
+
+## 9. Editing it like that desktop (mockups first; the owner, 10:23 PM)
+- [ ] Windows 11 style: its Personalization pages, Taskbar settings from a right-click on the taskbar, pin and unpin, resize and drag in Start
+- [ ] Mac style: Desktop and dock, drag icons in and out of the dock, edit the control panel, desktop widgets
+- [ ] GNOME: Appearance, Tweaks and Extensions, the dash's pins, app folders in the grid
+- [ ] KDE Plasma: Edit Mode, Add Widgets, the panel's own editor (edge, size, floating, hiding), Global theme, colors, window decorations, icons and pointers each on their own page
+- [ ] Android style: its own settings, as in ii-p3drovfx
+- [ ] Hearth: Blocks and Describe it, as now
+- [ ] What you change in one theme stays in that theme

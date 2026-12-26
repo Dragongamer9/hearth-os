@@ -42,7 +42,7 @@ pub fn snapshot() -> Value {
 
 /// Puts a snapshot's keys back: desktop keys set or removed, the bar's order set or removed, the extra panels
 /// replaced by the snapshot's.
-fn restore(s: &Value) -> std::io::Result<()> {
+pub(crate) fn restore(s: &Value) -> std::io::Result<()> {
     let desk = s.get("desktop").and_then(Value::as_object).cloned().unwrap_or_default();
     sf::update_json(&paths::desktop_json(), |m| {
         for k in desktop_keys() {

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "gnome",
+  "name": "GNOME",
+  "about": "Overview and workspaces",
+  "look": {
+    "fontFamily": "Inter",
+    "soundSet": "freedesktop",
+    "look": "mantel",
+    "mode": "dark",
+    "accent": "#3f8f6b"
+  }
+}

@@ -77,6 +77,46 @@ for id in plasma gnome windows11 macos steam hearth; do
   command -v hearth-mantel >/dev/null && run_one rust "$id"
 done
 
+# Whole themes (docs/mockups/checklists/whole-themes.md): Settings' Themes page; each theme tried on a running Mantel,
+# pictured with its question, then put back by Go back, by running out of time, and by Mantel starting again.
+run_themes() {
+  export XDG_RUNTIME_DIR=/tmp/xdg-themes HOME=/tmp/home-themes
+  rm -rf "$XDG_RUNTIME_DIR" "$HOME"; mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus" "$HOME/.config/nimbus"; chmod 700 "$XDG_RUNTIME_DIR"
+  : >"$HOME/.local/share/nimbus/welcome-done"
+  printf '{"look":"hearth","mode":"dark","screenOffMinutes":0,"defaults":2,"dockIconSize":40}\n' >"$HOME/.local/share/nimbus/desktop.json"
+  mkdir -p /tmp/rc-themes && cp /tmp/rc-hearth/rc.xml /tmp/rc-themes/rc.xml
+  printf 'quickshell -p %s >%s/shell.log 2>&1 &\n' "$SH" "$XDG_RUNTIME_DIR" >/tmp/rc-themes/autostart
+  dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+  # one nobody kept, left from before a crash: Mantel's start puts it back
+  hearth-layout theme try windows11 >/dev/null 2>&1 || err "themes: try windows11 failed"
+  labwc -C /tmp/rc-themes >"$OUT/labwc-themes.log" 2>&1 &
+  local lw=$!
+  for i in $(seq 60); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 0.5; done
+  export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+  wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 >/dev/null 2>&1 || true
+  sleep 25
+  desk() { python3 -c 'import json,os,sys;d=json.load(open(os.path.expanduser("~/.local/share/nimbus/desktop.json")));print(d.get("layout",""),d.get("look",""),d.get("dockIconSize",""))'; }
+  [ "$(desk)" = " hearth 40" ] || err "themes: Mantel started and the theme nobody kept is still there: $(desk)"
+  ipc settings page themes; sleep 6; shot "themes-1-page"; ipc settings close; sleep 1
+  for t in windows11 macos gnome plasma; do
+    hearth-layout theme try "$t" >/dev/null 2>&1 || err "themes: try $t failed"
+    sleep 6; shot "themes-2-$t"
+    [ "$t" = plasma ] && sleep 20 || hearth-layout theme back >/dev/null 2>&1
+    sleep 3
+    [ "$(desk)" = " hearth 40" ] || err "themes: $t didn't go back: $(desk)"
+  done
+  shot "themes-3-back"
+  hearth-layout theme try macos windows type >/dev/null 2>&1; sleep 2; hearth-layout theme keep >/dev/null 2>&1; sleep 22
+  [ "$(desk | cut -d' ' -f1)" = macos ] || err "themes: a kept theme went away: $(desk)"
+  hearth-layout theme try hearth >/dev/null 2>&1; hearth-layout theme keep >/dev/null 2>&1
+  [ "$(desk)" = " hearth 40" ] || err "themes: back to Hearth isn't as it was: $(desk)"
+  grep -v -e MESA -e '^$' "$XDG_RUNTIME_DIR/shell.log" >"$OUT/themes-shell.log" 2>/dev/null
+  local bad; bad=$(grep -E 'Themes.qml|ThemeQuestion|SetThemes' "$OUT/themes-shell.log" | head -c 700 | tr '\n' ' ')
+  [ -n "$bad" ] && err "themes: the log: $bad"
+  kill "$lw" 2>/dev/null; sleep 1; pkill -x quickshell 2>/dev/null; pkill -f dbus-daemon 2>/dev/null; sleep 1
+}
+command -v quickshell >/dev/null && run_themes
+
 # Build anything (docs/mockups/checklists/build-anything.md): the QML Mantel with pretend games, each ready-made
 # whole-screen desktop put in place as Settings › Your desktop does (quickshell ipc call screen use ID), the first-start
 # choice, and back to Hearth OS Mantel (the bar and dock must come back).

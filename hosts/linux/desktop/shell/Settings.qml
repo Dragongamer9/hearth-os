@@ -131,6 +131,10 @@ Singleton {
     // A layout's keys go back to their default when the file doesn't have them (a layout put in place, or Undo), so the
     // desktop follows the file; every other key keeps what it had (the file is never written from this).
     readonly property var layoutKeys: ["barLayout", "barEdge", "dockFloat", "dockMode", "appMenu", "menuStyle", "barStyle", "layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"]
+    // Whole themes (hosts/hearth-layout theme.rs; Settings › Themes). `theme` is only read here: hearth-layout writes it
+    // with a theme's settings in one go. When it changes, a theme's keys the file doesn't have go back to their default.
+    property string theme: ""
+    readonly property var themeKeys: ["dockGrow", "dockIconSize", "deskClock", "fontFamily", "soundSet", "look", "mode", "accent", "accentFrom", "subTheme", "wallpaper", "glassMaterial", "frameTint"]
     property bool loaded: false
     // Which defaults this file was made with (its "defaults" key, read only, never written by Hearth): 2 = made for a new
     // install (/etc/skel), whose Steam-style look gets the Sky accent by default (Theme.qml); files without it keep the
@@ -353,6 +357,13 @@ Singleton {
             root.applying = true;
             root.defaultsGen = typeof o.defaults === "number" ? o.defaults : 1;
             if (root.loaded) for (const k of root.layoutKeys) if (o[k] === undefined && root[k] !== "" && !writer.owns(k)) root[k] = "";
+            const th = typeof o.theme === "string" ? o.theme : "";
+            if (root.loaded && th !== root.theme) {
+                const own = Object.assign({}, root.globals);
+                for (const k of root.themeKeys) if (o[k] === undefined && !writer.owns(k)) { if (root.roomOver[k] !== undefined) own[k] = root.first[k]; else root[k] = root.first[k]; }
+                root.globals = own;
+            }
+            root.theme = th;
             // (a key the room you're in has its own value for keeps the room's; the file's is the room-wide one)
             const g = Object.assign({}, root.globals);
             for (const k of root.keys) if (o[k] !== undefined && typeof o[k] === typeof root[k] && Array.isArray(o[k]) === Array.isArray(root[k]) && !writer.owns(k)) {

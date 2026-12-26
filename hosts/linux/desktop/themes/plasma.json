@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "plasma",
+  "name": "KDE Plasma",
+  "about": "One panel, change anything",
+  "look": {
+    "fontFamily": "Noto Sans",
+    "soundSet": "freedesktop",
+    "look": "mantel",
+    "mode": "light",
+    "accent": "#3f8fd6"
+  }
+}
