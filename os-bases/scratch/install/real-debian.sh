@@ -6,7 +6,7 @@
 IMAGE="$2"; repo="$(cd "$here/../.." && pwd)"; pc="$w/real.img" v="$w/real.vars"; export MEM=4096
 test_system
 # ---- a small Flatpak, as in tests.d/50-apps.sh
-R=fun.hearthos.TestRuntime; rt="$w/rt" ap="$w/ap" rp="$w/flatpak-repo"; rm -rf "${rt:?}" "${ap:?}" "${rp:?}"; mkdir -p "$rt/files/bin" "$ap/files/bin"
+R=fun.hearthos.TestRuntime; rt="$w/rt" ap="$w/ap" rp="$w/flatpak-repo"; rm -rf "${rt:?}" "${ap:?}" "${rp:?}"; mkdir -p "$rt/files/bin" "$ap/files/bin" "$ap/export"
 printf '[Runtime]\nname=%s\nruntime=%s/x86_64/1\nsdk=%s/x86_64/1\n' $R $R $R > "$rt/metadata"; cp "$out/uutils/bin/coreutils" "$out/brush/bin/brush" "$rt/files/bin/"; ln -s coreutils "$rt/files/bin/cat"; ln -s brush "$rt/files/bin/sh"
 printf '[Application]\nname=fun.hearthos.Test\nruntime=%s/x86_64/1\nsdk=%s/x86_64/1\ncommand=hello\n' $R $R > "$ap/metadata"; printf '#!/bin/sh\necho "THE-APP-RUNS"\n' > "$ap/files/bin/hello"; chmod 755 "$ap/files/bin/hello"
 flatpak build-export --runtime --files=files -s test "$rp" "$rt" 1 >/dev/null; flatpak build-export -s test "$rp" "$ap" stable >/dev/null

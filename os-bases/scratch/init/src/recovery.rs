@@ -239,7 +239,7 @@ pub fn in_words(f: &Found) -> Value {
     let main = f.versions.first().map(|v| v.0.as_str()).unwrap_or_default();
     match &f.files {
         Some(e) => checks.push(check("files", "bad", "Your files' partition can't be opened".into(), format!("{e}. Reinstalling, keeping your files, checks and repairs it"))),
-        None if !f.people.is_empty() => checks.push(check("files", "ok", "Your files are there".into(), format!("{} · nothing here changes them", f.people.join(", ")))),
+        None if !f.people.is_empty() => checks.push(check("files", "ok", "Your files are there".into(), format!("{} · this check only looked at them", f.people.join(", ")))),
         None => {}
     }
     let low = f.free.filter(|n| *n < 2 * GIB);
@@ -498,6 +498,60 @@ pub fn reset_display(id: &str, desktop: bool, user: Option<&str>) -> R<Value> {
             if h.is_dir() { reset_person(&h, p, desktop, stamp) } else { Ok(json!({"user": p.name, "changed": [], "skipped": true, "note": "its home folder couldn't be found, so nothing was changed for it"})) }
         }).collect();
         Ok(json!({"ok": true, "desktop": desktop, "users": out?}))
+    })
+}
+
+// ------------------------------------------------------------------ the system's own settings, as Hearth comes
+
+/// What stays of a PC's /etc: its people and their passwords, its name, time zone and keyboard, how signing in goes, networks, printers.
+const STAYS: [&str; 17] = ["passwd", "group", "shadow", "gshadow", "subuid", "subgid", "hostname", "hosts", "timezone", "localtime", "locale.conf", "default/keyboard", "hearth/signin.json", "nimbus/no-autologin",
+    "NetworkManager/system-connections", "cups/printers.conf", "cups/ppd"];
+
+/// Makes `upper` (this PC's changes to /etc) hold only what STAYS; all of it as it was goes to `kept`. The two change places in one step, so a
+/// power cut leaves one or the other, never a PC without its people.
+pub fn settings_back(etc: &Path, kept: &str) -> std::io::Result<usize> {
+    let (upper, new) = (etc.join("upper"), etc.join("aside").join(kept));
+    std::fs::create_dir_all(&new)?;
+    let mut n = 0;
+    for f in STAYS.iter().filter(|f| upper.join(f).symlink_metadata().is_ok()) {
+        // the folders it's in, with their own owner and permissions
+        let mut dir = std::path::PathBuf::new();
+        for d in Path::new(f).parent().into_iter().flat_map(|p| p.components()) {
+            dir.push(d);
+            if !new.join(&dir).is_dir() {
+                std::fs::create_dir(new.join(&dir))?;
+                let m = std::fs::metadata(upper.join(&dir))?;
+                std::fs::set_permissions(new.join(&dir), m.permissions())?;
+            }
+        }
+        crate::btrfs::copy_tree(&upper.join(f), &new.join(f))?;
+        n += 1;
+    }
+    std::fs::set_permissions(&new, std::fs::metadata(&upper)?.permissions())?;
+    crate::btrfs::sync(&File::open(&new)?)?;
+    let c = |p: &Path| std::ffi::CString::new(p.to_string_lossy().as_bytes()).map_err(std::io::Error::other);
+    let (a, b) = (c(&upper)?, c(&new)?);
+    // RENAME_EXCHANGE
+    if unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), 2) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    crate::btrfs::sync(&File::open(etc)?)?;
+    Ok(n)
+}
+
+pub fn reset_system(id: &str) -> R<Value> {
+    let s = system(id)?;
+    writing(&s, || {
+        mend(&s)?;
+        let data = s.data(true)?;
+        let etc = data.0.join("system/etc");
+        if people(&data.0).is_empty() {
+            return Err("this PC's accounts can't be read, so its settings stay as they are".into());
+        }
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let kept = format!("recovery-{stamp}");
+        let n = settings_back(&etc, &kept).map_err(|e| format!("the settings can't be put back ({e}). They stay as they are"))?;
+        Ok(json!({"ok": true, "stayed": n, "copy": format!("/data/system/etc/aside/{kept}")}))
     })
 }
 
@@ -1024,6 +1078,29 @@ mod tests {
         assert!(d.ends_with("\nNIMBUS_START_MODE=desktop\n") && !d.contains("=game") && d.contains("OTHER=1"));
         assert_eq!(session_conf(&d, true), d, "again changes nothing");
         assert_eq!(session_conf("NIMBUS_GAMESCOPE_ARGS='-W 1 -H 2'\n", false), "");
+    }
+
+    #[test]
+    fn a_pcs_people_stay_when_its_settings_go_back() {
+        let d = std::env::temp_dir().join(format!("hearth-back-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let put = |f: &str, t: &str| {
+            std::fs::create_dir_all(d.join("upper").join(f).parent().unwrap()).unwrap();
+            std::fs::write(d.join("upper").join(f), t).unwrap();
+        };
+        for f in ["passwd", "shadow", "hearth/signin.json", "NetworkManager/system-connections/Home.nmconnection", "NetworkManager/NetworkManager.conf", "ld.so.preload", "fstab"] {
+            put(f, f);
+        }
+        std::os::unix::fs::symlink("../usr/share/zoneinfo/UTC", d.join("upper/localtime")).unwrap();
+        assert_eq!(settings_back(&d, "was").unwrap(), 5);
+        let is = |f: &str| d.join(f).symlink_metadata().is_ok();
+        for f in ["passwd", "shadow", "hearth/signin.json", "NetworkManager/system-connections/Home.nmconnection", "localtime"] {
+            assert!(is(&format!("upper/{f}")), "{f} stays");
+        }
+        for f in ["NetworkManager/NetworkManager.conf", "ld.so.preload", "fstab"] {
+            assert!(!is(&format!("upper/{f}")) && is(&format!("aside/was/{f}")), "{f} goes, and is kept");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

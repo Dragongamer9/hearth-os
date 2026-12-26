@@ -148,7 +148,7 @@ pub fn setup(at: &str, people: &[etc::Person], said: &mut Vec<String>) -> Option
         }
         return Some(true);
     };
-    let text = format!("Your files can't be opened: {why}. Nothing is lost. Restart this PC to try again, or pick the Hearth from before in its start menu.");
+    let text = format!("Your files can't be opened: {why}. Hearth hasn't changed them. Restart this PC to try again, or pick the Hearth from before in its start menu.");
     said.push(format!("HOME-MISSING: {text}"));
     let _ = std::fs::write(MISSING, format!("{text}\n"));
     // Nobody signs in to a folder that isn't theirs (PAM's own way, session/pam.d/system-login; root still can).

@@ -63,6 +63,13 @@ mdir -i "$w/usb-drive.img" ::/Hearth-files-sam/.cache >/dev/null 2>&1 && fail "c
 steps rec-desk < <(echo 'cat /home/sam/.config/nimbus/session.conf; grep -qx NIMBUS_START_MODE=desktop /home/sam/.config/nimbus/session.conf && grep -q -- "--hdr-enabled" /home/sam/.config/nimbus/session.conf && [ "$(cat /home/sam/.config/nimbus/renderer)" = auto ] && [ ! -e /home/sam/.config/nimbus/renderer-once ] && [ "$(stat -c %U /home/sam/.config/nimbus/session.conf)" = sam ] && echo DISPLAY-RESET')
 VARS="$v" "$here/run-disk.sh" "$pc" "$w/rec-desk" "$w/rec-desk.steps" || fail "after the display"; has rec-desk DISPLAY-RESET
 
+# ---- the system's own settings as Hearth comes: what was changed goes (a copy is kept); Sam, the password and the name stay
+steps rec-spoil < <(echo 'echo spoiled > /etc/motd; echo mine > /etc/my-own; sync')
+VARS="$v" "$here/run-disk.sh" "$pc" "$w/rec-spoil" "$w/rec-spoil.steps" || fail "changing the settings"
+stick rec-settings < <(echo 'hearth-recovery reset-system /dev/vdc5 | jq -e ".ok and .stayed > 5" && echo SETTINGS-BACK') || fail "the system's settings"; has rec-settings SETTINGS-BACK
+steps rec-asnew "$here/install/test/signin.py" < <(echo '[ ! -e /etc/my-own ] && [ "$(cat /etc/motd 2>/dev/null)" != spoiled ] && [ "$(cat /home/sam/Documents/letter)" = "Dear Mom" ] && [ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] && python3 /run/test/signin.py sam "correct horse" | grep -q ^LET-IN && cat /data/system/etc/aside/recovery-*/my-own | grep -qx mine && echo AS-NEW-WITH-SAM')
+VARS="$v" "$here/run-disk.sh" "$pc" "$w/rec-asnew" "$w/rec-asnew.steps" || fail "after the settings"; has rec-asnew AS-NEW-WITH-SAM
+
 # ---- another version
 stick rec-back < <(echo 'S=/dev/vdc5; hearth-recovery set-default $S 1 wrong && exit 1; hearth-recovery set-default $S 1 b && hearth-recovery scan | jq -e ".systems[0].deployments[0].checksum == \"b\"" && echo OTHER-VERSION') || fail "another version"
 has rec-back OTHER-VERSION; starts rec-b; has rec-b 'running slot b'

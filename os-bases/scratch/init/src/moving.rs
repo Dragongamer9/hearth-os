@@ -279,19 +279,61 @@ impl Brought {
 
 // ------------------------------------------------------------------ the look
 
-/// Things on it that this Hearth has nothing for yet, as (what's in the way, what only doesn't come along).
-fn what_stays(top: &Path, dep: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>) {
+/// Server apps that were seen to work on this Hearth, with their data (tests). One that isn't here isn't said to start.
+const SERVER_APPS_TRIED: [&str; 0] = [];
+
+/// Can containers run here? A podman that answers, not one that's only there: the system's own, or the Store's (extras).
+fn podman() -> bool {
+    let answers = |p: &str| std::process::Command::new(p).arg("--version").output().is_ok_and(|o| o.status.success() && o.stdout.starts_with(b"podman version"));
+    ["/usr/bin/podman", "/run/hearth/extras/bin/podman"].iter().any(|p| Path::new(p).exists() && answers(p))
+}
+
+/// The server apps that are on in somebody's Settings (server-apps.json), and containers they start themselves. A list that can't be
+/// read is said as one: never "none".
+fn server_apps(home: &Path) -> Vec<String> {
+    let mut v = Vec::new();
+    match std::fs::read(home.join(".config/nimbus/server-apps.json")) {
+        Ok(b) => match serde_json::from_slice::<Value>(&b) {
+            Ok(j) => v.extend(j["apps"].as_object().into_iter().flatten().filter(|(_, a)| a["on"] == true).map(|(k, _)| k.clone())),
+            Err(_) => v.push("server apps (their list can't be read)".into()),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => v.push("server apps (their list can't be read)".into()),
+    }
+    for e in std::fs::read_dir(home.join(".config/containers/systemd")).into_iter().flatten().flatten() {
+        if let Some(n) = e.file_name().to_string_lossy().strip_suffix(".container") {
+            v.push(n.to_string());
+        }
+    }
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// What each server app does here: starts, or why not. `can`: containers run here.
+pub fn server_words(apps: &[String], can: bool) -> Vec<Value> {
+    apps.iter().map(|a| {
+        let ok = can && SERVER_APPS_TRIED.contains(&a.as_str());
+        let why = if ok { "" } else if can { "not tried on this Hearth yet" } else { "nothing on this Hearth runs containers yet (Podman, from the Hearth Store)" };
+        json!({"name": a, "starts": ok, "why": why})
+    }).collect()
+}
+
+/// Things on it that this Hearth has nothing for yet, as (what's in the way, what only doesn't come along, the server apps).
+fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>, Vec<Value>) {
     let (mut stops, mut stays) = (Vec::new(), Vec::new());
     let some = |p: PathBuf| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
-    let mut server = Vec::new();
+    let (mut server, mut apps) = (Vec::new(), Vec::new());
     for p in &b.people {
         let h = top.join("home").join(&p.name);
-        if some(h.join(".config/containers/systemd")) || h.join(".local/share/containers/storage/overlay-containers/containers.json").metadata().is_ok_and(|m| m.len() > 2) {
-            server.push(format!("server apps in containers ({})", p.name));
-        }
-        if some(h.join(".local/share/containers/storage/overlay-images")) && server.is_empty() {
+        let own = server_apps(&h);
+        if own.is_empty() && some(h.join(".local/share/containers/storage/overlay-images")) {
             stays.push(format!("{}'s containers (their files stay, nothing here runs them)", p.name));
         }
+        apps.extend(own);
+    }
+    if !apps.is_empty() {
+        server.push(format!("server apps ({})", apps.join(", ")));
     }
     if some(var.join("lib/containers/storage/overlay-containers")) {
         server.push("containers of the whole PC".into());
@@ -300,7 +342,7 @@ fn what_stays(top: &Path, dep: &Path, var: &Path, b: &Brought) -> (Vec<String>, 
         server.push("the home server (shared folders, backups, its apps)".into());
     }
     if !server.is_empty() {
-        stops.push(format!("This PC is a home server: {}. This Hearth can't run that yet, so it would stop working while this Hearth is on.", server.join(", ")));
+        stops.push(format!("This PC is a home server: {}. Not all of that is known to work on this Hearth yet, so it could stop while this Hearth is on.", server.join(", ")));
     }
     if some(var.join("lib/fprint")) {
         stays.push("fingerprints".into());
@@ -308,11 +350,11 @@ fn what_stays(top: &Path, dep: &Path, var: &Path, b: &Brought) -> (Vec<String>, 
     if b.people.iter().any(|p| top.join("home").join(&p.name).join("homebrew/plugins").is_dir()) {
         stays.push("Decky and its plugins".into());
     }
-    if some(dep.join("var/lib/dpkg-extra")) || some(var.join("lib/hearth/unlock")) {
+    if some(var.join("lib/hearth/unlock")) {
         stays.push("packages added to Debian's own system (.deb)".into());
     }
     stays.push("apps from the Hearth Store that aren't built in: get them again (their settings are there)".into());
-    (stops, stays)
+    (stops, stays, server_words(&apps, !apps.is_empty() && podman()))
 }
 
 /// How much of the file system's end is asked for. None: there isn't enough room.
@@ -399,7 +441,8 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
             let elsewhere = Elsewhere { uuid: o.sup.uuid.clone(), folder: "home".into(), flatpak: var.join("lib/flatpak/repo").is_dir().then(|| FLATPAK.to_string()) };
             let got = o.boot.as_deref().ok_or("no kernels".to_string()).and_then(Open::boot).and_then(|boot| running_version(&boot.0, at)).and_then(|dep| {
                 let b = bring(&dep, &var, elsewhere)?;
-                let (st, sy) = what_stays(at, &dep, &var, &b);
+                let (st, sy, apps) = what_stays(at, &var, &b);
+                v["serverApps"] = apps.into();
                 stops.extend(st);
                 stays.extend(sy);
                 for p in &b.people {
@@ -779,6 +822,21 @@ mod tests {
         assert!(f("shadow").contains("sam:$y$j9T$a$b:20000:0:99999:7:::\nkid::20000:"));
         put(&d, "passwd", "hearth:x:1000:1000::/var/home/hearth:/bin/bash\n");
         assert!(people(&d).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_server_app_is_never_said_to_start_untried() {
+        let d = folder("server");
+        assert!(server_apps(&d).is_empty());
+        put(&d, ".config/nimbus/server-apps.json", r#"{"apps": {"immich": {"on": true}, "ntfy": {"on": false}}}"#);
+        put(&d, ".config/containers/systemd/mine.container", "[Container]");
+        assert_eq!(server_apps(&d), ["immich", "mine"]);
+        let w = server_words(&server_apps(&d), false);
+        assert!(w.iter().all(|a| a["starts"] == false && a["why"].as_str().unwrap().contains("Podman")));
+        assert!(server_words(&["immich".into()], true)[0]["why"].as_str().unwrap().contains("not tried"));
+        put(&d, ".config/nimbus/server-apps.json", "{");
+        assert_eq!(server_apps(&d).len(), 2, "a list that can't be read isn't none");
         std::fs::remove_dir_all(d).unwrap();
     }
 
