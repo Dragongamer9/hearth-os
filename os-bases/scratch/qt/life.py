@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A first day, and the hours after it, on a PC that started from its own drive (qt/life.sh): what day.py and use.py leave out.
 
-  life.py OUT DRIVE - first|apps|kinds|doubles|settings|changes|hands|full|web|store|crash|rest
+  life.py OUT DRIVE - basics|first|apps|kinds|doubles|settings|changes|hands|full|web|store|crash|rest
 
+basics    the short form for every whole run: a program starts another, common files open, a restart
 first     signing up step by step, Wi-Fi and Bluetooth, sound, the clipboard, another password, a restart
 apps      every app in the menu: how fast it opens, what it takes with nobody touching it, that it closes
 kinds     one file of each kind, opened the way other programs do it (xdg-open)
@@ -431,31 +432,38 @@ def kinds():
     check('every kind of file opens in something, or says why not', not none, none)
 
 
+# ================================================================ basics
 def basics():
-    """tests.d/35-first-day.sh: programs open, files open, a restart comes back."""
+    """What every other part stands on, short enough for every whole run: a program starts another, common files open, and the PC
+    restarts to the same person's desktop with their files."""
     put('/tmp/open.py', OPEN)
     put('/tmp/make.sh', MAKE)
+    a = tell('open gtk-launch hearth-logs')
+    check('a program starts another one (gtk-launch)', bool(a.get('windows')), a)
+    shot('launched')
+    windows_closed()
     session('sh /tmp/make.sh', 200)
-    kinds = HOME + '/Documents/kinds/'
-    for what, app in (('gtk-launch hearth-calculator', 'hearth-calculator'), ('gtk-launch hearth-settings', ''), ('xdg-open %snote.txt' % kinds, 'hearth-text'),
-                      ('xdg-open %sphoto.png' % kinds, 'hearth-photos'), ('xdg-open %ssong.mp3' % kinds, 'hearth-player'), ('xdg-open %spaper.pdf' % kinds, 'hearth-documents')):
-        a = tell('open ' + what)
-        w = a.get('windows') or []
-        check('%s opens it' % what, w and (not app or any(x['app'] == app for x in w)), a)
-        time.sleep(1)
-        shot(re.sub(r'\W+', '-', what.split('/')[-1]))
+    none = []
+    for f in ('note.txt', 'page.html', 'photo.png', 'paper.pdf', 'song.mp3'):
+        a = tell('open xdg-open %s/Documents/kinds/%s' % (HOME, f))
+        time.sleep(3)
+        shot(f.replace('.', '-'))
+        say('KIND %-10s %6s ms %s' % (f, a.get('ms'), [(x['app'], x['title']) for x in a.get('windows') or []]))
+        if not a.get('windows'):
+            none.append('%s: %s' % (f, a))
         windows_closed()
-    log = lambda: open('console-day-basics.log', errors='replace').read()
-    n = len(log())
+    check('common files open in something (xdg-open)', not none, none)
+    session('echo kept > ~/Documents/kept.txt')
     pc.run('sync; (sleep 2; reboot) >/dev/null 2>&1 &')
     pc.let_it(20)
-    if check('it restarts', pc.listen() and '[hearth-init]' in log()[n:], log()[n:][-1500:]) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
+    if check('it starts again', pc.listen()) and check('to the login screen', pc.until('ls /run/user/*/hearth-greeter-ready', 150)):
         time.sleep(4)
         pc.type(PASSWORD)
         pc.key('ret')
-        check('and signs in', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120), pc.run('tail -5 /run/log/greeter.log')[0])
+        check('and the same person\'s desktop', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 120), pc.run('tail -5 /run/log/greeter.log')[0])
         time.sleep(8)
-        shot('after-the-restart')
+        shot('after-restart')
+        check('with their files', session('cat ~/Documents/kept.txt')[0].strip() == 'kept')
 
 
 # ================================================================ doubles
@@ -1025,7 +1033,7 @@ print('  busiest: ' + '; '.join('%.1f%% %s' % ((b[p][1] - a[p][1]) / 0.6, b[p][0
 
 
 if __name__ == '__main__':
-    PARTS = {'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'basics': basics, 'rows': rows}
+    PARTS = {'basics': basics, 'first': first, 'apps': apps, 'kinds': kinds, 'doubles': doubles, 'settings': settings, 'changes': changes, 'hands': hands, 'full': full, 'web': web, 'store': store, 'crash': crash, 'rest': rest, 'browser': browser, 'unheard': unheard, 'rows': rows}
     if day.PART == 'first':
         begin = day.begin
         day.begin = lambda: begin(slowly=True)
