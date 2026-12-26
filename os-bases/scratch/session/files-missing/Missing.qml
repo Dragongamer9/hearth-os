@@ -47,13 +47,16 @@ Item {
         onExited: code => { if (code !== 0) { root.busy = false; root.error = (what === "reboot" ? "This PC didn't restart." : "This PC didn't turn off.") + " Hold its power button for ten seconds to turn it off."; } }
     }
     // The Hearth from before starts first again, and then the PC restarts into it.
+    // (the login screen's account has no shell, and pkexec refuses somebody whose SHELL isn't a real one)
     Process {
         id: back
-        command: root.test !== "" ? [root.test + "/hearth-move", "back"] : ["pkexec", "/bin/hearth-move", "back"]
+        command: root.test !== "" ? [root.test + "/hearth-move", "back"] : ["env", "-u", "SHELL", "pkexec", "/bin/hearth-move", "back"]
         stdout: StdioCollector { id: said }
+        stderr: StdioCollector { id: complained }
         onExited: code => {
             if (code === 0) { root.go("reboot"); return; }
             root.busy = false;
+            console.warn("hearth-move back (" + code + "): " + said.text + complained.text);
             const e = said.text.split("\n").find(l => l.startsWith("error: "));
             root.error = "The Hearth from before couldn't be picked" + (e ? ": " + e.slice(7) : "") + ". You can also pick it in this PC's own start menu.";
         }

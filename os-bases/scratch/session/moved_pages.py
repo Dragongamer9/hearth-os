@@ -149,7 +149,8 @@ def main():
                 check('the controller goes to Start the Hearth from before', said_by(pc, 'missing').get('at') == 1, said_by(pc, 'missing'))
                 h.pad('a')
                 time.sleep(4)
-                say('the page then: %s' % said_by(pc, 'missing').get('error', 'gone'))
+                if e := said_by(pc, 'missing').get('error'):
+                    say('the page then: %s · %s' % (e, pc.run('grep "hearth-move back" -A4 /run/log/greeter.log')[0][-600:]))
                 check('"Start the Hearth from before" starts Debian', pc.said('DEBIAN-STARTED', 200) or pc.said('DESKTOP-SETTINGS-WRITTEN', 5), pc.console()[-900:])
     stop(pc)
     print('moved pages: %s' % ('everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
