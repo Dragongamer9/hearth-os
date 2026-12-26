@@ -9,7 +9,7 @@ Mockups: lock-screen-blocks/lock-1-made-of-blocks.png, lock-screen-blocks/lock-2
 Release: 1.18
 
 ## 1. Made of blocks
-- [x] Big clock with the date under it — hosts/linux/desktop/shell/LockBlocks.qml: "Qt.formatDate(lb.now, \"dddd, d MMMM\")"
+- [x] Big clock with the date under it — hosts/linux/desktop/shell/LockBlocks.qml: "\"dddd, d MMMM\""
 - [x] Weather block: place, temperature, tonight's line — hosts/linux/desktop/shell/LockBlocks.qml: "lb.weatherWord(wx.now.days[0].code) + \" tonight\""
 - [x] Media block (Now playing): title, artist, position of length, previous, pause and next — hosts/linux/desktop/shell/LockBlocks.qml: "lb.mmss(md.pos) + \" of \" + lb.mmss(md.pl.length)"
 - [x] While you were away block: names only, no messages shown (your choice), "N more" — hosts/linux/desktop/shell/LockBlocks.qml: "\"names only, no messages shown (your choice)\""

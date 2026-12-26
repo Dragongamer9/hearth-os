@@ -164,7 +164,7 @@ fn colors<'a>(p: &Pal, sh: &Shared) -> E<'a> {
     for &(c, name) in ACCENTS {
         // with none picked, the theme's own orange is the one that's on
         let on = cur == c || (cur.is_empty() && c == "#ff9a56");
-        let mark: E<'a> = if on { glyph(G::Check, Color::WHITE, 16.0, 2.2) } else { Space::new().into() };
+        let mark: E<'a> = if on { ui::glyph(G::Check, Color::WHITE, 16.0, 2.2) } else { Space::new().into() };
         let sw = container(mark).center_x(Length::Fixed(42.0)).center_y(Length::Fixed(42.0)).style(ui::boxed(hex(c), 4.0, None));
         let sq = container(sw).padding(3.0).style(ui::boxed(Color::TRANSPARENT, 6.0, Some((if on { p.text } else { Color::TRANSPARENT }, 2.0))));
         r = r.push(press(p, name, on, sq.into(), Msg::Set(json!({ "accent": c, "accentFrom": "" }))));
