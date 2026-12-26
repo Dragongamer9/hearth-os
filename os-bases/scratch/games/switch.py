@@ -216,6 +216,7 @@ while True:
     u.write(t, c, v); u.syn(); time.sleep(0.12); u.write(t, c, 0); u.syn(); os.remove(f)
 S
 python3 /tmp/pad2.py > /tmp/pad2.log 2>&1 &""")
+check('the tour comes by itself, with nothing open', pc.until('pgrep -f "hearth-tools --app welcome --first-run"', 40), pc.run('ps -u %s -o args= | tail -20' % ME)[0])
 pc.run('nmcli networking off')
 pc.run(STORE)
 check('the browser question doesn\'t come over a window you\'re in', not question(80), pc.words)
@@ -225,9 +226,10 @@ pc.picture('hearth-scratch-browser-question-enter')
 check('and Enter is that window\'s', pc.shows('be downloaded', 'Try again') and '"asked": false' in pc.run(as_me(BROWSER))[0], pc.words)
 pc.run('pkill -f hearth-store-app')
 time.sleep(4)
-pc.key('alt-f4')        # Welcome & Tips, open on a first desktop: it's a window too
-time.sleep(2)
-pc.run('pkill -x hearth-tools; pkill -x hearth-welcome')
+check('it doesn\'t come while the tour is open', not question(12) and pc.shows('Welcome'), pc.words)
+pc.key('alt-f4')
+check('Alt+F4 closes the tour', pc.until('! pgrep -f "hearth-tools --app welcome"', 10))
+pc.run('pkill -f "hearth-tools --app welcome"')
 # the first start's page ("How do you want your desktop?") is up: the question waits behind it, then comes
 pc.run(as_me(WAYLAND + 'hearth-mantel-ipc call screen firstStart'))
 check('it doesn\'t come over the first start\'s page', not question(20) and pc.shows('How do you want your desktop'), pc.words)
