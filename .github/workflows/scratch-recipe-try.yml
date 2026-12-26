@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { recipes: "everything", kept: "programs-built" }
+          - { recipes: "jansson samba gvfs wsdd leptonica tesseract mesa-demos" }
     name: "${{ matrix.recipes }}"
     steps:
       - uses: actions/checkout@v4
