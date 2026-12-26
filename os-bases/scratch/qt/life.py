@@ -931,10 +931,15 @@ def firststart():
         put('/tmp/open.py', OPEN)
         psi = "for x in io cpu memory; do echo $x $(sed -n '/some/s/.*total=//p' /proc/pressure/$x 2>/dev/null); done; read a b c d < /sys/block/vda/stat; echo MB $((c / 2048)); free -m | sed -n 2p"
         was = pc.run(psi)[0]
+        if name == 'browser':
+            put('/tmp/watch.py', WATCH.replace('time.sleep(0.5)', 'time.sleep(0.25)'))
+            session('python3 -I /tmp/watch.py > /tmp/watch.txt 2>&1 &')
         a = tell('open gtk-launch ' + cmd)
         say('FIRST %-10s %s ms after signing in | before: %s | after: %s' % (name, a.get('ms'), ' '.join(was.split()), ' '.join(pc.run(psi)[0].split())))
         time.sleep(3)
         shot('first-' + name)
+        if name == 'browser':
+            print(session('pkill -u %s -f /tmp/watch.py; cut -c1-1500 /tmp/watch.txt | head -60; tail -20 /tmp/app.log' % ME)[0], flush=True)
 
 
 def packed():
