@@ -722,7 +722,7 @@ fn look_<'a>(a: &'a App) -> E<'a> {
         for (i, x) in l.iter().enumerate() {
             c = c.push(found(v, k, x, i + 1 == l.len()));
         }
-        panel(v, v.panel, v.line, container(c).padding([20.0 * k, 32.0 * k]).width(Fill), false)
+        panel(v, v.panel, v.line, container(c).padding([18.0 * k, 32.0 * k]).width(Fill), false)
     };
     // The drive as it would be: used now, free after, and the new Hearth's part. (Portions of a thousand.)
     let all = (p.used + p.left + p.takes).max(1);
@@ -770,7 +770,7 @@ fn look_<'a>(a: &'a App) -> E<'a> {
     ].spacing(16.0 * k).align_y(Center);
     let foot: E = if tall { column![back, acts(b)].spacing(14.0 * k).into() } else { row![container(back).width(Fill), Row::with_children(b).spacing(18.0 * k).align_y(Center)].spacing(24.0 * k).align_y(Center).into() };
     let top_ = column![spaced("NOTHING HAS CHANGED YET", 17.0 * k, v.warm), gap(1.0, 12.0 * k), title_(p.title.clone(), 52.0 * k, v.text, 1.12, XL, false), gap(1.0, 12.0 * k), txt(p.lead.clone(), 22.0 * k, Weight::Normal, v.muted).line_height(1.5)];
-    column![head, container(top_).padding(pad(42.0 * k, side, 28.0 * k - 6.0, side)), container(scroll_(a, cards, 2.0)).height(Fill).padding([0.0, side - BAR]), container(foot).padding(pad(4.0, side, 82.0 * k, side))].into()
+    column![head, container(top_).padding(pad(42.0 * k, side, 28.0 * k - 6.0, side)), container(scroll_(a, cards, 2.0)).height(Fill).padding([0.0, side - BAR]), container(foot).padding(pad(0.0, side, 80.0 * k, side))].into()
 }
 
 /// What's done, step by step, for each job: its name, and the engine's own words for it.

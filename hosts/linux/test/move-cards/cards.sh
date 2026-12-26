@@ -70,7 +70,7 @@ for z in "${SIZES[@]}"; do
 done
 screen 1920x1080 1
 miss "that part of the drive can only be read, not written"; start m1; key Return; for _ in $(seq 10); do grep -qx reboot /tmp/miss/did 2>/dev/null && break; sleep 0.3; done; grep -qx reboot /tmp/miss/did || no "it doesn't restart"; [ ! -e /tmp/miss/calls ] || no "trying again picked the other Hearth"; stop m1
-miss "that part of the drive doesn't open (5)"; start m2; key Right; want "the arrow goes on" "s['at'] == 1"; key Return; for _ in $(seq 10); do grep -qx reboot /tmp/miss/did 2>/dev/null && break; sleep 0.3; done; grep -qx back /tmp/miss/calls && grep -qx reboot /tmp/miss/did || no "the Hearth from before isn't started"; stop m2
+miss "that part of the drive doesn't open (Input/output error (os error 5))"; start m2; want "in plain words" "s['why'] == \"That part of the drive doesn't open\""; key Right; want "the arrow goes on" "s['at'] == 1"; key Return; for _ in $(seq 10); do grep -qx reboot /tmp/miss/did 2>/dev/null && break; sleep 0.3; done; grep -qx back /tmp/miss/calls && grep -qx reboot /tmp/miss/did || no "the Hearth from before isn't started"; stop m2
 miss "that part of the drive doesn't open (5)" "echo \"error: the Hearth from before isn't in the PC's own start-up list\"; exit 1"; start m3; key Right Return; want "it says so when that can't be" "'start-up list' in s['error'] and not s['busy']"; grim "$o/4-refused.png"; [ ! -e /tmp/miss/did ] || no "it restarted anyway"
 key Right Return; for _ in $(seq 10); do grep -qx poweroff /tmp/miss/did 2>/dev/null && break; sleep 0.3; done; grep -qx poweroff /tmp/miss/did || no "Turn off doesn't"; stop m3
 
