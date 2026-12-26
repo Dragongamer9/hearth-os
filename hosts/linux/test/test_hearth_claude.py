@@ -154,6 +154,10 @@ class Key:
         return self.run('--passphrase', '', '--pinentry-mode', 'loopback', '--digest-algo', digest,
                         '--local-user', self.fpr, '--clearsign', input=text).stdout
 
+    def detached(self, text, digest='SHA512'):
+        return self.run('--passphrase', '', '--pinentry-mode', 'loopback', '--digest-algo', digest,
+                        '--local-user', self.fpr, '--armor', '--detach-sign', input=text).stdout
+
     def close(self):
         subprocess.run(['gpgconf', '--homedir', self.home, '--kill', 'all'], capture_output=True)
         shutil.rmtree(self.home, ignore_errors=True)
@@ -331,6 +335,31 @@ class Signature(Base):
             self.m.verify_inrelease(self.write(s), self.key.pub, self.key.fpr)
 
 
+    def release(self, text, signature):
+        a, b = os.path.join(self.home, 'Release'), os.path.join(self.home, 'Release.gpg')
+        for p, t in ((a, text), (b, signature)):
+            with open(p, 'w') as f:
+                f.write(t)
+        return self.m.verify_release(a, b, self.key.pub, self.key.fpr)
+
+    def test_release_and_its_signature(self):
+        body = release_text({'amd64': 'A'})
+        self.assertEqual(self.release(body, self.key.detached(body)), body)
+        for text, sig in ((body.replace('Suite: stable', 'Suite: stablf'), self.key.detached(body)),     # changed on the way
+                          (body, self.other.detached(body)),                                              # somebody else's
+                          (body + '\n', self.key.detached(body)), (body, ''), (body, 'not a signature')):
+            with self.assertRaises(self.m.Fail):
+                self.release(text, sig)
+
+    def test_release_sha1_refused(self):
+        try:
+            sig = self.key.detached('Suite: stable\n', digest='SHA1')
+        except subprocess.CalledProcessError:
+            self.skipTest('this gpg refuses to make SHA-1 signatures')
+        with self.assertRaises(self.m.Fail):
+            self.release('Suite: stable\n', sig)
+
+
 class Unpack(Base):
     def unpack_both(self, deb):
         outs = []
@@ -452,6 +481,28 @@ class EndToEnd(Base):
 
     def state(self):
         return json.loads(rt(self.m.STATE))
+
+    def test_inrelease_gpg_cant_check(self):
+        """Dec 24, 2026: Anthropic's InRelease has a signature gpg calls bad, while Release.gpg is good. Only what the good one signs
+        is used; without a good one nothing is installed."""
+        m = self.m
+        if m.deb_arch() != 'amd64':
+            self.skipTest('fixture repository is amd64')
+        d = os.path.join(self.repo, 'dists/stable/')
+        good = release_text({'amd64': rt(d + 'main/binary-amd64/Packages')})
+        with open(d + 'InRelease', 'w') as f:       # a list gpg can't check, naming another package list
+            f.write(self.key.clearsign(release_text({'amd64': 'A'})).replace('Origin: Anthropic', 'Origin: anthropic'))
+        with open(d + 'Release', 'w') as f:
+            f.write(good)
+        with open(d + 'Release.gpg', 'w') as f:
+            f.write(self.key.detached(good + 'x'))
+        with self.assertRaisesRegex(m.Fail, 'Try again later'):
+            m.main(['hearth-claude', 'install'])
+        self.assertFalse(os.path.exists(m.LAUNCHER))
+        with open(d + 'Release.gpg', 'w') as f:
+            f.write(self.key.detached(good))
+        m.main(['hearth-claude', 'install'])
+        self.assertTrue(os.access(m.LAUNCHER, os.X_OK))
 
     def test_install_update_remove(self):
         m = self.m

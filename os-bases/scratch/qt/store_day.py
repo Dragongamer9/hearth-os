@@ -147,22 +147,26 @@ def electron(d):
         run = 'pgrep -u chris -f mount_.*type=renderer'
         d.pc.key('ret')
         d.check('its Open opens it', pc.until(run, 60, 2), root(d, 'ps -u chris -o args= | tail -8')[0])
-        root(d, 'pkill -u chris -f hearth-store-app; sleep 1')      # (the Store's own page names it too)
+        d.check('through Xwayland, as the list for this Hearth says', '--ozone-platform=x11' in root(d, 'pgrep -a -u chris -f mount_; grep Exec= %s/.local/share/applications/*ommand-center*.desktop' % d.HOME)[0])
+        own = ('New chat', 'Reverse Eng', 'Habitat', 'Agent Desktop')      # (words of its own: the Store's page behind it names it too)
         seen = False
         for _ in range(8):
             time.sleep(6)
             pc.see('pages/cc')
-            seen = pc.shows('Command Center', 'Claude', 'ChatGPT', 'team')
-            if seen:
+            seen = pc.shows(*own)
+            if seen or pc.shows('failed to start'):
                 break
         d.shot('command-center-open')
         if not seen:      # what it says itself, and which way of opening it shows its window
-            for n, w in (('wayland', ''), ('x11', '--ozone-platform=x11'), ('no-gpu', '--disable-gpu')):
-                root(d, 'pkill -u chris -f mount_; sleep 4')
-                d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s/*.AppImage %s > /tmp/cc-%s.log 2>&1"' % (f, w, n))
+            d.say('the PC then: ' + root(d, 'free -m | sed -n 2p; df -h /tmp /dev/shm /home | tail -3; ls -la /home/chris/.config | tail -5')[0].replace('\n', ' / '))
+            root(d, 'cd /tmp && rm -rf squashfs-root && %s/*.AppImage --appimage-extract >/dev/null 2>&1; sed "s/show: false,/show: true ,/g" -i squashfs-root/resources/app.asar; chmod -R a+rX squashfs-root' % f, 200)
+            for n, w in (('again', f + '/*.AppImage'), ('x11', f + '/*.AppImage --ozone-platform=x11'), ('shown-at-once', '/tmp/squashfs-root/AppRun')):
+                root(d, 'pkill -u chris -f mount_; pkill -u chris -f squashfs-root; sleep 4')
+                d.opened('sh', '-c', '"ELECTRON_ENABLE_LOGGING=1 exec %s > /tmp/cc-%s.log 2>&1"' % (w, n))
                 time.sleep(30)
                 d.shot('command-center-' + n)
-                d.say('%s: its window shows: %s | %s' % (n, pc.shows('Command Center', 'Claude', 'ChatGPT', 'team'), root(d, 'tail -c 700 /tmp/cc-%s.log' % n)[0].replace('\n', ' ')))
+                d.say('%s: its window shows: %s | %s' % (n, pc.shows(*own), root(d, 'grep -vE "GetVSync|dbus/|Content Security" /tmp/cc-%s.log | cut -c1-300 | tail -c 700' % n)[0].replace('\n', ' ')))
+            root(d, 'pkill -u chris -f squashfs-root')
         d.check('with its window', seen, pc.words[:300])
         root(d, 'pkill -u chris -f mount_')
 
@@ -350,12 +354,26 @@ def store_claude(d):
     exe = d.HOME + '/.local/opt/claude-desktop/claude-desktop'
     t = root(d, '/usr/lib/ld-linux-x86-64.so.2 --list %s | grep "not found"' % exe)[0]
     d.check('every library it asks for is here', not t.strip(), t)
-    t = d.session('for n in org.freedesktop.secrets org.freedesktop.Notifications org.kde.StatusNotifierWatcher; do busctl --user status $n >/dev/null 2>&1 && echo "$n yes" || echo "$n no"; done')[0]
-    d.check('saved passwords, notifications and the tray are there for it', 'no' not in t.split(), t)
+    t = d.session('busctl --user list')[0]
+    d.check('saved passwords and notifications are there for it', 'org.freedesktop.secrets' in t and 'org.freedesktop.Notifications' in t, t[-900:])
     # its menu entry, as a person: the sign-in page on the screen (nobody signs in)
-    root(d, 'sed -i "s#^exec #echo \\"\\$*\\" >> /tmp/claude-args; exec #" %s/.local/bin/claude-desktop; cat %s/.local/bin/claude-desktop' % (d.HOME, d.HOME))
+    root(d, ': > %s/claude-args; chown chris: %s/claude-args' % (d.HOME, d.HOME))
+    root(d, 'sed -i "s#^exec #echo \\"\\$*\\" >> %s/claude-args; exec #" %s/.local/bin/claude-desktop; cat %s/.local/bin/claude-desktop' % (d.HOME, d.HOME, d.HOME))
     pc.point(pc.w * 0.4, pc.h * 0.4)
-    d.by_name('claude', 'claude-in-menu')
+    # (the menu looks through the apps again a moment after one was put in: how long that took is said)
+    for n in range(1, 6):
+        pc.key('meta_l')
+        time.sleep(2)
+        pc.type('claude')
+        time.sleep(3)
+        d.shot('claude-in-menu')
+        if not pc.shows('Get Claude'):
+            break
+        pc.key('esc', 'esc')
+        time.sleep(4)
+    d.check('the menu has Claude instead of Get Claude', not pc.shows('Get Claude'), pc.words[:300])
+    d.say('the menu had it at look %d' % n)
+    pc.key('ret')
     d.check('it starts from the app menu', d.running('claude-desktop.*type=renderer', 90), root(d, 'ps -u chris -o args= | tail -8')[0])
     seen = False
     for _ in range(12):
@@ -368,11 +386,33 @@ def store_claude(d):
     d.check('its window shows the sign-in page', seen, pc.words[:500])
     t = root(d, 'for p in $(pgrep -u chris -f "claude-desktop.*type=renderer"); do grep -E "^(Seccomp|NSpid):" /proc/$p/status | tr "\\n\\t" "  "; readlink /proc/$p/ns/user; done; readlink /proc/$(pgrep -u chris -x quickshell | head -1)/ns/user; pgrep -a -u chris -f no-sandbox')[0]
     d.check('its pages are in Chromium\'s sandbox', 'Seccomp: 2' in t and '--no-sandbox' not in t and len(set(x for x in t.split() if x.startswith('user:'))) > 1, t)
-    t = d.session('busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems')[0]
-    d.say('the tray: ' + t)
+    # its welcome page's one button: the sign-in itself (nobody signs in)
+    p = pc.find('Get started')
+    if p:
+        pc.click(*p)
+        time.sleep(12)
+        d.shot('claude-sign-in-next')
+        d.say('after Get started: ' + pc.words[:300])
+        pc.run('pkill -u chris firefox')
+    # the bar has the apps' own icons on a screen wider than this small one (Islands.qml, as on Debian)
+    o = 'o=$(wlr-randr | head -1 | cut -d" " -f1); wlr-randr --output $o '
+    old = d.session('wlr-randr | grep current')[0]
+    d.session(o + '--custom-mode 1920x1080')
+    root(d, 'pkill -u chris -f opt/claude-desktop; sleep 4')      # (it looks for a tray when it starts)
+    d.opened(d.HOME + '/.local/bin/claude-desktop')
+    tray = 'busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems'
+    for _ in range(10):
+        time.sleep(4)
+        t, c = d.session(tray)
+        if c == 0 and not t.strip().endswith(' 0'):
+            break
+    root(d, "su chris -c 'XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -m1 -E \"^wayland-[0-9]+$\") grim -g \"960,0 960x60\" /tmp/tray.png'")
+    d.check('its icon is in the tray of a full-size screen', c == 0 and not t.strip().endswith(' 0'), t + ' | ' + old + ' | ' + d.session('wlr-randr | grep current')[0])
+    d.session(o + '--custom-mode %dx%d' % (pc.w, pc.h))
+    time.sleep(4)
     # ---- the link that browser sign-in comes back with
     d.check('claude:// is its', 'laude' in d.session('xdg-mime query default x-scheme-handler/claude')[0])
-    root(d, 'printf "<title>back</title><body style=margin:0><a href=claude://hearth-test style=\'display:block;font:60px sans-serif;padding:200px\'>Back to Claude</a>" > %s/link.html; chown chris: %s/link.html; : > /tmp/claude-args; chmod 666 /tmp/claude-args' % (d.HOME, d.HOME))
+    root(d, 'printf "<title>back</title><body style=margin:0><a href=claude://hearth-test style=\'display:block;font:60px sans-serif;padding:200px\'>Back to Claude</a>" > %s/link.html; chown chris: %s/link.html; : > %s/claude-args; chown chris: %s/claude-args' % (d.HOME, d.HOME, d.HOME, d.HOME))
     d.opened('hearth-browser', 'file://%s/link.html' % d.HOME)
     time.sleep(14)
     p = pc.find('Back to Claude')
@@ -380,12 +420,16 @@ def store_claude(d):
         pc.click(*p)
         time.sleep(4)
         d.shot('claude-link')
-        pc.key('ret')      # (it asks whether this page may open Claude)
-        if not pc.until('grep -q claude://hearth-test /tmp/claude-args', 10, 1):
-            b = pc.find('Open Link')
-            if b:
-                pc.click(*b)
-        d.check('its link comes back to Claude', pc.until('grep -q claude://hearth-test /tmp/claude-args', 15, 1), root(d, 'cat /tmp/claude-args')[0] + pc.words[:300])
+        b = pc.find('Open Link')      # (it asks whether this page may open Claude)
+        if not b:
+            b = pc.find('Always allow')      # (its button is right under this line)
+            b = b and (b[0] + 348, b[1] + 46)
+        if d.check('the browser asks to open Claude, by its name', b and pc.shows('with Claude'), pc.words[:300]):
+            pc.click(*b)
+            time.sleep(3)
+            d.shot('claude-link-pressed')
+        d.check('its link comes back to Claude', pc.until('grep -q claude://hearth-test %s/claude-args' % d.HOME, 15, 1), root(d, 'cat %s/claude-args' % d.HOME)[0] + pc.words[:300])
+        d.say('asked for without the browser: ' + d.session('ls -la /usr/libexec/gio-launch-desktop /usr/lib/gio-launch-desktop; grep -n Exec ~/.local/share/applications/com.anthropic.Claude.desktop; timeout 10 gio open claude://hearth-direct; echo "code $?"; sleep 3; cat ~/claude-args; cat ~/.local/bin/claude-desktop', 40)[0][-900:])
     # ---- the daily update: an older one is made of it, and the timer's own service brings the newest
     root(d, 'pkill -u chris -f opt/claude-desktop; pkill -u chris firefox; sleep 4')
     d.check('the daily look is on', 'hearth-claude-update' in d.session('systemctl --user list-timers --all')[0], d.session('systemctl --user list-timers --all')[0])
