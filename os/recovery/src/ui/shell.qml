@@ -113,7 +113,7 @@ ShellRoot {
                          sub: "For a PC that broke after changing something in the system. Accounts, passwords, Wi-Fi and the PC's name stay" });
             items.push({ label: "Send logs to the developer", short: "Send logs", icon: "help", board: "send", act: "logs",
                          sub: "The installed system's logs from its last starts. You get a code to share" + (net.online ? "" : " · needs Wi-Fi") });
-            items.push({ label: "Reinstall Hearth OS, keeping my files", icon: "update", act: "update",
+            items.push({ label: "Reinstall Hearth OS, keeping my files", short: "Reinstall, keeping my files", icon: "update", act: "update",
                          sub: s && s.offline ? "Puts the Hearth OS on this USB stick on the drive. Keeps your games, files and settings" : "Puts the newest " + (s ? s.editionLabel : "Hearth OS") + " on the drive. Keeps your games, files, settings and the versions already there" + (net.online ? "" : " · needs Wi-Fi") });
             items.push({ label: "Copy my files off this device", short: "Copy my files off", icon: "folder", act: "copy", sub: "Your home folder (not games), onto a USB drive or another drive" });
             items.push({ label: "Wi-Fi", short: "Wi-Fi (only for sending logs)", icon: "wifi", act: "wifi", sub: net.online ? "Connected" + (net.connection ? " to " + net.connection : "") : "Not connected" });

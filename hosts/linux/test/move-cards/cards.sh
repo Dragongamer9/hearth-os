@@ -55,7 +55,7 @@ rm /tmp/pc/no-internet; touch /tmp/pc/all-here; want "all of it here" "len(s['li
 sleep 4; n=$(wc -l < /tmp/pc/calls); sleep 7; [ "$n" = "$(wc -l < /tmp/pc/calls)" ] || no "it goes on asking when everything is done"
 key Escape; want "Esc closes it" "s['page'] == ''"; stop used
 start again; sleep 2; want "Mantel starts again: not asked twice" "s['page'] == ''"; stop again
-pc data/system/home.json; start later; want "asked" "s['page'] == 'keep'"; key Escape; want "Esc is Look around first" "s['page'] == ''"; quickshell ipc -p "$s" call move show keep; want "asked for again: there again" "s['page'] == 'keep' and s['focus'] == 'Look around first'"; key Escape; want "and away" "s['page'] == ''"; ! grep -qE 'keep|back' /tmp/pc/calls || no "looking around chose something"; stop later
+pc data/system/home.json; start later; want "asked" "s['page'] == 'keep'"; key Escape; want "Esc is Look around first" "s['page'] == ''"; quickshell ipc -p "$s" call move ask keep; want "asked for again: there again" "s['page'] == 'keep' and s['focus'] == 'Look around first'"; key Escape; want "and away" "s['page'] == ''"; ! grep -qE 'keep|back' /tmp/pc/calls || no "looking around chose something"; stop later
 pc data/system/home.json refuse; start refused; want "asked" "s['page'] == 'keep'"; key Left Return; want "going back didn't work: said, and nothing restarts" "\"isn't in the PC's own start-up list\" in s['error'] and len(s['buttons']) == 3"; grim "$o/3-refused.png"; [ ! -e /tmp/pc/restarted ] || no "it restarted anyway"
 rm /tmp/pc/refuse; key Return; for _ in $(seq 20); do [ -e /tmp/pc/restarted ] && break; sleep 0.3; done; [ -e /tmp/pc/restarted ] || no "Go back doesn't restart"; grep -qx back /tmp/pc/calls || no "back wasn't asked for"; stop refused
 

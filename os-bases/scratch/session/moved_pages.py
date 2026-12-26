@@ -77,7 +77,7 @@ def key(pc, *keys):
 
 def debian_again(pc):
     """"Go back" on the card, as somebody presses it: this very PC starts Debian."""
-    as_sam(pc, 'quickshell ipc --any-display -p %s call move show keep' % SHELL)
+    as_sam(pc, 'quickshell ipc --any-display -p %s call move ask keep' % SHELL)
     check('the card again', card(pc, "s['page'] == 'keep'", 20))
     key(pc, 'left')
     check('Go back is marked', card(pc, "s['focus'] == 'Go back'", 10))
@@ -123,7 +123,7 @@ def main():
         h = Hands(pc)
         h.finger('card', 'Look around first')
         check('a finger on Look around first: the desktop, and nothing is chosen', card(pc, "s['page'] == ''", 20) and '"first":false' in pc.run('hearth-move status')[0])
-        say('asked for again: %s' % (as_sam(pc, 'quickshell ipc --any-display -p %s call move show keep' % SHELL),))
+        say('asked for again: %s' % (as_sam(pc, 'quickshell ipc --any-display -p %s call move ask keep' % SHELL),))
         card(pc, "s['page'] == 'keep' and s['focus'] == 'Look around first'", 20)
         h.pad('left', 'left')
         check('the controller goes to Keep using this one', card(pc, "s['focus'] == 'Keep using this one'", 10))

@@ -180,8 +180,8 @@ PanelWindow {
     }
     IpcHandler {
         target: "move"
-        // (the same two pages again, for Settings and the checks)
-        function show(page: string): void { if (page === "finish" ? move.server : move.there) { w.waiting = page; if (page === "finish") move.finish(); else move.status(); } }
+        // (the same two pages again, for the checks. Not "show": that word is one of the command's own)
+        function ask(page: string): void { if (page === "finish" ? move.server : move.there) { w.waiting = page; if (page === "finish") move.finish(); else move.status(); } }
         function close(): void { w.next(); }
         function state(): string {
             const f = w.buttons(card).find(b => b.activeFocus);
