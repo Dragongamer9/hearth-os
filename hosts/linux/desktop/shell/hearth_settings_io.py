@@ -396,6 +396,7 @@ def conf_strip_text(text, key, pattern):
 def update_text(path, change):
     with locked(path):
         text = (there(path) or b'').decode('utf-8', 'surrogateescape')
+        text = text.replace('\r\n', '\n').replace('\r', '\n')          # as a text file is read: CHANGE sees plain lines
         new = change(text)
         if new != text:
             write_text(path, new)
