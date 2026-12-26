@@ -127,6 +127,12 @@ FocusScope {
         else if (!streams) oneShot.restart();
     }
     function sampleNow() { if (streams && sampler.running) sampler.write("{\"now\": true}\n"); }
+    // A narrow window (a small screen at 150 %) starts with the pages as pictures, so the page itself has room; ☰ opens them for now and
+    // leaves your choice for bigger windows as it is.
+    readonly property bool narrow: width > 0 && width < 760
+    property bool railOpen: false
+    readonly property bool railFolded: narrow ? !railOpen : tm.railFolded
+    function flipRail() { if (narrow) railOpen = !railOpen; else tm.setPref("railFolded", !tm.railFolded); }
     function start() { rail.forceActiveFocus(); }
 
     Process {
@@ -1011,7 +1017,7 @@ FocusScope {
             FocusScope {
                 id: rail
                 Layout.fillHeight: true
-                Layout.preferredWidth: tm.railFolded ? 56 : (v.width < 900 ? 196 : 228)
+                Layout.preferredWidth: v.railFolded ? 56 : (v.width < 900 ? 196 : 228)
                 Behavior on Layout.preferredWidth { NumberAnimation { duration: Theme.quick; easing.type: Easing.OutCubic } }
                 // -1: ☰, 0..6: the pages, 7: Settings (rail.items.length)
                 readonly property var items: [
@@ -1036,7 +1042,7 @@ FocusScope {
                     case Qt.Key_Up: case Qt.Key_Backtab: if (cursor <= -1) search.forceActiveFocus(); else step(-1); break;
                     case Qt.Key_Right: v.focusPage(); break;
                     case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
-                        if (cursor === -1) tm.setPref("railFolded", !tm.railFolded); else v.focusPage();
+                        if (cursor === -1) v.flipRail(); else v.focusPage();
                         break;
                     case Qt.Key_Escape: tm.close(); break;
                     default: return;
@@ -1049,15 +1055,15 @@ FocusScope {
                     RailItem {
                         icon: "menu"; label: ""; folded: true
                         lit: false; focusRing: rail.activeFocus && rail.cursor === -1
-                        tip: tm.railFolded ? "Open navigation" : "Close navigation"
-                        onClicked: tm.setPref("railFolded", !tm.railFolded)
+                        tip: v.railFolded ? "Open navigation" : "Close navigation"
+                        onClicked: v.flipRail()
                     }
                     Repeater {
                         model: rail.items
                         delegate: RailItem {
                             required property var modelData
                             required property int index
-                            icon: modelData.icon; label: modelData.label; folded: tm.railFolded
+                            icon: modelData.icon; label: modelData.label; folded: v.railFolded
                             lit: tm.page === modelData.id
                             focusRing: rail.activeFocus && rail.cursor === index
                             onClicked: { tm.go(modelData.id); rail.forceActiveFocus(); }
@@ -1065,7 +1071,7 @@ FocusScope {
                     }
                     Item { Layout.fillHeight: true }
                     RailItem {
-                        icon: "gear"; label: "Settings"; folded: tm.railFolded
+                        icon: "gear"; label: "Settings"; folded: v.railFolded
                         lit: tm.page === "settings"
                         focusRing: rail.activeFocus && rail.cursor === rail.items.length
                         onClicked: { tm.go("settings"); rail.forceActiveFocus(); }
@@ -2226,16 +2232,17 @@ FocusScope {
             button(b.id, p.x, p.y);
         }
         // Every button stays inside the window (End task was cut off and View wasn't there at all): when they don't fit, the `brief` ones
-        // show only their picture, then every one but the main one.
+        // show only their picture, then every one but the main one, then that one too (and the page's name goes: the list beside it has it).
         property real fullBar: 0
         property real briefBar: 0
+        property real loneBar: 0
         function measureBar() {
-            let full = 0, brief = 0;
-            for (let i = 0; i < barRep.count; i++) { const it = barRep.itemAt(i); if (!it) continue; full += it.fullW + 4; brief += (it.modelData.brief ? it.iconW : it.fullW) + 4; }
-            fullBar = full; briefBar = brief;
+            let full = 0, brief = 0, lone = 0;
+            for (let i = 0; i < barRep.count; i++) { const it = barRep.itemAt(i); if (!it) continue; full += it.fullW + 4; brief += (it.modelData.brief ? it.iconW : it.fullW) + 4; lone += (it.pictured && !it.modelData.primary ? it.iconW : it.fullW) + 4; }
+            fullBar = full; briefBar = brief; loneBar = lone;
         }
         readonly property real barRoom: headBox.width - 34 - titleT.implicitWidth - (tabs.length > 0 ? tabsRow.implicitWidth + 18 : 0) - (subtitle !== "" ? subT.implicitWidth + 18 : 0) - 36
-        readonly property int tight: headBox.width <= 0 || fullBar <= barRoom ? 0 : briefBar <= barRoom ? 1 : 2
+        readonly property int tight: headBox.width <= 0 || fullBar <= barRoom ? 0 : briefBar <= barRoom ? 1 : loneBar <= barRoom ? 2 : 3
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
@@ -2248,7 +2255,7 @@ FocusScope {
             RowLayout {
                 anchors { fill: parent; leftMargin: 20; rightMargin: 14 }
                 spacing: 18
-                Text { id: titleT; text: pfr.title; color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold }
+                Text { id: titleT; visible: pfr.tight < 3; text: pfr.title; color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold }
                 Row {
                     id: tabsRow
                     visible: pfr.tabs.length > 0
@@ -2298,7 +2305,8 @@ FocusScope {
                                 required property int index
                                 readonly property bool on: modelData.enabled !== false
                                 readonly property bool ring: bar.activeFocus && pfr.barIndex === index
-                                readonly property bool lone: !!modelData.icon && modelData.icon !== "chevd" && !modelData.primary && pfr.tight >= (modelData.brief ? 1 : 2)
+                                readonly property bool pictured: !!modelData.icon && modelData.icon !== "chevd"
+                                readonly property bool lone: pictured && pfr.tight >= (modelData.brief ? 1 : modelData.primary ? 3 : 2)
                                 readonly property real fullW: cbText.implicitWidth + (modelData.icon ? 23 : 0) + 24
                                 readonly property real iconW: 39
                                 onFullWChanged: Qt.callLater(pfr.measureBar)
