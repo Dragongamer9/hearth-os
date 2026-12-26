@@ -126,6 +126,9 @@ Singleton {
         if (pinned[name] && pinned[name].pinned) return name;
         return Object.keys(pinned).find(k => pinned[k].pinned && pinned[k].entry && pinned[k].entry.icon === name) || "";
     }
+    // The picture of a window that's one of Hearth's own (`source` for AppIcon), "" for any other: by app id they're all
+    // Quickshell's, whose own picture (a green one) showed for Files.
+    function ofWindow(t) { return t && /quickshell/i.test(t.appId || "") ? own(t.title || "") : ""; }
     function own(title) {
         const name = ownName(title);
         // (Glass: the coloured glass picture, through fromIcon)
