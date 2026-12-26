@@ -9,7 +9,7 @@ printf 'label: gpt\nstart=2048, size=25161728, type=0FC63DAF-8483-4772-8E79-3D69
 mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 programs-disk.img 12580864k
 printf 'label: dos\nstart=2048, type=c\n' | sfdisk -q programs-stick.img
 mkfs.vfat -F 32 -n "FROM SHOP" --offset 2048 programs-stick.img 306176 >/dev/null
-for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1; do
+for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr netpbm; do
   sudo apt-get install -y -qq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
 sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true; sudo chmod 666 /dev/dri/* 2>/dev/null
 [ -e /dev/dri/renderD128 ] || { echo "WRONG: no render node on this machine: the desktop couldn't be tried"; exit 1; }

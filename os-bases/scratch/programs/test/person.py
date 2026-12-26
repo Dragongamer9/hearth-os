@@ -6,6 +6,7 @@ shares a folder from Files, turns the screen reader on and moves around with the
 import json
 import os
 import random
+import shutil
 import string
 import sys
 import time
@@ -149,11 +150,13 @@ if pc.run('[ -x /usr/lib/nimbus/nimbus ]')[1] == 0:
     r = said(me('nimbus --settings-call diskspace.status "{}"', 60)[0])
     check("Settings' Storage gets its answer", r.get('ok') is True and r.get('value'), r)
     me('exec nimbus --windowed --page import', wait=False)
+    # (Its frame comes first, with "Loading...": what counts is what's on the page. A machine that can't read a picture proves nothing here.)
+    check('this machine can read a picture', bool(shutil.which('tesseract')))
     ok = False
-    for _ in range(6):
+    for _ in range(8):
         time.sleep(6)
         pc.picture('hearth-scratch-programs-import')
-        ok = pc.shows('look for games', 'bring your games')
+        ok = bool(pc.words) and pc.shows('look for games', 'bring your games')
         if ok:
             break
     check('Import opens', ok, pc.words[:900] + pc.run('tail -15 /home/chris/.local/state/hearth/log/q-%d.log' % n)[0][-900:])
