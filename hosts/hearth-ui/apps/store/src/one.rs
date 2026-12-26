@@ -999,6 +999,10 @@ fn hub_action<'a>(a: &App, app: &HubApp) -> E<'a, Msg> {
 fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
     let p = a.p;
     let st = a.state(e);
+    if e.kind == hearth_store::catalog::Kind::Steam && a.part_busy.contains(&e.id) {
+        let far = a.steam_far.lock().map(|g| g.0).unwrap_or(0.0);
+        return look::chip(&p, format!("Getting it: {:.0} %", far * 100.0), Chip::Up);
+    }
     match &st {
         State::Ready(..) => upd_btn(a.p, view::primary(e, &st)),
         // a built-in one is "Installed" only when it's really on this PC (red flag 18; looked at live)
@@ -1669,7 +1673,9 @@ pub fn find<'a>(a: &'a App, word: &'a str) -> E<'a, Msg> {
     ]
     .spacing(z(10.0));
     // best match: the Flatpak first when it comes both ways
-    let best: Option<E<Msg>> = flat.first().map(|fl| {
+    // (Steam where Hearth gets it from Valve itself: that one, not Flathub's copy of it)
+    let ours = hearth.iter().any(|e| e.kind == hearth_store::catalog::Kind::Steam && e.name.to_lowercase() == w);
+    let best: Option<E<Msg>> = flat.first().filter(|_| !ours).map(|fl| {
         let twin = hubs.iter().find(|h| h.name.eq_ignore_ascii_case(&fl.name)).copied();
         let why = if twin.is_some() { "It comes both ways; the Flatpak is first because it's sandboxed and updates with everything else." } else { "The closest match on Flathub." };
         let mut btns = Row::new().spacing(z(12.0)).push(get_btn(a.p, COBALT, "Get the Flatpak", false, Some(Msg::One(M::OpenFlat(fl.id.clone())))));

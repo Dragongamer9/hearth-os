@@ -15,11 +15,23 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="028e|02d1|02dd|02
 KERNEL=="hidraw*", KERNELS=="0005:045E:02E0.*|0005:045E:02FD.*|0005:045E:0B05.*|0005:045E:0B13.*|0005:045E:0B20.*|0005:045E:0B22.*", MODE="0660", TAG+="uaccess"
 # Makers that make keyboards too, by product: Razer's and Thrustmaster's pads, and handhelds' own controllers (ROG Ally,
 # Ally X, Legion Go, Legion Go S, MSI Claw)
-KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="1000|1004|1007|1008|1009|100a|1100", MODE="0660", TAG+="uaccess"
-KERNEL=="hidraw*", ATTRS{idVendor}=="044f", ATTRS{idProduct}=="d00e|d020", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0401|1000|1004|1007|1008|1009|100a|100b|1100", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="044f", ATTRS{idProduct}=="b10a|b679|b687|d00e|d020", MODE="0660", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1abe|1b4c", MODE="0660", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="17ef", ATTRS{idProduct}=="6182|6183|6184|6185|61eb|61ec|61ed|61ee", MODE="0660", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e310", MODE="0660", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="0db0", ATTRS{idProduct}=="1901|1902|1903", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0005:1532:1009.*|0005:1532:100A.*", MODE="0660", TAG+="uaccess"
+# The rest of Valve's own list (60-steam-input.rules in Steam's launcher; games/tests/pads.py compares the two): Nvidia's Shield pads, Mad
+# Catz, Armor and Hyperkin pads, Flydigi's newer ones, and small makers' that share a chip maker's number, by product
+KERNEL=="hidraw*", ATTRS{idVendor}=="0955", ATTRS{idProduct}=="7203|7210|7214", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0005:0955:7214.*", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0738", ATTRS{idProduct}=="8250|8384", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0c12", ATTRS{idProduct}=="0c30|0e10|0ef6|1cf6", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="37d7", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="10c6|10dd|10df|10e0", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0005:2E8A:10C6.*|0005:2E8A:10DD.*|0005:2E8A:10DF.*", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="4f54", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="9886", ATTRS{idProduct}=="0025", MODE="0660", TAG+="uaccess"
 # Memory shared with the screen for programs that draw on the processor (Mesa's software Vulkan in gamescope): the person at the PC.
 KERNEL=="udmabuf", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=udmabuf"

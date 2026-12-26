@@ -1098,6 +1098,9 @@ impl Manager {
         for (k, v) in &s.env {
             env.insert(k.clone(), v.clone());
         }
+        if !s.run_dirs.is_empty() {
+            env.insert("RUNTIME_DIRECTORY".into(), s.run_dirs.join(":"));
+        }
         if s.ready == Ready::Notify {
             env.insert("NOTIFY_SOCKET".into(), self.notify_path(&s.name).display().to_string());
         }
