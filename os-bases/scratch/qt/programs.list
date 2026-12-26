@@ -141,7 +141,7 @@ smbstatus missing shared folders
 gocryptfs missing vaults (locked folders)
 fprintd-enroll missing fingerprints
 fprintd-list missing fingerprints
-fwupdmgr devices
+fwupdmgr missing firmware updates
 boltctl missing Thunderbolt approval
 powerprofilesctl services
 usbguard missing blocking USB devices

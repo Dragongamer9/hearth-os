@@ -2,7 +2,7 @@
 # A PC of somebody's own, installed by the installer, goes from an older Hearth to a newer one and back, the way a real one does: from
 # the Store's list on hearthos.fun, made by publish/publish.py. Over a line that cuts off, stands still and gives errors; with the power
 # going in the middle of the download; to a system that can't start; without room. Everything of theirs is looked at after every step: their
-# files, settings, apps, Wi-Fi, how they sign in.   74-updates-whole.sh OUT
+# files, settings, apps, Wi-Fi, how they sign in.   77-updates-whole.sh OUT
 # (hearthos.fun is a server on this machine with a certificate made here; nothing is published, and no real key is near this.)
 . "$(dirname "$0")/../install/vm.sh"
 test_system

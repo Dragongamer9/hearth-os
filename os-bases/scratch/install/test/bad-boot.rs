@@ -1,4 +1,4 @@
-//! Start programs that don't work, for tests.d/73-start-program.sh: one that ends at once, one that hangs, one that restarts the
+//! Start programs that don't work, for tests.d/76-start-program.sh: one that ends at once, one that hangs, one that restarts the
 //! PC. Each has the word hearth-update looks for, so it goes in like a real one.
 //!   rustc --target x86_64-unknown-uefi --cfg ends|hangs|restarts bad-boot.rs
 #![no_std]

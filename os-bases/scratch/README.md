@@ -131,8 +131,8 @@ list, and the website's workflow signs it, as for every other quick update. **Ne
 **Not done**: a page in the Store and Settings for system parts (hearth-update gives them the JSON); parts other than `hearth-boot` made ready one by one (kernel,
 Mesa...: today that's a whole system); Recovery (put Hearth back, keeping your files).
 
-Tests, in virtual PCs (`install/vm.sh`): `tests.d/70-install.sh`; `71-updates.sh` (parts, power cuts); `73-start-program.sh` (hearth-boot: newer ones that
-don't work; every moment the power can go, on a drive that loses what it hadn't written: `install/powercut.py`); `74-updates-whole.sh` (from an older system to a newer
+Tests, in virtual PCs (`install/vm.sh`): `tests.d/70-install.sh`; `71-updates.sh` (parts, power cuts); `76-start-program.sh` (hearth-boot: newer ones that
+don't work; every moment the power can go, on a drive that loses what it hadn't written: `install/powercut.py`); `77-updates-whole.sh` (from an older system to a newer
 one and back from a pretend hearthos.fun on a bad line, looking at everything of the person's each time); `75-install-drives.sh` (beside another Linux on NVMe, SATA, USB and
 eMMC, its partitions byte for byte the same, and every refusal); `tests.d/72-install-screens.sh`, which installs by
 using the installer with a keyboard, a controller, a finger and a mouse, each alone (`session/drive_install.py`, `install/test/hands.rs`); and the
@@ -222,7 +222,8 @@ because it uses the session part's PAM and polkit).
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
-- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), fingerprints (fprintd).
+- **Not here yet**, and Settings says so where it matters: scanners (SANE), vaults (gocryptfs), firmware updates (fwupd: begun on
+  the branch hearth/scratch-firmware), fingerprints (fprintd).
 
 ### Saved passwords (part 55, `keyring/`)
 
@@ -442,9 +443,5 @@ memory (pstore) and put with that start's logs. The PC's watchdog restarts it wh
 another minute has gone by (`hearth.watchdog=0` on the start line turns it off).
 
 **Handhelds**: Handheld Daemon, the same version as the Debian edition, starts by itself on a handheld only (`devices/handheld-start`).
-
-**Firmware updates** (fwupd, `parts.d/75-firmware.sh`): Settings' Firmware & device security, as on Debian: docks, mice, SSDs and the like, from the LVFS. It runs only
-while something asks and ends ten minutes after. The PC's own firmware (UEFI) is only shown: Hearth doesn't put that in on Debian either. The tests only ask it (a pretend
-NVMe drive): nothing's firmware was ever written.
 
 **The owner's PCs' parts** are in `devices/parts`, from the logs he sent; `tests.d/61-parts-covered.sh` says which has no driver.

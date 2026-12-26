@@ -2,7 +2,7 @@
 # hearth-boot, the program the PC's firmware starts, updating itself: a newer one is put beside it, tried once and kept; ones that
 # don't work (ending at once, hanging, restarting the PC, damaged on the disk) give way to the one before by themselves; the power
 # going at any moment, also on a drive that loses what it hadn't written yet; and using the start menu says nothing about Hearth.
-#   73-start-program.sh OUT
+#   76-start-program.sh OUT
 . "$(dirname "$0")/../install/vm.sh"
 test_system
 export SYSTEM="$w/system.sqfs"

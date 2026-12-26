@@ -1,4 +1,4 @@
-# Hearth from scratch: installing, updating and falling back in virtual PCs (tests.d/70 to 75), quickly: the system comes
+# Hearth from scratch: installing, updating and falling back in virtual PCs (tests.d/70, 71, 75, 76, 77), quickly: the system comes
 # from a run that built it (os-bases/scratch/install/SYSTEM-FROM), with this branch's own start-up programs put in.
 name: Hearth from scratch, installing and updates in virtual PCs
 on:

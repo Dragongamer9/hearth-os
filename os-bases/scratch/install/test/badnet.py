@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pretend hearthos.fun on a bad line, for tests.d/74-updates-whole.sh: https, files from a folder (going on from the middle works), but
+"""A pretend hearthos.fun on a bad line, for tests.d/77-updates-whole.sh: https, files from a folder (going on from the middle works), but
 connections are cut off, stand still, are refused for a moment, and one server can't go on from the middle.
   badnet.py FOLDER CERT KEY PORT LOG
 What each address does the first times it's asked: FOLDER/trouble.json, {"/path": ["cut", "still", "503", "norange", "slow"...]}, then it works.
