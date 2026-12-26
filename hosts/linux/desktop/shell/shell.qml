@@ -414,7 +414,7 @@ ShellRoot {
         function close(): void { if (addIconsLoader.item) addIconsLoader.item.close(); popMenu.close(); }
     }
     NotifySheet { id: calendar }   // the Mantel overhaul (desk-07, hand-5): notifications and Today in one sheet (ClockPanel.qml before it)
-    Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown || (!!addIconsLoader.item && addIconsLoader.item.shown) }
+    Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown || (!!addIconsLoader.item && addIconsLoader.item.shown) || (!!moveCards.item && moveCards.item.shown) }
     // ---- end taskbar & desktop
     Notifications {}
     SessionRestore {}
@@ -604,6 +604,9 @@ ShellRoot {
     // Why Desktop Mode started the way it did (1.14: KDE Plasma / GNOME retired), once; loaded by file name, so a
     // problem in it never costs the shell.
     Loader { source: "DesktopNotice.qml"; onLoaded: item.settingsApp = settings }
+    // On Hearth OS from scratch beside the Hearth OS on Debian it came from: keep this one or go back, and how far its home server is.
+    // Empty on every other PC.
+    Loader { id: moveCards; source: "MoveCards.qml" }
     // Not on Firebox though Use Firebox is on: a notification saying why; and Hearth's own window frames (OwnFrames.qml)
     Loader { source: "FireboxWatch.qml"; onLoaded: item.settingsApp = settings }
     Pad {

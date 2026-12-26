@@ -91,6 +91,8 @@ SetPage {
         text: page.st && page.st.error ? page.st.error : "Parts of Home server come with the Hearth OS update that brings it (Samba, Tailscale): what you choose here is kept."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
+    // After a move to Hearth OS from scratch, until every step is done
+    MoveServerRows {}
     SetBanner {
         visible: page.attention.length > 0
         Layout.bottomMargin: 9

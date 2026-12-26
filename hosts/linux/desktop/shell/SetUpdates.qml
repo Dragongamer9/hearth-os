@@ -164,6 +164,9 @@ SetPage {
         }
     }
 
+    // This PC has the Hearth OS on Debian beside it: keep this one, or go back.
+    MoveRows {}
+
     // progress
     ColumnLayout {
         visible: page.phase !== "idle"

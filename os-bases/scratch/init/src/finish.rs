@@ -18,7 +18,7 @@ const HELPER: &str = "/usr/libexec/nimbus/hearth-home-server-helper";
 /// Hearth's open-source servers, and the timer that's on when one is.
 const OSS: [(&str, &str); 3] = [("vaultwarden", "hearth-vaultwarden.timer"), ("nextcloud", "hearth-nextcloud.timer"), ("homeassistant", "hearth-home-assistant.timer")];
 const SETTINGS: &str = ".config/nimbus/home-server.json";
-/// Without internet it tries again every minute, for this many; then at the next start.
+/// What didn't work (without internet, say) is tried again every minute, for this many; then every ten.
 const MINUTES: u32 = 30;
 
 fn read(p: &Path) -> Option<Value> {
@@ -189,10 +189,202 @@ pub fn steps(note: &Value, have: impl Fn(&str) -> bool, sign_in: bool) -> Value 
 }
 
 pub fn state() -> Value {
-    let Some(note) = read(Path::new(NOTE)) else { return json!({"steps": [], "done": true}) };
+    let Some(note) = read(Path::new(NOTE)) else { return json!({"steps": [], "lines": [], "done": true}) };
     // (Tailscale keeps this PC's name from Debian; only when its maker's server doesn't take it any more somebody has to sign in)
     let sign_in = Command::new("/run/hearth/extras/bin/tailscale").args(["status", "--json"]).stdin(Stdio::null()).output().ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).is_some_and(|j| j["BackendState"] == "NeedsLogin");
-    steps(&note, there, sign_in)
+    let mut s = steps(&note, there, sign_in);
+    s["lines"] = lines(&note, &s, &ThisPc::look());
+    s
+}
+
+/// What's really going on in this PC right now, asked by `lines`.
+pub trait Now {
+    /// Does something in this PC answer there (a TCP port that's listened on)?
+    fn listens(&self, port: u16) -> bool;
+    /// Is a container of that name running?
+    fn runs(&self, container: &str) -> bool;
+    /// How much of a program is here by now, and how much it is in all. None: nobody can tell.
+    fn size(&self, id: &str) -> Option<(u64, u64)>;
+}
+
+struct ThisPc {
+    ports: Vec<u16>,
+    containers: Vec<String>,
+    sizes: Value,
+}
+
+impl ThisPc {
+    fn look() -> ThisPc {
+        let ports = ["/proc/net/tcp", "/proc/net/tcp6"].iter().filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|t| {
+            t.lines().filter_map(|l| {
+                let w: Vec<&str> = l.split_whitespace().collect();
+                (w.get(3) == Some(&"0A")).then(|| u16::from_str_radix(w[1].rsplit(':').next()?, 16).ok()).flatten()
+            }).collect::<Vec<_>>()
+        }).collect();
+        // (each running container has a conmon beside it, whose line says the container's name)
+        let containers = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|d| {
+            let c = std::fs::read(d.path().join("cmdline")).ok()?;
+            let w: Vec<String> = c.split(|b| *b == 0).map(|w| String::from_utf8_lossy(w).into_owned()).collect();
+            if !w[0].ends_with("conmon") {
+                return None;
+            }
+            w.iter().position(|a| a == "-n").and_then(|i| w.get(i + 1).cloned())
+        }).collect();
+        ThisPc { ports, containers, sizes: read(Path::new(crate::extras::LIST)).unwrap_or_default() }
+    }
+}
+
+impl Now for ThisPc {
+    fn listens(&self, port: u16) -> bool {
+        self.ports.contains(&port)
+    }
+    fn runs(&self, container: &str) -> bool {
+        self.containers.iter().any(|c| c == container)
+    }
+    fn size(&self, id: &str) -> Option<(u64, u64)> {
+        let all = self.sizes["extras"].as_array()?.iter().find(|x| x["part"]["id"] == id)?["part"]["size"].as_u64()?;
+        let here = std::fs::metadata(format!("/data/system/extras/.get-{id}")).map_or(0, |m| m.len());
+        Some((here.min(all), all))
+    }
+}
+
+fn program_name(id: &str) -> String {
+    match id {
+        "restic" | "rclone" => id.into(),
+        _ => id[..1].to_uppercase() + &id[1..],
+    }
+}
+
+/// "a, b and c"
+fn and(v: &[String]) -> String {
+    match v {
+        [] => String::new(),
+        [one] => one.clone(),
+        [most @ .., last] => format!("{} and {last}", most.join(", ")),
+    }
+}
+
+/// The container of a server: "oss:vaultwarden" is hearth-vaultwarden, "app:immich" hearth-app-immich (their helpers name them so).
+fn container_name(c: &str) -> String {
+    let (kind, id) = c.split_once(':').unwrap_or(("", c));
+    match (kind, id) {
+        ("app", _) => format!("hearth-app-{id}"),
+        (_, "homeassistant") => "hearth-home-assistant".into(),
+        _ => format!("hearth-{id}"),
+    }
+}
+
+/// What the page shows, a line for each part of the home server: `state` "on" | "off" | "getting" | "waits" | "you", its name, a few words, and
+/// what's at the end of the line. Nothing in it is remembered: on means it answers, or runs, now.
+pub fn lines(note: &Value, steps: &Value, now: &impl Now) -> Value {
+    let step = |id: &str| steps["steps"].as_array().into_iter().flatten().find(|s| s["id"] == id);
+    let state = |id: &str| step(id).and_then(|s| s["state"].as_str()).unwrap_or_default();
+    let why = |id: &str| step(id).and_then(|s| s["why"].as_str()).unwrap_or_default();
+    // (said as it is for whoever reads it: what to do about it, not what a program printed)
+    let plain = |w: &str| {
+        if w.contains("check the internet connection") {
+            "There's no internet right now. It goes on by itself once there is.".to_string()
+        } else {
+            let mut w = w.trim_end_matches('.').to_string();
+            if let Some(c) = w.get(..1).map(str::to_uppercase) {
+                w.replace_range(..1, &c);
+            }
+            w + "."
+        }
+    };
+    let line = |id: &str, state: &str, title: &str, text: &str, value: &str| json!({"id": id, "state": state, "title": title, "text": text, "value": value});
+    let mut v = Vec::new();
+    let mut part = |id: &str, title: &str, text: &str, port: u16| {
+        v.push(match state("server") {
+            "waits" => line(id, "waits", title, &plain(why("server")), "Waiting"),
+            "ready" if now.listens(port) => line(id, "on", title, text, "On"),
+            "ready" => line(id, "off", title, "It's switched on, but it doesn't answer right now.", "Not answering"),
+            _ => line(id, "getting", title, "It's being switched on.", "Starting"),
+        });
+    };
+    if note["was"]["shares"].as_object().is_some_and(|s| !s.is_empty()) {
+        part("shares", "Shared folders", "The same names, people and passwords as before", 445);
+    }
+    if note["was"]["media"]["on"] == true {
+        part("media", "Jellyfin", "With its library", 8096);
+    }
+    if v.is_empty() {
+        v.push(match state("server") {
+            "waits" => line("server", "waits", "Your home server's switches", &plain(why("server")), "Waiting"),
+            "ready" => line("server", "on", "Your home server's switches", "As they were", "Done"),
+            _ => line("server", "getting", "Your home server's switches", "They're being set as they were.", "Starting"),
+        });
+    }
+
+    let programs = names(&note["programs"]);
+    let needs = |l: &[&str]| {
+        let mut n: Vec<String> = Vec::new();
+        for (what, ids) in [("server apps", &["podman"][..]), ("backups", &["restic", "rclone"]), ("folder sync", &["syncthing"]), ("way in from elsewhere", &["tailscale"])] {
+            if l.iter().any(|p| ids.contains(p)) {
+                n.push(what.into());
+            }
+        }
+        let many = n.len() > 1 || n.first().is_some_and(|n| n.ends_with('s'));
+        format!("Your {} {} {}", and(&n), if many { "need" } else { "needs" }, if l.len() > 1 { "them" } else { "it" })
+    };
+    let title = |l: &[&str]| and(&l.iter().map(|p| program_name(p)).collect::<Vec<_>>());
+    let of = |s: &str| programs.iter().copied().filter(|p| state(p) == s).collect::<Vec<_>>();
+    let (here, coming, stuck) = (of("ready"), of("getting"), of("waits"));
+    if !coming.is_empty() {
+        // One line, and one bar, for all that's got in one go: what of it is here already counts.
+        let all: Vec<&str> = programs.iter().copied().filter(|p| !stuck.contains(p)).collect();
+        let mut l = line("programs", "getting", &title(&all), &needs(&all), "Getting");
+        let sizes: Vec<Option<(u64, u64)>> = all.iter().map(|p| now.size(p).map(|(h, a)| (if here.contains(p) { a } else { h }, a))).collect();
+        if let Some(s) = sizes.into_iter().collect::<Option<Vec<_>>>() {
+            l["here"] = s.iter().map(|x| x.0).sum::<u64>().into();
+            l["all"] = s.iter().map(|x| x.1).sum::<u64>().into();
+        }
+        v.push(l);
+    } else if !here.is_empty() {
+        v.push(line("programs", "on", &title(&here), &needs(&here), "Here"));
+    }
+    for p in &stuck {
+        v.push(line(p, "waits", &program_name(p), &plain(why(p)), "Waiting"));
+    }
+
+    // The servers in containers: those that wait for the same thing in one line, the others each in their own.
+    let call = |c: &str| crate::moving::server_name(c);
+    let containers = names(&note["containers"]);
+    let mut together: Vec<(String, Vec<&str>)> = Vec::new();
+    for c in &containers {
+        match state(c) {
+            "ready" if c.starts_with("oss-off:") => v.push(line(c, "on", &call(c), "It was switched off before, and still is. Its data is here.", "Off")),
+            "ready" if now.runs(&container_name(c)) => v.push(line(c, "on", &call(c), "With its data", "On")),
+            "ready" => v.push(line(c, "off", &call(c), "It doesn't run right now. Its data is here.", "Not running")),
+            "getting" => v.push(line(c, "getting", &call(c), "It's being got again. Its data is here already.", "Getting")),
+            _ => match together.iter_mut().find(|(w, _)| w == why(c)) {
+                Some((_, l)) => l.push(c),
+                None => together.push((why(c).to_string(), vec![c])),
+            },
+        }
+    }
+    for (w, l) in together {
+        let one = l.len() == 1;
+        let (start, their) = if one { ("Starts by itself", "Its") } else { ("Start by themselves", "Their") };
+        let text = if w.contains("needs Podman") {
+            format!("{start} once Podman is here. {their} data is.")
+        } else if w.contains("signed in") {
+            format!("{start} once {} has signed in. {their} data is here.", note["user"].as_str().unwrap_or("the one they belong to"))
+        } else {
+            plain(&w)
+        };
+        v.push(line(l[0], "waits", &l.iter().map(|c| call(c)).collect::<Vec<_>>().join(", "), &text, "Waiting"));
+    }
+    if state("tailscale-sign-in") == "you" {
+        v.push(line("tailscale-sign-in", "you", "Tailscale", "It wants you to sign in once more on this PC", ""));
+    }
+    if state("rules") == "waits" {
+        v.push(line("rules", "waits", "What your server may be asked from", &plain(why("rules")), "Waiting"));
+    }
+    if state("dns") == "waits" {
+        v.push(line("dns", "waits", "The home's DNS", &plain(why("dns")), "Waiting"));
+    }
+    v.into()
 }
 
 fn last_line(b: &[u8]) -> String {
@@ -303,7 +495,7 @@ fn settings(user: &str) -> String {
     b.map_or("none".into(), |b| format!("{:08x} {}", hearth_bootstate::crc32(&b), b.len()))
 }
 
-/// Goes on with it until all is done, or half an hour has gone by.
+/// Goes on with it until all is done, however long that takes.
 pub fn run() -> R<()> {
     let file = Path::new(NOTE);
     let Some(mut note) = read(file) else { return Ok(()) };
@@ -387,10 +579,14 @@ pub fn run() -> R<()> {
         }
         // (a minute at which nobody had signed in yet isn't one of the tries)
         minute += u32::from(!waiting);
-        if note["done"] == true || minute > MINUTES {
+        if note["done"] == true {
             return Ok(());
         }
-        std::thread::sleep(Duration::from_secs(if waiting { 10 } else { 60 }));
+        std::thread::sleep(Duration::from_secs(match () {
+            _ if waiting => 10,
+            _ if minute > MINUTES => 600,
+            _ => 60,
+        }));
     }
 }
 
@@ -465,6 +661,53 @@ mod tests {
         assert!(left_out(&json!({"ok": true, "missing": []})).is_ok() && left_out(&json!({"ok": true})).is_ok());
         assert!(left_out(&json!({"ok": true, "missing": ["Big"]})).unwrap_err().contains("Big"));
         assert!(left_out(&json!({"ok": true, "missing": [{"name": "Films", "path": "/x"}]})).unwrap_err().contains("Films"));
+    }
+
+    struct Pretend(Vec<u16>, Vec<&'static str>, bool);
+    impl Now for Pretend {
+        fn listens(&self, p: u16) -> bool {
+            self.0.contains(&p)
+        }
+        fn runs(&self, c: &str) -> bool {
+            self.1.contains(&c)
+        }
+        fn size(&self, id: &str) -> Option<(u64, u64)> {
+            self.2.then_some(if id == "podman" { (24, 37) } else { (0, 10) })
+        }
+    }
+
+    #[test]
+    fn the_page_says_what_really_runs() {
+        let mut n = note("sam", &["podman", "restic"], &["oss:vaultwarden".into(), "app:immich".into(), "oss-off:nextcloud".into()], json!({"shares": {"Films": {}}, "media": {"on": true}}));
+        n["applied"] = true.into();
+        let of = |n: &Value, have: &[&str], you: bool, now: &Pretend| {
+            let l = lines(n, &steps(n, |p| have.contains(&p), you), now);
+            l.as_array().unwrap().iter().map(|l| (l["state"].as_str().unwrap().to_string(), l["title"].as_str().unwrap().to_string(), l["text"].as_str().unwrap().to_string(), l["value"].as_str().unwrap().to_string(), l["here"].as_u64(), l["all"].as_u64())).collect::<Vec<_>>()
+        };
+        // the approved picture (docs/mockups/move-from-debian/6-finish-home-server.png)
+        let l = of(&n, &["restic"], true, &Pretend(vec![445, 8096], vec![], true));
+        assert_eq!(l[0], ("on".into(), "Shared folders".into(), "The same names, people and passwords as before".into(), "On".into(), None, None));
+        assert_eq!(l[1], ("on".into(), "Jellyfin".into(), "With its library".into(), "On".into(), None, None));
+        assert_eq!(l[2], ("getting".into(), "Podman and restic".into(), "Your server apps and backups need them".into(), "Getting".into(), Some(34), Some(47)));
+        assert_eq!(l[3], ("waits".into(), "Vaultwarden, Immich, Nextcloud".into(), "Start by themselves once Podman is here. Their data is.".into(), "Waiting".into(), None, None));
+        assert_eq!((l[4].0.as_str(), l[4].1.as_str(), l[4].2.as_str(), l.len()), ("you", "Tailscale", "It wants you to sign in once more on this PC", 5));
+        // no size known: no bar; nothing listens: not "On"
+        let l = of(&n, &[], false, &Pretend(vec![], vec![], false));
+        assert_eq!((l[0].0.as_str(), l[0].3.as_str(), l[2].4), ("off", "Not answering", None));
+        // no internet
+        n["failed"]["podman"] = "Podman couldn't be downloaded: check the internet connection and try again".into();
+        let l = of(&n, &["restic"], false, &Pretend(vec![445], vec![], true));
+        assert_eq!((l[2].1.as_str(), l[2].3.as_str()), ("restic", "Here"));
+        assert_eq!((l[3].1.as_str(), l[3].2.as_str()), ("Podman", "There's no internet right now. It goes on by itself once there is."));
+        // all of it there: one that stopped again isn't on
+        n["failed"] = json!({});
+        n["got"] = json!(["oss:vaultwarden", "app:immich", "oss-off:nextcloud"]);
+        let l = of(&n, &["podman", "restic"], false, &Pretend(vec![445, 8096], vec!["hearth-vaultwarden"], true));
+        assert_eq!(l[3..].iter().map(|l| (l.1.as_str(), l.3.as_str())).collect::<Vec<_>>(), [("Vaultwarden", "On"), ("Immich", "Not running"), ("Nextcloud", "Off")]);
+        // the switches couldn't be set: why, on their own lines
+        n["failed"]["server"] = "not there now, maybe on a drive that isn't plugged in: Films".into();
+        n["applied"] = false.into();
+        assert_eq!(of(&n, &["podman", "restic"], false, &Pretend(vec![445], vec![], true))[0].2, "Not there now, maybe on a drive that isn't plugged in: Films.");
     }
 
     #[test]

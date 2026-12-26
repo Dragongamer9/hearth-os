@@ -257,7 +257,11 @@ impl App {
             touched: Vec::new(), none: false, ask: false, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, all: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
             text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
         };
-        let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives), Task::perform(pc::beside(pc::look), Msg::Looked)];
+        let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives)];
+        // (a picture's PC is a pretend one)
+        if app::arg("--show").is_none() {
+            first.push(Task::perform(pc::beside(pc::look), Msg::Looked));
+        }
         if app::arg("--show").as_deref() == Some("time-all") {
             first.push(after(900, Msg::ToZone));
         }

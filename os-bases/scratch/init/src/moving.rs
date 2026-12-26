@@ -321,7 +321,7 @@ impl Brought {
 const SERVER_TRIED: [&str; 2] = ["Shared folders", "oss:vaultwarden"];
 
 /// What a page calls it: "app:ID" (Settings' Server apps), "oss:NAME" (Hearth's open-source servers), or a container's own name.
-fn server_name(key: &str) -> String {
+pub fn server_name(key: &str) -> String {
     let id = key.split_once(':').map_or(key, |k| k.1);
     match id {
         "ntfy" => "ntfy".into(),

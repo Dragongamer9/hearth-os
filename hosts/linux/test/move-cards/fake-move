@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""A pretend hearth-move for the cards' pictures and tests: answers as init/src/moving.rs and finish.rs do, from the files in HEARTH_MOVE_ROOT.
+Everything asked is written down in `calls`."""
+import json
+import os
+import sys
+
+R = os.environ['HEARTH_MOVE_ROOT']
+a = sys.argv[1:]
+has = lambda n: os.path.exists(os.path.join(R, n))
+open(R + '/calls', 'a').write(' '.join(a) + '\n')
+
+
+def line(i, state, title, text, value='', **more):
+    return dict({'id': i, 'state': state, 'title': title, 'text': text, 'value': value}, **more)
+
+
+LINES = [line('shares', 'on', 'Shared folders', 'The same names, people and passwords as before', 'On'),
+         line('media', 'on', 'Jellyfin', 'With its library', 'On')]
+if has('no-internet'):
+    LINES += [line('podman', 'waits', 'Podman', "There's no internet right now. It goes on by itself once there is.", 'Waiting')]
+elif has('all-here'):
+    LINES += [line('programs', 'on', 'Podman and restic', 'Your server apps and backups need them', 'Here'), line('oss:vaultwarden', 'on', 'Vaultwarden', 'With its data', 'On'), line('app:immich', 'on', 'Immich', 'With its data', 'On')]
+else:
+    LINES += [line('programs', 'getting', 'Podman and restic', 'Your server apps and backups need them', 'Getting', here=34000000, all=47000000),
+              line('oss:vaultwarden', 'waits', 'Vaultwarden, Immich', 'Start by themselves once Podman is here. Their data is.', 'Waiting')]
+if not has('signed-in'):
+    LINES += [line('tailscale-sign-in', 'you', 'Tailscale', 'It wants you to sign in once more on this PC')]
+if a == ['status']:
+    print(json.dumps({'beside': True, 'first': has('kept'), 'homes': True, 'heldApps': []}))
+elif a == ['finish', '--state']:
+    print(json.dumps({'steps': [], 'lines': LINES, 'done': all(x['state'] == 'on' for x in LINES)}))
+elif a in (['keep'], ['back']) and has('refuse'):
+    print("error: the Hearth from before isn't in the PC's own start-up list. Pick it in the PC's own start menu")
+    sys.exit(1)
+elif a == ['keep']:
+    open(R + '/kept', 'w').close()
+    print('result: {"first": true}')
+elif a == ['back']:
+    if has('kept'):
+        os.remove(R + '/kept')
+    print('result: {"first": false}')
+elif a == ['ts-signin']:
+    print(json.dumps({'authUrl': 'https://login.tailscale.com/a/0123456789ab', 'qr': os.environ.get('FAKE_QR', ''), 'state': 'NeedsLogin'}))
+else:
+    print('error: ' + ' '.join(a))
+    sys.exit(1)
