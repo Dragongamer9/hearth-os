@@ -203,8 +203,13 @@ fn one_line(s: &str) -> String {
 }
 
 pub fn desktop_text(e: &Entry, fuse: bool) -> String {
+    desktop_text_with(e, fuse, crate::parts::also().start_with.get(&e.id).map(String::as_str))
+}
+
+fn desktop_text_with(e: &Entry, fuse: bool, with: Option<&str>) -> String {
     let exe = app_file(e);
-    let exec = if fuse { format!("{} %U", exec_quote(&exe)) } else { format!("env APPIMAGE_EXTRACT_AND_RUN=1 {} %U", exec_quote(&exe)) };
+    let with = with.map(|w| format!(" {w}")).unwrap_or_default();
+    let exec = if fuse { format!("{}{with} %U", exec_quote(&exe)) } else { format!("env APPIMAGE_EXTRACT_AND_RUN=1 {}{with} %U", exec_quote(&exe)) };
     format!(
         "[Desktop Entry]\nType=Application\nName={}\nComment={}\nExec={}\nTryExec={}\nIcon={}\nCategories=Utility;\nTerminal=false\nX-Hearth-Store={}\n",
         one_line(&e.name),
@@ -446,6 +451,7 @@ pub fn close(e: &Entry, secs: u64) -> bool {
 pub fn start(e: &Entry) -> bool {
     let f = app_file(e);
     let mut c = std::process::Command::new(&f);
+    c.args(crate::parts::also().start_with.get(&e.id));
     if !fuse_ok() {
         c.env("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
@@ -696,6 +702,11 @@ mod tests {
         let t = desktop_text(&e, true);
         assert!(t.contains(&format!("Exec=\"{}\" %U", app_file(&e).display())), "{t}");
         assert!(desktop_text(&e, false).contains("APPIMAGE_EXTRACT_AND_RUN=1"));
+        // Hearth from scratch says what an app has to be started with (also-for.json); nothing else has such a list
+        assert!(desktop_text_with(&e, true, Some("--ozone-platform=x11")).contains(&format!("Exec=\"{}\" --ozone-platform=x11 %U\nTryExec={}\n", app_file(&e).display(), app_file(&e).display())));
+        let v = serde_json::json!({"startWith": {"command-center": "--ozone-platform=x11"}});
+        assert_eq!(crate::parts::also_from(&v).start_with["command-center"], "--ozone-platform=x11");
+        assert!(crate::parts::also().start_with.is_empty());
         assert!(icon_svg(&e).contains("#a78bfa") && icon_svg(&e).contains("☾"));
     }
 

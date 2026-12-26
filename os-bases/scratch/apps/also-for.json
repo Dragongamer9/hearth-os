@@ -1,5 +1,5 @@
 {
- "_comment": "Hearth from scratch: what it takes from the Hearth Store besides what's made for it (init/src/parts.rs, the Store's parts.rs, hearth-system-part). os: Hearth OS versions whose apps it takes too, each checked before it's put in (elf.rs: every library and version it asks for). builtIn: the Store versions the built-in copies are as new as (the store branch when bughunt was last merged here: bring it up to date with every merge). mustHave: what a copy has to know to work here ([a file in it, text]). notHere: what can't work here, and what to use instead. notYet: the same up to a version.",
+ "_comment": "Hearth from scratch: what it takes from the Hearth Store besides what's made for it (init/src/parts.rs, the Store's parts.rs, hearth-system-part). os: Hearth OS versions whose apps it takes too, each checked before it's put in (elf.rs: every library and version it asks for). builtIn: the Store versions the built-in copies are as new as (the store branch when bughunt was last merged here: bring it up to date with every merge). mustHave: what a copy has to know to work here ([a file in it, text]). notHere: what can't work here, and what to use instead. notYet: the same up to a version. startWith: what an app is started with here (command-center: it keeps its window hidden until it's drawn, and a hidden window is never drawn on Wayland here, so it goes through Xwayland; off this list once the app shows its window by itself).",
  "os": [
   "1.18"
  ],
@@ -80,6 +80,9 @@
   "hearth-remap-app": "Hearth Remap works through Input Remapper, which only comes as a Debian package for now. Controllers can be changed in Steam (Steam Input) here.",
   "hearth-memory-app": "Its half that works as the administrator is a Debian package. This Hearth gives the memory more room by itself (packed memory, zram).",
   "theater": "Hearth Theater's windows are drawn by Hearth's own Chromium, which isn't in this Hearth yet. Hearth Browser plays the same services."
+ },
+ "startWith": {
+  "command-center": "--ozone-platform=x11"
  },
  "notYet": {
   "console-remote-play": [
