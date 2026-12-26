@@ -20,7 +20,9 @@ jobs:
       - name: That run's system, with this branch's own programs in it
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          os-bases/scratch/ci-system.sh out
+          os-bases/scratch/ci-system.sh out; os-bases/scratch/apps/tools.sh > /dev/null; rustup target add x86_64-unknown-linux-gnu
+          # (putting tools in gives /dev/kvm its old rights back, and without it a virtual PC is three to ten times slower)
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; [ -w /dev/kvm ]; fi
           if [ "${{ matrix.lock }}" = without ]; then
             sed -i 's/^pub fn at_start(.*{$/&\n    if esp.exists() { return None; }/' os-bases/scratch/init/src/keep.rs; grep -A1 '^pub fn at_start' os-bases/scratch/init/src/keep.rs | grep 'return None'
           fi
@@ -51,4 +53,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-${{ matrix.test }}-${{ matrix.lock }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 6)
+# (tried again by changing this number: 8)

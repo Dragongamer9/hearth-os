@@ -30,7 +30,9 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           note() { awk 'BEGIN{ORS="%0A"} {print}' | cut -c1-60000 | sed "s/^/::$1 title=$2::/"; echo; }
-          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out; os-bases/scratch/apps/tools.sh > /dev/null; rustup target add x86_64-unknown-linux-gnu
+          # (putting tools in gives /dev/kvm its old rights back, and without it a virtual PC is three to ten times slower)
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; [ -w /dev/kvm ]; fi
           gh run download "$PROGRAMS_RUN" -n programs-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
           gh run download "$QT_RUN" -n qt-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
           grep -E "^[0-9]+ (recipe|licenses|nimbus)-built" os-bases/scratch/BUILT > /tmp/built; while read -r a n; do gh run download "$a" -n "$n" -D /tmp/p </dev/null && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done < /tmp/built
@@ -65,4 +67,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 22   (Settings' own tests: 51934223260)
+# try 27   (Settings' own tests: 51934223260)

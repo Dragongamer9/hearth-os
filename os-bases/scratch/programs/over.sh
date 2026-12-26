@@ -33,6 +33,6 @@ for f in "$sys"/.apps/hearth*; do b="$(basename "$f")"; [ -x "$f" ] && [ "${b%.f
   if [ "$b" = hearth ]; then install -Dm755 "$f" "$root/usr/lib/nimbus/nimbus"; install -m755 "$here/apps/nimbus-start" "$root/bin/nimbus"; grep -qs '^nimbus ' "$root/usr/share/hearth/checks/apps.txt" || echo "nimbus web" >> "$root/usr/share/hearth/checks/apps.txt"
   elif [ -f "$root/usr/libexec/hearth/apps/$b" ]; then install -m755 "$f" "$root/usr/libexec/hearth/apps/$b"; fi; done
 # shellcheck disable=SC1091
-. "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/59-more-programs.sh"; . "$here/parts.d/59-remap-mouse.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/97-licenses.sh"; . "$here/parts.d/98-input-rights.sh"
+. "$here/parts.d/58-programs.sh"; . "$here/parts.d/59-hearth-services.sh"; . "$here/parts.d/59-more-programs.sh"; . "$here/parts.d/59-remap-mouse.sh"; . "$here/parts.d/59-tuning.sh"; . "$here/parts.d/59-recorder.sh"; . "$here/parts.d/96-readable.sh"; . "$here/parts.d/97-licenses.sh"; . "$here/parts.d/98-input-rights.sh"
 rm -rf "$root"/usr/share/hearth/checks.d/*; cp "$here"/checks.d/{58-programs,59-hearth-services}.sh "$root/usr/share/hearth/checks.d/"; chmod 755 "$root"/usr/share/hearth/checks.d/*.sh
 (cd "$root" && find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | cpio -o -H newc --quiet -R 0:0 | gzip -1) > "$out/initramfs.cpio.gz"; ls -la "$out/initramfs.cpio.gz"

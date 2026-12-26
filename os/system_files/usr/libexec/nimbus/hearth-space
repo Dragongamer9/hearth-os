@@ -293,7 +293,7 @@ def root_info():
             uuid = uuid or (bits[2] if len(bits) > 2 else None)
             return {'mount': target, 'devices': [os.path.realpath(p) for _, p in devs] or [os.path.realpath(src)],
                     'devids': {os.path.realpath(p): i for i, p in devs}, 'uuid': uuid, 'rw': rw_mount(uuid, target)}
-    raise Fail("Hearth's file system wasn't found (expected btrfs at /sysroot)")
+    raise Fail("This Hearth can't be made bigger from here yet (its own files aren't on Btrfs). Nothing was changed")
 
 
 def rw_mount(uuid, fallback):

@@ -130,7 +130,7 @@ jobs:
           cd out; sudo tar --zstd --numeric-owner --xattrs --xattrs-include='*' -cf ../system.tar.zst $(ls -A | grep -vxE 'src|src-.*|downloads|parts|target.*|.*\.log|toolchain|sysroot|bin|meson-cross.ini|cmake-cross.cmake|kernel-devel|uutils|brush|rust-tools|mesa-clc|host|session-.*')
           sudo chown "$(id -u)" ../system.tar.zst; ls -la ../system.tar.zst
       - uses: actions/upload-artifact@v4
-        with: { name: scratch-system, path: system.tar.zst, retention-days: 3, compression-level: 0 }
+        with: { name: scratch-system, path: system.tar.zst, retention-days: 2, compression-level: 0 }
       - name: Which tests run together
         id: groups
         run: |
@@ -157,7 +157,7 @@ jobs:
 
       - name: Boot it
         run: |
-          accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+          [ ! -e /dev/kvm ] || [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm; accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
           # The screen is a virtual graphics card; the console is the serial line; QEMU's monitor takes the picture.
           timeout 900 qemu-system-x86_64 "${accel[@]}" -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \
             -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \
@@ -274,6 +274,7 @@ jobs:
         if: always()
         with:
           name: hearth-scratch
+          retention-days: 7   # (anybody signed in to GitHub can get what a public project's run keeps: os-bases/scratch/PARITY.md)
           path: |
             out/bzImage
             out/initramfs.cpio.gz

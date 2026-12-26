@@ -41,22 +41,17 @@ def straight(ppm):
 
 
 def room(boot, memory):
-    """A PC started from the start-up image keeps the whole system in memory, and the kernel gives it half of that: too little, and it starts
-    with the end of the system missing and says so in one line of the kernel's (run 51992279194: no drive was opened, and nobody knew why).
-    So it's measured, said, given what it needs, and it stops here when this machine hasn't got that."""
+    """A PC started from the start-up image keeps the whole system in memory: in-memory.sh measures it, says so, and says how much that takes."""
     if '-initrd' not in boot:
         return memory
-    root = os.path.join(os.path.dirname(boot[boot.index('-initrd') + 1]), 'root')
-    if not os.path.isdir(root):
+    out = os.path.dirname(boot[boot.index('-initrd') + 1])
+    if not os.path.isdir(os.path.join(out, 'root')):
         return memory
-    t = subprocess.run(['sudo', 'du', '-sm', '--exclude=GE-*', '--exclude=layers', root], capture_output=True, text=True).stdout.split()
-    size = int(t[0]) if t and t[0].isdigit() else 0
-    needs = 2 * size + 2048
-    have = next(int(l.split()[1]) >> 10 for l in open('/proc/meminfo') if l.startswith('MemTotal'))
-    say('the system is %d MB, all of it in the virtual PC\'s memory: it gets %d MB' % (size, max(memory, needs)))
-    if max(memory, needs) > have - 1024:
-        raise SystemExit('WRONG: the system is %d MB and a virtual PC that keeps it in memory needs %d MB: this machine has %d. This part has to start from a drive instead' % (size, needs, have))
-    return max(memory, needs)
+    r = subprocess.run([os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'in-memory.sh'), out, str(memory)], capture_output=True, text=True)
+    say(r.stderr.strip())
+    if r.returncode or not r.stdout.strip().isdigit():
+        raise SystemExit('WRONG: how much memory the system takes: ' + r.stderr[-400:])
+    return int(r.stdout)
 
 
 class Pc:
@@ -72,6 +67,8 @@ class Pc:
             if os.path.exists(f):
                 os.remove(f)
         memory = room(boot, memory)
+        if os.path.exists('/dev/kvm') and not os.access('/dev/kvm', os.W_OK):     # (putting a tool in gives it its old rights back: then it's many times slower)
+            subprocess.run(['sudo', 'chmod', '666', '/dev/kvm'])
         accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
         # (PC_SIZE=1920x1080 in the environment: the screen's own size, instead of QEMU's 1280x800)
         size = ',xres=%s,yres=%s' % tuple(os.environ['PC_SIZE'].split('x')) if os.environ.get('PC_SIZE') else ''

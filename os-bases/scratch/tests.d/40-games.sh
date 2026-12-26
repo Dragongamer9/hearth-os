@@ -31,7 +31,7 @@ mksquashfs "$out/root" "$w/system.sqfs" -all-root -comp zstd -Xcompression-level
 # A disk with a data partition of its own to hold Steam and Wine's folders.
 truncate -s 14G "$w/data.img"; printf 'label: gpt\nname="HEARTH-DATA", type=0FC63DAF-8483-4772-8E79-3D69D8477DE4\n' | sfdisk -q "$w/data.img"
 mkfs.ext4 -q -L HEARTH-DATA -E offset=1048576 "$w/data.img" $((14 * 1024 * 1024 - 2048))k
-accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+[ ! -e /dev/kvm ] || [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm; accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
 timeout 3600 qemu-system-x86_64 "${accel[@]}" -m 9216 -smp 4 -display none -vga none -device virtio-gpu-pci -serial "file:$top/test-40-games-boot.log" -no-reboot -nic user,model=virtio-net-pci \
   -kernel "$out/bzImage" -drive "file=$w/system.sqfs,format=raw,if=virtio,readonly=on" -drive "file=$w/data.img,format=raw,if=virtio" -drive "file=$w/drive.img,format=raw,if=virtio" \
   -append "console=ttyS0 panic=-1 root=/dev/vda rootfstype=squashfs ro init=/init hearth.test.games=1" || true
