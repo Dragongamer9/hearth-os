@@ -36,7 +36,7 @@ PY
 tail -c 3000 /tmp/build.err >> "$out/build/errors.txt"
 [ $rc = 0 ] || { echo "::error title=build::cargo ended with $rc: $(tail -c 700 /tmp/build.err | tr '\n' '|')"; exit $rc; }
 cargo test --release "${locked[@]}" > "$out/build/tests.txt" 2>&1; rc=$?
-grep -E '^test .* FAILED|panicked at|^error' "$out/build/tests.txt" | head -8 | while read -r l; do echo "::error title=cargo test::$l"; done
+grep -E '^test .* FAILED|panicked at|^error|^ +--> ' "$out/build/tests.txt" | head -9 | while read -r l; do echo "::error title=cargo test::$l"; done
 echo "::notice title=cargo test::$(grep -E '^test result' "$out/build/tests.txt" | tr '\n' ' ')"
 [ $rc = 0 ] || exit $rc
 install -m755 "$CARGO_TARGET_DIR/release/firebox-rs" "$out/firebox-rs" && strip "$out/firebox-rs"

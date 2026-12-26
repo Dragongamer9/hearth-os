@@ -804,6 +804,10 @@ impl<B: Backend + 'static> HearthState<B> {
         data(w).rules_done = true;
         let facts = self.facts(w);
         let config = self.config.clone();
+        let own = crate::firebox_conf::get().own_frames;
+        if !own.is_empty() && facts.app_id == own {
+            self.set_decorations(w, Decorations::None, true);
+        }
         if let Some(on) = crate::config::rule_says(&config.rules, &facts, |r| r.server_decoration) {
             self.set_decorations(w, if on { Decorations::Full } else { Decorations::None }, true);
         }
@@ -1144,6 +1148,7 @@ impl<B: Backend + 'static> HearthState<B> {
     /// SIGHUP: rc.xml, the environment and the colours again. A file that can't be read leaves what was there.
     pub fn reconfigure(&mut self) {
         crate::session::set_environment();
+        crate::firebox_conf::reload();
         if let Some(next) = read_config() {
             if let Some(k) = self.seat.get_keyboard() {
                 k.change_repeat_info(next.repeat_rate, next.repeat_delay);

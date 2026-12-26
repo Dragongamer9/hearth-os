@@ -54,7 +54,8 @@ jobs:
         shell: bash
         run: |
           cd /tmp/out/build 2>/dev/null || exit 0
-          git init -q -b ci/firebox-rs-build && git add -A
+          git config --global --add safe.directory "$PWD"
+          { git init -q -b ci/firebox-rs-build && git add -A; } 2> /tmp/git.txt || { echo "::error title=Output branch::$(tr '\n' ' ' < /tmp/git.txt)"; exit 1; }
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Firebox in Rust, build ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci/firebox-rs-build
       - uses: actions/upload-artifact@v4

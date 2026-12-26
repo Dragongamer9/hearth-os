@@ -801,7 +801,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bar_is_drawn_opaque_in_its_size() {
+    fn a_bar_is_todays_frame() {
         let k = DrawKey {
             width: 300,
             scale: 2,
@@ -812,12 +812,35 @@ mod tests {
             serial: 0,
             firehold: None,
         };
-        let px = draw_bar(&k, &theme::Theme::default());
+        let px = draw_bar(&k, 10);
         assert_eq!(px.len(), (300 * 2 * HEADER_BAR_HEIGHT * 2 * 4) as usize);
-        assert!(px.chunks_exact(4).all(|p| p[3] == 255));
-        // Not one colour: the accent line, the buttons.
-        let first = &px[0..4];
-        assert!(px.chunks_exact(4).any(|p| p != first));
+        let at = |x: i32, y: i32| {
+            let i = ((y * 600 + x) * 4) as usize;
+            [px[i], px[i + 1], px[i + 2], px[i + 3]]
+        };
+        // see-through only in the two rounded corners at the top; solid under them
+        assert_eq!((at(0, 0)[3], at(599, 0)[3]), (0, 0));
+        assert!((0..600).all(|x| (20..HEADER_BAR_HEIGHT * 2).all(|y| at(x, y)[3] == 255)));
+        let c = crate::themerc::frame(true);
+        let bgra = |c: theme::Rgba| [to_u8(c[2]), to_u8(c[1]), to_u8(c[0]), 255];
+        // the border on the left, at the top and on the right, the bar inside it
+        assert_eq!([at(0, 40), at(300, 0), at(599, 40)], [bgra(c.border); 3]);
+        assert_eq!(at(4, 40), bgra(c.title));
+        // Minimize's sign: two rows at the bottom of a 6 x 6 square, in the middle of its button
+        let (gx, gy) = (600 - 2 - 3 * 52 + 20, 2 + 20);
+        assert_eq!(at(gx, gy), bgra(c.title));
+        assert_eq!(at(gx, gy + 8), bgra(c.buttons));
+    }
+
+    #[test]
+    fn frames_reach_as_far_as_todays() {
+        use crate::actions::Decorations as D;
+        let e = |l, t, r, b| Extents { left: l, top: t, right: r, bottom: b };
+        assert_eq!(extents(true, D::Full, false), e(1, 27, 1, 1));
+        assert_eq!(extents(true, D::Full, true), e(0, 26, 0, 0));
+        assert_eq!(extents(true, D::Border, false), e(1, 1, 1, 1));
+        assert_eq!(extents(true, D::None, false), Extents::default());
+        assert_eq!(extents(false, D::Full, false), Extents::default());
     }
 
     #[test]

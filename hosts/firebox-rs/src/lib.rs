@@ -13,6 +13,7 @@ pub mod config;
 pub mod cursor;
 pub mod drawing;
 pub mod edid;
+pub mod firebox_conf;
 pub mod focus;
 pub mod frames;
 pub mod foreign_toplevel;
