@@ -23,9 +23,10 @@ moment), then Rust alone (what's left when the Python goes); CI's machine.
 
 | Program | Lines | Who uses it | Status | Numbers |
 |---|---|---|---|---|
-| hearth-posture | 115 | Firehold.qml (Couch, a hidden preview) | Rust written, not proven yet | |
-| hearth-kbd-lights | 148 | KbdLights.qml | Rust written, not proven yet | |
-| hearth-screen-power | 48 (shell) | IdlePower.qml, Server mode, hearth-core | Rust written, not proven yet | |
+| hearth-posture | 115 | Firehold.qml (Couch, a hidden preview) | Rust; device list the same (run 51928363252), watching not tested yet | |
+| hearth-kbd-lights | 148 | KbdLights.qml | Rust, the same side by side (run 51928363252) | |
+| hearth-screen-power | 48 (shell) | IdlePower.qml, Server mode, hearth-core | Rust, the same side by side (run 51928363252) | |
+| hearth-pad (Mantel, `--standalone`, Game Mode's `--game`) | 2469 | Pad.qml, hearth-core padmouse.rs, Hearth Files' picker | Rust written, not built or tested yet | |
 
 ## Not moved, and why
 
