@@ -12,7 +12,9 @@ for z in "100 1" "150 1.5"; do read -r n s <<<"$z"
   Xvfb :78 -screen 0 1920x1080x24 -nolisten tcp 2>/dev/null & x=$!; sleep 1; openbox --sm-disable >/dev/null 2>&1 & m=$!
   for page in updates hs-overview; do
     WINIT_X11_SCALE_FACTOR=$s "$app" --page $page --layout a > "$o/settings-$page-$n.log" 2>&1 & p=$!; sleep 9
-    kill -0 $p || { echo "::error title=Settings::$page at $n ended: $(tail -3 "$o/settings-$page-$n.log" | tr '\n' ' ')"; bad=1; }; import -window root "$o/settings-rust-$page-$n.png"; kill $p; wait $p 2>/dev/null
+    kill -0 $p || { echo "::error title=Settings::$page at $n ended: $(tail -3 "$o/settings-$page-$n.log" | tr '\n' ' ')"; bad=1; }; import -window root "$o/settings-rust-$page-$n.png"
+    [ "$(convert "$o/settings-rust-$page-$n.png" -format %k info:)" -gt 50 ] || { echo "::error title=Settings::$page at $n: nothing is drawn: $(ps -eo pid,etimes,args --forest | grep -A6 "[h]earth-settings-app" | cut -c1-200 | tr "\n" "|") $(tail -5 "$o/settings-$page-$n.log" | tr "\n" "|")"; bad=1; }
+    kill $p; wait $p 2>/dev/null
   done; kill $m $x; wait $m $x 2>/dev/null
 done
 grep -qx status /tmp/pc/calls && grep -qx 'finish --state' /tmp/pc/calls || { echo "::error title=Settings::hearth-move wasn't asked: $(cat /tmp/pc/calls 2>&1 | head -5)"; bad=1; }

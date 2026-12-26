@@ -123,8 +123,7 @@ pub enum Job {
 #[derive(Debug, Clone)]
 pub enum Msg {
     Looked(Option<Result<Value, String>>),
-    /// How big the screen is, asked once it's there (the window's own word for it can come before anybody listens).
-    Measure,
+    /// How big the page really is (the window's own word for it doesn't always come).
     Size(Size),
     Touch(Touch),
     /// Everything the window hears, and whether a control used it already.
@@ -260,7 +259,7 @@ impl App {
             touched: Vec::new(), none: false, ask: false, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, all: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
             text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
         };
-        let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives), after(300, Msg::Measure), after(1300, Msg::Measure)];
+        let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives)];
         // (a picture's PC is a pretend one)
         if app::arg("--show").is_none() {
             first.push(Task::perform(pc::beside(pc::look), Msg::Looked));
@@ -670,7 +669,6 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
             n => a.bt = Some(n),
         },
         Msg::Pads(v) => a.wired = v,
-        Msg::Measure => return window::latest().and_then(window::size).map(Msg::Size),
         Msg::Size(s) => a.size = s,
         Msg::Looked(d) => {
             let was = a.found_old.is_none();

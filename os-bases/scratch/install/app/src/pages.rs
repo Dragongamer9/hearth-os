@@ -1013,5 +1013,5 @@ pub fn view(a: &App) -> E<'_> {
         all = all.push(column![space().height(Fill), container(c).center_x(Fill), gap(1.0, 76.0)]);
     }
     stops::made();
-    stops::hands(all)
+    iced::widget::sensor(stops::hands(all)).on_show(Msg::Size).on_resize(Msg::Size).into()
 }

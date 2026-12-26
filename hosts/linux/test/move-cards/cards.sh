@@ -10,6 +10,8 @@ mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus" "$HOME/.config/labwc"; c
 echo '{"look": "hearth", "mode": "dark", "defaults": 2}' > "$HOME/.local/share/nimbus/desktop.json"
 # (the login screen's own window manager shows its one window over the whole screen)
 echo '<labwc_config><windowRules><windowRule title="Hearth: your files*" serverDecoration="no"><action name="ToggleFullscreen"/></windowRule></windowRules></labwc_config>' > "$HOME/.config/labwc/rc.xml"
+# (Inter is Hearth's own plain font, as in the system)
+mkdir -p "$HOME/.config/fontconfig"; echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><match target="pattern"><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match></fontconfig>' > "$HOME/.config/fontconfig/fonts.conf"
 pgrep -x labwc >/dev/null || { labwc > "$o/labwc.log" 2>&1 & }
 for _ in $(seq 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
 WAYLAND_DISPLAY="$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? | head -1)")"; export WAYLAND_DISPLAY
