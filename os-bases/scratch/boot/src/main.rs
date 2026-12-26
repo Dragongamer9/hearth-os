@@ -33,6 +33,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Write as _;
 use core::ffi::c_void;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use core::time::Duration;
 use hearth_bootstate::{LOADER, LOADER_WORD, State, Why, is_entry, loader_sum, loader_told};
 use uefi::boot::{self, LoadImageSource};
@@ -49,11 +50,15 @@ use uefi::{CStr16, CString16, system};
 
 // What's said goes to the PC's screen and serial line. One that doesn't take it (a serial line nobody reads) must never keep the PC from
 // starting: uefi's own print! stops hearth-boot, and turns the PC off, when a line can't be written.
+/// The console has refused something: the panic handler then says nothing at all.
+static REFUSED: AtomicBool = AtomicBool::new(false);
 struct Said<'a>(&'a mut uefi::proto::console::text::Output);
 impl core::fmt::Write for Said<'_> {
     fn write_str(&mut self, s: &str) -> core::fmt::Result {
         // (a piece that didn't go through doesn't take the rest of the line with it)
-        let _ = self.0.write_str(s);
+        if self.0.write_str(s).is_err() {
+            REFUSED.store(true, Relaxed);
+        }
         Ok(())
     }
 }
@@ -66,17 +71,37 @@ macro_rules! println {
     ($($t:tt)*) => { print!("{}\n", format_args!($($t)*)) };
 }
 
-/// Something in here that can't be: said if it can be said, and the PC starts again, so what was being tried gives way to the one before
-/// it. (uefi's own says it over the same line that may be what failed, for ever, and turns the PC off.)
+/// This start is written down as one that hasn't worked, and there's something else for a later one to go to: the start program before
+/// this one, or the system before. Only then does starting again help.
+static COUNTED: AtomicBool = AtomicBool::new(false);
+
+/// Something in here that can't be. The PC starts again only when this start counts as a failed one, which happens a few times at most
+/// before what's tried gives way to the one before it; else it's turned off. So it never goes round for ever. Nothing is said
+/// through a console that refused something before: that may be the very thing that went wrong. (uefi's own handler says it over the
+/// same line again and again, and never gets further.)
 #[panic_handler]
 fn panic(p: &core::panic::PanicInfo) -> ! {
-    use core::sync::atomic::{AtomicBool, Ordering};
     static AGAIN: AtomicBool = AtomicBool::new(false);
-    if !AGAIN.swap(true, Ordering::Relaxed) {
-        println!("[hearth-boot] stopped by a mistake of its own: {p}. Starting again.");
-        boot::stall(Duration::from_secs(5));
+    let counted = COUNTED.load(Relaxed);
+    if !AGAIN.swap(true, Relaxed) && !REFUSED.load(Relaxed) {
+        println!("[hearth-boot] stopped by a mistake of its own: {p}");
+        if counted {
+            println!("[hearth-boot] starting again: what doesn't work gives way to the one before it");
+        } else {
+            println!("[hearth-boot] nothing else is left to try: turning this PC off. Start from the Hearth USB stick to put Hearth back (your files are kept on the disk).");
+        }
+        boot::stall(Duration::from_secs(if counted { 5 } else { 30 }));
     }
-    runtime::reset(ResetType::COLD, Status::ABORTED, None)
+    runtime::reset(if counted { ResetType::COLD } else { ResetType::SHUTDOWN }, Status::ABORTED, None)
+}
+
+/// (A test's own build stops here when its disk says so.)
+#[allow(unused_variables)]
+fn test_point(root: &mut Directory, at: &str) {
+    #[cfg(feature = "test-panic")]
+    if text(root, "\\hearth\\panic").as_deref() == Some(at) {
+        panic!("a test ({at})");
+    }
 }
 
 // ------------------------------------------------------------------ files on the EFI partition
@@ -133,17 +158,20 @@ fn text_raw(root: &mut Directory, p: &str) -> Option<String> {
     String::from_utf8(read(root, p)?).ok()
 }
 
-/// Both copies written over in place, the backup first (one of the two is always whole).
-fn write_state(root: &mut Directory, files: [&str; 2], s: &mut State) {
+/// Both copies written over in place, the backup first (one of the two is always whole). Whether both are written.
+fn write_state(root: &mut Directory, files: [&str; 2], s: &mut State) -> bool {
     let bytes = s.sealed();
+    let mut all = true;
     for p in [files[1], files[0]].map(|f| format!("\\hearth\\{f}")) {
         let p = p.as_str();
         let file = open(root, p, FileMode::ReadWrite).or_else(|| open(root, p, FileMode::CreateReadWrite));
         let ok = file.is_some_and(|mut f| f.set_position(0).is_ok() && f.write(&bytes).is_ok() && f.flush().is_ok());
         if !ok {
             println!("[hearth-boot] couldn't write {p}");
+            all = false;
         }
     }
+    all
 }
 
 // ------------------------------------------------------------------ starting an entry
@@ -237,8 +265,11 @@ fn newer_one(root: &mut Directory, esp: Option<Handle>) {
         Why::OneBefore(t) => println!("[hearth-boot] the start program {t} didn't get Hearth to the screen twice: back to {pick}"),
         Why::Main | Why::KeepsFailing => {}
     }
-    // Written down before it's started: one that hangs has had its try.
-    write_state(root, LOADER, &mut s);
+    // Written down before it's started: one that hangs has had its try. When that can't be written it isn't started at all: it could be
+    // tried for ever.
+    if !write_state(root, LOADER, &mut s) {
+        return;
+    }
     while pick != "a" {
         let program = read(root, &format!("\\hearth\\boot\\{pick}.efi"));
         let sum = text_raw(root, &format!("\\hearth\\boot\\{pick}.sum"));
@@ -361,7 +392,8 @@ fn menu_worked(root: &mut Directory, me: &str, worked: bool) {
     if let Some(mut l) = read_state(root, LOADER) {
         let tried = l.trying.as_deref() == Some(me);
         if worked { l.uncount(me, tried) } else { l.count(me, tried) }
-        write_state(root, LOADER, &mut l);
+        let written = write_state(root, LOADER, &mut l);
+        COUNTED.store(written && !worked, Relaxed);
     }
 }
 
@@ -516,6 +548,7 @@ fn main() -> Status {
         boot::stall(Duration::from_secs(10));
         return Status::NOT_FOUND;
     };
+    test_point(&mut root, "early");
     // The one the firmware started steps aside for a newer one, once.
     match &me {
         None => newer_one(&mut root, esp),
@@ -523,8 +556,9 @@ fn main() -> Status {
             // A newer one that hangs from here on is ended by the firmware too, not only by whoever is waiting for it.
             watchdog(TRY_SECONDS * 2);
             println!("[hearth-boot] this is the newer start program {n}");
-            #[cfg(feature = "test-panic")]
-            panic!("a test");
+            // (`a` wrote this start down before it started this one)
+            COUNTED.store(true, Relaxed);
+            test_point(&mut root, "newer");
         }
     }
     let me = me.unwrap_or_else(|| "a".into());
@@ -562,8 +596,11 @@ fn main() -> Status {
             pick = state.good.clone();
         }
     }
-    write_state(&mut root, STATE, &mut state);
     let tried = matches!(why, Why::Try(_));
+    // Whether a later start does something else than this one (a newer start program is counted by itself, always).
+    let newer = me != "a";
+    let written = write_state(&mut root, STATE, &mut state);
+    COUNTED.store(newer || (written && (tried || state.before.is_some())), Relaxed);
     let held = key_held();
     // The USB stick always asks: installing isn't the only thing it's for.
     if held || asked || installer || !told.is_empty() {
@@ -571,6 +608,7 @@ fn main() -> Status {
         // here used to look like Hearth not starting twice, and it went back an update.)
         watchdog(0);
         state.uncount(&pick, tried);
+        COUNTED.store(newer, Relaxed);
         write_state(&mut root, STATE, &mut state);
         let mut why = told.clone();
         loop {
@@ -582,7 +620,8 @@ fn main() -> Status {
                 Act::Start(e, m) => {
                     if e == pick {
                         state.count(&pick, tried);
-                        write_state(&mut root, STATE, &mut state);
+                        let written = write_state(&mut root, STATE, &mut state);
+                        COUNTED.store(newer || (written && (tried || state.before.is_some())), Relaxed);
                     }
                     pick = e;
                     more = m;
@@ -607,6 +646,7 @@ fn main() -> Status {
             }
         }
     }
+    test_point(&mut root, "late");
     // The one picked, then every other one there is: the computer starts as long as anything on it can.
     let mut order = vec![pick.clone()];
     order.extend([Some(state.good.clone()), state.before.clone(), Some("a".into()), Some("b".into())].into_iter().flatten());

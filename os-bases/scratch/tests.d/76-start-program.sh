@@ -16,6 +16,7 @@ same() { # DISK: what the firmware starts is what the installer put there
 
 # ---- a newer one, then one after the other that doesn't work
 DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4'
+echo newer > "$w/panic"; mcopy -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic      # (only the one made to panic reads it)
 steps program "$new" "$w/ends.efi" "$w/hangs.efi" "$w/restarts.efi" "$w/panics.efi" < <(cat <<'S'
 d=/home/hearth/Documents; n="$(cat $d/step 2>/dev/null || echo 0)"; b=/boot/efi/hearth/boot
 me=a; for x in $(cat /proc/cmdline); do case "$x" in hearth.loader=*) me="${x#*=}" ;; esac; done
@@ -71,18 +72,45 @@ echo "turned off from the start menu three times: still the same start program a
 # ---- a second serial line that's plugged in and nobody reads: the firmware writes there too and can't, and that never keeps the PC from starting
 DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
 steps deaf < <(echo 'echo STARTED-UNHEARD')
-rm -f "$w/deaf.sock"; python3 - "$w/deaf.sock" <<'P' &
+unheard() { # NAME DISK STEPS: started with that second serial line; run-disk.sh's answer
+  local nobody r=0; rm -f "$w/deaf.sock"
+  python3 - "$w/deaf.sock" <<'P' &
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX)
 for _ in range(600):
-    try: s.connect(sys.argv[1]); print('plugged in', flush=True); break
+    try: s.connect(sys.argv[1]); break
     except OSError: time.sleep(0.02)
 time.sleep(400)
 P
-nobody=$!
-"$here/run-disk.sh" "$w/sp.img" "$w/deaf" "$w/deaf.steps" -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || { kill $nobody; fail "a serial line nobody reads kept it from starting"; }
-kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true
+  nobody=$!
+  "$here/run-disk.sh" "$2" "$w/$1" "$3" -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || r=$?
+  kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true; return $r
+}
+unheard deaf "$w/sp.img" "$w/deaf.steps" || fail "a serial line nobody reads kept it from starting"
 has deaf STARTED-UNHEARD; hasnt deaf PANIC; hasnt deaf 'a mistake of its own'
+# ... and one that panics there says nothing through the line that refused (not even on the one that's read), and still gives way
+echo newer > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
+steps mute "$w/panics.efi" < <(cat <<'S'
+if [ ! -f /home/hearth/put ]; then hearth-update boot /run/test/panics.efi || exit 1; : > /home/hearth/put; sync; exit 10; fi
+[ "$(hearth-update status --json | jq -r '.startProgram | [.running, .failed] | join(" ")')" = "a g1" ] && echo GAVE-WAY-UNHEARD || exit 1
+S
+)
+unheard mute "$w/sp.img" "$w/mute.steps" || fail "a start program that panics with a serial line nobody reads"
+has mute GAVE-WAY-UNHEARD; has mute 'trying the newer start program g1'; hasnt mute 'a mistake of its own'
+
+# ---- the firmware's own start program panics at every start: a few tries (the other system gets its turn), then the PC is off, never a loop
+starts() { said "$1" | grep -c "Hearth's boot loader" || true; }
+off_after() { # NAME PLACE STARTS: how often it starts before the PC is off
+  local t=$SECONDS; echo "$2" > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
+  SECONDS_MOST=400 "$here/run-disk.sh" "$w/sp.img" "$w/$1" && fail "$1: it started, though it panics"
+  [ $((SECONDS - t)) -lt 390 ] || fail "$1: it never turned the PC off"
+  [ "$(starts "$1")" = "$3" ] || fail "$1: it started $(starts "$1") times before the PC was off, not $3"
+  has "$1" 'a mistake of its own'; has "$1" 'turning this PC off'; hasnt "$1" '[hearth-init]'; echo "$1: started $3 times, then off"
+}
+DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a\nbefore=b' good >/dev/null; mcopy -o -i "$w/sp.img@@1M" "$w/panics.efi" ::/EFI/BOOT/BOOTX64.EFI
+off_after always-late late 3; has always-late "slot a didn't start twice: back to slot b"
+off_after always-late-again late 1
+off_after always-early early 1
 
 # ---- the power goes at any moment while it's put in and tried, together with a system update: the virtual PC's every write is
 # kept, and the disk is put together as each cut could have left it, also when the drive lost what it hadn't written yet
@@ -121,4 +149,4 @@ n=0; for d in "$w"/cut-*.img; do
 done
 [ $n -ge 3 ] || fail "only $n of those disks were started"
 rm -f "${w:?}"/*.img "${w:?}"/*.steps "${w:?}/writes.log"
-echo "the start program updates itself: a newer one is kept; five kinds that don't work, and a spoiled one, go back by themselves; the firmware's own is never written to; $(head -1 "$w/powercut.txt"); $n of them really started; turning off from the start menu three times changes nothing"
+echo "the start program updates itself: a newer one is kept; five kinds that don't work, and a spoiled one, go back by themselves; the firmware's own is never written to; $(head -1 "$w/powercut.txt"); $n of them really started; turning off from the start menu three times changes nothing; one that panics at every start ends with the PC off, never a loop"
