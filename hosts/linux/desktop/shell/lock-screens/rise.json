@@ -1,0 +1,36 @@
+{
+ "name": "Mantel Rise",
+ "grid": {
+  "cols": 24,
+  "rows": 14
+ },
+ "background": {
+  "kind": "wallpaper",
+  "dim": 0.22,
+  "blur": 18
+ },
+ "look": {
+  "text": "#ffffff",
+  "font": "",
+  "accent": ""
+ },
+ "privacy": {
+  "notifications": "names",
+  "media": true
+ },
+ "line": false,
+ "face": "rise",
+ "blocks": [
+  {
+   "id": "password",
+   "block": "password",
+   "x": 4,
+   "y": 11,
+   "w": 16,
+   "h": 3,
+   "style": {
+    "strip": true
+   }
+  }
+ ]
+}

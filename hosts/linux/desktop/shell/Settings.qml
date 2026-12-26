@@ -130,6 +130,7 @@ Singleton {
     // The new Hearth look and the Android style (RiseBar.qml): missing = as drawn, never written by itself
     property int riseHeight: 0           // the bar's height on a 1080p screen, 56-110; 0 = 88
     property string riseOpens: ""        // what opens the dashboard: "" pointing at the clock | "press" | "key" (Super+D only)
+    property bool lockStayOn: false      // the lock screen keeps a dim clock on instead of turning the screen off (plugged in only)
     property var swellOff: []            // what you turned off making the bar swell (rise.js SWELLS)
     property bool dockGrow: false        // icons grow under the pointer
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
@@ -158,7 +159,7 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles", "startMenu", "themeQuick", "themeExtras"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
-        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow", "dockSide", "riseHeight", "riseOpens", "swellOff"])
+        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow", "dockSide", "riseHeight", "riseOpens", "swellOff", "lockStayOn"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
@@ -216,6 +217,7 @@ Singleton {
     onRiseHeightChanged: save("riseHeight")
     onRiseOpensChanged: save("riseOpens")
     onSwellOffChanged: save("swellOff")
+    onLockStayOnChanged: save("lockStayOn")
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
     onGlassClearChanged: save("glassClear")

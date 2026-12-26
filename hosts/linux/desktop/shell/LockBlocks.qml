@@ -9,6 +9,7 @@
 // one matching a ready-made whole-screen desktop (screen.json); Hearth OS Mantel with no file keeps the plain lock
 // screen. Read only: nothing here writes a setting. hearth-lockscreen made the layouts safe when they were kept.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
@@ -49,7 +50,7 @@ Item {
     readonly property var own: fromBlocks || mine
     readonly property var readyIds: ["hearth", "console", "iconrow", "cockpit", "cabin", "notebook", "retro"]
     // a whole theme's own lock screen (Settings.lockSet; Settings › Personalization › Themes), unless you made one yourself
-    readonly property var themeSets: ["windows11", "macos", "gnome", "plasma"]
+    readonly property var themeSets: ["windows11", "macos", "gnome", "plasma", "rise", "android"]
     readonly property string readyId: {
         if (preview || tried) return "";
         if (!own && themeSets.indexOf(Settings.lockSet) >= 0) return Settings.lockSet;
@@ -141,7 +142,19 @@ Item {
         visible: lb.ready && lb.wall !== "" && status === Image.Ready
         source: lb.wall
         fillMode: Image.PreserveAspectCrop; asynchronous: true
+        // (a small copy drawn large, then softened once: a wide blur that costs nothing at rest)
+        sourceSize.width: lb.bg.blur > 0 ? 480 : 0
+        layer.enabled: lb.bg.blur > 0 && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.effect: MultiEffect { blurEnabled: true; blurMax: 48; blur: Math.min(1, lb.bg.blur / 24); autoPaddingEnabled: false }
         Rectangle { anchors.fill: parent; color: "#000000"; opacity: lb.bg.dim || 0 }
+    }
+    // the new Hearth look's and the Android style's lock screen (RiseLock.qml): only drawn, like everything in this file
+    Loader {
+        anchors.fill: parent
+        active: lb.ready && lb.lay.face === "rise"
+        source: "RiseLock.qml"
+        onLoaded: { item.lockedAt = Qt.binding(() => lb.lockedAt); item.privacy = Qt.binding(() => lb.privacy); }
+        onStatusChanged: if (status === Loader.Error) console.warn("Mantel: this theme's lock screen (RiseLock.qml) couldn't load; the password still works")
     }
 
     // ---- the blocks (all but the password block, which Lock.qml draws on top)

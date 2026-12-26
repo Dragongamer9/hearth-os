@@ -17,6 +17,7 @@ const USAGE: &str = "hearth-time: Hearth's Clock, Calendar, Notes and Weather
   hearth-time --app clock|calendar|notes|weather [--fullscreen]   open an app (also: hearth-clock, hearth-calendar...)
   hearth-calendar FILE.ics | webcal://...   Calendar, offering to import the file or subscribe to the calendar
   hearth-time --service                     ring alarms and timers, show reminders (run by systemd: hearth-time.service)
+  hearth-time --next-alarm                  when the next alarm rings ({"at": ms, or null}; the lock screen shows it)
   hearth-time --ring alarm:ID[,timer:ID]    the ringing window (the service opens it)
   hearth-time --events FROM TO              calendar events between two dates (YYYY-MM-DD) as JSON, for the taskbar
   hearth-time --accounts-sync               send changes made to Online accounts' calendars, then get them again
@@ -321,6 +322,11 @@ fn main() {
             Ok(v) => { println!("{v}"); return; }
             Err(e) => { eprintln!("hearth-time: {e}"); std::process::exit(2); }
         }
+    }
+    if has("--next-alarm") {
+        let next = clock_next().as_object().into_iter().flatten().filter_map(|(_, v)| v.as_i64()).min();
+        println!("{}", json!({"at": next}));
+        return;
     }
     if has("--weather-summary") { println!("{}", weather::summary_json()); return; }
     if has("--accounts-sync") {

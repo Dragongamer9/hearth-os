@@ -16,7 +16,9 @@ Scope {
     // 1.14: on battery the "On battery" times (Settings › Power › Plugged in, battery and lid), when you set them; -1
     // there means the same as plugged in. Only read here, never written.
     readonly property bool onBattery: !!UPower.onBattery
-    readonly property int offMinutes: onBattery && Settings.screenOffBattery >= 0 ? Settings.screenOffBattery : Settings.screenOffMinutes
+    // the lock screen staying on (Settings › Look › Lock screen; RiseLock.qml): only plugged in, and only while it's locked
+    readonly property bool stays: Settings.lockStayOn && DeskState.locked && Rise.on && !onBattery
+    readonly property int offMinutes: stays ? 0 : onBattery && Settings.screenOffBattery >= 0 ? Settings.screenOffBattery : Settings.screenOffMinutes
     readonly property int sleepMins: onBattery && Settings.sleepBattery >= 0 ? Settings.sleepBattery : Settings.sleepMinutes
     property bool hasWlopm: false
     property bool screenIsOff: false

@@ -36,7 +36,7 @@ BLOCKS = {
     'downloads': 'Downloads', 'battery': 'Battery', 'calendar': 'Calendar', 'picture': 'Picture', 'text': 'Words',
     'friends': 'Friends online', 'icons': 'Desktop icons', 'bar': 'Locked bar', 'password': 'Password and fingerprint',
 }
-STYLE_KEYS = {'plain', 'quiet', 'underline', 'fieldRadius', 'align', 'colour', 'background', 'text', 'corners', 'seeThrough', 'font', 'weight', 'size', 'animation'}
+STYLE_KEYS = {'plain', 'strip', 'quiet', 'underline', 'fieldRadius', 'align', 'colour', 'background', 'text', 'corners', 'seeThrough', 'font', 'weight', 'size', 'animation'}
 BACKGROUNDS = {'', 'gradient', 'colour', 'paper', 'picture', 'wallpaper', 'none'}
 ICON_ITEMS = {'home', 'bin', 'files', 'games', 'store', 'music', 'notes', 'settings'}
 PRIVACY_NOTES = ('names', 'messages', 'count', 'none')
@@ -84,7 +84,7 @@ def _style(st, problems, name):
         if k in ('colour', 'background', 'text'):
             if isinstance(v, str) and COLOUR.match(v):
                 out[k] = v
-        elif k in ('plain', 'underline', 'quiet'):
+        elif k in ('plain', 'strip', 'underline', 'quiet'):
             if isinstance(v, bool):
                 out[k] = v
         elif k in ('corners', 'size', 'fieldRadius'):
@@ -117,6 +117,8 @@ def sanitize(v):
     if kind == 'picture' and isinstance(bg.get('value'), str):
         out_bg['value'] = _text(bg['value'], 500)
     look = v.get('look') if isinstance(v.get('look'), dict) else {}
+    if isinstance(bg.get('blur'), (int, float)) and not isinstance(bg.get('blur'), bool):
+        out_bg['blur'] = max(0, min(24, int(bg['blur'])))
     out_look = {k: _text(look[k], 40) for k in ('font', 'accent', 'text') if isinstance(look.get(k), str)}
     pv = v.get('privacy') if isinstance(v.get('privacy'), dict) else {}
     privacy = {'notifications': pv.get('notifications') if pv.get('notifications') in PRIVACY_NOTES else 'names',
@@ -170,6 +172,8 @@ def sanitize(v):
     blocks.append(pw)
     screen = {'grid': {'cols': cols, 'rows': rows}, 'background': out_bg, 'look': out_look, 'privacy': privacy,
               'line': v.get('line') is not False, 'blocks': blocks}
+    if v.get('face') == 'rise':       # the new Hearth look's and the Android style's cards (RiseLock.qml)
+        screen['face'] = 'rise'
     if isinstance(v.get('name'), str):
         screen['name'] = _text(v['name'], 60)
     if isinstance(v.get('said'), str):

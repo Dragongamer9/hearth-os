@@ -56,6 +56,7 @@ Singleton {
     property int dockRight: 0
     property int dockBottom: 0             // the floating dock's (or the classic bar's) height plus gap
     property string barEdge: "top"         // where the main bar is: top | bottom | left | right
+    property bool gameAfterUnlock: false   // the lock screen's Game Mode button: it opens once you've unlocked (never before)
     property var barOwner: null
     property var riseBar: null            // the main screen's RiseBar.qml while it's up: the volume and brightness show in it
     property var dockOwner: null

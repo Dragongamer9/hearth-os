@@ -23,6 +23,9 @@ Scope {
                                               "org.freedesktop.login1.Session", "SetLockedHint", "b", locked ? "true" : "false"]);
         // 1.14: vaults set to lock with the screen are locked (hearth-vaults), and the fingerprint (if you turned it on)
         // is asked for next to the password. Leaving the lock screen stops the fingerprint.
+        // the lock screen's Game Mode button (RiseStrip.qml): only now that you've unlocked, never while it's locked
+        if (locked) DeskState.gameAfterUnlock = false;
+        else if (DeskState.gameAfterUnlock) { DeskState.gameAfterUnlock = false; Quickshell.execDetached(["nimbus-mode", "game"]); }
         if (locked) { noPassCheck.running = false; noPassCheck.running = true; keysShown = false; vaultLock.running = false; vaultLock.running = true; fpTries = 0; fpInfo = ""; if (!onKwin) { fpCheck.running = false; fpCheck.running = true; } }
         else {
             if (fpPam.active) fpPam.abort();

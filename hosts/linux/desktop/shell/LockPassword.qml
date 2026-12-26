@@ -25,9 +25,13 @@ Item {
     property bool askShutDown: false
     readonly property bool plain: st.plain === true      // a whole theme's lock screen: your picture, name and field, no card round them
 
+    // ---- the new Hearth look's and the Android style's strip (RiseStrip.qml): if it can't load, the plain card below is used
+    readonly property bool strip: st.strip === true && stripLoader.status === Loader.Ready
+    Loader { id: stripLoader; anchors.fill: parent; active: pw.st.strip === true; source: "RiseStrip.qml"; onLoaded: item.pw = pw }
+
     // ---- Hearth's own card
     Rectangle {
-        visible: !pw.retro
+        visible: !pw.retro && !pw.strip
         anchors.fill: parent
         radius: pw.st.corners !== undefined ? pw.st.corners : 22
         color: pw.plain ? "transparent" : pw.st.colour || Qt.rgba(0.1, 0.07, 0.06, 0.82)
