@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 341,
+  "serial": 342,
   "apps": [
     {
       "id": "command-center",
@@ -1775,14 +1775,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.18",
+        "version": "1.18.19",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.18/hearth-session-1.18.18.tar.gz",
-        "sha256": "de0a7deeb494cf9d75f9d958d1ad9baaf9c8d7afb86083510ec4bb27973f713e",
-        "size": 2846682,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.19/hearth-session-1.18.19.tar.gz",
+        "sha256": "eaf68d3d61419c45fc769fe6768e809373bc8754bde7f129c4add886aabfffa1",
+        "size": 2848021,
         "notes": [
-          "Chromebooks: the charger fix now also takes the faulty Linux driver off at every start (the first one came too late, so plugging in could still freeze it)"
+          "The power mode you chose for plugged in and on battery is set again when you plug the charger in or out: press Update sign-in in the Store after this one"
         ]
       },
       "group": "gamemode",
