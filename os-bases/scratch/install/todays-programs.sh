@@ -20,6 +20,7 @@ sudo install -m755 "$s/../../hosts/linux/desktop/shell/hearth-home-server" "$r/u
 # Mantel, the page for files that can't be opened, and who may pick which Hearth starts (tests.d/87, 89)
 sudo cp -r "$s"/../../hosts/linux/desktop/shell/. "$r/usr/share/nimbus/desktop/shell/"; sudo mkdir -p "$r/usr/share/hearth/files-missing" "$r/usr/share/backgrounds/hearth"
 sudo cp "$s"/session/files-missing/*.qml "$s/../../os/system_files/usr/share/hearth/greeter/Theme.qml" "$r/usr/share/hearth/files-missing/"; sudo install -m755 "$s/session/hearth-greeter-start" "$r/usr/libexec/hearth/hearth-greeter-start"
+sudo install -m644 "$s/services/greeter-pad.service" "$r/etc/hearth/services/greeter-pad.service"; sudo install -m755 "$s/../../os/system_files/usr/libexec/nimbus/hearth-greeter-pad" "$r/usr/libexec/nimbus/hearth-greeter-pad"
 sudo install -m644 "$s/session/49-hearth-move.rules" "$r/usr/share/polkit-1/rules.d/49-hearth-move.rules"
 if [ -f "$s/services/data-drives.service" ]; then sudo mkdir -p "$r/var/mnt" "$r/etc/hearth/services"; sudo install -m644 "$s/services/data-drives.service" "$r/etc/hearth/services/"; fi
 cp target/x86_64-unknown-uefi/release/hearth-boot.efi "$out/boot/BOOTX64.EFI"; touch "$out/initramfs.cpio.gz"; df -h . | tail -1

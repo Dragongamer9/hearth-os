@@ -35,6 +35,31 @@ def load():
             sys.modules['evdev'] = had
 
 
+class Scratch(unittest.TestCase):
+    """Hearth OS from scratch (Dec 27, 2026: a controller did nothing at its sign-in, because the login screen there runs in no window manager of its own)."""
+    def test_only_the_login_screens_own(self):
+        import os
+        import pwd
+        import tempfile
+        m = load()
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, '7'))
+            real = pwd.getpwuid
+            try:
+                m.pwd.getpwuid = lambda u: types.SimpleNamespace(pw_name='greeter')
+                self.assertTrue(m.scratch_greeter('quickshell', '7', d))
+                self.assertFalse(m.scratch_greeter('labwc', '7', d))
+                self.assertFalse(m.scratch_greeter('quickshell', '8', d))
+                m.pwd.getpwuid = lambda u: types.SimpleNamespace(pw_name='sam')
+                self.assertFalse(m.scratch_greeter('quickshell', '7', d), "somebody's own desktop is not the login screen")
+            finally:
+                m.pwd.getpwuid = real
+
+    def test_it_is_started_there(self):
+        s = (ROOT / 'os-bases/scratch/services/greeter-pad.service').read_text()
+        self.assertIn('run = /usr/bin/python3 /usr/libexec/nimbus/hearth-greeter-pad', s)
+
+
 class Quiet(unittest.TestCase):
     def setUp(self):
         self.m = load()

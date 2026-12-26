@@ -7,6 +7,7 @@ on-screen keyboard; SDDM's theme ignores it). Nothing happens at any other time
 (Hearth reads the controller itself once you're signed in). Runs as a system service (hearth-greeter-pad).
 """
 import os
+import pwd
 import select
 import sys
 import time
@@ -25,6 +26,17 @@ STICK = 0.6        # how far the left stick goes before it's an arrow press
 REPEAT_AFTER, REPEAT_EVERY = 0.38, 0.12
 
 
+def scratch_greeter(name, pid, proc='/proc'):
+    """Hearth OS from scratch shows its login screen, first start and "Your files can't be opened" in a window manager that others use too, so it's told
+    by whose it is: the login screen's own account. (The installer and Recovery there are root's, and read the controller themselves.)"""
+    if name != 'quickshell':
+        return False
+    try:
+        return pwd.getpwuid(os.stat(f'{proc}/{pid}').st_uid).pw_name == 'greeter'
+    except (OSError, KeyError):
+        return False
+
+
 def greeter_up():
     for pid in os.listdir('/proc'):
         if not pid.isdigit():
@@ -35,7 +47,7 @@ def greeter_up():
                 # Hearth's own login screen (1.14, greetd; nothing else in Hearth runs cage); /proc's names stop at
                 # 15 characters. Not the login managers themselves: they stay running during the session.
                 name = f.read().strip()
-                if name == 'cage' or name.startswith(('sddm-greeter', 'plasmalogin-gre', 'plasma-login-gr')):
+                if name == 'cage' or name.startswith(('sddm-greeter', 'plasmalogin-gre', 'plasma-login-gr')) or scratch_greeter(name, pid):
                     return True
         except OSError:
             pass

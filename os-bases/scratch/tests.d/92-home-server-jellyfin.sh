@@ -19,7 +19,8 @@ tok=''; for _ in $(seq 30); do ask $u/Startup/User >/dev/null 2>&1 && break; sle
 ask -d '{"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"}' $u/Startup/Configuration && ask -d "{\"Name\": \"sam\", \"Password\": \"$word\"}" $u/Startup/User && ask -X POST $u/Startup/Complete || { tail -20 "$w/jellyfin.log"; fail "Jellyfin isn't set up, even before the move"; }
 tok="$(ask -d "{\"Username\": \"sam\", \"Pw\": \"$word\"}" $u/Users/AuthenticateByName | jq -r .AccessToken)"
 ask -d '{"LibraryOptions": {"EnableInternetProviders": false, "PathInfos": [{"Path": "/var/home/sam/Films"}]}}' "$u/Library/VirtualFolders?name=Films&collectionType=movies&refreshLibrary=true" || fail "no library"
-for _ in $(seq 60); do ask "$u/Items?recursive=true&includeItemTypes=Movie" | grep -q 'A Small Film' && break; sleep 2; done; ask "$u/Items?recursive=true&includeItemTypes=Movie" | grep -q 'A Small Film' || fail "the film isn't in the library, even before the move"
+sleep 3; ask -X POST $u/Library/Refresh || true
+for _ in $(seq 60); do ask "$u/Items?recursive=true&includeItemTypes=Movie" | grep -q 'A Small Film' && break; sleep 2; done; ask "$u/Items?recursive=true&includeItemTypes=Movie" | grep -q 'A Small Film' || { ask $u/Library/VirtualFolders; echo; ask "$u/Items?recursive=true" | head -c 1500; echo; ls -laR /var/home/sam/Films; grep -vi "request finished" "$w/jellyfin.log" | tail -25 | cut -c1-300; fail "the film isn't in the library, even before the move"; }
 tok=''; kill $jf; wait $jf 2>/dev/null || true
 sudo cp -a /var/lib/hearth/{jellyfin,apps} "$sv/var/lib/hearth/"; sudo cp -a /var/lib/hearth/*.json "$sv/var/lib/hearth/" 2>/dev/null || true; sudo rm -rf /var/lib/hearth/{jellyfin,apps} /var/home/sam
 echo '{"media": {"on": true, "reach": "home"}}' > "$h/.config/nimbus/home-server.json"; echo '{"media": {"on": true, "reach": "home"}}' > "$sv/etc/hearth/home-server.json"; sudo chown -R 1000:1000 "$h"
