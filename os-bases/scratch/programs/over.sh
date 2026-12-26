@@ -17,7 +17,7 @@ cp "$sys"/usr/lib/udev/rules.d/*{libfprint,fprint,mtp}* "$root/usr/lib/udev/rule
 [ -x "$sys/usr/libexec/hearth-disk/e4defrag" ] && install -m755 "$sys/usr/libexec/hearth-disk/e4defrag" "$root/bin/"
 # This branch's Hearth: Mantel's helpers, root's, hearth-sys, the list and the checks.
 git -C "$repo" diff --name-only --diff-filter=d "$2" HEAD | while read -r f; do
-  case "$f" in hosts/linux/desktop/shell/*) to="usr/share/nimbus/desktop/${f#hosts/linux/desktop/}" ;; os/system_files/usr/*) to="${f#os/system_files/}" ;; *) continue ;; esac
+  case "$f" in hosts/linux/desktop/shell/*|hosts/linux/desktop/theme/*) to="usr/share/nimbus/desktop/${f#hosts/linux/desktop/}" ;; os/system_files/usr/*) to="${f#os/system_files/}" ;; *) continue ;; esac
   cp "$repo/$f" "$root/$to"; if head -c2 "$repo/$f" | grep -q '^#!'; then chmod 755 "$root/$to"; fi; echo "over: $to"; done
 grep -rlIE '^#!' "$root/usr/libexec/nimbus" | while read -r f; do head -c2 "$f" | grep -q '^#!' && chmod 755 "$f"; done || true   # (as 10-qt.sh does)
 cargo build --release --manifest-path "$here/services/hearth-sys/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target" 2>&1 | tail -1

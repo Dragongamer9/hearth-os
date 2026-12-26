@@ -164,6 +164,7 @@ if os.environ.get('QT_READ', '1') == '1':
     me(ipc + 'devicewatch drive /dev/nothing "HOLIDAY PICTURES"')
     check('a question on the screen is read out', pc.until('grep -q "HOLIDAY PICTURES is plugged in" ' + READ, 10), pc.run('cat ' + READ)[0])
     pc.picture('hearth-scratch-programs-reader')
+    say('who it hears: ' + pc.run('grep "^(" %s; grep -i "accessib" /home/chris/.local/share/nimbus/*.log | tail -5; tr "\\0" "\\n" < /proc/$(pgrep -o quickshell)/environ | grep -iE "a11y|access|at_spi|DBUS"; ls -la /run/user/1000/at-spi' % READ)[0].replace('\n', ' | '))
     pc.key('left')
     check('and the button that is picked', pc.until('grep -q ", button" ' + READ, 8), pc.run('cat ' + READ)[0])
     pc.key('esc')
