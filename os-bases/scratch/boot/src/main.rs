@@ -38,7 +38,18 @@ use uefi::proto::loaded_image::LoadedImage;
 use uefi::proto::media::file::{Directory, File, FileAttribute, FileInfo, FileMode, RegularFile};
 use uefi::proto::media::fs::SimpleFileSystem;
 use uefi::runtime::{self, ResetType, VariableAttributes, VariableVendor};
-use uefi::{CStr16, CString16, print, println, system};
+use uefi::{CStr16, CString16, system};
+
+// What's said goes to the PC's screen and serial line. One that doesn't take it (a serial line nobody reads) must never keep the PC from
+// starting: uefi's own print! stops hearth-boot, and turns the PC off, when a line can't be written.
+macro_rules! print {
+    ($($t:tt)*) => {{
+        let _ = system::with_stdout(|o| core::fmt::Write::write_fmt(o, format_args!($($t)*)));
+    }};
+}
+macro_rules! println {
+    ($($t:tt)*) => { print!("{}\n", format_args!($($t)*)) };
+}
 
 // ------------------------------------------------------------------ files on the EFI partition
 

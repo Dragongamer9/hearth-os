@@ -8,6 +8,7 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
 
 fails = []
@@ -39,8 +40,8 @@ def straight(ppm):
 
 
 class Pc:
-    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False):
-        """typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
+    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False):
+        """deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
         gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
         self.tag = tag
         self.inside = False
@@ -59,6 +60,9 @@ class Pc:
         self.mon = self.connect('mon.sock')
         self.sh = self.connect('sh.sock')
         self.con = self.connect('con.sock') if typed else None
+        if typed and not deaf:
+            # (Read as it comes: each letter takes a place in the socket, and after a few hundred the serial line stands still.)
+            threading.Thread(target=self.drain, daemon=True).start()
 
     def connect(self, path):
         for _ in range(100):
@@ -71,6 +75,13 @@ class Pc:
                     raise SystemExit('QEMU ended: ' + open('qemu-%s.log' % self.tag).read()[-1500:])
                 time.sleep(0.2)
         raise SystemExit('no ' + path)
+
+    def drain(self):
+        try:
+            while self.con.recv(65536):
+                pass
+        except OSError:
+            pass
 
     def serial(self, keys):
         self.con.sendall(keys.encode())

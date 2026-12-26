@@ -206,7 +206,22 @@ def menu():
         check('with the right start line', 'hearth.slot=a' in t and (line in t if line else 'installer' not in t and 'safe' not in t), t)
         pc.p.kill()
         pc.p.wait()
-    finish(pc)
+    finish(deaf())
+
+
+def deaf():
+    """A serial line that nobody reads: it goes on all the same (it used to stop there and turn the PC off)."""
+    img, nvme, sata, vars_ = A
+    for nobody in (False, True):
+        pc = Pc('deaf%d' % nobody, stick(img, vars_) + own(nvme, sata), [], gl=False, memory=1024, typed=True, deaf=nobody)
+        begun = time.time()
+        while time.time() - begun < 60 and pc.p.poll() is None:
+            time.sleep(0.5)
+        say('the serial line %s: after %d s QEMU is %s; hearth-boot %s' % ('nobody reads' if nobody else 'read', time.time() - begun, 'still going' if pc.p.poll() is None else 'gone', 'spoke' if "Hearth's boot loader" in pc.console() else 'said nothing that was kept'))
+        check('it goes on with a serial line %s' % ('that stands still' if nobody else 'that works'), pc.p.poll() is None)
+        pc.p.kill()
+        pc.p.wait()
+    return pc
 
 
 def install():
@@ -267,4 +282,4 @@ def installed():
     finish(pc)
 
 
-{'menu': menu, 'stick': try_stick, 'install': install, 'installed': installed}[HOW]()
+{'menu': menu, 'deaf': lambda: finish(deaf()), 'stick': try_stick, 'install': install, 'installed': installed}[HOW]()

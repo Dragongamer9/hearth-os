@@ -22,8 +22,13 @@ jobs:
   menu:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # before: hearth-boot as it was in the last green run before this branch, for comparing.
+    strategy: { fail-fast: false, matrix: { boot: [now, before] } }
+    name: "menu (${{ matrix.boot }})"
     steps:
       - uses: actions/checkout@v4
+      - if: ${{ matrix.boot == 'before' }}
+        run: rm -rf os-bases/scratch/boot os-bases/scratch/state; git fetch -q --depth 1 origin 7da2bcef5ca00d75c4b5b5f214ab3f51fb05fffa; git checkout FETCH_HEAD -- os-bases/scratch/boot os-bases/scratch/state; grep -c 'if held || asked || installer' os-bases/scratch/boot/src/main.rs || true
       - name: The stick's start menu
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk dosfstools netpbm >/dev/null; sudo chmod 666 /dev/kvm || true
@@ -35,8 +40,10 @@ jobs:
           for d in nvme sata; do truncate -s 200M w/$d.img; printf 'label: gpt\nstart=2048, size=204800, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\n' | sfdisk -q w/$d.img; done
           truncate -s 100M w/esp; mkfs.vfat -F 32 w/esp >/dev/null; mmd -i w/esp ::/EFI ::/EFI/Microsoft ::/EFI/Microsoft/Boot; echo x > w/x; mcopy -i w/esp w/x ::/EFI/Microsoft/Boot/bootmgfw.efi; dd if=w/esp of=w/nvme.img bs=1M seek=1 conv=notrunc status=none
           cp /usr/share/OVMF/OVMF_VARS_4M.fd w/vars.fd; cd w
-          timeout 900 python3 ../$s/session/own_drives.py menu stick.img nvme.img sata.img vars.fd > menu.log 2>&1 && r=0 || r=$?
-          cat -v menu.log | cut -c1-500 | tail -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=The start menu::/"; echo; exit $r
+          timeout 900 python3 ../$s/session/own_drives.py ${{ matrix.boot == 'now' && 'menu' || 'deaf' }} stick.img nvme.img sata.img vars.fd > menu.log 2>&1 && r=0 || r=$?
+          cat -v menu.log | cut -c1-500 | tail -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=The start menu, ${{ matrix.boot }}::/"; echo
+          # (the one from before is only looked at: what it does is in its note)
+          [ "${{ matrix.boot }}" = before ] || exit $r
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
