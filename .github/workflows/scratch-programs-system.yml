@@ -33,6 +33,7 @@ jobs:
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
           gh run download "$PROGRAMS_RUN" -n programs-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
           gh run download "$QT_RUN" -n qt-built -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p
+          for a in 1 2; do gh run download 51956402085 -n recipe-built-$a -D /tmp/p && sudo tar --zstd -xf /tmp/p/built.tar.zst -C out && rm -rf /tmp/p; done
           FROM=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" -q .head_sha); git fetch -q --depth=1 origin "$FROM"; git config --global --add safe.directory "$PWD"; sudo git config --global --add safe.directory "$PWD"
           sudo env "PATH=$PATH" "HOME=$HOME" "PR_MAY_MISS=$PR_MAY_MISS" bash os-bases/scratch/programs/over.sh out "$FROM" > over.log 2>&1 || { tail -40 over.log | note error "over"; exit 1; }
           grep -o 'title=Programs::.*' over.log | note notice "sizes"
@@ -44,6 +45,11 @@ jobs:
             -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.parts=1" > boot.log 2>&1 || true
           grep -aE '58-programs|59-hearth-services' boot.log | tr -d '\r' | cut -c1-900 > c.log || true; grep -aE 'WRONG|Error|Traceback' c.log | sed 's/^\[hearth-init\] *//' | note error "wrong inside"; for n in 58 59; do grep -a " $n-.* ok: \| $n-.*-- " c.log | sed 's/^.*[0-9]-[a-z-]*: //' | cut -c1-150 | head -c 3900 | note notice "right inside $n"; done
           grep -aq 'CHECK-OK 58-programs' boot.log && grep -aq 'CHECK-OK 59-hearth-services' boot.log || { tail -15 boot.log | tr -d '\r' | cut -c1-300 | note error "the end of the start"; exit 1; }
+      - name: An iPhone's pictures
+        if: ${{ !cancelled() && steps.over.outcome == 'success' }}
+        run: |
+          c=0; bash os-bases/scratch/tests.d/59-phone-pictures.sh out > pics.log 2>&1 || c=1
+          tail -20 pics.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=pictures::/"; echo; exit $c
       - name: A person using them
         if: ${{ !cancelled() && steps.over.outcome == 'success' }}
         env: { QT_READ: "1" }
@@ -59,4 +65,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: programs-pictures, path: "hearth-scratch-*.png\nboot.log\nused.log", retention-days: 7, if-no-files-found: ignore }
-# try 11   (Settings' own tests: 51934223260)
+# try 12   (Settings' own tests: 51934223260)
