@@ -16,8 +16,8 @@ Item {
     property bool busy: false
     property int at: 0
     readonly property var picks: [again, before, off]
-    // As drawn at 1920 x 1080, and smaller only where that doesn't fit.
-    readonly property real u: Math.max(0.5, Math.min(1, width / 1060, height / 1000))
+    // The board's measure (1920 x 1080 dots): as much of the screen's height as there.
+    readonly property real u: Math.max(0.42, Math.min(1, width / 1060, height / 1080))
     readonly property color warm: "#ff9a52"
     readonly property color danger: "#ff5d5d"
 
@@ -95,6 +95,15 @@ Item {
         gradient: main ? fire : null
         Gradient { id: fire; orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#ff7a2e" } GradientStop { position: 1; color: "#ffa34b" } }
         Accessible.role: Accessible.Button; Accessible.name: text; Accessible.focusable: true; Accessible.focused: lit; Accessible.onPressAction: root.press(n)
+        Repeater {
+            // the soft light around it
+            model: b.lit ? 15 : 0
+            Rectangle {
+                required property int index
+                anchors { fill: parent; margins: -(9 + index * 3) * root.u; topMargin: -(3 + index * 3) * root.u; bottomMargin: -(13 + index * 3) * root.u }
+                radius: height / 2; color: "transparent"; border.width: 3 * root.u; border.color: Qt.rgba(1, 0.54, 0.24, 0.17 * Math.pow(1 - index / 15, 2))
+            }
+        }
         Rectangle { visible: b.lit; anchors { fill: parent; margins: -6 * root.u } radius: height / 2; color: "transparent"; border.width: 3 * root.u; border.color: root.warm }
         Row {
             id: row
@@ -116,7 +125,7 @@ Item {
     Image { anchors.fill: parent; visible: root.width * 1.12 * 9 / 16 < root.height; source: visible ? "file://" + root.wall : ""; fillMode: Image.PreserveAspectCrop }
     Rectangle { anchors.fill: parent; color: Qt.rgba(0.04, 0.027, 0.02, 0.55) }
 
-    readonly property bool low: height < 800 * u + 180          // no room for the clock over the card
+    readonly property bool low: height < 1000 * u          // no room for the clock over the card
     Column {
         visible: !root.low
         anchors.horizontalCenter: parent.horizontalCenter
@@ -149,7 +158,7 @@ Item {
             Item { width: 1; height: 32 * root.u }
             Flow {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(parent.width, again.implicitWidth + before.implicitWidth + spacing); spacing: 18 * root.u
+                width: Math.min(parent.width, again.implicitWidth + before.implicitWidth + spacing + 2); spacing: 18 * root.u
                 Btn { id: again; n: 0; main: true; text: "Restart and try again"; d: "<path d='M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 4v4.5h-4.5'/>" }
                 Btn { id: before; n: 1; text: "Start the Hearth from before"; d: "<path d='M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2'/>" }
             }

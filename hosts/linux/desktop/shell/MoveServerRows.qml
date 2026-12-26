@@ -17,6 +17,10 @@ SetBase {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
         Text { text: "Finish moving your home server"; color: Theme.text; font.family: Theme.font; font.pixelSize: 19; font.weight: Font.DemiBold }
         Text { width: parent.width; topPadding: 4; bottomPadding: 6; text: "Most of it happens by itself. Without internet it waits, says so here, and goes on by itself."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.WordWrap }
-        MoveServerLines { id: lines; width: parent.width; move: move; on: ms.visible && ms.Window.window !== null && ms.Window.window.visible }
+        // (the card's lines, in Settings' own measure)
+        Item {
+            width: parent.width; height: lines.implicitHeight * lines.scale
+            MoveServerLines { id: lines; scale: 0.78; transformOrigin: Item.TopLeft; width: parent.width / scale; move: move; on: ms.visible && ms.Window.window !== null && ms.Window.window.visible }
+        }
     }
 }

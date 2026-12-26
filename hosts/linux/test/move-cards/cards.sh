@@ -6,8 +6,10 @@ set -uo pipefail
 root="$(cd "$(dirname "$0")/../../../.." && pwd)"; here="$root/hosts/linux/test/move-cards"; o="$(realpath -m "$1")"; mkdir -p "$o"; bad=0
 no() { echo "::error title=The move's cards::$*"; bad=1; }
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 LANG=C.UTF-8 XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home TZ=America/Chicago
-mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus"; chmod 700 "$XDG_RUNTIME_DIR"
-echo '{"look": "hearth", "mode": "dark", "defaults": 2}' > "$HOME/.config/nimbus/desktop.json"
+mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus" "$HOME/.config/labwc"; chmod 700 "$XDG_RUNTIME_DIR"
+echo '{"look": "hearth", "mode": "dark", "defaults": 2}' > "$HOME/.local/share/nimbus/desktop.json"
+# (the login screen's own window manager shows its one window over the whole screen)
+echo '<labwc_config><windowRules><windowRule title="Hearth: your files*" serverDecoration="no"><action name="ToggleFullscreen"/></windowRule></windowRules></labwc_config>' > "$HOME/.config/labwc/rc.xml"
 pgrep -x labwc >/dev/null || { labwc > "$o/labwc.log" 2>&1 & }
 for _ in $(seq 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
 WAYLAND_DISPLAY="$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? | head -1)")"; export WAYLAND_DISPLAY
@@ -23,7 +25,8 @@ start() { quickshell -p "$ui" > "$o/$1.log" 2>&1 & qs=$!; for _ in $(seq 40); do
 stop() { kill $qs; wait $qs 2>/dev/null; grep -E 'ReferenceError|TypeError|Unable to assign|is not defined|Cannot read|failed to load|is not a type|unavailable|Cannot open|Binding loop|Cannot assign' "$o/$1.log" | sort -u | head -6 | while read -r l; do echo "::error title=$1::$l"; done; ! grep -qE 'ReferenceError|TypeError|Unable to assign|is not defined|failed to load|is not a type|unavailable|Binding loop|Cannot assign' "$o/$1.log" || bad=1; }
 screen() { wlr-randr --output HEADLESS-1 --custom-mode "$1" --scale "$2" || no "no screen of $1"; sleep 1; }
 pc() { rm -rf /tmp/pc "$XDG_RUNTIME_DIR/hearth-move-asked"; mkdir -p /tmp/pc/data/system; for f in "$@"; do echo '{}' > "/tmp/pc/$f"; done; }
-key() { for k in "$@"; do wtype -k "$k"; sleep 0.35; done; }
+# (one keyboard for all of them, there a moment before the first and after the last: a key pressed just as it comes or goes is lost)
+key() { local a=(-s 250); for k in "$@"; do a+=(-k "$k" -s 350); done; wtype "${a[@]}"; sleep 0.3; }
 SIZES=("100 1920x1080 1" "150 1920x1080 1.5" "200 3840x2160 2" "1280x800 1280x800 1")
 
 for z in "${SIZES[@]}"; do

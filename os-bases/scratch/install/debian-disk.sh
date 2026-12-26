@@ -72,7 +72,11 @@ p=/dev/vda3; [ -b $p ] || bad "its partition isn't there"
 mount -t btrfs -o subvol=root "$p" /m && mkdir -p /h && mount -t btrfs -o subvol=home "$p" /h || bad "its partition doesn't open"
 mount -t ext4 /dev/vda2 /b || bad "its kernels' partition doesn't open"
 [ -s /b/files ] || { (cd / && find m h -type f -exec sha256sum {} + ) > /b/files; sync; say "wrote down $(wc -l < /b/files) files"; }
-(cd / && sha256sum -c /b/files 2>&1 | grep -v ': OK$') > /run/wrong; [ -s /run/wrong ] && { cat /run/wrong; bad "files aren't what they were"; }
+(cd / && sha256sum -c /b/files 2>&1 | grep -v ': OK$') > /run/wrong
+# Somebody used the desktop in the new Hearth: its settings file is the one both use, and it's fine when all that was in it still is (vm-move.sh's
+# debian_starts takes that only from a test in which somebody did).
+d=/h/sam/.local/share/nimbus/desktop.json; if grep -q 'nimbus/desktop.json: FAILED' /run/wrong && grep -q '"look": *"glass"' $d && grep -q '"mode": *"dark"' $d; then say "DESKTOP-SETTINGS-WRITTEN: $(tr -d '\n' < $d | cut -c1-300)"; sed -i '/nimbus\/desktop.json: FAILED/d; /WARNING: 1 of .* did NOT match/d' /run/wrong; fi
+[ -s /run/wrong ] && { cat /run/wrong; bad "files aren't what they were"; }
 say "DEBIAN-STARTED: $(wc -l < /b/files) files are what they were"; df -k /h | tail -1
 [ -b /dev/vdb ] && mount -t ext4 -o ro /dev/vdb /t 2>/dev/null && [ -f /t/run.sh ] && { sh /t/run.sh || bad "the steps"; say DEBIAN-STEPS-DONE; }
 umount /t /b /h /m 2>/dev/null; sync; poweroff -f

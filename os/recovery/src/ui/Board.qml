@@ -201,6 +201,15 @@ Item {
                 Item {
                     visible: !!board.fx
                     width: go.width; height: visible ? go.height : 0
+                    Repeater {
+                        // the soft light around it
+                        model: board.app.sel === 0 ? 15 : 0
+                        Rectangle {
+                            required property int index
+                            anchors { fill: go; margins: -(9 + index * 3) * board.u; topMargin: -(3 + index * 3) * board.u; bottomMargin: -(13 + index * 3) * board.u }
+                            radius: height / 2; color: "transparent"; border.width: 3 * board.u; border.color: Qt.rgba(1, 0.54, 0.24, 0.17 * Math.pow(1 - index / 15, 2))
+                        }
+                    }
                     Rectangle { visible: board.app.sel === 0; anchors { fill: go; margins: -6 * board.u } radius: height / 2; color: "transparent"; border.color: "#ff9a52"; border.width: 3 * board.u }
                     Rectangle {
                         id: go

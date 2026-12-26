@@ -40,7 +40,8 @@ grep -q '^moved server: everything worked' "$w/used.txt" || { grep -a "WRONG" "$
 cp "$w"/hearth-scratch-moved-*.png "$out/" 2>/dev/null || true
 # (That was another kind of virtual PC, with the drive at another place on the board: this firmware has thrown its own line for it away and would put the new one
 # after its shell. Which one starts first is looked at in 79 and 86; here a firmware that knows nothing starts what the drive itself says, and that's Debian too.)
-rm -f "$v"; debian_starts deb1 "$pc" "$v"
+# Somebody signed in and used the desktop, so its settings file may have been written again (with all that was in it).
+export USED=1; rm -f "$v"; debian_starts deb1 "$pc" "$v"
 from_stick undo "$pc" undo "$v" || fail "undoing"; has undo UNDONE
 sfdisk -d "$pc" | grep -v '^device' | sed "s#$pc##" | diff "$w/table.before" - || fail "the partitions aren't what they were"; table_right "$pc" "after undoing"
 debian_starts deb2 "$pc" "$v"

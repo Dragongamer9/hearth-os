@@ -12,7 +12,7 @@ from_stick() { # NAME IMG STEPS VARS [WRITES]
 start_it() { # NAME IMG STEPS VARS: what the PC starts by itself
   SECONDS_MOST=900 VARS="$4" "$here/run-disk.sh" "$2" "$w/$1" "$w/$3.steps"
 }
-debian_starts() { start_it "$1" "$2" "${4:-nothing}" "$3" || true; has "$1" DEBIAN-STARTED; hasnt "$1" DEBIAN-FAILED; }
+debian_starts() { start_it "$1" "$2" "${4:-nothing}" "$3" || true; has "$1" DEBIAN-STARTED; hasnt "$1" DEBIAN-FAILED; [ -n "${USED:-}" ] || hasnt "$1" DESKTOP-SETTINGS-WRITTEN; }
 PLAN='.systems[0] | {disk, id, uuid, kargs: ["console=ttyS0", "hearth.test=1", "hearth.test.run=/dev/vdb"]}'
 move_steps() {
   steps nothing < <(echo true)

@@ -11,7 +11,9 @@ use serde_json::{json, Value};
 
 pub fn reads(page: &str, st: &St) -> Vec<Rd> {
     match page {
-        "hs-overview" => vec![rd("status", H::Hs, &["status"]), rd("drives", H::Hs, &["drives"]), rd("appsq", H::Apps, &["quick"])],
+        // (while a moved home server isn't all there, only what changes by itself is looked at again)
+        "hs-overview" if crate::cats::moved::going(st) && st.d.contains_key("drives") => vec![rd("status", H::Hs, &["status"]), crate::cats::moved::server()],
+        "hs-overview" => vec![rd("status", H::Hs, &["status"]), rd("drives", H::Hs, &["drives"]), rd("appsq", H::Apps, &["quick"]), crate::cats::moved::server()],
         "hs-setup" => {
             let mut v = vec![rd("status", H::Hs, &["status"])];
             if !st.d.contains_key("cands") {
@@ -26,6 +28,9 @@ pub fn reads(page: &str, st: &St) -> Vec<Rd> {
 
 pub fn follow(page: &str, slot: &str, st: &St) -> Vec<Rd> {
     let c = st.get("col");
+    if page == "hs-overview" {
+        return if slot == "tslogin" { crate::cats::moved::code(st) } else { Vec::new() };
+    }
     if page == "hs-setup" {
         // The sign-in QR code, drawn here from qrencode (the same tool the helper makes its picture with).
         let l = st.get("login");
@@ -44,6 +49,7 @@ pub fn follow(page: &str, slot: &str, st: &St) -> Vec<Rd> {
 
 pub fn live(page: &str, st: &St) -> bool {
     match page {
+        "hs-overview" => crate::cats::moved::going(st),
         "hs-setup" => st.ln("step") as i64 == 1 && st.d.contains_key("login") && s(st.get("status"), "tailscale.state") != "Running",
         _ => {
             let c = st.get("col");
@@ -164,6 +170,7 @@ pub fn overview<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     if b(stv, "error") || at(stv, "helper") == &Value::Bool(false) {
         rs.add(words(p, if b(stv, "error") { s(stv, "error") } else { "Parts of Home server come with the Hearth OS update that brings it (Samba, Tailscale): what you choose here is kept.".into() }));
     }
+    crate::cats::moved::finish(p, st, &mut rs);
     // What needs a look.
     let mut attention: Vec<(String, &'static str, &'static str)> = Vec::new();
     if has_cfg {

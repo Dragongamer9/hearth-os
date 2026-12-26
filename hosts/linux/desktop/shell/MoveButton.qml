@@ -31,6 +31,15 @@ Rectangle {
     Keys.onReturnPressed: go()
     Keys.onEnterPressed: go()
     Keys.onSpacePressed: go()
+    Repeater {
+        // the soft light around it
+        model: b.activeFocus ? 15 : 0
+        Rectangle {
+            required property int index
+            anchors { fill: parent; margins: -(9 + index * 3) * 1; topMargin: -(3 + index * 3) * 1; bottomMargin: -(13 + index * 3) * 1 }
+            radius: height / 2; color: "transparent"; border.width: 3 * 1; border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.17 * Math.pow(1 - index / 15, 2))
+        }
+    }
     Rectangle {
         visible: b.activeFocus
         anchors { fill: parent; margins: -6 }

@@ -91,7 +91,8 @@ PanelWindow {
             id: card
             readonly property bool server: w.page === "finish"
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: server ? -parent.height * 0.055 * fit : -parent.height * 0.03 * fit
+            // (a little above the middle, as drawn, and never past the edge)
+            anchors.verticalCenterOffset: -Math.max(0, Math.min(parent.height * (server ? 0.055 : 0.03), (parent.height - height * fit) / 2 - 12))
             width: server ? 1100 : 1000
             height: body.implicitHeight + (server ? 96 : 104)
             // As drawn, or smaller where that doesn't fit.

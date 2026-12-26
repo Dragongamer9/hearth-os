@@ -33,6 +33,7 @@ pub mod kde;
 pub mod hs;
 pub mod link;
 pub mod models;
+pub mod moved;
 pub mod net;
 pub mod pers;
 pub mod printers3d;
