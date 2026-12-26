@@ -38,7 +38,9 @@ from_stick move "$pc" try "$v" || fail "the move"; has move MOVED
 (cd "$w" && timeout 2400 python3 "$here/session/moved_server.py" "$pc" "$v" 'correct horse' $kdf) 2>&1 | tee "$w/used.txt" || true
 grep -q '^moved server: everything worked' "$w/used.txt" || { grep -a "WRONG" "$w/used.txt" | cut -c1-900 | head -6; echo "FAILED: the server in its container"; exit 1; }
 cp "$w"/hearth-scratch-moved-*.png "$out/" 2>/dev/null || true
-debian_starts deb1 "$pc" "$v"
+# (That was another kind of virtual PC, with the drive at another place on the board: this firmware has thrown its own line for it away and would put the new one
+# after its shell. Which one starts first is looked at in 79 and 86; here a firmware that knows nothing starts what the drive itself says, and that's Debian too.)
+rm -f "$v"; debian_starts deb1 "$pc" "$v"
 from_stick undo "$pc" undo "$v" || fail "undoing"; has undo UNDONE
 sfdisk -d "$pc" | grep -v '^device' | sed "s#$pc##" | diff "$w/table.before" - || fail "the partitions aren't what they were"; table_right "$pc" "after undoing"
 debian_starts deb2 "$pc" "$v"
