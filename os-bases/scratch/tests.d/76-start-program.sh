@@ -73,7 +73,8 @@ echo "turned off from the start menu three times: still the same start program a
 DATA_MIB=1024 "$here/disk.sh" "$out" "$w/sp.img" 'good=a' good 'hearth.test.run=/dev/vdb loglevel=4' >/dev/null
 steps deaf < <(echo 'echo STARTED-UNHEARD')
 unheard() { # NAME DISK STEPS: started with that second serial line; run-disk.sh's answer
-  local nobody r=0; rm -f "$w/deaf.sock"
+  # (with room for a few signs only: the usual 200 KB took everything hearth-boot said, so nothing was ever refused and this showed nothing)
+  local nobody r=0 room; rm -f "$w/deaf.sock"; room="$(sysctl -n net.core.wmem_default)"; sudo sysctl -qw net.core.wmem_default=4608
   python3 - "$w/deaf.sock" <<'P' &
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX)
@@ -84,11 +85,12 @@ time.sleep(400)
 P
   nobody=$!
   "$here/run-disk.sh" "$2" "$w/$1" "$3" -serial mon:stdio -chardev "socket,id=deaf,path=$w/deaf.sock,server=on,wait=off" -serial chardev:deaf || r=$?
-  kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true; return $r
+  sudo sysctl -qw net.core.wmem_default="$room"; kill $nobody 2>/dev/null || true; wait $nobody 2>/dev/null || true; return $r
 }
 unheard deaf "$w/sp.img" "$w/deaf.steps" || fail "a serial line nobody reads kept it from starting"
 has deaf STARTED-UNHEARD; hasnt deaf PANIC; hasnt deaf 'a mistake of its own'
-# ... and one that panics there says nothing through the line that refused (not even on the one that's read), and still gives way
+# ... and one that panics there says nothing through the line that refused (not even on the one that's read), and still gives way. (Its
+# silence is also what shows that the line really refused: it speaks when nothing did, as in the steps above.)
 echo newer > "$w/panic"; mcopy -o -i "$w/sp.img@@1M" "$w/panic" ::/hearth/panic
 steps mute "$w/panics.efi" < <(cat <<'S'
 if [ ! -f /home/hearth/put ]; then hearth-update boot /run/test/panics.efi || exit 1; : > /home/hearth/put; sync; exit 10; fi
