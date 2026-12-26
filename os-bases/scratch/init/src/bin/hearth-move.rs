@@ -1,0 +1,45 @@
+//! hearth-move: a PC moves from Hearth OS on Debian to this Hearth, beside it, and back (src/moving.rs). Run as root.
+//!
+//!   hearth-move look [--read-all]   JSON: what's there and what a move would be. Changes nothing (on Debian too)
+//!   hearth-move run                 {"disk", "id", "uuid"} from `look` on stdin, from the USB stick; "stage: {json}" lines, then
+//!                                   "result: {json}" or "error: ..."
+//!   hearth-move undo                the same on stdin, from the stick or from Debian: all of it taken out again
+//!   hearth-move keep | back         in the new Hearth: it starts first from now on | the one from before does again
+//!   hearth-move status              JSON: is there another Hearth beside this one, and which starts first now
+//!
+//! `run` and `undo` with --only take the one Hearth OS on Debian there is, instead of being told on stdin.
+
+use hearth_init::moving;
+use serde_json::Value;
+
+fn told(args: &[String]) -> Result<Value, String> {
+    if args.iter().any(|a| a == "--only") {
+        return moving::only_one();
+    }
+    let mut t = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut t).map_err(|e| e.to_string())?;
+    serde_json::from_str(&t).map_err(|_| "the plan can't be read".into())
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let r = match args.first().map(String::as_str) {
+        Some("look") => {
+            println!("{}", moving::look(args.iter().any(|a| a == "--read-all")));
+            Ok(())
+        }
+        Some("status") => {
+            println!("{}", moving::status());
+            Ok(())
+        }
+        Some("run") => told(&args).and_then(|v| moving::run(&v)).map(|r| println!("result: {r}")),
+        Some("undo") => told(&args).and_then(|v| moving::undo(&v)).map(|r| println!("result: {r}")),
+        Some("keep") => moving::put_first(true),
+        Some("back") => moving::put_first(false),
+        _ => Err("hearth-move look [--read-all] | run | undo | keep | back | status".into()),
+    };
+    if let Err(e) = r {
+        println!("error: {e}");
+        std::process::exit(1);
+    }
+}

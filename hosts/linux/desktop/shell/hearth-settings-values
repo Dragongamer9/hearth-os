@@ -850,6 +850,9 @@ def r_os_update():
 
 
 def r_updates():
+    # "Restart without your system changes" is picked in a menu before Hearth starts, which Hearth from scratch doesn't have.
+    if shutil.which('hearth-update') and not shutil.which('bootc'):
+        put(safe_start_off='Not on this Hearth yet: it has no menu before it starts to pick this in')
     r_pc()
     with LOCK:
         ver = OUT.get('hearth', '')

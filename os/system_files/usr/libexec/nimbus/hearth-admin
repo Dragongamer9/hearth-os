@@ -415,6 +415,8 @@ def recovery_next_start():
     flag in GRUB's environment block, which hearth-recovery clears when its menu opens). Nothing else about starting
     changes, and the next start after that is a normal one."""
     tool = '/usr/libexec/nimbus/hearth-recovery'
+    if from_scratch():
+        fail('this Hearth has no Recovery menu before it starts yet')
     if not os.path.exists(tool):
         fail('this system doesn\'t have Hearth Recovery')
     r = subprocess.run([tool, '--next-start'], capture_output=True, text=True)

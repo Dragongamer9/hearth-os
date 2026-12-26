@@ -1214,6 +1214,12 @@ var ENTRIES = [
 "i": "restart"
 },
 {
+"t": "Turn the screen by itself",
+"p": "display",
+"d": "The built-in screen turns the way you hold this PC",
+"i": "restart"
+},
+{
 "t": "Refresh rate",
 "p": "display",
 "d": "A higher rate gives smoother motion, but also uses more power",

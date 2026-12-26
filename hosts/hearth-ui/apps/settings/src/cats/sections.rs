@@ -598,6 +598,11 @@ fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R]) -> Vec<El
             if matches!(x.v, V::S("a.stickyKeys" | "a.slowKeys" | "a.mouseKeys", _)) && s(v, "access_keys") == "no" {
                 line_v = Some("Needs Firebox (saved)".into());
             }
+            // Hearth from scratch has no menu before its start to pick this in: the reason instead, and the button off.
+            let off = x.label == "Restart without your system changes" && !s(v, "safe_start_off").is_empty();
+            if off {
+                line_v = Some(s(v, "safe_start_off"));
+            }
             let line = line_v.as_deref().unwrap_or(x.line);
             match x.v {
                 V::K(key) => grow(p, x.go, x.label, line, value_chev(p, &s(v, key)), Some(Msg::Go(x.go)), last),
@@ -617,7 +622,7 @@ fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R]) -> Vec<El
                         Act::Run(cmd) => Msg::Run(cmd),
                         Act::Later => Msg::Banner(99),
                     };
-                    let b = btn(p, label, BtnKind::Normal, false, Some(m));
+                    let b = btn(p, label, BtnKind::Normal, false, (!off).then_some(m));
                     grow(p, x.go, x.label, line, b, None, last)
                 }
             }
