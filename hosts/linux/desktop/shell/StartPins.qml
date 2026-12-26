@@ -46,7 +46,7 @@ Item {
         if (prev) list.push({ label: "Move left", icon: "back", run: () => put(c.key, prev.key, "before") });
         if (next) list.push({ label: "Move right", icon: "forward", run: () => put(c.key, next.key, "after") });
         if (inside) list.push({ label: "Take out of the folder", icon: "folder", run: () => setMenu({ folders: P.takeOut(folders, c.app) }) });
-        else if (prev && !c.folder) list.push({ label: prev.folder ? "Put in " + prev.folder.name : "Put in a folder with " + (appOf(prev.app) || { name: "it" }).name, icon: "folder", run: () => put(c.key, prev.key, "on") });
+        else if (prev && !c.folder) list.push({ label: prev.folder ? "Put in " + prev.folder.name : "Put in a folder with " + (appOf(prev.app) || { name: "that app" }).name, icon: "folder", run: () => put(c.key, prev.key, "on") });
         if (c.folder) {
             list.push({ label: "Open", icon: "open", run: () => run(i) });
             list.push({ label: "Take the folder apart", icon: "undo", run: () => setMenu({ folders: folders.filter(f => f.id !== c.folder.id) }) });

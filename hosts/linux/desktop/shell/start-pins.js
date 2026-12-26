@@ -8,9 +8,11 @@ function foldersOf(v) {
     var out = [], seen = {}, had = {};
     (Array.isArray(v) ? v : []).forEach(function (f) {
         if (!f || typeof f !== "object" || typeof f.id !== "string" || seen[f.id]) return;
-        var items = (Array.isArray(f.items) ? f.items : []).filter(function (x) { if (typeof x !== "string" || had[x]) return false; had[x] = true; return true; });
+        var items = (Array.isArray(f.items) ? f.items : []).filter(function (x) { return typeof x === "string" && !had[x]; })
+            .filter(function (x, i, a) { return a.indexOf(x) === i; });
         if (items.length < 2) return;                      // one app alone isn't a folder
         seen[f.id] = true;
+        items.forEach(function (x) { had[x] = true; });
         out.push({ id: f.id, name: typeof f.name === "string" && f.name.trim() ? f.name.trim().slice(0, 40) : "Folder", items: items });
     });
     return out;
