@@ -577,7 +577,7 @@ def bring():
         with open(at + '/steamapps/appmanifest_%s.acf' % appid, 'w') as f:
             f.write('"AppState"\n{\n\t"appid"\t\t"%s"\n\t"name"\t\t"%s"\n\t"StateFlags"\t\t"4"\n\t"installdir"\t\t"%s"\n\t"SizeOnDisk"\t\t"300000"\n}\n' % (appid, name, name))
     win, at, said = drive('win', '4G', ['mkfs.ntfs', '-F', '-Q', '-q', '-L', 'Windows'], 'ntfs3')
-    games, at2, more_said = drive('games', '600M', ['mkfs.ext4', '-q', '-L', 'GAMES'], 'ext4')
+    games, at2, more_said = drive('games', '600M', ['mke2fs', '-t', 'ext4', '-F', '-q', '-L', 'GAMES'], 'ext4')
     os.makedirs(at + '/Windows/System32')
     os.makedirs(at + '/Users/sam/Documents')
     with open(at + '/Users/sam/Documents/letter.txt', 'w') as f:
