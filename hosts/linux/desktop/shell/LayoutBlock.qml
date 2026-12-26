@@ -219,9 +219,11 @@ Item {
     Component {
         id: cShow
         Item {   // a thin strip at the end of the bar
-            implicitWidth: blk.vertical ? blk.side : 10
-            implicitHeight: blk.vertical ? 10 : blk.side
+            implicitWidth: blk.vertical ? blk.side : Settings.theme === "plasma" ? 30 : 10
+            implicitHeight: blk.vertical ? (Settings.theme === "plasma" ? 30 : 10) : blk.side
+            Icon { visible: Settings.theme === "plasma"; anchors.centerIn: parent; name: "display"; size: 18; color: sa.containsMouse ? Theme.accent : Theme.text }
             Rectangle {
+                visible: Settings.theme !== "plasma"
                 anchors.centerIn: parent
                 width: blk.vertical ? parent.width - 8 : 1; height: blk.vertical ? 1 : parent.height - 8
                 color: sa.containsMouse ? Theme.accent : Theme.line

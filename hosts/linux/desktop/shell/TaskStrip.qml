@@ -40,6 +40,7 @@ Item {
         const a = t.appId || "";
         return /quickshell/i.test(a) || (a === "" && /^(Hearth Settings|Task Manager|Files)$/.test(t.title || ""));
     }
+    readonly property bool kde: Settings.theme === "plasma"      // its open apps have their line on the inner side
     readonly property var taskItems: {
         const out = [], byKey = {};
         void AppEntries.rev;
@@ -255,7 +256,7 @@ Item {
         }
         Rectangle {   // Show desktop. Glass board 1's pill has no strip at the end.
             id: showDesk
-            visible: Theme.lookBar.mark !== "dot"
+            visible: Theme.lookBar.mark !== "dot" && !Theme.whole     // (a whole theme has its own at the bar's end)
             implicitWidth: strip.vertical ? strip.side * 0.62 : 8
             implicitHeight: strip.vertical ? 8 : strip.side * 0.62
             Layout.alignment: Qt.AlignCenter
@@ -311,10 +312,11 @@ Item {
             anchors.fill: parent
             // Mantel refreshed (board 10; the look's "bar": {tiles: true}): each app is its own rounded tile.
             // Glass (board 1, mark "dot"): the icon itself is the rounded square, not a clear-glass plate.
-            readonly property bool tiles: Theme.lookBar.tiles === true
+            // (a whole theme: plain icons, a plate only under the pointer and behind the app in front)
+            readonly property bool tiles: Theme.lookBar.tiles === true && !Theme.whole
             readonly property bool glassIcon: Theme.lookBar.mark === "dot"
             radius: glassIcon ? Theme.r(14) : Theme.r(tiles ? 13 : 10)
-            color: glassIcon ? (area.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent") : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
+            color: Theme.whole && !area.containsMouse ? (btn.active ? Qt.rgba(strip.kde ? Theme.accent.r : Theme.text.r, strip.kde ? Theme.accent.g : Theme.text.g, strip.kde ? Theme.accent.b : Theme.text.b, strip.kde ? 0.26 : 0.12) : "transparent") : glassIcon ? (area.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent") : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
             border.width: tiles && !glassIcon ? 1 : 0
             border.color: tiles && Theme.clearTiles ? Theme.tileEdge : Theme.line
         }
@@ -329,15 +331,15 @@ Item {
         }
         Rectangle {   // running mark, on the bar's outer side (a dock's dot): long and lit for the window in front
             visible: btn.active || btn.running
-            readonly property bool tiles: Theme.lookBar.tiles === true   // board 10: an ember line under the open ones
+            readonly property bool tiles: Theme.lookBar.tiles === true && !Theme.whole   // board 10: an ember line under the open ones
             // Glass (board 1, the look's "bar": {mark: "dot"}): a round dot under each open app instead
             readonly property bool dot: Theme.lookBar.mark === "dot"
-            readonly property int len: dot ? 5 : tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
+            readonly property int len: strip.kde ? strip.side - 8 : dot ? 5 : tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
             width: strip.vertical ? (dot ? 5 : 3) : len
             height: strip.vertical ? len : (dot ? 5 : 3)
             radius: dot ? 2.5 : 1.5
-            x: strip.vertical ? (strip.edge === "left" ? 0 : parent.width - width) : (parent.width - width) / 2
-            y: strip.vertical ? (parent.height - height) / 2 : (strip.edge === "top" ? 0 : parent.height - height)
+            x: strip.vertical ? ((strip.edge === "left") !== strip.kde ? 0 : parent.width - width) : (parent.width - width) / 2
+            y: strip.vertical ? (parent.height - height) / 2 : ((strip.edge === "top") !== strip.kde ? 0 : parent.height - height)
             color: dot ? Theme.text : btn.active || tiles ? Theme.accent : Theme.muted
         }
         MouseArea {

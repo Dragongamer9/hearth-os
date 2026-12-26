@@ -36,7 +36,9 @@ Item {
 
     // Rooms replace the 1 2 3 4 desktops (the Mantel overhaul, Dec 12): the bar shows the room; with rooms turned off
     // (Settings › Hearth › Rooms) the desktops come back as before.
-    readonly property bool wanted: sets.length > 1 && Settings.roomsOff === true
+    // KDE Plasma's pager (its whole theme): small screens, two rows, the one you're on filled; there with rooms on too
+    readonly property bool pager: Settings.theme === "plasma" && island
+    readonly property bool wanted: sets.length > 1 && (Settings.roomsOff === true || pager)
     implicitWidth: wanted ? grid.implicitWidth + 8 : 0
     implicitHeight: wanted ? grid.implicitHeight + 8 : 0
 
@@ -50,9 +52,9 @@ Item {
     GridLayout {
         id: grid
         anchors.centerIn: parent
-        flow: root.portrait ? GridLayout.TopToBottom : GridLayout.LeftToRight
-        rows: root.portrait ? -1 : 1
-        columns: root.portrait ? 1 : -1
+        flow: root.portrait && !root.pager ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        rows: root.pager || root.portrait ? -1 : 1
+        columns: root.pager ? Math.max(1, Math.ceil(root.sets.length / 2)) : root.portrait ? 1 : -1
         rowSpacing: 3
         columnSpacing: 3
         Repeater {
@@ -61,13 +63,14 @@ Item {
                 id: pill
                 required property var modelData
                 required property int index
-                implicitWidth: root.island && modelData.active ? root.pillSize * 1.7 : root.pillSize
-                implicitHeight: root.pillSize
-                radius: root.island ? Theme.r(root.pillSize / 2) : 7
-                color: modelData.active ? Theme.accent : pa.containsMouse ? Theme.panel3 : root.island ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.07) : "transparent"
+                implicitWidth: root.pager ? (root.portrait ? 19 : 27) : root.island && modelData.active ? root.pillSize * 1.7 : root.pillSize
+                implicitHeight: root.pager ? (root.portrait ? 13 : 19) : root.pillSize
+                radius: root.pager ? 2 : root.island ? Theme.r(root.pillSize / 2) : 7
+                color: modelData.active ? Theme.accent : pa.containsMouse ? Theme.panel3 : root.pager ? Theme.panel2 : root.island ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.07) : "transparent"
                 Behavior on implicitWidth { NumberAnimation { duration: Theme.quick } }
                 Text {
                     anchors.centerIn: parent
+                    visible: !root.pager
                     text: pill.index + 1
                     color: pill.modelData.active ? Theme.accentInk : Theme.muted
                     font.family: Theme.font

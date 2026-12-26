@@ -32,7 +32,8 @@
         "network",
         "volume",
         "battery",
-        "notifications"
+        "notifications",
+        "showdesktop"
       ]
     },
     "panels": [],
