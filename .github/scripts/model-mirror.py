@@ -192,7 +192,10 @@ def video_items(want, skipped):
         return
     hs = load_source('hearth_home_server', os.path.join(SHELL, 'hearth-home-server'))
     try:
-        files = hs.ltx_files() if want('video:ltx-2.5') else []
+        def ltx(repo, folder, got=[]):
+            got.append(got[0] if got else hf_listing(repo, 'main')[1])
+            return [f for f in got[0] if f['path'].startswith(folder + '/')]
+        files = hs.ltx_files(ltx) if want('video:ltx-2.5') else []
     except Exception as e:  # noqa: BLE001
         files = []
         skipped.append({'group': 'video:ltx-2.5', 'repo': hs.LTX_REPO, 'why': str(e)[:200]})

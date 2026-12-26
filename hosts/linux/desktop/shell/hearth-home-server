@@ -3177,8 +3177,19 @@ LTX_FILES = (('diffusion_models/ltx-2.5-22b-distilled-transformer-nvfp4.safetens
 LTX_COMFY = (0, 32, 0)
 
 
-def ltx_files(listing=hf_list):
+def ltx_list(repo, folder, asked={}):
+    """A folder's files, from the listing that names a locked model's checksums too (hf_list's leaves those out)."""
+    ms = model_store()
+    if ms is None:
+        return hf_list(repo, folder)
+    if repo not in asked or time.time() - asked[repo][0] > 60:
+        asked[repo] = (time.time(), ms.hf_list(repo, 'main', hf_key())[1])
+    return [f for f in asked[repo][1] if f['path'].startswith(folder + '/')]
+
+
+def ltx_files(listing=None):
     """[{repo, path, folder, name, size, sha256}]: only these files, with Hugging Face's own sizes and checksums."""
+    listing = listing or ltx_list
     want, lists = [], {}
     for path, folder in LTX_FILES:
         where = path.rsplit('/', 1)[0]
@@ -3243,7 +3254,7 @@ def ltx_fetch(f, dest, progress=lambda done: None, opener=None):
                    + ('try again (your key hasn\'t been let in yet)' if key else 'add your Hugging Face key in Hearth Forge › Settings and try again'))
 
 
-def ltx_job(listing=hf_list, fetch=ltx_fetch):
+def ltx_job(listing=None, fetch=ltx_fetch):
     """The download itself, in its own unit, like Wan 2.2's."""
     name = 'comfyltx'
     d = comfy_dir()

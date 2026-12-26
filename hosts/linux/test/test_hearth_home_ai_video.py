@@ -223,6 +223,21 @@ class Ltx(unittest.TestCase):
         hs.have = lambda n: False
         self.assertIn('Nvidia', hs.ltx_view(self.cd)['cant'])
 
+    def test_a_locked_models_checksums_come_from_the_listing_that_has_them(self):
+        """Hugging Face's folder listing leaves out a locked model's checksums (the mirror's dry run, Dec 25, 2026)."""
+        class Store:
+            asked = []
+
+            def hf_list(self, repo, rev, token):
+                self.asked.append((repo, rev, token))
+                return 'c' * 40, [f for d in ('diffusion_models', 'text_encoders', 'vae', 'latent_upscale_models') for f in ltx_listing(repo, d)]
+        store, was = Store(), hs.model_store
+        hs.model_store = lambda: store
+        self.addCleanup(setattr, hs, 'model_store', was)
+        self.addCleanup(hs.ltx_list.__defaults__[0].clear)
+        self.assertEqual(len(hs.ltx_files()), 5)
+        self.assertEqual(store.asked, [('Lightricks/LTX-2.5', 'main', '')], 'asked once')
+
     def test_a_listing_that_changed_downloads_nothing(self):
         with self.assertRaisesRegex(hs.Fail, 'nothing was downloaded'):
             hs.ltx_files(lambda r, f: [x for x in ltx_listing(r, f) if 'nvfp4' not in x['path']])
