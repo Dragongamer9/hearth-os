@@ -57,13 +57,33 @@ fn atomic_opt(path: &Path, bytes: &[u8], mode: Option<u32>, sync: bool) -> std::
 pub fn valid_json_object(b: &[u8]) -> bool { serde_json::from_slice::<Value>(b).map(|v| v.is_object()).unwrap_or(false) }
 fn valid_text(b: &[u8]) -> bool { std::str::from_utf8(b).is_ok() && !b.iter().all(u8::is_ascii_whitespace) }
 
+/// The file's bytes, None when there's no such file yet. One that's there but can't be read (a drive problem, someone
+/// else's file) is an error in plain words, never "no settings yet": nothing is written over it. The person is told once,
+/// so a save nobody shows the result of isn't lost silently either.
+fn there(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    match std::fs::read(path) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => {
+            log_event(&format!("couldn't read {}: {e} (nothing changed)", path.display()));
+            let text = cant_read(&name_of(path), e.kind());
+            notice(&format!("unreadable:{}", path.display()), &format!("{text}. Changes to it can't be saved until it can be read again."));
+            Err(std::io::Error::new(e.kind(), text))
+        }
+    }
+}
+fn cant_read(name: &str, why: std::io::ErrorKind) -> String {
+    let why = if why == std::io::ErrorKind::PermissionDenied { "it belongs to another account" } else { "it or its drive may be damaged" };
+    format!("{name} can't be read right now ({why}), so nothing was changed")
+}
+
 /// Atomic write with FILE.bak: the current file is kept as .bak first when `valid` says it's good. Unchanged: no write.
 pub fn write_bytes(path: &Path, bytes: &[u8], valid: fn(&[u8]) -> bool) -> std::io::Result<bool> { write_bytes_opt(path, bytes, valid, true) }
 /// `sync` false: no fsync (still atomic, with .bak). Only for library.json, written with the bridge held, where an
 /// fsync could wait seconds behind a big download (ext4 and btrfs put a file's data on the drive before a rename
 /// that replaces it, and the .bak covers the rest).
 pub fn write_bytes_opt(path: &Path, bytes: &[u8], valid: fn(&[u8]) -> bool, sync: bool) -> std::io::Result<bool> {
-    let cur = std::fs::read(path).ok();
+    let cur = there(path)?;
     if cur.as_deref() == Some(bytes) { return Ok(false); }
     if let Some(c) = cur.as_deref().filter(|c| valid(c)) { atomic_opt(&bak_path(path), c, Some(0o600), sync)?; }
     atomic_opt(path, bytes, None, sync)?;
@@ -163,7 +183,7 @@ pub fn update_json<T>(path: &Path, change: impl FnOnce(&mut Map<String, Value>) 
 }
 pub fn update_json_opt<T>(path: &Path, sync: bool, change: impl FnOnce(&mut Map<String, Value>) -> T) -> std::io::Result<(Map<String, Value>, T)> {
     let _l = lock(path)?;
-    let raw = std::fs::read(path).ok();
+    let raw = there(path)?;
     let mut m = match &raw {
         None => Map::new(),
         Some(b) => match serde_json::from_slice::<Value>(b) { Ok(Value::Object(m)) => m, _ => repair_locked(path, b).unwrap_or_default() },
@@ -183,10 +203,26 @@ pub fn merge_json(path: &Path, changes: &Map<String, Value>) -> std::io::Result<
 /// A text settings file (session.conf) changed under the same lock, with .bak; unchanged text isn't written.
 pub fn update_text(path: &Path, change: impl FnOnce(&str) -> String) -> std::io::Result<String> {
     let _l = lock(path)?;
-    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let raw = there(path)?.unwrap_or_default();
+    let odd = std::str::from_utf8(&raw).is_err();
+    let text = if odd { hold_odd_bytes(&raw) } else { String::from_utf8_lossy(&raw).into_owned() };
     let new = change(&text);
-    if new != text { write_text(path, &new)?; }
+    if new != text { if odd { write_bytes(path, &odd_bytes_back(&new), |b| !b.is_empty())?; } else { write_text(path, &new)?; } }
     Ok(new)
+}
+/// A line in another encoding (an old comment with an accent) isn't text to us, but it's still the person's: each such byte
+/// is carried through as a character nobody uses, and written back as it was. (It used to make the whole file count as
+/// empty, and only the changed line was left of it.)
+const ODD: u32 = 0x10_FE00;
+fn hold_odd_bytes(b: &[u8]) -> String {
+    b.utf8_chunks().flat_map(|c| c.valid().chars().chain(c.invalid().iter().filter_map(|x| char::from_u32(ODD + *x as u32))).collect::<Vec<_>>()).collect()
+}
+fn odd_bytes_back(t: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(t.len());
+    for c in t.chars() {
+        match (c as u32).checked_sub(ODD).filter(|x| (0x80..=0xff).contains(x)) { Some(x) => out.push(x as u8), None => out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()) }
+    }
+    out
 }
 
 /// DATA with DEFAULTS filled in where keys are missing only (nested objects too); present values stay.
@@ -268,6 +304,44 @@ mod tests {
         let mut m = obj(json!({"steamBackground": false, "sources": {"xbox": false}}));
         with_defaults(&mut m, &obj(json!({"steamBackground": true, "autoUpdateCheck": true, "sources": {"xbox": true, "steam": true}})));
         assert_eq!(Value::Object(m), json!({"steamBackground": false, "autoUpdateCheck": true, "sources": {"xbox": false, "steam": true}}));
+    }
+
+    #[test]
+    fn a_file_that_cant_be_read_is_never_taken_for_an_empty_one() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("desktop.json");
+        std::fs::create_dir(&f).unwrap();                             // reading it fails, and not because it isn't there
+        std::fs::write(f.join("inside"), b"x").unwrap();
+        let said = merge_json(&f, &obj(json!({"look": "steam"}))).unwrap_err().to_string();
+        assert_eq!(said, "desktop.json can't be read right now (it or its drive may be damaged), so nothing was changed");
+        assert!(update_json(&f, |_| panic!("asked for a change to something nobody could read")).is_err());
+        assert_eq!(update_text(&f, |_| "A=1\n".into()).unwrap_err().to_string(), said);
+        assert_eq!(write_json(&f, &json!({})).unwrap_err().to_string(), said);
+        assert_eq!(write_text(&f, "x").unwrap_err().to_string(), said);
+        assert!(f.join("inside").exists() && !bak_path(&f).exists());
+        assert!(cant_read("a.json", std::io::ErrorKind::PermissionDenied).contains("another account"));
+        // Someone else's file, kept as it is (root may read everything).
+        let g = d.path().join("theirs.json");
+        std::fs::write(&g, b"{\"mine\": 1}").unwrap();
+        let mode = |m| std::fs::set_permissions(&g, std::os::unix::fs::PermissionsExt::from_mode(m)).unwrap();
+        mode(0);
+        if std::fs::read(&g).is_err() {
+            assert!(write_json(&g, &json!({})).unwrap_err().to_string().contains("another account"));
+            mode(0o600);
+            assert_eq!(std::fs::read(&g).unwrap(), b"{\"mine\": 1}");
+        }
+        // One that isn't there yet is still simply made.
+        assert!(merge_json(&d.path().join("new.json"), &obj(json!({"a": 1}))).is_ok());
+    }
+
+    #[test]
+    fn text_in_another_encoding_keeps_every_byte() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("session.conf");
+        std::fs::write(&f, b"A=1\n# caf\xe9 \xff\xfe\nB=\xc3\xa9\n").unwrap();
+        update_text(&f, |t| t.replace("A=1", "A=2")).unwrap();
+        assert_eq!(std::fs::read(&f).unwrap(), b"A=2\n# caf\xe9 \xff\xfe\nB=\xc3\xa9\n");
+        assert_eq!(std::fs::read(bak_path(&f)).unwrap(), b"A=1\n# caf\xe9 \xff\xfe\nB=\xc3\xa9\n");
     }
 
     #[test]

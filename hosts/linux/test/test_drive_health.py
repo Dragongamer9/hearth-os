@@ -5,8 +5,13 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(__file__)
 SHELL = os.path.join(HERE, '..', 'desktop', 'shell')
@@ -86,13 +91,34 @@ class Tile(unittest.TestCase):
 
     def test_an_old_record_is_looked_at_again_in_the_background(self):
         looked = []
-        sm._drive_look['at'] = 0
-        with tempfile.TemporaryDirectory() as t:
+        with tempfile.TemporaryDirectory() as t, mock.patch.multiple(sm, RT=t, DRIVE_LOOK=os.path.join(t, 'drive-look')):
             p = os.path.join(t, 'd.json')
             json.dump({'at': 0, 'drives': []}, open(p, 'w'))
             sm.drive_health(now=100000, path=p, look=lambda: looked.append(1))
             sm.drive_health(now=100060, path=p, look=lambda: looked.append(1))   # not again within 30 minutes
-        self.assertEqual(looked, [1])
+            self.assertEqual(looked, [1])
+            sm.drive_health(now=100000 + 1801, path=p, look=lambda: looked.append(2))
+            self.assertEqual(looked, [1, 2])
+            sm.drive_health(now=50000, path=p, look=lambda: looked.append(3))    # the PC's clock was put back
+            self.assertEqual(looked, [1, 2, 3])
+
+    def test_the_dashboard_asked_every_4_seconds_starts_one_look(self):
+        """Each ask is a new program, so remembering it in the program started another look every 4 seconds."""
+        with tempfile.TemporaryDirectory() as t:
+            for n in ('hearth-server-mode', 'hearth_settings_io.py', 'hearth_ithil.py'):
+                shutil.copy(os.path.join(SHELL, n), t)
+            with open(os.path.join(t, 'hearth-home-server'), 'w') as f:
+                f.write('import os, sys, time\nopen(os.path.join(os.environ["HOME"], "looks"), "a").write(" ".join(sys.argv[1:]) + "\\n")\ntime.sleep(3)\n')
+            ask = ('import importlib.machinery, importlib.util, sys\nl = importlib.machinery.SourceFileLoader("m", sys.argv[1])\n'
+                   'm = importlib.util.module_from_spec(importlib.util.spec_from_loader("m", l)); l.exec_module(m)\nm.drive_health(path="/nonexistent")\nimport time; time.sleep(0.5)\n')     # (the rest of the dashboard)
+            env = dict(os.environ, HOME=t, XDG_RUNTIME_DIR=t)
+            looks = [subprocess.Popen([sys.executable, '-B', '-c', ask, os.path.join(t, 'hearth-server-mode')], env=env) for _ in range(3)]   # at the same moment
+            self.assertEqual([p.wait(60) for p in looks], [0, 0, 0])
+            for _ in range(2):
+                subprocess.run(looks[0].args, env=env, check=True, timeout=60)
+            time.sleep(1)
+            with open(os.path.join(t, 'looks')) as f:
+                self.assertEqual(f.read(), 'drives\n')
 
     def test_settings_shows_wear(self):
         q = open(os.path.join(SHELL, 'SetHomeDrives.qml'), encoding='utf-8').read()

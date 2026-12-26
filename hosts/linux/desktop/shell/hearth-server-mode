@@ -697,16 +697,41 @@ def user_paused():
 # the home server's root helper keeps (/var/lib/hearth/home-server-drives.json) every time it looks at the drives. When
 # that record is over 6 hours old it's looked at again in the background (smartctl takes a while), at most every 30 min.
 DRIVE_HEALTH = '/var/lib/hearth/home-server-drives.json'
-_drive_look = {'at': 0}
+DRIVE_LOOK = os.path.join(RT, 'drive-look')      # when a look was last started: every `dash` is a new program
+
+
+def drive_look_due(now):
+    """Whether a look at the drives may start now: at most one in 30 minutes (one takes 15 at most), whoever asks. When
+    that can't be noted down, none starts."""
+    try:
+        os.makedirs(RT, mode=0o700, exist_ok=True)
+        with open(DRIVE_LOOK, 'a') as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if f.tell() and 0 <= now - os.fstat(f.fileno()).st_mtime <= 1800:
+                return False
+            f.write('.')
+            f.flush()
+            os.utime(DRIVE_LOOK, (now, now))
+            return True
+    except OSError:
+        return False
+
+
+def drive_look():
+    """In a program of its own: the dashboard's has long ended when the drives have answered."""
+    try:
+        sio.reap(subprocess.Popen([sys.executable, os.path.join(HERE, 'hearth-home-server'), 'drives'], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+    except OSError:
+        pass
 
 
 def drive_health(now=None, path=None, look=None):
     now = time.time() if now is None else now
     rec = rjson(path or DRIVE_HEALTH, {}) if os.path.exists(path or DRIVE_HEALTH) else {}
     rec = rec if isinstance(rec, dict) else {}
-    if now - (rec.get('at') or 0) > 6 * 3600 and now - _drive_look['at'] > 1800:
-        _drive_look['at'] = now
-        (look or (lambda: threading.Thread(target=lambda: run([sys.executable, os.path.join(HERE, 'hearth-home-server'), 'drives'], 600), daemon=True).start()))()
+    if now - (rec.get('at') or 0) > 6 * 3600 and drive_look_due(now):
+        (look or drive_look)()
     return rec
 
 
@@ -1117,7 +1142,7 @@ def dash():
                      'rows': [['While you play', 'Pauses' if pauses.get('voices') == 'pause' else 'Keeps running']],
                      'actions': ['restart', 'pause'] if voi_on else []})
     app_list = [a for a in (sa.get('apps') or []) if isinstance(a, dict)]
-    app_run = [a.get('name') or '' for a in app_list if a.get('state') == 'running']
+    app_run = [a.get('name') or '' for a in app_list if a.get('state') == 'active']      # systemd's word, as hearth-server-apps quick says it
     tiles.append({'id': 'apps', 'title': 'Server apps', 'engine': ('%d on' % len(app_list)) if app_list else 'None added',
                   'icon': 'grid', 'state': ('stopped' if sa.get('failed') else 'running') if sa.get('on') else 'off',
                   'chip': 'Check' if sa.get('failed') else 'Running' if app_run else 'Off',
