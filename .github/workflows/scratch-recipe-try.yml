@@ -73,6 +73,7 @@ jobs:
       # Started here with Hearth's own libraries, those this group made: a picture read, a folder shared, the two info programs.
       - name: They run
         run: |
+          set +e # (each one's failure is said, and the rest still tried)
           s="$PWD/out/sysroot"; f=0; w=$(mktemp -d); sudo apt-get install -y -qq imagemagick fonts-dejavu-core >/dev/null
           ld="$(find "$s" -name 'ld-linux-x86-64.so.2' | head -1)"; run() { p="$1"; shift; timeout 60 "$ld" --library-path "$s/usr/lib:$s/lib64:$s/usr/lib64:$s/lib:$s/usr/lib/samba" "$s/usr/$p" "$@"; }
           said=""; ok() { said+="ok: $1%0A"; }; wrong() { f=1; echo "::error title=$1 doesn't run::$(tail -12 "$w/log" | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}')"; }
