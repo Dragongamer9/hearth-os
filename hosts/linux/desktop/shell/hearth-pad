@@ -85,6 +85,14 @@ A / RT click, X / LT right-click, L3 middle-click, left stick scroll, B Esc, D-p
 View, LB/RB and Y do nothing here (they're the game's and Hearth's). View + Menu together turns it off: it says
 mouse {on: false} and exits. Hearth sends pause {on} while it or its Quick Access is in front.
 """
+if __name__ == '__main__':          # the Rust one, when it's there and healthy (docs/RUST-MOVE.md)
+    import sys
+    if not {'--plasma', '--osk', '--gnome', '--cosmic'} & set(sys.argv[1:]):     # retired desktops: only here
+        try:
+            import hearth_rust
+            hearth_rust.switch('hearth-pad')
+        except ImportError:
+            pass
 import json
 import math
 import os

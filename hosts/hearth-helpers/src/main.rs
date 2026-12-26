@@ -12,6 +12,7 @@ mod common;
 mod switch;
 
 mod kbd_lights;
+mod pad;
 mod posture;
 mod screen_power;
 
@@ -26,11 +27,13 @@ pub struct Program {
 }
 
 fn never(_: &[String]) -> bool { false }
+fn always(_: &[String]) -> bool { true }
 
 /// One line a program, in alphabetical order.
 #[rustfmt::skip]
 const PROGRAMS: &[Program] = &[
     Program { name: "hearth-kbd-lights", run: kbd_lights::run, stays: never },
+    Program { name: "hearth-pad", run: pad::run, stays: always },
     Program { name: "hearth-posture", run: posture::run, stays: posture::stays },
     Program { name: "hearth-screen-power", run: screen_power::run, stays: never },
 ];
@@ -57,7 +60,7 @@ fn main() {
     };
     let stays = (prog.stays)(rest);
     switch::begin(prog.name, rest, stays);
-    #[cfg(feature = "test-crash")]
+    #[cfg(feature = "test-hooks")]
     switch::crash_when_asked();
     let code = (prog.run)(rest);
     common::out::finish(code)

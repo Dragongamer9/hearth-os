@@ -159,7 +159,7 @@ fn keep() {
 }
 
 /// CI's own build only: HEARTH_HELPERS_CRASH=panic|abort|stuck breaks the program right where it starts.
-#[cfg(feature = "test-crash")]
+#[cfg(feature = "test-hooks")]
 pub fn crash_when_asked() {
     match std::env::var("HEARTH_HELPERS_CRASH").as_deref() {
         Ok("panic") => panic!("asked to"),

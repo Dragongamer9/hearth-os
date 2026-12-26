@@ -63,7 +63,7 @@ jobs:
         run: |
           set -o pipefail
           cd hosts/hearth-helpers
-          RUSTFLAGS="-C target-feature=+crt-static" cargo test --target "$(rustc -vV | sed -n 's/^host: //p')" --features test-crash 2>&1 | tee /tmp/test.log || { grep -E "panicked|FAILED|^error" -A6 /tmp/test.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=cargo test::/'; echo; exit 1; }
+          RUSTFLAGS="-C target-feature=+crt-static" cargo test --target "$(rustc -vV | sed -n 's/^host: //p')" --features test-hooks 2>&1 | tee /tmp/test.log || { grep -E "panicked|FAILED|^error" -A6 /tmp/test.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=cargo test::/'; echo; exit 1; }
           echo "::notice title=cargo test::$(grep -E '^test result' /tmp/test.log | tr '\n' ' ')"
       - name: Side by side with the Python ones
         # As an ordinary person: that's who runs nearly all of them.

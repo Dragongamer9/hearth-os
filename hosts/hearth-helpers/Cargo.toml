@@ -8,7 +8,7 @@ publish = false
 
 [features]
 # CI only: HEARTH_HELPERS_CRASH=panic|stuck breaks a program where it starts (test/test_switch.py).
-test-crash = []
+test-hooks = []
 
 [dependencies]
 # preserve_order: Python's dicts keep the order they were filled in, and so do the files both write.

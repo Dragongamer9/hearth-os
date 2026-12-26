@@ -79,6 +79,18 @@ impl Device {
     pub fn abs(&self, code: u16) -> io::Result<AbsInfo> { let mut a = AbsInfo::default(); self.ioctl(ioc(READ, 0x40 + code as u64, 24), &mut a)?; Ok(a) }
     /// Holds it for this program alone (EVIOCGRAB), or lets it go. Closing it, in any way, lets it go too.
     pub fn grab(&self, on: bool) -> io::Result<()> { self.ioctl(ioc(WRITE, 0x90, 4), on as usize as *mut u8).map(|_| ()) }
+    /// Uploads a rumble (strong and weak motor, for `ms`); its number, for `play` and `forget`.
+    pub fn rumble(&self, strong: u16, weak: u16, ms: u16) -> io::Result<i16> {
+        #[repr(C, align(8))]
+        struct Effect { kind: u16, id: i16, direction: u16, trigger: [u16; 2], replay: [u16; 2], pad: u16, motors: [u16; 2], rest: [u16; 14] }
+        const FF_RUMBLE: u16 = 0x50;
+        let mut e = Effect { kind: FF_RUMBLE, id: -1, direction: 0, trigger: [0; 2], replay: [ms, 0], pad: 0, motors: [strong, weak], rest: [0; 14] };
+        const { assert!(std::mem::size_of::<Effect>() == 48) };
+        self.ioctl(ioc(WRITE, 0x80, 48), &mut e)?;
+        Ok(e.id)
+    }
+    pub fn play(&self, effect: i16, on: bool) -> io::Result<()> { super::uinput::write_event(&self.file, EV_FF, effect as u16, on as i32) }
+    pub fn forget(&self, effect: i16) -> io::Result<()> { self.ioctl(ioc(WRITE, 0x81, 4), effect as i32 as usize as *mut u8).map(|_| ()) }
     /// What it sent since last time (up to 64 at once). WouldBlock: nothing. Another error: it's gone.
     pub fn read(&self) -> io::Result<Vec<Event>> {
         // SAFETY: plain numbers; read fills at most the whole array and says how much.

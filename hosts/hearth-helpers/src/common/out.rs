@@ -20,7 +20,7 @@ pub fn write(b: &[u8]) {
 fn now(b: &[u8]) {
     let mut o = std::io::stdout().lock();
     // Nobody reads any more: stop, as Python does (exit code 1).
-    if o.write_all(b).and_then(|_| o.flush()).is_err() { std::process::exit(1); }
+    if super::busy::not_ours(|| o.write_all(b).and_then(|_| o.flush())).is_err() { std::process::exit(1); }
 }
 
 /// Lets out what was held, and prints straight away from now on (before a long wait, or running another program in

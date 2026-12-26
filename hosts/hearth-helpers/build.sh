@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 t=$(rustc -vV | sed -n 's/^host: //p')
 export RUSTFLAGS="-C target-feature=+crt-static"
 if [ "${2:-}" = --crash ]; then
-  cargo build --target "$t" --features test-crash
+  cargo build --target "$t" --features test-hooks
   cp "target/$t/debug/hearth-helpers" "$out"
 else
   cargo build --target "$t" --release
