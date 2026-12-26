@@ -15,6 +15,21 @@ grep -q '^nm-openvpn:' "$root/etc/group" || printf 'nm-openvpn:x:88:\n' >> "$roo
 awk -F: '$3==88{n++} END{exit n==1?0:1}' "$root/etc/passwd" || { echo "error: number 88 is somebody else's in /etc/passwd"; exit 1; }
 printf 'd /var/lib/openvpn/chroot 0750 nm-openvpn nm-openvpn -\n' > "$root/usr/lib/tmpfiles.d/hearth-openvpn.conf"
 pr_size "OpenVPN"
+# L2TP/IPsec and IPsec for Settings › VPN (parity/vpn says which of a work's VPNs work on Debian): NetworkManager starts all of it when one connects.
+pr_bin pppd xl2tpd; install -m755 "$sys/usr/sbin/ipsec" "$root/bin/ipsec"
+mkdir -p "$root/usr/lib/ipsec/plugins" "$root/usr/libexec/ipsec" "$root/etc/ppp" "$root"/etc/ipsec.d/{aacerts,acerts,cacerts,certs,crls,ocspcerts,private,reqs}
+cp -a "$sys"/usr/lib/ipsec/lib*.so.* "$root/usr/lib/ipsec/"; cp "$sys"/usr/lib/ipsec/plugins/*.so "$root/usr/lib/ipsec/plugins/"
+for f in charon charon-nm starter stroke; do install -m755 "$sys/usr/libexec/ipsec/$f" "$root/usr/libexec/ipsec/$f"; done
+install -m755 "$sys/usr/libexec/nm-l2tp-service" "$root/usr/libexec/"; cp "$sys"/usr/lib/NetworkManager/libnm-vpn-plugin-l2tp.so "$root/usr/lib/NetworkManager/"
+pr_ppp="$(basename "$(dirname "$(ls "$sys"/usr/lib/pppd/*/pppol2tp.so | sort -V | tail -1)")")"; mkdir -p "$root/usr/lib/pppd/$pr_ppp"
+cp "$sys/usr/lib/pppd/$pr_ppp"/{pppol2tp,nm-l2tp-pppd-plugin}.so "$root/usr/lib/pppd/$pr_ppp/"
+"$pr_strip" --strip-unneeded "$root"/usr/lib/ipsec/lib*.so.*.* "$root"/usr/lib/ipsec/plugins/*.so "$root"/usr/libexec/ipsec/* "$root/usr/libexec/nm-l2tp-service" "$root/usr/lib/pppd/$pr_ppp"/*.so "$root/usr/lib/NetworkManager/libnm-vpn-plugin-l2tp.so"
+cp "$sys/usr/lib/NetworkManager/VPN/nm-l2tp-service.name" "$here/programs/data/nm-strongswan-service.name" "$root/usr/lib/NetworkManager/VPN/"
+for f in nm-l2tp-service nm-strongswan-service; do cp "$(find "$sys/usr/share/dbus-1/system.d" "$sys/etc/dbus-1/system.d" -name "$f.conf" 2>/dev/null | head -1)" "$root/usr/share/dbus-1/system.d/"; done
+install -m644 "$here/programs/data/strongswan.conf" "$root/etc/strongswan.conf"
+[ -f "$root/etc/ipsec.secrets" ] || printf '# (the key of a VPN is only in here while it is connected: NetworkManager keeps it)\ninclude ipsec.d/ipsec.nm-l2tp.secrets\n' > "$root/etc/ipsec.secrets"
+chmod 600 "$root/etc/ipsec.secrets"; chmod 700 "$root/etc/ipsec.d/private"
+pr_size "L2TP and IPsec"
 pr_bin ssh scp sftp ssh-add ssh-agent ssh-keygen ssh-keyscan rsync sshfs nano
 install -m755 "$sys/usr/bin/ssh-copy-id" "$root/bin/ssh-copy-id"; install -Dm644 "$sys/etc/ssh/ssh_config" "$root/etc/ssh/ssh_config"
 pr_size "ssh, rsync, sshfs, nano"
@@ -54,7 +69,7 @@ done
 exec /usr/libexec/hearth/flatpak "$@"
 W
 chmod 755 "$root/bin/gsettings" "$root/bin/flatpak"
-pr_miss=""; for f in "$root"/bin/{wimlib-imagex,openvpn,ssh,sftp,ssh-keygen,rsync,sshfs,nano} "$root/usr/libexec/nm-openvpn-service" "$root/usr/libexec/hearth/sane/scanimage" "$root"/usr/lib/sane/*.so.1 "$root/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so"; do
-  for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
+pr_miss=""; for f in "$root"/bin/{wimlib-imagex,openvpn,ssh,sftp,ssh-keygen,rsync,sshfs,nano} "$root/usr/libexec/nm-openvpn-service" "$root/usr/libexec/hearth/sane/scanimage" "$root"/usr/lib/sane/*.so.1 "$root/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so" "$root"/bin/{pppd,xl2tpd} "$root"/usr/libexec/{nm-l2tp-service,ipsec/charon,ipsec/charon-nm,ipsec/starter} "$root"/usr/lib/ipsec/plugins/*.so; do
+  for l in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do [ -e "$root/usr/lib/$l" ] || [ -e "$root/usr/lib/ipsec/$l" ] || pr_miss+=" $l ($(basename "$f"))"; done; done
 [ -z "$pr_miss" ] || { echo "error: libraries that aren't there:$pr_miss"; exit 1; }
 echo "::notice title=More programs::${pr_said% · }"

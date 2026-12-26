@@ -78,6 +78,14 @@ class Network(Home):
         super().setUp()
         self.n = load(SHELL / 'hearth-network', 'hearth_network_114b')
 
+    def test_why_a_vpn_didnt_connect_is_said_without_the_journal(self):
+        """nmcli's last line is a "Hint: use 'journalctl ...'": the page showed that instead of what went wrong (Dec 26, 2026)."""
+        said = "Error: Connection activation failed: The VPN service failed to start\nHint: use 'journalctl -xe NM_CONNECTION=1' to get more details.\n"
+        with mock.patch.object(self.n, 'run', lambda *a, **k: (4, '', said)):
+            with self.assertRaises(self.n.Fail) as e:
+                self.n.nmcli(['connection', 'up', 'uuid', UUID])
+        self.assertEqual(str(e.exception), 'Connection activation failed: The VPN service failed to start')
+
     def test_vpn_kinds_follow_the_installed_plugins(self):
         self.n.VPN_PLUGINS = plugins_dir(self.home, ['l2tp', 'libreswan', 'openvpn'])
         types = {t['id']: t for t in self.n.vpn_types()}

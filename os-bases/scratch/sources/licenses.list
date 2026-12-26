@@ -211,6 +211,7 @@ nano GPL-3.0-or-later
 ncurses X11-distribute-modifications-variant
 nettle LGPL-3.0-or-later OR GPL-2.0-or-later
 networkmanager GPL-2.0-or-later AND LGPL-2.1-or-later
+networkmanager-l2tp GPL-2.0-or-later
 networkmanager-openvpn GPL-2.0-or-later
 nftables GPL-2.0-only
 nghttp2 MIT
@@ -236,6 +237,7 @@ pixman MIT
 playerctl LGPL-3.0-or-later
 polkit LGPL-2.0-or-later
 poppler GPL-2.0-only OR GPL-3.0-only
+ppp BSD-3-Clause AND GPL-2.0-or-later
 procps-ng GPL-2.0-or-later AND LGPL-2.0-or-later
 proton-ge BSD-3-Clause AND LGPL-2.1-or-later AND LicenseRef-Proton-parts | **,https://raw.githubusercontent.com/wine-mirror/wine/wine-10.0/COPYING.LIB
 pydantic MIT
@@ -273,6 +275,7 @@ smartmontools GPL-2.0-or-later
 sof-bin BSD-3-Clause
 sqlite blessing | sqlite3.c
 sshfs GPL-2.0-or-later
+strongswan GPL-2.0-or-later
 sudo-rs Apache-2.0 OR MIT
 tar GPL-3.0-or-later
 tesseract Apache-2.0
@@ -320,6 +323,7 @@ xdg-user-dirs GPL-2.0-or-later
 xdg-utils MIT
 xkbcomp MIT
 xkeyboard-config MIT
+xl2tpd GPL-2.0-or-later
 xorgproto MIT
 xtrans MIT
 xwayland MIT

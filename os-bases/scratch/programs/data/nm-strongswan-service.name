@@ -1,0 +1,4 @@
+[VPN Connection]
+name=strongswan
+service=org.freedesktop.NetworkManager.strongswan
+program=/usr/libexec/ipsec/charon-nm

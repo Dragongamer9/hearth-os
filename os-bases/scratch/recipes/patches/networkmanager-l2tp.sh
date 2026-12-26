@@ -15,3 +15,6 @@ gboolean crypto_import_nss_pkcs12(const GByteArray *p12_data, GError **error) { 
 C
 sed -i 's/FOO=`$PKG_CONFIG --cflags --libs nss`/FOO=`true`/' configure
 if grep -q 'libs nss`' configure; then echo "error: networkmanager-l2tp's configure changed: it still wants NSS"; exit 1; fi
+# The key two sides share is written to a file for strongSwan, and stayed in it afterwards: emptied when the VPN is off.
+sed -i 's|^    g_message("ipsec shut down");|    if (truncate(NM_IPSEC_SECRETS_DIR "/ipsec.nm-l2tp.secrets", 0) < 0 \&\& errno != ENOENT)\n        g_message("the key is still in " NM_IPSEC_SECRETS_DIR);\n&|' src/nm-l2tp-service.c
+grep -q 'truncate(NM_IPSEC' src/nm-l2tp-service.c || { echo "error: networkmanager-l2tp's source changed: its key would stay in a file"; exit 1; }

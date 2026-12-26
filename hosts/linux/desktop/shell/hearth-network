@@ -90,7 +90,8 @@ def run(cmd, input=None, timeout=60):
 def nmcli(args, input=None, timeout=60):
     code, out, err = run(['nmcli'] + args, input=input, timeout=timeout)
     if code != 0:
-        msg = (err or out).strip().splitlines()
+        # (its last line can be a "Hint:" to read the journal: that's no help on a page)
+        msg = [m[7:] if m.startswith('Error: ') else m for m in (err or out).strip().splitlines() if not m.startswith('Hint: ')]
         # nmcli's own words, without anything after a secret could be named (it never echoes stdin, but be sure).
         raise Fail((msg[-1] if msg else 'NetworkManager said no')[:200])
     return out

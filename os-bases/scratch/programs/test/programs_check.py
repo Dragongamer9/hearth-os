@@ -538,6 +538,112 @@ def more():
     check('and without one, the processor does it (x264)', code == 0 and os.path.getsize(T + '/x.mp4') > 5000 and 'codec_name=h264' in run(['ffprobe', '-v', 'error', '-show_streams', T + '/x.mp4'])[1], out)
 
 
+def work_vpns():
+    """L2TP/IPsec and IPsec, typed in on Settings' page, to a work's server in the other PC's network. What's seen through them is seen no other way:
+    the server there answers only what came through IPsec, and L2TP only inside it."""
+    d = T + '/ipsec'
+    os.makedirs(d + '/ipsec.d/certs')
+    for f in ('private', 'cacerts', 'aacerts', 'acerts', 'crls', 'ocspcerts', 'reqs'):
+        os.makedirs(d + '/ipsec.d/' + f)
+    os.makedirs(d + '/ppp')
+    key, secret = 'a key that is shared by everybody', 'correct horse'
+    said = run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=The work CA', '-keyout', d + '/ca.key', '-out', d + '/ca.crt', '-addext', 'basicConstraints=critical,CA:TRUE'])[1]
+    put('ipsec/ext', 'subjectAltName=DNS:vpn.work.test,IP:10.79.0.2\nextendedKeyUsage=serverAuth\n')
+    said += run(['openssl', 'req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=vpn.work.test', '-keyout', d + '/ipsec.d/private/work.key', '-out', d + '/work.csr'])[1]
+    said += run(['openssl', 'x509', '-req', '-days', '2', '-in', d + '/work.csr', '-CA', d + '/ca.crt', '-CAkey', d + '/ca.key', '-CAcreateserial', '-extfile', d + '/ext', '-out', d + '/ipsec.d/certs/work.crt'])[1]
+    put('ipsec/ipsec.conf', """config setup
+conn %default
+  left=10.79.0.2
+  leftid=10.79.0.2
+  right=%any
+  auto=add
+conn name
+  keyexchange=ikev2
+  leftauth=pubkey
+  leftcert=work.crt
+  leftsendcert=always
+  leftsubnet=10.98.0.1/32
+  rightauth=eap-mschapv2
+  rightsourceip=10.98.1.0/24
+  eap_identity=%any
+conn key
+  keyexchange=ikev2
+  leftauth=psk
+  leftsubnet=10.98.0.1/32
+  rightauth=psk
+  rightsourceip=10.98.2.0/24
+conn l2tp
+  keyexchange=ikev1
+  authby=secret
+  type=transport
+  leftprotoport=17/1701
+  rightprotoport=17/%any
+""")
+    put('ipsec/ipsec.secrets', ': RSA work.key\n: PSK "%s"\nchris : EAP "%s"\n' % (key, secret))
+    put('ipsec/xl2tpd.conf', '[global]\nport = 1701\n[lns default]\nip range = 10.98.3.10-10.98.3.20\nlocal ip = 10.98.3.1\nrequire chap = yes\nrefuse pap = yes\nrequire authentication = yes\nname = work\npppoptfile = %s/ppp-options\n' % d)
+    put('ipsec/ppp-options', 'require-mschap-v2\nmtu 1400\nmru 1400\nnoccp\nauth\nnodefaultroute\nnodetach\ndebug\nlogfile %s/ppp.log\n' % d)
+    put('ipsec/ppp/chap-secrets', 'chris * correcthorse *\n')
+    put('ipsec/rules', """table inet work {
+  chain in {
+    type filter hook input priority 0;
+    iifname "lo" accept
+    udp dport 1701 meta ipsec missing drop
+    ip daddr 10.98.0.1 meta ipsec missing iifname != "ppp*" drop
+  }
+}
+""")
+    said += run(ns('ip', 'addr', 'add', '10.98.0.1/32', 'dev', 'lo'))[1] + run(ns('nft', '-f', d + '/rules'))[1]
+    log = open(d + '/server.log', 'w')
+    # (a namespace of its own has its own folders too: the server's keys and files aren't this PC's)
+    server = subprocess.Popen(ns('sh', '-c', 'mount -t tmpfs tmpfs /run && mount --bind {0}/ipsec.d /etc/ipsec.d && mount --bind {0}/ipsec.secrets /etc/ipsec.secrets && mount --bind {0}/ppp /etc/ppp && mkdir -p /run/xl2tpd && {{ '
+                                     'xl2tpd -D -c {0}/xl2tpd.conf & exec /usr/libexec/ipsec/starter --nofork --conf {0}/ipsec.conf; }}'.format(d)), stdout=log, stderr=log, start_new_session=True)
+    trusted = '/etc/ssl/certs/hearth-test-work.pem'
+    shutil.copy(d + '/ca.crt', trusted)
+    run(['nmcli', 'device', 'set', 'far0', 'managed', 'yes'])
+    said += run(['nmcli', 'connection', 'add', 'type', 'ethernet', 'ifname', 'far0', 'con-name', 'to-work', 'ipv4.method', 'manual', 'ipv4.addresses', '10.79.0.1/24', 'ipv4.gateway', '10.79.0.2', 'ipv6.method', 'disabled'])[1]
+    said += run(['nmcli', '--wait', '30', 'connection', 'up', 'to-work'], timeout=45)[1]
+    up = until(lambda: ':500 ' in run(ns('ss', '-lnu'))[1] and ':1701 ' in run(ns('ss', '-lnu'))[1], 20)
+    check('(the test: a server of a work is there)', up, said[-400:] + open(d + '/server.log').read()[-500:])
+    have = {t['id'] for t in helper('hearth-network', 'status').get('vpnTypes', []) if t.get('installed')}
+    check("Settings offers just the VPNs that are here: IPsec and L2TP", have == {'ipsec', 'l2tp'}, have)
+    seen = lambda: run(['ping', '-c', '1', '-W', '1', '10.98.0.1'])[0] == 0
+
+    def one(what, typed, wrong=None):
+        """Typed in, connected, used, off, taken out. `wrong`: a password that isn't it doesn't connect, and it says so in words."""
+        check('without it (%s) the work is out of reach' % what, not seen())
+        r = helper('hearth-network', 'vpn-add', input=json.dumps(dict(typed, name='Work', gateway='10.79.0.2')))
+        if not check('Settings takes a VPN typed in: ' + what, r.get('uuid'), r):
+            return
+        since = time.time()
+        code, out = run(['python3', SHELL + 'hearth-network', 'vpn-up', r['uuid']], input='', timeout=90)
+        if wrong:
+            check('and with %s it does not connect, and says so' % wrong, code != 0 and not seen() and out.startswith('error: ') and 'journalctl' not in out, out)
+        else:
+            there = until(seen, 10)
+            why = '' if code == 0 and there else out[-250:] + run(['ip', '-br', 'addr'])[1] + run(['sh', '-c', 'tail -n 45 /var/log/messages /var/log/syslog 2>/dev/null; hearth-ctl logs NetworkManager 2>/dev/null | tail -45'])[1][-1500:] + open(d + '/server.log').read()[-500:]
+            check('and connects: the work answers through it (%d s)' % (time.time() - since), code == 0 and there, why)
+            run(['python3', SHELL + 'hearth-network', 'vpn-down', r['uuid']], timeout=60)
+            check('and is out of reach again when it is off', until(lambda: not seen(), 10), run(['ip', 'route', 'show', 'table', 'all'])[1][-500:])
+        run(['nmcli', 'connection', 'delete', 'uuid', r['uuid']])
+
+    one('IPsec with a name and password', {'type': 'ipsec', 'user': 'chris', 'password': secret})
+    one('IPsec with a wrong password', {'type': 'ipsec', 'user': 'chris', 'password': 'wrong horse'}, 'a wrong password')
+    one('IPsec with a key', {'type': 'ipsec', 'psk': key})
+    one('L2TP/IPsec', {'type': 'l2tp', 'user': 'chris', 'password': 'correcthorse', 'psk': key})
+    one('L2TP/IPsec with a wrong key', {'type': 'l2tp', 'user': 'chris', 'password': 'correcthorse', 'psk': key + '!'}, 'a wrong key')
+    left = '/etc/ipsec.d/ipsec.nm-l2tp.secrets'
+    check('its key stays in no file once it is off', os.path.exists(left) and key not in open(left).read(), os.path.exists(left))
+    os.remove(trusted)
+    try:
+        os.killpg(server.pid, 15)
+    except OSError:
+        pass
+    run(ns('sh', '-c', 'nft delete table inet work; ip addr del 10.98.0.1/32 dev lo; for p in $(ip netns pids far); do case "$(cat /proc/$p/comm)" in starter|charon|xl2tpd|pppd) kill $p ;; esac; done'))
+    run(['nmcli', 'connection', 'delete', 'to-work'])
+    listening = run(['ss', '-lnup'])[1]
+    check('and none of L2TP runs or listens afterwards', until(lambda: not run(['pgrep', '-x', 'charon|starter|xl2tpd|pppd'])[1].strip(), 10) and ':1701 ' not in listening, listening[-500:])
+
+
 def buttons():
     """Remap's service: a pretend controller's A types Enter, once a person has turned it on. Mouse's: the bus starts it when it's asked."""
     import evdev
@@ -662,7 +768,7 @@ def main():
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
     os.chmod(T, 0o755)
-    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, buttons, tuning, bring):
+    for part in (listed, words, files, vaults, sharing, scanners, fingers, hardware, voice, sleeping, more, work_vpns, buttons, tuning, bring):
         begun = time.time()
         try:
             part()
