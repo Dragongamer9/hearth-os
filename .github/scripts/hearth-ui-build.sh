@@ -24,6 +24,8 @@ cp /src/hosts/linux/desktop/theme/palettes.json /tmp/w/hosts/linux/desktop/theme
 # Settings' KDE pages (cats/kde.rs draws them from the same file hearth-kde-settings checks against).
 mkdir -p /tmp/w/hosts/linux/desktop/shell && cp /src/hosts/linux/desktop/shell/kde-settings.json /tmp/w/hosts/linux/desktop/shell/
 cp /src/hosts/linux/desktop/shell/input-layouts.json /tmp/w/hosts/linux/desktop/shell/
+# Settings joins Wi-Fi with the same script as Mantel's own Settings.
+cp /src/hosts/linux/desktop/shell/hearth-wifi-join /tmp/w/hosts/linux/desktop/shell/
 # hearth-layout carries Mantel's ready-made desktops (screen.rs READY: one copy for both Mantels).
 cp -a /src/hosts/linux/desktop/shell/screens /tmp/w/hosts/linux/desktop/shell/
 # Passwords, Cloud and Home carry the servers' helper and its user services (oss-kit server.rs), so they update with
