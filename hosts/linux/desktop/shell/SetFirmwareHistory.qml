@@ -28,11 +28,11 @@ SetPage {
             delegate: SetRow {
                 required property var modelData
                 interactive: false; chevron: false
-                icon: modelData.state === "failed" ? "warn" : modelData.state === "done" ? "check" : modelData.state === "restart" ? "restart" : "update"
+                icon: modelData.state === "failed" || modelData.state === "stopped" ? "warn" : modelData.state === "done" ? "check" : modelData.state === "restart" ? "restart" : "update"
                 title: modelData.name + (modelData.to ? " · " + (modelData.from && modelData.from !== modelData.to ? modelData.from + " → " : "") + modelData.to : "")
-                sub: [modelData.vendor, page.when(modelData.when), modelData.state === "failed" && modelData.error ? modelData.error : modelData.summary].filter(x => x).join(" · ")
-                chip: modelData.state === "done" ? "Done" : modelData.state === "failed" ? "Didn't work" : modelData.state === "restart" ? "At restart" : modelData.state === "pending" ? "Waiting" : ""
-                chipKind: modelData.state === "done" ? "ok" : modelData.state === "failed" ? "bad" : "warn"
+                sub: [modelData.vendor, page.when(modelData.when), (modelData.state === "failed" || modelData.state === "stopped") && modelData.error ? modelData.error : modelData.summary].filter(x => x).join(" · ")
+                chip: modelData.state === "done" ? "Done" : modelData.state === "failed" ? "Didn't work" : modelData.state === "restart" ? "At restart" : modelData.state === "pending" ? "Waiting" : modelData.state === "stopped" ? "Cut off" : modelData.state === "now" ? "Going on" : ""
+                chipKind: modelData.state === "done" ? "ok" : modelData.state === "failed" || modelData.state === "stopped" ? "bad" : "warn"
             }
         }
     }

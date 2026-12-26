@@ -688,6 +688,13 @@ fn firmware<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
     if s.is_some() && !fwupd {
         c = c.push(iinfo(&p, Ic::G(G::Info), "Firmware updates aren't on this system", "fwupd is missing", None));
     }
+    // From the USB stick nothing of this PC is changed; and no charger, or hardly any battery, is no time for it (hearth-firmware not_now).
+    let stick = s.map(|x| kit::b_of(x, "stick")).unwrap_or(false);
+    let not_now = s.map(|x| kit::s_of(x, "notNow")).unwrap_or_default();
+    if stick {
+        c = c.push(iinfo(&p, Ic::G(G::Info), "Not from the USB stick", not_now.clone(), None));
+    }
+    let fwupd = fwupd && !stick;
     let devs: Vec<Value> = st.devs.as_ref().map(|d| kit::arr(d, "devices").into_iter().cloned().collect()).unwrap_or_default();
     let ups = devs.iter().filter(|d| d.get("update").map(|u| u.is_object()).unwrap_or(false)).count();
     if fwupd {
@@ -714,11 +721,13 @@ fn firmware<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
                 if system {
                     inner = inner.push(iinfo(&p, Ic::G(G::Info), "Not installed from Hearth", "System firmware changes how this PC starts. Back up first (Updates & recovery › Backup and help), then use your PC maker's update tool or its firmware setup", None));
                 } else if kit::b_of(d, "installable") {
-                    if st.confirm == id {
+                    if !not_now.is_empty() {
+                        inner = inner.push(iinfo(&p, Ic::Warn, "Not right now", not_now.clone(), None));
+                    } else if st.confirm == id {
                         inner = inner.push(iact(&p, Ic::Warn, format!("Yes, update {name}"), "Asks for an administrator's password; nothing restarts by itself", false, Some(Msg::Update(id.clone(), name.clone()))));
                         inner = inner.push(iact(&p, Ic::G(G::Close), "Cancel", "", false, Some(Msg::Confirm(format!("pick:{id}")))));
                     } else {
-                        inner = inner.push(iact(&p, Ic::G(G::Update), format!("Update to {}", kit::s_of(u, "version")), "Takes a minute; keep the device connected", false, Some(Msg::Confirm(id.clone()))));
+                        inner = inner.push(iact(&p, Ic::G(G::Update), format!("Update to {}", kit::s_of(u, "version")), "Takes a minute; keep the device connected and the PC on", false, Some(Msg::Confirm(id.clone()))));
                     }
                 }
             }
@@ -726,7 +735,7 @@ fn firmware<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
         }
     }
     if let Some(d) = st.devs.as_ref() {
-        if devs.is_empty() {
+        if devs.is_empty() && !stick {
             let e = kit::s_of(d, "error");
             c = c.push(small(&p, if e.is_empty() { "fwupd found no parts it can update.".to_string() } else { e }));
         }
@@ -750,10 +759,10 @@ fn history<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
         let (from, to) = (kit::s_of(h, "from"), kit::s_of(h, "to"));
         let title = format!("{}{}", kit::s_of(h, "name"), if to.is_empty() { String::new() } else { format!(" · {}{to}", if !from.is_empty() && from != to { format!("{from} → ") } else { String::new() }) });
         let when = kit::n_of(h, "when", 0.0) as i64;
-        let detail = if state == "failed" && !kit::s_of(h, "error").is_empty() { kit::s_of(h, "error") } else { kit::s_of(h, "summary") };
+        let detail = if (state == "failed" || state == "stopped") && !kit::s_of(h, "error").is_empty() { kit::s_of(h, "error") } else { kit::s_of(h, "summary") };
         let sub = [kit::s_of(h, "vendor"), if when > 0 { hearth_ui::time::when(when) } else { String::new() }, detail].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
-        let ic = match state.as_str() { "failed" => Ic::Warn, "done" => Ic::G(G::Check), "restart" => Ic::G(G::Restore), _ => Ic::G(G::Update) };
-        let ch = match state.as_str() { "done" => Some(("Done".to_string(), Kind::Ok)), "failed" => Some(("Didn't work".to_string(), Kind::Bad)), "restart" => Some(("At restart".to_string(), Kind::Warn)), "pending" => Some(("Waiting".to_string(), Kind::Warn)), _ => None };
+        let ic = match state.as_str() { "failed" | "stopped" => Ic::Warn, "done" => Ic::G(G::Check), "restart" => Ic::G(G::Restore), _ => Ic::G(G::Update) };
+        let ch = match state.as_str() { "done" => Some(("Done".to_string(), Kind::Ok)), "failed" => Some(("Didn't work".to_string(), Kind::Bad)), "restart" => Some(("At restart".to_string(), Kind::Warn)), "pending" => Some(("Waiting".to_string(), Kind::Warn)), "stopped" => Some(("Cut off".to_string(), Kind::Bad)), "now" => Some(("Going on".to_string(), Kind::Warn)), _ => None };
         c = c.push(iinfo(&p, ic, title, sub, ch));
     }
     c

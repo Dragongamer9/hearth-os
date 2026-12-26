@@ -42,6 +42,8 @@ LOGIN_DIR = os.environ.get('HEARTH_LOGIN_DIR', '/var/lib/hearth/login-screen')
 PICTURE_MAX = 20 * 1024 * 1024
 SYS = os.environ.get('HEARTH_SYSFS', '/sys')
 PASSWD_FILE = '/etc/passwd'
+FROM_STICK = os.environ.get('HEARTH_FROM_STICK', '/run/hearth/from-stick')
+FIRMWARE_BUSY = '/run/hearth-firmware-update'
 GROUP_FILE = '/etc/group'
 
 
@@ -72,27 +74,44 @@ def caller():
 
 
 # ------------------------------------------------------------------ firmware
-def on_mains(sysfs=None):
-    """True on mains power or with no battery at all (a desktop)."""
-    sysfs = sysfs or SYS
-    batt, ac = False, False
-    for d in glob.glob(os.path.join(sysfs, 'class', 'power_supply', '*')):
-        try:
-            typ = open(os.path.join(d, 'type')).read().strip()
-        except OSError:
-            continue
-        if typ == 'Battery':
-            batt = True
-        elif typ == 'Mains':
+def power(sysfs=None):
+    """This PC's own power: {ac: plugged in (None: no battery and nothing says), battery: percent (None: it has none)}. A mouse's or a
+    headset's battery isn't the PC's (scope Device); a charger on a USB-C socket is one too."""
+    ac, batt, charging = None, None, False
+    for d in sorted(glob.glob(os.path.join(sysfs or SYS, 'class', 'power_supply', '*'))):
+        def word(name):
             try:
-                ac = ac or open(os.path.join(d, 'online')).read().strip() == '1'
+                with open(os.path.join(d, name), errors='replace') as f:
+                    return f.read().strip()
             except OSError:
-                pass
-    return ac or not batt
+                return ''
+        if word('scope') == 'Device':
+            continue
+        if word('type') in ('Mains', 'USB', 'Wireless'):
+            ac = bool(ac) or word('online') == '1'
+        elif word('type') == 'Battery':
+            c = word('capacity')
+            batt = min(batt if batt is not None else 100, int(c)) if c.isdigit() else (batt if batt is not None else 0)
+            charging = charging or word('status') in ('Charging', 'Not charging')
+    return {'ac': True if charging else ac, 'battery': batt}
+
+
+def not_now(sysfs=None):
+    """Why no firmware may be put in right now, in words; '' when it may. The same rule in hearth-firmware and hearth-sysset-admin."""
+    if os.path.exists(FROM_STICK):
+        return 'Hearth runs from the USB stick, so this PC\'s parts are left as they are. Install Hearth first'
+    p = power(sysfs)
+    if p['battery'] is not None and not p['ac']:
+        return 'Plug in the charger first: a part whose update is cut off halfway may stop working'
+    if p['battery'] is not None and p['battery'] < 20:
+        return 'Let the battery charge to 20 %% first (it\'s at %d %%): a part whose update is cut off halfway may stop working' % p['battery']
+    return ''
 
 
 def firmware_refresh():
     caller()
+    if os.path.exists(FROM_STICK):
+        fail(not_now())
     code, out = run(['fwupdmgr', 'refresh', '--force'], timeout=300)
     # 2: already up to date
     if code not in (0, 2):
@@ -108,35 +127,56 @@ def is_system_firmware(dev):
     return plugin.startswith('uefi') or plugin == 'flashrom' or ('internal' in flags and 'needs-reboot' in flags)
 
 
-def device_is_system(device_id):
+def device(device_id):
     code, out = run(['fwupdmgr', 'get-devices', '--json'], timeout=120)
     try:
         devs = json.loads(out).get('Devices') or []
     except ValueError:
         devs = []
-    for d in devs:
-        if d.get('DeviceId') == device_id:
-            return is_system_firmware(d), True
-    return False, False
+    return next((d for d in devs if d.get('DeviceId') == device_id), None)
 
 
 def firmware_update(device_id):
     caller()
     if not isinstance(device_id, str) or not DEVICE_ID_RE.fullmatch(device_id):
         fail('not a device id')
-    system, found = device_is_system(device_id)
-    if not found:
+    if os.path.exists(FROM_STICK):
+        fail(not_now())
+    dev = device(device_id)
+    if not dev:
         fail('fwupd doesn\'t know that device (look again)')
+    system = is_system_firmware(dev)
     if system:
         # 1.14: the PC's own firmware changes how it starts (the owner's rule: an update must never leave a device unable
-        # to start), so it isn't installed from Hearth; Settings shows it with this reason. on_mains() stays for later.
+        # to start), so it isn't installed from Hearth; Settings shows it with this reason.
         fail('system firmware isn\'t installed from Hearth yet: it changes how this PC starts. Back up, then use your '
              'PC maker\'s update tool or its firmware setup')
+    why = not_now()
+    if why:
+        fail(why)
     print('log: updating firmware for %s' % device_id, flush=True)
-    code, out = run(['fwupdmgr', 'update', device_id, '-y', '--no-reboot-check'], timeout=1800)
+    try:
+        with open(FIRMWARE_BUSY, 'w') as f:
+            f.write(str(os.getpid()))
+    except OSError:
+        pass
+    try:
+        # (--no-unreported-check: with -y alone it sends how the ones before went to the LVFS, this PC's parts with it, without asking)
+        code, out = run(['fwupdmgr', 'update', device_id, '-y', '--no-reboot-check', '--no-unreported-check'], timeout=1800)
+    finally:
+        try:
+            os.unlink(FIRMWARE_BUSY)
+        except OSError:
+            pass
     if code != 0:
-        fail('the firmware update didn\'t go through (%s). Nothing was changed' % last_line(out, 'fwupdmgr failed'))
-    print(json.dumps({'ok': True, 'restart': system or 'restart' in out.lower() or 'reboot' in out.lower()}))
+        # What it has now, asked again: never "nothing was changed" by guess.
+        now = device(device_id)
+        if now and now.get('Version'):
+            still = 'It has version %s now%s' % (now['Version'], ', as before' if now['Version'] == dev.get('Version') else '')
+        else:
+            still = 'It doesn\'t answer now: unplug it and plug it in again, then look again'
+        fail('the firmware update didn\'t go through (%s). %s' % (last_line(out, 'fwupdmgr failed'), still))
+    print(json.dumps({'ok': True, 'restart': 'restart' in out.lower() or 'reboot' in out.lower()}))
 
 
 # ------------------------------------------------------------------ region and language

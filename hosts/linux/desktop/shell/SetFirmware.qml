@@ -18,6 +18,8 @@ SetPage {
     property string message: ""
     property bool messageBad: false
     property bool restartNeeded: false
+    readonly property bool stick: !!st && !!st.stick
+    readonly property string notNow: st && st.notNow ? st.notNow : ""   // no charger, hardly any battery
     readonly property var updates: devs ? devs.devices.filter(d => !!d.update) : []
 
     function say(t, bad) { message = t; messageBad = !!bad; }
@@ -25,6 +27,7 @@ SetPage {
         job.run(["status"], r => page.st = r);
         job.run(["devices"], r => page.devs = r, e => page.devs = { devices: [], error: e });
     }
+    Timer { interval: 5000; repeat: true; running: page.notNow !== "" && !page.stick && page.visible; onTriggered: job.run(["status"], r => page.st = r) }
     Component.onCompleted: { load(); job.run(["security"], r => page.sec = r, () => page.sec = null); }
     SetJob { id: job; helper: "hearth-firmware" }
     SetJob { id: admin; helper: "/usr/libexec/nimbus/hearth-admin"; admin: true }
@@ -75,16 +78,20 @@ SetPage {
             visible: !!page.st && !page.st.fwupd
             interactive: false; chevron: false; icon: "info"; title: "Firmware updates aren't on this system"; sub: "fwupd is missing"
         }
+        SetRow {
+            visible: page.stick
+            interactive: false; chevron: false; icon: "info"; title: "Not from the USB stick"; sub: page.st ? page.st.notNow : ""
+        }
         // 1.14: a notification when there's a firmware update (FirmwareWatch.qml, once a day, each version once).
         SetSwitch {
-            visible: !!page.st && page.st.fwupd
+            visible: !!page.st && page.st.fwupd && !page.stick
             icon: "bell"; title: "Tell me about firmware updates"
             sub: "A notification once a day at most when a part of this PC has new firmware"
             checked: Settings.firmwareNotify
             onToggled: v => Settings.firmwareNotify = v
         }
         SetRow {
-            visible: !!page.st && page.st.fwupd
+            visible: !!page.st && page.st.fwupd && !page.stick
             icon: "sync"; chevron: false
             title: admin.what === "refresh" ? "Looking…" : "Check for firmware updates"
             sub: page.updates.length ? page.updates.length + (page.updates.length === 1 ? " update" : " updates") + " ready" : "From the Linux Vendor Firmware Service (LVFS), the way your PC's maker publishes them"
@@ -123,13 +130,17 @@ SetPage {
                         sub: "System firmware changes how this PC starts. Back up first (Updates & recovery › Backup and help), then use your PC maker's update tool or its firmware setup"
                     }
                     SetRow {
-                        visible: !!dr.modelData.update && dr.modelData.installable && page.confirm === ""
+                        visible: !!dr.modelData.update && dr.modelData.installable && page.notNow !== ""
+                        interactive: false; chevron: false; icon: "warn"; title: "Not right now"; sub: page.notNow
+                    }
+                    SetRow {
+                        visible: !!dr.modelData.update && dr.modelData.installable && page.confirm === "" && page.notNow === ""
                         icon: "update"; chevron: false; title: "Update to " + (dr.modelData.update ? dr.modelData.update.version : "")
-                        sub: "Takes a minute; keep the device connected"
+                        sub: "Takes a minute; keep the device connected and the PC on"
                         onActivated: page.confirm = dr.modelData.id
                     }
                     SetRow {
-                        visible: page.confirm === dr.modelData.id && dr.modelData.installable
+                        visible: page.confirm === dr.modelData.id && dr.modelData.installable && page.notNow === ""
                         icon: "warn"; chevron: false
                         title: "Yes, update " + dr.modelData.name
                         sub: "Asks for an administrator's password; nothing restarts by itself"
@@ -140,13 +151,13 @@ SetPage {
             }
         }
         Text {
-            visible: !!page.devs && page.devs.devices.length === 0
+            visible: !!page.devs && page.devs.devices.length === 0 && !page.stick
             Layout.fillWidth: true
             text: page.devs && page.devs.error ? page.devs.error : "fwupd found no parts it can update."
             color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
         }
         SetRow {
-            visible: !!page.st && page.st.fwupd
+            visible: !!page.st && page.st.fwupd && !page.stick
             icon: "clock"; chevron: true; title: "Update history"; sub: "Every firmware update put in, and whether it worked"
             onActivated: SettingsNav.openPage("firmware-history")
         }

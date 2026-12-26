@@ -237,7 +237,7 @@ podman says hosts/linux/desktop/shell/SetHomeApps.qml "Podman isn't on this PC"
 distrobox says hosts/linux/desktop/shell/hearth-debbox "so the Debian box can\'t be made"
 ludusavi says hosts/linux/desktop/shell/SetSavedGames.qml "Ludusavi isn't on this Hearth"
 moonlight says hosts/hearth-ui/apps/settings/src/cats/gaming/family.rs "Moonlight isn't installed"
-fwupdmgr says hosts/linux/desktop/shell/hearth-firmware "fwupd isn't on this system"
+fwupdmgr devices
 steam says hosts/linux/desktop/shell/hearth-game-mode "Steam isn't installed"
 openrgb says hosts/linux/desktop/shell/SetAppearance.qml "No coloured keyboard found here (OpenRGB, or a laptop keyboard with coloured lights)"
 clinfo says hosts/linux/desktop/shell/hearth-kde-settings "['OpenCL', 'Not on this system']"
