@@ -12,6 +12,7 @@ pub mod gpu;
 pub mod graphics;
 pub mod hardware;
 pub mod install;
+pub mod keep;
 pub mod layers;
 pub mod layout;
 pub mod modules;

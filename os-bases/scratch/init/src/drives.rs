@@ -11,6 +11,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::keep;
+
 /// A filesystem found on a partition or disk.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Found {
@@ -196,9 +198,13 @@ pub struct Drive {
     /// usb, sd, optical or drive (kind_of).
     pub cat: &'static str,
     pub id: String,
+    /// What its letter is kept by (letter_key).
+    pub key: String,
     pub label: String,
     pub path: PathBuf,
     pub read_only: bool,
+    /// Why it's read-only, when it could have been otherwise (keep.rs).
+    pub why: String,
 }
 
 /// The partitions and disks that may be drives: everything in /sys/class/block but Hearth's own partitions
@@ -339,29 +345,31 @@ pub fn busy(list: &str, dev: &str) -> bool {
     list.lines().map(str::trim).filter(|l| !l.is_empty()).any(|d| name.strip_prefix(d).is_some_and(|rest| rest.is_empty() || rest.trim_start_matches('p').bytes().all(|b| b.is_ascii_digit())))
 }
 
-fn mount(dev: &str, dir: &Path, kind: &str, flags: libc::c_ulong, options: &str) -> std::io::Result<()> {
-    let c = |s: &str| std::ffi::CString::new(s).unwrap();
-    let (d, t, k, o) = (c(dev), c(&dir.to_string_lossy()), c(kind), c(options));
-    let r = unsafe { libc::mount(d.as_ptr(), t.as_ptr(), k.as_ptr(), flags | libc::MS_NOSUID | libc::MS_NODEV, o.as_ptr().cast()) };
-    if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+/// What a drive's letter is kept by: its file system's number. Two drives can have the same one (a drive that was copied whole, or two
+/// Windows drives made in the same moment): the one that comes second goes by its own serial number as well, or they'd have one letter
+/// and one folder, and one would hide the other.
+pub fn letter_key(id: &str, dev: &str, here: &[Drive]) -> String {
+    let key = format!("uuid:{id}");
+    if !here.iter().any(|d| d.key == key && d.dev != dev) {
+        return key;
+    }
+    let name = dev.trim_start_matches("/dev/");
+    let disk = keep::disk_of(name);
+    let read = |f: &str| std::fs::read_to_string(format!("/sys/class/block/{f}")).unwrap_or_default().trim().to_string();
+    let serial = ["device/serial", "device/wwid", "wwid"].iter().map(|f| read(&format!("{disk}/{f}"))).find(|s| !s.is_empty()).unwrap_or(disk);
+    format!("{key}@{}-{}", serial.split_whitespace().collect::<Vec<_>>().join("_"), read(&format!("{name}/partition")))
 }
 
-/// Mounts `dev` as its letter, for the person whose PC it is (writable, else read-only for a locked SD card or a CD).
-pub fn attach(dev: &str, f: &Found, letter: char, media: &Path, uid: u32, gid: u32) -> Result<Drive, String> {
+/// Mounts `dev` as its letter, for the person whose PC it is: writable, or read-only for a locked SD card, a CD, or a drive
+/// that has to stay as it is (keep.rs).
+pub fn attach(dev: &str, f: &Found, key: &str, letter: char, media: &Path, uid: u32, gid: u32) -> Result<Drive, String> {
     let dir = media.join(letter.to_string());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let ro_kind = f.kind == "iso9660";
-    let options = mount_options(f.kind, uid, gid);
-    let read_only = if !ro_kind && mount(dev, &dir, f.kind, 0, &options).is_ok() {
-        false
-    } else {
-        mount(dev, &dir, f.kind, libc::MS_RDONLY, &options).map_err(|e| {
-            let _ = std::fs::remove_dir(&dir);
-            format!("couldn't open {dev} ({}): {e}", f.kind)
-        })?;
-        true
-    };
-    Ok(Drive { letter, dev: dev.to_string(), kind: f.kind, cat: kind_of(dev), id: f.id.clone(), label: f.label.clone(), path: dir, read_only })
+    let o = keep::open(dev, f.kind, &f.id, &dir.to_string_lossy(), &mount_options(f.kind, uid, gid), false, false).map_err(|e| {
+        let _ = std::fs::remove_dir(&dir);
+        format!("couldn't open {dev} ({}): {e}", f.kind)
+    })?;
+    Ok(Drive { letter, dev: dev.to_string(), kind: f.kind, cat: kind_of(dev), id: f.id.clone(), key: key.into(), label: f.label.clone(), path: dir, read_only: o.read_only, why: o.why })
 }
 
 pub fn detach(d: &Drive) {
@@ -385,8 +393,8 @@ pub fn list_json(drives: &[Drive]) -> String {
     let items: Vec<serde_json::Value> = drives
         .iter()
         .map(|d| {
-            serde_json::json!({"letter": d.letter.to_string(), "key": format!("uuid:{}", d.id), "name": d.label, "path": d.path,
-                "device": d.dev, "fs": d.kind, "cat": d.cat, "readOnly": d.read_only})
+            serde_json::json!({"letter": d.letter.to_string(), "key": d.key, "name": d.label, "path": d.path,
+                "device": d.dev, "fs": d.kind, "cat": d.cat, "readOnly": d.read_only, "why": d.why})
         })
         .collect();
     serde_json::to_string_pretty(&items).unwrap_or_default() + "\n"
@@ -456,11 +464,23 @@ mod tests {
 
     #[test]
     fn a_stick_pulled_out_is_let_go() {
-        let d = |dev: &str| Drive { letter: 'D', dev: dev.into(), kind: "vfat", cat: "usb", id: "1".into(), label: "HOLIDAY".into(), path: "/run/media/chris/D".into(), read_only: false };
+        let d = |dev: &str| Drive { letter: 'D', dev: dev.into(), kind: "vfat", cat: "usb", id: "1".into(), key: "uuid:1".into(), label: "HOLIDAY".into(), path: "/run/media/chris/D".into(), read_only: false, why: String::new() };
         let mut here = vec![d("/dev/sda1"), d("/dev/sdb1"), d("/dev/sdc1")];
         let left = gone(&mut here, &["/dev/sdb1".to_string()], "sdc\n");
         assert_eq!(left, vec![d("/dev/sda1")]);
         assert_eq!(here, vec![d("/dev/sdb1"), d("/dev/sdc1")], "one still in, and one whose partitions are being made anew");
+    }
+
+    #[test]
+    fn two_drives_with_one_number_get_a_letter_each() {
+        let d = Drive { letter: 'D', dev: "/dev/nvme0n1p3".into(), kind: "ntfs3", cat: "drive", id: "AB".into(), key: "uuid:AB".into(), label: String::new(), path: "/run/media/x/D".into(), read_only: true, why: String::new() };
+        let here = [d];
+        assert_eq!(letter_key("AB", "/dev/nvme0n1p3", &here), "uuid:AB", "the first keeps the letter it always had");
+        assert_eq!(letter_key("CD", "/dev/sda1", &here), "uuid:CD");
+        let second = letter_key("AB", "/dev/sda1", &here);
+        assert!(second.starts_with("uuid:AB@"), "{second}");
+        let mut l = Letters::default();
+        assert_ne!(l.assign("uuid:AB", "", "", "drive").0, l.assign(&second, "", "", "drive").0);
     }
 
     #[test]

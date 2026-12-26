@@ -6,6 +6,7 @@
 
 use crate::{auth, format, smart, store};
 use hearth_init::drives as letters;
+use hearth_init::keep;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -230,15 +231,19 @@ fn open_drive(i: &Info, uid: u32, read_only: bool) -> Result<String, fdo::Error>
         "exfat" | "ntfs3" | "udf" | "iso9660" => format!("uid={uid},gid={gid}"),
         _ => String::new(),
     };
-    let (d, t, k, o) = (cstr(&i.dev())?, cstr(&at)?, cstr(fs)?, cstr(&data)?);
-    let mount = |ro: bool| unsafe { libc::mount(d.as_ptr(), t.as_ptr(), k.as_ptr(), libc::MS_NOSUID | libc::MS_NODEV | if ro { libc::MS_RDONLY } else { 0 }, o.as_ptr() as *const libc::c_void) == 0 };
-    let ro = read_only || i.read_only || fs == "iso9660";
-    if !(mount(ro) || (!ro && mount(true))) {
-        let e = last();
-        let _ = std::fs::remove_dir(&at);
-        return Err(failed(format!("Error mounting {} at {at}: {e}", i.dev())));
+    // Another system's drive, one that wasn't closed properly and this PC's own from the USB stick stay as they are (keep.rs).
+    match keep::open(&i.dev(), fs, &i.uuid, &at, &data, read_only || i.read_only, true) {
+        Ok(o) => {
+            if !o.why.is_empty() {
+                println!("[hearth-sys] {} is open read-only: {}", i.dev(), o.why);
+            }
+            Ok(at)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_dir(&at);
+            Err(failed(format!("Error mounting {} at {at}: {e}", i.dev())))
+        }
     }
-    Ok(at)
 }
 
 fn close_drive(i: &Info, force: bool) -> Result<(), fdo::Error> {
@@ -255,6 +260,9 @@ fn close_drive(i: &Info, force: bool) -> Result<(), fdo::Error> {
             return Err(failed(if e.raw_os_error() == Some(libc::EBUSY) { format!("Error unmounting {}: target is busy (a program still has a file open on it)", i.dev()) } else { format!("Error unmounting {}: {e}", i.dev()) }));
         }
         let _ = std::fs::remove_dir(&m);
+    }
+    if !force {
+        keep::closed(&i.uuid);
     }
     Ok(())
 }

@@ -1733,7 +1733,7 @@ fn status_bar(a: &App) -> El<'_> {
         }
         if let Some(l) = &a.listing {
             if !l.writable && l.error.is_empty() && !a.on_special() && !a.on_home() && a.path.starts_with('/') {
-                s = format!("{s}{}", if crate::extras::admin_here(a) { " · as administrator" } else { " · read-only" });
+                s = format!("{s}{}", if crate::extras::admin_here(a) { " · as administrator".to_string() } else { read_only_words(&std::fs::read_to_string("/run/hearth/drives.json").unwrap_or_default(), &a.path) });
             }
         }
         t1(s, 13.0, p.muted)
@@ -2244,4 +2244,29 @@ fn copy_btn<'a>(p: &Pal, path: String, msg: Msg) -> El<'a> {
 #[allow(dead_code)]
 fn tm_unused<'a>(p: &Pal) -> El<'a> {
     tm("", 12.0, p.text).into()
+}
+
+/// " · read-only", with the reason when the drive this folder is on has to stay as it is (/run/hearth/drives.json: only where Hearth
+/// opens drives itself).
+fn read_only_words(drives: &str, path: &str) -> String {
+    let list: serde_json::Value = serde_json::from_str(drives).unwrap_or_default();
+    let on = |d: &&serde_json::Value| d["path"].as_str().is_some_and(|p| path == p || path.strip_prefix(p).is_some_and(|r| r.starts_with('/')));
+    match list.as_array().and_then(|l| l.iter().find(on)).and_then(|d| d["why"].as_str()).filter(|w| !w.is_empty()) {
+        Some(why) => format!(" · read-only: {why}"),
+        None => " · read-only".into(),
+    }
+}
+
+#[cfg(test)]
+mod read_only_tests {
+    use super::read_only_words;
+
+    #[test]
+    fn a_drive_that_stays_as_it_is_says_why() {
+        let d = r#"[{"letter":"D","path":"/run/media/x/D","why":"Windows is asleep"},{"letter":"E","path":"/run/media/x/E","why":""}]"#;
+        assert_eq!(read_only_words(d, "/run/media/x/D/Users"), " · read-only: Windows is asleep");
+        assert_eq!(read_only_words(d, "/run/media/x/E"), " · read-only");
+        assert_eq!(read_only_words("", "/usr"), " · read-only");
+        assert_eq!(read_only_words(d, "/run/media/x/D2"), " · read-only");
+    }
 }

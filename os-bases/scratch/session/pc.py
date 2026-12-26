@@ -39,24 +39,29 @@ def straight(ppm):
 
 
 class Pc:
-    def __init__(self, tag, boot, drives, gl=True, memory=9216):
-        """gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
+    def __init__(self, tag, boot, drives, gl=True, memory=9216, typed=False, deaf=False, plain=False):
+        """plain: an ordinary screen that needs no driver of its own. deaf: and nobody reads what's said there. typed: the serial line can be typed on too (firmware and hearth-boot read keys there: serial()).
+        gl: a graphics card that draws in 3D (the build machine's render node). boot: QEMU's words for what it starts from."""
         self.tag = tag
         self.inside = False
         self.red = 0
         self.words = ''
-        for f in ('mon.sock', 'sh.sock'):
+        for f in ('mon.sock', 'sh.sock', 'con.sock'):
             if os.path.exists(f):
                 os.remove(f)
         accel = ['-enable-kvm', '-cpu', 'host'] if os.access('/dev/kvm', os.W_OK) else []
         card = ['-display', 'egl-headless,rendernode=/dev/dri/renderD128', '-vga', 'none', '-device', 'virtio-gpu-gl-pci'] if gl else ['-display', 'none', '-vga', 'none', '-device', 'virtio-gpu-pci']
+        if plain:
+            card = ['-display', 'none', '-vga', 'std']
         disks = [w for d in drives for w in ('-drive', 'file=%s,format=raw,if=virtio,discard=unmap' % d)]
         self.p = subprocess.Popen(['qemu-system-x86_64'] + accel + ['-machine', 'q35', '-m', str(memory), '-smp', '4'] + card + [
-            '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci', '-serial', 'file:console-%s.log' % tag,
+            '-device', 'virtio-keyboard-pci', '-device', 'virtio-tablet-pci'] + (['-chardev', 'socket,id=con,path=con.sock,server=on,wait=off,logfile=console-%s.log' % tag, '-serial', 'chardev:con'] if deaf else ['-serial', 'stdio'] if typed else ['-serial', 'file:console-%s.log' % tag]) + [
             '-chardev', 'socket,id=sh,path=sh.sock,server=on,wait=off', '-serial', 'chardev:sh', '-monitor', 'unix:mon.sock,server,nowait',
-            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'))
+            '-nic', 'user,model=virtio-net-pci', '-audiodev', 'none,id=snd', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] + disks + boot, stderr=open('qemu-%s.log' % tag, 'w'), stdin=subprocess.PIPE if typed else None, stdout=open('console-%s.log' % tag, 'w') if typed and not deaf else None)
         self.mon = self.connect('mon.sock')
         self.sh = self.connect('sh.sock')
+        # (Each letter takes a place in the socket: after a few hundred that nobody reads the serial line stands still.)
+        self.con = self.connect('con.sock') if deaf else None
 
     def connect(self, path):
         for _ in range(100):
@@ -69,6 +74,32 @@ class Pc:
                     raise SystemExit('QEMU ended: ' + open('qemu-%s.log' % self.tag).read()[-1500:])
                 time.sleep(0.2)
         raise SystemExit('no ' + path)
+
+    def serial(self, keys):
+        self.p.stdin.write(keys.encode())
+        self.p.stdin.flush()
+
+    def console(self):
+        """All that was said on the serial line."""
+        return re.sub(r'\x1b\[[0-9;=?]*[A-Za-z]', '', open('console-%s.log' % self.tag, errors='replace').read())
+
+    def said(self, text, limit):
+        end = time.time() + limit
+        while time.time() < end:
+            # The firmware talks on the shell's line as well, and stands still when nobody reads it.
+            self.sh.setblocking(False)
+            try:
+                while self.sh.recv(65536):
+                    pass
+            except OSError:
+                pass
+            self.sh.setblocking(True)
+            if text in self.console():
+                return True
+            if self.p.poll() is not None:
+                return text in self.console()
+            time.sleep(0.1)
+        return False
 
     def monitor(self, line, wait=0.05):
         """A line for QEMU's monitor; what it answered."""

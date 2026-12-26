@@ -6,6 +6,9 @@ bus). BlueZ keeps trust and blocks itself; Hearth keeps no file. Programs always
 
   hearth-bt devices              JSON: {devices: [{mac, name, icon, connected, trusted, blocked, battery, canSend}]}
   hearth-bt trust|untrust|block|unblock MAC
+  hearth-bt pair MAC             pairs it, trusts it and connects it, answering what it asks (its other half, when the
+                                 device shows up twice: ordinary Bluetooth, which carries sound, before low energy)
+  hearth-bt connect MAC          connects a paired one, answering what it asks
   hearth-bt send MAC FILE        "progress: N" lines while it goes, then JSON {ok, bytes}
 Output: one JSON line; failures print "error: ..." and exit 1.
 """
@@ -15,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 MAC_RE = re.compile(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')
@@ -85,6 +89,160 @@ def change(what, mac):
     return {'ok': True}
 
 
+class Session:
+    """One bluetoothctl for the whole of pairing, with a pairing agent that stays. The one-shot commands lost theirs
+    between steps, and headphones that ask to confirm were refused each time: "No agent available for request type 2"
+    (LEA-Sesh headphones on an HP Chromebook, Dec 24, 2026)."""
+
+    def __init__(self):
+        try:
+            self.p = subprocess.Popen(['bluetoothctl'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except OSError:
+            raise Fail("bluetoothctl isn't on this system")
+        self.text, self.lock = '', threading.Condition()
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        while True:
+            b = os.read(self.p.stdout.fileno(), 4096)
+            with self.lock:
+                if not b:
+                    self.text += '\n[closed]\n'
+                self.text += re.sub(r'\x1b\[[0-9;?]*[A-Za-z]|[\x01\x02\r]', '', b.decode('utf-8', 'replace'))
+                self.lock.notify_all()
+            if not b:
+                return
+
+    def say(self, cmd):
+        try:
+            self.p.stdin.write((cmd + '\n').encode())
+            self.p.stdin.flush()
+        except OSError:
+            pass
+
+    def ask(self, cmd, good, bad, secs):
+        """Sends CMD and waits. (True, '') for one of GOOD, (False, the reason) for one of BAD or no answer."""
+        with self.lock:
+            at = len(self.text)
+        self.say(cmd)
+        end, seen = time.time() + secs, at
+        while True:
+            with self.lock:
+                new = self.text[at:]
+                # You pressed Pair on this device: what it asks is answered yes (it has no code to compare).
+                while True:
+                    q = re.search(r'\(yes/no\):', self.text[seen:])
+                    if not q:
+                        break
+                    seen += q.end()
+                    self.say('yes')
+                for g in good:
+                    if g in new:
+                        return True, ''
+                for b in bad:
+                    if b in new:
+                        return False, new.split(b, 1)[1].split('\n', 1)[0].strip(' :')
+                left = end - time.time()
+                if left <= 0:
+                    return False, 'timeout'
+                self.lock.wait(min(left, 1))
+
+    def close(self):
+        self.say('quit')
+        try:
+            self.p.wait(2)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait()
+
+
+def info_of(mac):
+    """(what bluetoothctl knows about it, low energy's changing kind of address) or (None, False) when it's not seen."""
+    code, out, _ = run(['bluetoothctl', '--timeout', '5', 'info', mac])
+    if code != 0 or not re.search(r'^Device ' + mac, out, re.M):
+        return None, False
+    return parse_info(out), bool(re.search(r'^Device \S+ \(random\)', out, re.M))
+
+
+def other_half(mac, info, random):
+    """A device seen twice under one name: its ordinary Bluetooth half when MAC is the low energy one, else None."""
+    if not random or not info['name']:
+        return None
+    for m, name in parse_list(run(['bluetoothctl', '--timeout', '5', 'devices'])[1]):
+        if m != mac and name == info['name'] and not info_of(m)[1]:
+            return m
+    return None
+
+
+def plain(why):
+    if 'AuthenticationFailed' in why or 'AuthenticationRejected' in why or 'AuthenticationCanceled' in why:
+        return "it didn't accept the pairing. Put it in pairing mode again, then press it once more"
+    if 'timeout' in why or 'Timeout' in why or 'ConnectionAttemptFailed' in why or 'not available' in why or 'page-timeout' in why:
+        return "it didn't answer. Bring it close, put it in pairing mode and try again"
+    if 'NotReady' in why:
+        return 'Bluetooth is off. Turn it on and try again'
+    return "it couldn't be paired. Turn it off and on, put it in pairing mode and try again"
+
+
+def pair_one(s, mac):
+    info, _ = info_of(mac)
+    if not info:                                     # BlueZ forgets what a search found after half a minute
+        s.ask('scan on', ['Device ' + mac], [], 12)
+        s.say('scan off')
+        time.sleep(0.5)
+    if not (info and info['paired']):
+        s.say('cancel-pairing ' + mac)
+        ok, why = s.ask('pair ' + mac, ['Pairing successful', 'AlreadyExists', 'Paired: yes'], ['Failed to pair', 'not available'], 40)
+        if not ok:
+            return False, why or 'not available'
+    s.ask('trust ' + mac, ['trust succeeded', 'Trusted: yes'], ['Failed to set trust'], 5)
+    return connect_one(s, mac)
+
+
+def connect_one(s, mac):
+    if (info_of(mac)[0] or {}).get('connected') and s.ask('connect ' + mac, ['Connection successful', 'AlreadyConnected', 'InProgress'], ['Failed to connect', 'not available'], 20)[0]:
+        return True, ''
+    why = ''
+    for _ in range(2):                               # headphones often turn the first one down right after pairing
+        ok, why = s.ask('connect ' + mac, ['Connection successful', 'AlreadyConnected'], ['Failed to connect', 'not available'], 20)
+        if ok:
+            return True, ''
+        time.sleep(1.5)
+    return False, 'connect ' + why
+
+
+def pair(mac, only_connect=False):
+    need()
+    mac = (mac or '').upper()
+    if not MAC_RE.match(mac):
+        raise Fail('not a Bluetooth device')
+    s = Session()
+    try:
+        s.ask('agent NoInputNoOutput', ['Agent registered', 'Agent is already registered'], ['Failed to register'], 5)
+        s.ask('default-agent', ['Default agent request successful'], ['Failed to request'], 5)
+        s.say('scan off')
+        s.say('pairable on')
+        time.sleep(0.4)
+        if only_connect:
+            tries = [mac]
+        else:
+            info, random = info_of(mac)
+            twin = other_half(mac, info, random) if info else None
+            tries = [twin, mac] if twin else [mac]
+        why = ''
+        for m in tries:
+            ok, why = (connect_one if only_connect else pair_one)(s, m)
+            if ok:
+                return {'ok': True, 'mac': m}
+            if (info_of(m)[0] or {}).get('paired'):
+                raise Fail("it's paired, but it didn't connect. Turn it off and on, then press it under Your devices")
+            s.say('remove ' + m)                     # a half-done try gets in the way of the next one
+            time.sleep(0.5)
+        raise Fail(plain(why))
+    finally:
+        s.close()
+
+
 def busctl(*args, timeout=20):
     return run(['busctl', '--user', '--json=short'] + list(args), timeout=timeout)
 
@@ -135,6 +293,8 @@ def main(argv):
             r = devices()
         elif argv[:1] and argv[0] in ('trust', 'untrust', 'block', 'unblock') and len(argv) == 2:
             r = change(argv[0], argv[1])
+        elif argv[:1] in (['pair'], ['connect']) and len(argv) == 2:
+            r = pair(argv[1], argv[0] == 'connect')
         elif argv[:1] == ['send'] and len(argv) == 3:
             r = send(argv[1], argv[2])
         else:

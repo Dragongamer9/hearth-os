@@ -1,0 +1,58 @@
+# Hearth from scratch on real PCs, quickly: the system comes from a finished run, with this branch's own start-up programs, boot loader and
+# hearth-sys put in, and only the tests named in TESTS run. The whole build is scratch-base.yml. Free machines.
+name: Hearth from scratch, real PCs in virtual ones
+on:
+  push:
+    branches: ['hearth/scratch-real-pcs']
+    # (started by changing this file: a try takes 15 minutes, and a push that isn't about it shouldn't stop one)
+    paths: ['.github/workflows/scratch-real-pcs-vm.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-real-pcs-vm, cancel-in-progress: true }
+env: { SYSTEM_RUN: '51671333714' }
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: The programs' own tests
+        run: |
+          f=0; for m in init services/hearth-sys; do
+            cargo test -q --manifest-path os-bases/scratch/$m/Cargo.toml --target-dir target -- --test-threads=1 > t.log 2>&1 || { f=1; cat t.log; grep -A14 -E '^error|panicked' t.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::error title=$m::#"; echo; }; done; exit $f
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    # The last one takes the lock out of keep.rs first: test 73 has to notice.
+    strategy: { fail-fast: false, matrix: { test: [73-other-systems-drives, 74-two-screens], lock: [with], include: [{ test: 73-other-systems-drives, lock: without }] } }
+    name: "${{ matrix.test }} (${{ matrix.lock }} the lock)"
+    steps:
+      - uses: actions/checkout@v4
+      - name: That run's system, with this branch's own programs in it
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          os-bases/scratch/ci-system.sh out
+          if [ "${{ matrix.lock }}" = without ]; then
+            sed -i 's/^pub fn at_start(.*{$/&\n    if esp.exists() { return None; }/' os-bases/scratch/init/src/keep.rs; grep -A1 '^pub fn at_start' os-bases/scratch/init/src/keep.rs | grep 'return None'
+          fi
+          rustup target add x86_64-unknown-uefi; s=os-bases/scratch; r=out/root; t=target/x86_64-unknown-linux-musl/release
+          for m in init services/hearth-sys; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target; done
+          cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
+          sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
+          sudo install -m755 $s/session/hearth-stage $s/session/hearth-stage-screens $s/session/hearth-greeter-start $r/usr/libexec/hearth/
+          cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI
+          (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
+      - name: In virtual PCs
+        run: |
+          n=${{ matrix.test }}
+          if [ "${{ matrix.lock }}" = without ]; then
+            bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1 && { echo "::error title=$n::it passed with the lock taken out: it proves nothing"; exit 1; }
+            grep -E 'WRONG' "$n.log" | cut -c1-300 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=Without the lock::/"; echo
+            grep -q "tried from the USB stick: the PC's own drives CHANGED" "$n.log" || { tail -60 "$n.log" | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=Without the lock::/"; echo; exit 1; }
+            exit 0
+          fi
+          if bash os-bases/scratch/tests.d/$n.sh out > "$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "$n.log" | cut -c1-600)"; grep -E 'ok   |WRONG|WRITABLE|read-only' "$n.log" | cut -c1-260 | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo
+          else cat "$n.log"; grep -E 'WRONG' "$n.log" | cut -c1-900 | head -30 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; tail -40 "$n.log" | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "real-pcs-${{ matrix.test }}-${{ matrix.lock }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }
+# (tried again by changing this number: 4)
