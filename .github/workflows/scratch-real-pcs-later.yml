@@ -7,12 +7,12 @@ on:
     paths: ['.github/workflows/scratch-real-pcs-later.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: "scratch-real-pcs-later-${{ github.sha }}", cancel-in-progress: true }
-env: { SYSTEM_RUN: '51939444185' }
+env: { SYSTEM_RUN: '51992279194' }
 jobs:
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 170
-    strategy: { fail-fast: false, matrix: { include: [{ test: 79-screen-back, tries: 'virtio' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ test: 65-logs-on-the-stick, tries: '' }, { test: 66-how-big-how-fast, tries: '' }, { test: 78-soak, tries: '' }, { test: 79-screen-back, tries: 'std:windows' }] } }
     name: "${{ matrix.test }}, ${{ matrix.tries }}"
     steps:
       - uses: actions/checkout@v4
