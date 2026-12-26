@@ -93,10 +93,10 @@ class Parity(unittest.TestCase):
 class PackedMemory(unittest.TestCase):
     def test_two_that_set_it_up_never_meet(self):
         """Both at once at the start, and the PC had no packed memory at all (run 51977811751)."""
-        start = open(os.path.join(HERE, 'os-bases/scratch/devices/zram-start')).read()
+        start = open(os.path.join(HERE.parent, 'devices/zram-start')).read()
         self.assertLess(start.index('trap '), start.index('exit 0'))
         with tempfile.TemporaryDirectory() as d:
-            unit = open(os.path.join(HERE, 'os-bases/scratch/parity/units.py')).read()
+            unit = open(os.path.join(HERE.parent, 'parity/units.py')).read()
             self.assertIn('/run/hearth/zram-through', unit)
             r = subprocess.run(['sh', '-c', start.replace('/run/hearth', d + '/run').replace('/bin/mkswap', d + '/none')], capture_output=True, text=True)
             self.assertIn('no swap tools', r.stdout)
