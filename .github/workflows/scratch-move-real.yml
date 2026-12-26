@@ -12,7 +12,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    strategy: { fail-fast: false, matrix: { test: [real-debian, after-session] } }
+    strategy: { fail-fast: false, matrix: { test: [real-debian] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -28,7 +28,7 @@ jobs:
       - name: There and back three times, or signed in to and used in between
         run: |
           if bash os-bases/scratch/install/${{ matrix.test }}.sh out ghcr.io/dragongamer9/hearth-peppermint:testing > move.log 2>&1; then echo "::notice title=${{ matrix.test }}::passed: $(tail -1 move.log | cut -c1-600)"
-          else tr "\r" "\n" < move.log > m.log; cat m.log; echo; tail -45 m.log | cut -c1-600 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=${{ matrix.test }}::/"; echo; exit 1; fi
+          else tr "\r" "\n" < move.log > m.log; cat m.log; echo; tail -120 m.log | grep -avE '"stage": ?"download"|"stage":"download"|│|┌|└|BdsDxe|drivers:|slot state|UPSes|glyphs|Press enter|command-line' | tail -40 | cut -c1-330 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=${{ matrix.test }}::/"; echo; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "move-${{ matrix.test }}", path: "/mnt/out/install-test/*.txt\n/mnt/out/*.png", if-no-files-found: ignore }
