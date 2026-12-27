@@ -23,7 +23,7 @@ jobs:
       - run: hosts/linux/test/recovery-ui/board.sh shots
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: pages-recovery, path: shots, if-no-files-found: ignore }
+        with: { name: pages-recovery, path: shots, if-no-files-found: ignore, retention-days: 7 }
   cards:
     runs-on: ubuntu-latest
     # (the biggest pictures are handed over in /dev/shm, which is 64 MB otherwise)
