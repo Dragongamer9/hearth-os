@@ -416,12 +416,12 @@ fn boxed_row<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>, dim: bool) -> conta
 
 /// A setting's row (as widgets::srow) with one of these pages' icons.
 pub fn irow<'a, M: 'a>(p: &Pal, i: Ic, title: impl Into<String>, sub: impl Into<String>, control: E<'a, M>) -> E<'a, M> {
-    boxed_row(p, row![ibox(p, i), words(p, title.into(), sub.into(), p.text).width(Length::Fill), control].spacing(16.0).align_y(iced::Center), false).into()
+    boxed_row(p, hearth_ui::beside::beside(Some(ibox(p, i)), words(p, title.into(), sub.into(), p.text).width(Length::Fill), control, 16.0), false).into()
 }
 /// A row greyed out: its control can't be used here (with why in its line).
 pub fn irow_off<'a, M: 'a>(p: &Pal, i: Ic, title: impl Into<String>, sub: impl Into<String>, control: E<'a, M>) -> E<'a, M> {
     let pm = Pal { text: p.muted, ..*p };
-    boxed_row(p, row![ibox(&pm, i), words(&pm, title.into(), sub.into(), p.muted).width(Length::Fill), control].spacing(16.0).align_y(iced::Center), true).into()
+    boxed_row(p, hearth_ui::beside::beside(Some(ibox(&pm, i)), words(&pm, title.into(), sub.into(), p.muted).width(Length::Fill), control, 16.0), true).into()
 }
 /// A row for a setting that can be used or not (`on`: usable).
 pub fn irow_if<'a, M: 'a>(p: &Pal, on: bool, i: Ic, title: impl Into<String>, sub: impl Into<String>, control: E<'a, M>) -> E<'a, M> {

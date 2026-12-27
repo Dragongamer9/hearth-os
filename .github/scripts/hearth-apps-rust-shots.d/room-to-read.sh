@@ -22,6 +22,13 @@ for s in 1 1.5; do
   look steam dark
   room room-printers-$t hearth-settings env XDG_CONFIG_HOME="$RTR/config" "$BIN/hearth-settings-app" --page printers3d
 done
+# Settings on a small screen (1280 x 800, and at 150 % of it): rows with long choices keep their name, the choices go under it, nothing is cut off
+swaymsg output HEADLESS-1 resolution 1280x800 >/dev/null 2>&1
+for s in 1 1.5; do
+  swaymsg output HEADLESS-1 scale $s >/dev/null 2>&1; sleep 0.5
+  t=$([ $s = 1 ] && echo 100 || echo 150)
+  for g in bar-dock display appearance power apps firebox; do room room-small-$g-$t hearth-settings "$BIN/hearth-settings-app" --page $g; done
+done
 [ -e "$RTR/config/nimbus/printers.json" ] && echo "::error title=printers::looking at an empty list wrote it"
 swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; swaymsg output HEADLESS-1 resolution 1280x800 >/dev/null 2>&1; sleep 0.3
 true

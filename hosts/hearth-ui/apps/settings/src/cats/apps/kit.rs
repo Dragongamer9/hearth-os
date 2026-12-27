@@ -445,7 +445,7 @@ pub fn line_row<'a, M: 'a>(p: &Pal, g: G, title: String, color: Color, sub: Stri
     if !sub.is_empty() {
         w = w.push(t(sub, sz(13.0), p.muted));
     }
-    container(row![icon_box(p, g), w.width(Length::Fill), control].spacing(16.0).align_y(iced::Center))
+    container(hearth_ui::beside::beside(Some(icon_box(p, g)), w.width(Length::Fill), control, 16.0))
         .padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 })
         .width(Length::Fill)
         .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None))
