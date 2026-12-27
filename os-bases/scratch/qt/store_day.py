@@ -224,6 +224,9 @@ def others(d):
     for i in ('syncthing', 'ludusavi', 'restic', 'rclone', 'hearth-ai'):
         t, c = admin(d, 'system-part-install', i)
         d.check('%s is put in' % i, c == 0 and extra_version(d, i), t)
+    # ---- Debian's Home server helper would be a step back here: left alone, the built-in one goes on
+    t, c = admin(d, 'system-part-install', 'hearth-home-server-helper')
+    d.check("a helper that doesn't know this Hearth isn't put over the one that does", c != 0 and 'nothing changed' in t and root(d, 'ls /var/lib/hearth/system-parts/hearth-home-server-helper/*/hearth-home-server-helper 2>/dev/null | wc -l')[0].strip() == '0', t)
     # ---- Syncthing, turned on as Settings does
     d.session('systemctl --user enable --now syncthing.service', 40)
     d.check('Syncthing runs and answers', pc.until('curl -sS -m 3 http://127.0.0.1:8384/rest/noauth/health | grep -q OK', 60, 2), d.session('systemctl --user status syncthing; tail -8 ~/.local/state/hearth/log/syncthing.log')[0][-700:])

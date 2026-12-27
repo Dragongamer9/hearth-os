@@ -175,10 +175,10 @@ class Lists(unittest.TestCase):
 
     def test_copies_must_keep_what_makes_them_work_here(self):
         """The marks looked for in a copy (mustHave) are really in this source."""
-        where = {'mantel': 'hosts/linux/desktop/shell', 'hearth-store-app': 'hosts/hearth-ui/apps/store/src', 'hearth-settings-app': 'hosts/hearth-ui/apps/settings/src', 'hearth-files-app': 'hosts/hearth-ui/apps/files/src'}
+        where = {'hearth-home-server-helper': 'os/system_files/usr/libexec/nimbus', 'mantel': 'hosts/linux/desktop/shell', 'hearth-store-app': 'hosts/hearth-ui/apps/store/src', 'hearth-settings-app': 'hosts/hearth-ui/apps/settings/src', 'hearth-files-app': 'hosts/hearth-ui/apps/files/src'}
         for i, (f, text) in self.also['mustHave'].items():
             d = os.path.join(ROOT, where[i])
-            files = [os.path.join(d, os.path.basename(f))] if i == 'mantel' else [os.path.join(b, n) for b, _, ns in os.walk(d) for n in ns if n.endswith('.rs')]
+            files = [os.path.join(d, os.path.basename(f))] if i in ('mantel', 'hearth-home-server-helper') else [os.path.join(b, n) for b, _, ns in os.walk(d) for n in ns if n.endswith('.rs')]
             self.assertTrue(any(text in open(x, encoding='utf-8').read() for x in files), i)
 
     def test_the_system_part_helper_takes_debians_there_and_only_there(self):
@@ -195,6 +195,21 @@ class Lists(unittest.TestCase):
             self.assertEqual(m.runs_here({'os': '1.19', 'runsOn': {'scratch': 1}}), 'scratch')
             for no in ({}, {'runsOn': {'scratch': 99}}, {'runsOn': {'scratch': 'x'}}, {'runsOn': {'other': 1}}, {'runsOn': 1}):
                 self.assertEqual(m.runs_here(no), '', no)
+
+
+    def test_a_helper_never_takes_this_system_a_step_back(self):
+        """Dec 26, 2026: the Store would have put Debian's Home server helper over the one that knows this system."""
+        m = load('os/system_files/usr/libexec/hearth/hearth-system-part', 'part')
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, 'hearth-home-server-helper')
+            open(f, 'w').write('old')
+            self.assertEqual(m.lacks('hearth-home-server-helper', '9.9.9', t), '')      # Debian
+            with mock.patch.dict(os.environ, {'HEARTH_ALSO_FOR': os.path.join(SCRATCH, 'apps/also-for.json')}):
+                self.assertIn("doesn't know", m.lacks('hearth-home-server-helper', '9.9.9', t))
+                self.assertIn('newer', m.lacks('hearth-home-server-helper', '1.18.1', t))
+                open(f, 'w').write('serve-always')
+                self.assertEqual(m.lacks('hearth-home-server-helper', '9.9.9', t), '')
+                self.assertEqual(m.lacks('hearth-storage-helper', '9.9.9', t), '')
 
 
 class RunsOn(unittest.TestCase):
@@ -234,10 +249,10 @@ class RunsOn(unittest.TestCase):
         sha = hashlib.sha256(open(f, 'rb').read()).hexdigest()
         part = lambda i, **k: {'id': i, 'name': i, 'part': {'id': i, 'version': '1', 'os': '1.18', 'path': 'app', 'url': 'https://x/f', 'sha256': sha, **k}}
         before = {'apps': [part('old')]}
-        lst = {'serial': 1, 'apps': [part('old'), part('new'), part('hearth-session', runsOn={'scratch': 1}), part('other', sha256='0' * 64)]}
+        lst = {'serial': 1, 'apps': [part('old'), part('new'), part('hearth-session', runsOn={'scratch': 1}), part('other', sha256='0' * 64), {'id': 'theater', 'name': 'x', 'part': part('hearth-theater')['part']}]}
         said = self.m.mark(lst, before, {**self.system, 'libs': ['libc.so.6']}, self.also, lambda _u, to: shutil.copy(f, to))
-        self.assertEqual([a['part'].get('runsOn') for a in lst['apps']], [None, {'scratch': self.system['base']}, None, None])
-        self.assertEqual(len(said), 3)
+        self.assertEqual([a['part'].get('runsOn') for a in lst['apps']], [None, {'scratch': self.system['base']}, None, None, None])
+        self.assertEqual(len(said), 4)
         check = load('tools/store-check.py', 'store_check')
         self.assertEqual(check.problems(lst), [])
         lst['apps'][1]['part']['runsOn'] = {'scratch': '1'}

@@ -58,11 +58,12 @@ def asks(path):
     return re.findall(r"\(NEEDED\).*\[(.+?)\]", r.stdout), new, "X86-64" in r.stdout
 
 
-def look(top, pid, system, also):
+def look(top, pid, system, also, entry=""):
     """What stands in the way of the copy unpacked in top, in words; nothing: it runs there."""
     out = []
-    if pid in also.get("notHere", {}):
-        return ["it isn't for Hearth from scratch: " + also["notHere"][pid]]
+    not_here = also.get("notHere", {}).get(pid) or also.get("notHere", {}).get(entry)      # (the part's name, or its place in the list)
+    if not_here:
+        return ["it isn't for Hearth from scratch: " + not_here]
     must = also.get("mustHave", {}).get(pid)
     if must:
         try:
@@ -131,7 +132,7 @@ def mark(lst, before, system, also, get=fetch):
                 os.mkdir(top)
                 with tarfile.open(f) as x:
                     x.extractall(top, filter="data")
-                why = look(top, p["id"], system, also)
+                why = look(top, p["id"], system, also, a["id"])
             except Exception as e:  # noqa: BLE001 - it isn't marked, and that's said
                 why = ["it couldn't be looked through: %s" % e]
         if why:
