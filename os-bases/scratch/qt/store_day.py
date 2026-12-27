@@ -377,13 +377,23 @@ def store_parts(d):
         # (Hearth Link in the system is often newer than the live list's; here it counts as an old one, so there's always one to bring)
         root(d, """sed 's/"hearth-link": *"[0-9.]*"/"hearth-link": "1.18.1"/' /usr/share/hearth/store/also-for.json > /tmp/also.json; chmod 644 /tmp/also.json; mount --bind /tmp/also.json /usr/share/hearth/store/also-for.json""")
         pc.point(pc.w * 0.3, pc.h * 0.5)
-        t, c = d.session('hearth-store-app --update-all', 500)
-        pc.point(pc.w * 0.5, pc.h * 0.5)
+        for _ in range(3):
+            t, c = d.session('hearth-store-app --update-all', 500)
+            pc.point(pc.w * 0.5, pc.h * 0.5)
+            d.say('update all ended with: ' + (lines(t) or [''])[-1][:300])
+            if "couldn't be looked at" not in t:
+                break
+            # (it says the list couldn't be had: tried again, as it asks; "nothing to update" without having looked was told as true once)
+            d.check('Update all says so when it couldn\'t look, and fails', c != 0, t[-300:])
+            time.sleep(30)
         said = [json.loads(x) for x in lines(t) if x.startswith('{')]
         for x in said:
             if x.get('state') in ('done', 'error', 'skipped'):
                 d.say('update all: %s %s %s' % (x.get('app'), x['state'], x.get('note', '')))
         have = json.loads(root(d, now)[0])
+        if have['version'] != np['version']:
+            d.say('update all, all it said: ' + ' | '.join(lines(t))[:1500])
+            d.say('the list now: ' + d.session('curl -sS -m 20 -o /dev/null -w "%{http_code} in %{time_total} s" https://hearthos.fun/store/catalog.json; ls -l ~/.cache/hearth/store 2>&1 | tail -4; date')[0][-400:])
         d.check('Update all brings the newest', have['version'] == np['version'], str(have)[:300])
         bad = [x for x in said if x.get('state') == 'error' and 'can\'t run on this Hearth' not in x.get('note', '')]
         d.check('and nothing in it went wrong', bool(said) and not bad, str(bad)[:600])

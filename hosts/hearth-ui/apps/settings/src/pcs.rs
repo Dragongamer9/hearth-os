@@ -650,6 +650,10 @@ pub fn updates_rows(a: &App) -> Vec<Element<'_, Msg>> {
         if apps.is_empty() && matches!(d["state"].as_str(), Some("done")) {
             v.push(crate::widgets::srow(&p, G::Check, "Everything is up to date", "", chip(&p, "Done", 0)));
         }
+        if apps.is_empty() && d["state"] == "error" {
+            let why = d["error"].as_str().unwrap_or("Check that it's online and press Update all again").to_string();
+            v.push(crate::widgets::srow(&p, G::Info, "Couldn't look for updates", why, chip(&p, "Didn't update", 1)));
+        }
         for x in apps {
             let st = x["state"].as_str().unwrap_or("");
             let pct = x["pct"].as_f64().unwrap_or(0.0);
