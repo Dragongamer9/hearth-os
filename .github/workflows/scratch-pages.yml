@@ -38,7 +38,7 @@ jobs:
       - run: hosts/linux/test/move-cards/cards.sh shots
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: pages-cards, path: shots, if-no-files-found: ignore }
+        with: { name: pages-cards, path: shots, if-no-files-found: ignore, retention-days: 7 }
   settings:
     # Hearth Settings (the Rust one): Updates and Home server on a pretend PC with two Hearths
     runs-on: ubuntu-24.04
@@ -55,7 +55,7 @@ jobs:
       - run: hosts/linux/test/move-cards/settings.sh hosts/hearth-ui/target/release/hearth-settings-app shots
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: pages-settings, path: shots, if-no-files-found: ignore }
+        with: { name: pages-settings, path: shots, if-no-files-found: ignore, retention-days: 7 }
   installer:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -78,7 +78,7 @@ jobs:
       - run: python3 os-bases/scratch/install/app/pictures-look.py os-bases/scratch/install/app/target/release/hearth-install-app shots
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: pages-installer, path: shots, if-no-files-found: ignore }
+        with: { name: pages-installer, path: shots, if-no-files-found: ignore, retention-days: 7 }
   pictures:
     needs: [recovery, cards, settings, installer]
     if: always()
