@@ -385,6 +385,7 @@ def store_parts(d):
                 break
             # (it says the list couldn't be had: tried again, as it asks; "nothing to update" without having looked was told as true once)
             d.check('Update all says so when it couldn\'t look, and fails', c != 0, t[-300:])
+            d.say('the list on the website: ' + d.session('for f in catalog.json catalog.json.sig; do curl -sS -m 20 -D - -o /tmp/look.$f https://hearthos.fun/store/$f | grep -iE "^(HTTP|age|last-mod|x-cache|cf-cache|date)" | tr "\\r\\n" "  "; sha256sum < /tmp/look.$f; done')[0][-900:])
             time.sleep(30)
         said = [json.loads(x) for x in lines(t) if x.startswith('{')]
         for x in said:
