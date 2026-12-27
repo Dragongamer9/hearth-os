@@ -78,6 +78,9 @@ mkdir -p "$root/usr/share/hearth"; printf 'version = %s\nsize = %s\n' "$(conf st
 cargo test -q --manifest-path "$here/games/tools/Cargo.toml" --target-dir "$out/target"
 cargo build --release --manifest-path "$here/games/tools/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-steam" "$root/bin/"
+# (Debian's Steam writes a menu entry into the person's own folder that starts /usr/games/steam; after a move it has to start here too. That
+# folder isn't in PATH, so nothing takes it for Steam being installed.)
+mkdir -p "$root/usr/games"; ln -sfn /bin/hearth-steam "$root/usr/games/steam"
 
 # --- the checks' own small programs (checks.d/40-games.sh): a 32-bit hello, and one that draws with Vulkan and looks at what it drew
 t="$root/usr/share/hearth/checks.d/games"; mkdir -p "$t"

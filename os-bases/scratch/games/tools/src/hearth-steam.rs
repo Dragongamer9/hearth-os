@@ -224,8 +224,8 @@ fn entry(home: &Path) -> String {
     format!("[Desktop Entry]\nType=Application\nName=Steam\nComment=Valve's game store and library\nExec=steam %U\nIcon={icon}\nCategories=Game;\nMimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;\nStartupWMClass=steam\nPrefersNonDefaultGPU=true\n")
 }
 
-/// Steam came with your folder (from Hearth OS on Debian, where the menu entry and the command are the system's): both are made here. What's
-/// there already stays as it is.
+/// Steam came with your folder (from Hearth OS on Debian): the command, and a menu entry when there's none. What's there already stays as it
+/// is: Debian's Steam makes its own entry there, which starts /usr/games/steam. That's this program on this system (parts.d/40-games.sh).
 fn here(home: &Path) -> std::io::Result<()> {
     if !steam_in(home).join("steam.sh").is_file() {
         return Ok(());
