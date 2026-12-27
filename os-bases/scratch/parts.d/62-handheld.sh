@@ -13,6 +13,10 @@ else
   python3 -m pip install -q --no-deps --no-compile --target "$site" "$hw"/whl/*.whl "$hw/src"
   find "$site" -name '*.so' | grep -q . && { echo "error: something in Handheld Daemon isn't plain Python"; exit 1; }
   rm -rf "$site/bin"
+  # The Legion Go's power limits through Linux's own drivers, where there's no acpi_call (devices/handheld-lenovo-linux.patch; tried in the
+  # started system by checks.d/62-handheld.sh). A new version it doesn't fit stops the build.
+  patch -s -p2 -d "$site" < "$here/devices/handheld-lenovo-linux.patch"
+  mkdir -p "$root/usr/share/hearth/checks.d/handheld" && cp "$here/devices/test_lenovo_power.py" "$root/usr/share/hearth/checks.d/handheld/"
   # Its commands (hhd, hhdctl), as its own list names them: "hhd = hhd.__main__:main".
   sed -n '/^\[console_scripts\]/,/^\[/p' "$site"/hhd-*.dist-info/entry_points.txt | sed -n 's/^\([a-z][a-z.]*\) *= *\([a-zA-Z_.]*\):\([a-zA-Z_]*\).*/\1 \2 \3/p' | while read -r n m fn; do
     printf '#!/bin/python3\nimport sys\nsys.path.insert(0, "/usr/lib/hhd/site")\nfrom %s import %s\nsys.exit(%s())\n' "$m" "$fn" "$fn" > "$root/bin/$n"; chmod 755 "$root/bin/$n"

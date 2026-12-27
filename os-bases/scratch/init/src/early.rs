@@ -24,6 +24,9 @@ pub fn second() -> bool {
     std::env::var_os(SECOND).is_some()
 }
 
+/// Where the stick's partition for logs is open.
+pub const STICK_LOGS: &str = "/run/hearth/stick-logs";
+
 type Say<'a> = &'a dyn Fn(&str);
 
 fn c(s: &str) -> CString {
@@ -65,6 +68,13 @@ pub fn begin(say: Say) {
             say("started from the USB stick: this PC's own drives and its start-up list are left as they are");
             for l in done {
                 say(&l);
+            }
+            // The stick's own small partition that any PC can read: this start's logs go there as they come (hearth-send-logs --stick).
+            if let Some(dev) = slots::partition_named("HEARTH-LOGS") {
+                let _ = std::fs::create_dir_all(STICK_LOGS);
+                if let Err(e) = mount(&dev, STICK_LOGS, "vfat", libc::MS_NOATIME, "umask=0022,utf8=1,flush") {
+                    say(&format!("the stick's place for logs didn't open: {e}"));
+                }
             }
         }
         Some(Err(why)) => stop_here(say, &why),

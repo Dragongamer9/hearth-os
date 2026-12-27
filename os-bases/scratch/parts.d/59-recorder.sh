@@ -14,7 +14,9 @@ if [ ! -x "$sys/usr/bin/gpu-screen-recorder" ] || [ "$(cat "$sys/.built-recorder
    for b in gpu-screen-recorder gsr-kms-server; do install -m755 "build/$b" "$sys/usr/bin/$b"; done) || exit 1
   echo "$rc_v $rc_s" > "$sys/.built-recorder-by-part"
 fi
-pr_bin gpu-screen-recorder gsr-kms-server; setcap cap_sys_admin+ep "$root/bin/gsr-kms-server"
+pr_bin gpu-screen-recorder gsr-kms-server
+# (only root may give a file a right, and the whole build runs as an ordinary user: without sudo it stopped here, without a word)
+sudo setcap cap_sys_admin+ep "$root/bin/gsr-kms-server"
 rc_miss="$(for b in gpu-screen-recorder gsr-kms-server; do readelf -d "$root/bin/$b" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'; done | sort -u | while read -r l; do [ -e "$root/usr/lib/$l" ] || printf '%s ' "$l"; done)"
 [ -z "$rc_miss" ] || { echo "error: gpu-screen-recorder misses libraries: $rc_miss"; exit 1; }
 pr_size "recording from the graphics card"

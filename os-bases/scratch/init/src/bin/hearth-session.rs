@@ -6,12 +6,15 @@
 //! on in ~/.config/systemd/user), then COMMAND (nimbus-session: Desktop Mode and Game Mode), and looks after them until
 //! COMMAND ends, which is signing out: then everything it started is stopped. A second sign-in of the same person uses
 //! the services the first one started.
+//!
+//! `hearth-session --serve` (root) and `--servers` (a person): their servers while nobody is signed in (serve.rs).
 
 use std::path::{Path, PathBuf};
 use std::process::{exit, Command};
 use std::time::{Duration, Instant};
 
 use hearth_init::control::{self, Server, Waiter};
+use hearth_init::serve;
 use hearth_init::services::{self, Manager, Scope, State};
 
 fn say(text: &str) {
@@ -41,6 +44,9 @@ fn main() {
         exit(2);
     }
     let uid = unsafe { libc::getuid() };
+    if uid == 0 && argv[0] == "--serve" {
+        return serve();
+    }
     if uid == 0 {
         say("a desktop is never run as root");
         exit(1);
@@ -82,6 +88,12 @@ fn main() {
     let _ = std::env::set_current_dir(&home);
 
     let sock = control::user_socket(&runtime);
+    if argv[0] == "--servers" {
+        return servers(&home, &name, uid, &runtime, &sock);
+    }
+    if serve::hand_over(&runtime, &sock, Duration::from_secs(3)) {
+        say("your servers ran while you were away: they start again here in a minute");
+    }
     if control::ask(&sock, &serde_json::json!({"do": "state"})).is_ok() {
         say("your services are running already (another sign-in of yours): using those");
         use std::os::unix::process::CommandExt;
@@ -90,13 +102,8 @@ fn main() {
         exit(127);
     }
     // Programs your services leave behind come to us, not to PID 1, so signing out ends them.
-    unsafe {
-        libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1);
-        let mut a: libc::sigaction = std::mem::zeroed();
-        a.sa_sigaction = asked_to_stop as *const () as usize;
-        libc::sigaction(libc::SIGTERM, &a, std::ptr::null_mut());
-        libc::sigaction(libc::SIGHUP, &a, std::ptr::null_mut());
-    }
+    unsafe { libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1) };
+    listen_for_the_end();
     let waiter = Waiter::new();
     let scope = Scope::user(&home, &name, uid, &runtime);
     let (list, problems) = services::load(&scope.own);
@@ -151,7 +158,13 @@ fn main() {
     m.stop_all(Duration::from_secs(8));
     log.all(&mut m);
     let _ = std::fs::remove_file(&sock);
-    // What's left of what you had open.
+    end_children();
+    serve::tidy(Path::new(&runtime));
+    exit(code);
+}
+
+/// What's left of what you had open.
+fn end_children() {
     for sig in [libc::SIGTERM, libc::SIGKILL] {
         let left = children();
         if left.is_empty() {
@@ -168,7 +181,131 @@ fn main() {
             std::thread::sleep(Duration::from_millis(30));
         }
     }
-    exit(code);
+}
+
+fn listen_for_the_end() {
+    unsafe {
+        let mut a: libc::sigaction = std::mem::zeroed();
+        a.sa_sigaction = asked_to_stop as *const () as usize;
+        libc::sigaction(libc::SIGTERM, &a, std::ptr::null_mut());
+        libc::sigaction(libc::SIGHUP, &a, std::ptr::null_mut());
+    }
+}
+
+fn stopping() -> bool {
+    STOP.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A person's servers and nothing else, until they sign in or the PC stops (serve.rs).
+fn servers(home: &str, name: &str, uid: u32, runtime: &str, sock: &Path) {
+    if control::ask(sock, &serde_json::json!({"do": "state"})).is_ok() {
+        return;
+    }
+    unsafe { libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1) };
+    listen_for_the_end();
+    let waiter = Waiter::new();
+    let scope = Scope::user(home, name, uid, runtime);
+    let logs = scope.logs.clone();
+    let _ = std::fs::create_dir_all(&logs);
+    let _ = std::fs::create_dir_all(&scope.run);
+    let mut m = Manager::with(scope, Vec::new());
+    for k in ["HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "XDG_RUNTIME_DIR"] {
+        if let Ok(v) = std::env::var(k) {
+            m.env.insert(k.into(), v);
+        }
+    }
+    let server = match Server::new(sock, false) {
+        Ok(s) => s,
+        Err(e) => return say(&format!("{name}'s servers: {}: {e}", sock.display())),
+    };
+    let mark = serve::mark(runtime);
+    let _ = mark.parent().map(std::fs::create_dir_all);
+    if std::fs::write(&mark, format!("{}\n", std::process::id())).is_err() {
+        // Without it, signing in couldn't find us and would use this small manager for a whole desktop.
+        let _ = std::fs::remove_file(sock);
+        return say(&format!("{name}'s servers: {} can't be written", mark.display()));
+    }
+    let mut log = Log::new(logs.join("servers.log"));
+    let on: Vec<String> = m.wanted_by("timers.target").into_iter().filter(|t| serve::is_server(t)).collect();
+    m.log.push(format!("nobody is signed in: {} of {name}'s servers start in a minute", on.len()));
+    for t in on {
+        if let Err(e) = m.start_unit(&t) {
+            m.log.push(format!("{t}: {e}"));
+        }
+    }
+    while !stopping() {
+        server.answer(&mut m);
+        m.tick();
+        log.all(&mut m);
+        reap(&m, 0);
+        waiter.wait(Some(&server), control::nap(&m));
+    }
+    // The place is free at once: somebody is signing in.
+    let _ = std::fs::remove_file(sock);
+    let _ = std::fs::remove_file(&mark);
+    drop(server);
+    m.stop_all(Duration::from_secs(40));
+    log.all(&mut m);
+    end_children();
+}
+
+/// As root: while a person on the list isn't signed in, their servers run (serve.rs).
+fn serve() {
+    use std::os::unix::process::CommandExt;
+    listen_for_the_end();
+    let mut running: Vec<(u32, std::process::Child)> = Vec::new();
+    let mut last: std::collections::BTreeMap<u32, Instant> = Default::default();
+    while !stopping() {
+        running.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
+        // (never before the screen is up: nothing of this can hold a start up, or be why one failed)
+        let ready = Path::new("/run/hearth/started-ok").exists();
+        let list = std::fs::read_to_string(serve::LIST).unwrap_or_default();
+        let people: Vec<_> = serve::names(&list).iter().filter_map(|n| hearth_init::accounts::lookup(n)).filter(|p| p.uid >= 1000 && p.uid < 65000).collect();
+        for (u, c) in &running {
+            if !people.iter().any(|p| p.uid == *u) {
+                unsafe { libc::kill(c.id() as i32, libc::SIGTERM) };
+            }
+        }
+        for p in people.iter().filter(|_| ready) {
+            let runtime = format!("/run/user/{}", p.uid);
+            if running.iter().any(|(u, _)| *u == p.uid) || !Path::new(&runtime).is_dir() || last.get(&p.uid).is_some_and(|t| t.elapsed() < Duration::from_secs(30))
+                || control::ask(&control::user_socket(&runtime), &serde_json::json!({"do": "state"})).is_ok()
+            {
+                continue;
+            }
+            last.insert(p.uid, Instant::now());
+            let (uid, gid, groups) = (p.uid, p.gid, p.groups.clone());
+            let mut c = Command::new("/bin/hearth-session");
+            c.arg("--servers").env_clear().envs([("HOME", p.home.as_str()), ("USER", &p.name), ("LOGNAME", &p.name), ("SHELL", "/bin/bash"), ("XDG_RUNTIME_DIR", &runtime), ("PATH", "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")]);
+            unsafe {
+                c.pre_exec(move || {
+                    libc::setsid();
+                    if libc::setgroups(groups.len() as _, groups.as_ptr()) != 0 || libc::setgid(gid) != 0 || libc::setuid(uid) != 0 {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    Ok(())
+                });
+            }
+            match c.spawn() {
+                Ok(c) => running.push((p.uid, c)),
+                Err(e) => say(&format!("{}'s servers couldn't be started: {e}", p.name)),
+            }
+        }
+        for _ in 0..20 {
+            if stopping() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    for (_, c) in &running {
+        unsafe { libc::kill(c.id() as i32, libc::SIGTERM) };
+    }
+    let begun = Instant::now();
+    while begun.elapsed() < Duration::from_secs(25) && !running.is_empty() {
+        running.retain_mut(|(_, c)| matches!(c.try_wait(), Ok(None)));
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// Our children now.

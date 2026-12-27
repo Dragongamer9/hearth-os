@@ -82,7 +82,7 @@ fetch() { # url sha256 -> unpacked folder
   local got; got="$(sha256sum "$file" | cut -d' ' -f1)"
   if [ "$want" = first ]; then
     echo "::notice title=Not checked yet::$(basename "$url") sha256 $got (write it into recipes/list)" >&2
-  elif [ "$want" != "$got" ] && ! python3 -B "$here/sources/sources.py" same "$file" "$want" >&2; then
+  elif [ "$want" != "$got" ]; then
     echo "::error::$(basename "$url") isn't what was recorded (sha256 $got, recorded $want): not built" >&2; exit 1
   fi
   local dir="$src/$(basename "$url" | sed -E 's/\.tar\.(gz|xz|bz2)$//')"

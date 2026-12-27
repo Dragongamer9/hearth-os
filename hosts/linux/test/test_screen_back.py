@@ -1,7 +1,7 @@
 """The screen goes and comes back (a TV switched off and on). Dec 26, 2026: the menu key did nothing afterwards, on Firebox and on
 labwc: a window the window manager picks the screen for is thrown away with that screen, and Mantel took it for shown.
 ScreenBack.qml lets go of such a window; every one of them has to ask it (red flag 23). The real thing, in a virtual PC:
-os-bases/scratch/tests.d/79-screen-back.sh."""
+os-bases/scratch/tests.d/68-screen-back.sh."""
 import pathlib
 import re
 import unittest

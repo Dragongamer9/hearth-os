@@ -186,6 +186,9 @@ class FilesDrives(unittest.TestCase):
         self.assertEqual(o[0]['kind'], 'optical')
         self.assertIn('no disc', o[1]['sub'])
         self.assertEqual([x['device'] for x in self.f.unmounted_drives(flat)], ['/dev/sdb1'], 'CD/DVD drives once, not as USB drives')
+        # The stick Hearth from scratch runs from has a small partition of its own for logs: not a drive of yours (Dec 26, 2026).
+        logs = {'path': '/dev/sdc4', 'rm': True, 'fstype': 'vfat', 'type': 'part', 'label': 'HEARTHLOGS', 'partlabel': 'HEARTH-LOGS'}
+        self.assertEqual([x['device'] for x in self.f.unmounted_drives(flat + [logs])], ['/dev/sdb1'])
         self.assertEqual(self.f.drive_kind('/dev/sr0'), ('optical', 'CD/DVD drive'))
         started = []
         self.f.spawn = lambda argv, cwd=None: started.append(argv)

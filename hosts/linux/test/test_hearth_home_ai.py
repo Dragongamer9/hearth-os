@@ -10,9 +10,11 @@ import sys
 sys.dont_write_bytecode = True
 import json
 import os
+import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_hearth_home_server import hh, hs, USER, ROOT, SHELL, UNITS  # noqa: E402
@@ -314,6 +316,21 @@ class MantelAI(unittest.TestCase):
 
     # ---- where they listen
 
+    def test_pip_takes_the_words_it_is_given(self):
+        """"pip --progress-bar off install" stops with "no such option" before it does anything: AI pictures could never be got or updated
+        (found Dec 26, 2026, the first time it was really tried). The real pip reads the real command line."""
+        import sys
+        said = []
+        with mock.patch.object(hs, 'cmd', lambda a, t=0, cwd=None: said.append(a) or (0, '')):
+            hs.pip('/x', ['install', '--index-url', 'https://x', 'torch'], 10)
+            hs.pip('/x', ['show', 'torch'], 10)
+        self.assertLess(said[0].index('install'), said[0].index('--progress-bar'))
+        self.assertNotIn('--progress-bar', said[1])
+        if subprocess.run([sys.executable, '-m', 'pip', '--version'], capture_output=True).returncode == 0:
+            for a in said:
+                r = subprocess.run([sys.executable] + a[1:] + ['--help'], capture_output=True, text=True)
+                self.assertNotIn('no such option', r.stderr + r.stdout)
+
     def test_comfyui_listens_only_on_this_pc_and_its_tailscale_address(self):
         self.make_comfy()
         got = {}
@@ -564,7 +581,7 @@ class MantelAI(unittest.TestCase):
         pips = [c for c in self.c.calls if c[1:3] == ['-m', 'pip'] and 'install' in c]
         self.assertIn('https://download.pytorch.org/whl/cu128', pips[0])
         self.assertEqual(pips[0][-3:], ['torch', 'torchvision', 'torchaudio'])
-        self.assertEqual(pips[1][-3:], ['install', '-r', 'requirements.txt'])
+        self.assertEqual((pips[1][-2:], 'install' in pips[1]), (['-r', 'requirements.txt'], True))
         st = hs.ai_state()['comfyui']
         self.assertEqual((st['installing'], st['cuda'], st['gpu']), (False, True, 'NVIDIA GeForce RTX 5070'))
         self.assertTrue(st['hearthMade'])

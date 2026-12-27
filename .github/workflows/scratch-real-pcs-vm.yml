@@ -8,7 +8,7 @@ on:
     paths: ['.github/workflows/scratch-real-pcs-vm.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-real-pcs-vm, cancel-in-progress: true }
-env: { SYSTEM_RUN: '51671333714' }
+env: { SYSTEM_RUN: '51992279194' }
 jobs:
   rust:
     runs-on: ubuntu-24.04
@@ -37,9 +37,14 @@ jobs:
             sed -i 's/^pub fn at_start(.*{$/&\n    if esp.exists() { return None; }/' os-bases/scratch/init/src/keep.rs; grep -A1 '^pub fn at_start' os-bases/scratch/init/src/keep.rs | grep 'return None'
           fi
           rustup target add x86_64-unknown-uefi; s=os-bases/scratch; r=out/root; t=target/x86_64-unknown-linux-musl/release
-          for m in init services/hearth-sys; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target; done
+          for m in init services/hearth-sys devices/sendlogs; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target; done
           cargo build -q --release --manifest-path $s/boot/Cargo.toml --target x86_64-unknown-uefi --target-dir target
           sudo cp $t/hearth-init $r/init; for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$r/bin/$n" ]; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
+          # What a whole build adds with this branch: the stick's logs, and the pretend charger's driver (this kernel was built without it).
+          sudo install -m644 $s/devices/stick-logs.service $r/etc/hearth/services/; sudo cp hosts/linux/desktop/shell/*.qml $r/usr/share/nimbus/desktop/shell/
+          rel="$(cat out/kernel-devel/include/config/kernel.release)"; mkdir tp; curl -fsSL -o tp/test_power.c "https://raw.githubusercontent.com/gregkh/linux/v$(cat out/kernel-version)/drivers/power/supply/test_power.c"
+          echo 'obj-m := test_power.o' > tp/Makefile; make -s -C out/kernel-devel M="$PWD/tp" CC=gcc LD=ld modules
+          sudo install -Dm644 tp/test_power.ko "$r/lib/modules/$rel/extra/test_power.ko"; echo 'extra/test_power.ko:' | sudo tee -a "$r/lib/modules/$rel/modules.dep" >/dev/null
           sudo install -m755 $s/session/hearth-stage $s/session/hearth-stage-screens $s/session/hearth-greeter-start $r/usr/libexec/hearth/
           cp target/x86_64-unknown-uefi/release/hearth-boot.efi out/boot/BOOTX64.EFI
           (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0) | gzip -1 > out/i.gz && mv out/i.gz out/initramfs.cpio.gz; df -h . | tail -1
@@ -63,4 +68,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "real-pcs-${{ strategy.job-index }}", path: "*.log\nhearth-scratch-*.png\nout/own-drives/*.log\nout/own-drives/*.png", if-no-files-found: ignore, retention-days: 7 }
-# (tried again by changing this number: 8)
+# (tried again by changing this number: 9)

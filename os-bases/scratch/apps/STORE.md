@@ -7,6 +7,8 @@ and 3 test versions) and in the lists beside it: how it's put in, whether that w
 (`apps/store_audit.py`: libraries it asks for, versions of the C and C++ library). That says it *can* start. What was really got, opened,
 updated and removed in the started system is what `tests.d/52-store.sh` does, and its last run is named under **Tried**.
 
+**Tried** in the started system on Dec 26, 2026: the Store's items, bad programs and Hearth's apps in 51966806911, Claude in 51981188671, Home server in 52005927065, 52016685371 and 52020480045.
+
 ## How things are put in
 
 | Way | For | Where it goes | Password | Updates | Back | Off |
@@ -30,14 +32,15 @@ Only the last one needs a restart; it says so and never restarts by itself.
 | Hearth's Store apps: Game Fixer, Proton Manager, Imagine, Retro, Retro to Steam, Beat Maker, Forge, Listen, Bottles, 3D, Cleanup, PC Remote Play, Helper, Passwords, Cloud, Trivet, Pilot, Cooler screen | `hearth-part` | yes | they all said "Coming" and couldn't be got |
 | Test versions: Trivet | `hearth-part` | yes | the same |
 | Test version: Mantel 1.17.5 | - | no: made for 1.17 (on Debian 1.18 too) | - |
-| AI Command Center | AppImage (Electron) | yes | NSS: now in the system (`recipes/list.d/58-store.list`) |
+| AI Command Center | AppImage (Electron) | yes, through Xwayland: on Wayland its window never shows here (it waits to be drawn first; the app has to mend that) | NSS: now in the system (`recipes/list.d/58-store.list`) |
 | Capture Card; ArtCraft's 17 apps; SolidCraft | AppImage | yes | nothing |
 | ArtCraft | AppImage | starts; one library in it asks for JACK, which only matters for sound tools that use it | not tried |
 | **Console Remote Play 1.0.0** | AppImage | **no**, and not on Debian 13 either: it was built on a newer system (glibc 2.44). Says so; the next version is offered | it has to be built on an older system |
 | Hearth AI | `hearth-extra`, from its `.deb` | yes | its newest release has only a `.deb` |
 | Home server, Storage and AI sharing helpers | `hearth-system-part` | yes | made for Debian: the same Python |
 | Tailscale, Syncthing, Podman, Ludusavi, restic, rclone | `hearth-extra` | yes | Debian's image has them, this one didn't. Now apps to Get |
-| Ollama, Jellyfin, and the AI engines Mantel's helpers get | their own downloads, as on Debian | their services are in; not tried | the services weren't in the system |
+| Ollama, Jellyfin, ComfyUI, voices, and Home server's apps | their own downloads or containers, as on Debian | yes: `HOME-SERVER.md`. Voice Studio, Colibri and the graphics card: not tried | the services, Python's `ensurepip` |
+| Claude (Settings › Claude, not in the list) | `hearth-claude`, Anthropic's own package in the home folder | yes: got, sign-in page, back from the browser, daily update, Claude Code, Hearth Helper. Really signing in: not tried | its daily timer; `gio-launch-desktop` for links |
 | Moonlight, and everything on Flathub | Flatpak | yes | nothing |
 | Windows apps, Hearth Browser | in the system | yes | nothing |
 | Session (Firebox, gamescope, sign-in) | `hearth-update` | nothing to get: part of the system | - |
