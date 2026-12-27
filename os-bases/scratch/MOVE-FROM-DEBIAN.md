@@ -84,7 +84,7 @@ Both systems use the same folders. Until "Keep using this one", Debian has to be
 
 An app from Flathub that's updated here may use its data in a newer form than Debian's copy of the app reads. So the apps that came along keep the
 version they have until somebody has chosen "keep" (`hold` in `moving.rs`); after that they update as always. Holding them needs no
-internet; if Flatpak doesn't answer in 30 seconds the move says so and goes on, and `status` lists only what's really held. Not solved: an app that's got here and
+internet (the Store's Library says how many wait, and Choose opens the page where that's done); if Flatpak doesn't answer in 30 seconds the move says so and goes on, and `status` lists only what's really held. Not solved: an app that's got here and
 not on Debian, or one updated after "keep" and used on Debian again later.
 
 ## What was tried

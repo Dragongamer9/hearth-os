@@ -12,7 +12,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    strategy: { fail-fast: false, matrix: { test: [steam-both] } }
+    strategy: { fail-fast: false, matrix: { test: [real-debian, after-session, steam-both] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
