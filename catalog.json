@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 356,
+  "serial": 357,
   "apps": [
     {
       "id": "command-center",
@@ -1908,15 +1908,14 @@
       "partId": "hearth-time",
       "part": {
         "id": "hearth-time",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-time",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-time-1.18.1/hearth-time-1.18.1.tar.gz",
-        "sha256": "29e7d8842a8fe164818fb85c970e828a786ee8500d7a07d6491cf4bf1ed82973",
-        "size": 3134688,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-time-1.18.2/hearth-time-1.18.2.tar.gz",
+        "sha256": "def729d0ced29b290e08f4836cf62f2f31ff53d6b68cb68ed1f8d23cddba4af0",
+        "size": 3124034,
         "notes": [
-          "Edit layout: move, size, hide and add back any part, right in the app",
-          "Your layout is kept for each app"
+          "The calendar's circle is not cut off any more"
         ]
       }
     },
