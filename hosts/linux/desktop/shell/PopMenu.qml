@@ -84,7 +84,7 @@ PanelWindow {
         else close();
     }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-menu"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

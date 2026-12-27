@@ -673,6 +673,27 @@ class Extras(Base):
         with self.assertRaises(self.hf.Fail):
             self.hf.bookmark_add(os.path.join(self.home, 'nope'))
 
+    def test_other_programs_bookmarks_stay(self):
+        a, b = os.path.join(self.home, 'A'), os.path.join(self.home, 'B')
+        os.makedirs(a), os.makedirs(b)
+        f = self.hf.bookmarks_file()
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        theirs = b'sftp://sam@server/home Server\nfile:///gone/away Old drive\nsmb://nas/films\ncaf\xe9 odd line\n'
+        with open(f, 'wb') as h:
+            h.write(theirs + b'file://' + a.encode() + b' My A\n')
+        self.hf.bookmark_add(b, 'Two\nlines')
+        with open(f, 'rb') as h:
+            self.assertEqual(h.read(), theirs + ('file://%s My A\nfile://%s Two lines\n' % (a, b)).encode())
+        self.hf.bookmark_remove(a)
+        self.hf.bookmark_remove(b)
+        with open(f, 'rb') as h:
+            self.assertEqual(h.read(), theirs)
+        os.remove(f)
+        os.mkdir(f)                        # there, but it can't be read
+        with self.assertRaisesRegex(self.hf.Fail, 'nothing was changed'):
+            self.hf.bookmark_add(a)
+        self.assertTrue(os.path.isdir(f))
+
     def test_prefs(self):
         self.assertEqual(self.hf.prefs_get(), {})
         self.hf.prefs_set('{"view": "details", "folders": {"/a": {"view": "grid"}}}')

@@ -71,7 +71,7 @@ Scope {
     Process { id: done }
 
     PanelWindow {
-        visible: bp.shown
+        visible: ScreenBack.here && bp.shown
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-browser-pick"
         WlrLayershell.keyboardFocus: bp.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

@@ -17,6 +17,15 @@ class IconsExist(unittest.TestCase):
             used = set(re.findall(r'\bicon: "([\w-]+)"', f.read_text()))
             self.assertEqual(used - have - set(also), set(), f.name)
 
+    def test_a_window_of_hearths_own_never_gets_quickshells_picture(self):
+        """Dec 26, 2026: Files' window had a green picture in the bar. Wherever a window's picture is looked up by its app id, its
+        title has a say too."""
+        for f in sorted(SHELL.glob('*.qml')):
+            for icon in re.findall(r'\bAppIcon \{[^{}]*\}', f.read_text()):
+                if re.search(r'appId: (?:isl\.front|card\.modelData|wb\.modelData)\.appId|isl\.front \?', icon):
+                    self.assertIn('source: AppIcons.ofWindow(', icon, f.name)
+        self.assertEqual(sum('AppIcons.ofWindow(' in f.read_text() for f in SHELL.glob('*.qml')), 3)
+
 
 if __name__ == '__main__':
     unittest.main()

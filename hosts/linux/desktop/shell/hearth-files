@@ -2602,30 +2602,44 @@ def bookmarks_file():
     return os.path.join(cfg, 'gtk-3.0', 'bookmarks')
 
 
+def bookmark_of(line):
+    """(path, label) of a line that's a folder on this PC, else None."""
+    if not line.startswith('file://'):
+        return None
+    uri, _, label = line.partition(' ')
+    return urllib.parse.unquote(urllib.parse.urlparse(uri).path, errors='surrogateescape'), label.strip()
+
+
 def read_bookmarks():
     """[(path, label)] from the GTK bookmarks file (the one Nautilus, Thunar and file dialogs share)."""
     out = []
     try:
         with open(bookmarks_file(), encoding='utf-8', errors='surrogateescape') as f:
             for line in f:
-                line = line.rstrip('\n')
-                if not line.startswith('file://'):
-                    continue
-                uri, _, label = line.partition(' ')
-                p = urllib.parse.unquote(urllib.parse.urlparse(uri).path, errors='surrogateescape')
-                out.append((p, label.strip()))
+                b = bookmark_of(line.rstrip('\n'))
+                if b:
+                    out.append(b)
     except OSError:
         pass
     return out
 
 
-def write_bookmarks(items):
+def change_bookmarks(p, line=None):
+    """P's bookmark taken out, and LINE added at the end. Every other line stays as it is: other programs keep their own
+    there too (network places like sftp:// and smb://). A file that can't be read is never written over."""
     f = bookmarks_file()
+    try:
+        with open(f, encoding='utf-8', errors='surrogateescape', newline='') as fh:
+            lines = [l for l in fh.read().split('\n') if l]
+    except FileNotFoundError:
+        lines = []
+    except OSError:
+        raise Fail('Your bookmarks can\'t be read right now, so nothing was changed')
+    lines = [l for l in lines if (bookmark_of(l) or (None,))[0] != p] + ([line] if line else [])
     os.makedirs(os.path.dirname(f), exist_ok=True)
     tmp = f + '.hearth-tmp'
-    with open(tmp, 'w', encoding='utf-8', errors='surrogateescape') as fh:
-        for p, label in items:
-            fh.write(file_uri(p) + (' ' + label if label else '') + '\n')
+    with open(tmp, 'w', encoding='utf-8', errors='surrogateescape', newline='') as fh:
+        fh.write(''.join(l + '\n' for l in lines))
     os.replace(tmp, f)
 
 
@@ -2633,15 +2647,14 @@ def bookmark_add(path, label=''):
     p = os.path.abspath(os.path.expanduser(path))
     if not os.path.isdir(p):
         raise Fail('Only folders can be bookmarked')
-    items = [b for b in read_bookmarks() if b[0] != p]
-    items.append((p, label.strip()))
-    write_bookmarks(items)
+    label = ' '.join(label.split())
+    change_bookmarks(p, file_uri(p) + (' ' + label if label else ''))
     return {'ok': True}
 
 
 def bookmark_remove(path):
     p = os.path.abspath(os.path.expanduser(path))
-    write_bookmarks([b for b in read_bookmarks() if b[0] != p])
+    change_bookmarks(p)
     return {'ok': True}
 
 

@@ -211,6 +211,16 @@ pub fn flush() {
     }
 }
 
+/// Before a row that is pressed whole: buttons and boxes drawn in it are places of their own, and what only shows
+/// something (a switch the row itself flips) stays the row's.
+pub fn flush_working() {
+    let works = |p: &Pending| !p.a.is_empty() || !p.left.is_empty() || !p.right.is_empty() || p.field.is_some();
+    let (own, rows): (Vec<Pending>, Vec<Pending>) = std::mem::take(&mut nav().pending).into_iter().partition(works);
+    nav().pending = own;
+    flush();
+    nav().pending = rows;
+}
+
 /// Is this control, on its own (no row took it), the focused place? Asked while drawing, after the frame was built.
 pub fn slot_lit(slot: usize) -> bool {
     let n = nav();
@@ -275,6 +285,15 @@ pub fn reset() {
 /// After the next frame, the focus goes to the place called `title` (if there is one).
 pub fn want(title: &str) {
     nav().want = title.to_string();
+}
+
+/// The text box called `label` on the frame that's shown (its placeholder), with the focus put on it: what to give the typing to.
+pub fn field_called(label: &str) -> Option<Id> {
+    let mut n = nav();
+    let i = n.items.iter().position(|x| x.field.is_some() && x.title == label)?;
+    n.focus = i;
+    n.in_page = true;
+    n.items[i].field.clone()
 }
 
 /// Up / Down: the focus to the place before or after (staying in the dialog in front). Whether it moved.
@@ -571,6 +590,31 @@ mod tests {
         item("Page row", "", false);
         end();
         assert_eq!(focus(), 0);
+
+        // a row pressed whole: the button in it is a place of its own, the switch it only shows is the row's
+        begin();
+        control(Kind::Press, vec![Box::new(7u8)], vec![], vec![], "Copy".into(), String::new());
+        control(Kind::Toggle(false), vec![], vec![], vec![], String::new(), "Off".into());
+        flush_working();
+        control(Kind::Open, vec![Box::new(8u8)], vec![], vec![], String::new(), String::new());
+        item("Samba", "Not shared", false);
+        end();
+        assert_eq!(len(), 2);
+        nav().focus = 1;
+        let f = focused().unwrap();
+        assert!(f.title == "Samba" && f.has_a, "Enter and A do what a click does");
+
+        // picking a network asks for its password: what's typed goes there (Dec 26, 2026: it went nowhere, and Enter
+        // turned Wi-Fi off). In this test, as the places are one list for the whole app.
+        begin();
+        item("Wi-Fi", "", false);
+        let slot = control(Kind::Field, Vec::new(), Vec::new(), Vec::new(), "Password for Home".into(), String::new());
+        flush();
+        item("Add a hidden network", "", false);
+        end();
+        assert_eq!(field_called("Password for Work"), None);
+        assert_eq!(field_called("Password for Home"), Some(field_id(slot)));
+        assert_eq!(focused().unwrap().title, "Password for Home");
     }
 
     #[test]

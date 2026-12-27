@@ -14,8 +14,8 @@ use hearth_ui::run;
 use hearth_ui::ui::{self, t, t1, ts, G};
 use crate::widgets::btn;
 use hearth_ui::Pal;
-use iced::widget::{column, container, mouse_area, row, Column, Row, Space};
-use iced::{mouse, Color, Element, Length, Padding, Task};
+use iced::widget::{column, container, row, Column, Row, Space};
+use iced::{Color, Element, Length, Padding, Task};
 use serde_json::{json, Map, Value};
 
 type E<'a> = Element<'a, Msg>;
@@ -578,7 +578,7 @@ pub fn appearance(a: &App) -> E<'_> {
         let n_sub = subs(id, &cur_mode).len();
         let name = if on { ts(label.clone(), sz(14.0), p.text) } else { t(label.clone(), sz(14.0), p.text) };
         let under = column![container(name).center_x(Length::Fill), container(t1(if n_sub > 0 { format!("{n_sub} sub themes") } else { String::new() }, sz(11.0), p.muted)).center_x(Length::Fill)].spacing(1.0);
-        let tile = mouse_area(column![preview, under].spacing(8.0)).on_press(Msg::Look(id.clone())).interaction(mouse::Interaction::Pointer);
+        let tile = crate::widgets::tappable(&p, p.r(8.0), label, "", true, column![preview, under].spacing(8.0), Msg::Look(id.clone()));
         line = line.push(container(tile).width(Length::FillPortion(1)));
         if n % 4 == 3 {
             grid = grid.push(line);
@@ -635,9 +635,7 @@ pub fn appearance(a: &App) -> E<'_> {
                 Some(h) => container(crate::pics::tile(h, sz(190.0) - 5.0, sz(96.0) - 5.0)).padding(2.5).style(ui::boxed(iced::Color::TRANSPARENT, 8.0, Some(if lit { (p.accent, 2.5) } else { (Pal::a(Color::WHITE, 0.12), 1.0) }))).into(),
                 None => kit::swatch(bgc, p.accent, Color::WHITE, sz(190.0), sz(96.0), if lit { Some(p.accent) } else { None }),
             };
-            let tile = mouse_area(column![face, row![t1(ui::fit(&lbl, 26), sz(12.0), p.text), Space::new().width(Length::Fill), if lit { E::from(ui::glyph(G::Check, p.accent, 14.0, 2.4)) } else { Space::new().width(Length::Fixed(0.0)).into() }].align_y(iced::Center)].spacing(6.0).width(Length::Fixed(sz(190.0))))
-                .on_press(Msg::Wall(f.clone()))
-                .interaction(mouse::Interaction::Pointer);
+            let tile = crate::widgets::tappable(&p, p.r(8.0), &lbl, "", true, column![face, row![t1(ui::fit(&lbl, 26), sz(12.0), p.text), Space::new().width(Length::Fill), if lit { E::from(ui::glyph(G::Check, p.accent, 14.0, 2.4)) } else { Space::new().width(Length::Fixed(0.0)).into() }].align_y(iced::Center)].spacing(6.0).width(Length::Fixed(sz(190.0))), Msg::Wall(f.clone()));
             r = r.push(tile);
             if i % 4 == 3 {
                 g = g.push(r);
@@ -667,11 +665,11 @@ pub fn appearance(a: &App) -> E<'_> {
     let own_on = cur_accent.is_empty();
     let mut sw = Row::new().spacing(8.0).align_y(iced::Center);
     let s = sz(28.0);
-    sw = sw.push(mouse_area(container(ts("A", sz(12.0), p.ink)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(ui::boxed(p.accent, s / 2.0, Some((if own_on { p.text } else { p.line }, if own_on { 2.0 } else { 1.0 }))))).on_press(Msg::Accent(String::new())).interaction(mouse::Interaction::Pointer));
-    for (hex, _) in &accents {
+    sw = sw.push(crate::widgets::tappable(&p, s / 2.0, "The look's own accent", "", true, container(ts("A", sz(12.0), p.ink)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(ui::boxed(p.accent, s / 2.0, Some((if own_on { p.text } else { p.line }, if own_on { 2.0 } else { 1.0 })))), Msg::Accent(String::new())));
+    for (hex, name) in &accents {
         let Some(cc) = hearth_ui::theme::hex(hex) else { continue };
         let on = cur_accent == *hex;
-        sw = sw.push(mouse_area(container(if on { E::from(ui::glyph(G::Check, Color::WHITE, 13.0, 2.6)) } else { Space::new().into() }).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(ui::boxed(cc, s / 2.0, Some((if on { p.text } else { p.line }, if on { 2.0 } else { 1.0 }))))).on_press(Msg::Accent(hex.clone())).interaction(mouse::Interaction::Pointer));
+        sw = sw.push(crate::widgets::tappable(&p, s / 2.0, name, "", true, container(if on { E::from(ui::glyph(G::Check, Color::WHITE, 13.0, 2.6)) } else { Space::new().into() }).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(ui::boxed(cc, s / 2.0, Some((if on { p.text } else { p.line }, if on { 2.0 } else { 1.0 })))), Msg::Accent(hex.clone())));
     }
     if !cur_accent.is_empty() && !accents.iter().any(|a| a.0 == cur_accent) {
         if let Some(cc) = hearth_ui::theme::hex(&cur_accent) {
@@ -689,7 +687,7 @@ pub fn appearance(a: &App) -> E<'_> {
             for sw in kit::strs(&Value::Object(sh.desktop.clone()), "wallSwatches") {
                 if let Some(cc) = hearth_ui::theme::hex(&sw) {
                     let lit = cur_accent == sw.to_lowercase();
-                    fw = fw.push(mouse_area(container(Space::new()).width(Length::Fixed(26.0)).height(Length::Fixed(26.0)).style(ui::boxed(cc, 13.0, Some((if lit { p.text } else { p.line }, if lit { 2.0 } else { 1.0 }))))).on_press(Msg::Set(json!({"accent": sw}))).interaction(mouse::Interaction::Pointer));
+                    fw = fw.push(crate::widgets::tappable(&p, 13.0, &sw, "", true, container(Space::new()).width(Length::Fixed(26.0)).height(Length::Fixed(26.0)).style(ui::boxed(cc, 13.0, Some((if lit { p.text } else { p.line }, if lit { 2.0 } else { 1.0 })))), Msg::Set(json!({"accent": sw}))));
                 }
             }
         }
@@ -984,7 +982,7 @@ pub fn look_more(a: &App) -> E<'_> {
             .padding(10.0)
             .width(Length::FillPortion(1))
             .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), Some((if lit { p.accent } else { Pal::a(p.text, 0.07) }, if lit { 2.0 } else { 1.0 }))));
-        grid = grid.push(mouse_area(card_).on_press(Msg::Splash(v.into())).interaction(mouse::Interaction::Pointer));
+        grid = grid.push(crate::widgets::tappable(&p, p.r(10.0), v, "", true, card_, Msg::Splash(v.into())));
     }
     c = c.push(grid);
     if !cur.is_empty() {

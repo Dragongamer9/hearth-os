@@ -14,7 +14,7 @@ PanelWindow {
     property bool shown: false
     property string query: ""
     signal searchRequested(string text)
-    visible: shown
+    visible: ScreenBack.here && shown
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     // under the main bar, which stays (GNOME-style: the bar shows over the overview)
@@ -156,7 +156,7 @@ PanelWindow {
                             readonly property bool shows: !!item && item.hasContent === true
                             visible: shows
                         }
-                        AppIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: ov.gnome ? parent.height / 2 - 4 : 20; visible: ov.gnome || !pic.shows; size: ov.gnome ? 56 : 64; appId: card.modelData.appId || ""; icon: "" }
+                        AppIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: ov.gnome ? parent.height / 2 - 4 : 20; visible: ov.gnome || !pic.shows; size: ov.gnome ? 56 : 64; appId: card.modelData.appId || ""; icon: ""; source: AppIcons.ofWindow(card.modelData) }
                         MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { card.modelData.activate(); ov.close(); } }
                     }
                     Text {

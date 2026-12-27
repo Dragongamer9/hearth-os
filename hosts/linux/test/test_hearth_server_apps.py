@@ -191,6 +191,22 @@ class Running(Base):
         self.assertEqual([a['where'] for a in got], ['Your devices', 'This PC'])
         self.assertIn('nvidia-pc.hearth:25565', got[0]['url'])
 
+    def test_damaged_passwords_are_never_started_over(self):
+        """Saving one password started a damaged file over: every other app's password was lost, and Immich's database key."""
+        os.makedirs(os.path.dirname(self.m.SECRETS), exist_ok=True)
+        for broken in ('{"immich": {"db": "made-up-db', '[]'):
+            with open(self.m.SECRETS, 'w') as f:
+                f.write(broken)
+            with self.assertRaises(self.m.Fail) as e:
+                self.m.secret_set('valheim', 'password', 'made-up new')
+            self.assertIn('nothing was changed', str(e.exception))
+            with open(self.m.SECRETS) as f:
+                self.assertEqual(f.read(), broken)
+        os.remove(self.m.SECRETS)
+        self.m.secret_set('valheim', 'password', 'made-up new')      # none yet: a new one is fine
+        self.m.secret_set('immich', 'db', 'made-up db')
+        self.assertEqual(self.m.secrets_read(), {'valheim': {'password': 'made-up new'}, 'immich': {'db': 'made-up db'}})
+
     def test_passwords_never_in_settings_or_on_a_command_line(self):
         self.install('valheim')
         self.m.set_password('valheim', 'odinrules')

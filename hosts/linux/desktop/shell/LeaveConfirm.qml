@@ -14,7 +14,7 @@ PanelWindow {
     Connections { target: Leave; function onConfirmRequested() { root.sel = 0; root.shown = true; } }
     function pick(i) { shown = false; if (i === 0) Leave.now(); }
 
-    visible: shown
+    visible: ScreenBack.here && shown
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1

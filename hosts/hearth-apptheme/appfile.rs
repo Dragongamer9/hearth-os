@@ -151,9 +151,27 @@ pub fn read(path: &Path) -> Got {
 /// `read`, or None when there's nothing usable (missing, or kept aside as .broken).
 pub fn read_json(path: &Path) -> Option<Value> { read(path).value() }
 
+/// The file's bytes, None when there's no such file yet. One that's there but can't be read is an error in plain words,
+/// never "nothing saved yet": it isn't written over. The person is told once while the app runs.
+fn there(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    use std::io::ErrorKind::*;
+    static TOLD: std::sync::Once = std::sync::Once::new();
+    match std::fs::read(path) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.kind() == NotFound => Ok(None),
+        Err(e) => {
+            log_event(&format!("couldn't read {}: {e} (nothing changed)", path.display()));
+            let why = if e.kind() == PermissionDenied { "it belongs to another account" } else { "it or its drive may be damaged" };
+            let text = format!("{} can't be read right now ({why}), so nothing was changed", name_of(path));
+            TOLD.call_once(|| tell(&format!("{text}. Changes to it can't be saved until it can be read again.")));
+            Err(std::io::Error::new(e.kind(), text))
+        }
+    }
+}
+
 fn write_locked(path: &Path, bytes: &[u8]) -> std::io::Result<()> { write_locked_as(path, bytes, false) }
 fn write_locked_as(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
-    let cur = std::fs::read(path).ok();
+    let cur = there(path)?;
     if cur.as_deref() == Some(bytes) { return Ok(()); }
     if let Some(c) = cur.as_deref().filter(|c| parse(c).is_some()) { atomic_as(&bak_path(path), c, private)?; }
     atomic_as(path, bytes, private)
@@ -184,11 +202,7 @@ pub fn update_private<T>(path: &Path, change: impl FnOnce(Option<Value>) -> (Opt
 }
 fn update_as<T>(path: &Path, private: bool, change: impl FnOnce(Option<Value>) -> (Option<Value>, T)) -> std::io::Result<T> {
     let _l = lock(path);
-    let cur = match std::fs::read(path) {
-        Ok(b) => match parse(&b) { Some(v) => Some(v), None => repair_locked(path) },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => { log_event(&format!("couldn't read {}: {e} (nothing changed)", path.display())); return Err(e); }
-    };
+    let cur = match there(path)? { Some(b) => parse(&b).or_else(|| repair_locked(path)), None => None };
     let (new, out) = change(cur);
     if let Some(new) = new { write_locked_as(path, format!("{}\n", serde_json::to_string_pretty(&new).unwrap_or_default()).as_bytes(), private)?; }
     if private && path.exists() { let _ = make_private(path); }
@@ -288,6 +302,19 @@ mod appfile_tests {
             .filter(|n| n.starts_with("places.json.broken-")).collect();
         assert_eq!(kept.len(), 1, "the damaged file is kept");
         assert_eq!(std::fs::read(d.join(&kept[0])).unwrap(), b"[{\"name\": \"Ho");
+    }
+
+    #[test]
+    fn appfile_a_file_that_cant_be_read_is_never_written_over() {
+        let d = dir("unreadable");
+        let f = d.join("places.json");
+        std::fs::create_dir_all(f.join("inside")).unwrap();      // reading it fails, and not because it isn't there
+        let said = "places.json can't be read right now (it or its drive may be damaged), so nothing was changed";
+        assert_eq!(write_json(&f, &json!([])).unwrap_err().to_string(), said);
+        assert_eq!(write_json_private(&f, &json!([])).unwrap_err().to_string(), said);
+        assert_eq!(update(&f, |_| (Some(json!([])), ())).unwrap_err().to_string(), said);
+        assert_eq!(read(&f), Got::Unreadable);
+        assert!(f.join("inside").exists() && !bak_path(&f).exists());
     }
 
     #[test]

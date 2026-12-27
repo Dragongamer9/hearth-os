@@ -29,6 +29,7 @@ Rectangle {
     property var asks: null                  // {title, sub, id}: what the new block wants to reach
     property int secs: 0
     property alias typing: field.activeFocus
+    signal escaped()                         // Esc in an empty box: the editor takes the keys back (its own Esc closes it)
     function focusIt() { field.forceActiveFocus(); }
     function say(t) { field.text = t; make(); }
     function reset() { stop(); field.text = ""; did = ""; error = ""; cant = ""; }   // an editor opened again: nothing left over from last time
@@ -116,7 +117,7 @@ Rectangle {
                     color: Theme.text; font.family: Theme.font; font.pixelSize: 15
                     selectByMouse: true; maximumLength: 1000
                     onAccepted: sb.make()
-                    Keys.onEscapePressed: e => { if (sb.busy) sb.stop(); else if (text) text = ""; else focus = false; e.accepted = true; }
+                    Keys.onEscapePressed: e => { if (sb.busy) sb.stop(); else if (text) text = ""; else { focus = false; sb.escaped(); } e.accepted = true; }
                     Text { visible: !parent.text; text: "Say what you'd like changed"; color: Theme.muted; font: parent.font }
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: m => { field.forceActiveFocus(); m.accepted = false; } }

@@ -4,6 +4,8 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -93,6 +95,24 @@ class PauseTakesTwoPresses(unittest.TestCase):
         self.assertLess(f.index('pauseArm.restart()'), f.index('act(["service"'))
         self.assertIn('interval: 4000', q)
         self.assertIn('Press again to pause', f)
+
+
+class ServerAppsTile(unittest.TestCase):
+    def test_a_running_app_is_counted(self):
+        """The real hearth-server-apps and the real dashboard together: each had its own word for running."""
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, '.config', 'nimbus'))
+            with open(os.path.join(t, '.config', 'nimbus', 'server-apps.json'), 'w') as f:
+                json.dump({'apps': {'minecraft': {'on': True}, 'valheim': {'on': True}}}, f)
+            os.makedirs(os.path.join(t, 'bin'))
+            with open(os.path.join(t, 'bin', 'systemctl'), 'w') as f:
+                f.write('#!/bin/sh\ncase "$*" in *hearth-app@minecraft*) echo active;; *) echo inactive; exit 3;; esac\n')
+            os.chmod(os.path.join(t, 'bin', 'systemctl'), 0o755)
+            r = subprocess.run([sys.executable, '-B', os.path.join(SHELL, 'hearth-server-mode'), 'dash'], capture_output=True, text=True, timeout=120,
+                               env={'PATH': os.path.join(t, 'bin') + ':/usr/bin:/bin', 'HOME': t, 'XDG_RUNTIME_DIR': t, 'LANG': 'C.UTF-8'})
+            tile = next(x for x in json.loads(r.stdout)['tiles'] if x['id'] == 'apps')
+        self.assertEqual((tile['engine'], tile['big'], tile['chip']), ('2 on', '1', 'Running'))
+        self.assertEqual(tile['rows'], [['Running', 'Minecraft']])
 
 
 if __name__ == '__main__':

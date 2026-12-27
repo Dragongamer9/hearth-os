@@ -24,9 +24,34 @@ impl Output {
     }
     /// A short reason to show when it failed.
     pub fn why(&self) -> String {
-        let t = format!("{}\n{}", self.err, self.out);
+        let t = plain(&format!("{}\n{}", self.err, self.out));
         t.trim().lines().last().unwrap_or("").trim_start_matches("error: ").to_string()
     }
+}
+
+/// What a program printed, without what's only for a terminal (colours, a spinner that's drawn over itself): a page showed
+/// NetworkManager's as a row of empty boxes. One line for each thing said, no empty ones.
+pub fn plain(text: &str) -> String {
+    let mut out = String::new();
+    let mut it = text.chars().peekable();
+    while let Some(c) = it.next() {
+        match c {
+            '\x1b' => {
+                if it.peek() == Some(&'[') {
+                    it.next();
+                    // up to the letter that ends it
+                    while it.next().is_some_and(|x| !('@'..='~').contains(&x)) {}
+                } else {
+                    it.next();
+                }
+            }
+            '\r' | '\n' => out.push('\n'),
+            '\t' => out.push(' '),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out.lines().map(str::trim_end).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n")
 }
 
 // ------------------------------------------------------------------ another PC (the Settings app's PC picker)
