@@ -1,11 +1,11 @@
 # Hearth from scratch: firmware updates' own pieces (recipes/list.d/75-firmware.list), looked up and built with what an earlier run
-# built (BUILT), without the rest of the system. Free machine. (try: 1798328738)
+# built (BUILT), without the rest of the system. Free machine. (try: 1798329621)
 name: Hearth from scratch, firmware updates tried
 on:
   push:
     branches: ['hearth/scratch-out']
     paths: ['.github/workflows/scratch-fwupd-try.yml']
-permissions: { contents: write, actions: read }
+permissions: { contents: read, actions: read }
 concurrency: { group: scratch-fwupd-try, cancel-in-progress: true }
 jobs:
   apps:
@@ -63,15 +63,3 @@ jobs:
 # 7
 # 8
 # 9
-  # Only for a picture of Steam's sign-in window (the games' own test, on the system its last green run made).
-  picture:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52011963396" }
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          os-bases/scratch/ci-system.sh out && command -v convert || sudo apt-get install -y -qq imagemagick >/dev/null
-          timeout 6600 bash os-bases/scratch/tests.d/40-games.sh out > g.log 2>&1 || { grep -E '^GAMES BAD|^error' g.log | cut -c1-300 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=games::/'; echo; }
-          { grep -aE "no picture|^convert|xshot" g.log; ls -la hearth-scratch-*.png; tr -d '\r' < test-40-games-boot.log | grep -a '^GAMES' | tail -25; } 2>&1 | cut -c1-140 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=how the games test ended::/'; echo
-          identify hearth-scratch-steam-sign-in.png | sed 's/^/::notice title=The picture::/'; gh release upload hearth-scratch-pictures hearth-scratch-steam-sign-in.png --clobber
