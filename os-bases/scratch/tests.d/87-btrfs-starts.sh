@@ -28,7 +28,7 @@ hostname > /dev/null; echo sams-other-pc > /etc/hostname; sync; [ ! -e /run/hear
 echo FIRST-START-RIGHT
 S
 )
-start bt-first "$pc" || fail "the first start"; has bt-first FIRST-START-RIGHT
+start bt-first "$pc" || fail "the first start"; has bt-first FIRST-START-RIGHT; echo "RIGHT installed with Btrfs and started: $(said bt-first | grep -a "kept back" | head -1)"
 
 # ---- the power goes just after something was saved: it's there
 steps bt-save < <(cat <<'S'
@@ -41,7 +41,8 @@ P
 echo SAVED; sleep 1; echo b > /proc/sysrq-trigger; sleep 30
 S
 )
-start bt-save "$pc" -no-reboot; has bt-save SAVED
+start bt-save "$pc" -no-reboot || true      # (the power goes: it never says it ended well)
+has bt-save SAVED
 part() { sfdisk -J "$1" | python3 -c 'import json,sys; print(next(p["start"] for p in json.load(sys.stdin)["partitiontable"]["partitions"] if p["name"] == "HEARTH-DATA") * 512)'; }
 cp --sparse=always "$pc" "$w/bt-cut.img"
 
