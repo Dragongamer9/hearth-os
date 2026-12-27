@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 355,
+  "serial": 356,
   "apps": [
     {
       "id": "command-center",
@@ -2828,15 +2828,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-cooler-screen-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-cooler-screen-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cooler-screen-app-1.18.4/hearth-cooler-screen-app-1.18.4.tar.gz",
-        "sha256": "deada3dd0cfce1b01405edad9d0ce9b92091862872a5239f9514dc691891e00a",
-        "size": 10658257,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cooler-screen-app-1.18.5/hearth-cooler-screen-app-1.18.5.tar.gz",
+        "sha256": "f53ca1809aed424de3137e003bb3fce37fc3348cc524cd53a9f8f6f9f4568502",
+        "size": 10525093,
         "notes": [
-          "Leaves no dead processes behind",
-          "Cancel no longer opens a second window"
+          "Uses nothing while nothing on it changes"
         ]
       },
       "group": "apps",
