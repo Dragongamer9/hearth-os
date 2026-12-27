@@ -433,9 +433,9 @@ class LightMode(Stage3):
 
         def run(cmd, stdin=None, timeout=60):
             if cmd[:1] == ['ss']:
-                return 0, 'ESTAB 0 0 100.84.12.7:11434 100.70.1.9:51234\nESTAB 0 0 127.0.0.1:11434 127.0.0.1:40000\n'
+                return 0, 'ESTAB 0 0 100.64.20.18:11434 100.64.20.6:51234\nESTAB 0 0 127.0.0.1:11434 127.0.0.1:40000\n'
             if cmd[:3] == ['tailscale', 'status', '--json']:
-                return 0, json.dumps({'Peer': {'a': {'HostName': 'Laptop', 'TailscaleIPs': ['100.70.1.9']}}})
+                return 0, json.dumps({'Peer': {'a': {'HostName': 'Laptop', 'TailscaleIPs': ['100.64.20.6']}}})
             return orig(cmd, stdin, timeout)
         hh.run = run
         hh.services_run(now=1_800_000_000)
@@ -692,10 +692,10 @@ class WebAddresses(unittest.TestCase):
         web.shutil.which = lambda n: None
         self.assertEqual(web.addresses({'web': {'reach': 'tailscale'}}), ['127.0.0.1', '10.77.4.9'], 'no Tailscale at all')
         web.shutil.which = lambda n: '/usr/bin/' + n
-        web.subprocess.run = lambda *a, **k: type('R', (), {'returncode': 0, 'stdout': '100.72.99.97\n'})()
-        self.assertEqual(web.addresses({}), ['127.0.0.1', '10.77.4.9', '100.72.99.97'])
+        web.subprocess.run = lambda *a, **k: type('R', (), {'returncode': 0, 'stdout': '100.64.20.11\n'})()
+        self.assertEqual(web.addresses({}), ['127.0.0.1', '10.77.4.9', '100.64.20.11'])
         self.assertEqual(web.addresses({'web': {'reach': 'home'}}), ['0.0.0.0'])
-        self.assertEqual(web.addresses({'web': {'reach': 'home'}, 'tsOnly': True}), ['127.0.0.1', '10.77.4.9', '100.72.99.97'])
+        self.assertEqual(web.addresses({'web': {'reach': 'home'}, 'tsOnly': True}), ['127.0.0.1', '10.77.4.9', '100.64.20.11'])
         hearth_net.hearth_ip4_safe = lambda: ''
         web.shutil.which = lambda n: None
         self.assertEqual(web.addresses({}), ['127.0.0.1'])

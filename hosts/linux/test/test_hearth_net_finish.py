@@ -43,7 +43,7 @@ NS = load('hearth_netshares_t', SHELL / 'hearth_netshares.py')
 
 PEERS = [{'name': 'chris-hearth', 'host': 'chris-hearth.hearth', 'address': '10.77.203.88', 'online': True, 'relay': False, 'via': 'hearth'},
          {'name': 'chris-hearth-legiongo', 'host': 'chris-hearth-legiongo.hearth', 'address': '10.77.118.7', 'online': False, 'relay': None, 'via': 'hearth'},
-         {'name': 'iphone172', 'host': 'iphone172.tail0e2082.ts.net', 'address': '100.1.2.9', 'online': True, 'relay': None, 'via': 'tailscale'}]
+         {'name': 'iphone172', 'host': 'iphone172.tail5678.ts.net', 'address': '100.1.2.9', 'online': True, 'relay': None, 'via': 'tailscale'}]
 
 
 class LinkSettingsCalls(unittest.TestCase):
@@ -142,7 +142,7 @@ class FilesNetwork(unittest.TestCase):
         ts = NS.with_hearth_network({}, self.HN)
         self.assertEqual(ts['hearthHosts'], {'chris-hearth': 'chris-hearth.hearth'})
         self.assertEqual(ts['self'], 'chris-hearth-laptop.hearth')
-        devs = NS.with_hearth_names([{'id': 'a', 'name': 'chris-hearth', 'online': True, 'home': 'chris-hearth.local', 'away': 'chris-hearth.tail4f2a.ts.net',
+        devs = NS.with_hearth_names([{'id': 'a', 'name': 'chris-hearth', 'online': True, 'home': 'chris-hearth.local', 'away': 'chris-hearth.tail1234.ts.net',
                                       'shares': [{'name': 'Media', 'reach': 'tailscale'}]}], ts)
         self.assertEqual(devs[0]['away'], 'chris-hearth.hearth')
         side = NS.sidebar({'devices': devs, 'tailscale': {'running': True}})
@@ -154,7 +154,7 @@ class FilesNetwork(unittest.TestCase):
         self.assertEqual(NS.choose_address(side[1]['net'], lambda h: False, True), ('chris-hearth.hearth', 'away'))
 
     def test_without_the_hearth_network_nothing_changes(self):
-        devs = [{'id': 'a', 'name': 'chris-hearth', 'away': 'chris-hearth.tail4f2a.ts.net', 'shares': []}]
+        devs = [{'id': 'a', 'name': 'chris-hearth', 'away': 'chris-hearth.tail1234.ts.net', 'shares': []}]
         self.assertEqual(NS.with_hearth_names(devs, {}), devs)
 
 

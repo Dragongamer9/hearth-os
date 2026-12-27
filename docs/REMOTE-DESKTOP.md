@@ -8,7 +8,7 @@ low latency. Off until you turn it on; also linked from Home server › Gaming a
 
 1. **At home, once:** Settings › Remote play › turn on **Use this PC from anywhere**. Make sure Tailscale is signed in
    (Settings › Home server › Tailscale). The card shows the line to type in Moonlight, like
-   "In Moonlight, add chris-hearth or 100.72.99.97".
+   "In Moonlight, add chris-hearth or 100.64.20.11".
 2. **Install Moonlight** on the other device: moonlight-stream.org for Windows, Mac and Linux; the App Store, Google Play
    or the Fire TV store for phones, tablets and TVs.
 3. **Sign in to Tailscale** on that device (tailscale.com/download) with the same account as the PC.

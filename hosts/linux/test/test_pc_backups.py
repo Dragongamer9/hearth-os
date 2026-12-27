@@ -32,13 +32,13 @@ class PcBackups(Base):
     def test_its_page_is_never_on_the_home_network(self):
         cfg = self.m.settings()['apps']['urbackup']
         self.assertEqual(cfg['reach'], 'home')
-        p = ports(self.m.run_argv('urbackup', cfg, {}, '100.84.12.7'))
+        p = ports(self.m.run_argv('urbackup', cfg, {}, '100.64.20.18'))
         self.assertIn('55415:55415/tcp', p, 'the PCs reach the client port on the home network')
         self.assertNotIn('55414:55414/tcp', p)
         self.assertIn('127.0.0.1:55414:55414/tcp', p)
-        self.assertIn('100.84.12.7:55414:55414/tcp', p)
+        self.assertIn('100.64.20.18:55414:55414/tcp', p)
         self.install('urbackup')
-        addrs = self.m.address('urbackup', cfg, '100.84.12.7', '192.168.1.20', 'chris-hearth')
+        addrs = self.m.address('urbackup', cfg, '100.64.20.18', '192.168.1.20', 'chris-hearth')
         self.assertFalse(any(x['where'] == 'Home network' for x in addrs), 'no home-network link to the admin page')
         self.assertEqual(addrs[-1]['url'], 'http://localhost:55414')
         cfg['reach'] = 'tailscale'

@@ -472,7 +472,7 @@ class Helper(Patch):
         def api(method, path, body=None, login=None, timeout=8):
             seen.append((method, path, body))
             if method == 'GET':
-                return {'pairings': [{'id': 'a' * 32, 'name': 'x', 'address': '100.70.1.4'}]}
+                return {'pairings': [{'id': 'a' * 32, 'name': 'x', 'address': '100.64.20.4'}]}
             return {'status': True}
         self.patch(rd, 'api', api)
         for bad in ('123', '12a4', '', '12345'):
@@ -516,16 +516,16 @@ class Helper(Patch):
         self.assertFalse(rd.log_state(log + '[2026-11-05 10:00:00.000]: Info: CLIENT DISCONNECTED\n')['connected'])
 
     def ts(self, cur='', relay='fra', tx=0):
-        return {'BackendState': 'Running', 'Self': {'HostName': 'chris-hearth', 'DNSName': 'chris-hearth.tail.ts.net.', 'TailscaleIPs': ['100.72.99.97']},
-                'Peer': {'k1': {'HostName': 'Work-PC', 'OS': 'windows', 'TailscaleIPs': ['100.70.1.4'], 'Online': True, 'Active': True,
+        return {'BackendState': 'Running', 'Self': {'HostName': 'chris-hearth', 'DNSName': 'chris-hearth.tail.ts.net.', 'TailscaleIPs': ['100.64.20.11']},
+                'Peer': {'k1': {'HostName': 'Work-PC', 'OS': 'windows', 'TailscaleIPs': ['100.64.20.4'], 'Online': True, 'Active': True,
                                 'CurAddr': cur, 'Relay': relay, 'TxBytes': tx},
-                         'k2': {'HostName': 'Phone', 'OS': 'android', 'TailscaleIPs': ['100.70.1.3'], 'Online': True, 'Active': False, 'TxBytes': 5},
-                         'k3': {'HostName': 'Old', 'TailscaleIPs': ['100.70.1.9'], 'Online': False}}}
+                         'k2': {'HostName': 'Phone', 'OS': 'android', 'TailscaleIPs': ['100.64.20.3'], 'Online': True, 'Active': False, 'TxBytes': 5},
+                         'k3': {'HostName': 'Old', 'TailscaleIPs': ['100.64.20.6'], 'Online': False}}}
 
     def test_direct_or_relay_for_the_device_streaming(self):
         ts = rd.ts_info(self.ts(tx=0), t=100)
         self.assertEqual(ts['name'], 'chris-hearth')
-        self.assertEqual(ts['ip'], '100.72.99.97')
+        self.assertEqual(ts['ip'], '100.64.20.11')
         self.assertEqual([p['name'] for p in ts['peers']], ['Work-PC', 'Phone'], 'online devices only')
         ts = rd.ts_info(self.ts(tx=50_000_000), t=110)
         self.assertEqual(ts['peers'][0]['rate'], 5_000_000)
@@ -550,16 +550,16 @@ class Helper(Patch):
 
     def test_check_pings_only_your_own_devices(self):
         self.patch(rd, 'ts_json', lambda: self.ts())
-        outs = {'100.70.1.4': 'pong from work-pc (100.70.1.4) via DERP(fra) in 84ms'}
+        outs = {'100.64.20.4': 'pong from work-pc (100.64.20.4) via DERP(fra) in 84ms'}
 
         def run(cmd, timeout=15, env=None):
             return (0, outs[cmd[-1]]) if cmd[:2] == ['tailscale', 'ping'] else (0, '')
         self.patch(rd, 'run', run)
-        r = rd.check('100.70.1.4')
+        r = rd.check('100.64.20.4')
         self.assertEqual((r['path'], r['relay'], r['ms']), ('relay', 'fra', 84))
-        outs['100.70.1.4'] = 'pong from work-pc (100.70.1.4) via 203.0.113.5:41641 in 23ms'
-        self.assertEqual(rd.check('100.70.1.4')['path'], 'direct')
-        for bad in ('8.8.8.8', '100.70.1.99', 'x; rm', '100.70.1.9'):
+        outs['100.64.20.4'] = 'pong from work-pc (100.64.20.4) via 203.0.113.5:41641 in 23ms'
+        self.assertEqual(rd.check('100.64.20.4')['path'], 'direct')
+        for bad in ('8.8.8.8', '100.64.20.7', 'x; rm', '100.64.20.6'):
             with self.assertRaises(rd.Fail):
                 rd.check(bad)
 

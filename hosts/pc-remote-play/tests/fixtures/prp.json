@@ -1,7 +1,7 @@
 {
   "tailscale": {
     "on": true,
-    "account": "game305.cl@"
+    "account": "sam.smith@"
   },
   "net": {
     "kind": "wifi",

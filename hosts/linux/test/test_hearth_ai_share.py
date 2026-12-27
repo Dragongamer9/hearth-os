@@ -37,7 +37,7 @@ def load(path, name):
 ais = load(SHELL / 'hearth-ai-share', 'hearth_ai_share_t')
 helper = load(LIBEXEC / 'hearth-ai-share-helper', 'hearth_ai_share_helper_t')
 
-TS = {'running': True, 'dns': 'nvidia-pc.tail4f2a.ts.net', 'name': 'Nvidia-PC', 'ips': ['100.84.12.7', 'fd7a:115c:a1e0::7'], 'peers': []}
+TS = {'running': True, 'dns': 'nvidia-pc.tail1234.ts.net', 'name': 'Nvidia-PC', 'ips': ['100.64.20.18', 'fd7a:115c:a1e0::7'], 'peers': []}
 
 
 def fake_get(answers):
@@ -200,7 +200,7 @@ class Detect(Base):
         self.assertFalse(os.path.exists(ais.SETTINGS), 'reading the home server changed no setting')
 
     def test_on_this_device_only_and_busy(self):
-        table = [('0A', '127.0.0.1', 11434, '0.0.0.0'), ('0A', '100.84.12.7', 8880, '0.0.0.0'), ('01', '100.84.12.7', 8880, '100.70.1.2'),
+        table = [('0A', '127.0.0.1', 11434, '0.0.0.0'), ('0A', '100.64.20.18', 8880, '0.0.0.0'), ('01', '100.64.20.18', 8880, '100.64.20.2'),
                  ('01', '127.0.0.1', 11434, '127.0.0.1')]
         f = {s['engine']: s for s in self.found(table=table)}
         self.assertFalse(f['ollama']['reachable'])
@@ -213,13 +213,13 @@ class Detect(Base):
     def test_proc_net_tcp_lines(self):
         self.write('sys/proc/net/tcp', '  sl  local_address rem_address   st\n'
                    '   0: 00000000:2CAA 00000000:0000 0A 0 0\n   1: 0100007F:22B0 00000000:0000 0A 0 0\n'
-                   '   2: 070C5464:22B0 0201460A:C350 01 0 0\n')
+                   '   2: 12144064:22B0 0201460A:C350 01 0 0\n')
         self.write('sys/proc/net/tcp6', '  sl  local_address rem_address   st\n'
                    '   0: 00000000000000000000000000000000:1FFC 00000000000000000000000000000000:0000 0A 0 0\n')
         t = ais.tcp_table()
         self.assertIn(('0A', '0.0.0.0', 11434, '0.0.0.0'), t)
         self.assertIn(('0A', '127.0.0.1', 8880, '0.0.0.0'), t)
-        self.assertIn(('01', '100.84.12.7', 8880, '10.70.1.2'), t)
+        self.assertIn(('01', '100.64.20.18', 8880, '10.70.1.2'), t)
         self.assertIn(('0A', '::', 8188, '::'), t)
 
     def test_local_get_over_a_real_socket_only_json(self):
@@ -271,10 +271,10 @@ class Report(Base):
         self.assertNotIn('battery', doc, 'a desktop PC has no battery field')
         self.assertEqual(doc['gpu'], {'vendor': 'nvidia'})
         chat = next(s for s in doc['services'] if s['kind'] == 'chat')
-        self.assertEqual(chat['url'], 'http://nvidia-pc.tail4f2a.ts.net:11434')
-        self.assertEqual(chat['openai'], 'http://nvidia-pc.tail4f2a.ts.net:11434/v1')
+        self.assertEqual(chat['url'], 'http://nvidia-pc.tail1234.ts.net:11434')
+        self.assertEqual(chat['openai'], 'http://nvidia-pc.tail1234.ts.net:11434/v1')
         img = next(s for s in doc['services'] if s['kind'] == 'image')
-        self.assertEqual((img['engine'], img['url']), ('comfyui', 'http://nvidia-pc.tail4f2a.ts.net:8188'))
+        self.assertEqual((img['engine'], img['url']), ('comfyui', 'http://nvidia-pc.tail1234.ts.net:8188'))
         self.assertNotIn('openai', img)
         self.assertEqual(sorted(s['kind'] for s in doc['services']), ['chat', 'image', 'stt', 'voice'])
         text = json.dumps(doc)
@@ -345,7 +345,7 @@ _real_game_running = ais.game_running
 def peer_doc(device, vendor=None, gaming=False, services=None):
     d = {'protocol': 1, 'device': device, 'name': device.upper(), 'os': 'hearth', 'version': '1.4', 'gaming': gaming, 'busy': False,
          'available': not gaming, 'reason': 'playing' if gaming else '', 'pluggedIn': True,
-         'services': services if services is not None else [{'kind': 'voice', 'engine': 'kokoro-fastapi', 'url': 'http://%s.tail4f2a.ts.net:8880' % device,
+         'services': services if services is not None else [{'kind': 'voice', 'engine': 'kokoro-fastapi', 'url': 'http://%s.tail1234.ts.net:8880' % device,
                                                               'healthy': True, 'voices': ['af_bella']}]}
     if vendor:
         d['gpu'] = {'vendor': vendor}
@@ -354,18 +354,18 @@ def peer_doc(device, vendor=None, gaming=False, services=None):
 
 class Devices(Base):
     def ts(self):
-        return dict(TS, peers=[{'name': 'ROG-Ally', 'dns': 'rog-ally.tail4f2a.ts.net', 'os': 'linux', 'online': True, 'ips': ['100.70.1.2']},
-                               {'name': 'Phone', 'dns': 'phone.tail4f2a.ts.net', 'os': 'android', 'online': True, 'ips': ['100.70.1.3']},
-                               {'name': 'Laptop', 'dns': 'laptop.tail4f2a.ts.net', 'os': 'linux', 'online': True, 'ips': ['100.70.1.5']}])
+        return dict(TS, peers=[{'name': 'ROG-Ally', 'dns': 'rog-ally.tail1234.ts.net', 'os': 'linux', 'online': True, 'ips': ['100.64.20.2']},
+                               {'name': 'Phone', 'dns': 'phone.tail1234.ts.net', 'os': 'android', 'online': True, 'ips': ['100.64.20.3']},
+                               {'name': 'Laptop', 'dns': 'laptop.tail1234.ts.net', 'os': 'linux', 'online': True, 'ips': ['100.64.20.5']}])
 
     def test_every_device_in_order(self):
         asked = []
-        docs = {'100.70.1.2': peer_doc('rog-ally', 'amd', gaming=True), '100.70.1.5': peer_doc('laptop', 'intel')}
+        docs = {'100.64.20.2': peer_doc('rog-ally', 'amd', gaming=True), '100.64.20.5': peer_doc('laptop', 'intel')}
         me = ais.document(dict(ais.load(), on=True), TS, self.found())
         me['gpu'] = {'vendor': 'nvidia'}
         out = ais.devices(ais.load(), fetch=lambda ip, code: asked.append(ip) or docs.get(ip), links=lambda: [{'name': 'Living-Room', 'online': False}],
                           ts=self.ts(), me=me)
-        self.assertEqual(sorted(asked), ['100.70.1.2', '100.70.1.5'], 'only Linux devices are asked, not the phone')
+        self.assertEqual(sorted(asked), ['100.64.20.2', '100.64.20.5'], 'only Linux devices are asked, not the phone')
         self.assertEqual(out['priority'], ['nvidia-pc', 'rog-ally', 'laptop', 'living-room'])
         self.assertEqual(out['protocol'], 1)
         by = {d['device']: d for d in out['devices']}
@@ -379,7 +379,7 @@ class Devices(Base):
         self.assertEqual(by['rog-ally']['services'][0]['voices'], ['af_bella'])
 
     def test_your_order_wins_and_moves(self):
-        docs = {'100.70.1.2': peer_doc('rog-ally', 'amd'), '100.70.1.5': peer_doc('laptop', 'intel')}
+        docs = {'100.64.20.2': peer_doc('rog-ally', 'amd'), '100.64.20.5': peer_doc('laptop', 'intel')}
         me = dict(ais.document(dict(ais.load(), on=True), TS, self.found()), gpu={'vendor': 'nvidia'})
         self.patch(ais, 'ts_status', lambda fresh=False: self.ts())
         self.patch(ais, 'gpu', lambda: {'vendor': 'nvidia'})
@@ -465,7 +465,7 @@ class ServerTest(Base):
         self.assertEqual(self.get(port, '/v1/hearth/ai', headers={'Authorization': 'Bearer Dragon-Fire-2026'})[0], 200)
 
     def test_who_may_ask(self):
-        for ip in ('127.0.0.1', '::1', '100.70.1.2', 'fd7a:115c:a1e0::5', '::ffff:100.70.1.2'):
+        for ip in ('127.0.0.1', '::1', '100.64.20.2', 'fd7a:115c:a1e0::5', '::ffff:100.64.20.2'):
             self.assertTrue(ais.allowed(ip, False), ip)
         for ip in ('192.168.1.20', '10.0.0.4', '8.8.8.8', 'fe80::1', 'garbage'):
             self.assertFalse(ais.allowed(ip, False), ip)
@@ -474,7 +474,7 @@ class ServerTest(Base):
     def test_where_it_listens(self):
         cfg = ais.load()
         self.assertEqual(ais.want_addresses(cfg, TS, False), ['127.0.0.1'], 'no firewall rule: this device only')
-        self.assertEqual(ais.want_addresses(cfg, TS, True), ['127.0.0.1', '100.84.12.7', 'fd7a:115c:a1e0::7'])
+        self.assertEqual(ais.want_addresses(cfg, TS, True), ['127.0.0.1', '100.64.20.18', 'fd7a:115c:a1e0::7'])
         self.assertEqual(ais.want_addresses(dict(cfg, lan=True), TS, False), ['0.0.0.0'])
         self.assertEqual(ais.want_addresses(cfg, dict(TS, ips=['192.168.1.5']), True), ['127.0.0.1'])
 

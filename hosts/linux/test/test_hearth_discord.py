@@ -247,8 +247,8 @@ class Joining(Base):
 
     def test_secret_matches_the_cores_format(self):
         # hosts/hearth-core/src/discord.rs secrets_round_trip_and_fit makes exactly this one.
-        s = hd.parse_secret('h1|steam:620|100.101.102.103|0420|1790000000|Portal 2')
-        self.assertEqual(s, {'id': 'steam:620', 'addr': '100.101.102.103', 'pin': '0420', 'expires': 1790000000, 'title': 'Portal 2'})
+        s = hd.parse_secret('h1|steam:620|100.64.20.31|0420|1790000000|Portal 2')
+        self.assertEqual(s, {'id': 'steam:620', 'addr': '100.64.20.31', 'pin': '0420', 'expires': 1790000000, 'title': 'Portal 2'})
         self.assertIsNone(hd.parse_secret('h1|steam:1|1.2.3.4;rm|1234|0|x'))
         self.assertIsNone(hd.parse_secret('h1|steam:1|1.2.3.4|12a4|0|x'))
         self.assertIsNone(hd.parse_secret('h2|steam:1|||0|x'))

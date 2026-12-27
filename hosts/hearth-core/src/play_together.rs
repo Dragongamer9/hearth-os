@@ -192,8 +192,8 @@ mod tests {
     use super::*;
     #[test]
     fn picks_tailscale_first() {
-        assert!(is_tailscale("100.101.1.2") && !is_tailscale("100.1.1.2") && !is_tailscale("192.168.1.2"));
-        assert_eq!(pick_address(&["192.168.1.2".into(), "100.100.3.4".into()]).as_deref(), Some("100.100.3.4"));
+        assert!(is_tailscale("100.64.20.25") && !is_tailscale("100.1.1.2") && !is_tailscale("192.168.1.2"));
+        assert_eq!(pick_address(&["192.168.1.2".into(), "100.64.20.23".into()]).as_deref(), Some("100.64.20.23"));
         assert_eq!(pick_address(&["192.168.1.2".into()]).as_deref(), Some("192.168.1.2"));
         assert_eq!(pick_address(&[]), None);
     }

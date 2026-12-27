@@ -419,11 +419,11 @@ mod tests {
         use hearth_ui::net::Peer;
         let peers = vec![
             Peer { name: "chris-hearth".into(), host: "chris-hearth.hearth".into(), address: "10.77.203.88".into(), online: true, relay: Some(false), via: "hearth" },
-            Peer { name: "dad-hearth".into(), host: "dad-hearth.tail0e2082.ts.net".into(), address: "100.1.2.3".into(), online: true, relay: None, via: "tailscale" },
+            Peer { name: "dad-hearth".into(), host: "dad-hearth.tail5678.ts.net".into(), address: "100.1.2.3".into(), online: true, relay: None, via: "tailscale" },
         ];
         let c = candidates("http://127.0.0.1:8191/", &peers);
         let urls: Vec<&str> = c.iter().map(|(_, u)| u.as_str()).collect();
-        assert_eq!(urls, ["http://127.0.0.1:8191", "http://chris-hearth.hearth:8191", "http://10.77.203.88:8191", "http://dad-hearth.tail0e2082.ts.net:8191", "http://100.1.2.3:8191"]);
+        assert_eq!(urls, ["http://127.0.0.1:8191", "http://chris-hearth.hearth:8191", "http://10.77.203.88:8191", "http://dad-hearth.tail5678.ts.net:8191", "http://100.1.2.3:8191"]);
         // shown by its .hearth name (the port is Hearth Forge's own, 8191, never another)
         assert_eq!(c[1].0, "chris-hearth.hearth");
         assert_eq!(c[2].0, "chris-hearth.hearth");
