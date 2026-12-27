@@ -19,12 +19,13 @@ K=$(ls "$W/m/usr/lib/modules" | sort -V | tail -1)
 sudo cp "$W/m/usr/lib/modules/$K/vmlinuz" "$W/vmlinuz"; sudo cp "$W/m/usr/lib/modules/$K/initramfs.img" "$W/initrd"; sudo chmod 644 "$W/vmlinuz" "$W/initrd"
 sudo mkdir -p "$W/m/ci" "$W/m/repo" "$W/m/repo-old" "$W/m/root"; [ -L "$W/m/root" ] && sudo rm "$W/m/root"; sudo mkdir -p "$W/m/root"
 sudo cp "$T"/*.sh "$T"/*.py "$REPO/tools/cooler-screen-probe.py" "$W/hearth-cooler-kms" "$W/m/ci/"
+sudo chmod 755 "$W/m"/ci/*
 for s in tv cooler; do python3 "$T/edid.py" $s "$W/$s.bin"; sudo cp "$W/$s.bin" "$W/m/ci/"; done
 for x in "$REPO:repo" "$OLD:repo-old"; do sudo mkdir -p "$W/m/${x##*:}/hosts/linux"; sudo cp -a "${x%%:*}/hosts/linux/desktop" "$W/m/${x##*:}/hosts/linux/"; done
 sudo umount "$W/m"
 S=$OUT/serial.log; : > "$S"
 qemu-system-x86_64 -m 7168 -smp 4 -enable-kvm -cpu host -machine q35 -kernel "$W/vmlinuz" -initrd "$W/initrd" \
-  -append "root=/dev/vda rw rootfstype=btrfs init=/ci/init.sh console=ttyS0,115200 selinux=0 systemd.unit=initrd.target" \
+  -append "root=/dev/vda rw rootfstype=btrfs init=/ci/init.sh console=ttyS0,115200 selinux=0" \
   -drive file="$W/disk.img",format=raw,if=virtio -vga none -device virtio-gpu-pci,id=gpu0,max_outputs=2,xres=3840,yres=2160,max_hostmem=1G \
   -display none -vnc 127.0.0.1:1,display=gpu0,head=1 -net none -serial file:"$S" -monitor unix:"$W/mon",server,nowait > "$OUT/qemu.log" 2>&1 &
 q=$!; t0=$(date +%s)
@@ -37,6 +38,7 @@ seen=0
 while kill -0 $q 2>/dev/null; do
   sleep 0.5
   n=$(grep -ac 'HCI| SHOT ' "$S"); while [ "$seen" -lt "$n" ]; do seen=$((seen+1)); shot "$(tr -d '\r' < "$S" | grep -a 'HCI| SHOT ' | sed -n "${seen}p" | sed 's/.*SHOT //')" 1; done
+  grep -aq 'Entering emergency mode' "$S" && { sleep 2; kill $q; break; }
   [ $(( $(date +%s) - t0 )) -gt 1500 ] && { shot stuck 0; ann error "the virtual PC didn't finish in 25 minutes"; kill $q; break; }
 done
 kill $h 2>/dev/null
