@@ -81,6 +81,8 @@ Singleton {
     property var snap: null
     property var riseDraw: null          // RiseDraw.qml: drawing on the screen
     property var riseLook: null          // RiseLook.qml: the new Hearth look's and the Android style's own settings window
+    property var side: null              // SidePanel.qml: Ithil, Translate and Phone at the screen's side
+    property bool sideShown: false       // …and it's open: the controller types keys into it (Pad.qml)
     property var routines: null          // Routines.qml: things your PC does by itself
     property bool snapShown: false
     property bool forceCloseShown: false   // ForceClose.qml's "Force close it?" (KWin): the controller types keys

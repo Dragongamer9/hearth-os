@@ -603,6 +603,8 @@ class PhoneLink(unittest.TestCase):
     def test_20c_this_pc_types_and_points_on_the_phone(self):
         self.need_pair()
         self.assertTrue(self.dev()['remoteInput'], 'the phone takes mousepad packets')
+        self.assertIn('kdeconnect.mousepad.request', self.dev()['takes'], 'and all it takes and sends is there for the side panel')
+        self.assertIn('kdeconnect.notification', self.dev()['sends'])
         self.phone.send('kdeconnect.mousepad.keyboardstate', {'state': True})
         self.assertTrue(wait(lambda: self.dev()['keyboard']))
         self.call('remote_key', {'id': self.phone.id, 'key': 'h'})

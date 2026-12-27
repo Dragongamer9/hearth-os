@@ -43,7 +43,7 @@ Item {
         case "edit": bar.hide(); if (SettingsNav.riseLook) SettingsNav.riseLook.open("bar"); else bar.settingsRequested("themes"); break;
         case "restart": case "power": bar.hide(); Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "power", "menu"]); break;
         case "settings": go(""); break;
-        case "phone": go("phone"); break;
+        case "phone": if (SettingsNav.side) SettingsNav.side.open("phone"); else go("phone"); break;
         case "clock": bar.hide(); bar.calendarRequested(); break;
         case "head": go("bluetooth"); break;
         case "play": if (live.player && live.player.canTogglePlaying) live.player.togglePlaying(); break;

@@ -61,9 +61,9 @@ Release: later
 - [x] A black, dim version that stays on, moves a little so nothing burns in, and wakes with any key — hosts/linux/desktop/shell/RiseLock.qml: "\"Touch any key\""
 
 ## 9. The side panel (hearth-9-side-panel)
-- [ ] Ithil: ask or tell it what to do, with cards and buttons in its answers
-- [ ] Translate: from and to, from the clipboard, by voice, Copy and Listen, and what's on the screen
-- [ ] Phone: its battery, notifications, files, its live screen, sound and mic, answer a message
+- [x] Ithil: ask or tell it what to do, with cards and buttons in its answers (needs testing on a device) — hosts/linux/desktop/shell/SideIthil.qml: "Ask, or tell it what to do"
+- [x] Translate: from and to, from the clipboard, by voice, Copy and Listen, and what's on the screen (needs testing on a device) — hosts/linux/desktop/shell/SideTranslate.qml: "Draw a box around it"
+- [x] Phone: its battery, notifications, files, its live screen, sound and mic, answer a message (needs testing on a device) — hosts/linux/desktop/shell/SidePhone.qml: "Click and type right on it"
 
 ## 10. Settings, Look (hearth-10-look-settings)
 - [x] The real desktop in the page, changing as you change it — hosts/linux/desktop/shell/RisePreview.qml: "The real desktop in Look"

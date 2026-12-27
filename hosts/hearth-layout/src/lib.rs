@@ -9,6 +9,7 @@
 //! * [`idea`]: what's sent to Hearth's makers when something needs new work, exactly as it's shown first;
 //! * [`app`]: Describe it in Hearth's own apps (their knobs, places, sources and actions; what you kept, with Undo);
 //! * [`say`]: Describe it inside the Blocks editor: small changes to what's there, plain asks with no AI;
+//! * [`side`]: the side panel's work (Ithil, Translate, Phone; Mantel's SidePanel.qml), kept to itself so it can move;
 //! * [`describe`]: Describe it: your words (and a sketch) to a layout or a feature by your AI, checked here.
 //!
 //! Nothing here runs code that came in a file: a layout or a feature only names blocks, sources and actions Hearth
@@ -25,6 +26,7 @@ pub mod made;
 pub mod offline;
 pub mod say;
 pub mod screen;
+pub mod side;
 pub mod theme;
 
 /// Drag and drop in every Hearth app (drag-drop board 3): what `layout.studio` may hold, checked with the apps' own

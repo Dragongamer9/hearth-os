@@ -27,6 +27,7 @@
 //!   hearth-layout theme try ID [GROUP…]   switch (all of it, or these parts); it goes back unless kept
 //!   hearth-layout theme keep · back · settle [--start]   keep it · go back now · put back one nobody kept
 //!   hearth-layout theme save NAME · remove ID   today's desktop as a theme of yours · delete one of yours
+//!   hearth-layout side VERB          the side panel's work (side/mod.rs)
 //! After apply and undo the window buttons are put on (hearth-system window-buttons: labwc or KWin).
 
 use hearth_layout::{apply, feature, layout, theme};
@@ -323,6 +324,7 @@ fn main() {
                 _ => fail("hearth-layout theme list | try ID [GROUP…] | keep | back | settle [--start] | save NAME | remove ID"),
             }
         }
+        "side" => hearth_layout::side::run(&args[1..]),
         "current" => {
             println!("{}", apply::current());
             0

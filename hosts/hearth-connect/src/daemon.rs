@@ -838,6 +838,8 @@ impl Daemon {
                     "lock": p.lock, "sendNotifications": p.send_notifications, "stayAwake": p.stay_awake, "muteOnCall": p.mute_on_call, "pauseTalkingOnly": p.pause_talking_only})),
                 // What the phone's KDE Connect lets this PC do there: type and move its pointer, lock this PC.
                 "remoteInput": d.map(|d| d.peer.incoming.iter().any(|k| k == "kdeconnect.mousepad.request")).unwrap_or(false),
+                // everything its KDE Connect says it sends and takes, so the side panel shows only what it can do
+                "sends": d.map(|d| json!(d.peer.outgoing)).unwrap_or(Value::Null), "takes": d.map(|d| json!(d.peer.incoming)).unwrap_or(Value::Null),
                 "canLock": d.map(|d| d.peer.outgoing.iter().any(|k| k == "kdeconnect.lock.request")).unwrap_or(false),
                 "plugins": crate::plugins::device_state(id),
             })
