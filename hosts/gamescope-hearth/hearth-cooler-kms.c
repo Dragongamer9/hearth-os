@@ -640,7 +640,7 @@ int main( int argc, char **argv )
 	uint8_t *last = NULL;
 	time_t taken_at = 0;
 	int fails = 0, off = 0, stale = 0, shown = 0;
-	char offname[ 4096 ];
+	char offname[ 4200 ];
 	snprintf( offname, sizeof( offname ), "%s.off", base );
 	if ( wayland )
 		mark_leased( frame, want );

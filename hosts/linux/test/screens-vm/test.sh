@@ -85,6 +85,7 @@ sys.stdout.buffer.write(b''.join(bytes((40 + y // 4, 120, 230 if (x // 80 + y //
 P
 F=$R/hearth/cooler-frame; mkdir -p $R/hearth
 face() { cp /ci/face.bgrx $F.tmp; mv $F.tmp $F; }
+python3 /ci/cooler-screen-probe.py 2>&1 | sed 's/^/probe: /'; is "the probe changed nothing" "$(now $LCD)" "640x480@60 1 3688,0"
 /ci/hearth-cooler-kms --offers | sed 's/^/offered: /'
 lend() { /ci/hearth-cooler-kms --wayland --connector $LCD 2>> /tmp/kms.log & K=$!; for i in 1 2 3 4 5 6 7 8 9 10; do [ -e $F.leased ] && break; sleep 0.5; done; }
 lend; is "lent by stock labwc" "$(cat $F.leased 2>/dev/null)" "$LCD"

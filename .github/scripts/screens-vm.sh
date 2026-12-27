@@ -12,12 +12,13 @@ P=$(pkg-config --variable=pkgdatadir wayland-protocols)/staging/drm-lease/drm-le
 wayland-scanner client-header "$P" "$W/drm-lease-v1-client-protocol.h"; wayland-scanner private-code "$P" "$W/drm-lease-v1.c"
 gcc -O2 -Wall -Wextra -Werror -DHEARTH_WAYLAND -I"$W" -o "$W/hearth-cooler-kms" "$REPO/hosts/gamescope-hearth/hearth-cooler-kms.c" "$W/drm-lease-v1.c" $(pkg-config --cflags --libs libdrm wayland-client) > "$OUT/gcc.log" 2>&1 \
   || { ann error "the helper didn't compile: $(grep -E 'error|warning' "$OUT/gcc.log" | head -8 | tr '\n' '|')"; exit 1; }
+sudo podman pull -q "$IMAGE" || exit 1        # (after the helper: it's big)
 truncate -s 40G "$W/disk.img"; mkfs.btrfs -q "$W/disk.img"; sudo mount -o loop "$W/disk.img" "$W/m"
 c=$(sudo podman create "$IMAGE" true); sudo podman export "$c" | sudo tar -x -C "$W/m" || { ann error "the image didn't unpack"; exit 1; }
 K=$(ls "$W/m/usr/lib/modules" | sort -V | tail -1)
 sudo cp "$W/m/usr/lib/modules/$K/vmlinuz" "$W/vmlinuz"; sudo cp "$W/m/usr/lib/modules/$K/initramfs.img" "$W/initrd"; sudo chmod 644 "$W/vmlinuz" "$W/initrd"
 sudo mkdir -p "$W/m/ci" "$W/m/repo" "$W/m/repo-old" "$W/m/root"; [ -L "$W/m/root" ] && sudo rm "$W/m/root"; sudo mkdir -p "$W/m/root"
-sudo cp "$T"/*.sh "$T"/*.py "$W/hearth-cooler-kms" "$W/m/ci/"
+sudo cp "$T"/*.sh "$T"/*.py "$REPO/tools/cooler-screen-probe.py" "$W/hearth-cooler-kms" "$W/m/ci/"
 for s in tv cooler; do python3 "$T/edid.py" $s "$W/$s.bin"; sudo cp "$W/$s.bin" "$W/m/ci/"; done
 for x in "$REPO:repo" "$OLD:repo-old"; do sudo mkdir -p "$W/m/${x##*:}/hosts/linux"; sudo cp -a "${x%%:*}/hosts/linux/desktop" "$W/m/${x##*:}/hosts/linux/"; done
 sudo umount "$W/m"
