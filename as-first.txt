@@ -1,0 +1,19 @@
+[=3h[=3h[=3hBdsDxe: failed to load Boot00F2 "Test stick" from HD(1,GPT,7CBE48AE-3EF2-4240-86E0-67F7A4D8B47A,0x800,0x100000)/\EFI\BOOT\BOOTX64.EFI: Not Found
+BdsDxe: loading Boot0008 "debian" from HD(1,GPT,38071573-4C56-4857-A220-F0A1259798A8,0x800,0x12C000)/\EFI\debian\shimx64.efi
+BdsDxe: starting Boot0008 "debian" from HD(1,GPT,38071573-4C56-4857-A220-F0A1259798A8,0x800,0x12C000)/\EFI\debian\shimx64.efi
+error: font: glyphs too large to fit on screen.
+GNU GRUB  version 2.12-9+deb13u4
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐││││││││││││││││││││││││││││││││││││││└────────────────────────────────────────────────────────────────────────────────────────────────┘     Use the ▲ and ▼ keys to select which entry is highlighted.                              
+      Press enter to boot the selected OS, `e' to edit the commands before booting or `c' for 
+      a command-line. ESC to return previous menu.                                            [05;:0H *Hearth OS 1.18                                                                                  UEFI Firmware Settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         [23;:0H    The highlighted entry will be executed automatically in 1s.                                        The highlighted entry will be executed automatically in 0s.                                       Booting `Hearth OS 1.18'
+
+[!p]104[debian] DEBIAN-STARTED: Hearth OS (Debian 13), 
+[debian] STEAM debian-first sam: the entry /usr/share/applications/steam.desktop starts '/usr/games/steam'
+[debian] STEAM-OPENS debian-first sam: ASKED-TO-INSTALL SIGN-IN-SHOWN after 125 s 
+[debian] STEAM kept: 5 files
+[debian] STEAM-WHOLE debian-first: 5 files of games and saves, each the same
+[debian] the next start is the stick
+[debian] DEBIAN-STEPS-DONE
+Sun Dec 27 03:04:23 UTC 2026: /usr/lib/systemd/system-shutdown/nutshutdown: Commanding UPSes (if any) to shutdown
+[  205.341523] reboot: Power down

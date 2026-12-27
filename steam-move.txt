@@ -1,0 +1,106 @@
+[=3h[=3h[=3hBdsDxe: loading Boot0F12 "The stick, picked" from HD(1,GPT,7CBE48AE-3EF2-4240-86E0-67F7A4D8B47A,0x800,0x100000)/\EFI\BOOT\BOOTX64.EFI
+BdsDxe: starting Boot0F12 "The stick, picked" from HD(1,GPT,7CBE48AE-3EF2-4240-86E0-67F7A4D8B47A,0x800,0x100000)/\EFI\BOOT\BOOTX64.EFI
+[hearth-boot] Hearth's boot loader
+[hearth-boot] starting slot a: initrd=\hearth\a\ucode.img console=ttyS0 root=PARTUUID=6e9a2b51-0d1c-4c1a-9a7e-4a1d5e0000a1 rootfstype=squashfs ro init=/init panic=3 ip=dhcp hearth.test=1 hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4 hearth.slot=a hearth.entry=a hearth.loader=a
+[hearth-init] Hearth (from scratch) is up
+[hearth-init] started from the USB stick: this PC's own drives and its start-up list are left as they are
+[hearth-init] LOCKED: vdc isn't the stick Hearth runs from: nothing is written to it
+[hearth-init] DISK-NEARLY-FULL: 224 MB left for your files
+[hearth-init] your files are on the data partition (/dev/vda4)
+[hearth-init] drivers: loaded 12 in 493 ms: parport, parport_pc, gf128mul, aesni_intel, intel_rapl_common, intel_rapl_msr, bochs, cdrom, sr_mod, irqbypass, kvm, kvm_amd
+[hearth-init] running slot a (the main one)
+[hearth-init] slot state now: good=a
+{"needs":19327352832,"systems":[{"comes":{"bluetooth":0,"browser":true,"deckyPlugins":0,"files":true,"flathub":true,"flathubApps":2,"name":"sams-tower","networks":1,"printers":0,"storeApps":0,"timezone":"Europe/Berlin"},"disk":"/dev/vdc","free":106884841472,"id":"|DEBIANS|251658240","model":"","part":"/dev/vdc3","people":[{"admin":true,"full":"Sam Smith","name":"sam"},{"admin":false,"full":"","name":"pat"}],"server":[{"bytes":20480,"name":"Tailscale"},{"bytes":73728,"name":"A UPS"},{"bytes":4096,"name":"Rules for the server"},{"bytes":4096,"name":"AI sharing"}],"serverApps":[],"size":126070292480,"state":"new","stays":[],"stops":[],"take":36507222016,"uuid":"cc99623c-8fd5-46bb-9f62-891d0aca2136"}]}
+stage: {"pct":2.0,"stage":"snapshot","text":"Keeping your files as they are now"}
+stage: {"pct":4.0,"stage":"apps","text":"Bringing your apps from Flathub"}
+stage: {"pct":8.0,"stage":"room","text":"Making room beside Hearth OS on Debian"}
+stage: {"pct":1.0,"stage":"disk","text":"Making Hearth's partitions in the free space"}
+stage: {"pct":4.0,"stage":"format","text":"Preparing the drive"}
+stage: {"pct":8.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":9.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":10.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":11.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":12.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":13.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":14.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":15.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":16.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":17.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":18.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":19.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":20.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":21.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":22.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":23.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":24.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":25.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":26.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":27.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":28.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":29.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":30.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":31.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":32.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":33.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":34.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":35.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":36.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":37.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":38.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":39.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":40.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":41.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":42.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":43.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":44.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":45.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":46.0,"stage":"download","text":"Copying Hearth OS"}
+stage: {"pct":46.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":47.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":48.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":49.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":50.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":51.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":52.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":53.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":54.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":55.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":56.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":57.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":58.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":59.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":60.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":61.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":62.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":63.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":64.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":65.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":66.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":67.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":68.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":69.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":70.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":71.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":72.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":73.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":74.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":75.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":76.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":77.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":78.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":79.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":80.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":81.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":82.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":83.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":84.0,"stage":"download","text":"Copying the spare Hearth OS"}
+stage: {"pct":84.0,"stage":"boot","text":"Setting up starting up"}
+stage: {"pct":88.0,"stage":"user","text":"Creating your account"}
+stage: {"pct":90.0,"stage":"own","text":"Bringing the home server's own files"}
+stage: {"pct":95.0,"stage":"finish","text":"Finishing up"}
+stage: {"pct":100.0,"stage":"done","text":"Hearth OS is installed"}
+result: {"disk":"/dev/vdc","entry":true,"hostname":"sams-tower","user":"sam"}
+MOVED
+[hearth-init] HEARTH-BOOT-OK
+[hearth-init] turning off
+[   24.636913] reboot: Power down

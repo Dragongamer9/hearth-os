@@ -1,0 +1,20 @@
+[=3h[=3h[=3hBdsDxe: loading Boot0008 "debian" from HD(1,GPT,38071573-4C56-4857-A220-F0A1259798A8,0x800,0x12C000)/\EFI\debian\shimx64.efi
+BdsDxe: starting Boot0008 "debian" from HD(1,GPT,38071573-4C56-4857-A220-F0A1259798A8,0x800,0x12C000)/\EFI\debian\shimx64.efi
+error: font: glyphs too large to fit on screen.
+GNU GRUB  version 2.12-9+deb13u4
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐││││││││││││││││││││││││││││││││││││││└────────────────────────────────────────────────────────────────────────────────────────────────┘     Use the ▲ and ▼ keys to select which entry is highlighted.                              
+      Press enter to boot the selected OS, `e' to edit the commands before booting or `c' for 
+      a command-line. ESC to return previous menu.                                            [05;:0H *Hearth OS 1.18                                                                                  UEFI Firmware Settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         [23;:0H    The highlighted entry will be executed automatically in 1s.                                        The highlighted entry will be executed automatically in 0s.                                       Booting `Hearth OS 1.18'
+
+[!p]104[  OK  ] Finished plymouth-quit-wait.servic…old until boot process finishes up.
+[  OK  ] Finished plymouth-quit.service - Terminate Plymouth Boot Screen.
+[debian] DEBIAN-STARTED: Hearth OS (Debian 13), 
+[debian] STEAM debian-again sam: the entry /var/home/sam/.steam/debian-installation/deb-installer/steam.desktop starts '/usr/games/steam'
+[debian] STEAM-OPENS debian-again sam: SIGN-IN-SHOWN after 10 s 
+[debian] STEAM-WHOLE debian-again: 6 files of games and saves, each the same
+[debian] STEAM debian-again pat: the entry /var/home/pat/.local/share/applications/steam.desktop starts '/usr/bin/steam'
+[debian] STEAM-OPENS debian-again pat: SIGN-IN-SHOWN after 15 s 
+[debian] DEBIAN-STEPS-DONE
+Sun Dec 27 03:12:09 UTC 2026: /usr/lib/systemd/system-shutdown/nutshutdown: Commanding UPSes (if any) to shutdown
+[  164.227326] reboot: Power down

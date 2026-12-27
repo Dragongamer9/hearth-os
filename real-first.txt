@@ -1,0 +1,19 @@
+[=3h[=3h[=3hBdsDxe: loading Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x4,0x0)
+BdsDxe: starting Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x4,0x0)
+error: font: glyphs too large to fit on screen.
+GNU GRUB  version 2.12-9+deb13u4
+
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐││││││││││││││││││││││││││││││││││││││└────────────────────────────────────────────────────────────────────────────────────────────────┘     Use the ▲ and ▼ keys to select which entry is highlighted.                              
+      Press enter to boot the selected OS, `e' to edit the commands before booting or `c' for 
+      a command-line. ESC to return previous menu.                                            [05;:0H *Hearth OS (Debian 13)                                                                           UEFI Firmware Settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         [23;:0H    The highlighted entry will be executed automatically in 1s.                                        The highlighted entry will be executed automatically in 0s.                                       Booting `Hearth OS (Debian 13)'
+
+[!p]104[debian] DEBIAN-STARTED: Hearth OS (Debian 13), 
+[debian] Installing runtime/fun.hearthos.TestRuntime/x86_64/1
+[debian] Installing app/fun.hearthos.Test/x86_64/stable
+[debian] addons.json addonStartup.json.lz4 bounce-tracking-protection.sqlite cache2 cert9.db compatibility.ini cookies.sqlite crashes datareporting extension-preferences.json extensions.json extension-store handlers.json key4.db lock minidumps permissions.sqlite pkcs11.txt prefs.js security_state sessionCheckpoints.json SiteSecurityServiceState.bin startupCache storage storage.sqlite times.json BROWSER-HERE LastVersion=161.0_20261118180411/20261118180411
+[debian] LINK-SAME 8c503634752a
+[debian] ALL-OF-SAMS-THERE
+[debian] the next start is the stick
+[debian] DEBIAN-STEPS-DONE
+Sun Dec 27 03:00:51 UTC 2026: /usr/lib/systemd/system-shutdown/nutshutdown: Commanding UPSes (if any) to shutdown
+[   50.346277] reboot: Power down
