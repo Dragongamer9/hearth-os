@@ -386,11 +386,104 @@ class SysAdmin(Home):
                 self.a.firmware_update('a' * 40)            # system firmware: never from Hearth in 1.14
             self.assertIn("isn't installed from Hearth", out.getvalue())
             self.assertFalse(any('update' in c for c in calls))
+            with redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+                self.a.firmware_update('b' * 40)            # a laptop on its battery
+            self.assertIn('Plug in the charger first', out.getvalue())
+            self.assertFalse(any('update' in c for c in calls))
+            ac = os.path.join(sysfs, 'class', 'power_supply', 'AC'); os.makedirs(ac)
+            open(os.path.join(ac, 'type'), 'w').write('Mains\n'); open(os.path.join(ac, 'online'), 'w').write('1\n')
+            open(os.path.join(bat, 'capacity'), 'w').write('80\n')
+            self.a.FIRMWARE_BUSY = os.path.join(self.home, 'busy')
             with redirect_stdout(io.StringIO()):
                 self.a.firmware_update('b' * 40)
-            self.assertEqual(calls[-1], ['fwupdmgr', 'update', 'b' * 40, '-y', '--no-reboot-check'])
+            self.assertFalse(os.path.exists(self.a.FIRMWARE_BUSY))
+            self.assertEqual(calls[-1], ['fwupdmgr', 'update', 'b' * 40, '-y', '--no-reboot-check', '--no-unreported-check'])
             with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
                 self.a.firmware_update('b' * 40 + ' --force')
+
+    def test_when_firmware_may_be_put_in(self):
+        fw = load(SHELL / 'hearth-firmware', 'hearth_firmware_when')
+        n = [0]
+        def pc(**parts):
+            n[0] += 1
+            d = os.path.join(self.home, 'pc%d' % n[0]); os.makedirs(os.path.join(d, 'class', 'power_supply'))
+            for name, files in parts.items():
+                p = os.path.join(d, 'class', 'power_supply', name); os.makedirs(p)
+                for k, v in files.items():
+                    open(os.path.join(p, k), 'w').write(v + '\n')
+            return d
+        bat = lambda c, **k: dict({'type': 'Battery', 'capacity': str(c), 'status': 'Discharging'}, **k)
+        plug = lambda on, t='Mains': {'type': t, 'online': '1' if on else '0'}
+        cases = [(pc(), ''), (pc(AC=plug(1), BAT0=bat(60)), ''), (pc(AC=plug(0), BAT0=bat(99)), 'charger'), (pc(BAT0=bat(99)), 'charger'),
+                 (pc(USBC=plug(1, 'USB'), BAT0=bat(60)), ''), (pc(BAT0=bat(60, status='Charging')), ''), (pc(AC=plug(1), BAT0=bat(9)), '9 %'),
+                 (pc(MOUSE=bat(4, scope='Device')), ''), (pc(AC=plug(1), BAT0=bat(80), BAT1=bat(12)), '12 %')]
+        for d, want in cases:
+            for m in (fw, self.a):
+                m.FROM_STICK = os.path.join(self.home, 'no-stick')
+                got = m.not_now(d)
+                self.assertTrue(want in got if want else got == '', (d, want, got))
+        stick = os.path.join(self.home, 'stick'); open(stick, 'w').close()
+        for m in (fw, self.a):
+            m.FROM_STICK = stick
+            self.assertIn('USB stick', m.not_now(cases[0][0]))
+        with mock.patch.object(fw, 'run', side_effect=AssertionError('fwupd is asked')):
+            self.assertEqual(fw.devices(), {'devices': []})
+        with mock.patch.dict(os.environ, {'PKEXEC_UID': str(os.getuid())}), mock.patch.object(self.a, 'run', side_effect=AssertionError('fwupd is asked')):
+            for do in (self.a.firmware_refresh, lambda: self.a.firmware_update('b' * 40)):
+                with redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+                    do()
+                self.assertIn('USB stick', out.getvalue())
+
+    def test_a_failed_one_says_what_the_part_has_now(self):
+        self.a.FROM_STICK = self.a.FIRMWARE_BUSY = os.path.join(self.home, 'none'); self.a.SYS = os.path.join(self.home, 'empty')
+        for after, want in ((DEVICES, 'as before'), ({'Devices': []}, "doesn't answer now")):
+            seen = []
+            def fake(cmd, input=None, timeout=600):
+                if 'get-devices' in cmd:
+                    seen.append(1)
+                    return 0, json.dumps(DEVICES if len(seen) == 1 else after)
+                return 1, 'the part stopped answering'
+            with mock.patch.dict(os.environ, {'PKEXEC_UID': str(os.getuid())}), mock.patch.object(self.a, 'run', fake), redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+                self.a.firmware_update('b' * 40)
+            self.assertIn(want, out.getvalue())
+            self.assertNotIn('Nothing was changed', out.getvalue())
+
+    def test_one_that_was_cut_off_is_said(self):
+        fw = load(SHELL / 'hearth-firmware', 'hearth_firmware_cut')
+        h = {'Devices': [{'Name': 'Dock', 'VersionOld': '1', 'UpdateState': 0, 'Created': 5, 'Releases': [{'Version': '2'}]}]}
+        fw.BUSY = os.path.join(self.home, 'busy')
+        r = fw.parse_history(h)['history'][0]
+        self.assertEqual(r['state'], 'stopped'); self.assertIn('plug it in again', r['error'])
+
+    def test_while_one_goes_in_fwupd_isnt_asked(self):
+        # fwupd answers nobody while it writes: the pages hung for minutes, then said it couldn't be read (Dec 2026)
+        fw = load(SHELL / 'hearth-firmware', 'hearth_firmware_busy')
+        self.a.FIRMWARE_BUSY = fw.BUSY = os.path.join(self.home, 'busy'); fw.FROM_STICK = self.a.FROM_STICK = os.path.join(self.home, 'none')
+        self.a.SYS = os.path.join(self.home, 'empty')
+        said = {}
+        def fake(cmd, input=None, timeout=600):
+            if 'get-devices' in cmd:
+                return 0, json.dumps(DEVICES)
+            if 'get-updates' in cmd:
+                return 0, json.dumps({'Devices': [{'DeviceId': 'b' * 40, 'Releases': [{'Version': '9.9'}]}]})
+            with mock.patch.object(fw, 'run', side_effect=AssertionError('fwupd is asked')):
+                said['history'] = fw.history()['history']
+                said['now'] = fw.not_now()
+                for f in (fw.devices, fw.security):
+                    with self.assertRaises(fw.Fail) as e:
+                        f()
+                    self.assertIn('going on', str(e.exception))
+            with redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+                self.a.firmware_update('b' * 40)            # a second one meanwhile
+            said['second'] = out.getvalue()
+            return 0, ''
+        with mock.patch.dict(os.environ, {'PKEXEC_UID': str(os.getuid())}), mock.patch.object(self.a, 'run', fake), redirect_stdout(io.StringIO()):
+            self.a.firmware_update('b' * 40)
+        self.assertEqual([(h['state'], h['to']) for h in said['history']], [('now', '9.9')])
+        self.assertIn('going on', said['now']); self.assertIn('going on', said['second'])
+        self.assertIsNone(fw.busy(), 'over')
+        json.dump({'pid': 999999999, 'name': 'x'}, open(fw.BUSY, 'w'))
+        self.assertIsNone(fw.busy(), 'left behind by one that crashed')
 
     def test_one_rule_for_system_firmware(self):
         fw = load(SHELL / 'hearth-firmware', 'hearth_firmware_rule')

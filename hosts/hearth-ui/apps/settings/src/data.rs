@@ -597,7 +597,16 @@ pub struct Updates {
     pub error: String,
 }
 
+/// "Hearth OS 1.18", or only "Hearth OS" when there's no number.
+pub fn hearth_os(v: &str) -> String {
+    format!("Hearth OS {}", shown_version(v)).trim().to_string()
+}
+
+/// A version as people see it. "" for what isn't a number: from scratch there's none yet (its file says "scratch").
 pub fn shown_version(v: &str) -> String {
+    if !v.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit()) {
+        return String::new();
+    }
     let p: Vec<&str> = v.split('.').collect();
     if p.len() == 3 && p[2] == "0" { format!("{}.{}", p[0], p[1]) } else { v.to_string() }
 }

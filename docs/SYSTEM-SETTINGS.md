@@ -35,6 +35,15 @@ but **never installs** it: that firmware changes how the PC starts. The page say
 maker's tool or the firmware setup; `hearth-sysset-admin firmware-update` refuses it too. Other parts (receivers, docks,
 drives) install after an administrator's password (49-hearth-admin.rules), and nothing restarts by itself.
 
+**When it may** (`not_now`, the same rule in both): never from the USB stick, not on battery, and with a battery under 20 % not yet, charger
+or not. Nothing is ever looked for on the internet or put in by itself: "Check for firmware updates" fetches the list, the once-a-day notice
+only reads the one that's here.
+
+**When the power goes** in the middle: whether the part survives is its maker's part, not Hearth's. Most docks, mice and receivers keep a
+small program of their own that waits for the update to be sent again; some don't, and then only the maker's tool or service helps. That's
+why the charger is asked for. Hearth's part: this PC itself always starts as before (its own firmware and anything that's put in while it
+restarts are never touched), the history says "Cut off" with what to do, and the update can be put in again.
+
 ## Notifications
 
 An app turned off is dropped completely. Hearth's own notifications (app names starting with Hearth, Nimbus, Mantel or

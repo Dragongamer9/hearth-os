@@ -26,7 +26,7 @@ SetPage {
     property string error: ""
 
     // From 1.0 on Hearth OS is MAJOR.MINOR: 1.0.0 shows as "1.0" (0.x stays whole; docs/UPDATES.md, "Version numbers").
-    function shown(v) { const m = /^(\d+)\.(\d+)\.0$/.exec(v || ""); return m && Number(m[1]) >= 1 ? m[1] + "." + m[2] : v; }
+    function shown(v) { const m = /^(\d+)\.(\d+)\.0$/.exec(v || ""); return m && Number(m[1]) >= 1 ? m[1] + "." + m[2] : /^\d/.test(v || "") ? v : ""; }
     function ver(i) { return i && i.version ? shown(i.version) : (i && i.timestamp ? i.timestamp.slice(0, 10) : ""); }
     property string lastCmd: ""
     // System Restore (docs/SYSTEM-RESTORE.md): a restore point of your settings before each update and before the
@@ -149,7 +149,7 @@ SetPage {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
                     text: !page.canAdmin ? "System updates are made here on Hearth, the OS."
                         : page.available && !page.staged && page.phase === "idle" ? "Keeps working while it downloads; finishes when you restart"
-                        : ["Hearth OS " + page.ver(page.status && page.status.booted),
+                        : [("Hearth OS " + page.ver(page.status && page.status.booted)).trim(),
                            page.status && page.status.booted && page.status.booted.image ? page.status.booted.image : "Running now"].filter(x => x).join(" · ")
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
                 }

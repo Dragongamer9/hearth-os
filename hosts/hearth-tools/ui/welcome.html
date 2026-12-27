@@ -150,7 +150,7 @@ const SAMPLE = { sections: [
 H.demo.call = m => { if (m === 'app.info') return { edition: 'anatase', version: '0.6.0', seen: false }; throw 'This is a preview.'; };
 
 (async () => {
-  try { S.info = await H.call('app.info'); S.edition = S.info.edition || ''; H.sub(S.info.version ? `Hearth OS ${S.info.version}` : ''); } catch (e) { /* fine */ }
+  try { S.info = await H.call('app.info'); S.edition = S.info.edition || ''; H.sub(S.info.version ? `Hearth OS ${S.info.version}` : 'Hearth OS'); } catch (e) { /* fine */ }
   // The first-run tour counts as seen once it has opened (closing the window is fine too).
   if (H.boot.firstRun) H.call('welcome.done').catch(() => {});
   render(); loadHelp();

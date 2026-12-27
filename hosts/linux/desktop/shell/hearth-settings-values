@@ -856,7 +856,9 @@ def r_updates():
     r_pc()
     with LOCK:
         ver = OUT.get('hearth', '')
-    if ver:
+    if not ver[:1].isdigit():
+        put(hearth_os='Hearth OS', hearth_short='')          # (from scratch it has no number yet)
+    else:
         short = '.'.join(ver.split('.')[:2]) if ver.endswith('.0') else ver
         put(hearth_os='Hearth OS %s' % short, hearth_short=short)
     try:

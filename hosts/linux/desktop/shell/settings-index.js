@@ -1421,6 +1421,11 @@ var ENTRIES = [
 "i": "info"
 },
 {
+"t": "Not from the USB stick",
+"p": "firmware",
+"i": "info"
+},
+{
 "t": "Tell me about firmware updates",
 "p": "firmware",
 "d": "A notification once a day at most when a part of this PC has new firmware",
@@ -1431,6 +1436,11 @@ var ENTRIES = [
 "p": "firmware",
 "d": "System firmware changes how this PC starts. Back up first (Updates & recovery › Backup and help), then use your PC maker's update tool or its firmware setup",
 "i": "info"
+},
+{
+"t": "Not right now",
+"p": "firmware",
+"i": "warn"
 },
 {
 "t": "Cancel",

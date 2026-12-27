@@ -230,8 +230,7 @@ because it uses the session part's PAM and polkit).
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
 - **sh and bash** are GNU bash (the session part), so Mantel's shell lines run in the shell they were written for; brush stays as `brush`.
-- **Not here yet**, and Settings says so where it matters: firmware updates (fwupd: begun on the branch hearth/scratch-firmware).
-  Hibernating isn't offered (`programs/README.md` says why).
+- **Hibernating isn't offered** (`programs/README.md` says why).
 
 ### Saved passwords (part 55, `keyring/`)
 
@@ -506,6 +505,13 @@ that hearth-boot hands the kernel first. ALSA's use case files (which speaker is
 **Logs of a start that never got to the screen**: the USB stick has a small partition any PC can read (`HEARTH-LOGS`). Each start from the
 stick writes "Hearth log N.txt" there every ten seconds until Hearth is on the screen (`hearth-send-logs --stick`), personal details
 taken out. Nothing is sent: open the stick on another PC and attach the newest file (`tests.d/65-logs-on-the-stick.sh`).
+
+**Firmware updates** (fwupd, `parts.d/75-firmware.sh`): Settings' Firmware & device security, as on Debian: docks, mice, SSDs and the like, from the LVFS
+(the makers' own shared list). It runs only while something asks and ends ten minutes after. Nothing goes in by itself, nothing from the USB stick, nothing on
+a laptop without its charger or with its battery under 20 %, and nothing is sent to the LVFS. A PC whose power goes says so in the history afterwards and offers the
+update again (`docs/SYSTEM-SETTINGS.md`, "When the power goes": what the part does then is its maker's doing). The PC's own firmware (UEFI) and parts that take
+theirs at a restart are only shown, on Debian too. `tests.d/76-firmware.sh` puts pretend firmware into fwupd's own pretend webcam, and cuts the power halfway: no real
+part's firmware was ever written by a test.
 
 **Sleep**: `hearth-sleep pre` and `post` run around every sleep (`/usr/lib/elogind/system-sleep/hearth`); `hearth-sleep now` sleeps
 without logind. Hibernating isn't offered (`programs/README.md`).

@@ -196,7 +196,7 @@ SetPage {
                     Text { Layout.fillWidth: true; text: page.info.host || "This PC"; color: Theme.text; font.family: Theme.font; font.pixelSize: 24; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text {
                         Layout.fillWidth: true; Layout.bottomMargin: 10
-                        text: [page.info.hver && page.info.hver !== "0.0.0" ? "Hearth OS " + page.shownVersion(page.info.hver) : "Hearth OS", "Desktop Mode", page.shortGpu(page.info.gpu), page.shortCpu(page.info.cpu)].filter(x => x).join(" · ")
+                        text: [/^\d/.test(page.info.hver || "") && page.info.hver !== "0.0.0" ? "Hearth OS " + page.shownVersion(page.info.hver) : "Hearth OS", "Desktop Mode", page.shortGpu(page.info.gpu), page.shortCpu(page.info.cpu)].filter(x => x).join(" · ")
                         color: Theme.muted; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.WordWrap
                     }
                     RowLayout {
