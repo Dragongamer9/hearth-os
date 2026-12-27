@@ -674,12 +674,16 @@ ShellRoot {
     // A screen that comes back (the owner's TV, Nov 27: it sleeps or changes input, comes back at its own 4K 60 Hz and his
     // 2560 × 1440 at 120 Hz was gone): his kept screen settings are put back on it, as at the start (hearth-screens
     // restore). On unless "Put my screen settings back when the TV reconnects" is off (Settings › Display,
-    // screens.json reconnectRestore). Waits 3 s for the screen to settle; never more than once every 10 s.
+    // screens.json reconnectRestore). Waits until the screens have been still for 3 s. Every return counts (Dec 21 to 26:
+    // a TV waking up goes and comes twice, and the second within 10 s was left out); so does a screen whose size changed
+    // without going away, and Mantel itself starting again while a screen came back. hearth-screens decides what is a
+    // reset and what is your own change, and stops after a few times (reconnect_plan), so it can't go round in circles.
     Scope {
         id: reconnect
         property bool on: true
         property var names: []
-        property double last: 0
+        property var back: ({})
+        property var reset: ({})
         FileView {
             path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/nimbus/screens.json"
             watchChanges: true
@@ -687,18 +691,36 @@ ShellRoot {
             onLoaded: { try { reconnect.on = JSON.parse(text()).reconnectRestore !== false; } catch (e) { reconnect.on = true; } }
         }
         function seen() { const n = []; for (let i = 0; i < Quickshell.screens.length; i++) n.push(Quickshell.screens[i].name); return n; }
-        Component.onCompleted: names = seen()
-        Connections {
-            target: Quickshell
-            function onScreensChanged() {
-                const now = reconnect.seen();
-                const back = now.some(n => reconnect.names.indexOf(n) < 0);
-                reconnect.names = now;
-                if (back && reconnect.on && Date.now() - reconnect.last > 10000) settle.restart();
+        function look() {
+            const now = seen();
+            for (const n of now) if (n && names.indexOf(n) < 0) { back[n] = true; settle.restart(); }
+            names = now;
+        }
+        function changed(name) { if (name && !back[name]) { reset[name] = true; settle.restart(); } }
+        Component.onCompleted: { names = seen(); for (const n of names) changed(n); }
+        Connections { target: Quickshell; function onScreensChanged() { reconnect.look(); } }
+        Variants {
+            model: Quickshell.screens
+            delegate: Connections {
+                required property var modelData
+                target: modelData
+                function onWidthChanged() { reconnect.changed(modelData.name); }
+                function onHeightChanged() { reconnect.changed(modelData.name); }
             }
         }
-        Timer { id: settle; interval: 3000; onTriggered: { reconnect.last = Date.now(); putBack.running = true; } }
-        Process { id: putBack; command: ["python3", Quickshell.shellDir + "/hearth-screens", "restore", "reconnect"] }
+        Timer {
+            id: settle
+            interval: 3000
+            onTriggered: {
+                if (putBack.running) { settle.restart(); return; }
+                const want = { back: Object.keys(reconnect.back), reset: Object.keys(reconnect.reset) };
+                reconnect.back = {}; reconnect.reset = {};
+                if (!reconnect.on) return;
+                putBack.command = ["python3", Quickshell.shellDir + "/hearth-screens", "restore", "reconnect", JSON.stringify(want)];
+                putBack.running = true;
+            }
+        }
+        Process { id: putBack }
     }
 
     Component.onCompleted: {
