@@ -296,7 +296,7 @@ impl App {
         } else {
             Task::none()
         };
-        let t = Task::batch([ping(&a.base), local_status(), a.balance(), rigt, print::load()]);
+        let t = Task::batch([ping(&a.base), local_status(), a.balance(), rigt, print::load(), print::games(a.pref("godotProject", ""), a.pref("o3deProject", ""))]);
         (a, t)
     }
 
@@ -855,7 +855,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 ),
             ]);
         }
-        Msg::Folder(k, v) => a.set(k, json!(v)),
+        Msg::Folder(k, v) => {
+            a.set(k, json!(v));
+            return print::games(a.pref("godotProject", ""), a.pref("o3deProject", ""));
+        }
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1163,9 +1166,9 @@ fn send(a: &mut App, target: &'static str, fmt: Option<&'static str>) -> Task<Ms
                     match proj {
                         Some(p) => {
                             let to = forge::copy_into(&out, &p.join("assets/forge"), &format!("{id}.glb"))?;
-                            Ok((format!("In Gravesleep: {} (Godot imports it when you look).", to.display()), ex))
+                            Ok((format!("In {}: {} (Godot imports it when you look).", forge::called(&p), to.display()), ex))
                         }
-                        None => Ok((format!("Saved {} (Gravesleep's Godot project wasn't found: set it in Settings).", out.display()), ex)),
+                        None => Ok((format!("Saved {} (no Godot project of yours was found: choose its folder in Settings).", out.display()), ex)),
                     }
                 }
                 "o3de" => {
@@ -1175,9 +1178,9 @@ fn send(a: &mut App, target: &'static str, fmt: Option<&'static str>) -> Task<Ms
                     match proj {
                         Some(p) => {
                             let to = forge::copy_into(&out, &p.join("Assets/Forge"), &format!("{id}.fbx"))?;
-                            Ok((format!("In Noclip Protocol: {} (O3DE's Asset Processor picks it up).", to.display()), ex))
+                            Ok((format!("In {}: {} (O3DE's Asset Processor picks it up).", forge::called(&p), to.display()), ex))
                         }
-                        None => Ok((format!("Saved {} (Noclip Protocol's O3DE project wasn't found: set it in Settings).", out.display()), ex)),
+                        None => Ok((format!("Saved {} (no O3DE project of yours was found: choose its folder in Settings).", out.display()), ex)),
                     }
                 }
                 "anime" => {
@@ -1624,8 +1627,8 @@ fn send_side(a: &App) -> Element<'_, Msg> {
     hearth_ui::keynav::group("forge-right");
     let mut targets = column![
         k::target(&p, "Hearth 3D", "open and keep working", Msg::Send("hearth3d")),
-        k::target(&p, "Godot · Gravesleep", ".glb", Msg::Send("godot")),
-        k::target(&p, "Noclip Protocol (O3DE)", ".fbx", Msg::Send("o3de")),
+        k::target(&p, if a.pr.gravesleep { "Godot · Gravesleep" } else { "Godot" }, ".glb", Msg::Send("godot")),
+        k::target(&p, if a.pr.noclip { "Noclip Protocol (O3DE)" } else { "O3DE" }, ".fbx", Msg::Send("o3de")),
         k::target(&p, &print::cad_label(&a.pr.list), ".stl", Msg::Send("cad")),
     ]
     .spacing(8.0);
