@@ -96,6 +96,8 @@ pub struct One {
     pub flat_ups: Vec<fh::Update>,
     /// Two Hearths on this PC: the Flatpaks whose updates wait until one is chosen (flathub::held). None: it can't be told.
     pub flat_held: Option<Vec<String>>,
+    /// Keys or a controller are used in here: what they're on has a ring around it.
+    pub keyed: bool,
     pub reach_edit: bool,
     pub scope: Option<Scope>,
     pub scope_open: bool,
@@ -1436,7 +1438,7 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
     let ver = d.map(|d| if d.released > 0 { format!("{}, {}", d.version, view::ago_pub(a, d.released as i64)) } else { d.version.clone() }).unwrap_or_default();
     let facts = column![
         look::kv(&p, "Version", if ver.is_empty() { "…".to_string() } else { ver }, None, false),
-        look::kv(&p, "Updates", "Here, with your other apps", None, false),
+        look::kv(&p, "Updates", if a.one.flat_held.as_ref().is_some_and(|v| v.iter().any(|x| x == id)) { "Wait until you've chosen" } else { "Here, with your other apps" }, None, false),
         look::kv(&p, "Licence", if x.license.is_empty() { "—".to_string() } else { x.license.clone() }, None, false),
         look::kv(&p, "On Flathub", id.to_string(), None, true),
     ];
@@ -1996,7 +1998,7 @@ pub fn settings(a: &App) -> E<'_, Msg> {
 
 /// The focus ring in the colour of where you are (mockup store-9), with a margin kept so nothing moves.
 fn fring<'a>(a: &App, id: &str, r: f32, inner: E<'a, Msg>) -> E<'a, Msg> {
-    let on = a.pad && a.focus == id;
+    let on = (a.pad || a.one.keyed) && a.focus == id;
     let col = here_src(a).colour();
     let e: E<'a, Msg> = container(inner)
         .padding(z(5.0))

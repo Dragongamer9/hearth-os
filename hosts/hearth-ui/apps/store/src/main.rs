@@ -2431,6 +2431,7 @@ fn nav(a: &mut App, k: &str) -> Task<Msg> {
     if a.menu {
         return menu_key(a, k);
     }
+    a.one.keyed = true;
     match k {
         "up" => move_focus(a, (0, -1)),
         "down" => move_focus(a, (0, 1)),
@@ -2494,13 +2495,13 @@ fn set_look(a: &mut App, pad_on: bool) {
 fn pad_press(a: &mut App, b: pad::Button) -> Task<Msg> {
     use pad::Button as P;
     pad::ctrl_used();
-    let mut t = Task::none();
     if !a.pad && !a.pad_fixed {
-        set_look(a, true);
-        a.focus = view::first_target(a);
-        t = clock();
+        // The first press starts at the page's first button. (It did that at every press, so a controller never got further than the second.)
+        if !view::targets(a).iter().any(|t| t.id == a.focus) {
+            a.focus = view::first_target(a);
+        }
     }
-    let r = match b {
+    match b {
         P::Up => nav(a, "up"),
         P::Down => nav(a, "down"),
         P::Left => nav(a, "left"),
@@ -2541,8 +2542,7 @@ fn pad_press(a: &mut App, b: pad::Button) -> Task<Msg> {
         }
         // ⧉ closes the Store from its controller view (the owner, Dec 1: "need a button that closes them")
         P::View => update(a, Msg::Close),
-    };
-    Task::batch([t, r])
+    }
 }
 
 fn subscription(_a: &App) -> Subscription<Msg> {

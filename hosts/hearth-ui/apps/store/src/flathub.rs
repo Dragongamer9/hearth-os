@@ -436,7 +436,7 @@ pub fn held_words(held: &Option<Vec<String>>) -> Option<(String, &'static str)> 
         Some(v) if v.is_empty() => None,
         Some(v) => Some((
             if v.len() == 1 { "1 Flatpak app waits with its updates".into() } else { format!("{} Flatpak apps wait with their updates", v.len()) },
-            "Until you've chosen which Hearth to keep. The one from before may not open what a newer version of an app saved.",
+            "Until you've chosen which Hearth to keep. The one from before may not open what newer apps saved.",
         )),
     }
 }

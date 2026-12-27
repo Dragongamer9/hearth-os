@@ -19,9 +19,14 @@ run() { # NAME _ _ COMMAND...: only the pictures this is about
   import -window root "$o/$name-$n.png"
   if [ $n = 100 ]; then case "$name" in
     *-7-library) hasnt "$name-$n" "wait with their updates"; hasnt "$name-$n" "may be waiting" ;;
-    *-14-*) says "$name-$n" "3 Flatpak apps wait with their updates"; says "$name-$n" "chosen which Hearth to keep" ;;
+    *-14-*) says "$name-$n" "3 Flatpak apps wait with their updates"; says "$name-$n" "chosen which Hearth to keep"
+      # with a controller: two down, one up again, and A is on Choose (every press used to start at the top, so it never came further than the second)
+      rm -f /tmp/settings-calls; sudo modprobe uinput; sudo python3 "$ROOT/hosts/linux/test/move-cards/pad.py" 3 down down up a || no "no pretend controller"; sleep 2
+      import -window root "$o/$name-pad-$n.png"; grep -qx -- '--page updates' /tmp/settings-calls 2>/dev/null || no "a controller doesn't get to Choose: $(cat /tmp/settings-calls 2>&1)" ;;
     *-16-*) says "$name-$n" "chosen which Hearth to keep" ;;
-    *-15-*) # Enter on it, then the choice is made and the window is in front again
+    *-15-*) # a key is used: a ring around what it's on, the second thing on the page (Up, then Down again)
+      xdotool key Up; sleep 1; xdotool key Down; sleep 2; import -window root "$o/$name-ring-$n.png"
+      # Enter on it, then the choice is made and the window is in front again
       rm -f /tmp/settings-calls; xdotool key Return; sleep 3; grep -qx -- '--page updates' /tmp/settings-calls 2>/dev/null || no "Choose didn't open Settings' Updates: $(cat /tmp/settings-calls 2>&1)"
       echo '{"beside": true, "first": true, "homes": true, "heldApps": []}' > "$HEARTH_STORE_FIXTURE/hearth-move-status.json"
       xmessage -timeout 3 "another window" & sleep 6; w="$(xdotool search --pid $p 2>/dev/null | tail -1)"; [ -z "$w" ] || xdotool windowactivate "$w" 2>/dev/null; sleep 4
