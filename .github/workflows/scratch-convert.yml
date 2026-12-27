@@ -34,8 +34,8 @@ jobs:
       matrix:
         include:
           - { k: file, what: "FILE" }
-          - { k: again, what: "arch:btop|arch:mpv|arch:libreoffice-fresh|arch:steam|https://zoom.us/client/latest/zoom_x86_64.rpm|deb:piper|deb:audacity|deb:syncthing|deb:docker.io" }
-          - { k: again-nix, what: "nix:heroic|nix:discord|nix:rustdesk|nix:protonvpn-gui" }
+          - { k: again, what: "deb:piper|deb:audacity|deb:syncthing|deb:docker.io|https://download.teamviewer.com/download/linux/teamviewer_amd64.deb|arch:mpv|rpm:gnome-boxes" }
+          - { k: again-nix, what: "nix:heroic|nix:discord|nix:element-desktop" }
     name: "${{ matrix.k }}"
     env: { RUN: "52027563456" }
     steps:
@@ -70,6 +70,7 @@ jobs:
           if table: print('::notice title=table::' + e('\n'.join(table)))
           P
           python3 -c "import json; l=[r for r in json.load(open('result.json')) if 'check' in r]; l and print('::notice title=the file::' + '%0A'.join(('ok ' if r['good'] else 'WRONG ') + r['check'] for r in l))"
+          python3 -c "import json,sys; sys.exit(any(not r['good'] for r in json.load(open('result.json')) if 'check' in r))"
           grep -a 'packed in\|applications' -A12 said.log | cut -c1-600 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=the files::/'; echo
           [ -s result.json ] || { tail -40 said.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=the end::/'; echo; exit 1; }
       - name: The pictures, on the draft release hearth-scratch-pictures
@@ -77,5 +78,5 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img || true; sudo mount -o loop,ro tools.img at; }
-          for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; cp result.json hearth-scratch-convert-${{ matrix.k }}.json; ls hearth-scratch-convert-*.png; gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png hearth-scratch-convert-*.json --clobber || true
-# (try 11)
+          for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; cp result.json hearth-scratch-convert-${{ matrix.k }}.json; ls hearth-scratch-convert-*.png || true; gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png hearth-scratch-convert-*.json --clobber || true
+# (try 12)
