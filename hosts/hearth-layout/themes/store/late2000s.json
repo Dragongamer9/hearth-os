@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "id": "late2000s",
+  "name": "Late 2000s glass",
+  "about": "Glass taskbar, big icons",
+  "layout": {
+    "format": 1,
+    "id": "late2000s",
+    "name": "Late 2000s glass",
+    "about": "A glass taskbar along the bottom with big icons, a two-column menu, and show desktop in the corner.",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "bottom",
+      "dockFloat": "off",
+      "barStyle": "bar",
+      "gameModeAt": "before-status",
+      "appMenu": "classic",
+      "menuStyle": "windows",
+      "clockAt": "end"
+    },
+    "bar": {
+      "start": [
+        "menu"
+      ],
+      "end": [
+        "tray",
+        "network",
+        "volume",
+        "battery",
+        "notifications",
+        "showdesktop"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search",
+        "desktops",
+        "window"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "iconify",
+        "max",
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "look": "_late2000s",
+    "mode": "light",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Noto Sans",
+    "iconSet": "windows11",
+    "keySet": "windows11",
+    "lockSet": "windows11",
+    "appSet": "windows11",
+    "soundSet": "glass",
+    "glassMaterial": "on"
+  }
+}

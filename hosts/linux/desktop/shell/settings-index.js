@@ -3574,6 +3574,11 @@ var ENTRIES = [
 "i": "palette"
 },
 {
+"t": "The terminal follows too",
+"p": "look-more",
+"i": "edit"
+},
+{
 "t": "Show it now",
 "p": "look-more",
 "d": "A preview: clicks go straight through it",

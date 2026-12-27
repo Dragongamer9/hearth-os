@@ -49,7 +49,7 @@ pub fn reload(a: &mut App) -> Task<Msg> {
     if a.split.is_some() { load(a, "") } else { Task::none() }
 }
 
-fn activate(a: &mut App, i: usize) -> Task<Msg> {
+pub fn activate(a: &mut App, i: usize) -> Task<Msg> {
     let Some(e) = a.split.as_ref().and_then(|s| s.entries.get(i).cloned()) else { return Task::none() };
     if e.dir {
         return load(a, &e.path);
@@ -111,6 +111,7 @@ pub fn update(a: &mut App, m: SMsg) -> Task<Msg> {
             if double {
                 return activate(a, i);
             }
+            a.click_open = a.click_opens().then_some((true, i));
             // A drag from here (onto a folder on the left, a place, a tab) starts like one from the folder.
             if let Some(e) = a.split.as_ref().and_then(|s| s.entries.get(i).cloned()) {
                 crate::dnd::pending(a, vec![e.path.clone()], &e.name, true);
@@ -189,10 +190,60 @@ fn chip<'a>(p: &Pal, label: String, on: bool, msg: Msg) -> Element<'a, Msg> {
         .into()
 }
 
+/// KDE's other pane (docs/mockups/whole-themes/kde-1-desktop): where it is over its own icons. Copy here and Move here are
+/// there while something is picked on the left.
+fn grid_view<'a>(a: &'a App, s: &'a Split, sel: usize) -> Element<'a, Msg> {
+    let p = a.p;
+    let (lead, words) = crate::themed::path_words(a, &s.path);
+    let n = words.len();
+    let mut h = iced::widget::Row::new().spacing(7.0).align_y(iced::Center).push(mouse_area(hearth_ui::desk::icon::<Msg>(lead, p.text, 17.0, 1.9)).on_press(Msg::Split(SMsg::Up)).interaction(mouse::Interaction::Pointer));
+    for (i, w) in words.into_iter().enumerate().skip(n.saturating_sub(3)) {
+        h = h.push(ico::<Msg>(Ic::ChevRight, p.muted, 8.0)).push(if i + 1 == n { ui::ts(ui::fit(&w, 24), 14.0, p.text).wrapping(iced::widget::text::Wrapping::None) } else { t1(ui::fit(&w, 18), 14.0, p.text) });
+    }
+    h = h.push(Space::new().width(Length::Fill)).push(mouse_area(container(ico::<Msg>(Ic::Close, p.muted, 14.0)).padding(4.0)).on_press(Msg::Split(SMsg::Close)).interaction(mouse::Interaction::Pointer));
+    let head = container(h).padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 12.0 }).height(Length::Fixed(34.0)).center_y(Length::Fixed(34.0)).style(ui::boxed(Pal::mix(p.bg, p.panel, 0.6), 0.0, None));
+    let target = crate::dnd::target(a);
+    let (cw, ch) = crate::app::View::Grid.cell();
+    let mut g = iced::widget::Row::new().spacing(8.0);
+    for (i, e) in s.entries.iter().enumerate().take(600) {
+        let on = i == s.cur && a.zone == Zone::Split;
+        let over = e.dir && target.as_deref() == Some(e.path.as_str());
+        let pic = crate::themed::grid_icon(a, e, 66.0, 56.0).unwrap_or_else(|| ico(icons::file_icon(model::kind_of(e), &e.name), p.text, 48.0));
+        let cell = container(column![container(pic).center_x(Length::Fill), container(iced::widget::text(e.name.clone()).size(13.5).color(p.text).center()).center_x(Length::Fill).height(Length::Fixed(34.0)).clip(true)].spacing(8.0))
+            .padding(Padding { top: 8.0, right: 4.0, bottom: 0.0, left: 4.0 })
+            .width(Length::Fixed(cw))
+            .height(Length::Fixed(ch))
+            .style(ui::boxed(if on || over { Pal::a(p.accent, 0.24) } else { Color::TRANSPARENT }, 4.0, Some((if on || over { p.accent } else { Color::TRANSPARENT }, 1.0))));
+        let mut m = mouse_area(cell).on_press(Msg::Split(SMsg::Press(i))).on_middle_press(Msg::Split(SMsg::Middle(i)));
+        if a.drag.is_some() && e.dir {
+            m = m.on_enter(Msg::Dnd(crate::dnd::DMsg::Over(0, e.path.clone()))).on_exit(Msg::Dnd(crate::dnd::DMsg::Out(0, e.path.clone())));
+        }
+        g = g.push(m);
+    }
+    let mut col = column![head, ui::hline(p.line), scrollable(container(g.wrap().vertical_spacing(8.0)).padding(10.0).width(Length::Fill)).height(Length::Fill)];
+    if sel > 0 {
+        let tools = iced::widget::row![chip(&p, format!("Copy here ({sel})"), true, Msg::Split(SMsg::CopyHere)), chip(&p, format!("Move here ({sel})"), true, Msg::Split(SMsg::MoveHere))].spacing(6.0);
+        col = col.push(container(tools).padding(8.0));
+    }
+    if !s.error.is_empty() {
+        col = col.push(container(t1(s.error.clone(), 12.0, p.danger)).padding(8.0));
+    }
+    let over_pane = a.drag.is_some() && target.as_deref() == Some(s.path.as_str());
+    let body = container(col).width(Length::Fill).height(Length::Fill).style(ui::boxed(if over_pane { Pal::mix(p.panel, p.accent, 0.08) } else { p.panel }, 0.0, None));
+    let mut m = mouse_area(body);
+    if a.drag.is_some() {
+        m = m.on_enter(Msg::Dnd(crate::dnd::DMsg::Over(1, s.path.clone()))).on_exit(Msg::Dnd(crate::dnd::DMsg::Out(1, s.path.clone())));
+    }
+    m.into()
+}
+
 pub fn view(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     let Some(s) = &a.split else { return Space::new().into() };
     let sel = a.targets().len();
+    if hearth_ui::theme::os() == hearth_ui::theme::Os::Plasma {
+        return grid_view(a, s, sel);
+    }
     let head = row![
         mouse_area(ico::<Msg>(Ic::Up, p.text, 16.0)).on_press(Msg::Split(SMsg::Up)).interaction(mouse::Interaction::Pointer),
         container(t1(ui::fit(&s.path, 48), 13.0, p.text).font(ui::weight(iced::font::Weight::Semibold))).width(Length::Fill).clip(true),

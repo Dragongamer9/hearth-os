@@ -25,6 +25,7 @@ pub mod pad;
 pub mod sortdl;
 pub mod split;
 pub mod terminal;
+pub mod themed;
 pub mod thumbs;
 pub mod view;
 // Hearth's on-screen keyboard engine and its looks, shared with hearth-pad-host (the same files, not copies): the

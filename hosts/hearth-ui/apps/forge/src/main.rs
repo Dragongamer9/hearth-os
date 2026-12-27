@@ -1924,5 +1924,5 @@ fn main() -> iced::Result {
     hearth_ui::pad::claim("hearth-forge");
     // the smallest it goes: a handheld at 200 % (its panels one at a time, glass::COMPACT_W)
     let w = app::window("hearth-forge", (1840.0, 970.0), (640.0, 400.0));
-    iced::application(App::new, update, shown).title(|a: &App| format!("Hearth Forge {}", subtitle(a.page))).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, shown).title(|a: &App| format!("Hearth Forge {}", subtitle(a.page))).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }

@@ -146,7 +146,9 @@ Hearth OS (including Ember, Mantel and Hearth's apps) is free software under the
 or later** ([LICENSE](LICENSE)). Parts from other projects keep their own licenses (Debian, gamescope, Decky Loader,
 Handheld Daemon and the libraries the apps use). Add-ons that Settings downloads only when you ask (Ollama, Jellyfin,
 ComfyUI, Kokoro, Colibri and others) are never in the image and keep their makers' licenses: Colibri, for example, is
-Apache-2.0 (Copyright 2026 Vincenzo Fornaro), and each model keeps its authors' license.
+Apache-2.0 (Copyright 2026 Vincenzo Fornaro), and each model keeps its authors' license. The whole themes use the GNOME Project's
+Adwaita and KDE's Breeze (pointers and icons, from Debian's packages), Inter and Noto Sans (OFL); the Android style follows
+[ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) by P3DROVFX (GPL-3.0).
 
 Hearth OS is an independent project, not affiliated with Valve, Epic Games, GOG, Microsoft or Debian. Steam, Epic
 Games, GOG and Xbox are trademarks of their owners.

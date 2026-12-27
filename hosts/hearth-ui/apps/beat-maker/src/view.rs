@@ -122,7 +122,7 @@ fn ctext(s: impl Into<String>, at: Point, size: f32, c: Color, bold: bool) -> ca
         position: at,
         color: c,
         size: Pixels(size),
-        font: iced::Font { weight: if bold { iced::font::Weight::Bold } else { iced::font::Weight::Normal }, ..hearth_ui::app::INTER },
+        font: iced::Font { weight: if bold { iced::font::Weight::Bold } else { iced::font::Weight::Normal }, ..hearth_ui::app::font() },
         ..canvas::Text::default()
     }
 }

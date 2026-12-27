@@ -67,9 +67,9 @@ PanelWindow {
         if (!swells || !hov.hovered || hiddenNow) return 1;
         const at = slot - (slots - 1) / 2;
         const d = (x - body.width / 2) - (side === "right" ? -at : at) * (tile + 8);
-        return 1 + 0.42 * Math.exp(-(d * d) / (tile * tile * 1.5));
+        return 1 + 0.7 * Math.max(5, Math.min(100, Settings.dockGrowBy)) / 100 * Math.exp(-(d * d) / (tile * tile * 1.5));
     }
-    readonly property int depth: bodyH + gap + 2 + (mac ? Math.round(tile * 0.42) : 0)
+    readonly property int depth: bodyH + gap + 2 + (mac ? Math.round(tile * 0.7 * Math.max(5, Math.min(100, Settings.dockGrowBy)) / 100) : 0)
     implicitHeight: upright ? 0 : depth
     implicitWidth: upright ? depth : 0
     exclusiveZone: reserved
@@ -126,12 +126,23 @@ PanelWindow {
             if (SettingsNav.activityShows) { try { if (!SettingsNav.activityShows(t)) continue; } catch (e) {} }
             const own = ownWindow(t);
             const entry = own ? null : AppIcons.entryFor(t.appId);
-            const key = own ? "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
+            let key = own ? "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
+            if (!Settings.taskGroup && byKey[key] && byKey[key].windows.length) { out.splice(out.indexOf(byKey[key]) + byKey[key].windows.length, 0, { key: key + "#" + (byKey[key].more = (byKey[key].more || 0) + 1), id: entry ? entry.id : "", entry: entry, pinned: false, own: own, windows: [t] }); continue; }
             if (!byKey[key]) {
                 byKey[key] = { key: key, id: entry ? entry.id : "", entry: entry, pinned: false, own: own, windows: [] };
                 out.push(byKey[key]);
             }
             byKey[key].windows.push(t);
+        }
+        // the Mac theme: the last three you opened that aren't in it (Settings.dockRecents)
+        if (mac && Settings.dockRecents) {
+            let n = 0;
+            for (const r of DeskState.recent || []) {
+                const id = String(r && r.id || r || ""), entry = n < 3 && id ? AppEntries.byId(id) : null;
+                if (!entry || byKey[entry.id] || byKey[id]) continue;
+                byKey[entry.id] = { key: "recent:" + entry.id, id: entry.id, entry: entry, pinned: false, own: false, windows: [] };
+                out.push(byKey[entry.id]); n++;
+            }
         }
         return out;
     }
@@ -388,7 +399,7 @@ PanelWindow {
                         // 1.14: the app's badge and progress (the Unity launcher API, or its copy's progress: NotifyHub.qml)
                         DockBadge {
                             anchors.fill: parent
-                            info: NotifyHub.badgeFor(task.modelData.id || (task.wins.length ? task.wins[0].appId : ""))
+                            info: !Settings.taskBadges ? null : NotifyHub.badgeFor(task.modelData.id || (task.wins.length ? task.wins[0].appId : ""))
                             iconSize: dock.iconSize
                             lift: dock.shelf ? -dock.tile * 0.12 : 0
                         }
@@ -609,7 +620,7 @@ PanelWindow {
             y: 4
         }
         Rectangle {   // running dot under the icon: long and lit when in front
-            visible: !dock.shelf && (btn.active || btn.running)
+            visible: !dock.shelf && Settings.dockDots && (btn.active || btn.running)
             readonly property int len: dock.mac ? 5 : btn.active ? 18 : btn.count > 1 ? 10 : 5
             x: (parent.width - width) / 2
             y: parent.height - height - 2

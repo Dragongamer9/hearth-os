@@ -1393,5 +1393,5 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-passwords", (1840.0, 970.0), (1180.0, 640.0));
-    iced::application(App::new, update, shown).title(|_: &App| "Hearth Passwords".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, shown).title(|_: &App| "Hearth Passwords".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }

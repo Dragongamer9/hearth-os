@@ -1061,7 +1061,7 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(w)
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }
 

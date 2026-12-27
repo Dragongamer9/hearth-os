@@ -448,7 +448,7 @@ fn preview(a: &App) -> E<'_> {
 }
 
 fn app_font() -> iced::Font {
-    hearth_ui::app::INTER
+    hearth_ui::app::font()
 }
 
 fn details(a: &App) -> E<'_> {

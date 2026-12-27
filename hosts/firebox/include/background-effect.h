@@ -22,6 +22,11 @@ void background_effect_finish(void);
 struct wlr_surface;
 void background_effect_auto(struct wlr_surface *surface, const char *app_id);
 /*
+ * Round corners for those same windows (firebox.conf window_radius=, written by Mantel for a theme whose windows are
+ * round): the window's own picture is cut round, and the blur behind it. `square`: maximized, tiled, full screen.
+ */
+void background_effect_round(struct wlr_surface *surface, const char *app_id, bool square);
+/*
  * Windows that bring their own frame (firebox.conf own_frames=<app id>, written by Mantel for its own windows): Firebox
  * draws no title bar or border for them (view_wants_decorations).
  */

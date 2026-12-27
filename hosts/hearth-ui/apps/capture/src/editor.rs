@@ -1052,7 +1052,7 @@ pub fn side<'a>(ed: &'a Ed, p: &Pal, tools: &'a Value, note: &'a str, shot: &'a 
                 .on_submit(em(EMsg::SaveAs(false)))
                 .size(13.0)
                 .padding(8.0)
-                .font(hearth_ui::app::INTER)
+                .font(hearth_ui::app::font())
                 .style(move |_: &Theme, st: text_input::Status| text_input::Style {
                     background: Background::Color(p.glass_surface(p.bg2, p.text)),
                     border: Border { color: if matches!(st, text_input::Status::Focused { .. }) { p.accent } else { p.line }, width: if matches!(st, text_input::Status::Focused { .. }) { 2.0 } else { 1.0 }, radius: 8.0.into() },
@@ -1083,7 +1083,7 @@ pub fn side<'a>(ed: &'a Ed, p: &Pal, tools: &'a Value, note: &'a str, shot: &'a 
                 text_editor(&ed.ocr)
                     .on_action(|act| em(EMsg::OcrAction(act)))
                     .size(13.0)
-                    .font(hearth_ui::app::INTER)
+                    .font(hearth_ui::app::font())
                     .height(Length::Fill)
                     .style(move |_: &Theme, _s: text_editor::Status| text_editor::Style {
                         background: Background::Color(Color::TRANSPARENT),

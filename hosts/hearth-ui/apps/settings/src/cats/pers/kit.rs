@@ -5,12 +5,13 @@
 //! (a browser sign-in, adding a fingerprint), and the few pieces of page these pages need that widgets.rs hasn't got
 //! (their icons, a drop-down list, chips, banners).
 
+use crate::nav;
 use crate::widgets::*;
 use hearth_ui::run;
 use hearth_ui::ui::{self, glyph, t, t1, tm, ts, G};
 use hearth_ui::Pal;
 use iced::widget::canvas::{self, Frame, Geometry, LineCap, LineJoin, Path, Stroke};
-use iced::widget::{column, container, row, scrollable, text_input, Column, Row, Space};
+use iced::widget::{column, container, mouse_area, row, scrollable, text_input, Column, Row, Space};
 use iced::{mouse, Color, Length, Padding, Point, Rectangle, Renderer, Theme};
 use serde_json::Value;
 use std::future::Future;
@@ -501,15 +502,29 @@ pub fn small<'a, M: 'a>(p: &Pal, s: impl Into<String>) -> E<'a, M> {
     container(t(s.into(), sz(12.0), p.muted)).padding(Padding { top: 2.0, right: 0.0, bottom: 4.0, left: 4.0 }).width(Length::Fill).into()
 }
 
-/// A drop-down's button: what's chosen, and ▾. Pressing it opens the list (`pick_dialog`).
-pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, label: impl Into<String>, msg: Option<M>) -> E<'a, M> {
-    let on = msg.is_some();
-    let label: String = label.into();
-    let c = container(row![t1(label.clone(), sz(13.0), if on { p.text } else { p.muted }), glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
+/// How a drop-down's button looks: what's chosen, and ▾.
+fn dropdown_box<'a, M: 'a>(p: &Pal, label: String, on: bool) -> container::Container<'a, M> {
+    container(row![t1(label, sz(13.0), if on { p.text } else { p.muted }), glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
         .padding(Padding { top: sz(7.0), right: 12.0, bottom: sz(7.0), left: 14.0 })
-        .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
+        .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))))
+}
+/// A drop-down's button. Pressing it opens the list (`pick_dialog`).
+pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, label: impl Into<String>, msg: Option<M>) -> E<'a, M> {
+    let label: String = label.into();
+    let c = dropdown_box(p, label.clone(), msg.is_some());
     match msg {
         Some(m) => tappable(p, p.r(8.0), &label, "", true, c, m),
+        None => c.into(),
+    }
+}
+/// The same in a row that is a place itself (own.rs): with the keys and a controller the row opens the list, so there's
+/// one stop, called what the row is called, not the row and then "Left".
+pub fn dropdown_of_row<'a, M: Clone + Send + 'static>(p: &Pal, label: impl Into<String>, msg: Option<M>) -> E<'a, M> {
+    let label: String = label.into();
+    nav::control(nav::Kind::Open, msg.iter().cloned().map(act).collect(), Vec::new(), Vec::new(), String::new(), label.clone());
+    let c = dropdown_box(p, label, msg.is_some());
+    match msg {
+        Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),
     }
 }

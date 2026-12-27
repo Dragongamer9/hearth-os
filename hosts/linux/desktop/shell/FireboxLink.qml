@@ -18,14 +18,17 @@ import Quickshell.Io
 
 Item {
     id: fl
-    readonly property int blur: !Settings.loaded ? -1 : (Theme.glassOff || !Theme.glassOn) ? 0 : Math.max(0, Math.min(100, Settings.glassBlur))
+    readonly property int blur: !Settings.loaded ? -1 : (Theme.glassOff || Settings.reduceSeeThrough || !(Theme.glassOn || (Rise.on && Settings.glassMaterial !== "off"))) ? 0 : Math.max(0, Math.min(100, Settings.glassBlur))
     readonly property string quality: ["auto", "full", "light"].indexOf(Settings.fireboxQuality) >= 0 ? Settings.fireboxQuality : "auto"
     readonly property string ring: "#" + [Theme.flame.r, Theme.flame.g, Theme.flame.b].map(v => ("0" + Math.round(v * 255).toString(16)).slice(-2)).join("")
     readonly property string animations: ["off", "fast", "slow"].indexOf(Settings.windowAnimations) >= 0 ? Settings.windowAnimations : "normal"
     readonly property bool still: Settings.reduceMotion
     onAnimationsChanged: if (blur >= 0) later.restart()
+    // A whole theme's round windows: Hearth's apps cut round by Firebox (window_radius), as much as the theme's own frames
+    readonly property int corner: !Theme.whole || Settings.appSet === "" ? 0 : Rise.on ? Math.round(Rise.r(30)) : Math.round(Theme.lookDef.windowCorner || 0)
+    onCornerChanged: if (blur >= 0) later.restart()
     // The Mac theme: a minimized window pours into the dock
-    readonly property bool pour: Settings.theme === "macos"
+    readonly property bool pour: Settings.minimizeWith === "" ? Settings.theme === "macos" : Settings.minimizeWith === "pour"
     onPourChanged: if (blur >= 0) later.restart()
     onStillChanged: if (blur >= 0) later.restart()
     onBlurChanged: if (blur >= 0) later.restart()
@@ -42,10 +45,10 @@ Item {
     Timer { id: later; interval: 400; onTriggered: { send.running = false; send.running = true; } }
     Process {
         id: send
-        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s\\nown_frames=org.quickshell\\nring=%s\\nanimations=%s\\nreduce_motion=%s" "$1" "$2" "$4" "$5" "$6"); [ "$7" = 1 ] && want="$want$(printf "\\nminimize=pour")"; '
+        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s\\nown_frames=org.quickshell\\nring=%s\\nanimations=%s\\nreduce_motion=%s" "$1" "$2" "$4" "$5" "$6"); [ "$7" = 1 ] && want="$want$(printf "\\nminimize=pour")"; [ "${8:-0}" -gt 0 ] && want="$want$(printf "\\nwindow_radius=%s" "$8")"; '
             + '[ "$(cat "$f" 2>/dev/null)" = "$want" ] && exit 0; '
             + 'mkdir -p "$d" && printf "%s\\n" "$want" > "$f.tmp" && mv -f "$f.tmp" "$f" || exit 1; '
             + 'if [ "$3" = 1 ] && [ -n "$HEARTH_DESKTOP_PID" ]; then kill -HUP "$HEARTH_DESKTOP_PID"; fi',
-            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0", fl.ring, fl.animations, fl.still ? "1" : "0", fl.pour ? "1" : "0"]
+            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0", fl.ring, fl.animations, fl.still ? "1" : "0", fl.pour ? "1" : "0", String(fl.corner)]
     }
 }

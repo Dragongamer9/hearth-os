@@ -192,7 +192,11 @@ class Sunset(unittest.TestCase):
         self.assertIn('property bool sunset: false', s)
         t = (SHELL / 'Theme.qml').read_text()
         self.assertIn('if (!Settings.sunset) return "";', t)
-        self.assertIn('readonly property string mode: sunsetMode !== "" ? sunsetMode : Settings.mode === "light" ? "light" : "dark"', t)
+        # (a sub theme may keep the shell dark, KDE's Breeze Twilight: only the theme's own colors say so)
+        self.assertIn('readonly property string mode: shellDark ? "dark" : sunsetMode !== "" ? sunsetMode : Settings.mode === "light" ? "light" : "dark"', t)
+        dark = re.search(r'readonly property bool shellDark: \{(.*)\}\n', t).group(1)
+        self.assertTrue(dark.rstrip().endswith('return false;'))
+        self.assertNotIn('sunset', dark)
         # Sunset never writes your Dark / Light choice.
         self.assertNotRegex(code(t), r'Settings\.mode\s*=(?!=)')
 

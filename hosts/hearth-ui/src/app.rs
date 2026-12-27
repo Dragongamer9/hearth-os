@@ -8,6 +8,13 @@ use iced::{Font, Size};
 
 pub const INTER: Font = Font::with_name("Inter");
 
+/// The font an app's text is in: Inter, or the whole theme's own (desk.rs). `.default_font(app::font())`.
+pub fn font() -> Font {
+    static FIRST: std::sync::Once = std::sync::Once::new();
+    FIRST.call_once(|| _ = crate::theme::load());
+    crate::desk::font()
+}
+
 /// The window: its app id (the .desktop file's name, so the taskbar shows the right icon), size and smallest size.
 /// Also picks how the app draws (renderer), before iced starts: every app's builder calls this before `.run()`.
 /// The window always fits the screen it opens on, whatever its scale (the owner, Dec 3, 2026: "Scaling for our Apps

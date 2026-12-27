@@ -15,7 +15,7 @@ built and pictured in CI (hearth-apps-rust.yml, .github/scripts/hearth-apps-rust
 - [x] Left menu: Home, your folders, This PC with Hearth (C:) open (Users, Program Files, Windows apps), the other drives, Network, Linux at the bottom. The mockup's Gallery and Home server entries: the owner took them off on Nov 19 ("there must be only one" of Home server and Network, keep Network; Gallery off the side menu, Pictures stays a folder): the home server's shared folders are listed first inside Network — hosts/hearth-ui/apps/files/src/app.rs: "label: \"Network\".into()"
 - [x] Narrow left menu (158 px, the approved option A) without the pins and notes — hosts/hearth-ui/apps/files/src/view.rs: "let wide = a.nav_w >= 200.0;"
 - [x] The wider left menu (dragged past 200 px) with the pins and the "hidden" note (pictured files-17-wide-nav, --show widenav) — hosts/hearth-ui/apps/files/src/view.rs: "if wide && q.pinned {"
-- [x] Details: Name, Date modified, Type, Size — hosts/hearth-ui/apps/files/src/view.rs: "(\"date\", \"Date modified\", 160.0)"
+- [x] Details: Name, Date modified, Type, Size — hosts/hearth-ui/apps/files/src/view.rs: "(\"date\", \"Date modified\", dw)"
 - [x] Windows' type names (File folder, Python file) — hosts/hearth-ui/apps/files/src/model.rs: "\"py\" => \"Python file\""
 - [x] Status bar: "N items" and "C: … free of …" — hosts/hearth-ui/apps/files/src/view.rs: "{letter}: {} free of {}"
 
@@ -32,7 +32,7 @@ built and pictured in CI (hearth-apps-rust.yml, .github/scripts/hearth-apps-rust
 - [x] Large icons with the pictures' thumbnails; the picked one outlined — hosts/hearth-ui/apps/files/src/view.rs: "View::XLarge | View::Large =>"
 - [x] Details pane: preview, name, "PNG image · 6 KB", Size (960 × 540), Taken, Where (C:\Users\…\Pictures), Previous versions — hosts/hearth-ui/apps/files/src/view.rs: "rows.push((\"Previous versions\".into()"
 - [x] Details pane: Set as wallpaper · Open with ▾ — hosts/hearth-ui/apps/files/src/view.rs: "link(\"Set as wallpaper\", Msg::Wallpaper)"
-- [x] Status bar: "10 items · 1 selected, 6 KB" — hosts/hearth-ui/apps/files/src/view.rs: "{s} · {} selected{}"
+- [x] Status bar: "10 items · 1 selected, 6 KB" — hosts/hearth-ui/apps/files/src/view.rs: "format!(\" · {} selected\", sel.len())"
 
 ## files-7 (right-click)
 - [x] The icons on top: cut, copy, rename, copy as path, delete — hosts/hearth-ui/apps/files/src/menus.rs: "MenuItem::new(\"copywin\", \"Copy as path\").icon(Ic::Share).quick()"

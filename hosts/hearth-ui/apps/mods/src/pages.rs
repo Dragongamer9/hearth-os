@@ -705,7 +705,7 @@ fn game_page(a: &App) -> E<'_, Msg> {
 }
 
 fn app_font() -> iced::Font {
-    hearth_ui::app::INTER
+    hearth_ui::app::font()
 }
 
 // ================================================================== board 2: Add mods

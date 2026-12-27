@@ -71,7 +71,7 @@ function hexToRgba(hex, a) {
 /// hosts/hearth-apptheme), with Ember's ANSI colours in dark looks and Daylight's in light ones. Ember without it.
 function desktopTheme() {
   const h = window.hearthTheme;
-  if (!h || !/^#[0-9a-f]{6}$/i.test(h.bg || '')) return null;
+  if (!h || h.terminal === 'own' || !/^#[0-9a-f]{6}$/i.test(h.bg || '')) return null;   // ('own': Settings › Look › The terminal is off)
   const light = h.scheme === 'light', base = light ? THEMES.daylight : THEMES.ember;
   return {
     name: 'Desktop look', light,

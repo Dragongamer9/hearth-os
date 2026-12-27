@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "id": "hyprland",
+  "name": "Hyprland",
+  "about": "Floating bar, glow, tiles",
+  "layout": {
+    "format": 1,
+    "id": "hyprland",
+    "name": "Hyprland",
+    "about": "A floating bar along the top with your desktops and what the PC is doing, and a box to type an app into.",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "top",
+      "dockFloat": "none",
+      "barStyle": "floating",
+      "gameModeAt": "before-status",
+      "appMenu": "spot"
+    },
+    "bar": {
+      "start": [
+        "menu",
+        "desktops",
+        "window"
+      ],
+      "end": [
+        "cpugpu",
+        "tray",
+        "network",
+        "volume",
+        "battery"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "look": "_hyprland",
+    "mode": "dark",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Inter",
+    "iconSet": "plasma",
+    "appSet": "plasma",
+    "soundSet": "off"
+  }
+}

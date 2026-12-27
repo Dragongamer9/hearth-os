@@ -39,6 +39,9 @@ pub struct Pal {
     /// The look's largest corner (0: none), and its windows' corner.
     pub corner: f32,
     pub window_corner: f32,
+    /// How much rounder than Hearth's own look every corner is (1: as asked; the new Hearth look and the Android style,
+    /// by their own "How round").
+    pub round: f32,
     /// The colour of the room you're in when it gives the accent (Rooms; None: "My own accent", or the room has none).
     /// Apps that keep a colour of their own (the Hearth Store's orange) use this instead while it's there.
     pub room: Option<Color>,
@@ -55,11 +58,15 @@ impl Pal {
     }
 
     pub fn glass_rim(&self) -> Color {
+        if self.round > 1.0 {
+            return Self::a(self.text, 0.09); // the new Hearth look's: a rim only just lit
+        }
         Self::a(Color::WHITE, if self.dark { 0.28 } else { 0.72 })
     }
 
     /// A corner of `r` px, capped by the look (Steam-style is square-ish).
     pub fn r(&self, r: f32) -> f32 {
+        let r = r * self.round;
         if self.corner > 0.0 { r.min(self.corner.max(2.0)) } else { r }
     }
     /// `c` at this opacity.
@@ -314,6 +321,7 @@ fn from_plasma() -> Option<Pal> {
         dark,
         corner,
         window_corner: t.get("radius").and_then(Value::as_f64).map(|v| v as f32).unwrap_or(10.0),
+        round: 1.0,
         room: None,
     })
 }
@@ -379,7 +387,9 @@ pub fn glass_on(material: &str, look: &str, bar_layout: &str) -> bool {
 
 /// The see-through alpha for the look's background now (Some: see-through, as Mantel's Theme.seeThrough), or None.
 pub fn see_through_alpha(d: &Map<String, Value>) -> Option<f32> {
-    if !glass_on(s(d, "glassMaterial"), s(d, "look"), s(d, "barLayout")) || s(d, "panelGlass") == "solid" || d.get("reduceSeeThrough").and_then(Value::as_bool) == Some(true) {
+    // the new Hearth look and the Android style are glass by themselves (their own See-through switch is Reduce see-through)
+    let own = whole_shape(s(d, "look")) && s(d, "glassMaterial") != "off";
+    if !(own || glass_on(s(d, "glassMaterial"), s(d, "look"), s(d, "barLayout"))) || s(d, "panelGlass") == "solid" || d.get("reduceSeeThrough").and_then(Value::as_bool) == Some(true) {
         return None;
     }
     if d.get("glassBattery").and_then(Value::as_bool) == Some(true) && on_battery() {
@@ -459,6 +469,9 @@ pub enum Os {
     Mac,
     Gnome,
     Plasma,
+    /// The new Hearth look (mantel-rise.md) and the Android style (android-style.md)
+    Rise,
+    Android,
 }
 
 /// A window's own buttons.
@@ -479,6 +492,8 @@ fn os_named(v: &str) -> Os {
         "macos" => Os::Mac,
         "gnome" => Os::Gnome,
         "plasma" => Os::Plasma,
+        "rise" => Os::Rise,
+        "android" => Os::Android,
         _ => Os::Hearth,
     }
 }
@@ -509,6 +524,8 @@ fn buttons_of(v: &str, os: Os) -> (Vec<WinBtn>, Vec<WinBtn>) {
 fn note_os(d: &Map<String, Value>) {
     let os = os_named(s(d, "appSet"));
     OS.store(os as u8, std::sync::atomic::Ordering::Relaxed);
+    // a whole theme's font, only while its "Icons, pointer and fonts" part is on (desktop.json iconSet)
+    crate::desk::note_font(if s(d, "iconSet").is_empty() { "" } else { s(d, "fontFamily") }, os);
     if let Ok(mut b) = BUTTONS.lock() {
         *b = (os != Os::Hearth).then(|| buttons_of(s(d, "windowButtons"), os));
     }
@@ -521,6 +538,8 @@ pub fn os() -> Os {
         2 => Os::Mac,
         3 => Os::Gnome,
         4 => Os::Plasma,
+        5 => Os::Rise,
+        6 => Os::Android,
         _ => Os::Hearth,
     }
 }
@@ -594,7 +613,7 @@ fn load_solid() -> Pal {
         }
     });
     let num = |k: &str, d: f32| l.get(k).and_then(Value::as_f64).map(|v| v as f32).unwrap_or(d);
-    Pal {
+    let p = Pal {
         bg: pick("bg", "#171a21"),
         bg2: pick("bg2", "#1b2838"),
         panel: pick("panel", "#1e2633"),
@@ -612,8 +631,29 @@ fn load_solid() -> Pal {
         dark,
         corner: num("corner", 0.0),
         window_corner: num("windowCorner", 10.0),
+        round: 1.0,
         room,
+    };
+    if whole_shape(&look) { shaped(p, &d) } else { p }
+}
+
+fn whole_shape(look: &str) -> bool {
+    matches!(look, "_rise" | "_android")
+}
+
+/// The new Hearth look's and the Android style's windows (docs/mockups/mantel-rise, android-style): the window is the
+/// glass, the cards on it darker (rise.js "s" and "k"; palettes.json has them the other way round, for Mantel's own
+/// panels), and every corner is rounder, by the look's own How round (desktop.json riseRound, 78 as drawn).
+fn shaped(mut p: Pal, d: &Map<String, Value>) -> Pal {
+    if p.dark {
+        let (s, k) = (p.panel, p.bg);
+        p.bg = s;
+        p.bg2 = Pal::mix(s, k, 0.25);
+        p.panel = Pal::mix(s, k, 0.5);
     }
+    let round = d.get("riseRound").and_then(Value::as_f64).filter(|v| (0.0..=100.0).contains(v)).unwrap_or(78.0) as f32;
+    p.round = 1.0 + 2.0 * (round / 78.0).min(1.25);
+    p
 }
 
 /// A stream that yields () when the look may have changed: desktop.json or palettes.json was written. One blocked

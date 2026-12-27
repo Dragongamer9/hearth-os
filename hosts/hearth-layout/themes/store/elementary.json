@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "id": "elementary",
+  "name": "elementary",
+  "about": "See-through bar, simple dock",
+  "layout": {
+    "format": 1,
+    "id": "elementary",
+    "name": "elementary",
+    "about": "A see-through bar along the top with Applications in its corner, and a plain dock along the bottom.",
+    "desktop": {
+      "barLayout": "split",
+      "barStyle": "bar",
+      "dockFloat": "on",
+      "dockStyle": "floating",
+      "appMenu": "appgrid",
+      "gameModeAt": "before-status"
+    },
+    "bar": {
+      "start": [
+        "menu"
+      ],
+      "end": [
+        "volume",
+        "network",
+        "battery",
+        "notifications",
+        "power"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search",
+        "desktops",
+        "window"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "left",
+      "buttons": [
+        "close",
+        "max"
+      ]
+    }
+  },
+  "look": {
+    "look": "_elementary",
+    "mode": "light",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Inter",
+    "iconSet": "macos",
+    "keySet": "macos",
+    "lockSet": "macos",
+    "appSet": "gnome",
+    "soundSet": "glass",
+    "dockGrow": false,
+    "dockIconSize": 46
+  }
+}

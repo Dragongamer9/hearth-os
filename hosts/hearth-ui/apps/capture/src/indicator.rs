@@ -158,7 +158,7 @@ fn pill<'a>(p: &Pal, rec: bool, words: String, act: &'static str, blink: bool, o
                 snap: true,
             }
         });
-    let words = mouse_area(text(words).size(13.0).color(p.text).font(app::INTER)).on_press(on_text).interaction(iced::mouse::Interaction::Pointer);
+    let words = mouse_area(text(words).size(13.0).color(p.text).font(app::font())).on_press(on_text).interaction(iced::mouse::Interaction::Pointer);
     container(row![lead, words, act_b].spacing(8.0).align_y(iced::Center))
         .padding(Padding { top: 0.0, right: 6.0, bottom: 0.0, left: 12.0 })
         .center_y(Length::Fixed(34.0))
@@ -209,6 +209,6 @@ pub fn run() -> iced::Result {
         .theme(|i: &Ind| app::iced_theme(&i.p))
         .style(|i: &Ind, _t: &iced::Theme| iced::theme::Style { background_color: iced::Color::TRANSPARENT, text_color: i.p.text })
         .window(s)
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }

@@ -2,6 +2,7 @@
 //!
 //! * [`theme`]: the colours of the person's chosen look (palettes.json + desktop.json), followed while open;
 //! * [`ui`]: text, buttons, cards, chips, lines, the window's own title bar and a dimmed dialog;
+//! * [`desk`]: what's drawn the way the desktop you picked does (its fonts, line icons, the arch, folders);
 //! * [`run`]: helpers that run a program (Hearth's Python helpers) off the window's thread;
 //! * [`pick`]: Open, Save and folder windows (Hearth's own, else zenity or kdialog);
 //! * [`app`]: the window every app opens (its id, size, the probe CI measures);
@@ -16,9 +17,12 @@
 pub mod app;
 pub mod arrange;
 pub mod blocks;
+pub mod desk;
 pub mod focus;
 pub mod follow;
 pub mod keynav;
+#[rustfmt::skip]
+pub mod line_icons;
 pub mod motion;
 pub mod net;
 pub mod pad;

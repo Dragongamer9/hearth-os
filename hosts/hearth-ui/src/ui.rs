@@ -9,7 +9,6 @@ use iced::widget::{button, column, container, mouse_area, opaque, pick_list, row
 use iced::{border, font, mouse, Background, Border, Color, Element, Event, Font, Length, Padding, Point, Rectangle, Renderer, Shadow, Size, Theme, Vector};
 use std::{cell::Cell, rc::Rc, time::Instant};
 
-use crate::app::INTER;
 use crate::motion;
 use crate::theme::{self, Pal};
 
@@ -98,7 +97,7 @@ pub fn weight(w: font::Weight) -> Font {
     let w = WEIGHT.with(|x| x.get()).unwrap_or(w);
     match FACE.with(|x| x.get()) {
         Some(n) => Font { weight: w, ..Font::with_name(n) },
-        None => Font { weight: w, ..INTER },
+        None => Font { weight: w, ..crate::desk::font() },
     }
 }
 
@@ -482,8 +481,10 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
                 Kind::Danger => if down { Pal::mix(p.danger, Color::BLACK, 0.14) } else if hover { Pal::mix(p.danger, Color::WHITE, 0.12) } else { p.danger },
                 Kind::Normal => if down { Pal::mix(p.hover(), Color::BLACK, 0.2) } else if hover && enabled { p.hover() } else { Color::TRANSPARENT },
             };
+            // the new Hearth look: the main button is the fire itself
+            let fire = kind == Kind::Primary && enabled && !hover && !down && theme::os() == theme::Os::Rise;
             button::Style {
-                background: Some(Background::Color(bg)),
+                background: Some(if fire { crate::desk::Fill::On.background(&p) } else { Background::Color(bg) }),
                 text_color: fg,
                 border: Border { color: if kind == Kind::Normal { p.line } else { Color::TRANSPARENT }, width: if kind == Kind::Normal { 1.0 } else { 0.0 }, radius: r.into() },
                 shadow: Shadow::default(),
@@ -566,11 +567,13 @@ pub fn frame_button<'a, M: Clone + 'a>(p: &Pal, which: theme::WinBtn, msg: M, ta
         Os::Mac => (13.0, 21.0, 6.5),
         Os::Gnome => (24.0, 36.0, 9.0),
         Os::Plasma => (24.0, 28.0, 12.0),
+        // the boards' round ones, as big as the bar lets them be
+        Os::Rise | Os::Android => { let s = (tall - 10.0).clamp(24.0, 50.0); (s, s + 10.0, 13.0) }
     };
     let g = match (which, os) {
         (WinBtn::Minimize, Os::Plasma) => G::Down,
         (WinBtn::Maximize, Os::Plasma) => G::Up,
-        (WinBtn::Maximize, Os::Mac) => G::Plus,
+        (WinBtn::Maximize, Os::Mac) => G::Stop,
         (WinBtn::Minimize, _) => G::Minimize,
         (WinBtn::Maximize, _) => G::Maximize,
         (WinBtn::Close, _) => G::Close,
@@ -580,6 +583,7 @@ pub fn frame_button<'a, M: Clone + 'a>(p: &Pal, which: theme::WinBtn, msg: M, ta
         Os::Mac if close => p.accent,
         Os::Mac => Pal::mix(p.panel, p.text, 0.2),
         Os::Gnome => Pal::mix(p.panel, p.text, 0.14),
+        Os::Rise | Os::Android => p.glass_surface(p.panel, p.text),
         _ => Color::TRANSPARENT,
     };
     let ink = match os {
@@ -587,7 +591,16 @@ pub fn frame_button<'a, M: Clone + 'a>(p: &Pal, which: theme::WinBtn, msg: M, ta
         Os::Mac => p.muted,
         _ => p.text,
     };
-    let face = button(container(glyph(g, ink, mark, 2.4)).center_x(Length::Fixed(size)).center_y(Length::Fixed(size))).padding(0.0).on_press(msg).style(move |_: &Theme, st: button::Status| {
+    let sign: Element<'a, M> = if os == Os::Rise || os == Os::Android {
+        match which {
+            WinBtn::Minimize => container(Space::new()).width(Length::Fixed(13.0)).height(Length::Fixed(2.0)).style(boxed(ink, 1.0, None)).into(),
+            WinBtn::Maximize => container(Space::new()).width(Length::Fixed(12.0)).height(Length::Fixed(12.0)).style(boxed(Color::TRANSPARENT, 3.0, Some((ink, 2.0)))).into(),
+            WinBtn::Close => glyph(g, ink, 12.0, 4.0),
+        }
+    } else {
+        glyph(g, ink, mark, 2.4)
+    };
+    let face = button(container(sign).center_x(Length::Fixed(size)).center_y(Length::Fixed(size))).padding(0.0).on_press(msg).style(move |_: &Theme, st: button::Status| {
         let on = matches!(st, button::Status::Hovered | button::Status::Pressed);
         button::Style {
             background: Some(Background::Color(match os {
@@ -636,12 +649,27 @@ pub fn frame_buttons<'a, M: Clone + 'a>(p: &Pal, minimize: Option<M>, maximize: 
     (end(&left, true), end(&right, false))
 }
 
+/// How tall a window's own top row is: 40, taller in the looks with round window buttons.
+pub fn bar_tall() -> f32 {
+    if crate::desk::shaped() { 62.0 } else { 40.0 }
+}
+/// The app's mark in that row: its line icon, on the look's own shape where it has one.
+pub fn bar_mark<'a, M: 'a>(p: &Pal, g: G) -> Element<'a, M> {
+    if crate::desk::shaped() { crate::desk::tile(p, crate::desk::like(g), crate::desk::Fill::On, 42.0) } else { glyph(g, p.accent, 16.0, 2.0) }
+}
+/// The app's name in that row, in the look's face for names.
+pub fn bar_name<'a>(p: &Pal, s: impl text::IntoFragment<'a>, size: f32) -> Text<'a> {
+    let t = tm(s, size, p.text).wrapping(text::Wrapping::None);
+    if crate::desk::shaped() { t.size(scaled(21.0)).font(crate::desk::wide()) } else { t }
+}
+
 /// The window's title bar as the mockups draw it: the app's mark, its name, anything in the middle (Task Manager's
 /// search), and the window buttons. Dragging it moves the window; a double click maximizes.
 pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Option<Element<'a, M>>, m: TitleMsgs<M>, bg: Color) -> Element<'a, M> {
     let p = *p;
+    let tall = bar_tall();
     let wbtn = |g: G, msg: M, hover_red: bool| -> Element<'a, M> {
-        button(container(glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(46.0)).center_y(Length::Fixed(40.0)))
+        button(container(glyph(g, p.muted, 10.0, 2.2)).center_x(Length::Fixed(46.0)).center_y(Length::Fixed(tall)))
             .padding(0.0)
             .on_press(msg)
             .style(move |_: &Theme, st: button::Status| button::Style {
@@ -657,19 +685,19 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Op
             })
             .into()
     };
-    let name = row![gap(14.0, 1.0), glyph(mark, p.accent, 16.0, 2.0), gap(10.0, 1.0), tm(title, 13.0, p.text).wrapping(text::Wrapping::None)]
+    let name = row![gap(14.0, 1.0), bar_mark(&p, mark), gap(10.0, 1.0), bar_name(&p, title, 13.0)]
         .align_y(iced::Center);
     let draggable = |e: Element<'a, M>| -> Element<'a, M> {
         mouse_area(e).on_press(m.drag.clone()).on_double_click(m.maximize.clone()).into()
     };
-    let mut r = row![draggable(container(name).center_y(Length::Fixed(40.0)).into())].align_y(iced::Center);
+    let mut r = row![draggable(container(name).center_y(Length::Fixed(tall)).into())].align_y(iced::Center);
     match middle {
         Some(mid) => {
-            r = r.push(draggable(container(Space::new()).width(Length::Fill).height(Length::Fixed(40.0)).into()));
+            r = r.push(draggable(container(Space::new()).width(Length::Fill).height(Length::Fixed(tall)).into()));
             r = r.push(mid);
-            r = r.push(draggable(container(Space::new()).width(Length::Fill).height(Length::Fixed(40.0)).into()));
+            r = r.push(draggable(container(Space::new()).width(Length::Fill).height(Length::Fixed(tall)).into()));
         }
-        None => r = r.push(draggable(container(Space::new()).width(Length::Fill).height(Length::Fixed(40.0)).into())),
+        None => r = r.push(draggable(container(Space::new()).width(Length::Fill).height(Length::Fixed(tall)).into())),
     }
     let mut own = iced::widget::Row::new();
     if let Some(min) = m.minimize.clone() {
@@ -677,12 +705,12 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Op
         own = own.push(wbtn(G::Maximize, m.maximize.clone(), false));
     }
     own = own.push(wbtn(G::Close, m.close.clone(), true));
-    let (left, right) = frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), 40.0, own.into());
+    let (left, right) = frame_buttons(&p, m.minimize.clone(), m.maximize.clone(), m.close.clone(), tall, own.into());
     r = iced::widget::Row::new().push(left).push(r).push(right).align_y(iced::Center);
     if let Some(fm) = frame_meter() {
         r = r.push(fm);
     }
-    drag_band(container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(boxed(bg, 0.0, None)), m.drag.clone(), m.maximize.clone())
+    drag_band(container(r).width(Length::Fill).height(Length::Fixed(tall)).style(boxed(bg, 0.0, None)), m.drag.clone(), m.maximize.clone())
 }
 
 /// A window's top row (its header: the app's name, tabs, search, buttons) as the window's own title bar (the owner,

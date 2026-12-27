@@ -1020,6 +1020,6 @@ fn main() -> iced::Result {
                 app::iced_theme(&a.p)
             }
         })
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }

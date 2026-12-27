@@ -13,6 +13,10 @@ use iced::widget::{container, mouse_area, scrollable, Column, Row, Space};
 use iced::{mouse, Element, Length, Padding, Size, Task};
 
 pub const COL_W: f32 = 230.0;
+/// How tall a line is: a Mac's are a little taller.
+pub fn row_h() -> f32 {
+    if hearth_ui::theme::os() == hearth_ui::theme::Os::Mac { 30.0 } else { ROW_H }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Columns {
@@ -46,6 +50,17 @@ pub fn before(path: &str, home: &str, most: usize) -> Vec<String> {
     out
 }
 
+/// Those folders for the folder you're in: a Mac starts at the place of yours it's in (Documents), not above it.
+fn left_of(a: &App, most: usize) -> Vec<String> {
+    let mut l = before(&a.path, &a.home, most);
+    if hearth_ui::theme::os() == hearth_ui::theme::Os::Mac {
+        if let Some((_, top)) = crate::themed::place_of(a, &a.path) {
+            l.retain(|p| model::under(p, &top));
+        }
+    }
+    l
+}
+
 /// The folder that's picked, whose inside shows on the right.
 fn after(a: &App) -> Option<String> {
     a.current().filter(|e| e.dir && a.has_focus_sel() && a.marked.len() < 2).map(|e| e.path.clone())
@@ -65,7 +80,7 @@ pub fn sync(a: &mut App) -> Task<Msg> {
         a.columns = Columns::default();
         return Task::none();
     }
-    let mut want = before(&a.path, &a.home, most(a));
+    let mut want = left_of(a, most(a));
     want.extend(after(a));
     a.columns.lists.retain(|(p, _)| want.contains(p));
     a.columns.asked.retain(|p| want.contains(p));
@@ -111,13 +126,14 @@ pub fn update(a: &mut App, m: CMsg) -> Task<Msg> {
 }
 
 fn line<'a>(p: &Pal, e: &Entry, show_ext: bool, on: bool, icon: Element<'a, Msg>) -> Element<'a, Msg> {
+    let icon = crate::themed::list_icon(p, e, 16.0, if on { p.ink } else { p.text }).unwrap_or(icon);
     let name = model::shown_name(e, show_ext);
     let mut r = Row::new().spacing(8.0).align_y(iced::Center).push(icon).push(container(t1(name, 13.5, if on { p.ink } else { p.text })).width(Length::Fill).clip(true));
     if e.dir {
         r = r.push(ico(Ic::ChevRight, if on { p.ink } else { p.muted }, 9.0));
     }
     let bg = if on { p.accent } else { iced::Color::TRANSPARENT };
-    container(r).padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 8.0 }).width(Length::Fill).height(Length::Fixed(ROW_H)).center_y(Length::Fixed(ROW_H)).style(ui::boxed(bg, p.r(5.0), None)).into()
+    container(r).padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 8.0 }).width(Length::Fill).height(Length::Fixed(row_h())).center_y(Length::Fixed(row_h())).style(ui::boxed(bg, p.r(5.0), None)).into()
 }
 
 fn side<'a>(a: &'a App, folder: &str, lit: Option<&str>) -> Element<'a, Msg> {
@@ -141,6 +157,7 @@ fn side<'a>(a: &'a App, folder: &str, lit: Option<&str>) -> Element<'a, Msg> {
 fn here(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     let total = a.entries.len();
+    let rh = row_h();
     if total == 0 {
         let say = if a.loading { "" } else if a.query.is_empty() { "Nothing in here" } else { "Nothing here matches" };
         return mouse_area(container(t1(say, 13.0, p.muted)).padding(14.0).width(Length::Fill).height(Length::Fill)).on_press(Msg::BgPress).on_right_press(Msg::BgRight).into();
@@ -148,11 +165,11 @@ fn here(a: &App) -> Element<'_, Msg> {
     iced::widget::responsive(move |size: Size| {
         a.area.set((size.width, size.height));
         a.cols.set(1);
-        let first = ((a.scroll_y / ROW_H).floor() as usize).saturating_sub(4).min(total);
-        let last = (((a.scroll_y + size.height) / ROW_H).ceil() as usize + 4).min(total);
+        let first = ((a.scroll_y / rh).floor() as usize).saturating_sub(4).min(total);
+        let last = (((a.scroll_y + size.height) / rh).ceil() as usize + 4).min(total);
         let mut c = Column::new().padding(6.0);
         if first > 0 {
-            c = c.push(Space::new().height(Length::Fixed(first as f32 * ROW_H)));
+            c = c.push(Space::new().height(Length::Fixed(first as f32 * rh)));
         }
         for i in first..last {
             let e = &a.entries[i];
@@ -160,7 +177,7 @@ fn here(a: &App) -> Element<'_, Msg> {
             c = c.push(crate::view::column_item(a, e, i, line(&p, e, a.show_ext, on, crate::view::small_icon(a, e))));
         }
         if last < total {
-            c = c.push(Space::new().height(Length::Fixed((total - last) as f32 * ROW_H)));
+            c = c.push(Space::new().height(Length::Fixed((total - last) as f32 * rh)));
         }
         crate::view::column_scroller(a, c.into())
     })
@@ -169,13 +186,17 @@ fn here(a: &App) -> Element<'_, Msg> {
 
 pub fn view(a: &App) -> Element<'_, Msg> {
     let p = a.p;
-    let left = before(&a.path, &a.home, most(a));
+    let left = left_of(a, most(a));
     let mut r = Row::new().height(Length::Fill);
     for (i, f) in left.iter().enumerate() {
         let lit = left.get(i + 1).cloned().unwrap_or_else(|| a.path.trim_end_matches('/').to_string());
         r = r.push(side(a, f, Some(&lit))).push(vline(p.line));
     }
     match after(a) {
+        None if crate::themed::on() && crate::themed::preview(a).is_some() => {
+            let show = crate::themed::preview(a).unwrap_or_else(|| Space::new().into());
+            r.push(container(here(a)).width(Length::Fixed(COL_W)).height(Length::Fill)).push(vline(p.line)).push(show).into()
+        }
         Some(f) => r.push(container(here(a)).width(Length::Fixed(COL_W)).height(Length::Fill)).push(vline(p.line)).push(side(a, &f, None)).push(Space::new().width(Length::Fill)).into(),
         None => r.push(container(here(a)).width(Length::Fill).max_width(if a.details_pane { COL_W * 1.6 } else { COL_W * 2.0 }).height(Length::Fill)).push(Space::new().width(Length::Fill)).into(),
     }
@@ -184,7 +205,7 @@ pub fn view(a: &App) -> Element<'_, Msg> {
 /// Where you are, at the foot of the window: each folder a step you can press ("Documents › Iron Horizon › Models").
 pub fn path_line(a: &App) -> Element<'_, Msg> {
     let p = a.p;
-    let mut steps = before(&a.path, &a.home, 12);
+    let mut steps = left_of(a, 12);
     steps.push(a.path.clone());
     let n = steps.len();
     let mut r = Row::new().spacing(6.0).align_y(iced::Center);

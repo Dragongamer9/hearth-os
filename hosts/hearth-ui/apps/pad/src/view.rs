@@ -327,7 +327,7 @@ pub fn hints(a: &App) -> Element<'_, Msg> {
     let mut r = row![].spacing(22.0).align_y(iced::Center);
     for (b, c, l) in items {
         let italic = matches!(b, "A" | "X" | "Y");
-        let f = iced::Font { weight: font::Weight::Bold, style: if italic { font::Style::Italic } else { font::Style::Normal }, ..hearth_ui::app::INTER };
+        let f = iced::Font { weight: font::Weight::Bold, style: if italic { font::Style::Italic } else { font::Style::Normal }, ..hearth_ui::app::font() };
         let dot = container(text(b).size(12.0).color(Color::WHITE).font(f)).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(c, 12.0, None));
         r = r.push(row![dot, t(l, 15.0, p.text)].spacing(8.0).align_y(iced::Center));
     }

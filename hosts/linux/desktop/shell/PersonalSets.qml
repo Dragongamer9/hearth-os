@@ -81,6 +81,7 @@ ColumnLayout {
             }
         }
     }
+    SetLinkCard { target: "wallpaper-more"; title: "Background"; sub: "Picture, solid color, slideshow" }
     SetChoice {
         icon: "palette"
         title: "Colors"

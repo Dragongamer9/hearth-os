@@ -44,6 +44,8 @@ Scope {
             try { const o = ro.read(text()); ro.broken = false; if (!writer.owns("list")) ro.list = RT.clean(o.list); }
             catch (e) { ro.broken = true; writer.repair(); }      // (put back from its .bak; the change is read again)
             ro.gotList = true; ro.begin();
+            // changed in the Settings app: one turned off ends now (what it changed goes back), one turned on is watched from now
+            if (ro.ready && !ro.broken) { for (const id in ro.runs) { const r = ro.list.find(x => x.id === id); if (r && !r.on && !ro.runs[id].trying) ro.end(r); } Qt.callLater(ro.look); }
         }
         onLoadFailed: { ro.gotList = true; ro.begin(); }          // none made yet
     }

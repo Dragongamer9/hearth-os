@@ -358,13 +358,16 @@ def app_css(t):
     order = ('bg', 'bg2', 'panel', 'panel2', 'panel3', 'line', 'text', 'muted', 'faint', 'danger', 'ember', 'accent',
              'flame', 'ink', 'focus', 'glow', 'chrome', 'accentInk')
     v = ['color-scheme:%s' % t['mode']] + ['--%s:%s' % (k, t['colors'][k]) for k in order if k in t['colors']]
+    if t.get('terminal') is False:      # "Color your apps too › The terminal" is off: Hearth Terminal keeps its own colors
+        v.append('--terminal:own')
     v += ['--r:%dpx' % t['radius'], '--corner:%dpx' % t['corner'], '--font:%s' % t['font']]
     return ('/* Written by hearth-theme (%s, %s, accent %s): the look for Hearth\'s apps. */\n:root:root{%s}\n'
             % (t['look'], t['mode'], t['accent'], ';'.join(v)))
 
 
-def write_apps(pal, look, mode, accent):
+def write_apps(pal, look, mode, accent, terminal=True):
     t = app_tokens(pal, look, mode, accent)
+    t['terminal'] = terminal
     write(os.path.join(APP_DIR, 'theme.json'), json.dumps(t, indent=1) + '\n')
     write(os.path.join(APP_DIR, 'theme.css'), app_css(t))
 
@@ -509,7 +512,7 @@ def main():
     except Exception as e:
         print('hearth-theme: KWin window frames: %s' % e, file=sys.stderr)
     # Hearth's own apps (hosts/hearth-apptheme): theme.css and theme.json in ~/.config/hearth.
-    write_apps(pal, look, mode, accent)
+    write_apps(pal, look, mode, accent, not (isinstance(desk, dict) and desk.get('terminalFollows') is False))
     # Qt / KDE apps through qt6ct / qt5ct.
     write(os.path.join(OUT, 'hearth-qt.conf'), m.text(read(os.path.join(HERE, 'hearth-qt.conf')), 'qt'))
     # GTK 3 / 4.

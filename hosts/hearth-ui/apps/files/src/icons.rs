@@ -564,7 +564,70 @@ impl Draw {
 
 /// An icon at `size` px (`c`: the line icons' colour; the coloured ones keep their own).
 pub fn ico<'a, M: 'a>(ic: Ic, c: Color, size: f32) -> Element<'a, M> {
+    // the desktop you picked draws them all as thin lines, the very ones Mantel uses (desk.rs)
+    if hearth_ui::theme::os() != hearth_ui::theme::Os::Hearth {
+        if let Some(name) = line_of(ic) {
+            let small = matches!(ic, Ic::ChevDown | Ic::ChevRight);
+            return hearth_ui::desk::icon(name, c, if small { size * 1.4 } else { size }, if small { 2.4 } else { 1.9 });
+        }
+    }
     canvas::Canvas::new(Draw { ic, c }).width(Length::Fixed(size)).height(Length::Fixed(size)).into()
+}
+
+/// Mantel's line icon for one of these (None: it has none, and keeps its own).
+pub fn line_of(ic: Ic) -> Option<&'static str> {
+    Some(match ic {
+        Ic::Folder | Ic::FolderOpen => "folder",
+        Ic::File | Ic::FileText | Ic::FilePdf | Ic::Document => "file",
+        Ic::FileImage | Ic::Gallery | Ic::Image => "image",
+        Ic::FileVideo | Ic::Video => "film",
+        Ic::FileAudio | Ic::Music => "music",
+        Ic::FileArchive | Ic::Zip => "archive",
+        Ic::FileApp | Ic::Apps | Ic::OpenWith => "grid",
+        Ic::FileDisc | Ic::Disc => "drive",
+        Ic::Home => "home",
+        Ic::Cloud => "cloud",
+        Ic::Desktop | Ic::Laptop => "display",
+        Ic::Download => "download",
+        Ic::Games => "pad",
+        Ic::Usb => "archive",
+        Ic::Globe => "globe",
+        Ic::Pin => "pin",
+        Ic::TrashBin | Ic::Delete => "trash",
+        Ic::Server => "server",
+        Ic::Phone => "phone",
+        Ic::Star => "star",
+        Ic::Lock => "lock",
+        Ic::Clock => "clock",
+        Ic::Link => "link",
+        Ic::Info => "info",
+        Ic::Keyboard => "kbd",
+        Ic::Penguin | Ic::Terminal => "prompt",
+        Ic::NewTab => "window",
+        Ic::Briefcase => "bc-briefcase",
+        Ic::Back => "left",
+        Ic::Forward => "right",
+        Ic::Up => "up",
+        Ic::Refresh => "restart",
+        Ic::Plus => "plus",
+        Ic::Cut => "cut",
+        Ic::Copy => "copy",
+        Ic::Paste => "clipboard",
+        Ic::Rename => "edit",
+        Ic::Share => "send",
+        Ic::ViewList | Ic::ListRows => "rows",
+        Ic::Columns | Ic::Split | Ic::Pane => "columns",
+        Ic::Grid => "dots9",
+        Ic::ChevDown => "chevd",
+        Ic::ChevRight => "chev",
+        Ic::Check => "check",
+        Ic::Close => "x",
+        Ic::Search => "search",
+        Ic::Undo => "undo",
+        Ic::Eye => "eye",
+        Ic::Shield => "shield",
+        _ => return None,
+    })
 }
 
 /// The icon for a place in the left menu or a Quick access tile (hearth-files' "kind").
@@ -609,5 +672,17 @@ pub fn file_icon(kind: &str, name: &str) -> Ic {
         "doc" if low.ends_with(".pdf") => Ic::FilePdf,
         "doc" | "text" => Ic::FileText,
         _ => Ic::File,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_line_icon_is_there() {
+        for ic in [Ic::Folder, Ic::File, Ic::FileImage, Ic::Video, Ic::Music, Ic::Zip, Ic::Apps, Ic::Disc, Ic::Laptop, Ic::Games, Ic::Penguin, Ic::NewTab, Ic::Back, Ic::Forward, Ic::Up, Ic::Refresh, Ic::Paste, Ic::Rename, Ic::Share, Ic::ViewList, Ic::Columns, Ic::Grid, Ic::ChevDown, Ic::ChevRight, Ic::Close, Ic::Search, Ic::Undo, Ic::Shield, Ic::Usb, Ic::Briefcase] {
+            assert!(line_of(ic).is_some_and(hearth_ui::desk::has_icon), "{ic:?}");
+        }
     }
 }

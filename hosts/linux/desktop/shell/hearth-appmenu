@@ -7,6 +7,9 @@ besides apps, games and Settings pages. Only reads; never changes a file.
                                    for Recommended, the Classic menu's jump lists and the Tiles menu's
   hearth-appmenu files QUERY       files and folders in your home folder whose names contain QUERY (hidden folders,
                                    caches and build folders skipped; stops after a moment): for the search
+  hearth-appmenu pc-files QUERY    the same on your own other PCs that are on (Hearth Link; not family's or friends', and only
+                                   one that lets your other PCs in: Settings › Your devices on it), each with its PC
+  hearth-appmenu pc-get PC PATH    has that PC send the file here (Downloads › Hearth Link): {"path"} or {"error"}
   hearth-appmenu tiles             the live tiles' data Hearth already has: the weather and the next events (Hearth
                                    Weather / Calendar, hearth-time), the Home server in short (hearth-home-server
                                    quick) and games with an update ready (Hearth's games list, when it says so)
@@ -157,6 +160,47 @@ def find_files(query, limit=24, budget=1.5, max_depth=5, base=None):
     return hits[:limit]
 
 
+LINK = os.environ.get('HEARTH_LINK_BIN') or 'hearth-link'
+
+
+def pc_files(query, limit=6):
+    """find_files on each of your own PCs that's on, all asked at once; one that's slow or says no is left out."""
+    q = (query or '').strip()
+    if len(q) < 3:
+        return []
+    st = run_json([LINK, 'call', 'status', '{}'], 8)
+    pcs = [p for p in (st.get('peers') if isinstance(st, dict) else None) or [] if isinstance(p, dict) and p.get('id') and p.get('online') is True
+           and p.get('relation', 'mine') == 'mine' and p.get('kind') not in ('android', 'phone', 'tablet-android', 'tv')]
+
+    def ask(p):
+        hits = run_json([LINK, 'on', p['id'], '--secs', '6', '--', 'python3', '@SHELL@/hearth-appmenu', 'files', q], 8)
+        return [dict(h, pc=p.get('name') or 'Your other PC', pcId=p['id']) for h in (hits if isinstance(hits, list) else [])[:limit]
+                if isinstance(h, dict) and isinstance(h.get('path'), str) and isinstance(h.get('name'), str)]
+    if not pcs:
+        return []
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(min(6, len(pcs))) as ex:
+        return [h for hits in ex.map(ask, pcs[:6]) for h in hits]
+
+
+def pc_get(pc, path):
+    """That PC sends the file here, as if you'd pressed Send to this device on it."""
+    try:
+        me = subprocess.run([LINK, 'id'], capture_output=True, text=True, timeout=10).stdout.strip()
+        r = subprocess.run([LINK, 'on', pc, '--what', 'send %s to your other PC' % os.path.basename(path), '--secs', '600', '--', 'hearth-link', 'call', 'files.send',
+                            json.dumps({'peer': me, 'path': path, 'wait': True})], capture_output=True, text=True, timeout=640)
+    except (OSError, subprocess.TimeoutExpired):
+        return {'error': "That PC couldn't be asked. Check that it's on, then try again."}
+    lines = [l for l in r.stdout.splitlines() if l.strip()]
+    try:
+        v = json.loads(lines[-1]) if lines else {}
+    except ValueError:
+        v = {}
+    if r.returncode != 0 or not isinstance(v, dict) or v.get('error'):
+        return {'error': (v.get('error') if isinstance(v, dict) else '') or r.stderr.strip() or "That PC didn't send it."}
+    return {'path': os.path.join(home(), 'Downloads', 'Hearth Link', os.path.basename(v.get('saved') or path))}
+
+
 def run_json(cmd, timeout):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -264,6 +308,10 @@ def main(argv):
         print(json.dumps(recent(int(rest[0]) if rest and rest[0].isdigit() else 40)))
     elif cmd == 'files':
         print(json.dumps(find_files(' '.join(rest))))
+    elif cmd == 'pc-files':
+        print(json.dumps(pc_files(' '.join(rest))))
+    elif cmd == 'pc-get' and len(rest) == 2:
+        print(json.dumps(pc_get(rest[0], rest[1])))
     elif cmd == 'tiles':
         print(json.dumps(tiles()))
     elif cmd == 'new-pictures':

@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "early2000s",
+  "name": "Early 2000s PC",
+  "about": "Blue taskbar, green hills",
+  "layout": {
+    "format": 1,
+    "id": "early2000s",
+    "name": "Early 2000s PC",
+    "about": "A blue taskbar along the bottom with a two-column menu at the start and the clock at the end.",
+    "desktop": {
+      "barLayout": "one",
+      "barEdge": "bottom",
+      "dockFloat": "off",
+      "barStyle": "bar",
+      "gameModeAt": "before-status",
+      "appMenu": "classic",
+      "menuStyle": "windows",
+      "clockAt": "end-one"
+    },
+    "bar": {
+      "start": [
+        "menu"
+      ],
+      "end": [
+        "tray",
+        "network",
+        "volume",
+        "battery",
+        "notifications"
+      ],
+      "hidden": [
+        "activity",
+        "discord",
+        "background",
+        "search",
+        "desktops",
+        "window"
+      ]
+    },
+    "panels": [],
+    "windowButtons": {
+      "side": "right",
+      "buttons": [
+        "iconify",
+        "max",
+        "close"
+      ]
+    }
+  },
+  "look": {
+    "look": "_early2000s",
+    "mode": "light",
+    "accent": "",
+    "subTheme": "",
+    "wallpaper": "",
+    "fontFamily": "Noto Sans",
+    "iconSet": "windows11",
+    "keySet": "windows11",
+    "lockSet": "windows11",
+    "appSet": "windows11",
+    "soundSet": "soft"
+  }
+}

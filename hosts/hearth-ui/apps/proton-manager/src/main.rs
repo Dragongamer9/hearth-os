@@ -1312,7 +1312,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-proton-manager", (1280.0, 800.0), (960.0, 600.0));
-    iced::application(App::new, update, view).title(|_: &App| "Proton and Wine · Settings".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, view).title(|_: &App| "Proton and Wine · Settings".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }
 
 #[cfg(test)]

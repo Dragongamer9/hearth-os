@@ -2348,7 +2348,7 @@ fn main() -> iced::Result {
     let _ = std::fs::write(hearth_gaming::mods_app::pid_file(), std::process::id().to_string());
     hearth_gaming::mods_app::become_worker();
     let w = app::window("hearth-mods", (1600.0, 960.0), (1024.0, 640.0));
-    iced::application(App::new, update, view).title(|_: &App| "Mod Manager".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, view).title(|_: &App| "Mod Manager".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::font()).run()
 }
 
 /// The whole sets' cards for your games (sets.rs), off the window's thread.

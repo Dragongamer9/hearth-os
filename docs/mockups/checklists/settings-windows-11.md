@@ -9,13 +9,13 @@ TV row). Source and its pictures: hearth-workspace hearth/mockups/2026-11-28-set
 
 ## Every page
 - [x] your picture (or initial), name and "Administrator · PC name" at the top of the side list — hosts/hearth-ui/apps/settings/src/frame.rs: "let brand: Element<'_, Msg> = row![avatar, who]"
-- [x] Find a setting with the search mark, the Y cap beside it and an accent line under it — hosts/hearth-ui/apps/settings/src/frame.rs: "text_input(\"Find a setting\", &a.query)"
-- [x] every section in the side list with its icon, the open one lit with the accent mark — hosts/hearth-ui/apps/settings/src/frame.rs: "glyph(cat_glyph(id), if on { p.accent } else { p.muted }, 18.0, 1.8)"
-- [x] the controller hints along the bottom: A Select, B Back, Y Find a setting, LB / RB Previous / next section, ☰ Close — hosts/hearth-ui/apps/settings/src/frame.rs: "let page = column![titlebar, body, hints(a)];"
+- [x] Find a setting with the search mark, the Y cap beside it and an accent line under it — hosts/hearth-ui/apps/settings/src/frame.rs: "_ => \"Find a setting\" }, &a.query)"
+- [x] every section in the side list with its icon, the open one lit with the accent mark — hosts/hearth-ui/apps/settings/src/frame.rs: "else if on { p.accent } else { p.muted }, 18.0, 1.8), t1(*label"
+- [x] the controller hints along the bottom: A Select, B Back, Y Find a setting, LB / RB Previous / next section, ☰ Close — hosts/hearth-ui/apps/settings/src/frame.rs: "let feet: Element<'_, Msg> = if plain && !nav::shown() { Space::new().into() } else { hints(a) };"
 - [x] the focused row ringed in the accent — hosts/hearth-ui/apps/settings/src/widgets.rs: "let el = ring(p, r.lit, p.r(10.0), c);"
 
 ## Home (home.png)
-- [x] the title "Home" — hosts/hearth-ui/apps/settings/src/frame.rs: "return tb(\"Home\", 34.0, p.text).into();"
+- [x] the title "Home" — hosts/hearth-ui/apps/settings/src/frame.rs: "return tb(\"Home\", big_title(), p.text).into();"
 - [x] this PC: its picture, name, Hearth OS · graphics · processor, Rename (accent) and About this PC — hosts/hearth-ui/apps/settings/src/cats/home.rs: "let line = small(v(st, \"hearth_short\"), small(v(st, \"graphics\"), data::short_cpu(&sh.info.cpu)));"
 - [x] three tiles: Wi-Fi (network · signal), Updates, Bluetooth (on · connected) — hosts/hearth-ui/apps/settings/src/cats/home.rs: "tile(&p, G::Bt, \"Bluetooth\", bt_line, Msg::Go(\"bluetooth\"))"
 - [x] Recommended settings: Night light (switch), Light mode while you play (switch), Start in (a drop-down: Game Mode / Desktop Mode) — hosts/hearth-ui/apps/settings/src/cats/home.rs: "dropdown(&p, G::Power, \"Start in\", \"What this PC opens when it turns on\""

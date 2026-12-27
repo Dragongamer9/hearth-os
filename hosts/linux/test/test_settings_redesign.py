@@ -26,9 +26,9 @@ OLD_IDS = ['install', 'wifi', 'bluetooth', 'link', 'remote', 'hs-overview', 'hs-
            'notifications', 'display', 'appearance', 'boot', 'power', 'controller', 'handheld', 'keyboard', 'mouse', 'printers',
            'datetime', 'accessibility', 'defaults', 'apps', 'games', 'storage', 'steam', 'clipboard', 'users', 'signin', 'browser',
            'claude', 'updates', 'about']
-# 18 sections (docs/mockups/settings-rework, approved Dec 22, 2026; it was 28).
+# 19 sections: 18 (docs/mockups/settings-rework, approved Dec 22, 2026; it was 28) and Routines (docs/mockups/mantel-rise).
 CATEGORIES = ['home', 'system', 'bt', 'net', 'pers', 'apps', 'accounts', 'time', 'gaming', 'a11y', 'privacy', 'updates',
-              'link', 'remote', 'ai', 'rooms', 'hs', 'help']
+              'link', 'remote', 'ai', 'rooms', 'routines', 'hs', 'help']
 
 
 def pages():
@@ -64,7 +64,7 @@ class Registry(unittest.TestCase):
         self.assertEqual([c['label'] for c in cats], ['Home', 'System', 'Bluetooth & devices', 'Network & internet', 'Personalization',
                                                        'Apps', 'Accounts', 'Time & language', 'Gaming & Game Mode', 'Accessibility',
                                                        'Privacy & security', 'Updates',
-                                                       'Your devices', 'Remote play', 'AI', 'Rooms', 'Home server', 'Help'])
+                                                       'Your devices', 'Remote play', 'AI', 'Rooms', 'Routines', 'Home server', 'Help'])
         self.assertEqual([c['id'] for c in cats if c['group'] == 'hearth'], CATEGORIES[12:])
         ps = pages()
         for c in cats:
@@ -120,7 +120,7 @@ class Registry(unittest.TestCase):
                 'handheld': 'gaming', 'startup-animation': 'system', 'users': 'accounts', 'signin': 'accounts', 'display': 'system',
                 'sound': 'system', 'notifications': 'system', 'power': 'system', 'storage': 'system', 'boot': 'system',
                 'datetime': 'time', 'region': 'time', 'clipboard': 'system', 'about': 'system', 'install': 'help', 'accessibility': 'a11y',
-                'updates': 'updates', 'backup': 'help', 'memory': 'system', 'rooms': 'rooms',
+                'updates': 'updates', 'backup': 'help', 'memory': 'system', 'rooms': 'rooms', 'routines': 'routines',
                 'remote-desktop': 'remote', 'g15': 'apps', 'store': 'apps', 'drivers': 'system', 'tablet': 'system'}
         for pid, cat in want.items():
             self.assertEqual(where[pid], cat, pid)

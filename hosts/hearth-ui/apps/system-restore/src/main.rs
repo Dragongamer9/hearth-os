@@ -823,7 +823,7 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-restore", (960.0, 640.0), (720.0, 480.0)))
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }
 

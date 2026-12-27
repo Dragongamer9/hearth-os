@@ -662,6 +662,6 @@ fn main() -> iced::Result {
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-cooler-screen", (1280.0, 800.0), (900.0, 600.0)))
-        .default_font(app::INTER)
+        .default_font(app::font())
         .run()
 }
