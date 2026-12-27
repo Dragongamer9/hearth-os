@@ -116,6 +116,9 @@ nobody has explained fails it.
 
 | A home server (in a test only: the move says no to one until every row of `apps/HOME-SERVER.md` was tried) | `tests.d/86` | a shared folder opens with the password from before; people who only share keep their numbers; Debian's files the same; undone |
 | Vaultwarden, with a vault it made before the move | `tests.d/87` | got again by itself after signing in; it answers with the account from before, from this Hearth's own copy; open to nobody new |
+| Nextcloud (SQLite) and Immich (PostgreSQL), each with an account and a file from before | `tests.d/91` | got again by themselves after signing in; each answers the account from before with its file, from this Hearth's own copy |
+| The look on the stick, by hand: put beside with a pretend controller, taken out with a pretend finger | `tests.d/90` | both Hearths start as the page says; partitions and files as before |
+| The PC's start-up list changed, wiped, or only Debian's line gone | `tests.d/94` | Debian starts until "keep"; after it something of Hearth's always does |
 | Jellyfin, with an account and a film in its library from before | `tests.d/92` | it starts with the PC, before anybody signs in and without getting anything again; the account sees the film and it plays |
 | "Keep using this one", "Restart and try again", "Start the Hearth from before", with a pretend controller and finger | `tests.d/89` | each does it, without a password; anything more of `hearth-move` asks for one |
 | "Go back" on the card | `tests.d/87`, `92` | the same virtual PC restarts into Debian |
@@ -163,7 +166,7 @@ Which Hearth starts first needs no password (`session/49-hearth-move.rules`): th
 - It opens nothing to the network that wasn't open on Debian (`no_wider`): that's compared with what Debian's helper had really made, not with the settings. With a
   firewall added to Debian the switches wait for a person. What somebody changes in Settings here isn't narrowed again. A server that was there but off stays off.
 - Some server apps are got in their newest version, so an app here can be newer than Debian's. Debian's data isn't touched by that.
-- Not tried: Nextcloud, Home Assistant, Immich and the other server apps after a move, Jellyfin and the AI models, the DNS and game cache, server rules.
+- Not tried after a move: Home Assistant and the other server apps, the AI models, the DNS and game cache, server rules, Tailscale signed in.
 
 Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; most servers in containers (below); games and Proton's folders in Steam.
 
