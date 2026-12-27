@@ -5,6 +5,8 @@
 > bughunt or main, and nothing is released until he says so. Known and accepted: Fortnite doesn't run here (its
 > anti-cheat wants a kernel and boot chain Epic recognizes, and this has its own).
 
+**What still stands between this and a first public version**, and what the owner has to decide: `OUT.md`.
+
 **What changed on Dec 23, 2026.** The desktop is Mantel (QML, `hosts/linux/desktop/shell`) on Firebox (`hosts/firebox`), the same as
 Hearth OS on Debian; Firehold and Mantel in Rust, which this used until then, are out.
 Mantel's helpers are Python, so Python is part of the system.

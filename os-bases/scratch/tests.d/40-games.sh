@@ -44,9 +44,13 @@ timeout 3600 qemu-system-x86_64 "${accel[@]}" -m 9216 -smp 4 -display none -vga 
   -device sdhci-pci -drive "id=card,if=none,file=$w/card.img,format=raw" -device sd-card,drive=card \
   -append "console=ttyS0 panic=-1 root=/dev/vda rootfstype=squashfs ro init=/init hearth.test.games=1" || true
 mkdir -p "$w/back"; debugfs -R "rdump /back $w/back" "$w/drive.img" >/dev/null 2>&1 || true
-# Steam's sign-in window by itself (nobody is signed in: the code on it is this start's own, and gone with it)
-if [ -s "$w/back/back/steam-sign-in.png" ]; then convert "$w/back/back/steam-sign-in.png" -fuzz 2% -trim +repage "$top/hearth-scratch-steam-sign-in.png" || true
-else echo "no picture of Steam's sign-in window: $(ls "$w/back/back" 2>&1 | grep -E "png|ppm|bmp" | tr "\n" " ")"; fi
+# Steam's sign-in window by itself, its sign-in code covered (nobody is signed in). The uncovered one is gone before any picture is made.
+raw="$w/back/back/steam-sign-in.png"
+if [ -s "$raw" ]; then
+  convert "$raw" -fuzz 2% -trim +repage "$w/sign.png" || true; rm -f "$raw"
+  if [ "$(identify -format %wx%h "$w/sign.png" 2>/dev/null)" = 700x440 ] && convert "$w/sign.png" -fill '#3a3d45' -draw 'roundrectangle 458,123 659,324 8,8' "$raw"; then cp "$raw" "$top/hearth-scratch-steam-sign-in.png"
+  else rm -f "$raw"; echo "no picture of Steam's sign-in window: it has another size than 700x440, so its code can't be covered"; fi
+else echo "no picture of Steam's sign-in window"; fi
 shopt -s nullglob; pics=("$w"/back/back/*.png "$w"/back/back/*.bmp "$w"/back/back/*.ppm)
 if [ ${#pics[@]} -gt 0 ]; then montage -label '%t' "${pics[@]}" -tile 2x -geometry 960x600+8+8 "$top/hearth-scratch-games.png" || true; fi
 for l in "$w"/back/back/*.log "$w"/back/back/*.txt; do echo "=== $(basename "$l")"; awk '{k = $0; sub(/^\[[^]]*\] */, "", k); sub(/^\[[^]]*\] */, "", k)} !s[k]++' "$l" | { grep -av 'crash key\|Set percent' || true; } | tail -c 60000; done > "$top/test-40-games-logs.log"
