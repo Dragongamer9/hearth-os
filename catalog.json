@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 348,
+  "serial": 349,
   "apps": [
     {
       "id": "command-center",
@@ -224,18 +224,17 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.46",
+        "version": "1.18.47",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.46/mantel-1.18.46.tar.gz",
-        "sha256": "d2861e8cbd89c495dc62852366b29cc522cb0b8a2fa9144114d500ad010fa54b",
-        "size": 11285815,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.47/mantel-1.18.47.tar.gz",
+        "sha256": "9ebd7e292a595a324413a36a915059f599cbce24caeee85808498d0b75672eb6",
+        "size": 11306729,
         "notes": [
-          "Wi-Fi: a wrong password is noticed in seconds, said in plain words and asked again",
-          "Pasting from the clipboard list works in Text and Write",
-          "The app menu, Quick settings and notifications come back after the TV or screen was off",
-          "Your pointer size stays after signing out",
-          "The bar, blocks and Quick settings editors close with Esc"
+          "The first questions come one after another, never over an open app, and a controller answers them",
+          "Quick settings notices a Bluetooth adapter that shows up late",
+          "A new PC has no printer on it; a PC that printed with one keeps it",
+          "Pages and words that were cut off have their room"
         ]
       },
       "group": "desktop"
