@@ -32,16 +32,19 @@ pub fn order(id: &str) -> u8 {
 
 pub fn run() -> i32 {
     let (mut a, _) = App::new();
-    let mut answered = false;
+    let mut unasked = None;
     // (asked again when nobody answers: "nothing to update" off an old list isn't true)
     for wait in [0, 3, 8] {
         std::thread::sleep(std::time::Duration::from_secs(wait));
-        if let Some(newer) = check::ask_catalog(&a.cat) {
-            answered = true;
-            if newer {
-                a.cat = catalog::load();
+        match check::ask_catalog(&a.cat) {
+            Ok(newer) => {
+                unasked = None;
+                if newer {
+                    a.cat = catalog::load();
+                }
+                break;
             }
-            break;
+            Err(why) => unasked = Some(why),
         }
     }
     a.read_installed();
@@ -94,16 +97,16 @@ pub fn run() -> i32 {
             }
         }
     }
-    let last = last(updated, failed, answered);
+    let last = last(updated, failed, unasked);
     say(last.clone());
     if failed > 0 || last.get("error").is_some() { 1 } else { 0 }
 }
 
-/// The last line. Nobody answered and nothing was updated: that isn't "nothing to update", and it says so.
-fn last(updated: u32, failed: u32, answered: bool) -> serde_json::Value {
+/// The last line. The list couldn't be looked at (why) and nothing was updated: that isn't "nothing to update", and it says so.
+fn last(updated: u32, failed: u32, unasked: Option<&str>) -> serde_json::Value {
     let mut v = json!({"done": true, "updated": updated, "failed": failed});
-    if !answered && updated == 0 && failed == 0 {
-        v["error"] = "The Hearth Store's list couldn't be looked at. Check that this PC is online and try again.".into();
+    if let (Some(why), 0, 0) = (unasked, updated, failed) {
+        v["error"] = why.into();
     }
     v
 }
@@ -112,9 +115,10 @@ fn last(updated: u32, failed: u32, answered: bool) -> serde_json::Value {
 mod tests {
     #[test]
     fn an_unanswered_look_isnt_nothing_to_update() {
-        assert!(super::last(0, 0, false)["error"].as_str().unwrap().contains("online"));
-        for (u, f, answered) in [(0, 0, true), (2, 0, false), (0, 1, false)] {
-            assert!(super::last(u, f, answered).get("error").is_none());
+        let why = Some(crate::check::OFFLINE);
+        assert!(super::last(0, 0, why)["error"].as_str().unwrap().contains("online"));
+        for (u, f, why) in [(0, 0, None), (2, 0, why), (0, 1, why)] {
+            assert!(super::last(u, f, why).get("error").is_none());
         }
     }
 

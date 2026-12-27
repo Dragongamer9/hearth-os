@@ -91,21 +91,41 @@ pub fn check_all(cat: &Catalog, test: bool) -> Seen {
     seen
 }
 
+pub const OFFLINE: &str = "The Hearth Store's list couldn't be looked at. Check that this PC is online and try again.";
+/// The list and its signature are two files: for some minutes after a new one is put up, the website can hand out one of them old.
+pub const RENEWED: &str = "The Hearth Store's list is being renewed right now, so it couldn't be looked at. Try again in a few minutes.";
+
 /// The signed list from hearthos.fun, kept when it's the owner's and newer (catalog::accept_refresh). Asked only when
 /// the image has the key. True: a newer list is in use from now on.
 pub fn refresh_catalog(cat: &Catalog) -> bool {
     ask_catalog(cat).unwrap_or(false)
 }
 
-/// The same; None: nobody answered (so what's here may be old).
-pub fn ask_catalog(cat: &Catalog) -> Option<bool> {
+/// The same; an error, in words: it couldn't be looked at (so what's here may be old). A list that doesn't fit its signature is asked for once
+/// more, past what the website's servers keep; it's never used, and never taken for "nothing newer".
+pub fn ask_catalog(cat: &Catalog) -> Result<bool, &'static str> {
     if crate::paths::fixture().is_some() {
-        return Some(false);
+        return Ok(false);
     }
-    let Some(key) = catalog::built_in_key(&crate::paths::signing_key()) else { return Some(false) };
-    let text = net::fetch(CATALOG_URL, 1_000_000, 20).ok()?;
-    let sig = net::fetch(&format!("{CATALOG_URL}.sig"), 1_000, 20).ok()?;
-    Some(catalog::accept_refresh(&key, &text, &String::from_utf8_lossy(&sig), cat.serial).unwrap_or(false))
+    let Some(key) = catalog::built_in_key(&crate::paths::signing_key()) else { return Ok(false) };
+    let get = |past: &str| -> Result<(Vec<u8>, String), &'static str> {
+        let text = net::fetch(&format!("{CATALOG_URL}{past}"), 1_000_000, 20).map_err(|_| OFFLINE)?;
+        let sig = net::fetch(&format!("{CATALOG_URL}.sig{past}"), 1_000, 20).map_err(|_| OFFLINE)?;
+        Ok((text, String::from_utf8_lossy(&sig).into_owned()))
+    };
+    let (text, sig) = get("")?;
+    taken(&key, &text, &sig, cat.serial).or_else(|_| {
+        let (text, sig) = get(&format!("?{}", crate::files::now()))?;
+        taken(&key, &text, &sig, cat.serial)
+    })
+}
+
+/// What was handed out, looked at: is it newer (and kept)? One that isn't whole and signed says nothing about what's new.
+fn taken(key: &[u8; 32], text: &[u8], sig: &str, serial: u64) -> Result<bool, &'static str> {
+    if !catalog::verify(key, text, sig) {
+        return Err(RENEWED);
+    }
+    catalog::accept_refresh(key, text, sig, serial).map_err(|_| "The Hearth Store's new list couldn't be saved on this PC. Is the drive full?")
 }
 
 /// Updates ready to tell about: (app name, version, updates itself).
@@ -187,4 +207,22 @@ pub fn daily() -> i32 {
     let _ = release::write_seen(&seen);
     println!("hearth-store: checked {} apps{}", seen.apps.len(), if seen.offline { " (offline)" } else { "" });
     0
+}
+
+#[cfg(test)]
+mod asked {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    #[test]
+    fn a_list_with_the_signature_of_another_isnt_nothing_new() {
+        let k = SigningKey::from_bytes(&[7; 32]);
+        let sign = |t: &[u8]| k.sign(t).to_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let (old, new) = (br#"{"serial": 4, "apps": []}"#, br#"{"serial": 5, "apps": []}"#);
+        let key = k.verifying_key().to_bytes();
+        assert_eq!(taken(&key, new, &sign(old), 4), Err(RENEWED));
+        assert_eq!(taken(&key, old, &sign(new), 4), Err(RENEWED));
+        assert_eq!(taken(&key, old, "", 4), Err(RENEWED));
+        assert_eq!(taken(&key, old, &sign(old), 4), Ok(false), "the one that's here already");
+    }
 }
