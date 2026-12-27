@@ -11,5 +11,5 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android; sudo podman pull -q ghcr.io/dragongamer9/hearth-peppermint:testing
           say() { cut -c1-600 | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | sed "s/^/::notice title=$1::/"; echo; }
           r() { sudo podman run --rm --network=none ghcr.io/dragongamer9/hearth-peppermint:testing sh -c "$1" 2>&1; }
-          r 'cat /usr/games/steam' | say script
-          r 'readlink -f $(command -v steam); ls -l /usr/bin/steam; dpkg -L steam-installer; dpkg -l steam-installer | tail -1; cat /usr/share/applications/steam*.desktop; for x in Xwayland labwc zenity xprop xwininfo xdotool wtype import grim gamescope vulkaninfo; do echo "$x: $(command -v $x)"; done' | say files
+          r 'cat /usr/games/steam' > st; for n in 0 1 2 3 4 5; do tail -c +$((3500 + n * 3000)) st | head -c 3000 | say script$n; done
+          r 'dpkg -S /usr/games/steam; ls -l /usr/lib/steam /usr/share/steam; ls -l /usr/lib/*/dri | head -5; ls /usr/share/vulkan/icd.d; ls /usr/share/icons/hicolor/*/apps/steam*; grep -rn steam /etc/skel /usr/share/applications -l | head' | say files
