@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 347,
+  "serial": 348,
   "apps": [
     {
       "id": "command-center",
@@ -2559,15 +2559,14 @@
       "partId": "hearth-text",
       "part": {
         "id": "hearth-text",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-text",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-text-1.18.1/hearth-text-1.18.1.tar.gz",
-        "sha256": "7771a37b10051785eafa3b16054e0b6e0a54c123b59da5d994309619b3472f38",
-        "size": 3041491,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-text-1.18.2/hearth-text-1.18.2.tar.gz",
+        "sha256": "0593bfd5a9e5c9fc4bc8da90ddd9dbdf27085cbf830ddd1cba0834e35109235b",
+        "size": 3031387,
         "notes": [
-          "Edit layout: move, size, hide and add back any part, right in the app",
-          "Your layout is kept for each app"
+          "Keeps a copy of what you type and offers it back after a crash"
         ]
       }
     },
