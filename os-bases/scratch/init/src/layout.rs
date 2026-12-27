@@ -44,6 +44,10 @@ pub fn person_folders(person: &Path) -> Vec<String> {
     for d in PERSON {
         let _ = std::fs::create_dir_all(person.join(d));
     }
+    for d in crate::held::APART_OF_A_PERSON {
+        // (only for somebody new: a folder that's there stays what it is)
+        let _ = crate::held::apart(&person.join(d));
+    }
     for (win, linux) in APPDATA {
         let _ = std::fs::create_dir_all(person.join(win));
         let link = person.join(linux);
@@ -126,7 +130,8 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     let mut said = Vec::new();
     let _ = std::fs::create_dir_all("/data");
     let kept = match data {
-        Some(dev) if mount(&dev, "/data", "ext4", libc::MS_NOATIME) => Kept::Disk(dev),
+        // (early.rs opened it, whichever kind it is)
+        Some(dev) if crate::crash::mounted("/data") => Kept::Disk(dev),
         Some(dev) => {
             said.push(format!("couldn't open the data partition {dev}: your files are kept in memory until restart"));
             mount("tmpfs", "/data", "tmpfs", 0);

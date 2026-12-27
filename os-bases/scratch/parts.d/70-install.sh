@@ -13,6 +13,8 @@ ln -sfn /bin/hearth-install "$root/usr/libexec/nimbus/hearth-install"
 [ -e "$root/etc/shadow" ] || { printf 'root:!*:::::::\n' > "$root/etc/shadow"; chmod 600 "$root/etc/shadow"; }
 # The Debian edition's homes are /var/home/NAME: a PC that moved from it has that written down in many places (Steam's libraries, Flatpak).
 mkdir -p "$root/var"; [ -e "$root/var/home" ] || ln -sfn ../home "$root/var/home"
+# Which kinds of partition for people's files this system opens (init/src/held.rs): one that can't open a PC's is never put on it.
+mkdir -p "$root/usr/share/hearth"; printf 'ext4\nbtrfs\n' > "$root/usr/share/hearth/files-kinds"
 # Which Hearth OS this is, for the Store: its own ("scratch"), so nothing built for Debian is ever put in. Not a version
 # number: the owner picks those.
 mkdir -p "$root/usr/share/nimbus" "$root/usr/share/hearth/store"

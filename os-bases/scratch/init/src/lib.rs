@@ -15,6 +15,7 @@ pub mod gpt;
 pub mod gpu;
 pub mod graphics;
 pub mod hardware;
+pub mod held;
 pub mod home;
 pub mod moving;
 pub mod install;

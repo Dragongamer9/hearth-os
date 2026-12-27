@@ -101,11 +101,107 @@ pub fn resize(at: &Path, bytes: Option<u64>) -> Result<()> {
 /// Bytes that can still be used on it. The kernel's own answer leaves out the emptied parts of a drive it may only read (a stick's locked
 /// ones), so it's counted from what's used: everything twice that's kept twice, and a little kept for btrfs itself.
 pub fn free(at: &Path, total: u64) -> Result<u64> {
+    Ok(free_of(total, &spaces(at)?))
+}
+
+/// (flags, size, used) of each kind of space.
+fn spaces(at: &Path) -> Result<Vec<u64>> {
     let f = File::open(at)?;
     let mut b = vec![0u64; 2 + 3 * 64];
     b[0] = 64;
     call(&f, 0xc010_9414, b.as_mut_ptr().cast())?;
-    Ok(free_of(total, &b[2..2 + 3 * (b[1].min(64) as usize)]))
+    let n = b[1].min(64) as usize;
+    b.truncate(2 + 3 * n);
+    Ok(b.split_off(2))
+}
+
+/// How full it really is. Btrfs hands out room in large pieces, for files or for its own records; when one kind has none left and there's no piece
+/// left to hand out, it's full, whatever the other kind still has.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Room {
+    pub total: u64,
+    /// Not handed out yet.
+    pub unallocated: u64,
+    /// Left in what its records have.
+    pub records: u64,
+    /// Left in what files have.
+    pub files: u64,
+}
+
+impl Room {
+    fn of(total: u64, spaces: &[u64]) -> Room {
+        let (mut given, mut records, mut files, mut own) = (0, 0u64, 0, 0);
+        for s in spaces.chunks_exact(3) {
+            let left = s[1].saturating_sub(s[2]);
+            match s[0] & 7 {
+                _ if s[0] & (1 << 49) != 0 => {
+                    own = s[1];
+                    continue;
+                }
+                k if k & 1 != 0 => files += left,
+                4 => records += left,
+                _ => {}
+            }
+            given += s[1] * if s[0] & (3 << 4) != 0 { 2 } else { 1 };
+        }
+        Room { total, unallocated: total.saturating_sub(given), records: records.saturating_sub(own), files }
+    }
+
+    /// Signing in could fail: it needs room for small files and for the records about them.
+    pub fn low(&self) -> bool {
+        self.unallocated < 1 << 30 && (self.records < 96 << 20 || self.files < 96 << 20)
+    }
+}
+
+pub fn room(at: &Path, dev: &str) -> Result<Room> {
+    sync(&File::open(at)?)?;
+    let total = superblock(dev).ok_or_else(|| Error::from(std::io::ErrorKind::InvalidData))?.total;
+    Ok(Room::of(total, &spaces(at)?))
+}
+
+/// It has no room left, and its partition is bigger (`all` bytes): grows into the rest, in two steps, so that its records and files each get some.
+/// Tried with not one block left (tests.d/86-btrfs-full.sh): given everything at once, on a drive of 50 GB and more, the first folder took all of
+/// it for records and no file fitted; and any file, however small, first takes room for files. So: a part of it and folders, then the rest and a file.
+/// Going on after a power cut in the middle is the same again. How many bytes bigger it is.
+pub fn grow_when_full(at: &Path, dev: &str, all: u64) -> Result<u64> {
+    use std::os::fd::AsRawFd;
+    let was = room(at, dev)?.total;
+    let slack = all.saturating_sub(was);
+    if slack < 16 << 20 {
+        return Ok(0);
+    }
+    if slack > 1 << 30 {
+        resize(at, Some((was + (512 << 20)) >> 16 << 16))?;
+        for i in 0..200 {
+            let d = at.join(format!(".hearth-room-{i}"));
+            match std::fs::create_dir(&d) {
+                Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
+                _ => std::fs::remove_dir(&d)?,
+            }
+        }
+        sync(&File::open(at)?)?;
+    }
+    resize(at, None)?;
+    let p = at.join(".hearth-room");
+    let f = File::options().write(true).create(true).truncate(true).open(&p)?;
+    let r = unsafe { libc::fallocate(f.as_raw_fd(), 0, 0, 1 << 20) };
+    let e = Error::last_os_error();
+    let _ = std::fs::remove_file(&p);
+    if r != 0 {
+        return Err(e);
+    }
+    sync(&f)?;
+    Ok(room(at, dev)?.total.saturating_sub(was))
+}
+
+/// The checksum Btrfs keeps with its blocks (CRC-32C).
+pub fn crc32c(b: &[u8]) -> u32 {
+    !b.iter().fold(!0u32, |c, x| (0..8).fold(c ^ *x as u32, |c, _| if c & 1 != 0 { c >> 1 ^ 0x82f6_3b78 } else { c >> 1 }))
+}
+
+/// Is this first block a Btrfs', and what it was when it was written? (Another kind of checksum than Hearth's own: taken as it is.)
+pub fn whole(b: &[u8]) -> bool {
+    b.len() >= 4096 && b[0x40..0x48] == *b"_BHRfS_M" && (b[0xc4..0xc6] != [0, 0] || b[..4] == crc32c(&b[0x20..4096]).to_le_bytes())
 }
 
 /// `spaces`: (flags, size, used) of each kind of space.
@@ -287,6 +383,25 @@ mod tests {
         // data once, metadata twice, and the reserve that's in the metadata
         assert_eq!(free_of(100 * G, &[1, 60 * G, 10 * G, 4 | 1 << 5, 2 * G, G, 1 << 49, G, G]), 87 * G);
         assert_eq!(free_of(G, &[1, G, G]), 0);
+    }
+
+    #[test]
+    fn full_is_seen_as_it_was_measured() {
+        const M: u64 = 1 << 20;
+        // (flags: files 1, records 4, twice 1 << 5, what it keeps for itself 1 << 49; the numbers are 86-btrfs-full's, on 64 GB)
+        let r = |total: u64, files: (u64, u64), records: (u64, u64), own: u64| Room::of(total * M, &[1, files.0 * M, files.1 * M, 4 | 1 << 5, records.0 * M, records.1 * M, 2 | 1 << 5, 8 * M, 0, 1 << 49, own * M, 0]);
+        let large = r(63488, (61423, 61423), (1024, 1014), 5);
+        assert_eq!((large.unallocated / M, large.records / M, large.files), (1, 5, 0));
+        assert!(large.low());
+        assert!(r(63488, (52232, 52224), (5620, 5595), 20).low(), "tiny files");
+        assert!(r(63488, (61423, 30000), (1024, 1014), 5).low(), "half its files deleted, and still no room for one record");
+        assert!(!r(65536, (62447, 61423), (1280, 1014), 5).low(), "grown");
+        assert!(!r(500000, (61423, 61423), (1024, 1014), 5).low(), "there's more to hand out");
+    }
+
+    #[test]
+    fn its_checksum_is_the_known_one() {
+        assert_eq!(crc32c(b"123456789"), 0xe306_9283);
     }
 
     #[test]

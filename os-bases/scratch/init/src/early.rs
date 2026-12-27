@@ -15,7 +15,7 @@ use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::process::Command;
 
-use crate::{etc, gpt, gpu, keep, layers, layout, slots};
+use crate::{etc, gpt, gpu, held, keep, layers, layout, slots};
 
 /// Set for the second hearth-init, the one started from the updated system.
 const SECOND: &str = "HEARTH_UPDATED_ROOT";
@@ -142,12 +142,18 @@ fn open_data(dev: &str, say: Say) {
             Err(e) => problem(say, &format!("couldn't use all of this drive for your files: {e}")),
         }
     }
-    repair(dev, say);
-    let opened = mount(dev, "/data", "ext4", libc::MS_NOATIME, "").or_else(|e| {
-        say(&format!("the data partition didn't open ({e}): looking for a fault in it"));
-        let _ = Command::new("/bin/e2fsck").args(["-f", "-y", dev]).output();
-        mount(dev, "/data", "ext4", libc::MS_NOATIME, "")
-    });
+    let opened = match held::says(dev, &Path::new("/boot/efi").join(held::NOTE)) {
+        held::Says::Is(held::Kind::Ext4) => {
+            repair(dev, say);
+            mount(dev, "/data", "ext4", libc::MS_NOATIME, "").or_else(|e| {
+                say(&format!("the data partition didn't open ({e}): looking for a fault in it"));
+                let _ = Command::new("/bin/e2fsck").args(["-f", "-y", dev]).output();
+                mount(dev, "/data", "ext4", libc::MS_NOATIME, "")
+            })
+        }
+        held::Says::Unknown => Err(std::io::Error::other("it isn't clear what's on it, so nothing was tried on it")),
+        says => open_btrfs(dev, says, say),
+    };
     match opened {
         Ok(()) => {
             if grow.exists() {
@@ -162,6 +168,44 @@ fn open_data(dev: &str, say: Say) {
         // layout.rs says it and keeps your files in memory
         Err(e) => problem(say, &format!("the data partition {dev} can't be opened ({e}); nothing on it was changed. Recovery on the Hearth USB stick can look at it")),
     }
+}
+
+/// Btrfs, in the steps of held.rs. When it can only be read, it's opened beneath /data with what's changed kept in memory on top: everybody signs in
+/// with their files there, and is told.
+fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
+    let mut mend = || {
+        let ok = Command::new(held::tool()).args(["rescue", "super-recover", "-y", dev]).output().is_ok_and(|o| matches!(o.status.code(), Some(0 | 2)));
+        say(if ok { "the first block of your files' partition was damaged: put right from its copy" } else { "the first block of your files' partition is damaged and couldn't be put right" });
+        ok
+    };
+    let opened = held::open(says, &held::options(dev), &mut |flags, options| {
+        if flags & libc::MS_RDONLY == 0 {
+            return mount(dev, "/data", "btrfs", flags, options);
+        }
+        std::fs::create_dir_all(held::BENEATH)?;
+        mount(dev, held::BENEATH, "btrfs", flags, options)
+    }, &mut mend)?;
+    match opened {
+        held::Opened::Whole => {}
+        held::Opened::Older => problem(say, "your files' partition had a fault in its newest records: it was opened as it was a moment before. What was saved in the last seconds before the PC went off may be missing"),
+        held::Opened::ToRead => {
+            let now = "/run/hearth/files-now";
+            for d in ["upper", "work"] {
+                std::fs::create_dir_all(format!("{now}/{d}"))?;
+            }
+            mount("hearth-files", "/data", "overlay", libc::MS_NOATIME, &format!("lowerdir={},upperdir={now}/upper,workdir={now}/work", held::BENEATH))?;
+            let why = "your files' partition is damaged and can only be read: your files are all shown, but nothing you change or save now is kept when the PC turns off. Copy what matters to another drive, then start Hearth's USB stick and pick Recovery";
+            let _ = std::fs::write(held::READ_ONLY, why);
+            problem(say, why);
+            return Ok(());
+        }
+    }
+    match held::make_room(Path::new("/data"), dev) {
+        Ok(Some(l)) => problem(say, &l),
+        Ok(None) => {}
+        Err(e) => problem(say, &format!("your drive is full, and the room kept aside couldn't be used ({e}): delete something you don't need")),
+    }
+    Ok(())
 }
 
 /// e2fsck's quick look (the journal, and a full check only when the disk wasn't closed properly or it's due), and a
@@ -200,7 +244,7 @@ fn grow_partition(dev: &str) -> std::io::Result<Option<u64>> {
     Ok(Some(sectors * g.sector / 1_000_000))
 }
 
-/// Has ext4 use all of its partition (while it's open: the kernel does it).
+/// Has ext4 use all of its partition (while it's open: the kernel does it). Only a USB stick asks for it, and a stick is always ext4.
 fn grow_files(dev: &str) -> std::io::Result<()> {
     let name = dev.trim_start_matches("/dev/");
     let sectors: u64 = std::fs::read_to_string(format!("/sys/class/block/{name}/size"))?.trim().parse().map_err(|_| std::io::ErrorKind::InvalidData)?;
@@ -304,9 +348,15 @@ fn put_on_top(entry: &str, set: &layers::Set, nvidia: Option<gpu::Choice>, tryin
 pub fn settle(kept: bool) -> Vec<String> {
     let mut said = Vec::new();
     let base = if kept { "/data/system/etc" } else { "/run/hearth/etc" };
+    // Files that can only be read (held.rs): this PC's own settings lie beneath, and what's changed now is kept in memory. (What's in memory
+    // on top of them is an overlay itself, and Linux doesn't put another one's changes on that.)
+    let beneath = format!("{}/system/etc/upper", held::BENEATH);
+    let to_read = kept && Path::new(held::READ_ONLY).exists();
+    let base = if to_read { "/run/hearth/etc-now" } else { base };
+    let lower = if to_read && Path::new(&beneath).is_dir() { format!("{beneath}:/etc") } else { "/etc".into() };
     let try_at = |base: &str, said: &mut Vec<String>| {
         said.extend(etc::prepare(Path::new("/etc"), Path::new(base)));
-        mount("hearth-etc", "/etc", "overlay", 0, &format!("lowerdir=/etc,upperdir={base}/upper,workdir={base}/work"))
+        mount("hearth-etc", "/etc", "overlay", 0, &format!("lowerdir={lower},upperdir={base}/upper,workdir={base}/work"))
     };
     if let Err(e) = try_at(base, &mut said) {
         said.push(format!("couldn't open this PC's own settings (/etc): {e}; changes to them last until the next start"));

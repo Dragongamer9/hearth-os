@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use crate::early::mount;
 use crate::gpt::{self, Gpt, Part};
 use crate::update::{copy_checked, copy_onto, stage};
-use crate::{drives, keep, layers, layout, moving, slots};
+use crate::{drives, held, keep, layers, layout, moving, slots};
 
 const GIB: u64 = 1 << 30;
 const MIB: u64 = 1 << 20;
@@ -189,6 +189,8 @@ pub struct Plan {
     pub look: Value,
     pub firmware: bool,
     pub kargs: Vec<String>,
+    /// What the partition for people's files is made as (held.rs). Not a question on any page.
+    pub files: held::Kind,
     /// A PC that moves here from Hearth OS on Debian: its people and settings (moving.rs). Their folders stay where they are.
     pub from: Option<moving::Brought>,
 }
@@ -256,6 +258,7 @@ pub fn check_plan(v: &Value) -> R<Plan> {
         look: v["look"].clone(),
         firmware: v["firmware"].as_bool().unwrap_or(true),
         kargs,
+        files: if v["files"] == "btrfs" { held::Kind::Btrfs } else { held::Kind::Ext4 },
         from: None,
     })
 }
@@ -731,9 +734,14 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
     let dev = |q: &Part| gpt::part_dev(&p.disk, q.number);
     stage("format", 4.0, "Preparing the drive");
     format_esp(&dev(&at.esp), sector)?;
-    let out = Command::new("/bin/mke2fs")
-        .args(ext4_options(&p.disk))
-        .arg(dev(&at.data))
+    // (a PC that moves from Debian has its files on Debian's own Btrfs; this partition holds only the system's there, and stays ext4)
+    let files = if p.from.is_some() { held::Kind::Ext4 } else { p.files };
+    let mut make = Command::new(if files == held::Kind::Btrfs { "mkfs.btrfs" } else { "/bin/mke2fs" });
+    match files {
+        held::Kind::Btrfs => make.args(held::make_words(&dev(&at.data), at.data.sectors() * sector)),
+        held::Kind::Ext4 => make.args(ext4_options(&p.disk)).arg(dev(&at.data)),
+    };
+    let out = make
         .output()
         .map_err(|e| format!("the partition for your files can't be made: {e}"))?;
     if !out.status.success() {
@@ -766,7 +774,18 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
     let mut state = slots::State::new("a");
     state.before = Some("b".into());
     slots::write(&esp.join("hearth"), &state).map_err(e2s)?;
-    let data = open_at(&dev(&at.data), "data", "ext4", "")?;
+    let data = match files {
+        held::Kind::Ext4 => open_at(&dev(&at.data), "data", "ext4", "")?,
+        held::Kind::Btrfs => {
+            std::fs::write(esp.join(held::NOTE), "btrfs\n").map_err(e2s)?;
+            let data = open_at(&dev(&at.data), "data", "btrfs", &held::options(&dev(&at.data)))?;
+            for d in held::APART {
+                held::apart(&data.join(d)).map_err(|e| format!("the folder {d} can't be made: {e}"))?;
+            }
+            held::apart(&data.join("programdata/swap")).map_err(e2s)?;
+            data
+        }
+    };
     set_up(p, src, &data)?;
     stage("finish", 95.0, "Finishing up");
     // Everything's on the drive itself before it's called finished.
