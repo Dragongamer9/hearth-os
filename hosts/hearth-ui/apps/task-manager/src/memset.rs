@@ -641,7 +641,7 @@ pub fn acted(a: &mut App, stage: String, o: run::Output) -> Task<Msg> {
         return refresh(a);
     }
     let notes: Vec<String> = r.get("notes").and_then(Value::as_array).map(|l| l.iter().map(s_of).collect()).unwrap_or_default();
-    let blocked = notes.iter().any(|n| n.contains("yours wins"));
+    let blocked = notes.iter().any(|n| n.contains("yours wins") || n.contains("applies at the next restart"));
     let joined = notes.join(" · ");
     if let Some(h) = r.get("handedOver").and_then(Value::as_array) {
         a.mem_note = (if h.is_empty() { "Nothing was in the way ✓".into() } else { format!("Your settings are in use now ✓ · kept as {}", h.iter().map(|x| s_of(at(x, "bak"))).collect::<Vec<_>>().join(", ")) }, false);

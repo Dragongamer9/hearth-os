@@ -269,6 +269,7 @@ shot('8-installing')
 must(pc, 'the install ends', app.wait('done', 1200), app.at)
 shot('9-done')
 app.everything('Done')
+say('its log was put aside and begun again %d times while it was read' % app.emptied)
 if HOW == 'touch':
     say('the installer answered every finger within %.1f s (1920x1080, drawn by the processor)' % app.slowest)
 t = pc.run('mkdir -p /run/look; for p in /dev/vdb?*; do mount -o ro $p /run/look 2>/dev/null || continue; grep -rhoa "^sam:.6.[^:]*" /run/look --include=shadow; find /run/look -name timezone -path "*etc*" -exec cat {} +; grep -rl %s /run/look --include="*.json" --include="*.log" --include="*.txt"; umount /run/look; done' % password, 200)[0]
@@ -276,7 +277,7 @@ m = re.search(r'sam:(\$6\$([^$\s]+)\$\S+)', t)
 hashed = m and subprocess.run(['openssl', 'passwd', '-6', '-salt', m[2], password], capture_output=True, text=True).stdout.strip()
 check('the password that was typed is the person\'s, hashed', m and hashed == m[1], re.sub(r'\$6\$\S+', '(a hash)', t))
 check('the time zone that was picked is there', re.search('^%s$' % ZONE, t, re.M), re.sub(r'\$6\$\S+', '(a hash)', t))
-ASKED = pc.run('grep "^sound " /run/log/installer.log | sort | uniq -c | tr "\\n" " "')[0]
+ASKED = pc.run('cat /run/log/installer.log.2 /run/log/installer.log.1 /run/log/installer.log 2>/dev/null | grep "^sound " | sort | uniq -c | tr "\\n" " "')[0]
 if HOW == 'pad':
     app.do('restart')
 else:

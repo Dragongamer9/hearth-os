@@ -309,8 +309,74 @@ class HandOver(unittest.TestCase):
         self.assertIn('title: "Custom size"', q)
 
 
-if __name__ == '__main__':
-    unittest.main()
+
+class PackedMemoryIsNeverLost(unittest.TestCase):
+    """Dec 27, 2026: right after swapoff udev still had zram0 open, the kernel said busy, and packed memory was off until a restart, while
+    Settings said "Saved ✓"."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.base = os.path.join(self.d, 'block/zram0')
+        os.makedirs(self.base)
+        for f, t in (('disksize', str(4 * GIB)), ('comp_algorithm', 'lzo [zstd] lz4'), ('mm_stat', '0 0 0'), ('reset', '')):
+            with open(os.path.join(self.base, f), 'w') as o:
+                o.write(t)
+        self.on, self.clock, self.busy_until, self.refused = True, 0.0, 0.0, ()
+        real = open
+
+        def fake_open(p, mode='r', *a, **k):
+            if 'w' in mode and p == os.path.join(self.base, 'reset') and self.clock < self.busy_until:
+                raise OSError(16, 'Device or resource busy')
+            f = real(p, mode, *a, **k)
+            if 'w' in mode and p == os.path.join(self.base, 'disksize') and self.refused:
+                write = f.write
+                f = mock.MagicMock(wraps=f)
+                f.__enter__.return_value.write = lambda t: (_ for _ in ()).throw(OSError(12, 'Cannot allocate memory')) if t in self.refused else write(t)
+                f.__exit__.side_effect = lambda *x: f.close()
+            return f
+
+        def run(cmd, timeout=60, inp=None):
+            what = os.path.basename(cmd[0])
+            if what in ('swapon', 'swapoff'):
+                self.on = what == 'swapon'
+            return 0, '', ''
+
+        def sleep(t):
+            self.clock += t
+        for p in (mock.patch.object(hm, 'SYS', self.d), mock.patch.object(hm, 'run', run), mock.patch.object(hm.time, 'sleep', sleep), mock.patch.object(hm.time, 'monotonic', lambda: self.clock),
+                  mock.patch.object(hm, 'swaps', lambda root=None: [{'path': '/dev/zram0'}] if self.on else []), mock.patch.object(hm, 'meminfo', lambda root=None: {'MemAvailable': 8 * GIB}),
+                  mock.patch.object(hm, 'open', fake_open, create=True)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(shutil.rmtree, self.d)
+
+    def size(self):
+        with open(os.path.join(self.base, 'disksize')) as f:
+            return int(f.read()) // GIB
+
+    def test_busy_for_a_moment(self):
+        self.busy_until, log = 3.0, []
+        self.assertTrue(hm.zram_setup(2, 'lz4', log))
+        self.assertEqual((self.on, self.size(), log), (True, 2, []))
+
+    def test_busy_for_good_it_stays_on_and_says_so(self):
+        self.busy_until, log = 9e9, []
+        self.assertTrue(hm.zram_setup(2, 'lz4', log))
+        self.assertEqual((self.on, self.size()), (True, 4))
+        self.assertIn('stays as it was', log[0])
+        self.assertIn(hm.LATER, log[0])
+
+    def test_a_size_the_kernel_refuses_brings_the_old_one_back(self):
+        self.refused, log = (str(2 * GIB),), []
+        self.assertTrue(hm.zram_setup(2, 'lz4', log))
+        self.assertEqual((self.on, self.size()), (True, 4))
+        self.assertIn('Cannot allocate memory', log[0])
+        self.assertIn(hm.LATER, log[0])
+
+    def test_the_pages_dont_call_that_saved(self):
+        for f in ('hosts/linux/desktop/shell/MemorySettings.qml', 'hosts/hearth-ui/apps/task-manager/src/memset.rs', 'hosts/hearth-ui/apps/settings/src/cats/system.rs'):
+            with open(os.path.join(REPO, f)) as o:
+                self.assertIn('"%s"' % hm.LATER, o.read(), f)
 
 
 class OldDefaultsKept(unittest.TestCase):
@@ -422,3 +488,7 @@ class LaptopFreeze114(unittest.TestCase):
 
 
 LaptopFreeze114.real_cpu_facts = staticmethod(load().cpu_facts)
+
+
+if __name__ == '__main__':
+    unittest.main()

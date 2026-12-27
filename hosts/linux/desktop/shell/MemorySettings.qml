@@ -60,8 +60,9 @@ Item {
                 try { r = JSON.parse(last); } catch (e) {}
                 const notes = (r.notes || []).join(" · ");
                 if (act.then) { const t = act.then; act.then = null; t(r); return; }
-                // 1.14: a value one of your own files sets isn't in use, so it isn't "Saved ✓" for that part
-                const blocked = (r.notes || []).some(n => n.indexOf("yours wins") >= 0);
+                // 1.14: a value one of your own files sets isn't in use, so it isn't "Saved ✓" for that part; nor is a size that
+                // couldn't be changed while it's in use (hearth-memory, LATER)
+                const blocked = (r.notes || []).some(n => n.indexOf("yours wins") >= 0 || n.indexOf("applies at the next restart") >= 0);
                 if (r.handedOver) ms.say(r.handedOver.length ? "Your settings are in use now ✓ · kept as " + r.handedOver.map(h => h.bak).join(", ") : "Nothing was in the way ✓", false);
                 else ms.say((r.tried ? "Tried until the next restart" : blocked ? "Saved, but not all in use" : "Saved ✓") + (notes ? " · " + notes : ""), blocked);
                 ms.refresh();

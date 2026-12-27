@@ -1723,12 +1723,13 @@ pub fn rotate(dir: &Path, max: u64) {
         }
         let (one, two) = (p.with_extension("log.1"), p.with_extension("log.2"));
         let _ = std::fs::rename(&one, &two);
-        if std::fs::copy(&p, &one).is_ok() {
-            // Opened for appending by whoever writes it, so emptying it is safe.
-            if let Ok(f) = std::fs::OpenOptions::new().write(true).open(&p) {
-                let _ = f.set_len(0);
-            }
-        }
+        // Opened for appending by whoever writes it, so emptying it is safe. What they wrote while it was copied is copied too.
+        let aside = || -> std::io::Result<()> {
+            let (mut from, mut to) = (std::fs::OpenOptions::new().read(true).write(true).open(&p)?, std::fs::File::create(&one)?);
+            while std::io::copy(&mut from, &mut to)? > 0 {}
+            from.set_len(0)
+        };
+        let _ = aside();
     }
 }
 

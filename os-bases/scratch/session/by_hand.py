@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The installer on a virtual PC's screen, used with one thing in the hands: a keyboard, a controller, a mouse or a finger (drive_install.py, drive_move.py).
 It steers by what the installer says of itself in a test's virtual PC (/run/log/installer.log)."""
+import hashlib
 import re
 import time
 
@@ -10,24 +11,40 @@ KEYS = ['1234567890', 'qwertyuiop', 'asdfghjkl-', ' zxcvbnm.']     # the install
 DIRS = ('down', 'right', 'up', 'left')
 
 
+# What's new in the log since line N, and its sum. Over 2 MB a log is put aside (LOG.1) and goes on empty (init/src/services.rs, rotate): the
+# end of the old one is read too. The installer says where something is only when it moves, so one line lost there and the finger went where
+# the time zones had been (run 52112062461).
+SINCE = '''f=%s; n=%d; o=/tmp/said-since; : > $o
+[ $(wc -l < $f) -ge $((n - 1)) ] || { tail -n +$n $f.1 >> $o 2>/dev/null; echo @@emptied >> $o; n=1; }
+tail -n +$n $f >> $o; cat $o; echo "@@sum $(md5sum < $o | cut -c1-32)"'''
+
+
 class Installer:
     """The installer on the virtual PC's screen, and one way of using it."""
+    LOG = '/run/log/installer.log'
 
     def __init__(self, pc, how):
         self.pc, self.how = pc, how
         self.line, self.at, self.focus = 1, '', ''
         self.here, self.stops, self.boxes, self.size = [], {}, {}, (1280, 800)
-        self.lifted, self.slowest = 0, 0.0
+        self.lifted, self.slowest, self.emptied = 0, 0.0, 0
         self.points = how in ('touch', 'mouse')     # goes straight to a spot, not from control to control
 
     def read(self):
         """What it said since; whether there was anything."""
-        # (a log is emptied when it's 2 MB: then it's read from its start)
-        said = self.pc.run('f=/run/log/installer.log; n=%d; [ $(wc -l < $f) -ge $((n - 1)) ] || { echo @@emptied; n=1; }; tail -n +$n $f' % self.line)[0]
-        if said.startswith('@@emptied'):
-            self.line, said = 1, said[len('@@emptied'):].lstrip('\n')
-        lines = said.split('\n') if said else []
-        self.line += len(lines)
+        said = self.pc.run(SINCE % (self.LOG, self.line))[0]
+        for _ in range(5):          # (the line drops a letter now and then, and a place with a figure missing is another place: the sum tells)
+            text, _, sum_ = said.rpartition('@@sum ')
+            if hashlib.md5(text.encode()).hexdigest() == sum_.strip():
+                break
+            said = self.pc.run('cat /tmp/said-since; echo "@@sum $(md5sum < /tmp/said-since | cut -c1-32)"')[0]
+        lines = text.split('\n')[:-1]
+        if '@@emptied' in lines:
+            i = lines.index('@@emptied')
+            self.line, self.emptied = 1 + len(lines) - i - 1, self.emptied + 1
+            del lines[i]
+        else:
+            self.line += len(lines)
         for l in lines:
             w = l.split()
             if m := re.match(r'at (\S+) focus (\S+)$', l):
