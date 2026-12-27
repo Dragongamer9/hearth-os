@@ -74,16 +74,20 @@ kill $QS; end
 morning /repo after
 is "after: away once" "$O1" "$GOOD"; is "after: away twice" "$O2" "$GOOD"
 is "the saved settings aren't touched" "$(python3 -c 'import json;print(json.load(open("/root/.config/nimbus/screens.json"))["outputs"]["'$TV'"]["mode"]["w"])')" 2560
+fresh() { rm -f $R/hearth/screens-now.json; }     # (each part by itself: not counted with the ones before)
+fresh
 # lost its settings without going away (as if another program did): once, and not again
 wlr-randr --output $TV --mode 3840x2160 --scale 1 --pos 0,0; sleep 8; is "after: reset without going away" "$(now $TV)" "$GOOD"
 wlr-randr --output $TV --mode 3840x2160 --scale 1 --pos 0,0; sleep 8; is "after: asked for again: left alone" "$(now $TV)" "3840x2160@60 1 0,0"
 python3 /repo/hosts/linux/desktop/shell/hearth-screens restore > /dev/null; sleep 1
+fresh
 # trying 4K in Settings > Display (apply, not kept) while the TV blinks because of it
 python3 /repo/hosts/linux/desktop/shell/hearth-screens apply '{"outputs":{"'$TV'":{"mode":{"w":3840,"h":2160,"r":60},"scale":2}}}' > /dev/null
 unplug $TV; sleep 1; plug $TV; sleep 8; is "after: what you're trying comes back, not the saved one" "$(now $TV)" "3840x2160@60 2 640,0"
 python3 /repo/hosts/linux/desktop/shell/hearth-screens restore > /dev/null; sleep 1
 # a TV that drops out every time: it stops
-n=0; for i in 1 2 3 4 5 6; do unplug $TV; sleep 1; plug $TV; sleep 6; [ "$(now $TV)" = "$GOOD" ] && n=$((n+1)); done; echo "RESULT a TV that keeps dropping: put back $n of 6 times"; [ $n -le 3 ] && ok "it doesn't go round in circles" || bad "put back $n times"
+fresh; n=0; for i in 1 2 3 4 5 6; do unplug $TV; sleep 1; plug $TV; sleep 6; [ "$(now $TV)" = "$GOOD" ] && n=$((n+1)); done; echo "RESULT a TV that keeps dropping: put back $n of 6 times"; [ $n -le 3 ] && ok "it doesn't go round in circles" || bad "put back $n times"
+sleep 140; is "after: still for a while: one more try" "$(now $TV)" "$GOOD"
 grep -iE 'error|reconnect' /tmp/qs.log | grep -iE 'shell.qml|reconnect|variants' | head -5
 kill $QS; end
 
@@ -93,8 +97,8 @@ saved; start || exit 0
 python3 /repo/hosts/linux/desktop/shell/hearth-screens restore > /dev/null
 wlr-randr --output $LCD --on --pos 3688,0; sleep 1
 echo "as it is today: TV $(now $TV), cooler $(now $LCD)"; echo "SHOT today"; sleep 3
-echo "0 0" >&7; echo "-9000 200" >&7; sleep 1; echo "mouse: $(tail -2 /tmp/mouse.log | tr '\n' ' ') $(grep -c 'CI mouse' /tmp/labwc.log); today: the pointer on the cooler's screen: $(cursor $LCD)"
-echo "9000 0" >&7; sleep 1; P=$(cursor $LCD); [ "$P" = yes ] && ok "the fault shows: one quick move jumps the 1000 px gap" || echo "note: the pointer on the cooler's screen after a quick move: $P"
+echo "0 0" >&7; echo "-9000 200" >&7; echo "9 9 12" >&7; sleep 1; echo "today: the pointer on the TV: $(cursor $TV)"; echo "mouse: $(tail -2 /tmp/mouse.log | tr '\n' ' ') $(grep -c 'CI mouse' /tmp/labwc.log); today: the pointer on the cooler's screen: $(cursor $LCD)"
+echo "9000 0" >&7; echo "-9 0 12" >&7; sleep 1; P=$(cursor $LCD); [ "$P" = yes ] && ok "the fault shows: one quick move jumps the 1000 px gap" || echo "note: the pointer on the cooler's screen after a quick move: $P"
 xrandr --listmonitors 2>&1 | head -4 | sed 's/^/today, X11: /'
 python3 - > /ci/face.bgrx <<'P'
 import sys
@@ -114,7 +118,7 @@ one() {  # nothing on the desktop has it
   is "$1: wlr-randr lists" "$(wlr-randr --json | python3 -c 'import json,sys;print(" ".join(o["name"] for o in json.load(sys.stdin) if o["enabled"]))')" "$TV"
   is "$1: X11 programs see" "$(xrandr --listmonitors 2>/dev/null | awk 'NR>1{print $NF}' | tr '\n' ' ')" "$TV "
   is "$1: a screenshot of it" "$(cursor $LCD)" "no such screen"
-  for v in "9000 0" "0 9000" "-9000 0" "0 -9000" "9000 0" "700 30 40"; do echo "$v" >&7; done; sleep 2
+  for v in "9000 0" "0 9000" "-9000 0" "0 -9000" "9000 0" "700 30 40" "-9 -9 12"; do echo "$v" >&7; done; sleep 2
   is "$1: the pointer stays on the TV" "$(cursor $TV)" yes; }
 one lent
 python3 /ci/seen.py | sed 's/^/a Wayland program sees: /'

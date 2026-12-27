@@ -40,6 +40,7 @@ while kill -0 $q 2>/dev/null; do
   grep -aq 'HCI| EDIDS-READ' "$S" && touch "$W/edids"
   n=$(grep -ac 'HCI| AGAIN' "$S"); [ "$n" -gt "$again" ] && { again=$n; touch "$W/edids.again"; }
   n=$(grep -ac 'HCI| SHOT ' "$S"); while [ "$seen" -lt "$n" ]; do seen=$((seen+1)); x=$(tr -d '\r' < "$S" | grep -a 'HCI| SHOT ' | sed -n "${seen}p" | sed 's/.*SHOT //'); case "$x" in tv-*) shot "$x" 0 ;; *) shot "$x" 1 ;; esac; done
+  grep -aq 'HCI| ALL-DONE' "$S" && { sleep 3; kill $q; break; }
   grep -aq 'Entering emergency mode' "$S" && { sleep 2; kill $q; break; }
   [ $(( $(date +%s) - t0 )) -gt 1500 ] && { shot stuck 0; ann error "the virtual PC didn't finish in 25 minutes"; kill $q; break; }
 done
