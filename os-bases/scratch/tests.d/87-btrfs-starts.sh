@@ -77,8 +77,7 @@ FROM="$w/bt-off.img" try first-old-ext4 first-old-ext4 "had a damaged first bloc
 try first-block-cut first "what was saved in the last seconds may be missing"
 try one-copy one-copy - "$there && $all && btrfs scrub start -B /data; btrfs device stats /data; echo SCRUBBED"
 try log log "can only be read"
-try newest newest "as it was a moment before" "$there"; has bt-newest "a moment before"
-FROM="$w/bt-try.img" try newest-again none -            # and the next start is an ordinary one
+try newest newest "can only be read"; hasnt bt-newest DISK-NEARLY-FULL
 # everything that says where anything is, gone: Hearth starts, says so, and wrote nothing there
 try all-roots all-roots "nothing on it was changed" 'echo STILL-STARTS'
 
@@ -99,22 +98,28 @@ cp --sparse=always "$w/bt-off.img" "$w/bt-try.img"; start bt-older "$w/bt-try.im
 mend() { # NAME DAMAGE FROM: Recovery sees it, copies the files off, and puts Hearth on it again with the files kept
   local img="$w/bt-try.img" l; cp --sparse=always "$3" "$img"
   hurt "$1" "$img" "$2"
-  if [ "$2" = log ]; then steps bt-seen < <(echo '[ -e /run/hearth/files-read-only ] && hearth-update cancel | grep "can only be read" && echo ONLY-TO-READ'); start bt-seen "$img" || fail "$1: the start before"; has bt-seen ONLY-TO-READ; fi
+  if [ "$2" = log ] || [ "$2" = newest ]; then steps bt-seen < <(echo '[ -e /run/hearth/files-read-only ] && hearth-update cancel | grep "can only be read" && echo ONLY-TO-READ'); start bt-seen "$img" || fail "$1: the start before"; has bt-seen ONLY-TO-READ; fi
   rm -f "$w/usb-drive.img"; truncate -s 300M "$w/usb-drive.img"; mkfs.vfat -F 32 -n MYSTICK "$w/usb-drive.img" >/dev/null
   { echo "HOW=$2"; cat <<'S'; } > "$w/mend.sh"
 S=/dev/vdc4; hearth-recovery scan > /run/s; cat /run/s; jq -e '.systems[0].fstype == "btrfs"' /run/s || exit 1
 hearth-recovery health $S > /run/h; cat /run/h; f="$(jq -r '.checks[] | select(.id == "files") | .state' /run/h)"
-case $HOW in log|first*|all-roots) [ "$f" = bad ] || exit 1 ;; *) [ "$f" = ok ] || exit 1 ;; esac
+case $HOW in log|first*|newest|all-roots) [ "$f" = bad ] || exit 1 ;; *) [ "$f" = ok ] || exit 1 ;; esac
 if [ $HOW = all-roots ]; then
   hearth-recovery copy-home $S sam /dev/vdd && exit 1; hearth-recovery update $S > /run/u 2>&1 && exit 1; cat /run/u; grep -q "can't be repaired from here" /run/u || exit 1; echo SAID-AND-NOTHING-ELSE; exit 0
 fi
 hearth-recovery copy-home $S sam /dev/vdd || exit 1; mkdir -p /run/u1; mount -t vfat -o ro /dev/vdd /run/u1; [ "$(cat /run/u1/Hearth-files-sam/Documents/letter)" = "Dear Mom" ] || exit 1; umount /run/u1; echo COPIED-OFF
+if [ $HOW = newest ]; then
+  hearth-recovery update $S > /run/u 2>&1 && exit 1; cat /run/u; grep -q "Copy your files to another drive first" /run/u || exit 1
+  hearth-recovery factory-reset $S whole || exit 1; echo RESET-AFTER-COPYING; exit 0
+fi
 hearth-recovery update $S || exit 1; echo PUT-RIGHT
 S
   steps "bt-$1" < "$w/mend.sh"; rm -f "$w/bt-stick.vars"
   SECONDS_MOST=1200 VARS="$w/bt-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/bt-$1" "" -drive "file=$w/bt-$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$img,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c -drive "file=$w/usb-drive.img,format=raw,if=none,id=u" -device virtio-blk-pci,drive=u,addr=0x1d || fail "$1: from the stick"
   quiet "bt-$1"
-  if [ "$2" = all-roots ]; then has "bt-$1" SAID-AND-NOTHING-ELSE; else has "bt-$1" PUT-RIGHT; steps "bt-$1-after" < <(printf '%s\n' "$look" "[ ! -e /run/hearth/files-read-only ] && $there"); start "bt-$1-after" "$img" || fail "$1: it doesn't start after"; has "bt-$1-after" WITH-THE-FILES; hasnt "bt-$1-after" "can only be read"; fi
+  if [ "$2" = all-roots ]; then has "bt-$1" SAID-AND-NOTHING-ELSE
+  elif [ "$2" = newest ]; then has "bt-$1" COPIED-OFF; has "bt-$1" RESET-AFTER-COPYING; steps "bt-$1-after" < <(echo 'getent passwd sam && [ ! -e /run/hearth/problems ] && echo NEW-AGAIN'); start "bt-$1-after" "$img" || fail "$1: after the reset"; has "bt-$1-after" NEW-AGAIN
+  else has "bt-$1" PUT-RIGHT; steps "bt-$1-after" < <(printf '%s\n' "$look" "[ ! -e /run/hearth/files-read-only ] && $there"); start "bt-$1-after" "$img" || fail "$1: it doesn't start after"; has "bt-$1-after" WITH-THE-FILES; hasnt "bt-$1-after" "can only be read"; fi
   echo "RIGHT from the stick: $1"; }
 mend stick-whole none "$w/bt-off.img"
 mend stick-log log "$w/bt-cut.img"

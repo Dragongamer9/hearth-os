@@ -528,27 +528,22 @@ fn mend_btrfs(s: &Sys, dev: &str) -> R<bool> {
     let to = at.to_string_lossy().into_owned();
     let safe = libc::MS_NOSUID | libc::MS_NODEV;
     let open_it = || {
-        let r = held::open(s.files, &held::options(dev), &mut |flags, o| held::step(dev, &to, flags | safe, o), &mut || first_block(dev));
+        let r = held::open(s.files, &held::options(dev), &mut |flags, o| mount(dev, &to, "btrfs", flags | safe, o), &mut || first_block(dev));
         if r.is_ok() {
             unsafe { libc::sync() };
             drop(Mounted(at.clone()));
         }
         r.ok()
     };
-    match open_it() {
-        Some(held::Opened::Whole) => return Ok(s.files == held::Says::Damaged),
-        Some(held::Opened::Older) => {
-            println!("log: your files' partition was opened from its records of a moment before");
-            return Ok(true);
-        }
-        _ => {}
+    if open_it() == Some(held::Opened::Whole) {
+        return Ok(s.files == held::Says::Damaged);
     }
     stage("files", 3.0, "Repairing your files' partition (this can take a while)");
     // Everything but the log can be read: without it, the last seconds before the PC went off are lost, and nothing else.
     if btrfs::superblock(dev).is_some_and(|b| b.log) && mount(dev, &to, "btrfs", safe | libc::MS_RDONLY, "rescue=nologreplay").is_ok() {
         drop(Mounted(at.clone()));
         let ok = Command::new(held::tool()).args(["rescue", "zero-log", dev]).output().is_ok_and(|o| o.status.success());
-        if ok && matches!(open_it(), Some(held::Opened::Whole | held::Opened::Older)) {
+        if ok && open_it() == Some(held::Opened::Whole) {
             println!("log: your files' partition was put right without its log: what was saved in the last seconds before the PC went off may be missing");
             return Ok(true);
         }

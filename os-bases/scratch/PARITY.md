@@ -33,7 +33,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Files, USB sticks, drive letters, 7-Zip, thumbnails, vaults | works | `tests.d/34-qt-day.sh`, `checks.d/58-programs.sh` |
 | Photos from an iPhone (HEIC) | works | an iPhone's own picture and two others, each beside what libheif makes of it: `tests.d/59-phone-pictures.sh`. For the owner: below |
 | Windows PCs' shared folders, and yours for them | works | `checks.d/58-programs.sh` |
-| Previous versions of your files, in Files and Settings › Restore points (Btrfs snapshots) | missing | Hearth's own drive is ext4 here (the installer, the updates and going back are written for it), and ext4 can't keep a folder as it was without a second copy of everything. Btrfs for the data partition would bring it back; backups to another drive are there |
+| Previous versions of your files, in Files and Settings › Restore points (Btrfs snapshots) | not tried | on a PC whose files are on Btrfs: made, kept, deleted and brought back by hand in `tests.d/88-btrfs-days.sh`; the pages weren't opened on one yet. The installer still makes ext4, where Files says there are none and why |
 | System Restore | differently | your settings go back, as on Debian: copies of small files, no Btrfs in it. The version doesn't go back with them, since a system here doesn't say its number yet; Updates › Go back does that |
 | Bringing games and files over from other drives (Import) | works | a Windows drive and a second one, copied and moved: `checks.d/58-programs.sh`; the page opens: `tests.d/58-programs.sh`. Epic, GOG and Lutris games weren't tried |
 | Giving another system's room to Hearth | missing | Debian's helper grows Btrfs; here it says no before touching anything (`checks.d/58-programs.sh`) |
@@ -101,6 +101,7 @@ three marks say it's the stick, and any one is enough. `hearth-memory` also refu
 | --- | --- |
 | `hearth-memory`, `hearth-memguard` | they turn on or make a swap file. Packed memory is there anyway; a program that takes all of it is only stopped by the kernel |
 | `hearth-diskguard` | sets 2 GB aside on the drive |
+| `hearth-scrub`, `hearth-snapshots` | read a whole drive and mend it, or write snapshots of your files. Off until you turn them on, installed too |
 | `fstrim` | tells a drive what's free. Installed, only Hearth's own files' partition is told, never another system's |
 | `hearth-disks-health` | asks drives how they are |
 | `hearth-saves-auto`, `hearth-restore-points`, `hearth-briefcase-sync` | they write copies, to another drive too |

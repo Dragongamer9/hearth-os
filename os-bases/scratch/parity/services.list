@@ -38,10 +38,10 @@ no hearth-hosts.path              the same
 no hearth-machine-fit.service      hearth-init and hearth-devices do a Chromebook's sound and touch (part 60), and Handheld Daemon starts on a handheld only
 no hearth-oem-account.service     the first start's page makes the account
 no hearth-recovery.service        Recovery is hearth-boot's menu here
-no hearth-scrub.service           Btrfs only; the data partition is ext4 here, checked at every start
-no hearth-scrub.timer             the same
-no hearth-snapshots.service       Btrfs only: snapshots of your files aren't here (restore points and backups are)
-no hearth-snapshots.timer         the same
+there hearth-scrub.service        Task Manager › Disk › Check the file system, once you turn it on (Btrfs; an ext4 is checked at every start)
+there hearth-scrub.timer
+there hearth-snapshots.service    Previous versions, once you turn them on (Btrfs: a PC installed with it, or one that moved from Debian)
+there hearth-snapshots.timer
 no hearth-seat@.service           several players' own screens: archived on Debian too
 no hearth-seat@.path              the same
 no hearth-side-game@.service      a game for a second person beside yours: not here yet
@@ -143,6 +143,8 @@ part 57 hearth-voice-studio.timer
 stick hearth-memory.service             it can turn on a swap file; every start makes packed memory anyway (zram-start)
 stick hearth-memguard.service           it makes a swap file to pause a program
 stick hearth-diskguard.service          it sets 2 GB aside on the drive
+stick hearth-scrub.service             it reads a whole drive and mends it
+stick hearth-snapshots.service         it writes, and deletes old ones
 stick fstrim.service                    it tells a drive what's free
 stick hearth-disks-health.service       it asks drives how they are
 stick hearth-saves-auto.service         it writes backups, to another drive too

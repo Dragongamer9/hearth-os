@@ -182,7 +182,8 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
         said.push("couldn't put Users at /home".into());
     }
     if let (Kept::Disk(_), Some(free)) = (&kept, free_bytes("/data")) {
-        if free < 1 << 30 {
+        // (opened only to read, /data is what's kept in memory on top)
+        if free < 1 << 30 && !Path::new(held::READ_ONLY).exists() {
             said.push(format!("DISK-NEARLY-FULL: {} MB left for your files", free >> 20));
             let _ = std::fs::write("/run/hearth/disk-nearly-full", format!("{free}\n"));
         }

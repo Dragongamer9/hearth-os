@@ -489,9 +489,11 @@ def hibernate_state():
 def home_fs():
     """The file system your files are on: its mount point, type and options (commit, compress)."""
     best = None
+    # (/var/home on Debian; Hearth from scratch has it at /home, and /var/home is only another name for that)
+    home = os.path.realpath('/var/home' if os.path.isdir('/var/home') else '/home')
     for line in read('/proc/self/mounts').splitlines():
         f = line.split()
-        if len(f) >= 4 and ('/var/home'.startswith(f[1].rstrip('/') + '/') or f[1] in ('/var/home', '/')):
+        if len(f) >= 4 and (home.startswith(f[1].rstrip('/') + '/') or f[1] in (home, '/')):
             if not best or len(f[1]) > len(best[1]):
                 best = f
     if not best:

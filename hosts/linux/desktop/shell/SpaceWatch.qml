@@ -105,7 +105,7 @@ Scope {
     function filesTrouble(text) {
         const i = text.indexOf("\n"), body = text.slice(i + 1).trim();
         if (i < 1 || !body) return;
-        const title = { read: "Your files can only be read", closed: "Your files couldn't be opened", mended: "Your drive had a fault, and it was put right", fault: "Your drive has a fault" }[text.slice(0, i)] || "Something is wrong with your drive";
+        const title = { read: "Your files can only be read", closed: "Your files couldn't be opened", mended: "Your drive had a fault, and it was put right", fault: "Your drive has a fault", full: "Your drive is full" }[text.slice(0, i)] || "Something is wrong with your drive";
         Quickshell.execDetached(["notify-send", "-a", "Hearth", "-u", text.startsWith("mended") ? "normal" : "critical", "-i", "drive-harddisk", title, body.charAt(0).toUpperCase() + body.slice(1)]);
     }
     Process { id: release; command: ["pkexec", "/usr/libexec/nimbus/hearth-diskguard", "release"] }

@@ -20,7 +20,7 @@ jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 200
-    strategy: { fail-fast: false, matrix: { include: [{ test: 87-btrfs-starts, sizes: '' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ test: 87-btrfs-starts, sizes: '' }, { test: 88-btrfs-days, sizes: '' }, { test: 89-btrfs-cuts, sizes: '' }] } }
     name: "${{ matrix.test }} ${{ matrix.sizes }}"
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +29,8 @@ jobs:
         run: |
           os-bases/scratch/ci-system.sh out; bash os-bases/scratch/install/todays-programs.sh out
           printf 'ext4\nbtrfs\n' | sudo tee out/root/usr/share/hearth/files-kinds >/dev/null
+          for f in hearth-hwset hearth-storage-helper hearth-diskguard hearth-memory; do sudo install -Dm755 os/system_files/usr/libexec/nimbus/$f out/root/usr/libexec/nimbus/$f; done
+          sudo python3 -B os-bases/scratch/parity/units.py put out/root
       - name: In virtual PCs
         env: { SIZES: "${{ matrix.sizes }}" }
         run: |
@@ -39,4 +41,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "btrfs-${{ strategy.job-index }}", retention-days: 7, path: "out/install-test/*.txt", if-no-files-found: ignore }
-# (tried again by changing this number: 9)
+# (tried again by changing this number: 10)

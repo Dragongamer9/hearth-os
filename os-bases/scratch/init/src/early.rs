@@ -191,7 +191,7 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
     };
     let opened = held::open(says, &held::options(dev), &mut |flags, options| {
         if flags & libc::MS_RDONLY == 0 {
-            return held::step(dev, "/data", flags, options);
+            return mount(dev, "/data", "btrfs", flags, options);
         }
         std::fs::create_dir_all(held::BENEATH)?;
         mount(dev, held::BENEATH, "btrfs", flags, options)
@@ -204,7 +204,6 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
         // (after a save, only the first block says where its log is; the copy doesn't)
         held::Opened::Whole if says == held::Says::Damaged => tell(say, "mended", "your files' partition had a damaged first block: it was put right from its copy. If the power went before this, what was saved in the last seconds may be missing"),
         held::Opened::Whole => {}
-        held::Opened::Older => tell(say, "mended", "your files' partition had a fault in its newest records: it was opened as it was a moment before. What was saved in the last seconds before the PC went off may be missing"),
         held::Opened::ToRead => {
             let now = "/run/hearth/files-now";
             for d in ["upper", "work"] {
@@ -219,9 +218,9 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
         }
     }
     match held::make_room(Path::new("/data"), dev) {
-        Ok(Some(l)) => problem(say, &l),
+        Ok(Some(l)) => tell(say, "full", &l),
         Ok(None) => {}
-        Err(e) => problem(say, &format!("your drive is full, and the room kept aside couldn't be used ({e}): delete something you don't need")),
+        Err(e) => tell(say, "full", &format!("your drive is full, and the room kept aside couldn't be used ({e}): delete something you don't need")),
     }
     Ok(())
 }
