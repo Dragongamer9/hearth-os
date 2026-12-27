@@ -426,6 +426,7 @@ impl Behind {
         if on {
             std::thread::spawn(move || {
                 let mut seen = Vec::new();
+                let mut news = News::new(Path::new("/run/user"));
                 loop {
                     for s in sockets(Path::new("/run/user")) {
                         let id = std::fs::metadata(&s).map(|m| (std::os::unix::fs::MetadataExt::dev(&m), std::os::unix::fs::MetadataExt::ino(&m))).ok();
@@ -438,7 +439,7 @@ impl Behind {
                         }
                     }
                     mine.lock().unwrap_or_else(|e| e.into_inner()).retain_mut(|c| matches!(c.try_wait(), Ok(None)));
-                    std::thread::sleep(Duration::from_millis(60));
+                    news.wait();
                 }
             });
         }
@@ -450,6 +451,82 @@ impl Behind {
         for mut c in self.0.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
             let _ = c.kill();
             let _ = c.wait();
+        }
+    }
+}
+
+/// Says when there may be a new screen: the kernel tells (inotify) when somebody's runtime folder comes or goes and when a wayland- socket is made
+/// in one. Then it's looked at every 60 ms for a few seconds (the folder is mounted a moment after it's made), and otherwise once a second:
+/// sixteen looks a second for as long as the PC was on was the second busiest thing at rest.
+struct News {
+    fd: i32,
+    dir: PathBuf,
+    until: Instant,
+}
+
+impl News {
+    const OFTEN: Duration = Duration::from_millis(60);
+    const LATELY: Duration = Duration::from_secs(5);
+
+    fn new(dir: &Path) -> News {
+        let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
+        News { fd, dir: dir.into(), until: Instant::now() + News::LATELY }
+    }
+
+    /// (asked again each time: a folder that's there already, or has another one mounted on it by now)
+    fn watch(&self) -> bool {
+        let one = |p: &Path| {
+            use std::os::unix::ffi::OsStrExt;
+            std::ffi::CString::new(p.as_os_str().as_bytes()).is_ok_and(|c| unsafe { libc::inotify_add_watch(self.fd, c.as_ptr(), libc::IN_CREATE | libc::IN_MOVED_TO | libc::IN_DELETE) } >= 0)
+        };
+        let all = one(&self.dir);
+        for e in std::fs::read_dir(&self.dir).into_iter().flatten().flatten() {
+            one(&e.path());
+        }
+        all
+    }
+
+    /// Whether what the kernel said is about a screen: a person's folder (a number), or a wayland- socket.
+    fn matters(told: &[u8]) -> bool {
+        let mut at = 0;
+        while let Some(head) = told.get(at..at + 16) {
+            let len = u32::from_ne_bytes([head[12], head[13], head[14], head[15]]) as usize;
+            let name = told.get(at + 16..at + 16 + len).unwrap_or_default();
+            if name.starts_with(b"wayland-") || name.first().is_some_and(u8::is_ascii_digit) || len == 0 {
+                return true;
+            }
+            at += 16 + len;
+        }
+        false
+    }
+
+    /// Until it's time to look again.
+    fn wait(&mut self) {
+        // (without the kernel's word it's looked at as often as ever)
+        if self.fd < 0 || !self.watch() || Instant::now() < self.until {
+            return std::thread::sleep(News::OFTEN);
+        }
+        let end = Instant::now() + Duration::from_secs(1);
+        loop {
+            let mut p = libc::pollfd { fd: self.fd, events: libc::POLLIN, revents: 0 };
+            let left = end.saturating_duration_since(Instant::now()).as_millis() as i32;
+            if left == 0 || unsafe { libc::poll(&mut p, 1, left) } <= 0 {
+                return;
+            }
+            let mut b = [0u8; 4096];
+            let n = unsafe { libc::read(self.fd, b.as_mut_ptr().cast(), b.len()) };
+            if n <= 0 || News::matters(&b[..n as usize]) {
+                self.until = Instant::now() + News::LATELY;
+                return;
+            }
+        }
+    }
+}
+
+impl Drop for News {
+    fn drop(&mut self) {
+        if self.fd >= 0 {
+            unsafe { libc::close(self.fd) };
         }
     }
 }
@@ -735,6 +812,44 @@ fn tail(p: &str, n: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_screen_is_seen_at_once_and_nothing_is_done_in_between() {
+        let d = std::env::temp_dir().join(format!("hearth-login-news-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("1000")).unwrap();
+        let mut n = News::new(&d);
+        assert!(n.fd >= 0);
+        // the first seconds: looked at often
+        let t = Instant::now();
+        n.wait();
+        assert!(t.elapsed() < Duration::from_millis(500));
+        // quiet: once a second, whatever else is made there
+        n.until = Instant::now();
+        std::fs::write(d.join("1000/bus"), "").unwrap();
+        n.wait();
+        n.until = Instant::now();
+        std::fs::write(d.join("1000/hearth-shell-up"), "").unwrap();
+        let t = Instant::now();
+        n.wait();
+        assert!(t.elapsed() >= Duration::from_millis(900), "{:?}", t.elapsed());
+        // a screen: at once, and looked at often from then on; a new person's folder too
+        for make in ["1000/wayland-0", "1001"] {
+            n.until = Instant::now();
+            let p = d.join(make);
+            let made = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(200));
+                if p.ends_with("1001") { std::fs::create_dir(&p).unwrap() } else { drop(std::os::unix::net::UnixListener::bind(&p).unwrap()) }
+            });
+            let t = Instant::now();
+            n.wait();
+            assert!(t.elapsed() < Duration::from_millis(800), "{make}: {:?}", t.elapsed());
+            assert!(n.until > Instant::now(), "{make}");
+            made.join().unwrap();
+        }
+        drop(n);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn it_always_gets_to_a_way_in() {

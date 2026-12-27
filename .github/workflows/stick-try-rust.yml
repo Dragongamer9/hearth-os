@@ -15,7 +15,7 @@ jobs:
       - run: |
           sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config libarchive-tools >/dev/null; c=0
           one() { cargo test "${@:2}" -- --test-threads=1 > t.log 2>&1 || { c=1; grep -aB2 -A14 -E '^error|panicked' t.log | head -110 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s#^#::error title=$1::#"; echo; done; rm -f e-*; }; echo "::notice title=$1::$(grep -a 'test result' t.log | grep -oE '[0-9]+ (passed|failed)' | sort | uniq -c | tr '\n' ' ')"; }
-          for a in store; do one $a --manifest-path hosts/hearth-ui/Cargo.toml -p "$(sed -n 's/^name = "\(.*\)"/\1/p' hosts/hearth-ui/apps/$a/Cargo.toml | head -1)"; done
+          one init --manifest-path os-bases/scratch/init/Cargo.toml
           exit $c
 # (962d9509c)
 # (next-4)
@@ -29,3 +29,4 @@ jobs:
 # (the clock from the stick)
 # (packed memory, the logs)
 # (the list and its signature)
+# (the screen watch)

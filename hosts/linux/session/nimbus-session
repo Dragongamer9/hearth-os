@@ -1533,7 +1533,8 @@ switch_watch() {
       if [ "$asked" = 0 ] && [ -s "$NEXT" ]; then asked=1; log "switch asked for: $(head -c 20 "$NEXT")"; fi
       [ "$up" = 1 ] && [ "$asked" = 1 ] && { [ "$okd" = 1 ] || [ "$upat" -lt 0 ]; } && exit 0
       [ "$up" = 0 ] && [ $i -ge 180 ] && { up=1; log "$1 mode: not running after 90s (only noted)"; }
-      sleep 0.5; i=$((i+1))
+      # (up and called working: what's left is the note that a switch was asked for, which needs no look twice a second for an hour)
+      if [ "$up" = 1 ] && [ "$okd" = 1 ]; then sleep 2; i=$((i+4)); else sleep 0.5; i=$((i+1)); fi
     done
   ) >/dev/null 2>&1 &
   SWITCH_WATCH=$!

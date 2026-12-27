@@ -55,8 +55,9 @@ time.sleep(220)         # what Mantel looks at three minutes in has been looked 
 pc.run("cat > /tmp/look.py <<'HEARTH-END'\n%s\nHEARTH-END" % LOOK)
 t = pc.run('python3 /tmp/look.py', 120)[0]
 say('at rest:\n' + t)
-for _ in range(4):
+for _ in range(2):
     say('more: ' + ' | '.join(l for l in pc.run('python3 /tmp/look.py', 120)[0].split('\n') if l.startswith('BUS') or 'started in that' in l))
+say('IN-BRUSH ' + pc.run('sed -n "/^mantel_up() {/,/^}/p" /usr/share/nimbus/desktop/shell/hearth-polkit-fallback > /tmp/up; echo "mantel_up; echo code \$?" >> /tmp/up; MARK=/run/user/1000/hearth-polkit-mantel /bin/sh /tmp/up; echo 1 > /tmp/m; MARK=/tmp/m /bin/sh /tmp/up; cat /run/user/1000/hearth-polkit-mantel; ls -l /bin/sh; grep -rh polkit-fallback /home/chris/.local/share/nimbus/*.log | tail -3')[0].replace('\n', ' | '))
 # Who woke what: the message bus says which program asked for each service it started (red flag 19: a helper runs when something needs it).
 woken = pc.run("grep -h 'Activating service' /home/chris/.local/state/hearth/log/dbus.log /run/log/dbus.log | sed 's/.*Activating service //' | cut -c1-220")[0]
 say('started because something asked:\n' + woken)
