@@ -16,6 +16,8 @@ use serde_json::Value;
 #[derive(Debug, Clone)]
 pub enum PMsg {
     List(Value),
+    /// Gravesleep and Noclip Protocol: their projects are on this PC
+    Games(Option<(bool, bool)>),
     States(Value),
     Poll,
     Prepare(String),
@@ -30,6 +32,8 @@ pub enum PMsg {
 #[derive(Default)]
 pub struct PState {
     pub list: Vec<Value>,
+    pub gravesleep: bool,
+    pub noclip: bool,
     pub live: std::collections::HashMap<String, Value>,
     /// what's under way, in words ("Slicing for the Adventurer 5M…")
     pub doing: String,
@@ -40,6 +44,11 @@ pub struct PState {
 
 pub fn load() -> Task<Msg> {
     Task::perform(printers::call(printers::args(&["list"]), None), |v| Msg::Print(PMsg::List(v)))
+}
+
+/// Looked for once at the start, and again when a project's folder is chosen.
+pub fn games(godot: String, o3de: String) -> Task<Msg> {
+    Task::perform(crate::forge::bg(move || crate::forge::games_here(&godot, &o3de)), |v| Msg::Print(PMsg::Games(v)))
 }
 
 fn poll() -> Task<Msg> {
@@ -53,6 +62,7 @@ pub fn ticking(a: &App) -> bool {
 
 pub fn update(a: &mut App, m: PMsg) -> Task<Msg> {
     match m {
+        PMsg::Games(v) => (a.pr.gravesleep, a.pr.noclip) = v.unwrap_or_default(),
         PMsg::List(v) => {
             a.pr.list = v.get("printers").and_then(Value::as_array).cloned().unwrap_or_default();
             if ticking(a) {
@@ -231,6 +241,20 @@ pub fn panel(a: &App) -> Option<Element<'_, Msg>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_game_is_named_only_where_its_project_is() {
+        let d = std::env::temp_dir().join(format!("forge-games-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("mine")).unwrap();
+        std::fs::create_dir_all(d.join("his")).unwrap();
+        std::fs::write(d.join("mine/project.godot"), "config/name=\"My game\"").unwrap();
+        std::fs::write(d.join("his/project.godot"), "config/name=\"Gravesleep\"").unwrap();
+        let (mine, his) = (d.join("mine"), d.join("his"));
+        assert_eq!(crate::forge::games_here(&mine.to_string_lossy(), &mine.to_string_lossy()), (false, false));
+        assert_eq!(crate::forge::games_here(&his.to_string_lossy(), &mine.to_string_lossy()), (true, false));
+        assert_eq!((crate::forge::called(&mine), crate::forge::called(&his)), ("your Godot project", "Gravesleep"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn hearth_cad_has_your_printers_name_and_nobody_elses() {
