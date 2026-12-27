@@ -3,7 +3,7 @@
 name: Hearth from scratch, licenses and sources
 on:
   push:
-    branches: ['hearth/scratch-parity']
+    branches: ['hearth/scratch-out']
     paths: ['.github/workflows/scratch-sources.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-sources, cancel-in-progress: true }
