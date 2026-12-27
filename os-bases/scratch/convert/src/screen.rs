@@ -233,14 +233,19 @@ impl Screen {
                 ways.push((format!("a click at {x}, {y}"), Box::new(move || self.click(x as u32, y as u32, w as u32, h as u32))));
             }
         }
+        ways.push(("the Escape key".into(), Box::new(|| self.command(&["wtype", "-k", "Escape"]))));
         for (how, f) in ways {
             let Some((_, _, before)) = self.dots() else { break };
             if !f() {
                 continue;
             }
-            wait(1500);
-            let Some((_, _, now)) = self.dots() else { break };
-            let n = changed(w, &before, &now).iter().filter(|t| !own.contains(t)).count();
+            // (some show an answer and take it away again, some need a moment)
+            let mut n = 0;
+            for ms in [200, 1300] {
+                wait(ms);
+                let Some((_, _, now)) = self.dots() else { break };
+                n = n.max(changed(w, &before, &now).iter().filter(|t| !own.contains(t)).count());
+            }
             if n > 0 {
                 return serde_json::json!({"ok": true, "how": how, "tiles": n, "moves_by_itself": own.len()});
             }

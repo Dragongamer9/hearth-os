@@ -107,7 +107,11 @@ impl Kind {
         say("get", &format!("the smallest system of its kind ({n}:{t}), once for all"));
         let down = root().join("down");
         std::fs::create_dir_all(&down).map_err(e2s)?;
-        let (parts, digest) = get::image(h, n, t, &down)?;
+        // The same is at Docker's own place too, for when one of them has had enough of us for a while.
+        let (parts, digest) = get::image(h, n, t, &down).or_else(|e| {
+            let there = if self.id == "deb" { n.trim_start_matches("docker/").to_string() } else { format!("library/{}", n.split('/').next().unwrap_or(n)) };
+            get::image("registry-1.docker.io", &there, if self.id == "arch" { "latest" } else { t }, &down).map_err(|f| format!("{e}; and {f}"))
+        })?;
         open_up(&[base.parent().unwrap(), cache.parent().unwrap()])?;
         boxed::make(|| {
             let _ = std::fs::remove_dir_all(&base);
