@@ -292,6 +292,15 @@ static int power( struct kms *k, int on )
 	return ret < 0 ? -errno : 0;
 }
 
+/* How long the PC has slept since it started, in ms (it changes when the PC wakes up). */
+static long long slept( void )
+{
+	struct timespec b, m;
+	clock_gettime( CLOCK_BOOTTIME, &b );
+	clock_gettime( CLOCK_MONOTONIC, &m );
+	return ( b.tv_sec - m.tv_sec ) * 1000LL + ( b.tv_nsec - m.tv_nsec ) / 1000000;
+}
+
 /* Is the screen's display engine running? (After sleep it may not be, and pictures would go nowhere.) */
 static int is_on( const struct kms *k )
 {
@@ -640,6 +649,7 @@ int main( int argc, char **argv )
 	uint8_t *last = NULL;
 	time_t taken_at = 0;
 	int fails = 0, off = 0, stale = 0, shown = 0;
+	long long slept_ms = slept();
 	char offname[ 4200 ];
 	snprintf( offname, sizeof( offname ), "%s.off", base );
 	if ( wayland )
@@ -700,7 +710,31 @@ int main( int argc, char **argv )
 				off = o;
 			if ( off )
 				continue;
-			/* the PC slept: the screen's engine is off, though nobody asked */
+			/* the PC slept: the card may have forgotten the pictures' memory, so new ones */
+			long long z = slept();
+			if ( z - slept_ms > 500 )
+			{
+				struct buf old[ 2 ] = { k.b[ 0 ], k.b[ 1 ] }, fresh[ 2 ];
+				if ( make_buf( k.fd, k.mode.hdisplay, k.mode.vdisplay, &fresh[ 0 ] ) == 0 &&
+					make_buf( k.fd, k.mode.hdisplay, k.mode.vdisplay, &fresh[ 1 ] ) == 0 )
+				{
+					k.b[ 0 ] = fresh[ 0 ];
+					k.b[ 1 ] = fresh[ 1 ];
+					k.front = 0;
+					power( &k, 1 );
+					for ( int i = 0; i < 2; i++ )
+					{
+						drmModeRmFB( k.fd, old[ i ].fb );
+						munmap( old[ i ].map, old[ i ].size );
+						struct drm_mode_destroy_dumb d = { .handle = old[ i ].handle };
+						drmIoctl( k.fd, DRM_IOCTL_MODE_DESTROY_DUMB, &d );
+					}
+				}
+				free( last );
+				last = NULL;
+				slept_ms = z;
+			}
+			/* the screen's engine is off, though nobody asked */
 			if ( shown && !is_on( &k ) )
 				power( &k, 1 );
 		}
