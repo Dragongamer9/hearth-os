@@ -582,7 +582,47 @@ mount --bind /tmp/extras.json /usr/share/hearth/store/extras.json''')
         d.check('and what was installed is there', d.pc.until('[ -x /usr/bin/syncthing ] && syncthing --version', 60, 2), root(d, 'cat /run/log/extras.log')[0])
 
 
+def winkey(d):
+    '''(only on hearth/stick-try) The Windows key, over and over: when it doesn't open the menu, what the call said.'''
+    pc = d.pc
+    root(d, 'cp /usr/bin/hearth-mantel-ipc /tmp/real-ipc; chmod 755 /tmp/real-ipc; : > /tmp/ipc.log; chmod 666 /tmp/ipc.log; cat > /tmp/ipc <<\'E\'\n#!/bin/sh\ncase "$*" in *"launcher toggle"*) t=$(date +%s.%N); o=$(/tmp/real-ipc "$@" 2>&1); c=$?; echo "$t to $(date +%s.%N) code $c: $o" >> /tmp/ipc.log; exit $c;; esac\nexec /tmp/real-ipc "$@"\nE\nchmod 755 /tmp/ipc; mount --bind /tmp/ipc /usr/bin/hearth-mantel-ipc')
+    calls = lambda: int(root(d, 'wc -l < /tmp/ipc.log')[0].strip() or 0)
+    lost = {}
+    for n in range(100):
+        how = ('plain', 'alt-f4 first', 'an app closed', 'part removed', 'busy')[n % 5]
+        if how == 'alt-f4 first':
+            d.windows_closed()
+        elif how == 'an app closed':
+            d.opened('hearth-calculator')
+            time.sleep(4)
+            d.windows_closed()
+        elif how == 'part removed':
+            d.session('mkdir -p ~/.local/share/applications; printf "[Desktop Entry]\\nType=Application\\nName=X%d\\nExec=true\\n" > ~/.local/share/applications/x.desktop; rm -f ~/.local/share/applications/x.desktop' % n)
+            time.sleep(2)
+            d.windows_closed()
+        elif how == 'busy':
+            root(d, 'for i in 1 2 3 4 5 6; do timeout 9 sh -c "while :; do :; done" & done')
+            time.sleep(1)
+        before = calls()
+        pc.key('meta_l')
+        took = time.time()
+        while time.time() - took < 6 and not d.menu_shown():
+            time.sleep(0.3)
+        up, after = d.menu_shown(), calls()
+        if not up or after != before + 1:
+            lost.setdefault(how, []).append(n)
+            d.say('LOST %d (%s): the menu is %s, calls %d; %s; %s' % (n, how, 'up' if up else 'not up', after - before, root(d, 'tail -3 /tmp/ipc.log')[0][-300:], d.session('timeout 8 /tmp/real-ipc call focus state')[0][-200:]))
+        if up:
+            pc.key('esc')
+            time.sleep(1)
+            if d.menu_shown():
+                d.say('LOST %d: Esc left it open' % n)
+                d.session('/tmp/real-ipc call launcher close')
+        time.sleep(1.2)
+    d.check('the Windows key opened the menu 100 times of 100', not lost, lost)
+
+
 def run(day):
     d = Day(day)
     import home_day
-    {**home_day.PARTS, 'store': store, 'store-open': store_open, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad}[day.PART](d)
+    {**home_day.PARTS, 'store': store, 'store-open': store_open, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad, 'winkey': winkey}[day.PART](d)

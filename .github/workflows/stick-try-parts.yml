@@ -15,10 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         test:
-          - 72-install-screens touch
-          - "72-install-screens touch 2"
-          - check
-          - "check 2"
+          - 52-store winkey
+          - "52-store winkey 2"
+          - 52-store store-parts
+          - 52-store store-home-apps
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
@@ -34,20 +34,13 @@ jobs:
           sudo rm -f out/system*.sqfs
           (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0 | gzip -6) > initramfs.new
           mv initramfs.new out/initramfs.cpio.gz; echo "::notice title=The system::start-up file $was bytes before, $(stat -c %s out/initramfs.cpio.gz) now"; df -h / | tail -1; rm -rf target
-      - name: The test, three times
+      - name: The test, twice
         env: { WHAT: "${{ matrix.test }}" }
         run: |
           f=0; say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; rm -f "$p"; done; }
-          for i in 1 2 3; do case "$WHAT" in
-            check*) rm -f boot.log; sudo chmod 666 /dev/kvm
-              timeout 900 qemu-system-x86_64 -enable-kvm -cpu host -m 10240 -smp 4 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci -serial stdio -no-reboot \
-                -nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -nic user,model=e1000e \
-                -kernel out/bzImage -initrd out/initramfs.cpio.gz -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1 hearth.test.drivers=1 hearth.test.parts=1" > boot.log 2>&1 || true
-              tr -d '\r' < boot.log > "test-check-$i.log"; ok=0; grep -q HEARTH-BOOT-OK boot.log || { ok=1; f=1; }
-              { echo "start $i: $([ $ok = 0 ] && echo right || echo WRONG); $(grep -ac 'CHECK-OK' boot.log) parts right; $(grep -aoE 'CHECK-FAIL [^ ]+' boot.log | tr '\r\n' '  ')"; grep -aE "59-hearth-services: .*(size|packed|held|WRONG)" "test-check-$i.log" | cut -c1-700; grep -aE "WRONG" "test-check-$i.log" | cut -c1-500 | head -8; } | say "check $i" notice ;;
-            *) c=0; timeout 3000 bash os-bases/scratch/tests.d/72-install-screens.sh out touch > "test-72-$i.log" 2>&1 || { c=1; f=1; }
-              { echo "touch $i: $([ $c = 0 ] && echo right || echo WRONG)"; tr '\r' '\n' < "test-72-$i.log" | grep -aE 'WRONG|put aside and begun|answered every finger|never reached|Traceback' | cut -c1-900; } | say "touch $i" notice ;;
-          esac; done; exit $f
+          c=0; read -r _ part _ <<< "$WHAT"
+          for i in 1 2; do timeout 6000 bash os-bases/scratch/tests.d/52-store.sh out $part > "test-52-$i.log" 2>&1 || { c=1; f=1; }
+            { echo "$WHAT $i: $([ $c = 0 ] && echo right || echo WRONG)"; tr '\r' '\n' < "test-52-$i.log" | grep -aE 'WRONG|LOST|Traceback|Windows key|signing out|everything worked' | cut -c1-900 | head -40; } | say "$part $i" notice; c=0; done; exit $f
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "part-${{ strategy.job-index }}", retention-days: 7, path: "test-*.log\nhearth-scratch-*.png", if-no-files-found: ignore }

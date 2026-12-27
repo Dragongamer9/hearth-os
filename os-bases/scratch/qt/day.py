@@ -84,10 +84,19 @@ def windows_closed():
         time.sleep(0.8)
 
 
+def menu_shown():
+    return '"launcher":{"shown":true' in session('timeout 8 hearth-mantel-ipc call focus state')[0].replace(' ', '')
+
+
 def by_name(word, first=None):
     """An app opened the way people do: the Windows key, its name, Enter."""
     pc.key('meta_l')
     time.sleep(2)
+    if not menu_shown():        # (said here, not as an app that didn't open)
+        time.sleep(4)
+        t = session('timeout 8 hearth-mantel-ipc call focus state; echo "code $?"; ps -eo pid,stat,etimes,args --sort=-etimes | grep -E "[q]uickshell|[m]antel-ipc"; cat /proc/loadavg')[0]
+        if not check('the Windows key opens the app menu', menu_shown(), t[-900:]):
+            return
     pc.type(word)
     time.sleep(3)
     if first:
