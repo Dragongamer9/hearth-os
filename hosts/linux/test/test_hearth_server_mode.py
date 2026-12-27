@@ -633,13 +633,13 @@ class Helper(unittest.TestCase):
         self.assertFalse(self.m.session_ok('../../etc'))
 
     def test_only_tailscale_and_this_pc_may_open_the_page(self):
-        for ip in ('127.0.0.1', '::1', '100.101.102.103', '100.64.0.1', 'fd7a:115c:a1e0::1', '::ffff:100.70.1.1'):
+        for ip in ('127.0.0.1', '::1', '100.64.20.31', '100.64.0.1', 'fd7a:115c:a1e0::1', '::ffff:100.64.20.1'):
             self.assertTrue(self.m.peer_allowed(ip), ip)
         for ip in ('192.168.1.20', '10.0.0.5', '8.8.8.8', '100.128.0.1', 'fe80::1', '2001:db8::1', 'garbage'):
             self.assertFalse(self.m.peer_allowed(ip), ip)
         self.assertEqual(self.m.listen_addresses.__defaults__, None)
-        self.m.ts_ip4 = lambda st=None: '100.72.1.2'
-        self.assertEqual(self.m.listen_addresses(), ['127.0.0.1', '100.72.1.2'], 'never 0.0.0.0')
+        self.m.ts_ip4 = lambda st=None: '100.64.20.10'
+        self.assertEqual(self.m.listen_addresses(), ['127.0.0.1', '100.64.20.10'], 'never 0.0.0.0')
 
     def test_requests_are_checked_again(self):
         for bad in ({'kind': 'mode', 'to': 'steam'}, {'kind': 'power', 'what': 'off'}, {'kind': 'service', 'name': 'sshd', 'action': 'restart'},
@@ -855,7 +855,7 @@ class SettingAPin(WebPage):
         self.assertEqual(self.browser_login(Origin='null', Sec_Fetch_Site='same-origin')[0], 200)
 
     def test_any_tailscale_name_or_address_works(self):
-        for host in ('chris-hearth:8460', 'chris-hearth.tail1234.ts.net:8460', '100.101.102.103:8460', 'CHRIS-HEARTH:8460'):
+        for host in ('chris-hearth:8460', 'chris-hearth.tail1234.ts.net:8460', '100.64.20.31:8460', 'CHRIS-HEARTH:8460'):
             st = self.browser_login(Host=host, Origin='http://' + host.lower(), Sec_Fetch_Site='same-origin')[0]
             self.assertEqual(st, 200, host)
             st = self.browser_login(Host=host, Origin='http://' + host.lower())[0]

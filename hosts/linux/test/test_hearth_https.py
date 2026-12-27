@@ -84,7 +84,7 @@ class Base(unittest.TestCase):
             return 0, ''
         self.m.cmd = cmd
         self.m.have = lambda n: n in ('podman', 'tailscale', 'hearth-link')
-        self.m.ts_ip4 = lambda: '100.84.12.7'
+        self.m.ts_ip4 = lambda: '100.64.20.18'
         self.m.lan_ip = lambda: '192.168.1.20'
         self.m.hearth_ip = lambda: '10.77.12.34'
         self.m.listening = lambda ip, port, timeout=0.5: True

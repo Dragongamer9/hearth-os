@@ -28,7 +28,7 @@ QML = (SHELL / 'ResourceMonitorView.qml').read_text()
 SS = '''0 0 192.168.1.5:51234 140.82.112.3:443 users:(("steam",pid=4410,fd=55)) cubic rtt:22.1/3.2 bytes_sent:900 bytes_acked:800 bytes_received:5000
 0 0 [::ffff:192.168.1.5]:40000 [2606:4700::1]:443 users:(("firefox-bin",pid=3835,fd=9))
 \t cubic rtt:31.5/2 bytes_acked:100 bytes_received:200
-ESTAB 0 0 100.64.1.2:22 100.84.2.9:41641
+ESTAB 0 0 100.64.1.2:22 100.64.20.17:41641
 '''
 
 
@@ -40,7 +40,7 @@ class Network(unittest.TestCase):
         self.assertEqual((s[0]['recv'], s[0]['sent']), (5000, 800))
         self.assertEqual(s[1]['peer'], '2606:4700::1')       # the indented next line joined
         self.assertEqual(s[1]['rtt'], 31.5)
-        self.assertEqual((s[2]['peer'], s[2]['port']), ('100.84.2.9', 41641))   # a State column skipped
+        self.assertEqual((s[2]['peer'], s[2]['port']), ('100.64.20.17', 41641))   # a State column skipped
 
     def test_rates(self):
         s = rm.parse_ss(SS)

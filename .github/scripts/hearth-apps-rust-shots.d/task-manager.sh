@@ -50,7 +50,7 @@ cat > "$FIX/space.json" <<'JSON'
 JSON
 echo '{"rows": [{"name": "Steam (updating)", "pid": 4410, "read": 2100000, "write": 18000000}, {"name": "Firefox", "pid": 383590, "read": 100000, "write": 400000}, {"name": "zram ↔ drive swap", "pid": 0, "read": 0, "write": 0}]}' > "$FIX/busy.json"
 echo '{"name": "Home-5G", "metered": "no", "hotspot": 0}' > "$FIX/net.json"
-echo '{"ping": 18, "jitter": 3, "today": 3400000000, "ips": ["192.168.1.42"], "tailscale": "100.84.2.7", "dns": {"choice": "auto", "servers": []}, "powersave": false, "wifi": {"ssid": "Home-5G", "standard": "Wi-Fi 6", "mbps": 866, "bars": 4}}' > "$FIX/netinfo.json"
+echo '{"ping": 18, "jitter": 3, "today": 3400000000, "ips": ["192.168.1.42"], "tailscale": "100.64.20.16", "dns": {"choice": "auto", "servers": []}, "powersave": false, "wifi": {"ssid": "Home-5G", "standard": "Wi-Fi 6", "mbps": 866, "bars": 4}}' > "$FIX/netinfo.json"
 cat > "$FIX/netapps.json" <<'JSON'
 {"apps": [{"name": "Steam", "pid": 4410, "down": 2400000, "up": 40000, "today": 2100000000, "hosts": ["steamcontent.com"], "allow": "limit:5"},
           {"name": "Firefox", "pid": 383590, "down": 90000, "up": 12000, "today": 820000000, "hosts": ["youtube.com", "github.com", "a", "b", "c", "d", "e", "f"], "allow": "allow"},

@@ -110,12 +110,12 @@ class Reach(unittest.TestCase):
 class TailscaleAddress(unittest.TestCase):
     def test_peers_keep_their_tailscale_ip(self):
         ts = ns.parse_tailscale({'BackendState': 'Running', 'Peer': {'a': {'HostName': 'pc', 'DNSName': 'PC.tail.ts.net.', 'Online': True,
-                                                                           'TailscaleIPs': ['fd7a:115c:a1e0::1', '100.101.102.103']}}})
-        self.assertEqual(ns.tailscale_ips(ts), {'pc.tail.ts.net': '100.101.102.103'})
+                                                                           'TailscaleIPs': ['fd7a:115c:a1e0::1', '100.64.20.31']}}})
+        self.assertEqual(ns.tailscale_ips(ts), {'pc.tail.ts.net': '100.64.20.31'})
 
     def test_a_name_magicdns_cant_find_here_is_opened_by_its_ip(self):
-        ips = {'pc.tail.ts.net': '100.101.102.103'}
-        self.assertEqual(ns.address_for('pc.tail.ts.net', 'away', lambda h: False, ips), '100.101.102.103')
+        ips = {'pc.tail.ts.net': '100.64.20.31'}
+        self.assertEqual(ns.address_for('pc.tail.ts.net', 'away', lambda h: False, ips), '100.64.20.31')
         self.assertEqual(ns.address_for('pc.tail.ts.net', 'away', lambda h: True, ips), 'pc.tail.ts.net')
         self.assertEqual(ns.address_for('pc.local', 'home', lambda h: False, ips), 'pc.local')
         st = {'tailscale': {'running': True, 'ips': ips}, 'users': {'pc.tail.ts.net': 'chris'}}
@@ -124,7 +124,7 @@ class TailscaleAddress(unittest.TestCase):
                         mount=lambda u, us, pw: uris.append((u, us, pw)) or (True, ''), lookup=lambda *a: looked.append(a) or 'pw',
                         path_of=lambda u: '/x' if uris else None)
         self.assertTrue(r['ok'])
-        self.assertEqual(uris, [('smb://100.101.102.103/Media', 'chris', 'pw')])
+        self.assertEqual(uris, [('smb://100.64.20.31/Media', 'chris', 'pw')])
         self.assertEqual(looked, [('pc.tail.ts.net', 'Media', 'chris')])       # the keyring keeps the name, not the IP
 
 

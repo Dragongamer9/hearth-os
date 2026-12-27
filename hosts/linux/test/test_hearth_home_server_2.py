@@ -171,8 +171,8 @@ class Backups(Stage2):
                     {'target': {'kind': 'hearth', 'peer': 'rog;ally', 'user': 'ally-1234'}}, {'target': {'kind': 'cloud', 'path': '../up'}}):
             with self.assertRaises(hh.Fail, msg=str(bad)):
                 hh.check_backups([self.job(**bad)], USER, self.home, {'nvme0n1'})
-        h = hh.check_backups([self.job(target={'kind': 'hearth', 'peer': 'rog-ally.tail4f2a.ts.net', 'user': 'ally-3f9a'})], USER, self.home, set())
-        self.assertEqual(hh.repo_of(h[0]), 'rest:http://rog-ally.tail4f2a.ts.net:8095/ally-3f9a/')
+        h = hh.check_backups([self.job(target={'kind': 'hearth', 'peer': 'rog-ally.tail1234.ts.net', 'user': 'ally-3f9a'})], USER, self.home, set())
+        self.assertEqual(hh.repo_of(h[0]), 'rest:http://rog-ally.tail1234.ts.net:8095/ally-3f9a/')
         c = hh.check_backups([self.job(target={'kind': 'cloud', 'path': 'my-bucket/hearth'})], USER, self.home, set())
         self.assertEqual(hh.repo_of(c[0]), 'rclone:hearth-abcdef012345:my-bucket/hearth')
 
@@ -366,12 +366,12 @@ class Receive(Stage2):
         self.assertFalse(self.rec.ran('systemctl', 'enable', '--now', hh.RECEIVE_TIMER))
         self.rec.tools |= {'rclone', 'tailscale'}
         orig = self.rec.run
-        self.rec.run = lambda cmd, stdin=None, timeout=60: (0, '100.84.12.7\n') if cmd[:2] == ['tailscale', 'ip'] else orig(cmd, stdin, timeout)
+        self.rec.run = lambda cmd, stdin=None, timeout=60: (0, '100.64.20.18\n') if cmd[:2] == ['tailscale', 'ip'] else orig(cmd, stdin, timeout)
         hh.run = self.rec.run
         r = hh.receive_apply({'on': True, 'path': os.path.join(self.home, 'Games')}, USER, self.home)
-        self.assertEqual(r['address'], '100.84.12.7:8095')
+        self.assertEqual(r['address'], '100.64.20.18:8095')
         drop = open(hh.RECEIVE_DROPIN).read()
-        self.assertIn('--addr 100.84.12.7:8095', drop)
+        self.assertIn('--addr 100.64.20.18:8095', drop)
         self.assertIn('--private-repos', drop)
         self.assertIn('User=%s' % USER, drop)
         with self.assertRaises(hh.Fail):
@@ -397,10 +397,10 @@ class Receive(Stage2):
             if name == 'chris-hearth.hearth':
                 return '10.77.218.148'
             raise OSError('no')
-        self.assertEqual(hh.peer_address('chris-hearth.tail0e2082.ts.net', res), 'chris-hearth.hearth')
+        self.assertEqual(hh.peer_address('chris-hearth.tail5678.ts.net', res), 'chris-hearth.hearth')
         self.assertEqual(hh.peer_address('chris-hearth', res), 'chris-hearth.hearth')
         self.assertEqual(hh.peer_address('dad-hearth', res), 'dad-hearth', 'not on the Hearth network: the saved name')
-        self.assertEqual(hh.peer_address('100.84.12.7', res), '100.84.12.7')
+        self.assertEqual(hh.peer_address('100.64.20.18', res), '100.64.20.18')
 
 
 # ---------------------------------------------------------------------------------------------------- alerts
@@ -461,7 +461,7 @@ class Alerts(Stage2):
         hh.run = run
         self.assertEqual(hh.link_alert(USER, ['rog-ally.hearth', 'dad-pc', 'phone'], 'A drive is almost full'), ['rog-ally.hearth'])
         self.assertEqual(notes, [{'id': 'ally', 'text': 'Home server (nvidia-pc): A drive is almost full'}])
-        self.assertEqual(hh.link_alert(USER, ['rog-ally.tail4f2a.ts.net'], 'x'), ['rog-ally.tail4f2a.ts.net'], 'a Tailscale name finds it too')
+        self.assertEqual(hh.link_alert(USER, ['rog-ally.tail1234.ts.net'], 'x'), ['rog-ally.tail1234.ts.net'], 'a Tailscale name finds it too')
         self.accounts['zero'] = FakePw('zero', uid=0)
         self.assertEqual(hh.link_alert('zero', ['rog-ally'], 'x'), [], 'never root\'s own')
         self.assertEqual(hh.link_alert('nobody-here', ['rog-ally'], 'x'), [], 'no such account')

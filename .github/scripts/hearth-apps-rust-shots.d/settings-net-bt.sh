@@ -140,10 +140,10 @@ if name == 'hearth-home-server':
         out({'host': 'chris-hearth', 'wired': [{'iface': 'enp3s0', 'mac': '3c:a9:f4:12:8b:08'}], 'applied': {'ok': True},
              'settings': {'tsOnly': True, 'tsBoot': True, 'exitNode': False, 'taildropReceive': True, 'wakeFromAway': False},
              'tailscale': {'installed': True, 'running': True, 'state': 'Running', 'login': 'chris@example.com', 'tailnet': 'tail1234.ts.net',
-                           'dns': 'chris-hearth.tail1234.ts.net', 'name': 'chris-hearth', 'ips': ['100.101.12.7'],
-                           'peers': [{'name': 'pixel-8', 'os': 'android', 'ips': ['100.88.4.21'], 'online': True},
-                                     {'name': 'rog-ally', 'os': 'linux', 'ips': ['100.92.31.2'], 'online': True},
-                                     {'name': 'work-laptop', 'os': 'windows', 'ips': ['100.70.8.44'], 'online': False}]}})
+                           'dns': 'chris-hearth.tail1234.ts.net', 'name': 'chris-hearth', 'ips': ['100.64.20.30'],
+                           'peers': [{'name': 'pixel-8', 'os': 'android', 'ips': ['100.64.20.21'], 'online': True},
+                                     {'name': 'rog-ally', 'os': 'linux', 'ips': ['100.64.20.22'], 'online': True},
+                                     {'name': 'work-laptop', 'os': 'windows', 'ips': ['100.64.20.8'], 'online': False}]}})
     if a0 == 'ts-ping':
         out({'pings': {'pixel-8': {'ms': 18, 'via': 'direct'}, 'rog-ally': {'ms': 4, 'via': 'direct'}}})
 

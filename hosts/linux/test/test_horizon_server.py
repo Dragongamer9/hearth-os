@@ -34,7 +34,7 @@ class HorizonServer(Base):
 
     def test_runs_the_engine_and_your_game_files_read_only(self):
         self.m.horizon_game_files = lambda home=None: ('/home/p/.local/share/horizon-launcher/versions/v1/.local/horizon-client/26.3', '26.3')
-        argv = self.m.run_argv('horizon', ts_ip='100.84.12.7')
+        argv = self.m.run_argv('horizon', ts_ip='100.64.20.18')
         mounts = [argv[i + 1] for i, x in enumerate(argv) if x == '-v']
         self.assertTrue(any(m.endswith(':/opt/horizon:ro') for m in mounts))
         self.assertIn('/home/p/.local/share/horizon-launcher/versions/v1/.local/horizon-client/26.3:/opt/horizon/.local/horizon-client/26.3:ro', mounts)

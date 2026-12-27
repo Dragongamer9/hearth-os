@@ -549,11 +549,11 @@ mod tests {
     fn a_tailscale_only_pc_is_paired_first_not_asked_for_a_pin() {
         // The owner, Dec 3: "the entire goal is not to type any pins"
         let v = json!({"tailnet": [
-            {"host": "chris-hearth", "ips": ["100.72.99.97"], "paired": {"id": "nv"}},
-            {"host": "dad-hearth", "ips": ["100.76.68.83"], "paired": {"id": "dad", "relation": "family"}},
-            {"host": "iphone172", "ips": ["100.78.75.63"], "paired": null}]});
+            {"host": "chris-hearth", "ips": ["100.64.20.11"], "paired": {"id": "nv"}},
+            {"host": "dad-hearth", "ips": ["100.64.20.12"], "paired": {"id": "dad", "relation": "family"}},
+            {"host": "iphone172", "ips": ["100.64.20.13"], "paired": null}]});
         assert_eq!(paired_id(&v, "dad-hearth.tail1234.ts.net").as_deref(), Some("dad"));
-        assert_eq!(paired_id(&v, "100.72.99.97").as_deref(), Some("nv"));
+        assert_eq!(paired_id(&v, "100.64.20.11").as_deref(), Some("nv"));
         assert_eq!(paired_id(&v, "iphone172.tail1234.ts.net"), None, "no Hearth on it: nothing to pair");
     }
 
@@ -575,7 +575,7 @@ mod tests {
 
     #[test]
     fn tailscale_says_whats_on_and_adds_the_rest() {
-        let v = json!({"BackendState": "Running", "Self": {"UserID": 7}, "User": {"7": {"LoginName": "game305.cl@gmail.com"}},
+        let v = json!({"BackendState": "Running", "Self": {"UserID": 7}, "User": {"7": {"LoginName": "sam.smith@example.com"}},
             "Peer": {
                 "a": {"HostName": "chris-hearth", "DNSName": "chris-hearth.tail1.ts.net.", "Online": true, "UserID": 7, "OS": "linux", "TailscaleIPs": ["100.64.0.2"]},
                 "b": {"HostName": "chris-ally", "DNSName": "chris-ally.tail1.ts.net.", "Online": true, "UserID": 7, "OS": "linux", "LastSeen": "2026-12-03T21:00:05Z"},
@@ -583,7 +583,7 @@ mod tests {
                 "d": {"HostName": "friends-pc", "DNSName": "friends-pc.tail1.ts.net.", "Online": true, "UserID": 9, "OS": "windows"}}});
         let (on, acct, peers) = parse_tailscale(&v);
         assert!(on);
-        assert_eq!(acct, "game305.cl@");
+        assert_eq!(acct, "sam.smith@");
         assert_eq!(peers.len(), 3, "the friend's shared device isn't yours");
         let hearth = vec![Device { id: "pc1".into(), name: "chris-hearth".into(), online: false, lan: false, relation: "mine".into(), kind: "pc".into(), can_wake: true, last_seen: 5 }];
         let all = merge_tailscale(hearth, &peers, "chris-hearth-laptop");

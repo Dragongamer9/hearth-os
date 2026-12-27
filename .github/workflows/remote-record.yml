@@ -68,7 +68,7 @@ jobs:
           printf '%s\n' '#!/bin/sh' 'f="$HOME/.fake-keyring"' 'case "$1" in' '  lookup) [ -f "$f" ] && cat "$f" || exit 1 ;;' \
             '  search) [ -f "$f" ] || exit 1; echo "[/org/freedesktop/secrets/collection/login/1]"; echo "label = Hearth remote desktop (VNC)"; echo "secret = $(cat "$f")" ;;' \
             '  store) cat > "$f" ;;' '  clear) rm -f "$f" ;;' 'esac' > /tmp/fakebin/secret-tool
-          printf '%s\n' '#!/bin/sh' '[ "$1" = status ] && echo "{\"BackendState\":\"Running\",\"Self\":{\"DNSName\":\"gaming-pc.tail1234.ts.net.\",\"TailscaleIPs\":[\"100.71.12.40\"]}}"' > /tmp/fakebin/tailscale
+          printf '%s\n' '#!/bin/sh' '[ "$1" = status ] && echo "{\"BackendState\":\"Running\",\"Self\":{\"DNSName\":\"gaming-pc.tail1234.ts.net.\",\"TailscaleIPs\":[\"100.64.20.9\"]}}"' > /tmp/fakebin/tailscale
           chmod +x /tmp/fakebin/*
           export PATH="/tmp/fakebin:$PATH"
           # A couple of earlier recordings for the panel's Recent list.
@@ -101,7 +101,7 @@ jobs:
           python3 hosts/linux/desktop/shell/hearth_settings_io.py merge "$HOME/.config/nimbus/remote-vnc.json" '{"on": true, "reach": "home"}'
           sleep 100000 & SRV=$!
           mkdir -p "$XDG_RUNTIME_DIR/hearth-vnc"
-          printf '{"pid": %d, "port": 5900, "input": "uinput", "inputWhy": "", "error": "", "clients": [{"id": 1, "ip": "100.88.3.17", "name": "work-laptop", "via": "tailscale", "since": %d, "viewOnly": false}]}\n' \
+          printf '{"pid": %d, "port": 5900, "input": "uinput", "inputWhy": "", "error": "", "clients": [{"id": 1, "ip": "100.64.20.20", "name": "work-laptop", "via": "tailscale", "since": %d, "viewOnly": false}]}\n' \
             "$SRV" "$(($(date +%s) - 1500))" > "$XDG_RUNTIME_DIR/hearth-vnc/clients.json"
           ipc settings page remote-desktop; sleep 4; grim shots/3-remote-desktop-connected.png || true
           ipc settings close

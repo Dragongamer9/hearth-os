@@ -16,9 +16,9 @@ spec.loader.exec_module(N)
 HEARTH = {'on': True, 'running': True, 'address': '10.77.218.148', 'host': 'chris-hearth.hearth', 'peers': [
     {'id': 'a', 'name': 'chris-hearth-laptop', 'host': 'chris-hearth-laptop.hearth', 'address': '10.77.1.2', 'connected': True, 'relay': False},
     {'id': 'b', 'name': 'dad-hearth', 'host': 'dad-hearth.hearth', 'address': '10.77.3.4', 'connected': False, 'relay': None}]}
-TS = {'BackendState': 'Running', 'Self': {'HostName': 'chris-hearth', 'UserID': 1, 'TailscaleIPs': ['100.72.99.97']}, 'Peer': {
-    'k1': {'HostName': 'dad-hearth', 'DNSName': 'dad-hearth.tail0e2082.ts.net.', 'TailscaleIPs': ['100.1.2.3'], 'Online': True, 'UserID': 1},
-    'k2': {'HostName': 'iphone172', 'DNSName': 'iphone172.tail0e2082.ts.net.', 'TailscaleIPs': ['100.1.2.9'], 'Online': True, 'UserID': 1},
+TS = {'BackendState': 'Running', 'Self': {'HostName': 'chris-hearth', 'UserID': 1, 'TailscaleIPs': ['100.64.20.11']}, 'Peer': {
+    'k1': {'HostName': 'dad-hearth', 'DNSName': 'dad-hearth.tail5678.ts.net.', 'TailscaleIPs': ['100.1.2.3'], 'Online': True, 'UserID': 1},
+    'k2': {'HostName': 'iphone172', 'DNSName': 'iphone172.tail5678.ts.net.', 'TailscaleIPs': ['100.1.2.9'], 'Online': True, 'UserID': 1},
     'k3': {'HostName': 'someone-else', 'DNSName': 'x.ts.net.', 'TailscaleIPs': ['100.9.9.9'], 'Online': True, 'UserID': 2}}}
 
 
@@ -56,7 +56,7 @@ class HearthNet(unittest.TestCase):
         self.assertEqual(N.peers(), [])
 
     def test_your_devices_only(self):
-        for a in ('10.77.0.5', '100.72.99.97', 'fd7a:115c:a1e0::5'):
+        for a in ('10.77.0.5', '100.64.20.11', 'fd7a:115c:a1e0::5'):
             self.assertTrue(N.reach_ok(a), a)
         for a in ('192.168.1.5', '8.8.8.8', '10.78.0.1', 'not an address', ''):
             self.assertFalse(N.reach_ok(a), a)
