@@ -565,11 +565,11 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
         return tb(label, 34.0, p.text).into();
     }
     // as wide as it really gets: a small screen has room for less of it ("Bar and dock" was cut off)
-    ui::by_width(move |room| crumbs(a, room))
+    ui::by_width(move |room| crumbs_in(a, room))
 }
 
 /// The path over a page, in `room`.
-fn crumbs(a: &App, room: f32) -> Element<'_, Msg> {
+fn crumbs_in(a: &App, room: f32) -> Element<'_, Msg> {
     let p = a.sh.p;
     let cat = CATEGORIES[a.cat];
     let mut chain = registry::chain(a.page);

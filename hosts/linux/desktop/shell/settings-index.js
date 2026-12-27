@@ -4198,7 +4198,7 @@ var ENTRIES = [
 {
 "t": "No printers yet",
 "p": "printers3d",
-"d": "Add yours below",
+"d": "Add yours below: Find looks for a Flashforge 5M on your network, and any other make is added by typing its name",
 "i": "grid"
 },
 {
