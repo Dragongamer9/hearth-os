@@ -256,10 +256,10 @@ def without_anybody(d, came):
             d.check('%s is there for the desktop too' % name, answers(d, port, path, 200))
         d.windows_closed()
         said = d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call leave logout')
-        time.sleep(5)
-        if d.pc.until(up, 1):
+        # (it asks first when something is open. While it's going there is a desktop still, and nothing to picture: only one that stays asks)
+        if not d.pc.until('! ' + up, 20):
             d.shot('sign-out')
-            d.pc.key('ret')      # (it asks first when something is open; signed out already, there's no desktop to picture)
+            d.pc.key('ret')
         if d.check('signing out works', d.pc.until('! ' + up, 60), '%s | %s' % (said, d.pc.words[:400])):
             time.sleep(60)
             for name, port, path in came:
