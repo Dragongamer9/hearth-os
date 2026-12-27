@@ -52,6 +52,7 @@ pub fn stage(name: &str, pct: f64, text: &str) {
 
 /// One at a time.
 pub fn lock() -> R<std::fs::File> {
+    crate::held::can_keep()?;
     std::fs::create_dir_all("/run/hearth").map_err(e2s)?;
     let f = std::fs::File::create("/run/hearth/update.lock").map_err(e2s)?;
     if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {

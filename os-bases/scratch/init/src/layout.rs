@@ -16,6 +16,8 @@
 
 use std::path::Path;
 
+use crate::held;
+
 /// The folders at the top, and where each one really is.
 pub const TOP: [(&str, &str); 4] = [("Games", "/data/games"), ("Program Files", "/data/apps"), ("Users", "/home"), ("Windows", "/usr")];
 
@@ -199,11 +201,20 @@ fn owner(p: &Path) -> Option<u32> {
     std::fs::symlink_metadata(p).ok().map(|m| m.uid())
 }
 
-/// Bytes people can still use where `path` is.
+/// Bytes people can still use where `path` is. Btrfs' usual answer can promise room that isn't there, and on a locked drive leaves room out: it's
+/// asked how much of each kind it has as well.
 pub fn free_bytes(path: &str) -> Option<u64> {
     let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
     let c = std::ffi::CString::new(path).ok()?;
-    (unsafe { libc::statvfs(c.as_ptr(), &mut s) } == 0).then(|| s.f_bavail as u64 * s.f_frsize as u64)
+    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } != 0 {
+        return None;
+    }
+    let says = s.f_bavail as u64 * s.f_frsize as u64;
+    if held::kind_at(Path::new(path)) != Some(held::Kind::Btrfs) {
+        return Some(says);
+    }
+    let counted = crate::btrfs::free(Path::new(path), s.f_blocks as u64 * s.f_frsize as u64).unwrap_or(says);
+    Some(if s.f_flag & libc::ST_RDONLY != 0 { counted } else { counted.min(says) })
 }
 
 /// Gives a folder and everything in it to somebody (the installer, for a new person's folder).

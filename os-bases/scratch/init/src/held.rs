@@ -17,6 +17,8 @@ pub const OPENS: &str = "/usr/share/hearth/files-kinds";
 pub const NOTE: &str = "hearth/files";
 /// There while the files can only be read, with why.
 pub const READ_ONLY: &str = "/run/hearth/files-read-only";
+/// On the start-up partition, while this PC's files can only be read (Recovery says it too: an open drive looks fine to it otherwise).
+pub const TROUBLE: &str = "hearth/files-trouble";
 /// Where they're opened then, under what's kept in memory.
 pub const BENEATH: &str = "/run/hearth/files";
 /// Btrfs is made this much smaller than its partition: what it grows into when it's completely full.
@@ -63,6 +65,43 @@ pub fn says(dev: &str, note: &Path) -> Says {
     look(&read(0, 72 << 10), &read(64 << 20, 4096), std::fs::read_to_string(note).ok().as_deref())
 }
 
+impl Kind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Ext4 => "ext4",
+            Kind::Btrfs => "btrfs",
+        }
+    }
+}
+
+/// What an open folder is on. None: neither of the two.
+pub fn kind_at(p: &Path) -> Option<Kind> {
+    let c = std::ffi::CString::new(p.to_string_lossy().as_bytes()).ok()?;
+    let mut s: libc::statfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statfs(c.as_ptr(), &mut s) } != 0 {
+        return None;
+    }
+    match s.f_type as u64 & 0xffff_ffff {
+        0x9123_683E => Some(Kind::Btrfs),
+        0xEF53 => Some(Kind::Ext4),
+        _ => None,
+    }
+}
+
+/// Whether the system in `root` opens that kind. One from before there was a choice says nothing, and knows only ext4.
+pub fn opens(root: &Path, kind: Kind) -> bool {
+    let list = std::fs::read_to_string(root.join(OPENS.trim_start_matches('/'))).unwrap_or("ext4".into());
+    list.lines().any(|l| l.trim() == kind.name())
+}
+
+/// Before anything is changed for keeps: while the files can only be read, it would be gone at the next start.
+pub fn can_keep() -> std::result::Result<(), String> {
+    if Path::new(READ_ONLY).exists() {
+        return Err("your files' partition is damaged and can only be read, so nothing can be put in now. Copy what matters to another drive, then start Hearth's USB stick and pick Recovery. Nothing was changed".into());
+    }
+    Ok(())
+}
+
 /// How a Btrfs could be opened.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Opened {
@@ -90,7 +129,7 @@ pub fn open(says: Says, options: &str, mount: &mut dyn FnMut(libc::c_ulong, &str
     if mount(libc::MS_NOATIME, &format!("{options},rescue=usebackuproot")).is_ok() {
         return Ok(Opened::Older);
     }
-    for o in ["rescue=nologreplay", "rescue=all"] {
+    for o in ["rescue=nologreplay", "rescue=usebackuproot:all"] {
         if mount(libc::MS_NOATIME | libc::MS_RDONLY, o).is_ok() {
             return Ok(Opened::ToRead);
         }
@@ -192,6 +231,16 @@ mod tests {
         assert_eq!(look(&start(false, None), &good, Some("btrfs")), Says::Damaged);
         assert_eq!(look(&start(false, Some(false)), &bad, None), Says::Is(Kind::Btrfs), "both damaged: the steps say what can be done");
         assert_eq!(look(&[], &[], None), Says::Is(Kind::Ext4), "as before: a partition that can't be read at all");
+    }
+
+    #[test]
+    fn an_older_system_never_goes_on_a_pc_it_cant_open() {
+        let d = std::env::temp_dir().join(format!("hearth-held-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("usr/share/hearth")).unwrap();
+        assert!(opens(&d, Kind::Ext4) && !opens(&d, Kind::Btrfs), "it says nothing: from before");
+        std::fs::write(d.join("usr/share/hearth/files-kinds"), "ext4\nbtrfs\n").unwrap();
+        assert!(opens(&d, Kind::Ext4) && opens(&d, Kind::Btrfs));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

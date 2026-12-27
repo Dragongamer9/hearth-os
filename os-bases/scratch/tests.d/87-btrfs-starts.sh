@@ -58,11 +58,54 @@ try() { # NAME DAMAGE WHAT IT SAYS ("-": nothing) [the steps that say it's right
   echo "RIGHT $1: $(said "bt-$1" | grep -aE "^your|^the data|^the first block" | head -2 | tr '\n' ' ' | cut -c1-300)"; n=$((n + 1)); }
 all='[ "$(cat /home/sam/Documents/saved-* | wc -l)" = 12000 ] && echo EVERYTHING-SAVED'
 try cut none - "$there && $all"; has bt-cut EVERYTHING-SAVED
-try first-block first "was damaged: put right from its copy" "$there && $all"
+cp --sparse=always "$w/bt-try.img" "$w/bt-off.img"       # (turned off properly after that)
+FROM="$w/bt-off.img" try first-block first "had a damaged first block: it was put right" "$there && $all"; has bt-first-block EVERYTHING-SAVED
+# (only the first block says where the last seconds' log is: what was saved just before the cut may be gone, and that's said)
+try first-block-cut first "what was saved in the last seconds may be missing"
 try one-copy one-copy - "$there && $all && btrfs scrub start -B /data; btrfs device stats /data; echo SCRUBBED"
 try log log "can only be read"
 try newest newest "as it was a moment before"
+FROM="$w/bt-try.img" try newest-again none -            # and the next start is an ordinary one
 # everything that says where anything is, gone: Hearth starts, says so, and wrote nothing there
 try all-roots all-roots "nothing on it was changed" 'echo STILL-STARTS'
-# a start after the damage was put right is an ordinary one
-FROM="$w/bt-try.img"; echo "a PC with Btrfs: installed, started, cut off while saving, and $n kinds of damage: files there, or said and nothing lost"
+
+# ---- an update brings a system that knows only ext4: it never goes on this PC, and what's there stays startable
+rm -rf "$w/old"; mkdir -p "$w/old"; unsquashfs -q -n -d "$w/old/r" "$w/tiny.sqfs" >/dev/null 2>&1 || true
+[ -e "$w/old/r/init" ] && rm -f "$w/old/r/usr/share/hearth/files-kinds" && mksquashfs "$w/old/r" "$w/old.sqfs" -noappend -quiet -no-progress -comp zstd >/dev/null || fail "making an older system"
+cp "$out/bzImage" "$w/old.efi"; cp "$w/tiny.sqfs" "$w/new.sqfs"
+steps bt-older "$w/old.sqfs" "$w/new.sqfs" "$w/old.efi" < <(cat <<'S'
+sum() { (cd /boot/efi; find . -type f -exec sha256sum {} + | sort); head -c 64M /dev/vda3 | sha256sum; }
+sum > /run/a; hearth-update apply /run/test/old.sqfs /run/test/old.efi > /run/o 2>&1 && { cat /run/o; exit 1; }; cat /run/o; grep -q "couldn't open them. Nothing was changed" /run/o || exit 1
+sum > /run/b; cmp /run/a /run/b || exit 1; echo OLDER-REFUSED
+hearth-update room; hearth-update room | grep -q '"kept":2147' || exit 1
+hearth-update apply /run/test/new.sqfs /run/test/old.efi && echo NEWER-TAKEN
+S
+)
+cp --sparse=always "$w/bt-off.img" "$w/bt-try.img"; start bt-older "$w/bt-try.img" || fail "an older system"; has bt-older OLDER-REFUSED; has bt-older NEWER-TAKEN; echo "RIGHT an older system refused, a newer one taken"
+
+# ---- the same damage, put right from the USB stick
+mend() { # NAME DAMAGE FROM: Recovery sees it, copies the files off, and puts Hearth on it again with the files kept
+  local img="$w/bt-try.img" l; cp --sparse=always "$3" "$img"
+  if [ "$2" != none ]; then l="$(sudo losetup -f --show -o "$(part "$img")" "$img")"; sudo python3 "$here/install/btrfs/damage.py" "$l" "$2" || { sudo losetup -d "$l"; fail "$1: nothing was damaged"; }; sudo losetup -d "$l"; fi
+  if [ "$2" = log ]; then steps bt-seen < <(echo '[ -e /run/hearth/files-read-only ] && hearth-update cancel | grep "can only be read" && echo ONLY-TO-READ'); start bt-seen "$img" || fail "$1: the start before"; has bt-seen ONLY-TO-READ; fi
+  rm -f "$w/usb-drive.img"; truncate -s 300M "$w/usb-drive.img"; mkfs.vfat -F 32 -n MYSTICK "$w/usb-drive.img" >/dev/null
+  { echo "HOW=$2"; cat <<'S'; } > "$w/mend.sh"
+S=/dev/vdc4; hearth-recovery scan > /run/s; cat /run/s; jq -e '.systems[0].fstype == "btrfs"' /run/s || exit 1
+hearth-recovery health $S > /run/h; cat /run/h; f="$(jq -r '.checks[] | select(.id == "files") | .state' /run/h)"
+case $HOW in log|first|all-roots) [ "$f" = bad ] || exit 1 ;; *) [ "$f" = ok ] || exit 1 ;; esac
+if [ $HOW = all-roots ]; then
+  hearth-recovery copy-home $S sam /dev/vdd && exit 1; hearth-recovery update $S > /run/u 2>&1 && exit 1; cat /run/u; grep -q "can't be repaired from here" /run/u || exit 1; echo SAID-AND-NOTHING-ELSE; exit 0
+fi
+hearth-recovery copy-home $S sam /dev/vdd || exit 1; mkdir -p /run/u1; mount -t vfat -o ro /dev/vdd /run/u1; [ "$(cat /run/u1/Hearth-files-sam/Documents/letter)" = "Dear Mom" ] || exit 1; umount /run/u1; echo COPIED-OFF
+hearth-recovery update $S || exit 1; echo PUT-RIGHT
+S
+  steps "bt-$1" < "$w/mend.sh"; rm -f "$w/bt-stick.vars"
+  SECONDS_MOST=1200 VARS="$w/bt-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/bt-$1" "" -drive "file=$w/bt-$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$img,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c -drive "file=$w/usb-drive.img,format=raw,if=none,id=u" -device virtio-blk-pci,drive=u,addr=0x1d || fail "$1: from the stick"
+  if [ "$2" = all-roots ]; then has "bt-$1" SAID-AND-NOTHING-ELSE; else has "bt-$1" PUT-RIGHT; steps "bt-$1-after" < <(printf '%s\n' "$look" "[ ! -e /run/hearth/files-read-only ] && $there"); start "bt-$1-after" "$img" || fail "$1: it doesn't start after"; has "bt-$1-after" WITH-THE-FILES; hasnt "bt-$1-after" "can only be read"; fi
+  echo "RIGHT from the stick: $1"; }
+mend stick-whole none "$w/bt-off.img"
+mend stick-log log "$w/bt-cut.img"
+mend stick-first first "$w/bt-off.img"
+mend stick-newest newest "$w/bt-off.img"
+mend stick-all-roots all-roots "$w/bt-off.img"
+echo "a PC with Btrfs: installed, started, cut off while saving, and $n kinds of damage: files there, or said and nothing lost"

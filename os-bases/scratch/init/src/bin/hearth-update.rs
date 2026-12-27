@@ -20,6 +20,7 @@
 
 use std::path::{Path, PathBuf};
 
+use hearth_init::{btrfs, held};
 use hearth_init::layers;
 use hearth_init::loader;
 use hearth_init::slots;
@@ -228,6 +229,11 @@ fn put_system(h: &mut update::Here, system: &Path, kernel: &Path, ucode: Option<
         return Err(format!("slot {next} has no command line on the EFI partition: this disk wasn't made with two slots"));
     }
     let dev = slots::partition_named(&format!("HEARTH-SYSTEM-{}", next.to_uppercase())).ok_or(format!("can't find slot {next}'s partition"))?;
+    // A system that can't open this PC's files never goes on it: it would start without them, and so would going back to it later.
+    let kind = held::kind_at(&h.system).unwrap_or(held::Kind::Ext4);
+    if !update::look_inside(system, |r| Ok(held::opens(r, kind)))? {
+        return Err("that Hearth is from before Btrfs, and this PC's files are on Btrfs: it couldn't open them. Nothing was changed".into());
+    }
     println!("[hearth-update] running slot {}; putting the new system into slot {next} ({dev})", h.slot);
     let now = h.newest();
     // Nothing on the slot being written over may be started while it's half written: no try, and nothing kept on it.
@@ -267,6 +273,28 @@ fn boot(what: &str) -> Result<(), String> {
     let n = if what == "back" { loader::back(&h.esp, &cmdline())? } else { loader::put(&h.esp, Path::new(what), None)? };
     let _ = std::fs::write("/run/hearth/restart-needed", format!("{n}\n"));
     println!("[hearth-update] ready: restart to try the start program {n}. If it doesn't work, the one before it is used by itself.");
+    Ok(())
+}
+
+/// The 2 GB a Btrfs is made smaller by, for when it's full (hearth-diskguard asks: on ext4 it has a file for that). How much is kept back now.
+fn room(what: &str) -> Result<(), String> {
+    let at = Path::new("/data");
+    if held::kind_at(at) != Some(held::Kind::Btrfs) {
+        return Err("this PC's files aren't on Btrfs: nothing is kept back this way".into());
+    }
+    let dev = slots::partition_named("HEARTH-DATA").ok_or("the partition with your files isn't there")?;
+    let all = held::size(&dev).ok_or("the partition's size can't be read")?;
+    match what {
+        "use" => {
+            btrfs::grow_when_full(at, &dev, all).map_err(|e| format!("the room kept aside couldn't be used: {e}"))?;
+        }
+        "keep" => {
+            held::keep_back(at, &dev).map_err(|e| format!("no room could be set aside: {e}"))?;
+        }
+        _ => {}
+    }
+    let own = btrfs::room(at, &dev).map_err(|e| e.to_string())?.total;
+    println!("{}", json!({"kept": all.saturating_sub(own)}));
     Ok(())
 }
 
@@ -342,9 +370,11 @@ fn main() {
         ["cancel"] => cancel(),
         ["menu"] => menu(),
         ["boot", what] => boot(what),
+        ["room"] => room(""),
+        ["room", what @ ("use" | "keep")] => room(what),
         ["apply", system, kernel] => apply(Path::new(system), Path::new(kernel), None),
         ["apply", system, kernel, ucode] => apply(Path::new(system), Path::new(kernel), Some(Path::new(ucode))),
-        _ => Err("hearth-update status | updates | install ID... | remove ID... | back | cancel | menu | boot FILE|back | apply SYSTEM.sqfs KERNEL.efi [UCODE.img]".into()),
+        _ => Err("hearth-update status | updates | install ID... | remove ID... | back | cancel | menu | boot FILE|back | room [use|keep] | apply SYSTEM.sqfs KERNEL.efi [UCODE.img]".into()),
     };
     if let Err(e) = r {
         println!("error: {e}");

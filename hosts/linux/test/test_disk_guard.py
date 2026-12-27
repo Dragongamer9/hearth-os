@@ -45,6 +45,18 @@ class Reserve(unittest.TestCase):
             self.assertTrue(dg.release(p))
             self.assertFalse(dg.release(p))
 
+    def test_on_btrfs_the_drive_itself_keeps_it(self):
+        # (Hearth from scratch: a full Btrfs can refuse even deleting a file)
+        asked, was = [], (dg.on_btrfs, dg.kept_back, dg.os.geteuid)
+        dg.on_btrfs, dg.kept_back, dg.os.geteuid = (lambda: True), (lambda what=None: asked.append(what) or 2 * 1024 ** 3), (lambda: 0)
+        try:
+            self.assertEqual(dg.decide(1 * GB, dg.reserve_size()), 'release')
+            self.assertTrue(dg.release())
+            self.assertTrue(dg.make())
+        finally:
+            dg.on_btrfs, dg.kept_back, dg.os.geteuid = was
+        self.assertEqual(asked, [None, 'use', 'keep'])
+
     def test_measures_where_the_reserve_and_your_files_are(self):
         # (/var isn't on the drive on Hearth from scratch: a full drive was never said there)
         asked = []

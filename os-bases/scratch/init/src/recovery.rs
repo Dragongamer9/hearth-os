@@ -17,7 +17,7 @@ use crate::home;
 use crate::install::{self, e2s, R};
 use crate::layers::Set;
 use crate::update::{self, copy_onto, stage, write_file};
-use crate::{accounts, drives, keep, layout, slots};
+use crate::{accounts, btrfs, drives, held, keep, layout, slots};
 
 const AT: &str = "/run/hearth/recovery";
 const GIB: u64 = 1 << 30;
@@ -34,6 +34,8 @@ struct Sys {
     esp: Part,
     slots: [Part; 2],
     data: Part,
+    /// What people's files are on, looked at before anything is opened.
+    files: held::Says,
 }
 
 struct Mounted(PathBuf);
@@ -52,11 +54,19 @@ fn open(dev: &str, name: &str, kind: &str, write: bool, options: &str) -> R<Moun
     let flags = libc::MS_NOSUID | libc::MS_NODEV | if write { 0 } else { libc::MS_RDONLY };
     let own = if write || kind == "vfat" { "" } else { keep::leave_alone(kind) };
     let o = [options, own].iter().filter(|o| !o.is_empty()).copied().collect::<Vec<_>>().join(",");
-    mount(dev, &at.to_string_lossy(), kind, flags, &o).map_err(|e| format!("{dev} can't be opened ({e})"))?;
+    let r = mount(dev, &at.to_string_lossy(), kind, flags, &o);
+    // A damaged Btrfs, to read what can be read of it.
+    let r = ["rescue=usebackuproot:nologreplay", "rescue=usebackuproot:all"].iter().filter(|_| kind == "btrfs" && !write).fold(r, |r, how| {
+        r.or_else(|_| mount(dev, &at.to_string_lossy(), kind, flags, &[options, how].iter().filter(|o| !o.is_empty()).copied().collect::<Vec<_>>().join(",")))
+    });
+    r.map_err(|e| format!("{dev} can't be opened ({e})"))?;
     Ok(Mounted(at))
 }
 
 impl Sys {
+    fn kind(&self) -> held::Kind {
+        if self.files == held::Says::Is(held::Kind::Ext4) { held::Kind::Ext4 } else { held::Kind::Btrfs }
+    }
     fn dev(&self, p: &Part) -> String {
         gpt::part_dev(&format!("/dev/{}", self.disk), p.number)
     }
@@ -67,7 +77,12 @@ impl Sys {
         open(&self.dev(&self.esp), "esp", "vfat", write, "umask=0077")
     }
     fn data(&self, write: bool) -> R<Mounted> {
-        open(&self.dev(&self.data), "data", "ext4", write, "")
+        let dev = self.dev(&self.data);
+        match self.files {
+            held::Says::Unknown => Err(format!("{dev} doesn't say clearly what's on it, so nothing is tried on it")),
+            _ if self.kind() == held::Kind::Btrfs => open(&dev, "data", "btrfs", write, if write { "compress=zstd:1" } else { "" }),
+            _ => open(&dev, "data", "ext4", write, ""),
+        }
     }
     /// People's folders: on its own partition, or where home.json says.
     fn homes(&self, data: &Path, write: bool) -> R<(PathBuf, Option<Mounted>)> {
@@ -91,7 +106,11 @@ fn systems() -> Vec<Sys> {
         let table = File::open(format!("/dev/{disk}")).ok().and_then(|f| Gpt::read(&f).ok())?;
         let parts = table.parts();
         let one = |n: &str| parts.iter().find(|p| p.name == n).cloned();
-        Some(Sys { esp: one("HEARTH-ESP")?, slots: [one("HEARTH-SYSTEM-A")?, one("HEARTH-SYSTEM-B")?], data: one("HEARTH-DATA")?, disk, table })
+        let mut s = Sys { esp: one("HEARTH-ESP")?, slots: [one("HEARTH-SYSTEM-A")?, one("HEARTH-SYSTEM-B")?], data: one("HEARTH-DATA")?, disk, table, files: held::Says::Unknown };
+        let esp = s.esp(false).ok();
+        s.files = held::says(&s.dev(&s.data), &esp.as_ref().map(|m| m.0.join(held::NOTE)).unwrap_or_default());
+        drop(esp);
+        Some(s)
     }).collect()
 }
 
@@ -188,7 +207,7 @@ fn summary(s: &Sys) -> Value {
     let (e, d) = (esp.as_ref().ok().map(|m| m.0.as_path()), data.as_ref().ok().map(|m| m.0.as_path()));
     let users: Vec<Value> = d.map(people).unwrap_or_default().iter().map(|p| json!({"name": p.name, "full": p.full, "home": p.home})).collect();
     let host = d.and_then(|d| std::fs::read_to_string(d.join("system/etc/upper/hostname")).ok()).unwrap_or_default();
-    json!({"id": s.id(), "device": s.id(), "disk": format!("/dev/{}", s.disk), "model": model(&s.disk), "size": s.table.total * s.table.sector, "fstype": "ext4", "edition": "scratch",
+    json!({"id": s.id(), "device": s.id(), "disk": format!("/dev/{}", s.disk), "model": model(&s.disk), "size": s.table.total * s.table.sector, "fstype": s.kind().name(), "edition": "scratch",
         "editionLabel": "Hearth OS", "offline": true, "users": users, "deployments": versions(e, d).into_iter().map(|v| v.1).collect::<Vec<_>>(), "hostname": host.trim()})
 }
 
@@ -332,6 +351,7 @@ pub fn health(id: &str) -> R<Value> {
             }
         }
     }
+    let trouble = esp.as_ref().is_ok_and(|m| m.0.join(held::TROUBLE).exists());
     f.versions = versions(esp.as_ref().ok().map(|m| m.0.as_path()), d.as_deref()).into_iter().map(|v| (v.0, v.1["hearthVersion"].as_str().unwrap_or_default().to_string())).collect();
     match (&data, &d) {
         (_, Some(d)) => {
@@ -347,6 +367,9 @@ pub fn health(id: &str) -> R<Value> {
         }
         (Err(e), _) => f.files = Some(e.clone()),
         _ => {}
+    }
+    if trouble && f.files.is_none() {
+        f.files = Some("At its last start they could only be read. They're all still there: copy them to another drive first".into());
     }
     Ok(in_words(&f))
 }
@@ -476,6 +499,11 @@ fn reset_person(home: &Path, p: &accounts::Person, desktop: bool, stamp: u64) ->
 /// Puts the partition with people's files right first: writing to one that wasn't closed properly makes it worse.
 fn mend(s: &Sys) -> R<bool> {
     let dev = s.dev(&s.data);
+    match s.files {
+        held::Says::Is(held::Kind::Ext4) => {}
+        held::Says::Unknown => return Err("your files' partition doesn't say clearly what's on it, so nothing was tried on it. Nothing was changed".into()),
+        _ => return mend_btrfs(s, &dev),
+    }
     let run = |args: &[&str]| Command::new("/bin/e2fsck").args(args).arg(&dev).output().ok().and_then(|o| o.status.code()).ok_or("your files' partition can't be checked".to_string());
     let c = run(&["-p"])?;
     if c & 4 == 0 && c < 8 {
@@ -486,6 +514,46 @@ fn mend(s: &Sys) -> R<bool> {
         c if c & 4 == 0 && c < 8 => Ok(true),
         _ => Err("your files' partition can't be repaired from here. Copy your files off first".into()),
     }
+}
+
+/// A Btrfs' first block, from its copy.
+fn first_block(dev: &str) -> bool {
+    Command::new(held::tool()).args(["rescue", "super-recover", "-y", dev]).output().is_ok_and(|o| matches!(o.status.code(), Some(0 | 2)))
+}
+
+/// Btrfs: the steps of a start (held.rs), and when only its log can't be read, without it. Never `btrfs check --repair`: it can make things worse.
+fn mend_btrfs(s: &Sys, dev: &str) -> R<bool> {
+    let at = Path::new(AT).join("mend");
+    std::fs::create_dir_all(&at).map_err(e2s)?;
+    let to = at.to_string_lossy().into_owned();
+    let safe = libc::MS_NOSUID | libc::MS_NODEV;
+    let open_it = || {
+        let r = held::open(s.files, &held::options(dev), &mut |flags, o| mount(dev, &to, "btrfs", flags | safe, o), &mut || first_block(dev));
+        if r.is_ok() {
+            unsafe { libc::sync() };
+            drop(Mounted(at.clone()));
+        }
+        r.ok()
+    };
+    match open_it() {
+        Some(held::Opened::Whole) => return Ok(s.files == held::Says::Damaged),
+        Some(held::Opened::Older) => {
+            println!("log: your files' partition was opened from its records of a moment before");
+            return Ok(true);
+        }
+        _ => {}
+    }
+    stage("files", 3.0, "Repairing your files' partition (this can take a while)");
+    // Everything but the log can be read: without it, the last seconds before the PC went off are lost, and nothing else.
+    if btrfs::superblock(dev).is_some_and(|b| b.log) && mount(dev, &to, "btrfs", safe | libc::MS_RDONLY, "rescue=nologreplay").is_ok() {
+        drop(Mounted(at.clone()));
+        let ok = Command::new(held::tool()).args(["rescue", "zero-log", dev]).output().is_ok_and(|o| o.status.success());
+        if ok && matches!(open_it(), Some(held::Opened::Whole | held::Opened::Older)) {
+            println!("log: your files' partition was put right without its log: what was saved in the last seconds before the PC went off may be missing");
+            return Ok(true);
+        }
+    }
+    Err("your files' partition can't be repaired from here. Copy your files to another drive first (Copy files does that), then use Factory reset. Nothing else was changed".into())
 }
 
 pub fn reset_display(id: &str, desktop: bool, user: Option<&str>) -> R<Value> {
@@ -571,6 +639,9 @@ pub fn update(id: &str) -> R<Value> {
     if s.slots.iter().any(|p| p.sectors() * s.table.sector < src.size) {
         return Err("the system on this USB stick is too big for its place on that drive".into());
     }
+    if !held::opens(Path::new("/"), s.kind()) {
+        return Err("the Hearth on this USB stick is from before Btrfs, and that PC's files are on Btrfs: it couldn't open them. Make the USB stick again with the newest Hearth. Nothing was changed".into());
+    }
     writing(&s, || {
         stage("files", 2.0, "Checking your files' partition");
         let mended = mend(&s)?;
@@ -594,10 +665,16 @@ pub fn update(id: &str) -> R<Value> {
             None => {
                 stage("boot", 5.0, "Making the start-up partition again");
                 install::format_esp(&s.dev(&s.esp), s.table.sector)?;
-                s.esp(true)?
+                let m = s.esp(true)?;
+                if s.kind() == held::Kind::Btrfs {
+                    std::fs::create_dir_all(m.0.join("hearth")).map_err(e2s)?;
+                    write_file(&m.0.join(held::NOTE), b"btrfs\n")?;
+                }
+                m
             }
         };
         let dir = esp.0.join("hearth");
+        let _ = std::fs::remove_file(esp.0.join(held::TROUBLE));
         // Nothing may be tried from a system that's being written over.
         if let Some(mut st) = state.clone().filter(|x| x.trying.is_some()) {
             (st.trying, st.tries) = (None, 0);
@@ -816,6 +893,10 @@ pub fn fits_name(rel: &str) -> String {
 pub fn copy_home(id: &str, user: &str, part: &str) -> R<Value> {
     let s = system(id)?;
     let to = copy_targets(Some(id))?["drives"].as_array().into_iter().flatten().find(|d| d["part"] == part).cloned().ok_or("that drive is gone or can't be used: plug it in again and pick it")?;
+    // (Linux opens a Btrfs only by its first block; that one is put right from its copy, and nothing else is written)
+    if s.files == held::Says::Damaged {
+        writing(&s, || if first_block(&s.dev(&s.data)) { Ok(()) } else { Err("your files' partition can't be opened: its first block is damaged, and so is the copy of it".into()) })?;
+    }
     let data = s.data(false)?;
     let p = people(&data.0).into_iter().find(|p| p.name == user).ok_or("no such user on that Hearth OS")?;
     let (homes, _m) = s.homes(&data.0, false)?;

@@ -25,6 +25,8 @@ pub struct Super {
     pub used: u64,
     /// How many drives it's on.
     pub devices: u64,
+    /// Something was saved after its last whole step, and is only in its log: the power went, or the log can't be read.
+    pub log: bool,
 }
 
 pub fn read_super(b: &[u8]) -> Option<Super> {
@@ -34,7 +36,7 @@ pub fn read_super(b: &[u8]) -> Option<Super> {
     }
     let h: String = b[0x20..0x30].iter().map(|x| format!("{x:02x}")).collect();
     let uuid = format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]);
-    Some(Super { uuid, total: n(0x70)?, used: n(0x78)?, devices: n(0x88)? })
+    Some(Super { uuid, total: n(0x70)?, used: n(0x78)?, devices: n(0x88)?, log: n(0x60)? != 0 })
 }
 
 pub fn superblock(dev: &str) -> Option<Super> {

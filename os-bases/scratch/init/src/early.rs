@@ -175,7 +175,9 @@ fn open_data(dev: &str, say: Say) {
 fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
     let mut mend = || {
         let ok = Command::new(held::tool()).args(["rescue", "super-recover", "-y", dev]).output().is_ok_and(|o| matches!(o.status.code(), Some(0 | 2)));
-        say(if ok { "the first block of your files' partition was damaged: put right from its copy" } else { "the first block of your files' partition is damaged and couldn't be put right" });
+        if !ok {
+            say("the first block of your files' partition is damaged and couldn't be put right");
+        }
         ok
     };
     let opened = held::open(says, &held::options(dev), &mut |flags, options| {
@@ -185,7 +187,13 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
         std::fs::create_dir_all(held::BENEATH)?;
         mount(dev, held::BENEATH, "btrfs", flags, options)
     }, &mut mend)?;
+    let trouble = Path::new("/boot/efi").join(held::TROUBLE);
+    if opened != held::Opened::ToRead && trouble.exists() {
+        let _ = std::fs::remove_file(&trouble);
+    }
     match opened {
+        // (after a save, only the first block says where its log is; the copy doesn't)
+        held::Opened::Whole if says == held::Says::Damaged => problem(say, "your files' partition had a damaged first block: it was put right from its copy. If the power went before this, what was saved in the last seconds may be missing"),
         held::Opened::Whole => {}
         held::Opened::Older => problem(say, "your files' partition had a fault in its newest records: it was opened as it was a moment before. What was saved in the last seconds before the PC went off may be missing"),
         held::Opened::ToRead => {
@@ -196,6 +204,7 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
             mount("hearth-files", "/data", "overlay", libc::MS_NOATIME, &format!("lowerdir={},upperdir={now}/upper,workdir={now}/work", held::BENEATH))?;
             let why = "your files' partition is damaged and can only be read: your files are all shown, but nothing you change or save now is kept when the PC turns off. Copy what matters to another drive, then start Hearth's USB stick and pick Recovery";
             let _ = std::fs::write(held::READ_ONLY, why);
+            let _ = std::fs::write(&trouble, why);
             problem(say, why);
             return Ok(());
         }
