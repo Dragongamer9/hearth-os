@@ -256,10 +256,11 @@ class GameModeEverywhere(unittest.TestCase):
 class AlwaysStarts(unittest.TestCase):
     def test_new_parts_load_by_file_name_with_the_classic_taskbar_as_fallback(self):
         sh = code((SHELL / 'shell.qml').read_text())
-        self.assertIn('Qt.createComponent("Islands.qml")', sh)
+        # (or the bar of the new Hearth look and the Android style in its place; the same check below brings the classic one up)
+        self.assertIn('ci = Qt.createComponent(Rise.on && !Theme.barVertical ? "RiseBar.qml" : "Islands.qml")', sh)
         self.assertIn('Qt.createComponent("Dock.qml")', sh)
         self.assertIn('ci.status !== Component.Ready || cd && cd.status !== Component.Ready', sh)
-        self.assertNotRegex(sh, r'\b(Islands|Dock|Frame|Scene|HintStrip|Frost)\s*\{')
+        self.assertNotRegex(sh, r'\b(Islands|RiseBar|Dock|Frame|Scene|HintStrip|Frost)\s*\{')
         self.assertIn('active: perScreen.portrait || perScreen.newFailed', sh)
         self.assertIn('Bar {', sh)
         # Files shell.qml uses directly only load the new parts through Loaders (a problem there can't stop the shell).

@@ -33,6 +33,13 @@ class NoLayerEffect(unittest.TestCase):
         self.assertRegex(frost, r'id: body\s+anchors\.fill: parent\s+layer\.enabled: fr\.cornersOn\s+visible: !fr\.cornersOn')
         self.assertNotIn('Qt.createComponent("FrostBlur.qml")', frost)
 
+    def test_the_lock_screens_soft_wallpaper_is_beside_it(self):
+        t = code((SHELL / 'LockBlocks.qml').read_text())
+        self.assertIn('source: "LockSoft.qml"', t)
+        self.assertIn('item.source = wallBody', t)
+        self.assertIn('GraphicsInfo.api !== GraphicsInfo.Software', t)
+        self.assertNotIn('QtQuick.Effects', t, 'without it the lock screen still comes, sharp')
+
     def test_square_frost_when_effects_are_missing(self):
         # No graphics card (the software renderer) or no QtQuick.Effects: the frost is drawn itself, square
         frost = code((SHELL / 'Frost.qml').read_text())

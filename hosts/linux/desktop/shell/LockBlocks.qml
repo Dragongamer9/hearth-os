@@ -9,7 +9,6 @@
 // one matching a ready-made whole-screen desktop (screen.json); Hearth OS Mantel with no file keeps the plain lock
 // screen. Read only: nothing here writes a setting. hearth-lockscreen made the layouts safe when they were kept.
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
@@ -137,15 +136,31 @@ Item {
         const w = Settings.wallpaper !== "" && !Settings.wallpaper.startsWith("anim:") ? Settings.wallpaper : Theme.ownWall;
         return w.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + w.slice(8) + ".jpg") : w.startsWith("/") ? "file://" + w.split("/").map(encodeURIComponent).join("/") : "";
     }
-    Image {
+    Item {
         anchors.fill: parent
-        visible: lb.ready && lb.wall !== "" && status === Image.Ready
-        source: lb.wall
-        fillMode: Image.PreserveAspectCrop; asynchronous: true
-        // (a small copy drawn large, then softened once: a wide blur that costs nothing at rest)
-        sourceSize.width: lb.bg.blur > 0 ? 480 : 0
-        layer.enabled: lb.bg.blur > 0 && GraphicsInfo.api !== GraphicsInfo.Software
-        layer.effect: MultiEffect { blurEnabled: true; blurMax: 48; blur: Math.min(1, lb.bg.blur / 24); autoPaddingEnabled: false }
+        visible: lb.ready && lb.wall !== "" && wallPic.status === Image.Ready
+        Item {
+            id: wallBody
+            anchors.fill: parent
+            readonly property bool softened: wallSoft.status === Loader.Ready
+            layer.enabled: softened
+            visible: !softened
+            Image {
+                id: wallPic
+                anchors.fill: parent
+                source: lb.wall
+                fillMode: Image.PreserveAspectCrop; asynchronous: true
+                // (a small copy drawn large, then softened once: a wide blur that costs nothing at rest)
+                sourceSize.width: lb.bg.blur > 0 ? 480 : 0
+            }
+        }
+        Loader {   // softened beside it, only on the graphics card (LockSoft.qml says why it isn't the picture's own effect)
+            id: wallSoft
+            anchors.fill: parent
+            active: lb.bg.blur > 0 && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+            source: "LockSoft.qml"
+            onLoaded: { item.source = wallBody; item.amount = Qt.binding(() => Math.min(1, (lb.bg.blur || 0) / 24)); }
+        }
         Rectangle { anchors.fill: parent; color: "#000000"; opacity: lb.bg.dim || 0 }
     }
     // the new Hearth look's and the Android style's lock screen (RiseLock.qml): only drawn, like everything in this file

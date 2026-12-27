@@ -74,9 +74,9 @@ class ThePage(unittest.TestCase):
         self.assertEqual(o['g'], [['fontFamily'], ['textScale'], ['soundSet']])
         self.assertNotIn('property real textScale', read('Settings.qml'))
         s = read('Settings.qml')
-        self.assertIn('.concat(["fontFamily", "soundSet"])', s)
+        self.assertRegex(s, r'\.concat\(\["fontFamily", "soundSet"[^\]]*\]\)')      # (whole themes added more beside them)
         self.assertIn('readonly property string font: Settings.fontFamily || lookDef.font || "sans-serif"', read('Theme.qml'))
-        self.assertIn('["hearth", "freedesktop", "off"].indexOf(Settings.soundSet) >= 0 ? Settings.soundSet', read('Sounds.qml'))
+        self.assertRegex(read('Sounds.qml'), r'\["hearth", ("[a-z]+", )*"freedesktop", "off"\]\.indexOf\(Settings\.soundSet\) >= 0 \? Settings\.soundSet')
         self.assertNotIn('layer.effect', read('LookSwatch.qml'))
 
 
