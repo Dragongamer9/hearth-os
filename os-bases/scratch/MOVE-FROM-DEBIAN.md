@@ -1,7 +1,7 @@
 # Moving a PC from Hearth OS on Debian to this one
 
-The engine is `hearth-move` (`init/src/moving.rs`, `home.rs`, `btrfs.rs`). No page or button leads to it: they wait for the owner's okay on their
-pictures (hearth-workspace, `hearth/mockups/2026-12-26-replace-debian`). It has never been on a real PC. What was tried, and how it went, is in
+The engine is `hearth-move` (`init/src/moving.rs`, `home.rs`, `btrfs.rs`). Its pages are the ones the owner said yes to on Dec 26, 2026
+(`docs/mockups/move-from-debian`; below, "The pages"). It has never been on a real PC and is offered to nobody. What was tried, and how it went, is in
 "What was tried" below; what isn't there isn't tried.
 
 | Command | Where | What |
@@ -114,10 +114,65 @@ nobody has explained fails it.
 | Empty lock files, sound's cookie, a timer's date | the settings code, the sound programs, this Hearth's timers | nothing to mind |
 | The browser's profile | nobody: this Hearth uses its own copy | untouched |
 
-Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; a home server; games and Proton's folders in Steam.
+| A home server (in a test only: the move says no to one until every row of `apps/HOME-SERVER.md` was tried) | `tests.d/86` | a shared folder opens with the password from before; people who only share keep their numbers; Debian's files the same; undone |
+| Vaultwarden, with a vault it made before the move | `tests.d/87` | got again by itself after signing in; it answers with the account from before, from this Hearth's own copy; open to nobody new |
+| Nextcloud (SQLite) and Immich (PostgreSQL), each with an account and a file from before | `tests.d/91` | got again by themselves after signing in; each answers the account from before with its file, from this Hearth's own copy |
+| The look on the stick, by hand: put beside with a pretend controller, taken out with a pretend finger | `tests.d/90` | both Hearths start as the page says; partitions and files as before |
+| The PC's start-up list changed, wiped, or only Debian's line gone | `tests.d/94` | Debian starts until "keep"; after it something of Hearth's always does |
+| Jellyfin, with an account and a film in its library from before | `tests.d/92` | it starts with the PC, before anybody signs in and without getting anything again; the account sees the film and it plays |
+| "Keep using this one", "Restart and try again", "Start the Hearth from before", with a pretend controller and finger | `tests.d/89` | each does it, without a password; anything more of `hearth-move` asks for one |
+| "Go back" on the card | `tests.d/87`, `92` | the same virtual PC restarts into Debian |
+
+## The pages
+
+| Page | Where it is | Tried |
+|---|---|---|
+| The stick's start menu, with the line that repairs | `boot/src/main.rs` | `tests.d/88`, a virtual PC with Windows |
+| The look before anything changes, and taking it out again | the installer, `install/app/src/{look,pages}.rs` | `tests.d/90`, with a pretend controller and finger |
+| Keep using this one, or go back | Mantel after signing in, `MoveCards.qml`; both Settings › Updates | `hosts/linux/test/move-cards`, `tests.d/89` |
+| Finish moving your home server | the same card, `finish.rs`'s `lines`; both Settings › Home server | `hosts/linux/test/move-cards`, `tests.d/87` |
+| Your files can't be opened | instead of the sign-in, `session/files-missing` | `hosts/linux/test/move-cards`, `tests.d/89` |
+| Hearth Recovery | `os/recovery/src/ui/Board.qml` | `hosts/linux/test/recovery-ui/board.sh`; by hand from the start menu, `tests.d/93` |
+
+Which Hearth starts first needs no password (`session/49-hearth-move.rules`): the PC's own start menu does the same without one. Everything else of `hearth-move` asks.
+
+## The PC's own start-up list
+
+- No line that's there is touched, and none is moved. This Hearth's goes last; the one start after the move is asked for with BootNext.
+- Hearth OS on Debian has to have a line of its own, switched on and in the order, before this Hearth can start even once (`make_sure_of` in `init/src/moving.rs`).
+  Debian's installer makes one. Some firmware forgets it and starts the drive by a line it made up, which it may throw away and put behind the network's.
+  Then one is made: "Hearth OS (Debian)", behind installed systems and USB sticks that already went first, before what else the firmware made up.
+- Every start of this Hearth looks again (`services/move-list.service`), and so do "Keep using this one" and "Go back".
+- With everything forgotten (a battery, a BIOS update) the firmware starts `\EFI\BOOT\BOOTX64.EFI` of the drive's first start-up partition, which is Debian's, also
+  after "keep". "Keep using this one" puts this Hearth's line in again.
+- Taking this Hearth out leaves the line that was made for Debian: without it the PC could be where it was, with no line that lasts.
+- `hearth-move list` says the list in words. `tests.d/94` changes and wipes it in a virtual PC.
+
+## A home server
+
+- Outside people's folders (`init/src/server.rs`): Samba with its passwords, the people who only share, settings, backups' passwords, Tailscale's name for the PC, Jellyfin,
+  AI models: copied into this Hearth, with their owners and rights. Debian's are only read. The game cache isn't copied.
+- What the server apps keep in a person's folder (`SERVER_DATA` in `init/src/home.rs`): databases, and two systems may not share one. This Hearth has a copy of
+  its own, made during the move, when nothing runs, on the same file system (the blocks are shared, so it takes little room). It stays this Hearth's own after
+  "keep" too. Going back says that what was saved here stays here. If the copy can't be opened, those folders are empty and can't be written to.
+- When such a folder is really on another drive (a link), the move says no: there's no copy to make there.
+- Other drives: their places come along when they're written down by the drive's own number, and are named and left out when it's by order (/dev/sdb1). UrBackup's
+  backups can be on such a drive; both systems then write there, and the look says so.
+- What's left after the move this Hearth does by itself (`init/src/finish.rs`, `services/server-finish.service`): AI sharing's firewall rule and the server rules
+  first, then the switches from the person's settings, then the programs from the Hearth Store that were used (Tailscale, Podman, Syncthing, restic, rclone), and
+  after somebody has signed in the images of the servers in containers. The yes to the move is the yes for this; the look says so before it (`serverStarts`).
+  Without internet it tries every minute, after half an hour every ten. `hearth-move finish --state` says how far each part is ("On" when it answers or runs right
+  now, and how much of a download is on the drive); the card after signing in and Settings show it.
+- It opens nothing to the network that wasn't open on Debian (`no_wider`): that's compared with what Debian's helper had really made, not with the settings. With a
+  firewall added to Debian the switches wait for a person. What somebody changes in Settings here isn't narrowed again. A server that was there but off stays off.
+- Some server apps are got in their newest version, so an app here can be newer than Debian's. Debian's data isn't touched by that.
+- Not tried after a move: Home Assistant and the other server apps, the AI models, the DNS and game cache, server rules, Tailscale signed in.
+
+Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; most servers in containers (below); games and Proton's folders in Steam.
 
 ## The owner's to decide
 
-- When this is offered, on which PC first, and what the page and the button look like (a picture first).
+- When this is offered, and on which PC first.
+- "Put the new Hearth beside it anyway" on a home server (`2c-home-server-anyway-undecided.png`): not built, a home server is left as it is.
 - Whether the new system may have fewer things than Debian has on that PC, or waits until the "Not here yet" list is empty.
 - How long the old system stays by default (the plan: until the person removes it).

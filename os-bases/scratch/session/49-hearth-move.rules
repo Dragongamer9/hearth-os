@@ -1,0 +1,11 @@
+// The Hearth from before, beside this one (init/src/moving.rs): which of the two starts first is picked on a card after signing in and in
+// Settings › Updates, and how far a moved home server is is only looked at. Both can be undone in a second, and the PC's own start menu does
+// the same without a password. `run`, `undo` and `restore` aren't here: they go on asking for an administrator's password.
+polkit.addRule(function (action, subject) {
+    if (action.id != "org.freedesktop.policykit.exec" || !/^(\/usr)?\/bin\/hearth-move$/.test(action.lookup("program") || "")) return;
+    var asked = (action.lookup("command_line") || "").replace(/^\S+\s+/, "");
+    if ((asked == "status" || asked == "finish --state") && subject.local && subject.active) return polkit.Result.YES;
+    if ((asked == "keep" || asked == "back") && subject.local && subject.active && subject.isInGroup("wheel")) return polkit.Result.YES;
+    // "Start the Hearth from before", where nobody can sign in because people's files can't be opened
+    if (asked == "back" && subject.user == "greeter") return polkit.Result.YES;
+});

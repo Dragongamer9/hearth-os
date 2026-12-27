@@ -4,7 +4,7 @@ name: Hearth from scratch, moving a real Debian edition
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-replace-debian']
+    branches: ['hearth/scratch-replace-debian', 'hearth/scratch-replace-home']
     paths: ['.github/workflows/scratch-move-real.yml']
 permissions: { contents: read, actions: read, packages: read }
 concurrency: { group: "scratch-move-real-${{ github.sha }}" }
@@ -33,6 +33,7 @@ jobs:
         if: always()
         with: { name: "move-${{ matrix.test }}", path: "/mnt/out/install-test/*.txt\n/mnt/out/*.png", if-no-files-found: ignore, retention-days: 7 }
 # run 1
+# run
 # run
 # run
 # run

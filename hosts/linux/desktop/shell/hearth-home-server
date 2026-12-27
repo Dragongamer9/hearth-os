@@ -4333,6 +4333,9 @@ def main(argv):
             res = {'set': True}
         elif a == ['apply']:
             res = apply_now()
+        elif a == ['payload']:
+            # Only what `apply` would ask the root helper for: a PC that moved to Hearth from scratch does it itself, once.
+            res = apply_payload(load())
         elif a == ['drives']:
             res = root(['drives'])
         elif len(a) == 2 and a[0] == 'format-plan':

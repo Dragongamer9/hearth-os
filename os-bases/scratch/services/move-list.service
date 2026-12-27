@@ -1,0 +1,7 @@
+# Beside the Hearth OS on Debian it came from: that one still has a line of its own in the PC's start-up list, which some firmware forgets
+# (hearth-move sure, init/src/moving.rs). Nothing waits for it, and with everything there it changes nothing.
+if = /data/system/home.json
+run = /bin/hearth-move sure
+after = devices
+kind = oneshot
+restart = never

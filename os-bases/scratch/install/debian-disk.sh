@@ -48,11 +48,19 @@ chown -R 1000:1000 $h; chmod 700 $h
 S
 hash="$(openssl passwd -6 -salt pretend 'correct horse')"
 sudo bash "$d/fill.sh" "$d/m" "$hash"
+# PLAIN_SERVER=1: only what's in FOLDER, without the pretend apps and settings made here. OWNED=FOLDER: that one in /var/lib is sam's.
 # SERVER=FOLDER: it's a home server too. FOLDER is laid over Debian's system and /var (etc/..., var/lib/...), its passwd and the like added to the ones there.
 if [ -n "${SERVER:-}" ]; then sudo bash -c "set -e; cd '$d/m/root/ostree/deploy/default'; e=deploy/bbbb.0/etc; for f in passwd group shadow; do cat '$SERVER'/add/\$f >> \$e/\$f; done
   cp -a '$SERVER'/etc/. \$e/; cp -a '$SERVER'/var/. var/; chown -R 0:0 \$e/samba \$e/hearth var/lib; mkdir -p '$d/m/home/sam/Films'; echo 'a film' > '$d/m/home/sam/Films/film'
+  if [ -z '${PLAIN_SERVER:-}' ]; then
   v='$d/m/home/sam/Server apps/Vaultwarden/data'; mkdir -p \"\$v\" '$d/m/home/sam/.local/share/hearth/nextcloud'; chmod 700 '$d/m/home/sam/.local/share/hearth/nextcloud'; echo 'the vault' > \"\$v/db.sqlite3\"; chmod 600 \"\$v/db.sqlite3\"
-  chown -R 1000:1000 '$d/m/home/sam/Films' '$d/m/home/sam/Server apps' '$d/m/home/sam/.local/share/hearth/nextcloud'; chown 600032:600032 \"\$v/db.sqlite3\""; fi
+  echo '{\"shares\": [{\"id\": \"aabbccddeeff\", \"name\": \"Films\", \"path\": \"/var/home/sam/Films\", \"on\": true, \"write\": true, \"reach\": \"home\", \"recycle\": true, \"snapshots\": false, \"users\": [\"sam\"], \"people\": {\"tv\": \"read\"}}, {\"id\": \"aabbccddee00\", \"name\": \"Never\", \"path\": \"/var/home/sam/Pictures\", \"on\": true, \"write\": false, \"reach\": \"home\", \"users\": [\"sam\"]}, {\"id\": \"aabbccddee01\", \"name\": \"Media\", \"path\": \"/var/mnt/Big/Media\", \"on\": true, \"write\": false, \"reach\": \"home\", \"users\": [\"sam\"]}], \"people\": [{\"name\": \"tv\"}], \"backups\": [{\"id\": \"b1b2b3b4b5b6\", \"name\": \"Mine\", \"shares\": [\"aabbccddeeff\"], \"on\": false, \"target\": {\"kind\": \"drive\", \"path\": \"/var/mnt/Big/Backups\"}}]}' > '$d/m/home/sam/.config/nimbus/home-server.json'; chown 1000:1000 '$d/m/home/sam/.config/nimbus/home-server.json'
+  mkdir -p '$d/m/home/sam/.local/state/nimbus/oss-server'; touch '$d/m/home/sam/.local/state/nimbus/oss-server/vaultwarden.ready'; chown -R 1000:1000 '$d/m/home/sam/.local/state'
+  t='$d/m/home/sam/.config/systemd/user/timers.target.wants'; mkdir -p \"\$t\"; ln -s /usr/lib/systemd/user/hearth-vaultwarden.timer \"\$t/\"; chown -Rh 1000:1000 '$d/m/home/sam/.config/systemd'
+  chown -R 1000:1000 '$d/m/home/sam/Films' '$d/m/home/sam/Server apps' '$d/m/home/sam/.local/share/hearth/nextcloud'; chown 600032:600032 \"\$v/db.sqlite3\"
+  else chown -R 1000:1000 '$d/m/home/sam/Films'; fi
+  [ -z '${OWNED:-}' ] || chown -R 1000:1000 'var/lib/${OWNED:-}'
+  [ ! -d '$SERVER/home' ] || cp -a '$SERVER'/home/. '$d/m/home/sam/'"; fi
 # ... and some of it at the drive's end, where room is made: big files with the ones before them taken out again
 sudo bash -c "cd '$d/m/home/sam'; for i in \$(seq 6); do fallocate -l 7G filler-\$i 2>/dev/null || break; done; sync; head -c 200000000 /dev/urandom > Pictures/far-away; chown 1000:1000 Pictures/far-away; sync; rm -f filler-*; sync"
 sudo umount "$d/m"
@@ -67,8 +75,16 @@ bad() { say "DEBIAN-FAILED: $*"; sleep 1; poweroff -f; }
 p=/dev/vda3; [ -b $p ] || bad "its partition isn't there"
 mount -t btrfs -o subvol=root "$p" /m && mkdir -p /h && mount -t btrfs -o subvol=home "$p" /h || bad "its partition doesn't open"
 mount -t ext4 /dev/vda2 /b || bad "its kernels' partition doesn't open"
+say "LIST $(hearth-move list)"
 [ -s /b/files ] || { (cd / && find m h -type f -exec sha256sum {} + ) > /b/files; sync; say "wrote down $(wc -l < /b/files) files"; }
-(cd / && sha256sum -c /b/files 2>&1 | grep -v ': OK$') > /run/wrong; [ -s /run/wrong ] && { cat /run/wrong; bad "files aren't what they were"; }
+(cd / && sha256sum -c /b/files 2>&1 | grep -v ': OK$') > /run/wrong
+# Somebody used the desktop in the new Hearth: its settings file is the one both use, and it's fine when all that was in it still is (vm-move.sh's
+# debian_starts takes that only from a test in which somebody did).
+d=/h/sam/.local/share/nimbus/desktop.json; if grep -q 'nimbus/desktop.json: FAILED' /run/wrong && grep -q '"look": *"glass"' $d && grep -q '"mode": *"dark"' $d; then say "DESKTOP-SETTINGS-WRITTEN: $(tr -d '\n' < $d | cut -c1-300)"; sed -i '/nimbus\/desktop.json: FAILED/d; /WARNING: 1 of .* did NOT match/d' /run/wrong; fi
+# ... and the servers' own services, which Hearth's helper writes anew for whichever system turns one on: with the path that Debian's has too.
+u=/h/sam/.config/systemd/user; for f in 'hearth-app@.service' 'hearth-app@.timer'; do if grep -qF "systemd/user/$f: FAILED" /run/wrong && ! grep -h ^Exec "$u/$f" | grep -qv '/usr/share/nimbus/desktop/shell/hearth-server-apps '; then say "DESKTOP-SETTINGS-WRITTEN: $f"; grep -vF "systemd/user/$f: FAILED" /run/wrong | grep -v 'WARNING: 1 of .* did NOT match' > /run/w2; mv /run/w2 /run/wrong; fi; done
+[ "$(grep -c FAILED /run/wrong)" = 0 ] && : > /run/wrong
+[ -s /run/wrong ] && { cat /run/wrong; bad "files aren't what they were"; }
 say "DEBIAN-STARTED: $(wc -l < /b/files) files are what they were"; df -k /h | tail -1
 [ -b /dev/vdb ] && mount -t ext4 -o ro /dev/vdb /t 2>/dev/null && [ -f /t/run.sh ] && { sh /t/run.sh || bad "the steps"; say DEBIAN-STEPS-DONE; }
 umount /t /b /h /m 2>/dev/null; sync; poweroff -f

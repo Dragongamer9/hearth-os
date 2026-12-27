@@ -1,0 +1,102 @@
+# The approved pages of docs/mockups/move-from-debian for real, each beside its board: at 100 %, 150 %, 200 % and on a handheld, and used. The
+# pictures go to the branch ci/move-pages (never a release).
+name: Hearth from scratch, the move's pages
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/scratch-replace-pages']
+    paths: ['.github/workflows/scratch-pages.yml']
+permissions: { contents: write }
+concurrency: { group: "scratch-pages-${{ github.sha }}" }
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    # (the biggest pictures are handed over in /dev/shm, which is 64 MB otherwise)
+    container: { image: "registry.fedoraproject.org/fedora:44", options: "--shm-size=1g" }
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          dnf -y install dnf5-plugins labwc xorg-x11-server-Xwayland qt6-qtsvg grim wlr-randr python3 python3-pillow procps-ng git rsms-inter-fonts google-noto-sans-fonts >/dev/null
+          dnf -y copr enable errornointernet/quickshell >/dev/null; dnf -y install quickshell >/dev/null
+          mkdir -p /usr/share/nimbus/desktop/shell /usr/share/pixmaps; cp -a hosts/linux/desktop/shell/icons /usr/share/nimbus/desktop/shell/; cp branding/icons/png/128x128/hearth.png /usr/share/pixmaps/hearth.png
+      - run: hosts/linux/test/recovery-ui/board.sh shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-recovery, path: shots, if-no-files-found: ignore, retention-days: 7 }
+  cards:
+    runs-on: ubuntu-latest
+    # (the biggest pictures are handed over in /dev/shm, which is 64 MB otherwise)
+    container: { image: "registry.fedoraproject.org/fedora:44", options: "--shm-size=1g" }
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          dnf -y install dnf5-plugins labwc xorg-x11-server-Xwayland qt6-qtsvg grim wtype qt6-qt5compat wlr-randr python3 python3-pillow procps-ng git rsms-inter-fonts google-noto-sans-fonts >/dev/null
+          dnf -y copr enable errornointernet/quickshell >/dev/null; dnf -y install quickshell >/dev/null
+          mkdir -p /usr/share/nimbus/desktop/shell /usr/share/pixmaps; cp -a hosts/linux/desktop/shell/icons /usr/share/nimbus/desktop/shell/; cp branding/icons/png/128x128/hearth.png /usr/share/pixmaps/hearth.png
+      - run: hosts/linux/test/move-cards/cards.sh shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-cards, path: shots, if-no-files-found: ignore }
+  settings:
+    # Hearth Settings (the Rust one): Updates and Home server on a pretend PC with two Hearths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev libfontconfig-dev pkg-config fonts-inter fonts-noto-core qrencode >/dev/null
+      - uses: actions/cache@v4
+        with: { path: hosts/hearth-ui/target, key: "pages-settings-${{ github.sha }}", restore-keys: "pages-settings-" }
+      - shell: bash
+        run: |
+          cd hosts/hearth-ui; cargo build --release -p hearth-settings-app > /tmp/b.log 2>&1 && exit 0
+          grep -A14 '^error' /tmp/b.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Settings::/'; echo; tail -20 /tmp/b.log; exit 1
+      - run: hosts/linux/test/move-cards/settings.sh hosts/hearth-ui/target/release/hearth-settings-app shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-settings, path: shots, if-no-files-found: ignore }
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/install/app/target, key: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-${{ github.sha }}", restore-keys: "install-app-" }
+      - shell: bash
+        run: |
+          set -o pipefail; cd os-bases/scratch/install/app
+          cargo test --release 2>&1 | tee /tmp/t.log | tail -60 || { python3 - <<'E'
+          import re
+          t = open('/tmp/t.log').read()
+          e = [x for x in re.split(r'\n(?=error|---- |warning)', t) if x.startswith(('error', '----'))]
+          for x in e[:9]: print('::error title=installer::' + x[:900].replace('%', '%25').replace('\n', '%0A'))
+          E
+          exit 1; }
+          cargo build --release 2>&1 | tail -3
+      - run: python3 os-bases/scratch/install/app/pictures-look.py os-bases/scratch/install/app/target/release/hearth-install-app shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-installer, path: shots, if-no-files-found: ignore }
+  pictures:
+    needs: [recovery, cards, settings, installer]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pages-*', path: all, merge-multiple: true }
+      - run: |
+          cd all; rm -f *.log; git init -q; git checkout -q --orphan p; git add .; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "The move's pages, as they are in ${GITHUB_SHA:0:9}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" p:refs/heads/ci/move-pages; ls -la
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
+# run
