@@ -322,6 +322,23 @@ def more(d):
     disks = root(d, 'lsblk -dnbo NAME,SIZE | grep -v ^zram | awk "\\$2==8589934592 || \\$2==9663676416 {print \\$1}"')[0].split()
     if not d.check('the PC has two empty drives', len(disks) == 2, disks):
         return
+    # (only on hearth/stick-try) made anew again and again, by the helper from before and by today's
+    real = '/usr/libexec/nimbus/hearth-home-server-helper'
+    for which in ('before', 'today'):
+        if which == 'before':
+            root(d, 'mount --bind /usr/share/hearth/old-helper ' + real)
+        lost = []
+        for n in range(30):
+            v, _ = ask(d, 'format-plan /dev/' + disks[0])
+            a, said = ask(d, 'format', json.dumps({'device': '/dev/' + disks[0], 'use': 'storage', 'label': 'Safe', 'token': v.get('token'), 'confirm1': True, 'confirm2': v.get('confirm')}))
+            if not a.get('done'):
+                lost.append('%d: %s' % (n, ' '.join(said.split())[:160]))
+            root(d, 'umount /var/mnt/Safe; for m in $(grep "^/dev/%s" /proc/mounts | cut -d" " -f2); do umount $m; done; sed -i "\\#/var/mnt/Safe#d" /etc/fstab; wipefs -a /dev/%s1 /dev/%s; sleep 1.3' % (disks[0], disks[0], disks[0]))
+        d.say('FORMAT-LOOP %s: %d of 30 went wrong: %s' % (which, len(lost), ' ; '.join(lost)[:700]))
+        if which == 'before':
+            root(d, 'umount ' + real)
+        else:
+            d.check('a new drive opens every time, 30 of 30', not lost, lost)
     v = ok(d, 'the first can be picked', 'format-plan /dev/' + disks[0], more=lambda v: v.get('canFormat'))
     ok(d, 'and is set up', 'format', json.dumps({'device': '/dev/' + disks[0], 'use': 'storage', 'label': 'Safe', 'token': v.get('token'), 'confirm1': True, 'confirm2': v.get('confirm')}), more=lambda v: v.get('done'))
     root(d, 'mkdir -p /var/mnt/Safe/Photos /home/chris/Papers; head -c 30M /dev/urandom > /var/mnt/Safe/Photos/one; echo a letter > /home/chris/Papers/letter.txt; chown -R chris: /var/mnt/Safe /home/chris/Papers; sync')

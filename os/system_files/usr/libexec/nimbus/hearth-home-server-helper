@@ -88,6 +88,7 @@ if __name__ == "__main__" and _hsp_os.environ.get("HEARTH_SYSTEM_PART") != "1" a
         _hsp_os.execv("/usr/libexec/hearth/hearth-system-part", ["hearth-system-part", "run", "hearth-home-server-helper", _hsp_os.path.realpath(__file__)] + _hsp_sys.argv[1:])
     except OSError:
         pass
+import contextlib
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -1360,6 +1361,32 @@ def fstab_line(uuid, mnt):
     return 'UUID=%s %s btrfs defaults,nofail,noatime,compress=zstd:1,x-systemd.device-timeout=10s 0 0 %s' % (uuid, mnt, FSTAB_MARK)
 
 
+DRIVES_BUSY = '/run/hearth/drives-busy'      # Hearth from scratch: the drives hearth-drives leaves alone (its drives.rs; hearth-sys formats the same way)
+DRIVES_OPENER = '/bin/hearth-drives'
+
+
+@contextlib.contextmanager
+def drive_alone(dev):
+    """Nothing else opens this drive while it's made anew. Hearth from scratch looks at every new drive once a second, read-only first, and in
+    that moment the kernel refuses to open it for writing: "wrong fs type" (Dec 27, 2026). Hearth OS on Debian has nothing that does."""
+    if not os.path.exists(DRIVES_OPENER):
+        yield
+        return
+    disk = os.path.basename(dev)
+    now = read(DRIVES_BUSY).splitlines() if os.path.exists(DRIVES_BUSY) else []
+    if disk in now:
+        raise Fail('Something is being done to this drive already')
+    with open(DRIVES_BUSY, 'w') as f:
+        f.write(''.join(l + '\n' for l in now + [disk]))
+    try:
+        time.sleep(1.1)         # (what it's doing now ends first)
+        yield
+    finally:
+        left = [l for l in (read(DRIVES_BUSY).splitlines() if os.path.exists(DRIVES_BUSY) else []) if l != disk]
+        with open(DRIVES_BUSY, 'w') as f:
+            f.write(''.join(l + '\n' for l in left))
+
+
 def format_drive(req):
     user, _ = caller()
     if not isinstance(req, dict):
@@ -1375,6 +1402,13 @@ def format_drive(req):
     if req.get('dryRun') is True:
         plan['dryRun'] = True
         return plan
+    with drive_alone(req['device']):
+        format_steps(plan, req)
+    plan['done'] = True
+    return plan
+
+
+def format_steps(plan, req):
     for step in plan['steps']:
         if step[0] == 'fstab-add':
             code, out = run(['blkid', '-s', 'UUID', '-o', 'value', part_path(req['device'])])
@@ -1387,8 +1421,6 @@ def format_drive(req):
         code, out = run(step, timeout=600)
         if code != 0:
             raise Fail('%s didn\'t work: %s' % (step[0], out.strip()[:300]))
-    plan['done'] = True
-    return plan
 
 
 # ------------------------------------------------------------------ Tailscale

@@ -574,6 +574,33 @@ class Format(Base):
         self.assertEqual(self.rec.calls, [], 'a dry run runs nothing')
         self.assertFalse(os.path.exists(hh.FSTAB))
 
+    def test_the_drive_opener_leaves_it_alone_meanwhile(self):
+        """Hearth from scratch: a look at the new drive in the wrong second, and it couldn't be opened (Dec 27, 2026)."""
+        hh.system_disks = lambda: {'nvme0n1'}
+        with tempfile.TemporaryDirectory() as t:
+            busy, seen, waited = os.path.join(t, 'busy'), [], []
+            with open(busy, 'w') as f:
+                f.write('sdz\n')
+            run = hh.run
+
+            def noted(cmd, *a, **k):
+                with open(busy) as f:
+                    seen.append((cmd[0], f.read()))
+                return run(cmd, *a, **k)
+            with mock.patch.object(hh, 'DRIVES_BUSY', busy), mock.patch.object(hh, 'DRIVES_OPENER', t), mock.patch.object(hh, 'run', noted), mock.patch.object(hh.time, 'sleep', waited.append):
+                with self.assertRaises(hh.Fail):       # (no UUID from the pretend blkid)
+                    hh.format_drive(self.req(dryRun=False))
+                self.assertTrue(seen and all(b == 'sdz\nsdb\n' for _, b in seen), seen)
+                self.assertGreater(waited[0], 1)
+                with open(busy) as f:
+                    self.assertEqual(f.read(), 'sdz\n', 'let go after, also when it went wrong')
+                with open(busy, 'w') as f:
+                    f.write('sdb\n')
+                seen.clear()
+                with self.assertRaisesRegex(hh.Fail, 'already'):
+                    hh.format_drive(self.req(dryRun=False))
+                self.assertEqual(seen, [])
+
     def test_a_swapped_drive_at_the_same_path_doesn_t_match(self):
         hh.system_disks = lambda: {'nvme0n1'}
         r = self.req()
