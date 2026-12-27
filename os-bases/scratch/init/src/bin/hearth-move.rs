@@ -5,6 +5,8 @@
 //!                                   "result: {json}" or "error: ..."
 //!   hearth-move undo                the same on stdin, from the stick or from Debian: all of it taken out again
 //!   hearth-move keep | back         in the new Hearth: it starts first from now on | the one from before does again
+//!   hearth-move sure                at each start here: the Hearth from before still has its line in the PC's own list
+//!   hearth-move list                the PC's own start-up list, in words
 //!   hearth-move changed             JSON: every file in people's folders that isn't what it was before the move
 //!   hearth-move restore PERSON/FILE one of those as it was before; the newer one is kept beside it
 //!   hearth-move finish [--state]    a home server's last steps after a move (src/finish.rs; a service runs it) | how far each is, as JSON
@@ -44,6 +46,11 @@ fn main() {
         Some("run") => told(&args).and_then(|v| moving::run(&v)).map(|r| println!("result: {r}")),
         Some("undo") => told(&args).and_then(|v| moving::undo(&v)).map(|r| println!("result: {r}")),
         Some("restore") => moving::restore(args.get(1).map_or("", String::as_str)).map(|r| println!("result: {r}")),
+        Some("sure") => moving::sure(),
+        Some("list") => {
+            println!("{}", moving::list());
+            Ok(())
+        }
         Some("keep") => moving::put_first(true).map(|r| println!("result: {r}")),
         Some("back") => moving::put_first(false).map(|r| println!("result: {r}")),
         _ => Err("hearth-move look [--read-all] | run | undo | keep | back | status | changed | restore PERSON/FILE".into()),

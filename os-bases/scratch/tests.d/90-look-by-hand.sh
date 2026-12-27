@@ -14,4 +14,4 @@ f=0; for how in pad touch; do
 done
 [ $f = 0 ] || exit 1
 sfdisk -d "$w/pc.img" | grep -v '^device' | sed "s#$w/pc.img##" | diff "$w/table.before" - || fail "the partitions aren't what they were"
-rm -f "$w"/{pc,stick,hands}.img; echo "looked at from the stick, put beside with a controller alone and taken out with a finger alone; both Hearths started as the page says; partitions and files as before"
+rm -f "${w:?}"/{pc,stick,hands}.img; echo "looked at from the stick, put beside with a controller alone and taken out with a finger alone; both Hearths started as the page says; partitions and files as before"

@@ -15,7 +15,7 @@ for f in "$s"/session/pam.d/*; do sudo install -m644 "$f" "$r/etc/pam.d/$(basena
 sudo mkdir -p "$r/var" "$r/usr/share/hearth-recovery" "$r/usr/libexec/hearth-recovery"; [ -e "$r/var/home" ] || sudo ln -sfn ../home "$r/var/home"
 sudo cp -r "$s/../../os/recovery/src/ui" "$r/usr/share/hearth-recovery/"; sudo install -m755 "$s/../../os/recovery/src/recovery-pad" "$r/usr/libexec/hearth-recovery/"
 # (the drives with a place of their own: apps/HOME-SERVER.md)
-sudo install -Dm644 "$s/services/server-finish.service" "$r/etc/hearth/services/server-finish.service"
+sudo install -Dm644 "$s/services/server-finish.service" "$r/etc/hearth/services/server-finish.service"; sudo install -m644 "$s/services/move-list.service" "$r/etc/hearth/services/"
 sudo install -m755 "$s/../../hosts/linux/desktop/shell/hearth-home-server" "$r/usr/share/nimbus/desktop/shell/hearth-home-server"; sudo install -m755 "$s/../../os/system_files/usr/libexec/nimbus/hearth-home-server-helper" "$r/usr/libexec/nimbus/hearth-home-server-helper"
 # Mantel, the page for files that can't be opened, and who may pick which Hearth starts (tests.d/87, 89)
 sudo cp -r "$s"/../../hosts/linux/desktop/shell/. "$r/usr/share/nimbus/desktop/shell/"; sudo mkdir -p "$r/usr/share/hearth/files-missing" "$r/usr/share/backgrounds/hearth"

@@ -901,6 +901,7 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
     };
     p.from = Some(b);
     let mut done = install::put_on(&p, src)?;
+    old_goes_on(o);
     if let Some(n) = note {
         println!("log: {n}");
         done["note"] = n.into();
@@ -919,10 +920,100 @@ fn once_more(o: &Old) -> R<Value> {
     if let Err(e) = &entry {
         println!("log: the PC's start-up list wasn't changed: {e}");
     }
+    old_goes_on(o);
     Ok(json!({"disk": format!("/dev/{}", o.disk), "again": true, "entry": entry.is_ok()}))
 }
 
 // ------------------------------------------------------------------ which one starts
+
+/// Does this line of the PC's start-up list start a program from a partition (as an installed system's does)? The lines a firmware makes by itself, for a
+/// whole drive, a USB stick or the network, name no program.
+fn starts_a_program(option: &[u8]) -> bool {
+    let mut at = 6;
+    while option.get(at..at + 2).is_some_and(|c| c != [0, 0]) {
+        at += 2;
+    }
+    at += 2;
+    let (mut part, mut file) = (false, false);
+    while let Some(h) = option.get(at..at + 4) {
+        let len = usize::from(u16::from_le_bytes([h[2], h[3]]));
+        if len < 4 || h[0] == 0x7f {
+            break;
+        }
+        part |= h[0] == 4 && h[1] == 1;
+        file |= h[0] == 4 && h[1] == 4;
+        at += len;
+    }
+    part && file
+}
+
+/// Where the line of the Hearth from before goes when the list has none for it: behind the installed systems that start before it now, and before everything the
+/// firmware made up by itself. `n` is its number, `ours` this Hearth's, `system` says whether a number starts an installed system. `kept`: the person said "keep
+/// using this one", so it goes right behind this Hearth.
+fn with_the_old(order: &[u16], n: u16, ours: &[u16], kept: bool, system: impl Fn(u16) -> bool) -> Vec<u16> {
+    let mut v: Vec<u16> = order.iter().copied().filter(|x| *x != n).collect();
+    let at = match v.iter().position(|x| ours.contains(x)).filter(|_| kept) {
+        Some(at) => at + 1,
+        None => v.iter().position(|x| ours.contains(x) || !system(*x)).unwrap_or(v.len()),
+    };
+    v.insert(at, n);
+    v
+}
+
+/// The Hearth from before has a line of its own in the PC's list, that's in its order. Debian's installer makes one; but some firmware forgets those (a battery, an
+/// update of its own) and starts a drive by a line it made up, which it may throw away and put behind the network's at any time. Then this Hearth's own
+/// line would be the only one that counts. So before this Hearth can be started even once, the other one's is made sure of. A line that's there is never touched.
+/// true: something had to be done.
+fn make_sure_of(o: &Old) -> R<bool> {
+    let esp = o.table.parts().into_iter().find(|p| p.kind == gpt::ESP && !p.name.starts_with("HEARTH-")).ok_or("the start-up partition of Hearth OS on Debian can't be found")?;
+    let id = gpt::guid(&esp.id).ok_or("its number can't be read")?;
+    let ours: Vec<u16> = o.table.parts().iter().filter(|p| p.kind == gpt::ESP && p.name.starts_with("HEARTH-")).filter_map(|p| gpt::guid(&p.id)).flat_map(|i| install::entries_on(&i)).collect();
+    let (theirs, order) = (install::entries_on(&id), install::boot_order());
+    let option = |n: u16| install::firmware_get(&format!("Boot{n:04X}")).unwrap_or_default();
+    // (a line can be switched off: the first bit)
+    if theirs.iter().any(|n| order.contains(n) && option(*n).first().is_some_and(|b| b & 1 == 1)) {
+        return Ok(false);
+    }
+    install::firmware_open()?;
+    let n = match theirs.iter().find(|n| option(**n).first().is_some_and(|b| b & 1 == 1)) {
+        Some(n) => *n,
+        None => {
+            let at = "/run/hearth/look-esp";
+            std::fs::create_dir_all(at).map_err(e2s)?;
+            mount(&gpt::part_dev(&format!("/dev/{}", o.disk), esp.number), at, "vfat", libc::MS_RDONLY, "").map_err(|e| format!("its start-up partition doesn't open ({e})"))?;
+            let file = ["EFI/debian/shimx64.efi", "EFI/BOOT/BOOTX64.EFI"].into_iter().find(|f| Path::new(at).join(f).is_file());
+            let c = std::ffi::CString::new(at).map_err(e2s)?;
+            unsafe { libc::umount2(c.as_ptr(), 0) };
+            install::add_option("Hearth OS (Debian)", &esp, &id, &format!("\\{}", file.ok_or("nothing to start is on its start-up partition")?.replace('/', "\\")))?
+        }
+    };
+    install::set_boot_order(&with_the_old(&order, n, &ours, Path::new(KEPT).exists(), |x| starts_a_program(&option(x))))?;
+    Ok(true)
+}
+
+/// There while the person has said "keep using this one". What the PC's list says can be the firmware's doing.
+const KEPT: &str = "/data/system/move-kept";
+
+/// At each start of this Hearth (services/move-list.service): a firmware that forgot the line of the Hearth from before, and has this one's, would never start
+/// that one again by itself. It's put in again; with everything there, nothing is touched.
+pub fn sure() -> R<()> {
+    if keep::from_stick() || !matches!(home::read(Path::new(home::FILE)), Ok(Some(_)) | Err(_)) {
+        return Ok(());
+    }
+    let olds = olds();
+    if let Some(o) = olds.iter().find(|o| slots::our_disk().is_some_and(|d| d == o.disk) || olds.len() == 1) {
+        old_goes_on(o);
+    }
+    Ok(())
+}
+
+fn old_goes_on(o: &Old) {
+    match make_sure_of(o) {
+        Ok(false) => {}
+        Ok(true) => println!("log: the PC's start-up list had no line of its own for Hearth OS on Debian: it has one now, so that one goes on starting"),
+        Err(e) => println!("log: the line of Hearth OS on Debian in the PC's start-up list couldn't be made sure of: {e}"),
+    }
+}
 
 /// The number (GUID) of this Hearth's start-up partition.
 fn our_esp() -> R<[u8; 16]> {
@@ -936,6 +1027,19 @@ fn our_esp() -> R<[u8; 16]> {
 pub fn ordered(order: &[u16], ours: &[u16], first: bool) -> Vec<u16> {
     let rest = order.iter().copied().filter(|n| !ours.contains(n));
     if first { ours.iter().copied().chain(rest).collect() } else { rest.chain(ours.iter().copied()).collect() }
+}
+
+/// The PC's own start-up list in words, for a log: what started now, what starts next and once, the order, and each line (* = switched on).
+pub fn list() -> String {
+    let num = |n: &str| install::firmware_get(n).map_or("-".into(), |b| install::numbers(&b).iter().map(|n| format!("{n:04X}")).collect::<Vec<_>>().join(","));
+    let current = num("BootCurrent");
+    let mut v = vec![format!("current {current} next {} order {}", num("BootNext"), num("BootOrder"))];
+    for n in install::entries() {
+        let b = install::firmware_get(&format!("Boot{n:04X}")).unwrap_or_default();
+        let units: Vec<u16> = b.get(6..).unwrap_or_default().chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
+        v.push(format!("{n:04X}{} {}{}", if b.first().is_some_and(|b| b & 1 == 1) { "*" } else { "" }, String::from_utf16_lossy(&units), if starts_a_program(&b) { " (a program)" } else { "" }));
+    }
+    v.join(" | ")
 }
 
 /// Is this a Hearth beside another one, and which of the two starts first? As the PC's own list says it now.
@@ -959,7 +1063,21 @@ pub fn put_first(first: bool) -> R<Value> {
         return Err("your files can't be opened from this Hearth right now, so the one from before stays first".into());
     }
     install::firmware_open()?;
-    let ours = install::entries_on(&our_esp()?);
+    // (some firmware forgets the lines of its list: the two are put in again)
+    let mine = our_esp()?;
+    let olds = olds();
+    let old = olds.iter().find(|o| slots::our_disk().is_some_and(|d| d == o.disk) || olds.len() == 1);
+    if let Some(o) = old {
+        old_goes_on(o);
+    }
+    if install::entries_on(&mine).is_empty() {
+        if let Some((o, esp)) = old.and_then(|o| Some((o, o.table.parts().into_iter().find(|p| gpt::guid(&p.id) == Some(mine))?))) {
+            let n = install::add_option("Hearth OS", &esp, &mine, "\\EFI\\Hearth\\hearth-boot.efi")?;
+            install::set_boot_order(&install::boot_order().into_iter().filter(|x| *x != n).chain([n]).collect::<Vec<_>>())?;
+            println!("log: this Hearth is in the PC's start-up list again (it was on {})", o.disk);
+        }
+    }
+    let ours = install::entries_on(&mine);
     if ours.is_empty() {
         return Err("this Hearth isn't in the PC's own start-up list. Pick what starts first in the PC's own settings (BIOS)".into());
     }
@@ -984,6 +1102,14 @@ pub fn put_first(first: bool) -> R<Value> {
         if let Err(e) = hold(Path::new("/var/lib/flatpak"), &apps, false) {
             println!("log: the apps from Flathub still wait with their updates: {e}");
         }
+    }
+    if first {
+        // (without it a firmware that forgets lines gets the other Hearth first again: the careful way round)
+        if let Err(e) = crate::etc::replace(Path::new(KEPT), "", 0o644) {
+            println!("log: that it was kept isn't written down: {e}");
+        }
+    } else {
+        let _ = std::fs::remove_file(KEPT);
     }
     let said = || {
         if first {
@@ -1377,6 +1503,29 @@ mod tests {
         assert_eq!(how_much(0), None);
         install::divide(LEAST, 1300 * MIB, FILES).unwrap();
         install::divide(ROOM, 1300 * MIB, FILES).unwrap();
+    }
+
+    #[test]
+    fn the_hearth_from_before_goes_before_what_the_firmware_made_up() {
+        // 1, 2: installed systems; 7: this Hearth; 5, 6: a stick and the network
+        let sys = |n: u16| [1, 2, 7].contains(&n);
+        assert_eq!(with_the_old(&[5, 6, 7], 9, &[7], false, sys), [9, 5, 6, 7]);
+        assert_eq!(with_the_old(&[1, 5, 7], 9, &[7], false, sys), [1, 9, 5, 7], "Windows went first, and still does");
+        assert_eq!(with_the_old(&[7], 9, &[7], false, sys), [9, 7], "a list that was empty");
+        assert_eq!(with_the_old(&[1, 7, 5], 9, &[7], false, sys), [1, 9, 7, 5]);
+        assert_eq!(with_the_old(&[], 9, &[], false, sys), [9]);
+        assert_eq!(with_the_old(&[7, 5], 9, &[7], true, sys), [7, 9, 5], "kept: this one goes on starting first");
+        assert_eq!(with_the_old(&[5], 9, &[7], true, sys), [9, 5]);
+        let mut g = Gpt::new(512, 100 << 30).unwrap();
+        let p = g.add(2048, 1 << 20, gpt::ESP, [3; 16], "EFI System").unwrap();
+        let o = install::load_option("Hearth OS", &p, &gpt::guid(&p.id).unwrap(), 512, "\\EFI\\BOOT\\BOOTX64.EFI");
+        assert!(starts_a_program(&o));
+        // what OVMF makes for a drive: PciRoot(0)/Pci(0x10,0)
+        let mut m = 1u32.to_le_bytes().to_vec();
+        m.extend([22, 0]);
+        m.extend("UEFI Misc Device\0".encode_utf16().flat_map(u16::to_le_bytes));
+        m.extend([2, 1, 12, 0, 0xd0, 0x41, 3, 0x0a, 0, 0, 0, 0, 1, 1, 6, 0, 0, 0x10, 0x7f, 0xff, 4, 0]);
+        assert!(!starts_a_program(&m) && !starts_a_program(&[]) && !starts_a_program(&[1, 0, 0, 0]));
     }
 
     #[test]

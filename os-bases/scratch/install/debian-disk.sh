@@ -75,6 +75,7 @@ bad() { say "DEBIAN-FAILED: $*"; sleep 1; poweroff -f; }
 p=/dev/vda3; [ -b $p ] || bad "its partition isn't there"
 mount -t btrfs -o subvol=root "$p" /m && mkdir -p /h && mount -t btrfs -o subvol=home "$p" /h || bad "its partition doesn't open"
 mount -t ext4 /dev/vda2 /b || bad "its kernels' partition doesn't open"
+say "LIST $(hearth-move list)"
 [ -s /b/files ] || { (cd / && find m h -type f -exec sha256sum {} + ) > /b/files; sync; say "wrote down $(wc -l < /b/files) files"; }
 (cd / && sha256sum -c /b/files 2>&1 | grep -v ': OK$') > /run/wrong
 # Somebody used the desktop in the new Hearth: its settings file is the one both use, and it's fine when all that was in it still is (vm-move.sh's

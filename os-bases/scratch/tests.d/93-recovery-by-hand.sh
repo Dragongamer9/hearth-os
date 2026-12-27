@@ -18,4 +18,4 @@ steps rh-after < <(echo '! grep -q broken /etc/hosts && [ "$(cat /home/sam/lette
 # (a start line Recovery made is an ordinary PC's: the test's own words go in again)
 e="$pc@@$(( $(sfdisk -J "$pc" | jq -r '.partitiontable.partitions[] | select(.name == "HEARTH-ESP") | .start') * 512 ))"; mcopy -n -i "$e" ::/hearth/a/cmdline "$w/line"; grep -q hearth.test.run "$w/line" || { echo "$(tr -d '\0\n' < "$w/line") console=ttyS0 hearth.test=1 hearth.test.run=/dev/vdb loglevel=4" > "$w/line2"; mcopy -o -i "$e" "$w/line2" ::/hearth/a/cmdline; }
 SECONDS_MOST=600 "$here/run-disk.sh" "$pc" "$w/rh-after" "$w/rh-after.steps" || fail "it doesn't start after it"; has rh-after PUT-BACK
-rm -f "$w"/{rh,stick,hands}.img; echo "Recovery picked in the stick's start menu and used with a finger and a controller: the system's settings were really put back, sam, the letter and the PC's name stayed, and the PC starts"
+rm -f "${w:?}"/{rh,stick,hands}.img; echo "Recovery picked in the stick's start menu and used with a finger and a controller: the system's settings were really put back, sam, the letter and the PC's name stayed, and the PC starts"
