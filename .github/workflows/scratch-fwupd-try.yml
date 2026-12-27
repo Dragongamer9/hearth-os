@@ -1,5 +1,5 @@
 # Hearth from scratch: firmware updates' own pieces (recipes/list.d/75-firmware.list), looked up and built with what an earlier run
-# built (BUILT), without the rest of the system. Free machine. (try: 1798329621)
+# built (BUILT), without the rest of the system. Free machine. (try: 1798330615)
 name: Hearth from scratch, firmware updates tried
 on:
   push:
