@@ -127,6 +127,8 @@ jobs:
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux"
           # Hearth's checks: stand-in answers some helpers take only in tests (hearth-powerset's preview file).
           export HEARTH_CHECKS=1
+          # "Pick your browser" is answered already: it comes at the first quiet moment now, and lay under the dwell ring's picture (Dec 27, 2026)
+          python3 hosts/linux/desktop/shell/hearth-browser asked > /dev/null
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
           # ---- Hearth Files as every app's file chooser: the portal backend and FileChooser=hearth for Nimbus, the way
           # the images install them (os/system_files, base-*.yml), with the backend run from this checkout.
