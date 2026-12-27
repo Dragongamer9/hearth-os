@@ -62,7 +62,8 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Older scanners that need a driver of their own | works | SANE's 85 drivers, 1,361 kinds of scanner; tried with SANE's own pretend one: `checks.d/58-programs.sh` |
 | Printers that need their maker's driver | missing | Debian's edition has none built in either, but a person can add one there with a `.deb`; here nothing can be added |
 | Scanning | works | `checks.d/58-programs.sh` |
-| Home server, server mode, AI engines | missing | its services and Podman are on hearth/scratch-store |
+| Home server, AI engines | not tried | on hearth/scratch-home, where `os-bases/scratch/apps/HOME-SERVER.md` says row by row what was tried; not joined with this yet |
+| Server mode (its dashboard) | not tried | on hearth/scratch-home too; nobody has opened it there |
 | Memory settings after a restart, the memory guard | works | they were forgotten at every start: `checks.d/59-hearth-services.sh` |
 | Timers: restore points, App history, what you downloaded today, saves, drive health, Claude's updates | works | none of them ran here: `checks.d/59-hearth-services.sh` |
 | Sleep, the lid, the power button | works | a virtual PC's sleep: `tests.d/60-devices.sh` |
@@ -238,7 +239,8 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - works · `tests.d/71-updates.sh` · update update-check update-status rollback
 - works · `tests.d/32-qt-desktop.sh` · write-file journal-read login-background
 - differently · Handheld Daemon and the makers' own switches (`checks.d/62-handheld.sh`); `ryzenadj` isn't here · tdp tdp-info
-- not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-install system-part-remove system-part-retry
+- not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-retry
+- not tried · installing and taking off are tried by `tests.d/52-store.sh` on hearth/scratch-home, not joined yet · system-part-install system-part-remove
 - missing · on hearth/scratch-steam · decky-install decky-remove decky-start decky-stop
 - missing · on hearth/scratch-firmware · firmware-refresh firmware-update
 - missing · only for Fedora · dvd-decoding-add dvd-decoding-remove
