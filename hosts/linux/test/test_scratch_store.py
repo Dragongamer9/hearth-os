@@ -248,6 +248,15 @@ class RunsOn(unittest.TestCase):
         self.assertEqual(w.count('tools/store-runs-on.py" mark catalog.json'), w.count('tools/store-check.py" catalog.json'))
 
 
+class BuiltIn(unittest.TestCase):
+    def test_only_what_this_tree_has_all_of(self):
+        m = load('tools/store-built-in.py', 'built_in')
+        lst = {'apps': [{'part': {'id': i, 'version': v}} for i, v in (('a', '1.18.10'), ('b', '1.18.3'), ('c', '1.18.2'), ('d', '1.18.9'), ('e', '1.0'))] + [{'id': 'none'}]}
+        source = {'a': 'here', 'b': 'elsewhere', 'c': 'here', 'd': ''}
+        built = {'a': '1.18.9', 'b': '1.18.2', 'c': '1.18.2', 'd': '1.18.1'}
+        self.assertEqual(m.newest(lst, built, lambda c: c == 'here', lambda i, v: source[i]), {'a': '1.18.10'})
+
+
 class HomeServer(unittest.TestCase):
     """Home server's root helper on Hearth from scratch, where / is a file on the drive and not the drive."""
     def drives(self, scratch):
