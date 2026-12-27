@@ -166,6 +166,8 @@ pub struct Seen {
     pub apps: Map<String, Value>,
     /// Versions a notice was already given for (one notice per version).
     pub told: Vec<String>,
+    /// Apps that really have no release: they were asked and said so. (Nobody answered is something else.)
+    pub none: Vec<String>,
 }
 
 pub fn seen_path() -> std::path::PathBuf {
@@ -174,17 +176,19 @@ pub fn seen_path() -> std::path::PathBuf {
 
 pub fn read_seen() -> Seen {
     let v: Value = std::fs::read(seen_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+    let words = |k: &str| v.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
     Seen {
+        none: words("none"),
         checked: v.get("checked").and_then(Value::as_i64).unwrap_or(0),
         offline: v.get("offline").and_then(Value::as_bool).unwrap_or(false),
         apps: v.get("apps").and_then(Value::as_object).cloned().unwrap_or_default(),
-        told: v.get("told").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+        told: words("told"),
     }
 }
 
 pub fn write_seen(s: &Seen) -> std::io::Result<()> {
     std::fs::create_dir_all(crate::paths::cache())?;
-    let v = json!({"checked": s.checked, "offline": s.offline, "apps": s.apps, "told": s.told});
+    let v = json!({"checked": s.checked, "offline": s.offline, "apps": s.apps, "told": s.told, "none": s.none});
     crate::files::write_atomic(&seen_path(), serde_json::to_string_pretty(&v).unwrap_or_default().as_bytes())
 }
 
@@ -206,10 +210,18 @@ impl Seen {
         self.rel(&seen_key(e))
     }
     pub fn put(&mut self, e: &Entry, r: &Rel) {
+        self.none.retain(|n| *n != seen_key(e));
         self.apps.insert(seen_key(e), to_json(r));
     }
     pub fn forget(&mut self, e: &Entry) {
         self.apps.remove(&seen_key(e));
+        if !self.none.contains(&seen_key(e)) {
+            self.none.push(seen_key(e));
+        }
+    }
+    /// It isn't known whether this app has a release: nobody has answered yet.
+    pub fn unknown(&self, e: &Entry) -> bool {
+        e.kind == crate::catalog::Kind::Install && e.cant.is_empty() && !e.github.is_empty() && e.pin.is_none() && (e.deb.is_none() || crate::deb::supported()) && self.rel_of(e).is_none() && !self.none.contains(&seen_key(e))
     }
 }
 
@@ -233,6 +245,20 @@ mod tests {
         ai.deb = Some(crate::catalog::Deb { package: "hearth-ai".into(), asset: "amd64.deb".into(), exe: "/opt/Hearth AI/hearth-ai".into() });
         assert!(from_sums(&ai, "v1.18.4", &sums).unwrap().url.ends_with("amd64.deb"), "an app that comes as a .deb is got as one");
         assert!(from_sums(&cc(), "v1.18.4", "not a checksum  x-x86_64.AppImage\n").is_none());
+    }
+
+    #[test]
+    fn nobody_answered_isnt_not_out_yet() {
+        let e = cc();
+        let mut seen = Seen::default();
+        assert!(seen.unknown(&e), "nobody has said anything yet");
+        seen.forget(&e);
+        assert!(!seen.unknown(&e), "asked, and there's none: Coming");
+        seen.put(&e, &from_github(&e, &release("v3.13.0", false, false)).unwrap());
+        assert!(!seen.unknown(&e) && seen.none.is_empty());
+        let mut not_here = cc();
+        not_here.cant = "It can't work here.".into();
+        assert!(!Seen::default().unknown(&not_here), "its page says why instead");
     }
 
     fn release(tag: &str, pre: bool, draft: bool) -> Value {

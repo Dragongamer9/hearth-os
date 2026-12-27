@@ -280,7 +280,7 @@ fn foot<'a>(a: &App, e: &Entry) -> E<'a, Msg> {
         State::Ready(..) => chip(&p, "Update", Chip::Up),
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
         State::BuiltIn => chip(&p, view::built_word(e), Chip::Built),
-        State::Coming => chip(&p, view::coming_word(e), Chip::Coming),
+        State::Coming => chip(&p, view::coming(a, e), Chip::Coming),
         State::Get(_) if a.broken_copy(e) => chip(&p, "Needs repair", Chip::Up),
         State::Get(_) => chip(&p, "Get", Chip::Plain),
     }
@@ -450,7 +450,7 @@ fn button_for<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         State::UpToDate(_) => btn(&p, "Open", B::Normal, false, false, Some(Msg::Launch(e.id.clone()))),
         State::BuiltIn if e.test => btn(&p, "See it", B::Normal, false, false, Some(Msg::OpenApp(e.id.clone()))),
         State::BuiltIn => chip(&p, view::built_word(e), Chip::Built),
-        State::Coming => chip(&p, view::coming_word(e), Chip::Coming),
+        State::Coming => chip(&p, view::coming(a, e), Chip::Coming),
     }
 }
 
@@ -845,7 +845,10 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             Some((label, m)) => wide(a, label, B::Primary, Some(m)),
             None => note_line(&tn, G::Shield, "Works in the background: nothing to open"),
         },
-        State::Coming => wide(a, view::coming_word(e), B::Normal, None),
+        State::Coming => {
+            let (word, m) = view::coming_button(a, e);
+            wide(a, word, B::Normal, m)
+        }
         _ => wide(a, match &st { State::Get(_) => a.get_word(e, "Get"), _ => view::open_label(e, &st) }, B::Primary, if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { view::primary(e, &st) }),
     };
     l = l.push(main).push(gap(1.0, z(10.0)));
@@ -860,6 +863,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         (State::BuiltIn, _) => (if a.hearth.is_empty() { "Hearth OS".into() } else { a.hearth.clone() }, "Comes with Hearth OS", 0),
         (_, Some(r)) => (r.version.clone(), "Newest", r.size),
         _ if !e.cant.is_empty() => ("Not here".into(), "On this Hearth", 0),
+        _ if a.seen.unknown(e) => (view::coming(a, e).into(), "Version", 0),
         _ => ("Not out yet".into(), "Version", 0),
     };
     let test_rel = rel.as_ref().map(|r| r.test).unwrap_or(false);

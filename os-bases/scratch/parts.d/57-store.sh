@@ -32,8 +32,8 @@ if [ -x "$sys/usr/sbin/upsmon" ]; then
   cp -a "$sys"/usr/lib/libupsclient.so* "$root/usr/lib/"; cp "$sys"/usr/share/cmdvartab "$sys"/usr/share/driver.list "$root/usr/share/nut/" 2>/dev/null || cp -a "$sys"/usr/share/nut/. "$root/usr/share/nut/" 2>/dev/null || true
   cp "$sys"/usr/lib/udev/rules.d/*nut-usbups.rules "$root/usr/lib/udev/rules.d/"
   "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" --strip-unneeded "$root"/usr/lib/nut/* "$root"/bin/ups{d,mon,drvctl,c} 2>/dev/null || true
-  grep -q '^nut:' "$root/etc/passwd" 2>/dev/null || printf 'nut:x:87:87:Network UPS Tools:/run/nut:/bin/false\n' >> "$root/etc/passwd"
-  grep -q '^nut:' "$root/etc/group" 2>/dev/null || printf 'nut:x:87:\n' >> "$root/etc/group"
+  grep -q '^nut:' "$root/etc/passwd" 2>/dev/null || printf 'nut:x:89:89:Network UPS Tools:/run/nut:/bin/false\n' >> "$root/etc/passwd"
+  grep -q '^nut:' "$root/etc/group" 2>/dev/null || printf 'nut:x:89:\n' >> "$root/etc/group"
   printf 'd /run/nut 0770 root nut -\n' > "$root/usr/lib/tmpfiles.d/nut.conf"
   cp "$here"/apps/nut/*.service "$root/usr/lib/systemd/system/"
 else echo "::warning title=The Store::NUT isn't built: a UPS can't be watched"; fi

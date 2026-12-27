@@ -65,7 +65,7 @@ def main_button(d, then):
         d.pc.click(p[0], p[1] - 50)
         if d.pc.until(then, 15, 1):
             return True
-    return d.check('its button does something', False)
+    return d.check('its button does something', False, d.pc.words[:200] + d.session('cat ~/.cache/hearth/store/releases.json | head -c 500; for u in https://api.github.com/rate_limit https://github.com/Hearth-Organization/hearth-ai-command-center/releases/latest; do curl -sS -m 20 -o /dev/null -w "%{http_code} %{redirect_url} " $u; done', 60)[0])
 
 
 def extra_version(d, i):
