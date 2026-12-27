@@ -29,7 +29,7 @@ qemu-system-x86_64 -m 7168 -smp 4 -enable-kvm -cpu host -machine q35 -kernel "$W
   -drive file="$W/disk.img",format=raw,if=virtio -vga none -device virtio-gpu-pci,id=gpu0,max_outputs=2,xres=3840,yres=2160,max_hostmem=1G \
   -display none -vnc 127.0.0.1:1,display=gpu0,head=1 -net none -serial file:"$S" -monitor unix:"$W/mon",server,nowait > "$OUT/qemu.log" 2>&1 &
 q=$!; t0=$(date +%s)
-python3 "$T/head2.py" 5901 640 480 > "$OUT/head2.log" 2>&1 & h=$!
+python3 "$T/head2.py" 5901 640 480 "$W/edids" > "$OUT/head2.log" 2>&1 & h=$!
 shot() { echo "screendump $W/s.ppm gpu0 $2" | socat - "unix-connect:$W/mon" >/dev/null 2>&1; sleep 0.7; python3 -c "
 from PIL import Image
 i = Image.open('$W/s.ppm').convert('RGB'); i.save('$OUT/$1.png')
@@ -37,6 +37,7 @@ print('SHOT $1', i.size, 'average', tuple(sum(p[k] for p in i.resize((16, 12)).g
 seen=0
 while kill -0 $q 2>/dev/null; do
   sleep 0.5
+  grep -aq 'HCI| EDIDS-READ' "$S" && touch "$W/edids"
   n=$(grep -ac 'HCI| SHOT ' "$S"); while [ "$seen" -lt "$n" ]; do seen=$((seen+1)); shot "$(tr -d '\r' < "$S" | grep -a 'HCI| SHOT ' | sed -n "${seen}p" | sed 's/.*SHOT //')" 1; done
   grep -aq 'Entering emergency mode' "$S" && { sleep 2; kill $q; break; }
   [ $(( $(date +%s) - t0 )) -gt 1500 ] && { shot stuck 0; ann error "the virtual PC didn't finish in 25 minutes"; kill $q; break; }

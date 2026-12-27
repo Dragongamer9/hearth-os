@@ -9,7 +9,8 @@ unplug() { echo off > "/sys/class/drm/$CARD-$1/status"; poke; }
 plug() { echo detect > "/sys/class/drm/$CARD-$1/status"; poke; }
 D=$(ls -d /sys/kernel/debug/dri/*/$TV | head -1); D=${D%/*}
 cat /ci/tv.bin > "$D/$TV/edid_override"; cat /ci/cooler.bin > "$D/$LCD/edid_override"
-for s in $TV $LCD; do echo detect > "/sys/class/drm/$CARD-$s/status"; done; sleep 1
+for i in $(seq 60); do [ "$(python3 /repo/hosts/linux/desktop/shell/hearth_main_screen.py coolers)" = $LCD ] && head -1 "/sys/class/drm/$CARD-$TV/modes" | grep -q 3840x2160 && break; sleep 2; done
+echo EDIDS-READ; sleep 10
 for s in $TV $LCD; do echo "screen $s $(cat /sys/class/drm/$CARD-$s/status) $(wc -c < /sys/class/drm/$CARD-$s/edid) $(head -3 /sys/class/drm/$CARD-$s/modes | tr '\n' ' ')"; done
 is "the kernel knows the cooler by its name" "$(python3 /repo/hosts/linux/desktop/shell/hearth_main_screen.py coolers)" "$LCD"
 
@@ -19,18 +20,20 @@ saved() { echo '{"version":1,"outputs":{"'$TV'":{"enabled":true,"mode":{"w":2560
 saved
 mkfifo /tmp/mouse; python3 /ci/mouse.py < /tmp/mouse > /tmp/mouse.log 2>&1 & exec 7> /tmp/mouse; sleep 1
 start() {   # start: a fresh labwc
+  for t in 1 2 3; do
   rm -f $R/wayland-*; labwc -d > /tmp/labwc.log 2>&1 & LAB=$!
-  for i in $(seq 40); do W=$(ls $R 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1); [ -n "$W" ] && break; sleep 0.5; done
+  for i in $(seq 40); do W=$(ls $R 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1); [ -n "$W" ] && break; kill -0 $LAB 2>/dev/null || break; sleep 0.5; done
+  [ -n "$W" ] && break; echo "note: labwc try $t: $(grep -iE 'error|fail' /tmp/labwc.log | head -6 | cut -c1-160 | tr '\n' '|')"; sleep 5; done
   export WAYLAND_DISPLAY=$W DISPLAY=:0 LABWC_PID=$LAB HEARTH_DESKTOP_PID=$LAB; sleep 2
   [ -n "$W" ] || { bad "labwc didn't start: $(tail -5 /tmp/labwc.log | tr '\n' '|')"; return 1; }
 }
-end() { kill $LAB; wait $LAB 2>/dev/null; sleep 1; }
+end() { kill $LAB; wait $LAB 2>/dev/null; for i in 1 2 3 4 5 6 7 8; do pgrep -x labwc > /dev/null || break; sleep 1; done; pkill -9 -x labwc; pkill -9 Xwayland; rm -f /tmp/.X0-lock /tmp/.X11-unix/X0; sleep 2; }
 # "2560x1440@120 1.25 640,0", or off / gone
 now() { wlr-randr --json 2>/dev/null | python3 -c '
 import json, sys
 o = next((x for x in json.load(sys.stdin) if x["name"] == sys.argv[1]), None)
 m = next((m for m in (o or {}).get("modes", []) if m.get("current")), None)
-print("gone" if o is None else "off" if not o["enabled"] or not m else "%dx%d@%d %g %d,%d" % (m["width"], m["height"], round(m["refresh"]), o["scale"], o["position"]["x"], o["position"]["y"]))' "$1"; }
+print("gone" if o is None else "off" if not o["enabled"] or not m else "%dx%d@%d %g %d,%d" % (m["width"], m["height"], round(m["refresh"]), o["scale"], o["position"]["x"], o["position"]["y"]))' "$1" 2>/dev/null || echo "no desktop"; }
 GOOD="2560x1440@120 1.25 640,0"
 cursor() {   # is the pointer drawn on this screen?
   grim -o "$1" -t ppm /tmp/a.ppm 2>/dev/null && grim -c -o "$1" -t ppm /tmp/b.ppm 2>/dev/null || { echo "no such screen"; return; }
@@ -42,8 +45,8 @@ mantel() {  # mantel DIR: start its taskbar and all from that copy
   grep -o 'Mantel: loaded in.*' /tmp/qs.log | head -1; sleep 8; }
 
 morning() {   # morning COPY LABEL
-  saved; start || return; python3 "$1/hosts/linux/desktop/shell/hearth-screens" restore > /dev/null; sleep 1
-  is "$2: at the start" "$(now $TV)" "$GOOD"
+  O1=none; O2=none; saved; start || return; python3 "$1/hosts/linux/desktop/shell/hearth-screens" restore > /dev/null; sleep 1
+  echo "$2: labwc lists $(wlr-randr --output $TV 2>/dev/null | grep -c Hz) modes"; is "$2: at the start" "$(now $TV)" "$GOOD"
   mantel "$1"
   is "$2: Mantel is up" "$(now $TV)" "$GOOD"
   unplug $TV; sleep 3; echo "$2: the TV is off: $(now $TV)"; plug $TV; sleep 1; echo "$2: 1 s after it's back: $(now $TV)"; sleep 11
@@ -53,6 +56,7 @@ morning() {   # morning COPY LABEL
   echo "RESULT $2, away twice within 10 s: $(now $TV)"; O2=$(now $TV)
 }
 morning /repo-old before
+case "$O2" in "$GOOD") echo "note: the fault didn't show" ;; *) ok "the fault shows as the owner had it: $O2" ;; esac
 kill $QS; end
 morning /repo after
 is "after: away once" "$O1" "$GOOD"; is "after: away twice" "$O2" "$GOOD"

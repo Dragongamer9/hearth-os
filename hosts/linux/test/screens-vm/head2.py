@@ -1,5 +1,6 @@
 """Plugs in the virtual PC's second screen: QEMU's graphics card turns a head on when a VNC viewer of it asks for a size.
-head2.py PORT W H   (stays connected)"""
+head2.py PORT W H STOPFILE   (changes the size now and then until STOPFILE is there, and stays connected)"""
+import os
 import socket
 import struct
 import sys
@@ -34,7 +35,11 @@ s.sendall(b'\1')
 need(20)
 need(struct.unpack('>I', need(4))[0])
 s.sendall(struct.pack('>BBHiii', 2, 0, 3, 0, -223, -308))
-for _ in range(400):            # again now and then: the guest's driver has to be there to hear it
-    s.sendall(struct.pack('>BBHHBBIHHHHI', 251, 0, w, h, 1, 0, 0, 0, 0, w, h, 0))
-    time.sleep(5)
-    w ^= 0
+stop, n = (sys.argv[4] if len(sys.argv) > 4 else ''), 0
+while not (stop and os.path.exists(stop)):   # a new size each time: the guest's driver then reads the screens' EDIDs again
+    n += 1
+    x = w + n % 2
+    s.sendall(struct.pack('>BBHHBBIHHHHI', 251, 0, x, h, 1, 0, 0, 0, 0, x, h, 0))
+    time.sleep(4)
+while s.recv(65536):
+    pass
