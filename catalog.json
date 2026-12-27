@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 349,
+  "serial": 350,
   "apps": [
     {
       "id": "command-center",
@@ -281,15 +281,16 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.42",
+        "version": "1.18.43",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.42/hearth-settings-app-1.18.42.tar.gz",
-        "sha256": "7c4a387140d4097e78ca9bb8ac5773260b217ccfc50afd98b398128237fcd4ca",
-        "size": 12900938,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.43/hearth-settings-app-1.18.43.tar.gz",
+        "sha256": "15ccc90d4e56e33d37cbf9320f0ba0f3bf42d0092192f086ade0fe9b850fc516",
+        "size": 12922211,
         "notes": [
-          "Wi-Fi: a wrong password is asked again and not kept; Forget for every saved network",
-          "Every row works with the keyboard and a controller"
+          "Long choices have their room on small screens",
+          "Bar and dock shows the bar that is on the screen",
+          "Home server says when the ransomware guard cannot see changes"
         ]
       },
       "group": "apps"
