@@ -25,6 +25,7 @@ for _ in $(seq 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break;
 export WAYLAND_DISPLAY="$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? | head -1)")"
 for _ in $(seq 40); do [ -e "$XDG_RUNTIME_DIR/hearth-server-dash-up" ] && break; sleep 1; done
 sleep 6
+[ -e "$XDG_RUNTIME_DIR/hearth-server-dash-up" ] || { echo "::error title=Server mode::the dashboard never said it's up. $(ls "$XDG_RUNTIME_DIR" | tr '\n' ' ') | labwc: $(tail -c 1200 "$out/labwc.log" | tr '\n' '|') | $(cat "$XDG_RUNTIME_DIR/hearth-server-dash-failed" 2>/dev/null | tr '\n' '|') | $(ps -eo args | grep -E 'labwc|quickshell' | grep -v grep | tr '\n' '|')"; }
 for s in 1280x800 1280x720 1920x1080; do
   wlr-randr --output HEADLESS-1 --custom-mode $s --pos 0,0; sleep 5
   timeout 15 grim -o HEADLESS-1 "$out/$s.png" || bad=1
