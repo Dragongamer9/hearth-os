@@ -77,10 +77,11 @@ pub fn squash(trees: &[(PathBuf, String)], over: &[PathBuf], to: &mut (impl Writ
             }
         }
         while let Some(d) = todo.pop() {
-            let full = tree.join(&d);
+            // (nothing added is the tree itself: joined, it would end in a "/", which no file does)
+            let (full, there) = if d.as_os_str().is_empty() { (tree.clone(), PathBuf::from(at)) } else { (tree.join(&d), Path::new(at).join(&d)) };
             if full.symlink_metadata().is_ok_and(|m| !m.is_dir()) {
                 // (one file on its own: Nix has those)
-                put(&mut w, &full, &Path::new(at).join(&d), &head)?;
+                put(&mut w, &full, &there, &head)?;
                 continue;
             }
             let mut l: Vec<_> = std::fs::read_dir(&full).map_err(|e| format!("{}: {e}", full.display()))?.flatten().map(|e| e.file_name()).collect();
