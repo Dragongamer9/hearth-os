@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 343,
+  "serial": 344,
   "apps": [
     {
       "id": "command-center",
@@ -282,14 +282,15 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.41",
+        "version": "1.18.42",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.41/hearth-settings-app-1.18.41.tar.gz",
-        "sha256": "361f0c63c8191cdfd743cdb5ab78826405673132364f85aeb18daf3d5ae8120e",
-        "size": 13022540,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.42/hearth-settings-app-1.18.42.tar.gz",
+        "sha256": "7c4a387140d4097e78ca9bb8ac5773260b217ccfc50afd98b398128237fcd4ca",
+        "size": 12900938,
         "notes": [
-          "A settings file that can't be read for a moment is kept as it is, never written over with the defaults"
+          "Wi-Fi: a wrong password is asked again and not kept; Forget for every saved network",
+          "Every row works with the keyboard and a controller"
         ]
       },
       "group": "apps"
