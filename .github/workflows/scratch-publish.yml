@@ -32,6 +32,9 @@ jobs:
           [[ "$VER" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]] || { echo "::error::that can't be a version"; exit 1; }
           said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.path + " " + (.conclusion // "not finished")')"
           [ "$said" = ".github/workflows/scratch-base.yml success" ] || { echo "::error title=Not made::run $RUN is: $said"; exit 1; }
+          export COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)"      # (what's in the system is that run's)
+          git fetch -q --depth=1 origin "$COMMIT" && git show "$COMMIT:os-bases/scratch/apps/also-for.json" > os-bases/scratch/apps/also-for.json
+          [ "$WHAT" != system ] || python3 tools/store-built-in.py check || { echo "::error title=Not made::the Store's versions of what's built in are out of date (os-bases/scratch/apps/also-for.json): the Store would offer what's already there"; exit 1; }
           if [ "${{ inputs.publish }}" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error title=Not published::only from main"; exit 1; fi
       - name: The system of that run
         run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out

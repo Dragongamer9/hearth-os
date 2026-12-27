@@ -7,8 +7,8 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: 'scratch-store-try-${{ github.ref_name }}', cancel-in-progress: true }
-# home 9. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
-env: { RUN: "51977313570", MADE: "", APPS: "" }
+# home 10. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+env: { RUN: "51977313570", MADE: "", APPS: "52027620976" }
 jobs:
   units:
     runs-on: ubuntu-24.04
