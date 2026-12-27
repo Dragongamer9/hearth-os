@@ -138,3 +138,30 @@ mod tests {
         assert_eq!(mb(2_300_000_000, false), "2.3 GB");
     }
 }
+
+/// Hearth OS and its number, in words. From scratch it has no number yet (its version file says "scratch", which only tells the lists
+/// apart): then just its name.
+pub fn os_words(version: &str) -> String {
+    match os_number(version).as_str() {
+        n if n == OS => OS.to_string(),
+        n => format!("{OS} {n}"),
+    }
+}
+
+const OS: &str = "Hearth OS";
+
+/// Only the number, or the name when there's none.
+pub fn os_number(version: &str) -> String {
+    if version.starts_with(|c: char| c.is_ascii_digit()) { version.to_string() } else { OS.to_string() }
+}
+
+#[cfg(test)]
+mod os_tests {
+    #[test]
+    fn hearth_os_is_said_without_what_isnt_a_number() {
+        assert_eq!(super::os_words("1.18"), "Hearth OS 1.18");
+        assert_eq!(super::os_words("scratch"), "Hearth OS");
+        assert_eq!(super::os_words(""), "Hearth OS");
+        assert_eq!((super::os_number("1.18"), super::os_number("scratch")), ("1.18".to_string(), "Hearth OS".to_string()));
+    }
+}

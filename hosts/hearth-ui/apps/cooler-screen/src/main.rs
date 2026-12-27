@@ -13,7 +13,8 @@ mod view;
 use hearth_cooler_screen::conf::{self, Conf};
 use hearth_cooler_screen::data::{Data, Reader};
 use hearth_cooler_screen::face;
-use hearth_cooler_screen::warn::{Hot, Watch};
+use hearth_cooler_screen::live::{self, read_status};
+use hearth_cooler_screen::warn::Hot;
 use hearth_cooler_screen::{screen, show};
 use hearth_ui::app::{self, win};
 use iced::keyboard::{key::Named, Event as KEvent, Key};
@@ -43,7 +44,8 @@ pub struct Chooser {
 pub enum Msg {
     Describe(hearth_ui::describe::DMsg),
     Theme,
-    Tick,
+    /// the PC, read again: something shown here changed (live.rs)
+    Live(Box<live::Look>),
     Go(Page),
     /// a face's own page (Faces › Temperatures)
     Open(String),
@@ -91,8 +93,10 @@ pub struct App {
     /// a face's own page, open over Faces
     pub detail: Option<String>,
     pub conf: Conf,
-    pub reader: Reader,
-    pub watch: Watch,
+    /// reads the PC, for the window and for the thread beside it
+    live: live::Shared,
+    /// the number of the look shown
+    seq: u64,
     pub data: Data,
     pub hot: Option<Hot>,
     /// what the service says it shows ($XDG_RUNTIME_DIR/hearth/cooler-screen.json), when it's 5 s old or newer
@@ -101,7 +105,6 @@ pub struct App {
     pub minis: Vec<(String, iced::widget::image::Handle)>,
     /// Faces › Ithil's "Both looks, both styles": her room in each look and style (made once)
     pub looks: Vec<iced::widget::image::Handle>,
-    minis_at: u64,
     pub outs: Vec<screen::Out>,
     pub chooser: Option<Chooser>,
     pub drag: Option<usize>,
@@ -144,15 +147,14 @@ impl App {
             page,
             detail,
             conf: Conf::load(),
-            reader: Reader::new(),
-            watch: Watch::default(),
+            live: Default::default(),
+            seq: 0,
             data: Data::default(),
             hot: None,
             status: Value::Null,
             preview: None,
             minis: Vec::new(),
             looks: Vec::new(),
-            minis_at: 0,
             outs: Vec::new(),
             chooser: None,
             drag: None,
@@ -171,24 +173,11 @@ impl App {
     }
 }
 
-/// The service's word on what shows (only when it's fresh: red flag 18, never an old guess).
-fn read_status() -> Value {
-    if let Some(f) = std::env::var_os("HEARTH_COOLER_STATUS") {
-        return std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-    }
-    let v: Value = std::fs::read_to_string(show::status_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-    let at = v.get("at").and_then(|x| x.as_i64()).unwrap_or(0);
-    if hearth_cooler_screen::data::now_secs() * 1000 - at > 6000 {
-        return Value::Null;
-    }
-    v
-}
-
 /// Which face the preview shows on this page.
 pub fn preview_face(a: &App) -> Option<String> {
     match (a.page, &a.detail) {
         (Page::Faces, Some(f)) => Some(f.clone()),
-        (Page::Faces, None) => Some(a.status.get("face").and_then(|f| f.as_str()).map(str::to_string).unwrap_or_else(|| show::pick(&a.conf, &a.data, a.hot.is_some(), a.ticks).0)),
+        (Page::Faces, None) => Some(live::turn(&a.status, &a.conf, &a.data, a.hot.is_some(), a.ticks)),
         (Page::Playing, _) => Some("game".into()),
         (Page::Warnings, _) => Some("temps".into()),
         _ => None,
@@ -199,19 +188,34 @@ fn handle(pm: &tiny_skia::Pixmap) -> iced::widget::image::Handle {
     iced::widget::image::Handle::from_rgba(pm.width(), pm.height(), pm.data().to_vec())
 }
 
-/// Reads the PC again and draws the preview (and, every 5 s, the faces' small pictures).
+/// The face this page reads the PC for: None on Faces (the faces taking turns), "" on a page without one.
+fn shows(a: &App) -> Option<String> {
+    if a.page == Page::Faces && a.detail.is_none() {
+        None
+    } else {
+        Some(preview_face(a).unwrap_or_default())
+    }
+}
+
+/// Reads the PC now and shows it.
 fn refresh(a: &mut App) {
+    let l = live::lock(&a.live).look(&a.conf, shows(a).as_deref(), a.minis.is_empty());
+    show_look(a, l);
+}
+
+/// Shows one look at the PC: draws the preview (and, every 30 s, the faces' small pictures).
+fn show_look(a: &mut App, l: live::Look) {
     if a.conf.picture != a.pic_path {
         a.pic_path = a.conf.picture.clone();
         (a.pic, a.pic_err) = if a.pic_path.is_empty() { (Vec::new(), String::new()) } else { match face::load_picture(&a.pic_path) { Ok(p) => (p, String::new()), Err(e) => (Vec::new(), e) } };
     }
-    // what this page shows (every face only when the small pictures are drawn again, every 5 s)
-    let minis_due = a.minis.is_empty() || a.ticks >= a.minis_at + 30;
-    let shown = preview_face(a).unwrap_or_default();
-    let want: Vec<&str> = if minis_due { conf::FACES.iter().map(|f| f.0).collect() } else { vec![shown.as_str(), "clock"] };
-    a.data = a.reader.read(&want);
-    a.hot = a.watch.check(&a.conf, &a.data).0;
-    a.status = read_status();
+    // every face was read (the small pictures are drawn again only then)
+    let minis_due = l.all || a.minis.is_empty();
+    a.seq = l.seq;
+    a.ticks = l.secs;
+    a.data = l.data;
+    a.hot = l.hot;
+    a.status = l.status;
     let accent = face::accent_of(&a.p);
     let name = std::path::Path::new(&a.conf.picture).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let pic = a.pic.first().map(|p| p.0.as_slice());
@@ -227,9 +231,6 @@ fn refresh(a: &mut App) {
     }
     // nothing changed: nothing drawn again, the small pictures neither (red flag 19: no CPU at rest)
     if key == a.drawn && !a.minis.is_empty() {
-        if minis_due {
-            a.minis_at = a.ticks;
-        }
         return;
     }
     a.drawn = key;
@@ -248,7 +249,6 @@ fn refresh(a: &mut App) {
         a.preview = Some(handle(&face::draw(&f, &ctx, 100, false)));
     }
     if minis_due {
-        a.minis_at = a.ticks;
         let ctx = face::Ctx { conf: &a.conf, data: &a.data, accent, hot: None, picture: pic, picture_name: "", picture_moves: false };
         a.minis = conf::FACES.iter().map(|(id, _, _)| (id.to_string(), handle(&face::draw(id, &ctx, 100, false)))).collect();
     }
@@ -291,14 +291,19 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.minis.clear();
             refresh(a);
         }
-        Msg::Tick => {
-            a.ticks += every_secs(a);
-            let at = a.conf.clone();
-            a.conf = Conf::load();
-            if a.conf != at {
-                a.minis.clear();
+        Msg::Live(l) => {
+            // read before the window last looked for itself (another page, a setting saved): not shown
+            if l.seq < a.seq {
+                return Task::none();
             }
-            refresh(a);
+            if l.conf != a.conf {
+                // changed somewhere else (Settings): every small picture is drawn again
+                a.conf = l.conf;
+                a.minis.clear();
+                refresh(a);
+            } else {
+                show_look(a, *l);
+            }
         }
         Msg::Go(p) => {
             a.page = p;
@@ -421,6 +426,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Looked(o) => {
             a.outs = o;
             a.status = read_status();
+            live::lock(&a.live).forget();
         }
         Msg::ShowNow => {
             // X: the face on this page goes on the cooler now (the faces taking turns start from it)
@@ -455,6 +461,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 o.remove("gamescopeFailed");
                 o.insert("error".into(), serde_json::json!("Dark in Game Mode until it starts again: Hearth's gamescope is tried the next time Game Mode starts"));
             }
+            // (what the service says takes over again at the next look)
+            live::lock(&a.live).forget();
         }
         Msg::OpenStoreParts => {
             let _ = std::process::Command::new("sh").args(["-c", "PATH=\"$HOME/.local/bin:$PATH\"; exec hearth-store-app --page parts"]).spawn().map(hearth_ui::run::reap);
@@ -588,8 +596,8 @@ fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     Task::none()
 }
 
-/// How often the preview is read again: every second on Playing, every two elsewhere (temperatures barely move, and each
-/// one draws the window again: 0.5 % of a core with nothing happening, over the limit of 0.3).
+/// How often the preview is read again: every second on Playing, every two elsewhere (temperatures barely move).
+/// The window hears of it only when something changed (live.rs).
 fn every_secs(a: &App) -> u64 {
     if a.page == Page::Playing { 1 } else { 2 }
 }
@@ -603,7 +611,7 @@ fn subscription(a: &App) -> Subscription<Msg> {
     ];
     // the preview follows the PC while a page with one is open (nothing at all on Screen and About)
     if preview_face(a).is_some() || a.page == Page::Screen {
-        s.push(iced::time::every(std::time::Duration::from_secs(every_secs(a))).map(|_| Msg::Tick));
+        s.push(Subscription::run_with(live::Feed { shows: shows(a), every: every_secs(a), live: a.live.clone() }, live::looks).map(|l| Msg::Live(Box::new(l))));
     }
     Subscription::batch(s)
 }

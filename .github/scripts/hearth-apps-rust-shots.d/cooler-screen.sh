@@ -82,7 +82,8 @@ done
 # Boards 2–6: the app's pages
 cooler_pages() {
   sfx=$1
-  SHOT_WAIT=3 run "cooler-2-faces$sfx" hearth-cooler-screen 2 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB"
+  # (at rest for 20 s, like the others: in 2 s one tick of the kernel's clock already reads as 0.5 %)
+  SHOT_WAIT=3 run "cooler-2-faces$sfx" hearth-cooler-screen 20 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB"
   run "cooler-3-temps$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --page temps
   run "cooler-3-picture$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-fix.json "$CB" --page picture
   run "cooler-8-ithil-page$sfx" hearth-cooler-screen 0 env $CE HEARTH_COOLER_FIXTURE=/tmp/cooler-desk-fix.json "$CB" --page ithil

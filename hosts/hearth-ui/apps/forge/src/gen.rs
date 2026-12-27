@@ -1072,8 +1072,8 @@ fn send(a: &mut App, g: &'static str, target: &'static str) -> Task<Msg> {
                         return Err(o.json().and_then(|j| j.get("error").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| o.why()));
                     }
                     match if o3de.is_empty() { forge::find_project("project.json", "noclip") } else { Some(PathBuf::from(&o3de)) } {
-                        Some(p) => Ok(format!("In Noclip Protocol: {}", forge::copy_into(&out, &p.join("Assets/Forge"), &format!("{slug}.fbx"))?.display())),
-                        None => Ok(format!("Saved {} (Noclip Protocol's O3DE project wasn't found: set it in Settings).", out.display())),
+                        Some(p) => Ok(format!("In {}: {}", forge::called(&p), forge::copy_into(&out, &p.join("Assets/Forge"), &format!("{slug}.fbx"))?.display())),
+                        None => Ok(format!("Saved {} (no O3DE project of yours was found: choose its folder in Settings).", out.display())),
                     }
                 }
                 "hearth3d" => {
@@ -1765,7 +1765,7 @@ fn right<'a>(a: &'a App) -> E<'a> {
         "characters" => vec![("Character creator · keep editing", "creator"), ("Anime game · people (NPCs)", "npcs"), ("Anime game · your hero", "hero"), ("Hearth 3D · open and keep working", "hearth3d"), ("Save as… .vrm .glb", "vrm")],
         "clothing" => vec![("Character creator · Outfit list", "outfits"), ("Anime game · shop and loot", "shop"), ("Pack: my clothing (a mod others can use)", "pack"), ("Save as… .vrm .glb", "vrm")],
         "weapons" => vec![("Anime game · loot and shops", "loot"), ("Anime game · your hero's hand", "hand"), ("Hearth 3D · open and keep working", "hearth3d"), ("Save as… .glb .fbx", "glb")],
-        _ => vec![("Anime game · labyrinth monsters", "labyrinth"), ("Anime game · reborn as (play as it)", "reborn"), ("Noclip Protocol (O3DE) · .fbx", "o3de"), ("Hearth 3D · open and keep working", "hearth3d"), ("Save as… .glb .fbx", "fbx")],
+        _ => vec![("Anime game · labyrinth monsters", "labyrinth"), ("Anime game · reborn as (play as it)", "reborn"), (if a.pr.noclip { "Noclip Protocol (O3DE) · .fbx" } else { "O3DE · .fbx" }, "o3de"), ("Hearth 3D · open and keep working", "hearth3d"), ("Save as… .glb .fbx", "fbx")],
     };
     let mut ts = Column::new().spacing(8.0);
     for (l, k) in targets {

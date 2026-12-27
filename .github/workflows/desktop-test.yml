@@ -127,6 +127,8 @@ jobs:
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux"
           # Hearth's checks: stand-in answers some helpers take only in tests (hearth-powerset's preview file).
           export HEARTH_CHECKS=1
+          # "Pick your browser" is answered already: it comes at the first quiet moment now, and lay under the dwell ring's picture (Dec 27, 2026)
+          python3 hosts/linux/desktop/shell/hearth-browser asked > /dev/null
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
           # ---- Hearth Files as every app's file chooser: the portal backend and FileChooser=hearth for Nimbus, the way
           # the images install them (os/system_files, base-*.yml), with the backend run from this checkout.
@@ -750,7 +752,7 @@ jobs:
           os.makedirs(h + '/People/sam', exist_ok=True)
           open(h + '/.config/nimbus/home-server.json', 'w').write(json.dumps({'shares': s, 'smbPasswordSet': 1762300000000, 'people': people, 'backups': backups,
               'receive': {'on': True, 'path': h + '/Games', 'devices': [{'user': 'rog-ally-3f9a', 'name': 'rog-ally', 'at': 1762300000000}]},
-              'alerts': {'on': True, 'tailscale': True, 'peers': ['phone.tail4f2a.ts.net']}, 'power': {'keepAwake': True, 'spinDown': 20}}, indent=2) + '\n')
+              'alerts': {'on': True, 'tailscale': True, 'peers': ['phone.tail1234.ts.net']}, 'power': {'keepAwake': True, 'spinDown': 20}}, indent=2) + '\n')
           import time
           now = int(time.time())
           os.makedirs('/var/lib/hearth', exist_ok=True)
@@ -837,9 +839,9 @@ jobs:
           cat > /tmp/fakebin/tailscale <<'FAKE'
           #!/bin/sh
           case "$1" in
-            status) echo '{"BackendState":"Running","Self":{"HostName":"nvidia-pc","DNSName":"nvidia-pc.tail4f2a.ts.net.","TailscaleIPs":["100.84.12.7"],"UserID":1},"User":{"1":{"LoginName":"you@example.com"}},"CurrentTailnet":{"Name":"tail4f2a.ts.net"},"Peer":{"a":{"HostName":"ROG-Ally","DNSName":"rog-ally.tail4f2a.ts.net.","OS":"linux","TailscaleIPs":["100.70.1.2"],"Online":true},"b":{"HostName":"Phone","DNSName":"phone.tail4f2a.ts.net.","OS":"android","TailscaleIPs":["100.70.1.3"],"Online":true},"c":{"HostName":"Work-PC","DNSName":"work-pc.tail4f2a.ts.net.","OS":"windows","TailscaleIPs":["100.70.1.4"],"Online":false}}}' ;;
+            status) echo '{"BackendState":"Running","Self":{"HostName":"nvidia-pc","DNSName":"nvidia-pc.tail1234.ts.net.","TailscaleIPs":["100.64.20.18"],"UserID":1},"User":{"1":{"LoginName":"you@example.com"}},"CurrentTailnet":{"Name":"tail1234.ts.net"},"Peer":{"a":{"HostName":"ROG-Ally","DNSName":"rog-ally.tail1234.ts.net.","OS":"linux","TailscaleIPs":["100.64.20.2"],"Online":true},"b":{"HostName":"Phone","DNSName":"phone.tail1234.ts.net.","OS":"android","TailscaleIPs":["100.64.20.3"],"Online":true},"c":{"HostName":"Work-PC","DNSName":"work-pc.tail1234.ts.net.","OS":"windows","TailscaleIPs":["100.64.20.4"],"Online":false}}}' ;;
             ping) echo "pong from peer via 192.168.1.20:41641 in 3ms" ;;
-            ip) echo "100.84.12.7" ;;
+            ip) echo "100.64.20.18" ;;
           esac
           FAKE
           chmod +x /tmp/fakebin/pkexec /tmp/fakebin/tailscale
@@ -931,17 +933,17 @@ jobs:
           import json, threading, time
           from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
           def doc(dev, name, vendor, gaming, bat, services):
-              d = {'protocol': 1, 'device': dev, 'name': name, 'address': dev + '.tail4f2a.ts.net', 'os': 'hearth', 'version': '1.4', 'gaming': gaming,
+              d = {'protocol': 1, 'device': dev, 'name': name, 'address': dev + '.tail1234.ts.net', 'os': 'hearth', 'version': '1.4', 'gaming': gaming,
                    'busy': False, 'available': not gaming, 'reason': 'playing' if gaming else '', 'pluggedIn': True, 'gpu': {'vendor': vendor},
                    'services': services, 'updated': int(time.time() * 1000)}
               if bat:
                   d['battery'] = bat
               return d
           ally = doc('rog-ally', 'ROG-Ally', 'amd', True, {'percent': 82, 'charging': True},
-                     [{'kind': 'voice', 'engine': 'kokoro-fastapi', 'url': 'http://rog-ally.tail4f2a.ts.net:8880', 'openai': 'http://rog-ally.tail4f2a.ts.net:8880/v1', 'healthy': True, 'reachable': True, 'busy': False, 'voices': ['af_bella', 'af_sky', 'am_adam', 'bf_emma']},
-                      {'kind': 'chat', 'engine': 'ollama', 'url': 'http://rog-ally.tail4f2a.ts.net:11434', 'openai': 'http://rog-ally.tail4f2a.ts.net:11434/v1', 'healthy': True, 'reachable': True, 'busy': False, 'models': ['qwen3:4b']}])
+                     [{'kind': 'voice', 'engine': 'kokoro-fastapi', 'url': 'http://rog-ally.tail1234.ts.net:8880', 'openai': 'http://rog-ally.tail1234.ts.net:8880/v1', 'healthy': True, 'reachable': True, 'busy': False, 'voices': ['af_bella', 'af_sky', 'am_adam', 'bf_emma']},
+                      {'kind': 'chat', 'engine': 'ollama', 'url': 'http://rog-ally.tail1234.ts.net:11434', 'openai': 'http://rog-ally.tail1234.ts.net:11434/v1', 'healthy': True, 'reachable': True, 'busy': False, 'models': ['qwen3:4b']}])
           laptop = doc('laptop', 'Laptop', 'intel', False, {'percent': 47, 'charging': False},
-                       [{'kind': 'stt', 'engine': 'whisper', 'url': 'http://laptop.tail4f2a.ts.net:8000', 'openai': 'http://laptop.tail4f2a.ts.net:8000/v1', 'healthy': True, 'reachable': True, 'busy': False, 'models': ['Systran/faster-whisper-small']}])
+                       [{'kind': 'stt', 'engine': 'whisper', 'url': 'http://laptop.tail1234.ts.net:8000', 'openai': 'http://laptop.tail1234.ts.net:8000/v1', 'healthy': True, 'reachable': True, 'busy': False, 'models': ['Systran/faster-whisper-small']}])
           routes = {
               ('0.0.0.0', 11434): {'/api/tags': {'models': [{'name': 'qwen3:30b-a3b'}, {'name': 'qwen3-coder:30b-a3b'}, {'name': 'qwen3:14b'}]}, '/api/ps': {'models': [{'name': 'qwen3:30b-a3b'}]}},
               ('0.0.0.0', 8880): {'/v1/audio/voices': {'voices': ['af_bella', 'af_heart', 'am_michael', 'bf_emma', 'bm_george']}, '/v1/models': {'data': [{'id': 'kokoro'}]}},
@@ -962,7 +964,7 @@ jobs:
           cat > /tmp/fakebin/tailscale <<'FAKE'
           #!/bin/sh
           case "$1" in
-            status) echo '{"BackendState":"Running","Self":{"HostName":"Nvidia-PC","DNSName":"nvidia-pc.tail4f2a.ts.net.","TailscaleIPs":["100.84.12.7"],"UserID":1},"Peer":{"a":{"HostName":"ROG-Ally","DNSName":"rog-ally.tail4f2a.ts.net.","OS":"linux","TailscaleIPs":["127.0.0.2"],"Online":true},"b":{"HostName":"Laptop","DNSName":"laptop.tail4f2a.ts.net.","OS":"linux","TailscaleIPs":["127.0.0.3"],"Online":true},"c":{"HostName":"Phone","DNSName":"phone.tail4f2a.ts.net.","OS":"android","TailscaleIPs":["100.70.1.3"],"Online":true}}}' ;;
+            status) echo '{"BackendState":"Running","Self":{"HostName":"Nvidia-PC","DNSName":"nvidia-pc.tail1234.ts.net.","TailscaleIPs":["100.64.20.18"],"UserID":1},"Peer":{"a":{"HostName":"ROG-Ally","DNSName":"rog-ally.tail1234.ts.net.","OS":"linux","TailscaleIPs":["127.0.0.2"],"Online":true},"b":{"HostName":"Laptop","DNSName":"laptop.tail1234.ts.net.","OS":"linux","TailscaleIPs":["127.0.0.3"],"Online":true},"c":{"HostName":"Phone","DNSName":"phone.tail1234.ts.net.","OS":"android","TailscaleIPs":["100.64.20.3"],"Online":true}}}' ;;
           esac
           FAKE
           cat > /tmp/fakebin/systemctl <<'FAKE'
@@ -1006,8 +1008,8 @@ jobs:
           cat > /tmp/fakebin/tailscale <<'FAKE'
           #!/bin/sh
           case "$1" in
-            status) echo '{"BackendState":"Running","Self":{"HostName":"chris-hearth","DNSName":"chris-hearth.tail4f2a.ts.net.","TailscaleIPs":["100.72.99.97"]},"Peer":{"a":{"HostName":"Work-PC","OS":"windows","TailscaleIPs":["100.70.1.4"],"Online":true,"Active":true,"CurAddr":"","Relay":"fra","TxBytes":900000000},"b":{"HostName":"Phone","OS":"android","TailscaleIPs":["100.70.1.3"],"Online":true,"Active":false,"Relay":"fra"}}}' ;;
-            ping) echo "pong from work-pc (100.70.1.4) via DERP(fra) in 84ms" ;;
+            status) echo '{"BackendState":"Running","Self":{"HostName":"chris-hearth","DNSName":"chris-hearth.tail1234.ts.net.","TailscaleIPs":["100.64.20.11"]},"Peer":{"a":{"HostName":"Work-PC","OS":"windows","TailscaleIPs":["100.64.20.4"],"Online":true,"Active":true,"CurAddr":"","Relay":"fra","TxBytes":900000000},"b":{"HostName":"Phone","OS":"android","TailscaleIPs":["100.64.20.3"],"Online":true,"Active":false,"Relay":"fra"}}}' ;;
+            ping) echo "pong from work-pc (100.64.20.4) via DERP(fra) in 84ms" ;;
           esac
           FAKE
           cat > /tmp/fakebin/systemctl <<'FAKE'
@@ -2274,7 +2276,7 @@ jobs:
           python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("clipboardHistory") is True else 1)' "$D" && say "the popup's switch turned history on (and saved it)" || bad "the switch didn't save clipboardHistory"
           echo "clipboard: $(quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call clipboard state)"
           ipc clipboard close
-          printf 'chris-hearth.tail0e2082.ts.net:8188' | wl-copy; sleep 2
+          printf 'chris-hearth.tail5678.ts.net:8188' | wl-copy; sleep 2
           printf 'sudo apt install -y openjdk-21-jre-headless' | wl-copy; sleep 2
           grim -g "0,0 960x540" /tmp/clip-shot.png 2>/dev/null && wl-copy --type image/png < /tmp/clip-shot.png; sleep 2
           printf 'hunter2-not-kept' | wl-copy --type x-kde-passwordManagerHint; sleep 2

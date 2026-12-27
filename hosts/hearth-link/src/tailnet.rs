@@ -338,13 +338,13 @@ mod tests {
 
     fn st() -> Value {
         json!({"BackendState": "Running",
-            "Self": {"UserID": 111, "TailscaleIPs": ["100.101.1.1", "fd7a:115c:a1e0::1"], "HostName": "nvidia-pc"},
+            "Self": {"UserID": 111, "TailscaleIPs": ["100.64.20.24", "fd7a:115c:a1e0::1"], "HostName": "nvidia-pc"},
             "Peer": {
-                "a": {"UserID": 111, "Online": true, "HostName": "laptop", "TailscaleIPs": ["100.101.1.2"]},
-                "b": {"UserID": 111, "Online": false, "HostName": "ally", "TailscaleIPs": ["100.101.1.3"]},
-                "c": {"UserID": 222, "Online": true, "HostName": "dads-pc", "TailscaleIPs": ["100.101.1.4"]},
-                "d": {"UserID": 111, "Online": true, "HostName": "server", "Tags": ["tag:server"], "TailscaleIPs": ["100.101.1.5"]},
-                "e": {"UserID": 111, "Online": true, "HostName": "shared", "ShareeNode": true, "TailscaleIPs": ["100.101.1.6"]}
+                "a": {"UserID": 111, "Online": true, "HostName": "laptop", "TailscaleIPs": ["100.64.20.25"]},
+                "b": {"UserID": 111, "Online": false, "HostName": "ally", "TailscaleIPs": ["100.64.20.26"]},
+                "c": {"UserID": 222, "Online": true, "HostName": "dads-pc", "TailscaleIPs": ["100.64.20.27"]},
+                "d": {"UserID": 111, "Online": true, "HostName": "server", "Tags": ["tag:server"], "TailscaleIPs": ["100.64.20.28"]},
+                "e": {"UserID": 111, "Online": true, "HostName": "shared", "ShareeNode": true, "TailscaleIPs": ["100.64.20.29"]}
             }})
     }
 
@@ -388,10 +388,10 @@ mod tests {
 
     #[test]
     fn every_device_on_the_account_is_listed() {
-        let st = json!({"BackendState": "Running", "Self": {"UserID": 7, "HostName": "chris-hearth-laptop", "TailscaleIPs": ["100.81.119.69"]},
-            "Peer": {"a": {"UserID": 7, "HostName": "chris-hearth", "OS": "linux", "Online": true, "TailscaleIPs": ["100.72.99.97"]},
-                     "b": {"UserID": 7, "HostName": "chris-hearth-legiongo", "OS": "linux", "Online": false, "TailscaleIPs": ["100.86.100.89"]},
-                     "c": {"UserID": 7, "HostName": "iPhone172", "OS": "iOS", "Online": true, "TailscaleIPs": ["100.78.75.63"]},
+        let st = json!({"BackendState": "Running", "Self": {"UserID": 7, "HostName": "chris-hearth-laptop", "TailscaleIPs": ["100.64.20.15"]},
+            "Peer": {"a": {"UserID": 7, "HostName": "chris-hearth", "OS": "linux", "Online": true, "TailscaleIPs": ["100.64.20.11"]},
+                     "b": {"UserID": 7, "HostName": "chris-hearth-legiongo", "OS": "linux", "Online": false, "TailscaleIPs": ["100.64.20.19"]},
+                     "c": {"UserID": 7, "HostName": "iPhone172", "OS": "iOS", "Online": true, "TailscaleIPs": ["100.64.20.13"]},
                      "d": {"UserID": 9, "HostName": "someone-else", "Online": true, "TailscaleIPs": ["100.1.1.1"]}}});
         let all = everyone(&st);
         assert_eq!(all.len(), 3, "offline ones too, not another account's");
@@ -420,8 +420,8 @@ mod tests {
     fn a_device_that_came_back_with_a_new_identity_replaces_its_dead_pairing() {
         use crate::state::{Peer, Rel};
         let now = 100 * 60 * 1000;
-        let ip: IpAddr = "100.72.99.97".parse().unwrap();
-        let mut old = Peer { id: "old".into(), name: "chris-hearth".into(), last_seen: 1, addrs: vec!["100.72.99.97:47740".into()], ..Default::default() };
+        let ip: IpAddr = "100.64.20.11".parse().unwrap();
+        let mut old = Peer { id: "old".into(), name: "chris-hearth".into(), last_seen: 1, addrs: vec!["100.64.20.11:47740".into()], ..Default::default() };
         old.set_rel(Rel::Mine, "");
         // quiet for a long time, same address: replaced
         assert_eq!(came_back(&[old.clone()], "new", ip, "chris-hearth", now).as_deref(), Some("old"));

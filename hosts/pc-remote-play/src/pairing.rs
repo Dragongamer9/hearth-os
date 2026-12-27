@@ -81,12 +81,12 @@ mod tests {
     #[test]
     fn the_pc_is_named_never_by_its_hearth_link_id() {
         let hex = "3b96ff9f6306fed1323bb6c204cf338381c7c9926a0df317381052e51e2ba3ce";
-        assert_eq!(pc_word(hex, Some("Nvidia PC"), "100.72.99.97"), "Nvidia PC");
-        assert_eq!(pc_word(hex, None, "chris-hearth.tail0e2082.ts.net"), "chris-hearth");
-        assert_eq!(pc_word(hex, None, "100.72.99.97"), "That PC", "an address isn't a name");
+        assert_eq!(pc_word(hex, Some("Nvidia PC"), "100.64.20.11"), "Nvidia PC");
+        assert_eq!(pc_word(hex, None, "chris-hearth.tail5678.ts.net"), "chris-hearth");
+        assert_eq!(pc_word(hex, None, "100.64.20.11"), "That PC", "an address isn't a name");
         assert_eq!(pc_word(hex, Some(hex), "fd7a:115c::1"), "That PC");
-        assert_eq!(pc_word("ts:chris-hearth.tail0e2082.ts.net.", None, "100.72.99.97"), "chris-hearth");
-        let w = failed("Other(NoRootNode)", &pc_word(hex, None, "100.72.99.97"));
+        assert_eq!(pc_word("ts:chris-hearth.tail5678.ts.net.", None, "100.64.20.11"), "chris-hearth");
+        let w = failed("Other(NoRootNode)", &pc_word(hex, None, "100.64.20.11"));
         assert!(!w.contains(hex) && w.contains("That PC"), "{w}");
     }
 

@@ -59,7 +59,7 @@ SetPage {
     Text {
         visible: !!page.st && (!!page.st.error || page.st.podman === false)
         Layout.fillWidth: true
-        text: page.st && page.st.error ? page.st.error : "Podman isn't on this PC: server apps come with the Hearth OS update that brings it."
+        text: page.st && page.st.error ? page.st.error : "Server apps need Podman, which isn't on this PC."
         color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
 

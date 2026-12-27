@@ -211,7 +211,7 @@ pub fn page(a: &App) -> E<'_> {
         let mut inner = Column::new().spacing(8.0);
         inner = inner.push(dd_row(&p, st, Ic::Text, "Small font", "Tooltips, captions and the smallest text", "smallFont", &default_label(st, "smallFont")));
         inner = inner.push(size_row(&p, st, Ic::Text, "Small font size", "smallSize", 8.0));
-        inner = inner.push(dd_row(&p, st, Ic::Window, "Window title font", "The title bars of windows (KWin's frames, KDE and GNOME apps)", "titleFont", &default_label(st, "titleFont")));
+        inner = inner.push(dd_row(&p, st, Ic::Window, "Window title font", "The title bars of windows", "titleFont", &default_label(st, "titleFont")));
         inner = inner.push(size_row(&p, st, Ic::Window, "Window title size", "titleSize", 10.0));
         // How the two look, written in them.
         let px = |pt: f64| (pt * 96.0 / 72.0) as f32;
@@ -243,7 +243,7 @@ pub fn page(a: &App) -> E<'_> {
     let ok = st.fonts.is_some();
     c = c.push(irow_if(&p, ok, Ic::Mouse, "Cursor size", "", seg(&p, [("Normal", 24i64), ("Large", 32), ("Larger", 48), ("Huge", 64)].iter().map(|(l, v)| (l.to_string(), cs == *v, if ok { Some(Msg::FontPick("cursorSize", if *v == 24 { json!("") } else { json!(v) })) } else { None })).collect())));
     c = c.push(head(&p, "Icons"));
-    c = c.push(dd_row(&p, st, Ic::G(G::Grid), "Icon theme", "App icons in Qt/KDE and GTK apps (Hearth's own icons stay)", "icons", "follows light or dark"));
+    c = c.push(dd_row(&p, st, Ic::G(G::Grid), "Icon theme", "App icons in other makers' apps (Hearth's own icons stay)", "icons", "follows light or dark"));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));
     }

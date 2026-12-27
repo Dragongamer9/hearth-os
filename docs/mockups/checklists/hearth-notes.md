@@ -84,7 +84,7 @@ can't turn text); New item's releases are the vault's own release tags.
 - [x] Notes as embers rising from a fire (low and bright = changed lately, high = older), links as heat shimmer, filters, hover card — hosts/hearth-ui/apps/notes/src/gview.rs: "Heat shimmer: a wavy line."
 
 ## 3h Railway map
-- [x] Kinds as lines, notes as stations, the daily logs as the Main Line with today's train, Dad's line for other/, legend and filter, hover card — hosts/hearth-ui/apps/notes/src/gview.rs: "\"Dad's line · other\""
+- [x] Kinds as lines, notes as stations, the daily logs as the Main Line with today's train, a line for other/ (it said "Dad's line" to everybody until Dec 26), legend and filter, hover card — hosts/hearth-ui/apps/notes/src/gview.rs: "\"Other line · other\""
 
 ## 4 Search
 - [x] Full-text search with highlighted matches, filters by folder, tag and date, result counts — hosts/hearth-ui/apps/notes/src/search.rs: "fn full_text_with_filters_and_counts"

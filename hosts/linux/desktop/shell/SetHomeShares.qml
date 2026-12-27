@@ -49,7 +49,7 @@ SetPage {
     Text {
         visible: !!page.st && !!page.st.tools && !page.st.tools.samba
         Layout.fillWidth: true
-        text: "Samba (sharing) isn't on this PC yet: it comes with the Hearth OS update that brings Home server. What you pick here is kept and starts working then."
+        text: "Sharing needs Samba, which isn't on this PC, so other devices can't open these folders. What you pick here is kept."
         color: Theme.flame; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
 

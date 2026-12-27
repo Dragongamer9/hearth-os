@@ -127,7 +127,7 @@ pub fn shares<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let mut rs = Rows::new();
     rs.add(words(p, "Folders your other devices can open: Windows (File Explorer), phones, TVs and Hearth devices. Nothing is shared until you share it, and nobody gets in without your sharing password."));
     if has(stv, "tools") && !b(stv, "tools.samba") {
-        rs.add(words_c("Samba (sharing) isn't on this PC yet: it comes with the Hearth OS update that brings Home server. What you pick here is kept and starts working then.", p.flame));
+        rs.add(words_c("Sharing needs Samba, which isn't on this PC, so other devices can't open these folders. What you pick here is kept.", p.flame));
     }
     if b(stv, "error") {
         rs.add(words_c(s(stv, "error"), p.danger));
@@ -401,7 +401,7 @@ pub fn people<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let mut rs = Rows::new();
     rs.add(words(p, "Family and friends who can open your shares, each with their own name and password and only the shares you pick. They can't sign in to this PC."));
     if has(stv, "tools") && !b(stv, "tools.samba") {
-        rs.add(words_c("Samba (sharing) isn't on this PC yet: people come with the Hearth OS update that brings Home server.", p.flame));
+        rs.add(words_c("People need Samba (sharing), which isn't on this PC, so nobody can be added.", p.flame));
     }
     if b(stv, "error") {
         rs.add(words_c(s(stv, "error"), p.danger));

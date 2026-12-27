@@ -641,7 +641,7 @@ pub fn library(a: &App) -> E<'_, Msg> {
             State::UpToDate(i) | State::Ready(i, _) => format!("{}{}", i.version, if e.self_updates { " · updates itself" } else { "" }),
             _ if e.kind != Kind::Store && a.parts.get(&e.id).map(|h| !h.missing).unwrap_or(false) => format!("Hearth part · {}", a.parts[&e.id].version),
             State::BuiltIn if e.here == catalog::Here::No => "Part of Hearth OS · not on this PC".to_string(),
-            _ => format!("Built into {}", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) }),
+            _ => format!("Built into {}", hearth_store::os_words(&a.hearth)),
         };
         // Its button as it really is on this PC: a built-in one's own (Open, Settings, Hearth OS updates, or none)
         let open: E<Msg> = match (e.kind, view::built_button(e)) {
@@ -814,16 +814,28 @@ fn backdrop<'a>(e: &Entry, h: f32) -> E<'a, Msg> {
     container(art).width(Length::Fill).height(Length::Fixed(h)).style(look::grad(180.0, Pal::mix(from, Color::BLACK, 0.55), Pal::a(Pal::mix(to, Color::BLACK, 0.75), 0.0), 0.0, None)).into()
 }
 
-/// A sketch of an app's window, for Screenshots when no picture of it is kept yet (the mockup's three).
-fn sketch<'a>(tn: &look::Tone, c: Color) -> E<'a, Msg> {
-    let bar = |w: f32| -> E<'a, Msg> { container(Space::new()).width(Length::Fixed(z(w))).height(Length::Fixed(z(7.0))).style(look::bx(Pal::a(Color::WHITE, 0.08), 3.0, None)).into() };
-    let blk = |w: Length, h: f32, col: Color| -> E<'a, Msg> { container(Space::new()).width(w).height(Length::Fixed(z(h))).style(look::bx(col, 6.0, None)).into() };
-    let side = container(column![bar(60.0), bar(76.0), bar(88.0), bar(60.0), bar(76.0)].spacing(z(16.0))).padding(z(16.0)).width(Length::FillPortion(25)).height(Length::Fill).style(look::bx(Pal::a(Color::BLACK, 0.15), 0.0, None));
-    let main = container(column![blk(Length::Fill, 60.0, Pal::a(c, 0.55)), blk(Length::FillPortion(1), 42.0, Pal::a(Color::WHITE, 0.05)), blk(Length::FillPortion(1), 42.0, Pal::a(Color::WHITE, 0.05))].spacing(z(16.0)))
-        .padding(z(28.0))
-        .width(Length::FillPortion(75))
-        .height(Length::Fill);
-    container(row![side, main]).width(Length::Fill).height(Length::Fixed(z(236.0))).clip(true).style(look::bx(Pal::mix(tn.card, c, 0.12), 6.0, Some((tn.line, 1.0)))).into()
+/// The first `places` of these that are really here.
+fn real_ones<T>(urls: &[String], have: impl Fn(&String) -> Option<T>, places: usize) -> Vec<T> {
+    urls.iter().filter_map(have).take(places).collect()
+}
+
+/// An app's own pictures, side by side in `places` places: only the ones that are really here (red flag 18). None: no row at all, never an
+/// empty frame or a drawn one in its place.
+pub fn pictures<'a>(a: &App, urls: &[String], places: usize, height: f32, round: f32) -> Option<E<'a, Msg>> {
+    let here: Vec<iced::widget::image::Handle> = real_ones(urls, |u| a.pics.get(u).cloned(), places);
+    if here.is_empty() {
+        return None;
+    }
+    let empty = places - here.len();
+    let mut r = Row::new().spacing(z(16.0));
+    for h in here {
+        let im = iced::widget::image(h).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Cover);
+        r = r.push(container(im).width(Length::FillPortion(1)).height(Length::Fixed(z(height))).clip(true).style(ui::surface(a.p, Color::from_rgb8(0x0f, 0x11, 0x15), z(round), Some((tone(&a.p).line, 1.0)))));
+    }
+    for _ in 0..empty {
+        r = r.push(Space::new().width(Length::FillPortion(1)));
+    }
+    Some(r.into())
 }
 
 pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
@@ -857,7 +869,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         (State::Ready(i, r), _) => (i.version.clone(), "Installed", r.size),
         (State::Get(r), _) => (r.version.clone(), "Newest", r.size),
         (State::BuiltIn, _) if e.here == catalog::Here::No => ("Not here".into(), "On this PC", 0),
-        (State::BuiltIn, _) => (if a.hearth.is_empty() { "Hearth OS".into() } else { a.hearth.clone() }, "Comes with Hearth OS", 0),
+        (State::BuiltIn, _) => (hearth_store::os_number(&a.hearth), "Comes with Hearth OS", 0),
         (_, Some(r)) => (r.version.clone(), "Newest", r.size),
         _ => ("Not out yet".into(), "Version", 0),
     };
@@ -883,22 +895,14 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         }
     }
     let left: E<'a, Msg> = side_card(a, l);
-    // The right: Screenshots, then What's new and Description, and Additional information
-    let top = iced::widget::stack![backdrop(e, z(300.0)), column![Space::new().height(Length::Fixed(z(250.0))), ts("Screenshots", f(20.0), tn.text)]];
-    let r = Column::new().push(top).push(gap(1.0, z(14.0)));
-    let shots: Vec<&iced::widget::image::Handle> = e.pictures.iter().filter_map(|u| a.pics.get(u)).take(3).collect();
-    let mut sr = Row::new().spacing(z(16.0));
-    if shots.is_empty() {
-        for c in [look::hex(&e.from, accent()), PURPLE, look::OK_DOT] {
-            sr = sr.push(container(sketch(&tn, c)).width(Length::FillPortion(1)));
+    // The right: the app's art, its pictures when there are real ones, then What's new and Description, and Additional information
+    let shots_el: E<'a, Msg> = match pictures(a, &e.pictures, 3, 236.0, 6.0) {
+        Some(row) => {
+            let top = iced::widget::stack![backdrop(e, z(300.0)), column![Space::new().height(Length::Fixed(z(250.0))), ts("Screenshots", f(20.0), tn.text)]];
+            Column::new().push(top).push(gap(1.0, z(14.0))).push(row).into()
         }
-    } else {
-        for h in shots {
-            let im = iced::widget::image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Cover);
-            sr = sr.push(container(im).width(Length::FillPortion(1)).height(Length::Fixed(z(236.0))).clip(true).style(ui::surface(p, Color::from_rgb8(0x0f, 0x11, 0x15), 6.0, Some((tn.line, 1.0)))));
-        }
-    }
-    let shots_el: E<'a, Msg> = r.push(sr).into();
+        None => backdrop(e, z(250.0)),
+    };
     let mut words = Column::new().spacing(z(8.0));
     if let Some(rl) = rel.as_ref().filter(|r| !r.notes.is_empty()) {
         words = words.push(ts(format!("What's new in {}", hearth_store::short_version(&rl.version)), f(18.0), tn.text)).push(bullets(&p, &rl.notes, f(14.0))).push(gap(1.0, z(12.0)));
@@ -906,7 +910,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     words = words.push(ts("Description", f(18.0), tn.text)).push(t(if e.about.is_empty() { e.card.clone() } else { e.about.clone() }, f(14.0), Pal::mix(tn.text, tn.muted, 0.15)));
     let info_kv = |k: &str, v: String| -> E<'a, Msg> { column![t(k.to_string(), f(13.0), tn.muted), t(v, f(14.0), tn.text)].spacing(z(2.0)).width(Length::FillPortion(1)).into() };
     let date = rel.as_ref().map(|r| view::released(&r.date)).unwrap_or_default();
-    let mut needs = format!("{} · {}", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) }, if e.deb.is_some() { "your admin password" } else { "no password" });
+    let mut needs = format!("{} · {}", hearth_store::os_words(&a.hearth), if e.deb.is_some() { "your admin password" } else { "no password" });
     if e.part.as_ref().map(|p| p.id == "hearth-session").unwrap_or(false) {
         needs.push_str(" · used from your next sign-in");
     }
@@ -965,7 +969,7 @@ pub fn test_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     } else {
         l = l.push(wide(a, if busy { "Getting…" } else { "Get test version" }, B::Primary, if busy || a.offline() || !fits { None } else { Some(Msg::PartGet(e.id.clone())) }));
         if !fits && pt.is_some() {
-            l = l.push(container(t(format!("Not made for Hearth OS {} yet", a.hearth), f(13.0), tn.muted)).padding(look::pad(z(8.0), 0.0, 0.0, 0.0)));
+            l = l.push(container(t(format!("Not made for {} yet", hearth_store::os_words(&a.hearth)), f(13.0), tn.muted)).padding(look::pad(z(8.0), 0.0, 0.0, 0.0)));
         }
     }
     l = l.push(container(ui::hline(tn.line)).padding(look::pad(z(22.0), 0.0, z(18.0), 0.0)));
@@ -1051,7 +1055,7 @@ pub fn settings(a: &App) -> E<'_, Msg> {
     let signed = if a.cat.source == "hearthos.fun" {
         format!("Signed by Dragongamer9 · list {} · checked {}", a.cat.serial, view::day_time_pub(a.cat.signed_at).split(" at ").next().unwrap_or("").to_lowercase())
     } else {
-        format!("Built into {}", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) })
+        format!("Built into {}", hearth_store::os_words(&a.hearth))
     };
     let trusted: E<Msg> = if a.cat.source == "hearthos.fun" || a.cat.serial > 0 { chip(&p, "Trusted", Chip::Ok) } else { Space::new().into() };
     let more = group(a, "More", vec![
@@ -1292,7 +1296,7 @@ pub fn system<'a>(a: &'a App) -> E<'a, Msg> {
     ]
     .align_y(iced::Center);
     // The system card
-    let kicker = format!("THE SYSTEM · {} · HEARTH OS {}", a.sys_base.to_uppercase(), if a.hearth.is_empty() { "".to_string() } else { a.hearth.clone() });
+    let kicker = format!("THE SYSTEM · {} · {}", a.sys_base.to_uppercase(), hearth_store::os_words(&a.hearth).to_uppercase());
     let title = if staged.is_some() && avail.is_none() {
         format!("{word} updates{} · ready", if day.is_empty() { String::new() } else { format!(" · {day}") })
     } else if avail.is_some() {
@@ -1314,11 +1318,11 @@ pub fn system<'a>(a: &'a App) -> E<'a, Msg> {
     }
     let line = if bits.is_empty() {
         if avail.is_some() {
-            format!("{word}'s newest fixes, built into Hearth OS {} and tested by Hearth · only what changed is downloaded", a.hearth)
+            format!("{word}'s newest fixes, built into {} and tested by Hearth · only what changed is downloaded", hearth_store::os_words(&a.hearth))
         } else if a.sys.is_none() {
             "Check for updates looks for a newer one (it asks bootc through Hearth's admin helper)".to_string()
         } else {
-            format!("Hearth OS {} on {} has every fix that's out", a.hearth, a.sys_base)
+            format!("{} on {} has every fix that's out", hearth_store::os_words(&a.hearth), a.sys_base)
         }
     } else {
         bits.join(" · ")
@@ -1367,7 +1371,7 @@ pub fn system<'a>(a: &'a App) -> E<'a, Msg> {
     ];
     let boxed = |c: E<'a, Msg>, w: u16| -> E<'a, Msg> { container(c).width(Length::FillPortion(w)).style(look::bx(Pal::mix(tn.card, Color::BLACK, 0.04), 8.0, Some((tn.line, 1.0)))).into() };
     // Safe every time
-    let before = st.rollback.as_ref().filter(|_| staged.is_none()).or(st.booted.as_ref()).map(sys_ver_words).unwrap_or_else(|| format!("Hearth OS {}", a.hearth));
+    let before = st.rollback.as_ref().filter(|_| staged.is_none()).or(st.booted.as_ref()).map(sys_ver_words).unwrap_or_else(|| hearth_store::os_words(&a.hearth));
     let safe_row = |g: G, title: &str, sub: String| -> E<'a, Msg> { container(row![ui::glyph(g, tn.text, z(20.0), 1.6), column![tb(title.to_string(), f(15.0), tn.text), t(sub, f(13.0), tn.muted)].spacing(z(3.0)).width(Length::Fill)].spacing(z(18.0)).align_y(iced::Center)).padding(look::pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fill).into() };
     let safe = column![
         container(t("SAFE EVERY TIME", f(13.0), tn.muted)).padding(look::pad(z(16.0), z(18.0), z(12.0), z(18.0))),
@@ -1462,7 +1466,7 @@ pub fn updating(a: &App) -> Option<E<'_, Msg>> {
     }
     if show_ready {
         let booted = a.sys.as_ref().and_then(|s| s.booted.clone());
-        let before = booted.map(|v| { let d = v.day(); format!("Hearth OS {}{}", hearth_store::short_version(&v.version), if d.is_empty() { String::new() } else { format!(" ({d})") }) }).unwrap_or_else(|| format!("Hearth OS {}", a.hearth));
+        let before = booted.map(|v| { let d = v.day(); format!("Hearth OS {}{}", hearth_store::short_version(&v.version), if d.is_empty() { String::new() } else { format!(" ({d})") }) }).unwrap_or_else(|| hearth_store::os_words(&a.hearth));
         let banner = container(
             row![
                 ui::glyph(G::Shield, tn.text, z(30.0), 1.6),
@@ -1488,4 +1492,15 @@ pub fn updating(a: &App) -> Option<E<'_, Msg>> {
         .style(look::bx(Pal::mix(tn.card, Color::BLACK, 0.04), 8.0, Some((tn.line, 1.0))));
     c = c.push(gap(1.0, z(20.0))).push(done_before);
     Some(c.into())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_pictures_that_are_really_here_are_shown() {
+        let urls: Vec<String> = ["a", "b", "c", "d"].map(String::from).to_vec();
+        assert!(super::real_ones(&[], |_| Some(1), 3).is_empty(), "an app without pictures: nothing in their place");
+        assert!(super::real_ones(&urls, |_| None::<i32>, 3).is_empty(), "none of them came");
+        assert_eq!(super::real_ones(&urls, |u| (u != "a").then(|| u.clone()), 2), ["b", "c"]);
+    }
 }

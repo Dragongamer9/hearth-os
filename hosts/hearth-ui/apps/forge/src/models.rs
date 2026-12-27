@@ -407,8 +407,8 @@ fn settings(a: &App) -> Element<'_, Msg> {
     ]
     .spacing(14.0));
     c = c.push(row![
-        crate::glass::inner_card_fit(&p, folder(a, "godotProject", "Gravesleep's Godot project", "Its folder (with project.godot). Send to Godot puts the .glb in its assets/forge.")),
-        crate::glass::inner_card_fit(&p, folder(a, "o3deProject", "Noclip Protocol's O3DE project", "Its folder (with project.json). Send to O3DE puts the .fbx in its Assets/Forge.")),
+        crate::glass::inner_card_fit(&p, folder(a, "godotProject", if a.pr.gravesleep { "Gravesleep's Godot project" } else { "Your Godot project" }, "Its folder (with project.godot). Send to Godot puts the .glb in its assets/forge.")),
+        crate::glass::inner_card_fit(&p, folder(a, "o3deProject", if a.pr.noclip { "Noclip Protocol's O3DE project" } else { "Your O3DE project" }, "Its folder (with project.json). Send to O3DE puts the .fbx in its Assets/Forge.")),
     ]
     .spacing(14.0));
     c = c.push(t(if l.get("blender").and_then(Value::as_bool).unwrap_or(false) { "Blender is here: saving .obj .fbx .stl .usdz, fewer faces and printing work." } else { "Saving .obj .fbx .stl .usdz, fewer faces and printing use Blender: Hearth 3D gets it for you." }, 12.0, p.muted));
