@@ -25,6 +25,7 @@ jobs:
         with: { name: hearth-convert, path: /tmp/hearth-convert, retention-days: 7 }
   real:
     needs: build
+    if: ${{ !contains(github.event.head_commit.message, 'only built') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -32,6 +33,7 @@ jobs:
       matrix:
         include:
           - { k: deb, what: "deb:htop|https://update.code.visualstudio.com/latest/linux-deb-x64/stable|https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb|deb:transmission-daemon|deb:gnome-calculator|deb:piper|deb:linux-image-amd64" }
+          - { k: file, what: "FILE" }
           - { k: rpm, what: "rpm:htop|rpm:mediawriter|rpm:gnome-calculator" }
           - { k: arch, what: "arch:helix|arch:ghostty|arch:gnome-calculator" }
           - { k: nix, what: "nix:ripgrep|nix:gnome-calculator|nix:mesa-demos/glxgears|nix:vscodium|nix:vscode" }
@@ -60,6 +62,9 @@ jobs:
           e = lambda s: s.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
           mb = lambda n: '%d MB' % round((n or 0) / 1e6)
           for r in json.load(open('result.json')):
+              if 'check' in r:
+                  if not r['good']: print('::error title=the file::' + e(r['check'] + ' · ' + r['more'][:900]))
+                  continue
               a = r['answer']; v = a.get('result') or {}; f = v.get('found', {}); l = ['%d s, code %s' % (r['seconds'], r['code'])]
               if v.get('kind') == 'neither': l.append('needs: ' + str(f.get('needs'))[:600])
               if a.get('error') or v.get('why'): l.append(str(a.get('error') or v.get('why')))
@@ -70,6 +75,8 @@ jobs:
               if not a: l.append(r['text'])
               print('::notice title=%s: %s::%s' % (r['what'].split('/')[-1][:60], v.get('kind', 'no answer'), e('\n'.join(x[:1500] for x in l)[:3900])))
           P
+          python3 -c "import json; l=[r for r in json.load(open('result.json')) if 'check' in r]; l and print('::notice title=the file::' + '%0A'.join(('ok ' if r['good'] else 'WRONG ') + r['check'] for r in l))"
+          grep -a 'packed in\|applications' -A12 said.log | cut -c1-600 | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=the files::/'; echo
           [ -s result.json ] || { tail -40 said.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=the end::/'; echo; exit 1; }
       - name: The pictures, on the draft release hearth-scratch-pictures
         if: always()
@@ -77,4 +84,4 @@ jobs:
         run: |
           mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img || true; sudo mount -o loop,ro tools.img at; }
           for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; ls -la hearth-scratch-convert-*.png && gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png --clobber || true
-# (try 6)
+# (try 7)
