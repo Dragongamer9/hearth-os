@@ -41,5 +41,11 @@ while not (stop and os.path.exists(stop)):   # a new size each time: the guest's
     x = w + n % 2
     s.sendall(struct.pack('>BBHHBBIHHHHI', 251, 0, x, h, 1, 0, 0, 0, 0, x, h, 0))
     time.sleep(4)
-while s.recv(65536):
-    pass
+go, seen = stop + '.again', 0                 # touched for each time the guest wants the EDIDs read again
+while True:
+    t = os.stat(go).st_mtime_ns if os.path.exists(go) else 0
+    if t != seen:
+        seen, n = t, n + 1
+        x = w + n % 2 * 2
+        s.sendall(struct.pack('>BBHHBBIHHHHI', 251, 0, x, h, 1, 0, 0, 0, 0, x, h, 0))
+    time.sleep(0.3)
