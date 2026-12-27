@@ -16,14 +16,7 @@ jobs:
       matrix:
         test:
           - 41-games-mode
-          - 52-store store-open store-parts
-          - 52-store store-home-apps
-          - 52-store store-home-more
-          - 68-screen-back
-          - 72-install-screens mouse
-          - 77-updates-whole
-          - 84-publish
-          - 93-recovery-by-hand
+          - 52-store store-parts
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
@@ -45,8 +38,9 @@ jobs:
           # shellcheck disable=SC2086
           timeout 7200 bash os-bases/scratch/tests.d/$n.sh out $more > "test-$n.log" 2>&1 || f=1
           say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; done; }
+          grep -a 'update all' "test-$n.log" | cut -c1-600 | head -c 3500 | say said notice || true
           if [ $f = 0 ]; then echo "::notice title=$WHAT::passed: $(tail -1 "test-$n.log" | cut -c1-600)"; exit 0; fi
-          tr '\r' '\n' < "test-$n.log" | grep -aE 'WRONG|NOT RIGHT|FAILED|Traceback|wrong:' | cut -c1-900 | head -c 7000 | say what error
+          tr '\r' '\n' < "test-$n.log" | grep -aE 'update all|the list now|WRONG|NOT RIGHT|FAILED|Traceback|wrong:' | cut -c1-900 | head -c 7000 | say what error
           tr '\r' '\n' < "test-$n.log" | tail -60 | cut -c1-300 | tail -c 7000 | say end error
           tail -c 200000 "test-$n.log" | sed 's/^::/ ::/'; exit 1
       - uses: actions/upload-artifact@v4

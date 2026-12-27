@@ -39,6 +39,8 @@ pub fn take_line(st: &mut Value, line: &str) {
     if v["done"] == true {
         st["updated"] = v["updated"].clone();
         st["failed"] = v["failed"].clone();
+        // (the Store couldn't look for updates: why, in words)
+        if v["error"].is_string() { st["error"] = v["error"].clone(); }
         return;
     }
     let Some(id) = v["app"].as_str() else { return };
@@ -195,6 +197,9 @@ mod tests {
         assert_eq!(apps[0]["from"], "1.18.6", "what came first stays");
         assert_eq!(apps[1]["state"], "done");
         assert_eq!(st["updated"], 1);
+        assert!(st["error"].is_null());
+        take_line(&mut st, r#"{"done": true, "updated": 0, "failed": 0, "error": "Check that this PC is online"}"#);
+        assert_eq!(st["error"], "Check that this PC is online");
     }
 
     #[test]

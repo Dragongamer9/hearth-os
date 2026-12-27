@@ -8,7 +8,7 @@
 //!
 //! One JSON line per change, for Hearth Link and Settings' bars:
 //!   {"app": ID, "name": NAME, "from": V, "to": V, "state": "waiting|downloading|installing|done|error|skipped", "pct": N, "note": TEXT}
-//! and last {"done": true, "updated": N, "failed": N}.
+//! and last {"done": true, "updated": N, "failed": N}, with "error": TEXT when the list couldn't be looked at and nothing was updated.
 
 use crate::{catalog, check, parts, App};
 use serde_json::json;
@@ -32,10 +32,12 @@ pub fn order(id: &str) -> u8 {
 
 pub fn run() -> i32 {
     let (mut a, _) = App::new();
+    let mut answered = false;
     // (asked again when nobody answers: "nothing to update" off an old list isn't true)
     for wait in [0, 3, 8] {
         std::thread::sleep(std::time::Duration::from_secs(wait));
         if let Some(newer) = check::ask_catalog(&a.cat) {
+            answered = true;
             if newer {
                 a.cat = catalog::load();
             }
@@ -92,12 +94,30 @@ pub fn run() -> i32 {
             }
         }
     }
-    say(json!({"done": true, "updated": updated, "failed": failed}));
-    if failed > 0 { 1 } else { 0 }
+    let last = last(updated, failed, answered);
+    say(last.clone());
+    if failed > 0 || last.get("error").is_some() { 1 } else { 0 }
+}
+
+/// The last line. Nobody answered and nothing was updated: that isn't "nothing to update", and it says so.
+fn last(updated: u32, failed: u32, answered: bool) -> serde_json::Value {
+    let mut v = json!({"done": true, "updated": updated, "failed": failed});
+    if !answered && updated == 0 && failed == 0 {
+        v["error"] = "The Hearth Store's list couldn't be looked at. Check that this PC is online and try again.".into();
+    }
+    v
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_unanswered_look_isnt_nothing_to_update() {
+        assert!(super::last(0, 0, false)["error"].as_str().unwrap().contains("online"));
+        for (u, f, answered) in [(0, 0, true), (2, 0, false), (0, 1, false)] {
+            assert!(super::last(u, f, answered).get("error").is_none());
+        }
+    }
+
     #[test]
     fn hearth_link_goes_last() {
         let mut v = vec!["hearth-link", "hearth-files-app", "mantel", "hearth-store-app", "hearth-notes-app"];
