@@ -1,0 +1,24 @@
+# Server mode's dashboard on small screens: pictures and its words (.github/scripts/server-mode-small.sh). Quick, on its own; the desktop
+# test runs the same script.
+name: Server mode on small screens
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/live-server-store']
+    paths: ['.github/scripts/server-mode-small.sh', '.github/workflows/server-mode-small.yml']
+permissions: { contents: read }
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 30
+    steps:
+      - run: |
+          dnf -y install dnf5-plugins git labwc qt6-qtsvg procps-ng grim wlr-randr python3 python3-pillow python3-evdev wtype dbus-daemon google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme >/dev/null
+          dnf -y install rsms-inter-fonts >/dev/null || true
+          dnf -y copr enable errornointernet/quickshell >/dev/null; dnf -y install quickshell >/dev/null
+      - uses: actions/checkout@v4
+      - run: dbus-run-session -- bash .github/scripts/server-mode-small.sh small
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: server-mode-small, path: small, retention-days: 7 }

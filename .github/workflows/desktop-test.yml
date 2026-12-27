@@ -2581,6 +2581,15 @@ jobs:
           fi
           ls -la shots/server-mode
 
+      # The dashboard at 1280 x 800, 1280 x 720 and 1920 x 1080: no word past the edge of its card, nothing over the clock.
+      - name: Server mode on small screens
+        timeout-minutes: 6
+        if: always()
+        shell: bash
+        run: |
+          pkill -f 'labwc/autostart' || true; pkill -x labwc || true; pkill -f quickshell || true; sleep 2
+          python3 -c 'import PIL' 2>/dev/null || dnf -y install python3-pillow >/dev/null 2>&1 || true
+          bash .github/scripts/server-mode-small.sh shots/server-mode-small || touch shots/FAILED
       # 1.14 (wave 3): the keyboard's lights following the accent (a pretend multicolour keyboard LED: written only
       # while the switch is on), "Log out?" and the power menu's default leave option (Settings › Startup), and the
       # on-screen keyboard's accents by a long touch (slide onto one, lift) and by holding A.
