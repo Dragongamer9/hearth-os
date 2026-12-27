@@ -130,12 +130,13 @@ def printers(c=None):
 
 
 def before_lists(c):
-    """No list was ever saved: the printer that was there before Dec 28, 2026 stays where it was used."""
+    """No list was ever saved: the printer that was there from the start stays where it was used."""
     old = c.get('default') == 'chiron' or any(k in c for k in ('filament', 'quality', 'levelFirst'))
     return [dict(CHIRON)] if old or was_used() else []
 
 
-LIST_WAS_CHIRON = calendar.timegm((2026, 12, 28, 0, 0, 0))   # until then every PC's list started with it
+# Every PC's list started with it until this change reached it: two weeks and more for the update to get there.
+LIST_WAS_CHIRON = calendar.timegm((2027, 1, 15, 0, 0, 0))
 
 
 def was_used():

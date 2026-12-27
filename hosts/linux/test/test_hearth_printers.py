@@ -172,7 +172,7 @@ class Printers(unittest.TestCase):
         self.assertEqual(self.conf()['default'], 'ff5m-snmomc9900123')
 
     def test_the_chiron_stays_on_a_pc_that_printed_with_it(self):
-        old = 1798000000   # Dec 23, 2026
+        old = 1798600000   # Dec 30, 2026: the update comes to a PC some days after it's made
         def sign(rel, text='', when=None, root=self.tmp):
             p = os.path.join(root, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -201,7 +201,7 @@ class Printers(unittest.TestCase):
             p = os.path.join(self.tmp, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             put(p, text)
-            os.utime(p, (1799000000, 1799000000))   # Jan 3, 2027: after the list changed
+            os.utime(p, (1801000000, 1801000000))   # Jan 26, 2027: after the list changed
         self.assertEqual(self.run_h('list')['printers'], [])
         self.assertFalse(os.path.exists(os.path.join(self.tmp, 'config', 'nimbus', 'printers.json')), 'and nothing is written')
         self.assertTrue(self.run_h('add-other', 'Anycubic', 'Chiron')['ok'])
