@@ -25,7 +25,8 @@ SB_VAR = 'SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c'
 SETUP_VAR = 'SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c'
 SYS = os.environ.get('HEARTH_SYSFS', '/sys')
 FROM_STICK = os.environ.get('HEARTH_FROM_STICK', '/run/hearth/from-stick')
-# There while hearth-sysset-admin puts one in: its number. (In /run: a power cut takes it away.)
+# There while hearth-sysset-admin puts one in: its process and what it puts in. (In /run: a power cut takes it away.) fwupd answers
+# nobody while it writes, so nobody asks it then.
 BUSY = os.environ.get('HEARTH_FIRMWARE_BUSY', '/run/hearth-firmware-update')
 
 
@@ -111,10 +112,22 @@ def power(sysfs=None):
     return {'ac': True if charging else ac, 'battery': batt}
 
 
+def busy(path=None):
+    """What's being put in right now: {name, from, to} by whoever does it; None when nothing is (also when that one crashed)."""
+    try:
+        with open(path or BUSY) as f:
+            w = json.load(f)
+        return w if os.path.isdir('/proc/%d' % w['pid']) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def not_now(sysfs=None):
     """Why no firmware may be put in right now, in words; '' when it may. The same rule in hearth-firmware and hearth-sysset-admin."""
     if os.path.exists(FROM_STICK):
         return 'Hearth runs from the USB stick, so this PC\'s parts are left as they are. Install Hearth first'
+    if busy():
+        return 'A firmware update is going on. Keep the PC on and the part plugged in until it\'s done'
     p = power(sysfs)
     if p['battery'] is not None and not p['ac']:
         return 'Plug in the charger first: a part whose update is cut off halfway may stop working'
@@ -193,6 +206,8 @@ def parse_devices(devs_json, updates_json):
 def devices():
     if os.path.exists(FROM_STICK):
         return {'devices': []}
+    if busy():
+        raise Fail(not_now())
     return {'devices': parse_devices(fwupd_json(['get-devices']), fwupd_json(['get-updates']))}
 
 
@@ -217,16 +232,13 @@ def parse_security(js):
 def security():
     if os.path.exists(FROM_STICK):
         raise Fail('not from the USB stick')
+    if busy():
+        raise Fail(not_now())
     return parse_security(fwupd_json(['security']))
 
 
-def busy():
-    pid = read(BUSY, b'').strip()
-    return pid.isdigit() and os.path.isdir('/proc/' + pid.decode())
-
-
 # fwupd writes one down when it begins and again when it's over: one that's neither done nor failed (0) was cut off, by a power cut or a
-# crash, unless it's going on right now.
+# crash.
 STOPPED = ('It was cut off halfway. Unplug the part and plug it in again, then put the update in once more. If it doesn\'t answer any '
            'more, its maker\'s own tool can bring it back')
 UPDATE_STATES = {0: 'stopped', 1: 'pending', 2: 'done', 3: 'failed', 4: 'restart', 5: 'failed'}
@@ -241,8 +253,6 @@ def parse_history(js):
             st = {'pending': 1, 'success': 2, 'failed': 3, 'needs-reboot': 4, 'failed-transient': 5}.get(st, 0)
         when = d.get('Modified') or d.get('Created') or 0
         state = UPDATE_STATES.get(st, 'unknown')
-        if state == 'stopped' and busy():
-            state = 'now'
         out.append({'name': d.get('Name', ''), 'vendor': d.get('Vendor', ''), 'from': d.get('VersionOld') or d.get('Version', ''),
                     'to': rel.get('Version', '') or d.get('Version', ''), 'when': int(when) if str(when).isdigit() else 0,
                     'state': state, 'error': STOPPED if state == 'stopped' else (d.get('UpdateError') or '')[:300],
@@ -252,6 +262,10 @@ def parse_history(js):
 
 
 def history():
+    b = busy()
+    if b:
+        return {'history': [{'name': b.get('name', ''), 'vendor': '', 'from': b.get('from', ''), 'to': b.get('to', ''), 'when': b.get('when', 0),
+                             'state': 'now', 'error': '', 'summary': 'Keep the PC on and the part plugged in. The ones before show again when it\'s done'}]}
     return parse_history(fwupd_json(['get-history']))
 
 

@@ -29,6 +29,7 @@ import pwd
 import re
 import subprocess
 import sys
+import time
 
 DEVICE_ID_RE = re.compile(r'^[0-9a-f]{40}$')
 LOCALE_KEYS = ('LANG', 'LC_NUMERIC', 'LC_TIME', 'LC_MONETARY', 'LC_MEASUREMENT', 'LC_PAPER', 'LC_ADDRESS',
@@ -96,10 +97,22 @@ def power(sysfs=None):
     return {'ac': True if charging else ac, 'battery': batt}
 
 
+def busy(path=None):
+    """What's being put in right now: {name, from, to} by whoever does it; None when nothing is (also when that one crashed)."""
+    try:
+        with open(path or FIRMWARE_BUSY) as f:
+            w = json.load(f)
+        return w if os.path.isdir('/proc/%d' % w['pid']) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def not_now(sysfs=None):
     """Why no firmware may be put in right now, in words; '' when it may. The same rule in hearth-firmware and hearth-sysset-admin."""
     if os.path.exists(FROM_STICK):
         return 'Hearth runs from the USB stick, so this PC\'s parts are left as they are. Install Hearth first'
+    if busy():
+        return 'A firmware update is going on. Keep the PC on and the part plugged in until it\'s done'
     p = power(sysfs)
     if p['battery'] is not None and not p['ac']:
         return 'Plug in the charger first: a part whose update is cut off halfway may stop working'
@@ -136,6 +149,15 @@ def device(device_id):
     return next((d for d in devs if d.get('DeviceId') == device_id), None)
 
 
+def newest(device_id):
+    """The version that would go in ('' when fwupd doesn't say)."""
+    code, out = run(['fwupdmgr', 'get-updates', device_id, '--json'], timeout=120)
+    try:
+        return next((r.get('Version') or '' for d in json.loads(out).get('Devices') or [] if d.get('DeviceId') == device_id for r in d.get('Releases') or []), '')
+    except ValueError:
+        return ''
+
+
 def firmware_update(device_id):
     caller()
     if not isinstance(device_id, str) or not DEVICE_ID_RE.fullmatch(device_id):
@@ -155,9 +177,11 @@ def firmware_update(device_id):
     if why:
         fail(why)
     print('log: updating firmware for %s' % device_id, flush=True)
+    new = newest(device_id)
     try:
-        with open(FIRMWARE_BUSY, 'w') as f:
-            f.write(str(os.getpid()))
+        with open(FIRMWARE_BUSY + '.new', 'w') as f:
+            json.dump({'pid': os.getpid(), 'name': dev.get('Name') or '', 'from': dev.get('Version') or '', 'to': new, 'when': int(time.time())}, f)
+        os.replace(FIRMWARE_BUSY + '.new', FIRMWARE_BUSY)
     except OSError:
         pass
     try:

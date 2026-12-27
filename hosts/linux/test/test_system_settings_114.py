@@ -454,10 +454,36 @@ class SysAdmin(Home):
         fw.BUSY = os.path.join(self.home, 'busy')
         r = fw.parse_history(h)['history'][0]
         self.assertEqual(r['state'], 'stopped'); self.assertIn('plug it in again', r['error'])
-        open(fw.BUSY, 'w').write(str(os.getpid()))
-        self.assertEqual(fw.parse_history(h)['history'][0]['state'], 'now')
-        open(fw.BUSY, 'w').write('999999999')
-        self.assertEqual(fw.parse_history(h)['history'][0]['state'], 'stopped', 'left behind by one that crashed')
+
+    def test_while_one_goes_in_fwupd_isnt_asked(self):
+        # fwupd answers nobody while it writes: the pages hung for minutes, then said it couldn't be read (Dec 2026)
+        fw = load(SHELL / 'hearth-firmware', 'hearth_firmware_busy')
+        self.a.FIRMWARE_BUSY = fw.BUSY = os.path.join(self.home, 'busy'); fw.FROM_STICK = self.a.FROM_STICK = os.path.join(self.home, 'none')
+        self.a.SYS = os.path.join(self.home, 'empty')
+        said = {}
+        def fake(cmd, input=None, timeout=600):
+            if 'get-devices' in cmd:
+                return 0, json.dumps(DEVICES)
+            if 'get-updates' in cmd:
+                return 0, json.dumps({'Devices': [{'DeviceId': 'b' * 40, 'Releases': [{'Version': '9.9'}]}]})
+            with mock.patch.object(fw, 'run', side_effect=AssertionError('fwupd is asked')):
+                said['history'] = fw.history()['history']
+                said['now'] = fw.not_now()
+                for f in (fw.devices, fw.security):
+                    with self.assertRaises(fw.Fail) as e:
+                        f()
+                    self.assertIn('going on', str(e.exception))
+            with redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+                self.a.firmware_update('b' * 40)            # a second one meanwhile
+            said['second'] = out.getvalue()
+            return 0, ''
+        with mock.patch.dict(os.environ, {'PKEXEC_UID': str(os.getuid())}), mock.patch.object(self.a, 'run', fake), redirect_stdout(io.StringIO()):
+            self.a.firmware_update('b' * 40)
+        self.assertEqual([(h['state'], h['to']) for h in said['history']], [('now', '9.9')])
+        self.assertIn('going on', said['now']); self.assertIn('going on', said['second'])
+        self.assertIsNone(fw.busy(), 'over')
+        json.dump({'pid': 999999999, 'name': 'x'}, open(fw.BUSY, 'w'))
+        self.assertIsNone(fw.busy(), 'left behind by one that crashed')
 
     def test_one_rule_for_system_firmware(self):
         fw = load(SHELL / 'hearth-firmware', 'hearth_firmware_rule')
