@@ -527,10 +527,12 @@ pub fn reap(mut child: std::process::Child) {
     });
 }
 
-/// Starts a program and doesn't wait (opening a folder, rebooting).
+/// Starts a program and doesn't wait (opening a folder, rebooting). In a group of its own: whoever ends the app that opened it
+/// (and what's left in that app's group) doesn't take half of this one along.
 pub fn detached(cmd: &[&str]) {
+    use std::os::unix::process::CommandExt;
     if let Some((p, a)) = cmd.split_first() {
-        let _ = Command::new(p).args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(reap);
+        let _ = Command::new(p).args(a).process_group(0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(reap);
     }
 }
 

@@ -7,7 +7,7 @@ and 3 test versions) and in the lists beside it: how it's put in, whether that w
 (`apps/store_audit.py`: libraries it asks for, versions of the C and C++ library). That says it *can* start. What was really got, opened,
 updated and removed in the started system is what `tests.d/52-store.sh` does, and its last run is named under **Tried**.
 
-**Tried** in the started system on Dec 26, 2026: the Store's items, bad programs and Hearth's apps in 51966806911, Claude in 51981188671, Home server in 52005927065, 52016685371 and 52020480045.
+**Tried** in the started system on Dec 26, 2026: the Store's items in 52041421970, bad programs and Hearth's apps in 51966806911, an app opened as the Store closes in 52036342772, Claude in 51981188671, Home server in 52005927065, 52016685371, 52020480045, 52024152922 and 52036342772.
 
 ## How things are put in
 

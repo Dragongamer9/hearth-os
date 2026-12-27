@@ -2,3 +2,5 @@
 # --- NSS: Electron apps (the AI Command Center) and Chrome check web pages' certificates with it and never bring it
 nspr             4.37    https://ftp.mozilla.org/pub/nspr/releases/v4.37/src/nspr-4.37.tar.gz                                   5f9344ed0e31855bd38f88b33c9d9ab94f70ce547ef3213e488d1520f61840fa st-nspr
 nss              3.112.2 https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_112_2_RTM/src/nss-3.112.2.tar.gz               2019b8bd0bedeeae395fc360811af0eb51a19d047843059ec07ea435b90271d5 st-nss
+# --- NUT: Home server's UPS (the PC turns itself off cleanly when the battery is low). The makers' own checksum beside the file agrees.
+nut              2.8.3   https://github.com/networkupstools/nut/releases/download/v2.8.3/nut-2.8.3.tar.gz                       d6ca17f0b39003bac7649eb17ab4a713e4d5fcaa8fd1aedca28357d59df095ed st-nut

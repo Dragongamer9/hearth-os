@@ -1,0 +1,12 @@
+[Unit]
+Description=UPS: what it says, for this PC only
+After=nut-driver-enumerator.service
+ConditionPathExists=/etc/nut/upsd.conf
+
+[Service]
+ExecStart=/usr/sbin/upsd -F
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

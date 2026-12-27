@@ -63,6 +63,21 @@ fn kept() {
         if todo.is_empty() {
             return;
         }
+        // Half of a mirror: its other drive had time enough to come. Read only, so nothing is written that the other one wouldn't have.
+        if second == 40 {
+            todo.retain(|k| {
+                if k.kind != "btrfs" {
+                    return true;
+                }
+                let o = if k.options.is_empty() { "degraded,ro".to_string() } else { format!("{},degraded,ro", k.options) };
+                let open = std::process::Command::new("/bin/mount").args(["-t", "btrfs", "-o", &o, &k.source, &k.target]).output().is_ok_and(|o| o.status.success());
+                if open {
+                    println!("[hearth-drives] {} is open read only: a drive of its mirror is missing", k.target);
+                }
+                !open
+            });
+            why.resize(todo.len(), "it isn't plugged in".into());
+        }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
     for (k, w) in todo.iter().zip(&why) {

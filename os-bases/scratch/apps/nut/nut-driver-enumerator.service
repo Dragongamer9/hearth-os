@@ -1,0 +1,13 @@
+# The program that talks to the UPS (NUT). Debian's makes a service for each UPS in ups.conf; Home server sets up one, called "hearth".
+# (hearth-home-server-helper turns this on and off by this name, on both.)
+[Unit]
+Description=UPS: talks to it over USB
+ConditionPathExists=/etc/nut/ups.conf
+
+[Service]
+ExecStart=/usr/sbin/upsdrvctl -F start hearth
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

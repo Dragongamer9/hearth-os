@@ -101,6 +101,31 @@ def also_for():
     return [o for o in d.get("os") or [] if isinstance(o, str)]
 
 
+def runs_here(part):
+    """The Store's mark "runsOn" ({"scratch": 1}, tools/store-runs-on.py) for the system this is; only Hearth from scratch says it is one."""
+    marks, own = part.get("runsOn"), (_read_json(os.environ.get("HEARTH_ALSO_FOR", "/usr/share/hearth/store/also-for.json")) or {}).get("runs")
+    if not isinstance(marks, dict) or not isinstance(own, dict):
+        return ""
+    return next((k for k, n in own.items() if isinstance(marks.get(k), int) and isinstance(n, int) and 0 < marks[k] <= n), "")
+
+
+def lacks(pid, version, folder):
+    """Hearth from scratch only (its also-for.json; no other Hearth OS has one): why this copy would be a step back there. What's built in
+    is newer, or the copy doesn't know that system. "" when it's fine."""
+    d = _read_json(os.environ.get("HEARTH_ALSO_FOR", "/usr/share/hearth/store/also-for.json")) or {}
+    own = (d.get("builtIn") or {}).get(pid)
+    if isinstance(own, str) and newer(own, version):
+        return "the one built in is newer"
+    must = (d.get("mustHave") or {}).get(pid)
+    if not must:
+        return ""
+    try:
+        with open(os.path.join(folder, must[0]), encoding="utf-8", errors="replace") as f:
+            return "" if must[1] in f.read() else "this version doesn't know this Hearth yet"
+    except OSError:
+        return "this version doesn't know this Hearth yet"
+
+
 def fits(made_for, here):
     return _fits(made_for, here) or any(_fits(made_for, o) for o in also_for())
 
@@ -191,6 +216,8 @@ def chosen(pid, builtin):
                 continue
             p = _program(pid, v, i.get("path"))
             if not p or not os.path.exists(p):
+                continue
+            if lacks(pid, v, os.path.join(ROOT, pid, v)):
                 continue
             if os.path.isfile(builtin) and not (os.path.isfile(p) and os.access(p, os.X_OK)):
                 continue
@@ -377,6 +404,7 @@ def install(pid, extra=None, opener=None, test=False):
     if not part:
         raise SystemExit("hearth-system-part: the signed list has no copy of it")
     version, url, sha, made_for, inner = (str(part.get(k) or "") for k in ("version", "url", "sha256", "os", "path"))
+    made_for = runs_here(part) or made_for
     if not (_safe_id(version) and url.startswith("https://") and len(sha) == 64 and fits(made_for, os_version())):
         raise SystemExit("hearth-system-part: the list's copy isn't for this Hearth OS")
     if ".." in inner.strip("/").split("/"):
@@ -415,6 +443,9 @@ def install(pid, extra=None, opener=None, test=False):
                 m = stat.S_IMODE(os.lstat(n).st_mode)
                 os.chmod(n, m & ~(stat.S_IWGRP | stat.S_IWOTH | stat.S_ISUID | stat.S_ISGID))
         os.chmod(unpack, 0o755)
+        why = lacks(pid, version, unpack)
+        if why:
+            raise SystemExit("hearth-system-part: %s, so nothing changed" % why)
         dest = os.path.join(base, version)
         if os.path.exists(dest):
             shutil.rmtree(dest)

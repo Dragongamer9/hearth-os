@@ -95,6 +95,8 @@ pub fn fits(made_for: &str, here: &str) -> bool {
 #[derive(Debug, Default)]
 pub struct Also {
     pub os: Vec<String>,
+    /// The Store's mark "runsOn" this system goes by, up to which number (its name is what the system says it is: "scratch").
+    pub runs: std::collections::BTreeMap<String, u64>,
     /// The Store version the built-in copy is as new as.
     pub built_in: std::collections::BTreeMap<String, String>,
     /// What can't work there (by the entry's or the part's id), and what to use instead.
@@ -113,9 +115,17 @@ pub fn also() -> &'static Also {
 pub fn also_from(v: &serde_json::Value) -> Also {
     let map = |k: &str| v.get(k).and_then(|m| m.as_object()).map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
     Also {
+        runs: v.get("runs").and_then(|m| m.as_object()).into_iter().flatten().filter_map(|(k, n)| Some((k.clone(), n.as_u64()?))).collect(),
         os: v.get("os").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(), built_in: map("builtIn"), not_here: map("notHere"), start_with: map("startWith"),
         not_yet: v.get("notYet").and_then(|m| m.as_object()).into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), (v.get(0)?.as_str()?.to_string(), v.get(1)?.as_str()?.to_string())))).collect(),
     }
+}
+
+/// Which Hearth OS a part in the list is for: this system's own name when the list says it runs on it ("runsOn", tools/store-runs-on.py),
+/// whatever Hearth OS on Debian is called by then; else what "os" says, as always.
+pub fn made_for(os: String, marks: Option<&serde_json::Value>, also: &Also) -> String {
+    let mine = |(k, n): (&String, &u64)| marks?.get(k)?.as_u64().filter(|m| (1..=*n).contains(m)).map(|_| k.clone());
+    also.runs.iter().find_map(mine).unwrap_or(os)
 }
 
 /// The version of the built-in copy of a part: Hearth OS's own, or what the system says it is.
@@ -1181,6 +1191,21 @@ mod tests {
         let m = decky_parse("{\"ok\": true, \"plugins\": {\"decky-hearth-sync\": {\"installed\": \"1.18.0\", \"builtin\": \"1.18.0\"}, \"decky-hearth-link\": {\"installed\": null, \"builtin\": \"1.18.0\"}}, \"available\": {\"decky-hearth-sync\": \"1.18.1\"}}");
         assert_eq!(m["decky-hearth-sync"], ("1.18.0".to_string(), "1.18.1".to_string()));
         assert_eq!(m["decky-hearth-link"], ("1.18.0".to_string(), String::new()));
+    }
+
+    #[test]
+    fn an_update_says_which_other_system_it_runs_on() {
+        let scratch = also_from(&serde_json::json!({"os": [], "runs": {"scratch": 2}}));
+        let of = |marks: serde_json::Value, also: &Also| made_for("1.19".into(), Some(&marks), also);
+        // up to what the system promises, whatever Hearth OS on Debian is called by then
+        assert_eq!(of(serde_json::json!({"scratch": 1}), &scratch), "scratch");
+        assert_eq!(of(serde_json::json!({"scratch": 2, "other": 9}), &scratch), "scratch");
+        for no in [serde_json::json!({"scratch": 3}), serde_json::json!({"scratch": 0}), serde_json::json!({"scratch": "1"}), serde_json::json!({"other": 1}), serde_json::json!([])] {
+            assert_eq!(of(no.clone(), &scratch), "1.19", "{no}");
+        }
+        assert_eq!(made_for("1.19".into(), None, &scratch), "1.19");
+        // Hearth OS on Debian isn't any other system: the mark changes nothing there
+        assert_eq!(of(serde_json::json!({"scratch": 1}), &Also::default()), "1.19");
     }
 
     #[test]

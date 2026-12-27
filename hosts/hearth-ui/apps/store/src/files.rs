@@ -477,6 +477,8 @@ pub fn start(e: &Entry) -> bool {
     if !fuse_ok() {
         c.env("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
+    // in a group of its own: the Store closed right after doesn't end a part of the app while it's still loading (Dec 26)
+    std::os::unix::process::CommandExt::process_group(&mut c, 0);
     c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok()
 }
 
