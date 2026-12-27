@@ -1,5 +1,8 @@
 #!/bin/bash
 # What the virtual PC shows (screens-vm.yml). ok/BAD lines are the results.
+# UNFINISHED (Dec 27, 2026): only "before" has run (run 52122241338). "after" and the cooler's screen have not run yet.
+# Open: "before, away once" got its scale and place back but stayed at 3840x2160@60, so the mode was refused then; why
+# isn't known, and the fix in hearth-screens may meet the same.
 R=$XDG_RUNTIME_DIR; C=$(ls -d /sys/class/drm/card*-Virtual-1 | head -1); CARD=$(basename "$C" -Virtual-1)
 TV=Virtual-1; LCD=Virtual-2
 ok() { echo "ok $*"; }; bad() { echo "BAD $*"; }
@@ -20,6 +23,7 @@ saved() { echo '{"version":1,"outputs":{"'$TV'":{"enabled":true,"mode":{"w":2560
 saved
 mkfifo /tmp/mouse; python3 /ci/mouse.py < /tmp/mouse > /tmp/mouse.log 2>&1 & exec 7> /tmp/mouse; sleep 1
 start() {   # start: a fresh labwc
+  unset WAYLAND_DISPLAY DISPLAY       # (the last desktop's: labwc would try to open inside it)
   for t in 1 2 3; do
   rm -f $R/wayland-*; labwc -d > /tmp/labwc.log 2>&1 & LAB=$!
   for i in $(seq 40); do W=$(ls $R 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -1); [ -n "$W" ] && break; kill -0 $LAB 2>/dev/null || break; sleep 0.5; done
