@@ -1008,10 +1008,11 @@ class TheTvInTheMorning(Base):
 
     def go(self, live, **want):
         done = []
+        self.out = None
         with mock.patch.object(hs, 'read', return_value=[live]), mock.patch.object(hs, 'xprimary', return_value={}), \
                 mock.patch.object(hs, 'wm', return_value='labwc'), \
                 mock.patch.object(hs, 'apply', side_effect=lambda ch, *a, **k: (done.append(ch['outputs']), ([live], ''))[1]):
-            hs.restore(reconnect=True, want=want)
+            self.out = hs.restore(reconnect=True, want=want)
         return done[0].get('HDMI-A-1') if done else None
 
     def test_back_at_its_own_mode_gets_everything_back(self):
@@ -1022,9 +1023,22 @@ class TheTvInTheMorning(Base):
         self.assertTrue(self.go(self.tv(), back=['HDMI-A-1']))
 
     def test_a_tv_that_drops_out_each_time_is_left_alone_after_a_few(self):
-        got = [bool(self.go(self.tv(), back=['HDMI-A-1'])) for _ in range(6)]
+        got, again = [], []
+        for _ in range(6):
+            got.append(bool(self.go(self.tv(), back=['HDMI-A-1'])))
+            again.append('again' in self.out)
         self.assertEqual(got, [True] * hs.BACK_TRIES + [False] * (6 - hs.BACK_TRIES))
+        self.assertEqual(again, [False] * hs.BACK_TRIES + [True, False, False], 'one more try later, once')
         self.assertTrue(hs.io.notice.called, 'you are told')
+
+    def test_the_one_later_try_puts_it_back_and_does_not_start_over(self):
+        for _ in range(4):
+            self.go(self.tv(), back=['HDMI-A-1'])
+        t = hs.time.time() + self.out['again']['in']
+        with mock.patch.object(hs.time, 'time', return_value=t):
+            got = [bool(self.go(self.tv(), back=['HDMI-A-1'])) for _ in range(6)]
+            self.assertEqual(got, [True] * hs.BACK_TRIES + [False] * (6 - hs.BACK_TRIES))
+            self.assertNotIn('again', self.out)
 
     def test_already_right_does_nothing(self):
         self.assertIsNone(self.go(self.tv(2560, 1440, 119.998, 1.25, 640), back=['HDMI-A-1'], reset=['HDMI-A-1']))
@@ -1053,7 +1067,7 @@ class TheTvInTheMorning(Base):
 
     def test_mantel_leaves_no_return_out(self):
         qml = (SHELL / 'shell.qml').read_text()
-        block = qml[qml.index('id: reconnect'):qml.index('id: putBack }')]
+        block = qml[qml.index('id: reconnect'):qml.index('id: putBack\n')]
         self.assertNotIn('10000', block)
         self.assertIn('if (putBack.running) { settle.restart(); return; }', block)
         self.assertIn('onWidthChanged', block)

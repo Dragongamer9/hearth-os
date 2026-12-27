@@ -1580,9 +1580,10 @@ def cooler_app_on():
 # that wakes goes away and comes back more than once, and Mantel left out every return within 10 seconds of the one
 # before. Now each return counts, and what stops it going round in circles is here: a screen is put back at most
 # BACK_TRIES times in BACK_WINDOW seconds (a TV that drops out each time its settings go on is left as it is, and you're
-# told). What's asked for during one desktop is remembered in the runtime folder, never in your settings.
+# told), with one more try once it has been still for a while (LATE; "again" in the answer: shell.qml asks then), so a TV
+# that only woke up badly still gets its settings. What's asked for during one desktop is remembered in the runtime folder, never in your settings.
 
-BACK_TRIES, BACK_WINDOW = 3, 120
+BACK_TRIES, BACK_WINDOW, LATE = 3, 120, 600
 
 
 def _desk_file():
@@ -1608,7 +1609,7 @@ def desk_now():
         d = {}
     if not isinstance(d, dict) or d.get('desk') != _desk_id():
         d = {'desk': _desk_id()}
-    for k, v in (('asked', {}), ('back', {}), ('reset', [])):
+    for k, v in (('asked', {}), ('back', {}), ('late', {}), ('reset', [])):
         if not isinstance(d.get(k), type(v)):
             d[k] = v
     return d
@@ -1679,11 +1680,16 @@ def restore(reconnect=False, want=None):
     wmname = wm()
     live = read(wmname)
     sv = saved()
+    again = 0
     if reconnect:
         changes, left_out, gave_up = reconnect_plan(live, sv, wmname, want)
         now = time.time()
+        late = [n for n in gave_up if not 0 <= now - (desk_now()['late'].get(n) or 0) < LATE]
+        gave_up = [n for n in gave_up if n not in late]
+        again = BACK_WINDOW + 5 if late else 0
 
         def note(d):
+            d['late'].update({n: now for n in late})
             for n in (want or {}).get('back') or []:
                 d['reset'] = [x for x in d['reset'] if x != n]
             for n in changes:
@@ -1692,6 +1698,8 @@ def restore(reconnect=False, want=None):
                     d['reset'].append(n)
         desk_note(note)
         io.log_event('Screens back: %s: %s' % (json.dumps(want or 'any', sort_keys=True), json.dumps(changes, sort_keys=True) if changes else 'as they should be'))
+        if late:
+            io.log_event('Screens back: %s keeps going off and on; one more try in %d s' % (', '.join(late), again))
         if gave_up:
             io.log_event('Screens back: gave up on %s after %d times' % (', '.join(gave_up), BACK_TRIES))
             io.notice('screens-back:' + ','.join(gave_up), '%s keeps going off and on, so Hearth stopped putting its settings back for now. '
@@ -1731,6 +1739,8 @@ def restore(reconnect=False, want=None):
             except Exception as e:  # noqa: BLE001 (never in the way of Desktop Mode's start)
                 io.log_event('Desktops only on the main screen at start: %s' % e)
     out = {'wm': wmname, 'changed': changes, 'leftOut': left_out}
+    if again:
+        out['again'] = {'in': again, 'names': late}
     if wmname != 'kwin':
         try:
             out['games'] = xprimary(wmname)
