@@ -36,6 +36,9 @@ fn cmdline_has(word: &str) -> bool {
 
 /// Home server's drives. Nothing waits for them: a slow one comes when it's there, a missing one is said and left.
 fn kept() {
+    if keep::from_stick() {
+        return println!("[hearth-drives] Home server's drives stay closed while Hearth runs from the USB stick");
+    }
     let mut todo = drives::kept(&std::fs::read_to_string("/etc/fstab").unwrap_or_default());
     let mut why: Vec<String> = vec!["it isn't plugged in".into(); todo.len()];
     for second in 0..60 {

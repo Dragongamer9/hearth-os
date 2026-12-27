@@ -419,7 +419,8 @@ unlocks the one drive that was picked, after it was confirmed, while it installs
 closed properly: a Windows that's asleep (Fast Startup is that too; its other drives count as well), a dirty NTFS, an ext4 or Btrfs with a
 journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
 without playing the journal back. One Hearth itself had open when the power went is its own to put right. Start-up, recovery and swap
-partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. `tests.d/73-other-systems-drives.sh`
+partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. A Btrfs over
+several drives (a mirror, Home server's too) isn't put together from the stick, not even to look; a UPS (NUT) isn't talked to there. `tests.d/73-other-systems-drives.sh`
 compares every byte of a PC's two drives and its UEFI variables. The finished USB image goes through all of its parts from the stick too (all but "installed", which needs no stick), and
 is looked into (`install/usb-check.sh`), before it's handed out. An XFS drive always opens read-only (how it was
 left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.

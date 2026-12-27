@@ -105,10 +105,13 @@ three marks say it's the stick, and any one is enough. `hearth-memory` also refu
 | `hearth-disks-health` | asks drives how they are |
 | `hearth-saves-auto`, `hearth-restore-points`, `hearth-briefcase-sync` | they write copies, to another drive too |
 | `hearth-files-autoconnect`, `hearth-mods-remount` | they open other PCs' folders, and lay files over a game's |
+| Home server: `hearth-home-server-backup`, `-snapshots`, `-receive`, `-power`, `-wake`, `-services`, `-alerts` | they write to drives, and turn the PC off and on by the clock. Changing something in Home server says it needs an installed Hearth OS |
+| A UPS (NUT): `nut-driver-enumerator`, `nut-server`, `nut-monitor` | a UPS keeps what it's told, and they turn the PC off |
 | `hearth-search`, `hearth-app-history`, `hearth-net-today`, `hearth-claude-update` | they write to the stick all the time, or download |
 
 Left on there: the game cores and a program's limits (only once you choose them), Screen power saving, Phone link (only once it's on), the notice for a disc,
-and the player count. None of them writes to a drive. The Home server's and the AI engines' services (hearth/scratch-store) aren't in this list.
+and the player count. None of them writes to a drive. Home server's own drives, and any mirror (Btrfs over several drives), stay
+closed too (`tests.d/73`). `mdadm` isn't in the system, so a Linux RAID can't be put together at all.
 
 ## For the owner to decide
 

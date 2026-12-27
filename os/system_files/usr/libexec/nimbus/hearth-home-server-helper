@@ -4187,6 +4187,9 @@ def main(argv):
     if handed_over() and os.geteuid() != 0:
         return pass_on(a)
     try:
+        # Hearth from scratch, tried from its USB stick: this PC's drives, clock and UPS stay as they are.
+        if a and a[0] not in ('drives', 'format-plan') and os.path.exists(os.environ.get('HEARTH_FROM_STICK', '/run/hearth/from-stick')):
+            raise Fail('Home server needs an installed Hearth OS: from the USB stick nothing on this PC is changed')
         if a == ['apply']:
             res = apply(stdin_json())
         elif a == ['smb-password']:
