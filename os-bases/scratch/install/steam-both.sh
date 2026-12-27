@@ -4,6 +4,8 @@
 # Steam opens again, with the games and every save whole. Pat has no Steam on Debian, gets it in the new Hearth, and opens it on Debian.
 #   steam-both.sh OUT IMAGE
 . "$(dirname "$0")/vm.sh"; . "$(dirname "$0")/vm-move.sh"; . "$(dirname "$0")/real-setup.sh"
+pictures() { local loop n d; loop="$(sudo losetup -fPr --show "$pc")"; mkdir -p "$w/look"; if sudo mount -o ro,subvol=home "${loop}p3" "$w/look"; then
+    for n in sam pat; do for d in debian-first new debian-again; do sudo cp "$w/look/$n/.steam-seen-$d/steam.png" "$out/hearth-scratch-steam-$n-$d.png" 2>/dev/null || true; done; done; sudo chmod a+r "$out"/hearth-scratch-steam-*.png 2>/dev/null || true; sudo umount "$w/look"; fi; sudo losetup -d "$loop"; }
 long() { SECONDS_MOST=2700 MEM=7168 VARS="$v" "$here/run-disk.sh" "$pc" "$w/$1" "$w/$2.steps" || true; said "$1" | grep -aoE 'STEAM[: -].*' | cut -c1-300 || true; }
 cat > "$w/steam.sh" <<'S'
 bad() { echo "STEAM WRONG: $*"; WRONG=1; }
@@ -15,7 +17,7 @@ opens() { # NAME WHICH: from the menu entry that person sees
   c="$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$e" | head -1)"; case "$c" in /*) ;; *) c="$(PATH="$H/$n/.local/bin:/usr/local/bin:/usr/bin:/bin" sh -c "command -v $c")" ;; esac
   echo "STEAM $2 $n: the entry $(readlink -f "$e") starts '$c'"; [ -x "$c" ] || { bad "$2 $n: the menu entry starts nothing: $(cat "$e" 2>&1 | grep ^Exec)"; return; }
   as "$n" env WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL_ALWAYS_SOFTWARE=1 LANG=en_US.UTF-8 timeout 1000 labwc -C /nonexistent -s "/bin/sh /run/test/steam-opens.sh $o $c -cef-disable-gpu" > /tmp/labwc-$n.log 2>&1
-  grep -q '^SIGN-IN-SHOWN' "$o/steam.said" 2>/dev/null && echo "STEAM-OPENS $2 $n: $(tr '\n' ' ' < "$o/steam.said")" || { bad "$2 $n: its sign-in window didn't come: $(tail -4 "$o/steam.now" 2>/dev/null | tr '\n' '|')"; tail -25 "$o/steam.log" | cut -c1-250; tail -5 /tmp/labwc-$n.log; }
+  grep -q '^SIGN-IN-SHOWN' "$o/steam.said" 2>/dev/null && echo "STEAM-OPENS $2 $n: $(tr '\n' ' ' < "$o/steam.said")" || { bad "$2 $n: its sign-in window didn't come: $(tail -4 "$o/steam.now" 2>/dev/null | tr '\n' '|')"; tail -25 "$o/steam.log" | cut -c1-250; grep -v '^shown *$' "$o/steam.windows" | uniq | tail -12; grep -vE '\]$' "$o/steam.why" | cut -c1-210 | head -150; tail -5 /tmp/labwc-$n.log; }
   if [ -e "$H/$n/.steam/steam/config/loginusers.vdf" ] && grep -Eq '"[0-9]{17}"' "$H/$n/.steam/steam/config/loginusers.vdf"; then bad "an account is here: there must never be one"; fi; }
 # a game, its Proton folder and the saves, by their content (Steam's own list of its folders is Steam's to write)
 mine() { ( cd "$H/sam/.steam/steam/" && find steamapps userdata -type f ! -name libraryfolders.vdf ! -path '*/shadercache/*' ! -path '*/downloading/*' ! -path '*/temp/*' ! -path 'steamapps/workshop/*' | LC_ALL=C sort | xargs -d '\n' sha256sum ); }
@@ -35,7 +37,7 @@ ln -sfn ../drive_c "$g/compatdata/480/pfx/c-link"; [ -s "$g/libraryfolders.vdf" 
 chown -R 1000:1000 "$g" $s/userdata; mine > $H/sam/.was-steam; echo "STEAM kept: $(wc -l < $H/sam/.was-steam) files"; whole debian-first; [ -z "$WRONG" ] || exit 1
 S
 echo "$stick_next")
-long as-first steam-first; has as-first "STEAM-OPENS debian-first sam"; has as-first "STEAM-WHOLE debian-first"; has as-first DEBIAN-STEPS-DONE
+long as-first steam-first; pictures; has as-first "STEAM-OPENS debian-first sam"; has as-first "STEAM-WHOLE debian-first"; has as-first DEBIAN-STEPS-DONE
 PLAN="${PLAN/\"hearth.test=1\"/\"hearth.test=1\", \"hearth.test.live=1\"}"; move_steps       # (with everything else running, as on a PC of somebody's)
 from_stick steam-move "$pc" run "$v" || fail "the move"; has steam-move MOVED
 steps steam-new "${f[@]}" < <(cat <<'S'
@@ -50,7 +52,7 @@ as pat hearth-steam status | grep -q '"installed": false' || bad "Pat never had 
 as pat hearth-steam get | tail -1; opens pat new; [ -z "$WRONG" ] && echo STEAM-NEW-DONE
 S
 )
-long as-new steam-new; has as-new "STEAM-OPENS new sam"; has as-new "STEAM-WHOLE new"; has as-new "STEAM-OPENS new pat"; has as-new STEAM-NEW-DONE
+long as-new steam-new; pictures; has as-new "STEAM-OPENS new sam"; has as-new "STEAM-WHOLE new"; has as-new "STEAM-OPENS new pat"; has as-new STEAM-NEW-DONE
 steps steam-back "${f[@]}" "$w/theirs.sh" < <(cat <<'S'
 . /run/test/steam.sh; opens sam debian-again; whole debian-again; opens pat debian-again
 grep -q 'level 9' "$H/sam/.steam/steam/steamapps/compatdata/480/pfx/drive_c/users/steamuser/Saved Games/Pretend/save1" || bad "what was saved in the new Hearth isn't here"
@@ -59,8 +61,7 @@ for n in sam pat; do ! grep -q ASKED-TO-INSTALL $H/$n/.steam-seen-debian-again/s
 S
 )
 long as-back steam-back                                          # nobody said "keep": Debian starts by itself
-loop="$(sudo losetup -fPr --show "$pc")"; mkdir -p "$w/look"; if sudo mount -o ro,subvol=home "${loop}p3" "$w/look"; then
-  for n in sam pat; do for d in debian-first new debian-again; do sudo cp "$w/look/$n/.steam-seen-$d/steam.png" "$out/hearth-scratch-steam-$n-$d.png" 2>/dev/null || true; done; done; sudo chmod a+r "$out"/hearth-scratch-steam-*.png 2>/dev/null || true; sudo umount "$w/look"; fi; sudo losetup -d "$loop"
+pictures
 has as-back DEBIAN-STARTED; has as-back "STEAM-OPENS debian-again sam"; has as-back "STEAM-WHOLE debian-again"; has as-back "STEAM-OPENS debian-again pat"; hasnt as-back "STEAM WRONG"; has as-back DEBIAN-STEPS-DONE
 rm -f "$pc" "$w/stick.img" "${w:?}"/*.steps
 echo "Steam opens on Debian, in the new Hearth and on Debian again, up to its own sign-in; the game, its Proton folder and every save are the same, what was saved in the new Hearth is there, and a Steam got in the new Hearth opens on Debian too"

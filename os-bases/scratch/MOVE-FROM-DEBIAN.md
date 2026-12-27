@@ -79,7 +79,8 @@ Both systems use the same folders. Until "Keep using this one", Debian has to be
 | Hearth's apps from the Store (`.local/share/hearth/parts`) | each system has its own, laid over the other's (`home.rs`, `OWN`) |
 | Hearth Browser's profile | a Firefox refuses a profile a newer Firefox used. This Hearth goes on with a copy of its own from its first start (`COPIED`); Debian's is never written to. What's done in the browser here isn't on Debian, and `back` says so |
 | The drives' letters | one file, the same form in both |
-| Everything else (settings, keyring, Steam, Flatpak's data) | shared. The folders as they were are kept (a snapshot, until `undo`), `changed` names what's different, `restore` puts one back |
+| Steam | one Steam for both, where it is: Debian keeps it in `~/.steam/debian-installation`, and `hearth-steam` and the Store go by the same links Debian does, so Get never makes a second one beside it (Debian would use that one too, without the games). The menu entry Debian's Steam writes starts `/usr/games/steam`; that's `hearth-steam` here |
+| Everything else (settings, keyring, Flatpak's data) | shared. The folders as they were are kept (a snapshot, until `undo`), `changed` names what's different, `restore` puts one back |
 
 An app from Flathub that's updated here may use its data in a newer form than Debian's copy of the app reads. So the apps that came along keep the
 version they have until somebody has chosen "keep" (`hold` in `moving.rs`); after that they update as always. Holding them needs no
@@ -168,7 +169,8 @@ Which Hearth starts first needs no password (`session/49-hearth-move.rules`): th
 - Some server apps are got in their newest version, so an app here can be newer than Debian's. Debian's data isn't touched by that.
 - Not tried after a move: Home Assistant and the other server apps, the AI models, the DNS and game cache, server rules, Tailscale signed in.
 
-Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; most servers in containers (below); games and Proton's folders in Steam.
+Not tried: a real PC; firmware that forgets or reorders its list; a drive with read errors; most servers in containers (below); a game really played in Steam (nobody signs in to it in the tests: `install/steam-both.sh` opens the real Steam up to its
+sign-in on Debian, here and on Debian again, with a pretend game, its Proton folder and saves compared each time).
 
 ## The owner's to decide
 

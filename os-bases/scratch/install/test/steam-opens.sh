@@ -12,6 +12,7 @@ s=0; while [ $s -lt 150 ] && { kill -0 $p 2>/dev/null || [ $s -lt 3 ]; }; do
   if grep -q 'Steam installer' "$o/steam.now"; then i="$(xdotool search --name 'Steam installer' | tail -1)"; echo "ASKED-TO-INSTALL" >> "$o/steam.said"; xdotool windowfocus "$i" 2>/dev/null; sleep 1; xdotool key Tab; sleep 1; xdotool key Return; fi
   if grep -q 'Sign in to Steam' "$o/steam.now"; then sleep 20; echo "SIGN-IN-SHOWN after $((s*5)) s" >> "$o/steam.said"; break; fi
 done
+[ -s "$o/steam.said" ] && grep -q SIGN-IN "$o/steam.said" || { ps -u "$(id -u)" -o pid,etimes,stat,wchan:20,args --forest | cut -c1-200; ls -la "$HOME/.steam/" "$HOME/.steam/steam/" "$HOME/.steam/steam/logs"; tail -n 40 "$HOME"/.steam/steam/logs/*.txt; } > "$o/steam.why" 2>&1
 grim "$o/steam.png" 2>/dev/null || true
 cat "$HOME/.steam/steam.pid" > "$o/steam.pid" 2>/dev/null
 "$@" -shutdown >/dev/null 2>&1; s=0; while [ $s -lt 40 ] && kill -0 "$(cat "$o/steam.pid" 2>/dev/null || echo 0)" 2>/dev/null; do sleep 1; s=$((s+1)); done
