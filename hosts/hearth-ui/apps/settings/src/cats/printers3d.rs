@@ -328,7 +328,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     let default = st.list["default"].as_str().unwrap_or("").to_string();
     c = c.push(head(&p, "Your printers"));
     if st.list["printers"].as_array().is_none_or(|l| l.is_empty()) {
-        c = c.push(srow(&p, G::Info, "No printers yet", "Add yours below", Column::<Msg>::new().into()));
+        c = c.push(srow(&p, G::Info, "No printers yet", "Add yours below: Find looks for a Flashforge 5M on your network, and any other make is added by typing its name", Column::<Msg>::new().into()));
     }
     for pr in st.list["printers"].as_array().cloned().unwrap_or_default().iter() {
         c = c.push(printer_card(a, pr, &default));
