@@ -13,7 +13,8 @@ Logs to the journal (journalctl -u hearth-flatpak-setup) and keeps what it did l
               by flatpak itself. With objects but no config: NOT deleted; a config is written back (mode
               bare-user-only, what flatpak gives system repos) and that's logged loudly.
   2. flathub  the system's Flathub remote (from /etc/flatpak/remotes.d/flathub.flatpakrepo, which flatpak only
-              reads when it makes a new installation).
+              reads when it makes a new installation). Only when it was never there: Flathub that you took out stays
+              out, and one you turned off stays off (its config, and /var/lib/hearth/flathub.done, say it was there).
   3. bazaar   Bazaar from Flathub, system-wide, unless the image has it as a package already, or it was installed
               by this once and removed since (/var/lib/hearth/bazaar.done; delete it to get Bazaar back). Then a
               system override lets Bazaar read ~/.config/gtk-4.0 and gtk-3.0 (Hearth's theme script puts Mantel's
@@ -23,6 +24,7 @@ Logs to the journal (journalctl -u hearth-flatpak-setup) and keeps what it did l
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +37,7 @@ REMOTE_FILE = 'etc/flatpak/remotes.d/flathub.flatpakrepo'
 REMOTE_URL = 'https://dl.flathub.org/repo/flathub.flatpakrepo'
 REPO = 'var/lib/flatpak/repo'
 DONE = 'var/lib/hearth/bazaar.done'
+HAD = 'var/lib/hearth/flathub.done'
 STATE = 'var/lib/hearth/flatpak-setup.json'
 # What flatpak writes when it makes a system repo (flatpak_dir_ensure_repo: bare-user-only for every installation).
 REPO_CONFIG = '[core]\nrepo_version=1\nmode=bare-user-only\nmin-free-space-size=500MB\n'
@@ -95,15 +98,48 @@ def flatpak(args, timeout=1800):
         return 127, str(e)
 
 
+def flathub_state(config, had):
+    """there (on or off) | removed (it was there once, and somebody took it out) | never. From the installation's config (its text): flatpak
+    notes there which remotes it brought itself (xa.applied-remotes)."""
+    if re.search(r'^\[remote "%s"\]\s*$' % REMOTE, config, re.M):
+        return 'there'
+    m = re.search(r'^xa\.applied-remotes\s*=\s*(.*)$', config, re.M)
+    return 'removed' if had or (m and REMOTE in re.split(r'[;\s]+', m[1])) else 'never'
+
+
+def had_it():
+    """Flathub was there: noted once, so taking it out is never undone."""
+    if os.path.exists(p(HAD)):
+        return
+    try:
+        os.makedirs(os.path.dirname(p(HAD)), exist_ok=True)
+        with open(p(HAD), 'w') as f:
+            json.dump({'seen': int(time.time())}, f)
+    except OSError as e:
+        log('state: couldn\'t save %s (%s)' % (p(HAD), e))
+
+
 def ensure_remote():
-    code, out = flatpak(['remotes', '--system', '--columns=name'])
-    if code == 0 and REMOTE in out.split():
+    """True: it's there (or was turned off). None: somebody took it out, and that stays. False: it couldn't be added."""
+    code, out = flatpak(['remotes', '--system', '--columns=name'])      # (this makes a new installation, with Flathub in it)
+    try:
+        with open(p(REPO, 'config'), errors='replace') as f:
+            state = flathub_state(f.read(), os.path.exists(p(HAD)))
+    except OSError:
+        state = 'never'
+    if state == 'there':
+        had_it()
         return True
+    if state == 'removed':
+        log('flathub: was taken out of the system installation: left out')
+        return None
     import glob
     files = [f for f in [p(REMOTE_FILE)] + sorted(glob.glob(p('etc/flatpak/remotes.d/*.flatpakrepo')) + glob.glob(p('usr/share/flatpak/remotes.d/*.flatpakrepo')))
              if os.path.exists(f) and 'dl.flathub.org' in open(f, errors='replace').read()]
     src = files[0] if files else REMOTE_URL
     code, out = flatpak(['remote-add', '--system', '--if-not-exists', REMOTE, src], timeout=300)
+    if code == 0:
+        had_it()
     log('flathub: %s (%s)' % ('added to the system installation' if code == 0 else 'couldn\'t be added', out.splitlines()[-1] if out else src))
     return code == 0
 
@@ -198,6 +234,9 @@ def main(argv):
         return 0
     log('repo: ' + fix_repo(p(REPO)))
     ok = ensure_remote()
+    if ok is None:
+        save_state(True, 'flathub', 'Flathub was taken out of the system: left out')
+        return 0
     if not ok:
         save_state(False, 'flathub', 'Flathub couldn\'t be added to the system yet (offline?); Hearth tries again every 15 minutes')
     elif '--no-bazaar' not in args:

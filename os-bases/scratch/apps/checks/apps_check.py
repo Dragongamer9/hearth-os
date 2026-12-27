@@ -606,6 +606,22 @@ def flatpak(desk):
     say(os.path.exists(HOME + '/.local/share/flatpak/exports/share/applications/fun.hearthos.Test.desktop'), 'Flatpak: it is in the app menu')
     code, text = fp('--user', 'uninstall', '-y', '--noninteractive', 'fun.hearthos.Test')
     say(code == 0 and not os.path.exists(HOME + '/.local/share/flatpak/app/fun.hearthos.Test/current'), 'Flatpak: removed again', last(text))
+    # what a person did to everyone's Flathub is as they left it after the setup that runs at every start
+    config = '/var/lib/flatpak/repo/config'
+    setup = lambda: run(['/usr/libexec/nimbus/hearth-flatpak-setup', '--no-bazaar'], 120)
+    everyone = lambda *a: run(['flatpak', a[0], '--system'] + list(a[1:]), 120)
+    code, text = setup()
+    say(code == 0 and '[remote "flathub"]' in open(config).read(), 'Flathub is there for everyone', last(text))
+    kept = open(config).read()
+    for what, change in (('turned off', ('remote-modify', '--disable', 'flathub')), ('taken out, with one of their own', ('remote-delete', '--force', 'flathub'))):
+        code, text = everyone(*change)
+        if 'own' in what:
+            everyone('remote-add', '--no-gpg-verify', 'mine', 'file://' + repo)
+        theirs = open(config).read()
+        c2, t2 = setup()
+        say(code == 0 and theirs != kept and c2 == 0 and open(config).read() == theirs, 'Flathub %s stays so' % what, last(text) + ' · ' + last(t2))
+    with open(config, 'w') as f:
+        f.write(kept)
     code, text = fp('--user', 'remote-add', '--if-not-exists', 'flathub', '/etc/flatpak/remotes.d/flathub.flatpakrepo')
     say(code == 0, 'Flathub added for you', last(text))
     code, text = fp('--user', 'remote-ls', '--app', '--columns=application', 'flathub', t=240)

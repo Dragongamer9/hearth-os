@@ -57,12 +57,25 @@ which="$(cat /usr/share/hearth/which 2>/dev/null || echo older)"
 echo "STEP $n: the $which system"; hearth-update status
 next() { echo $((n + 1)) > $h/.step; sync; exit 10; }
 wrong() { echo "NOT RIGHT at step $n: $*"; exit 1; }
+# Flatpak's setup (services: flatpak.service) starts beside these steps, or not at all: once they begin, nothing more is started. Waited for, so
+# what it makes is whole when it's looked at.
+settled() { for _ in $(seq 90); do pgrep -f hearth-flatpak-setup >/dev/null || return 0; sleep 1; done; wrong "Flatpak's setup never ended"; }
 theirs() {
+  settled
   ( cd / && find home/sam usr/local opt var/lib/flatpak etc/NetworkManager/system-connections -type f ! -name .step 2>/dev/null | sort | while read -r f; do sha256sum "/$f"; stat -c '%n %U:%G:%a' "/$f"; done
     for f in etc/hostname etc/hosts etc/timezone etc/default/keyboard etc/hearth/signin.json etc/motd etc/my-own; do sha256sum "/$f"; stat -c '%n %U:%G:%a' "/$f"; done
     readlink /etc/localtime; grep '^sam:' /etc/passwd /etc/shadow; grep sam /etc/group; cat /run/machine-id; stat -c '%n %U:%G:%a' /home/sam /etc/shadow )
 }
-same() { theirs > /run/now; diff /home/.theirs /run/now || wrong "something of theirs changed"; su_ok; echo "ALL-THEIRS-KEPT at step $n ($(wc -l < /run/now) things)"; }
+# The first time it ran it made two files that weren't there: an empty .changed, and a config with Flathub in it and nothing else. Exactly these, new,
+# are Hearth's; from then on they're looked at like everything else of theirs.
+made() {
+  f=/var/lib/flatpak; grep -q " /$f/repo/config\$\| $f/repo/config\$" /home/.theirs && return; [ -e $f/repo/config ] || return 0
+  diff /home/.theirs /run/now | grep '^[<>]' | sed -E 's/^> [0-9a-f]{64}  /> sum /' > /run/made
+  printf '> sum %s\n> %s root:root:644\n' $f/.changed $f/.changed $f/repo/config $f/repo/config | diff - /run/made || wrong "more than Flatpak's own two new files changed"
+  [ ! -s $f/.changed ] && [ "$(grep '^\[' $f/repo/config | tr '\n' ' ')" = '[core] [remote "flathub"] ' ] && grep -qx 'url=https://dl.flathub.org/repo/' $f/repo/config || { cat $f/repo/config; wrong "what Flatpak's setup made isn't what it makes"; }
+  cp /run/now /home/.theirs; echo "FLATPAK-MADE-ITS-TWO-FILES at step $n"
+}
+same() { theirs > /run/now; made; diff /home/.theirs /run/now || wrong "something of theirs changed"; su_ok; echo "ALL-THEIRS-KEPT at step $n ($(wc -l < /run/now) things)"; }
 su_ok() { [ "$(grep -c '^sam:\$6\$' /etc/shadow)" = 1 ] && [ "$(/usr/local/bin/my-program)" = "it runs" ] && [ "$($h/.local/share/hearth/parts/my-app/app)" = "my app runs" ] || wrong "their sign-in or their programs"; }
 system() { [ "$which" = "$1" ] || wrong "this is the $which system, not the $1 one"; }
 untouched() { [ "$(hearth-update status --json | jq -r '[.running.entry, .main.entry, (.waiting.entry // "nothing")] | join(" ")')" = "$1" ] || { hearth-update status --json; wrong "what starts next changed"; }; }
