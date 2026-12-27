@@ -514,7 +514,7 @@ fn make(what: &str, only_own: bool) -> R<Value> {
         let rights = found["services_with_full_rights"].as_array().is_some_and(|l| !l.is_empty());
         let part = if rights { "a service of its own that wants full rights over the whole PC".to_string() } else { behind.join(", ") };
         if !part.is_empty() {
-            out["why"] = json!(format!("a part of it stays behind, and it doesn't go on without: {part}"));
+            out["why"] = json!(format!("it didn't work when it was tried. This part of it stays behind, which may be why: {part}"));
         }
     }
     out["own"] = json!({"services_that_stay_behind": behind, "size": size_of(&layer), "shared": size_of(&k.base()) + size_of(&k.common_dir()), "tried": tried, "its_tools_said": tail(&t)});
