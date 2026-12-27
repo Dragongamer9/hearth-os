@@ -1,0 +1,39 @@
+# The screens in a virtual PC (hosts/linux/test/screens-vm): Hearth OS's own labwc with the owner's TV and his cooler's
+# LCD. The TV gets its saved settings back when it comes back in the morning; the cooler's screen is lent to Hearth Cooler
+# Screen, so nothing else can use it. What it can't show: the Nvidia driver.
+name: Screens in a virtual PC
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/live-cooler-screen']
+    paths: ['hosts/linux/test/screens-vm/**', '.github/scripts/screens-vm.sh', '.github/workflows/screens-vm.yml', 'hosts/gamescope-hearth/hearth-cooler-kms.c']
+concurrency:
+  group: screens-vm-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  packages: read
+jobs:
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+      - name: The released Hearth OS
+        run: |
+          echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman pull -q ghcr.io/dragongamer9/hearth-peppermint:testing
+      - name: The virtual PC
+        run: |
+          git worktree add -q /tmp/old 6c9471e9a
+          OLD=/tmp/old bash .github/scripts/screens-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing "$PWD/screens-vm"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-vm
+          path: screens-vm
+          retention-days: 7

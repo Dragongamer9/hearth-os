@@ -10,6 +10,19 @@
  * gamescope (and PR_SET_PDEATHSIG), or the lease taken back. While it shows pictures it writes
  * cooler-frame.taken (the time, at most every 5 s) so the app can say the cooler's screen is showing.
  *
+ * In Desktop Mode (Dec 27, 2026: "have it where an AIO screen can't be used by apps, mouse etc") Hearth Cooler Screen
+ * starts it itself, and it asks the desktop for the screen (wp_drm_lease_device_v1, what VR headsets use; labwc and
+ * Firebox lend any screen that way):
+ *
+ *   hearth-cooler-kms --wayland --connector DP-3 [--frame PATH]
+ *   hearth-cooler-kms --offers [--connector DP-3]      which screens the desktop would lend; asks for none, changes nothing
+ *
+ * While it's lent, the screen isn't part of the desktop: no pointer, window, game or screenshot can get there. It runs
+ * apart from the app (so the app starting again changes nothing), writes cooler-frame.leased (the screen's name) once it
+ * draws, goes black when no picture came for a minute (never an old one as if it were now), turns the screen off while
+ * cooler-frame.off is there, and ends when the desktop does or takes the screen back.
+ * It ends with 3: the desktop doesn't lend that screen; 4: it (or the graphics driver) said no; 1: it couldn't draw.
+ *
  * For CI (vkms, a virtual graphics card): --card /dev/dri/cardN uses the card itself instead of a lease, --once shows
  * the picture there is and ends, --dump FILE writes what's on the screen as a PPM after checking the screen's plane
  * really shows it. Only libdrm and libc. */
@@ -30,6 +43,11 @@
 #include <drm_fourcc.h>
 #include <xf86drm.h>
 #include <xf86drmMode.h>
+
+#ifdef HEARTH_WAYLAND
+#include <wayland-client.h>
+#include "drm-lease-v1-client-protocol.h"
+#endif
 
 #define FW 640
 #define FH 480
@@ -260,6 +278,148 @@ static int commit( struct kms *k, uint32_t fb, int modeset )
 	return ret < 0 ? -errno : 0;
 }
 
+/* The screen off (or on again, with the picture it had). */
+static int power( struct kms *k, int on )
+{
+	if ( on )
+		return commit( k, k->b[ k->front ].fb, 1 );
+	drmModeAtomicReq *r = drmModeAtomicAlloc();
+	if ( !r )
+		return -ENOMEM;
+	drmModeAtomicAddProperty( r, k->crtc, prop_id( k->fd, k->crtc, DRM_MODE_OBJECT_CRTC, "ACTIVE" ), 0 );
+	int ret = drmModeAtomicCommit( k->fd, r, DRM_MODE_ATOMIC_ALLOW_MODESET, NULL );
+	drmModeAtomicFree( r );
+	return ret < 0 ? -errno : 0;
+}
+
+/* Is the screen's display engine running? (After sleep it may not be, and pictures would go nowhere.) */
+static int is_on( const struct kms *k )
+{
+	uint64_t v = 1;
+	drmModeObjectProperties *props = drmModeObjectGetProperties( k->fd, k->crtc, DRM_MODE_OBJECT_CRTC );
+	uint32_t id = prop_id( k->fd, k->crtc, DRM_MODE_OBJECT_CRTC, "ACTIVE" );
+	if ( !props )
+		return 1;
+	for ( uint32_t i = 0; i < props->count_props; i++ )
+		if ( props->props[ i ] == id )
+			v = props->prop_values[ i ];
+	drmModeFreeObjectProperties( props );
+	return v != 0;
+}
+
+#ifdef HEARTH_WAYLAND
+/* ---- the screen lent by the desktop (wp_drm_lease_device_v1) */
+#define MAX_OFFERS 32
+struct offer
+{
+	struct wp_drm_lease_connector_v1 *c;
+	struct wp_drm_lease_device_v1 *dev;
+	char name[ 64 ], about[ 128 ];
+};
+struct lend
+{
+	struct wl_display *dpy;
+	struct wp_drm_lease_device_v1 *dev[ 8 ];
+	int ndev, fd, finished;
+	struct offer o[ MAX_OFFERS ];
+	int n;
+};
+
+static void c_name( void *d, struct wp_drm_lease_connector_v1 *c, const char *name )
+{
+	(void)c;
+	snprintf( ( (struct offer *)d )->name, sizeof( ( (struct offer *)d )->name ), "%s", name );
+}
+static void c_about( void *d, struct wp_drm_lease_connector_v1 *c, const char *t )
+{
+	(void)c;
+	snprintf( ( (struct offer *)d )->about, sizeof( ( (struct offer *)d )->about ), "%s", t );
+}
+static void c_id( void *d, struct wp_drm_lease_connector_v1 *c, uint32_t id ) { (void)d; (void)c; (void)id; }
+static void c_done( void *d, struct wp_drm_lease_connector_v1 *c ) { (void)d; (void)c; }
+static void c_gone( void *d, struct wp_drm_lease_connector_v1 *c ) { (void)c; ( (struct offer *)d )->name[ 0 ] = 0; }
+static const struct wp_drm_lease_connector_v1_listener connector_events = {
+	.name = c_name, .description = c_about, .connector_id = c_id, .done = c_done, .withdrawn = c_gone };
+
+static void d_fd( void *d, struct wp_drm_lease_device_v1 *v, int32_t fd ) { (void)d; (void)v; close( fd ); }
+static void d_connector( void *d, struct wp_drm_lease_device_v1 *v, struct wp_drm_lease_connector_v1 *c )
+{
+	struct lend *l = d;
+	if ( l->n >= MAX_OFFERS )
+		return;
+	struct offer *o = &l->o[ l->n++ ];
+	o->c = c;
+	o->dev = v;
+	wp_drm_lease_connector_v1_add_listener( c, &connector_events, o );
+}
+static void d_done( void *d, struct wp_drm_lease_device_v1 *v ) { (void)d; (void)v; }
+static void d_released( void *d, struct wp_drm_lease_device_v1 *v ) { (void)d; (void)v; }
+static const struct wp_drm_lease_device_v1_listener device_events = {
+	.drm_fd = d_fd, .connector = d_connector, .done = d_done, .released = d_released };
+
+static void l_fd( void *d, struct wp_drm_lease_v1 *v, int32_t fd ) { (void)v; ( (struct lend *)d )->fd = fd; }
+static void l_finished( void *d, struct wp_drm_lease_v1 *v ) { (void)v; ( (struct lend *)d )->finished = 1; }
+static const struct wp_drm_lease_v1_listener lease_events = { .lease_fd = l_fd, .finished = l_finished };
+
+static void r_global( void *d, struct wl_registry *r, uint32_t name, const char *what, uint32_t version )
+{
+	struct lend *l = d;
+	(void)version;
+	if ( strcmp( what, wp_drm_lease_device_v1_interface.name ) == 0 && l->ndev < 8 )
+	{
+		struct wp_drm_lease_device_v1 *v = wl_registry_bind( r, name, &wp_drm_lease_device_v1_interface, 1 );
+		l->dev[ l->ndev++ ] = v;
+		wp_drm_lease_device_v1_add_listener( v, &device_events, l );
+	}
+}
+static void r_remove( void *d, struct wl_registry *r, uint32_t name ) { (void)d; (void)r; (void)name; }
+static const struct wl_registry_listener registry_events = { .global = r_global, .global_remove = r_remove };
+
+/* What the desktop lends: 0, or the exit code. */
+static int lend_open( struct lend *l )
+{
+	l->fd = -1;
+	l->dpy = wl_display_connect( NULL );
+	if ( !l->dpy )
+	{
+		say( "no Wayland desktop (%s)", strerror( errno ) );
+		return 3;
+	}
+	wl_registry_add_listener( wl_display_get_registry( l->dpy ), &registry_events, l );
+	/* the globals; each device's screens; each screen's name */
+	for ( int i = 0; i < 3; i++ )
+		if ( wl_display_roundtrip( l->dpy ) < 0 )
+			return 3;
+	return 0;
+}
+
+static int lend_take( struct lend *l, const char *want )
+{
+	struct offer *o = NULL;
+	for ( int i = 0; i < l->n && !o; i++ )
+		if ( l->o[ i ].name[ 0 ] && strcmp( l->o[ i ].name, want ) == 0 )
+			o = &l->o[ i ];
+	if ( !o )
+	{
+		say( "the desktop doesn't lend %s (%d graphics cards that lend, %d screens)", want, l->ndev, l->n );
+		return 3;
+	}
+	struct wp_drm_lease_request_v1 *rq = wp_drm_lease_device_v1_create_lease_request( o->dev );
+	wp_drm_lease_request_v1_request_connector( rq, o->c );
+	struct wp_drm_lease_v1 *lease = wp_drm_lease_request_v1_submit( rq );
+	wp_drm_lease_v1_add_listener( lease, &lease_events, l );
+	while ( l->fd < 0 && !l->finished )
+		if ( wl_display_dispatch( l->dpy ) < 0 )
+			return 3;
+	if ( l->fd < 0 )
+	{
+		say( "%s wasn't lent: the desktop or the graphics driver said no", want );
+		return 4;
+	}
+	return 0;
+}
+#endif
+
 static uint8_t *read_frame( const char *path )
 {
 	int fd = open( path, O_RDONLY | O_CLOEXEC );
@@ -281,6 +441,31 @@ static uint8_t *read_frame( const char *path )
 		return NULL;
 	}
 	return p;
+}
+
+/* FRAME.leased says which screen is held (none: it isn't there). */
+static void mark_leased( const char *frame, const char *name )
+{
+	char path[ 4200 ];
+	snprintf( path, sizeof( path ), "%s.leased", frame );
+	if ( !name )
+	{
+		unlink( path );
+		return;
+	}
+	FILE *f = fopen( path, "we" );
+	if ( f )
+	{
+		fprintf( f, "%s\n", name );
+		fclose( f );
+	}
+}
+
+static int asked_off( const char *frame )
+{
+	char path[ 4200 ];
+	snprintf( path, sizeof( path ), "%s.off", frame );
+	return access( path, F_OK ) == 0;
 }
 
 static void mark_taken( const char *frame )
@@ -333,9 +518,12 @@ static int dump( const struct kms *k, const char *out )
 	return 0;
 }
 
+static volatile sig_atomic_t stop;
+static void on_term( int s ) { (void)s; stop = 1; }
+
 int main( int argc, char **argv )
 {
-	int lease_fd = -1, once = 0;
+	int lease_fd = -1, once = 0, wayland = 0, offers = 0;
 	const char *card = NULL, *want = NULL, *frame = NULL, *dumpto = NULL;
 	for ( int i = 1; i < argc; i++ )
 	{
@@ -346,8 +534,10 @@ int main( int argc, char **argv )
 		else if ( !strcmp( a, "--frame" ) && v ) { frame = v; i++; }
 		else if ( !strcmp( a, "--dump" ) && v ) { dumpto = v; i++; }
 		else if ( !strcmp( a, "--once" ) ) once = 1;
-		else if ( !strcmp( a, "--version" ) ) { puts( "hearth-cooler-kms 1" ); return 0; }
-		else { say( "usage: --lease-fd N | --card PATH, --connector NAME [--frame PATH] [--once] [--dump FILE]" ); return 2; }
+		else if ( !strcmp( a, "--wayland" ) ) wayland = 1;
+		else if ( !strcmp( a, "--offers" ) ) offers = 1;
+		else if ( !strcmp( a, "--version" ) ) { puts( "hearth-cooler-kms 2" ); return 0; }
+		else { say( "usage: --wayland | --lease-fd N | --card PATH, --connector NAME [--frame PATH] [--once] [--dump FILE]; or --offers" ); return 2; }
 	}
 	char framebuf[ 4096 ];
 	if ( !frame )
@@ -357,6 +547,42 @@ int main( int argc, char **argv )
 		frame = framebuf;
 	}
 	struct kms k = { .fd = -1 };
+	int wfd = -1;
+#ifdef HEARTH_WAYLAND
+	static struct lend l;
+	if ( wayland || offers )
+	{
+		int no = wayland && !want ? 2 : lend_open( &l );
+		if ( no )
+			return no;
+		if ( offers )
+		{
+			int found = 0;
+			for ( int i = 0; i < l.n; i++ )
+				if ( l.o[ i ].name[ 0 ] && ( !want || strcmp( want, l.o[ i ].name ) == 0 ) )
+				{
+					printf( "%s\t%s\n", l.o[ i ].name, l.o[ i ].about );
+					found = 1;
+				}
+			return found ? 0 : 3;
+		}
+		no = lend_take( &l, want );
+		if ( no )
+			return no;
+		lease_fd = l.fd;
+		wfd = wl_display_get_fd( l.dpy );
+		/* a stop takes the mark away first (the desktop gets the screen back when this ends) */
+		struct sigaction sa = { .sa_handler = on_term };
+		sigaction( SIGTERM, &sa, NULL );
+		sigaction( SIGINT, &sa, NULL );
+	}
+#else
+	if ( wayland || offers )
+	{
+		say( "made without Wayland" );
+		return 2;
+	}
+#endif
 	if ( card )
 		k.fd = open( card, O_RDWR | O_CLOEXEC );
 	else if ( lease_fd >= 0 )
@@ -406,22 +632,51 @@ int main( int argc, char **argv )
 		mkdir( dir, 0700 );
 	}
 	int ino = inotify_init1( IN_CLOEXEC | IN_NONBLOCK );
-	if ( ino < 0 || inotify_add_watch( ino, slash ? dir : ".", IN_CLOSE_WRITE | IN_MOVED_TO ) < 0 )
+	if ( ino < 0 || inotify_add_watch( ino, slash ? dir : ".", IN_CLOSE_WRITE | IN_MOVED_TO | ( wayland ? IN_DELETE : 0 ) ) < 0 )
 	{
 		say( "can't watch for pictures (%s)", strerror( errno ) );
 		return 1;
 	}
 	uint8_t *last = NULL;
 	time_t taken_at = 0;
-	int fails = 0;
+	int fails = 0, off = 0, stale = 0, shown = 0;
+	char offname[ 4096 ];
+	snprintf( offname, sizeof( offname ), "%s.off", base );
+	if ( wayland )
+		mark_leased( frame, want );
 	for ( int first = 1;; first = 0 )
 	{
 		if ( !first )
 		{
-			struct pollfd pf = { .fd = ino, .events = POLLIN };
-			/* no timeout: nothing at all happens until a new picture comes (no CPU at rest) */
-			if ( poll( &pf, 1, -1 ) < 0 && errno != EINTR )
+			struct pollfd pf[ 2 ] = { { .fd = ino, .events = POLLIN }, { .fd = wfd, .events = POLLIN } };
+			/* no timeout: nothing at all happens until a new picture comes (no CPU at rest); from the desktop: one look a
+			 * minute after the last picture, to go black */
+			int got = poll( pf, wfd >= 0 ? 2 : 1, wayland && shown && !stale && !off ? 60000 : -1 );
+			if ( got < 0 && errno != EINTR )
 				return 1;
+			if ( stop )
+			{
+				mark_leased( frame, NULL );
+				return 0;
+			}
+#ifdef HEARTH_WAYLAND
+			if ( wayland && got > 0 && pf[ 1 ].revents && ( wl_display_dispatch( l.dpy ) < 0 || l.finished ) )
+			{
+				say( "%s", l.finished ? "the desktop took the screen back" : "the desktop ended" );
+				mark_leased( frame, NULL );
+				return 0;
+			}
+#endif
+			if ( wayland && got == 0 )
+			{
+				memset( k.b[ !k.front ].map, 0, k.b[ !k.front ].size );
+				if ( commit( &k, k.b[ !k.front ].fb, 0 ) == 0 )
+					k.front = !k.front;
+				free( last );
+				last = NULL;
+				stale = 1;
+				continue;
+			}
 			char ev[ 4096 ] __attribute__( ( aligned( __alignof__( struct inotify_event ) ) ) );
 			int ours = 0;
 			ssize_t n;
@@ -429,14 +684,25 @@ int main( int argc, char **argv )
 				for ( char *p = ev; p < ev + n; )
 				{
 					struct inotify_event *e = (struct inotify_event *)p;
-					if ( e->len && strcmp( e->name, base ) == 0 )
+					if ( e->len && ( strcmp( e->name, base ) == 0 || ( wayland && strcmp( e->name, offname ) == 0 ) ) )
 						ours = 1;
 					p += sizeof( *e ) + e->len;
 				}
-			if ( getppid() != parent )
+			if ( !wayland && getppid() != parent )
 				return 0; /* gamescope is gone */
 			if ( !ours )
 				continue;
+		}
+		if ( wayland )
+		{
+			int o = asked_off( frame );
+			if ( o != off && power( &k, !o ) == 0 )
+				off = o;
+			if ( off )
+				continue;
+			/* the PC slept: the screen's engine is off, though nobody asked */
+			if ( shown && !is_on( &k ) )
+				power( &k, 1 );
 		}
 		uint8_t *pic = read_frame( frame );
 		if ( !pic )
@@ -445,8 +711,15 @@ int main( int argc, char **argv )
 				break;
 			continue;
 		}
+		shown = 1;
+		stale = 0;
 		if ( last && memcmp( last, pic, FW * FH * 4 ) == 0 )
 		{
+			if ( wayland && time( NULL ) - taken_at >= 5 )
+			{
+				taken_at = time( NULL );
+				mark_taken( frame );
+			}
 			free( pic );
 			continue;
 		}
@@ -458,6 +731,10 @@ int main( int argc, char **argv )
 			free( pic );
 			/* the lease taken back (gamescope ending) or the screen gone: stop after a few tries */
 			say( "couldn't show the picture (%s)", strerror( -r ) );
+			/* (from the desktop: while another desktop or a text screen is in front it's refused; the next picture tries
+			 * again, and the desktop says when the lease is over) */
+			if ( wayland )
+				continue;
 			if ( ++fails >= 3 || r == -EACCES || r == -ENOENT )
 				return 0;
 			continue;
