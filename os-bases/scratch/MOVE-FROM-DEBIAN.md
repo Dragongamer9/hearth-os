@@ -116,6 +116,9 @@ nobody has explained fails it.
 
 | A home server (in a test only: the move says no to one until every row of `apps/HOME-SERVER.md` was tried) | `tests.d/86` | a shared folder opens with the password from before; people who only share keep their numbers; Debian's files the same; undone |
 | Vaultwarden, with a vault it made before the move | `tests.d/87` | got again by itself after signing in; it answers with the account from before, from this Hearth's own copy; open to nobody new |
+| Jellyfin, with an account and a film in its library from before | `tests.d/92` | it starts with the PC, before anybody signs in and without getting anything again; the account sees the film and it plays |
+| "Keep using this one", "Restart and try again", "Start the Hearth from before", with a pretend controller and finger | `tests.d/89` | each does it, without a password; anything more of `hearth-move` asks for one |
+| "Go back" on the card | `tests.d/87`, `92` | the same virtual PC restarts into Debian |
 
 ## The pages
 
@@ -126,7 +129,7 @@ nobody has explained fails it.
 | Keep using this one, or go back | Mantel after signing in, `MoveCards.qml`; both Settings › Updates | `hosts/linux/test/move-cards`, `tests.d/89` |
 | Finish moving your home server | the same card, `finish.rs`'s `lines`; both Settings › Home server | `hosts/linux/test/move-cards`, `tests.d/87` |
 | Your files can't be opened | instead of the sign-in, `session/files-missing` | `hosts/linux/test/move-cards`, `tests.d/89` |
-| Hearth Recovery | `os/recovery/src/ui/Board.qml` | `hosts/linux/test/recovery-ui/board.sh` |
+| Hearth Recovery | `os/recovery/src/ui/Board.qml` | `hosts/linux/test/recovery-ui/board.sh`; by hand from the start menu, `tests.d/93` |
 
 Which Hearth starts first needs no password (`session/49-hearth-move.rules`): the PC's own start menu does the same without one. Everything else of `hearth-move` asks.
 

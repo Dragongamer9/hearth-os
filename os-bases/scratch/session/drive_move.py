@@ -4,6 +4,8 @@ controller alone it's put beside, both start as the page says, and with a finger
 
   drive_move.py pad|touch STICK DRIVE FIRMWARE_SETTINGS HANDS PASSWORD"""
 import os
+import re
+import subprocess
 import sys
 import time
 
@@ -24,6 +26,12 @@ def end(pc):
         pc.p.wait()
     print('drive_move %s: %s' % (HOW, 'everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
     sys.exit(1 if fails else 0)
+
+
+def firmware(when):
+    """The PC's own start-up list, as it is on the board now."""
+    t = subprocess.run(['virt-fw-vars', '--input', VARS, '--print', '--verbose'], capture_output=True, text=True)
+    say('the firmware\'s list %s: %s' % (when, ' | '.join(re.sub(r'\s+', ' ', l) for l in (t.stdout + t.stderr).split('\n') if re.search(r'Boot(Order|Next|\d{4})', l))[:1500]))
 
 
 def must(pc, what, good, more=''):
@@ -90,6 +98,7 @@ pc.picture('hearth-scratch-look-%s-done' % HOW)
 app.everything('Done')
 app.do('restart')
 off(pc, 'Restart now restarts')
+firmware('after it')
 if HOW == 'pad':
     # the stick is out: the new Hearth once, as the page said, then Debian again
     pc = Pc('look-new', FIRMWARE, [], gl=False, memory=6144)     # (a card QEMU itself has a picture of: nothing in there answers a test)
@@ -101,6 +110,7 @@ if HOW == 'pad':
     check('the new Hearth starts once, up to its sign-in, with Sam on it', pc.shows('Sam Smith', 'Sam'), pc.words[:300])
     pc.p.kill()
     pc.p.wait()
+    firmware('after the new Hearth')
 pc = Pc('look-debian', FIRMWARE, [], gl=False, memory=2048)
-check('Hearth OS on Debian starts by itself after that, every file as it was' if HOW == 'pad' else 'Hearth OS on Debian is what starts, every file as it was', pc.said('DEBIAN-STARTED', 200), pc.console()[-900:])
+check('Hearth OS on Debian starts by itself after that, every file as it was' if HOW == 'pad' else 'Hearth OS on Debian is what starts, every file as it was', pc.said('DEBIAN-STARTED', 200), ' / '.join(l.strip() for l in pc.console().split('\n') if 'Bds' in l or 'debian' in l)[:900])
 end(pc)
