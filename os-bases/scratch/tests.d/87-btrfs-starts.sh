@@ -128,6 +128,30 @@ mend stick-first first-old-ext4 "$w/bt-off.img"
 mend stick-newest newest "$w/bt-off.img"
 mend stick-all-roots all-roots "$w/bt-off.img"
 
+# ---- looked at from the stick, whatever state it's in, nothing on it changes: not even its log is played back
+for how in none log; do
+  img="$w/bt-look.img"; cp --sparse=always "$w/bt-cut.img" "$img"; hurt "looking, $how" "$img" "$how"; was="$(sha256sum < "$img")"
+  steps bt-look < <(cat <<'S'
+S=/dev/vdc4; hearth-recovery scan | jq -e '.systems[0].users[0].name == "sam"' || exit 1; hearth-recovery health $S > /run/h || exit 1; hearth-recovery copy-targets $S >/dev/null; sleep 4
+[ "$(cat /sys/class/block/vdc/ro)" = 1 ] || exit 1; mkdir -p /run/l; mount -t btrfs -o ro,rescue=nologreplay $S /run/l && cat /run/l/home/sam/Documents/letter && umount /run/l && echo LOOKED
+S
+)
+  rm -f "$w/bt-stick.vars"; SECONDS_MOST=600 VARS="$w/bt-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/bt-look" "" -drive "file=$w/bt-look.steps,format=raw,if=virtio,readonly=on" -drive "file=$img,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c || fail "looking"
+  has bt-look LOOKED; [ "$(sha256sum < "$img")" = "$was" ] || fail "looking at it from the stick ($how) wrote to it"; echo "RIGHT looked at from the stick ($how), and not a byte of it changed"; rm -f "$img"; done
+
+# ---- a copy of the whole drive beside it (a new SSD, cloned): every number on both is the same, and it's still the PC's own that is used
+cp --sparse=always "$w/bt-off.img" "$w/bt-try.img"; cp --sparse=always "$w/bt-off.img" "$w/bt-copy.img"
+steps bt-twin < <(cat <<'S'
+grep ' /data ' /proc/mounts; [ "$(awk '$2 == "/data" {print $1}' /proc/mounts)" = "/dev/$(ls /sys/block/vda | grep -x vda4)" ] || exit 1
+[ -e /home/sam/written ] || { su sam -c 'echo here > /home/sam/written'; sync; exit 10; }
+[ "$(cat /home/sam/Documents/letter)" = "Dear Mom" ] && [ "$(cat /home/sam/written)" = here ] && [ ! -e /run/hearth/problems ] && echo THE-RIGHT-ONE
+S
+)
+start bt-twin "$w/bt-try.img" -drive "file=$w/bt-copy.img,format=raw,if=virtio" || fail "with a copy of the drive beside it"; has bt-twin THE-RIGHT-ONE
+sudo losetup -f --show -r -o "$(part "$w/bt-copy.img")" "$w/bt-copy.img" > "$w/l"; mkdir -p "$w/top"; sudo mount -t btrfs -o ro,rescue=nologreplay "$(cat "$w/l")" "$w/top"
+sudo test ! -e "$w/top/home/sam/written" && sudo test -e "$w/top/home/sam/Documents/letter" || fail "what was saved went to the copy"; sudo umount "$w/top"; sudo losetup -d "$(cat "$w/l")"
+echo "RIGHT a copy of the drive beside it: the PC's own is used"; rm -f "$w/bt-copy.img"
+
 # ---- without asking for Btrfs it's ext4, as before, and there its repair is run at a start (so the word above would have been seen)
 x4="$w/x4.img"; rm -f "$x4" "$w/bt-try.img" "$w/bt-cut.img"; truncate -s 40G "$x4"; sed 's/"files":"btrfs",//' "$w/plan.json" > "$w/plan4.json"; mkdir -p "$w/p4"; mv "$w/plan4.json" "$w/p4/plan.json"
 steps x4-put "$w/p4/plan.json" < <(echo 'hearth-install run < /run/test/plan.json'); rm -f "$w/bt-stick.vars"

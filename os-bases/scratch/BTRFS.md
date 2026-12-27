@@ -1,11 +1,43 @@
-# Btrfs for your files: the plan
+# Btrfs for your files
 
-**A plan. Nothing here is built, and nothing is decided: the owner decides.** Written from the code on `hearth/scratch-next-2` and
-`hearth/scratch-replace-debian` (Dec 26, 2026); the Btrfs behaviour marked "try first" is expected, not seen here yet.
+**The owner said yes to it for new installs (Dec 26, 2026).** Every start, update and Recovery now knows both kinds; **the installer still makes ext4**
+until a system that opens both has been in use, so nobody can go back to one that can't. Then it's one word in `init/src/install.rs` (`"files"` in the
+plan; a test asks for it already). An ext4 PC stays ext4, the USB stick is ext4, and a PC that moved from Debian keeps its files where they are.
 
 **What you'd get:** Previous versions of your files, as on Debian; a damaged file is noticed instead of read wrong; files packed as they're written.
-**What it costs:** ext4 mends itself at a start and keeps working when it's full (`disk.sh` says so, and it's why ext4 was picked). Btrfs does neither
-by itself, so Hearth has to do both, and that's most of the work.
+
+## What's built, and what tried it
+
+All of it in virtual PCs. No real PC has run it.
+
+| | How it is | Tried by |
+| --- | --- | --- |
+| Which kind | looked up at every start from the partition itself; the installer's note (`hearth/files` on the start-up partition) helps when its first block is gone. ext4's repair never runs on a Btrfs, not even with an old ext4's first block whole in front of it | `init/src/held.rs`, `tests.d/87-btrfs-starts.sh` |
+| Damage | first block: put right from its copy. One of two copies of its records: nothing noticed, scrub mends it. Its log, or both copies of the newest records: opened to read, everybody signs in with their files, and what's changed is kept in memory. Everything gone: said, nothing written | the same |
+| Recovery from the stick | mends the first block and the log (without its log the last seconds before the PC went off are lost, and it says so); newest records gone: files copied off, then factory reset. Never `btrfs check --repair` | the same |
+| Older systems | one that knows only ext4 is refused by an update and by Recovery, with nothing changed (`/usr/share/hearth/files-kinds` in each system says what it opens) | the same |
+| Power cuts | 80 moments of saving, snapshots, growing and an update, on a drive that loses what it hadn't really written: whole each time, nothing saved was lost | `tests.d/89-btrfs-cuts.sh` |
+| Full | made 2 GB smaller than its partition; grows into it at a start or when the desktop warns, made smaller again when there's room (`hearth-update room`, `hearth-diskguard`) | `tests.d/86-btrfs-full.sh`, `tests.d/88-btrfs-days.sh` |
+| Previous versions, checking the drive, swap file | Debian's own helpers. Off until you turn them on, and never from the stick | `tests.d/88-btrfs-days.sh`; a moved PC: `tests.d/78-home-elsewhere.sh` |
+| Trouble is told | an ordinary notice on the desktop (`SpaceWatch.qml` reads `/run/hearth/files-said`) | not seen on a screen yet |
+
+**Limits, honestly**
+
+- After each save only Btrfs' first block says where the newest seconds are. Damaged just after a power cut, they can't be found: it says so.
+- When both copies of its newest records are gone, Linux only reads it, on purpose. ext4 might be repaired there; this needs the copy and the reset.
+- A damaged file is noticed and can't be read. Checking the drive says that there is one, not yet which.
+- Growing takes two steps: given everything at once on a drive of 50 GB or more, records took all of it and no file fitted (`btrfs.rs`, `grow_when_full`).
+- A real drive that says "written" when it isn't can't be shown by a test, and harms Btrfs more than ext4.
+- When the drive is low on room, Debian's rule for old snapshots does it (`hearth-storage-helper auto`); not tried here with a full drive that snapshots hold.
+
+**Still to do before the installer makes it:** the installer's, updates' and desktop's other tests once on Btrfs; a power cut while installing; the notice seen
+on a screen; Settings' and Files' pages opened on such a PC.
+
+The plan as it was written before, with the reasons, follows. Where it differs, the above is what's there.
+
+---
+
+## The plan
 
 **What doesn't change:** the two system slots, the start-up partition (starting a PC never reads your files' partition before the kernel runs) and the USB
 stick (ext4). A Hearth that's already installed on ext4 stays on ext4 and is never converted. Both kinds are opened from then on, for good.
