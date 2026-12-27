@@ -48,10 +48,13 @@ pc.type(PASSWORD)
 pc.key('ret')
 if not check('signed in, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 150)):
     finish()
+up = time.time()
 time.sleep(10)
 pc.first_question()     # (a person at rest has answered it)
 pc.other_questions()
-time.sleep(220)         # what Mantel looks at three minutes in has been looked at
+# At rest is after what's done once: Mantel looks at some things three minutes in, and five minutes in, once a day, at new firmware (FirmwareWatch.qml,
+# which starts fwupd) and at restore points. That minute used to be the one that was measured, or not, by how long the questions above took.
+time.sleep(max(220, up + 400 - time.time()))
 pc.run("cat > /tmp/look.py <<'HEARTH-END'\n%s\nHEARTH-END" % LOOK)
 t = pc.run('python3 /tmp/look.py', 120)[0]
 say('at rest:\n' + t)

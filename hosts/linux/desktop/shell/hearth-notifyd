@@ -326,6 +326,17 @@ def camera_users(proc='/proc'):
     return [{'name': n, 'pid': p} for n, p in sorted(users.items())]
 
 
+_lights = [-1e9, []]
+
+
+def lights():
+    """The keyboards' Caps Lock and Num Lock lights: looked for every 5 seconds (one is plugged in), read three times a second."""
+    now = time.monotonic()
+    if now - _lights[0] >= 5:
+        _lights[:] = [now, glob.glob('/sys/class/leds/*::capslock/brightness') + glob.glob('/sys/class/leds/*::numlock/brightness')]
+    return _lights[1]
+
+
 def leds():
     """Caps Lock and Num Lock from any keyboard's LEDs: (caps, num, known)."""
     f = fixture('keys.json')
@@ -333,7 +344,7 @@ def leds():
         return bool(f.get('caps')), bool(f.get('num')), True
     caps = num = False
     known = False
-    for p in glob.glob('/sys/class/leds/*::capslock/brightness') + glob.glob('/sys/class/leds/*::numlock/brightness'):
+    for p in lights():
         try:
             with open(p) as fh:
                 on = fh.read().strip() not in ('', '0')
