@@ -48,7 +48,7 @@ mkdir -p "$w/back"; debugfs -R "rdump /back $w/back" "$w/drive.img" >/dev/null 2
 raw="$w/back/back/steam-sign-in.png"
 if [ -s "$raw" ]; then
   convert "$raw" -fuzz 2% -trim +repage "$w/sign.png" || true; rm -f "$raw"
-  if [ "$(identify -format %wx%h "$w/sign.png" 2>/dev/null)" = 700x440 ] && convert "$w/sign.png" -fill '#3a3d45' -draw 'roundrectangle 459,124 658,323 10,10' "$raw"; then cp "$raw" "$top/hearth-scratch-steam-sign-in.png"
+  if [ "$(identify -format %wx%h "$w/sign.png" 2>/dev/null)" = 700x440 ] && convert "$w/sign.png" -fill '#3a3d45' -draw 'roundrectangle 458,123 659,324 8,8' "$raw"; then cp "$raw" "$top/hearth-scratch-steam-sign-in.png"
   else rm -f "$raw"; echo "no picture of Steam's sign-in window: it has another size than 700x440, so its code can't be covered"; fi
 else echo "no picture of Steam's sign-in window"; fi
 shopt -s nullglob; pics=("$w"/back/back/*.png "$w"/back/back/*.bmp "$w"/back/back/*.ppm)
