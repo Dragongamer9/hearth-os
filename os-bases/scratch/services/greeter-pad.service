@@ -1,0 +1,6 @@
+# A controller on the login screen, the first start and "Your files can't be opened": its buttons become keys there, and nowhere else
+# (hearth-greeter-pad; once somebody is signed in Mantel reads it itself).
+if = /usr/libexec/nimbus/hearth-greeter-pad
+after = devices, logind
+run = /usr/bin/python3 /usr/libexec/nimbus/hearth-greeter-pad
+restart = on-failure
