@@ -32,6 +32,7 @@ fn reads(page: &str, _st: &St) -> Vec<Rd> {
         rd("adm", H::Sh, &[adm.as_str()]),
         rd("unlock", H::Sh, &["[ -x /usr/bin/hearth-unlock ] && exec /usr/bin/hearth-unlock --status --json || echo null"]),
         rd("plugins", H::Sh, &[decky.as_str()]),
+        crate::cats::moved::beside(),
     ]
 }
 
@@ -164,6 +165,9 @@ fn updates_page<'a>(a: &'a App) -> E<'a, Msg> {
         Some((_, m)) => iced::widget::mouse_area(hero_c).on_press(m).interaction(iced::mouse::Interaction::Pointer).into(),
         None => hero_c.into(),
     });
+
+    // The Hearth OS on Debian is beside this one: keep this one, or go back.
+    crate::cats::moved::choose(&p, st, &mut rs);
 
     // Progress.
     if phase != "idle" {

@@ -1,0 +1,7 @@
+# A home server that moved here from Hearth OS on Debian: its programs from the Hearth Store, and its switches made true once (init/src/finish.rs).
+# Nothing waits for it; without the move's note it isn't there.
+if = /data/system/server-finish.json
+run = /bin/hearth-move finish
+after = dbus
+kind = oneshot
+restart = never

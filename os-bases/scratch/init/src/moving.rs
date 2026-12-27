@@ -164,6 +164,10 @@ pub struct Brought {
     home: Option<Elsewhere>,
     /// A home server's own things, and the partition they're on.
     server: Server,
+    /// Debian's /etc, while it's looked at.
+    etc: PathBuf,
+    /// What it still needs at the first start.
+    finish: Option<Value>,
     dev: String,
     wifi: usize,
     bluetooth: usize,
@@ -282,7 +286,7 @@ impl Brought {
         for (d, mode) in [("NetworkManager", 0o755), ("NetworkManager/system-connections", 0o700), ("hearth", 0o755), ("default", 0o755), ("cups", 0o755), ("cups/ppd", 0o755)] {
             folder(&upper.join(d), mode)?;
         }
-        let mut write = |to: &Path, t: &[u8], mode: u32, group: &str| -> R<()> {
+        let write = |to: &Path, t: &[u8], mode: u32, group: &str| -> R<()> {
             if let Some(d) = to.parent().filter(|d| !d.is_dir()) {
                 folder(d, 0o700)?;
             }
@@ -299,9 +303,12 @@ impl Brought {
         write(&upper.join("hearth/signin.json"), self.signin.as_bytes(), 0o644, "root")?;
         write(&data.join(HELD.trim_start_matches("/data/")), (json!(self.held).to_string() + "\n").as_bytes(), 0o644, "root")?;
         if !self.server.is_empty() {
-            stage("server", 90.0, "Bringing the home server's own files");
+            stage("own", 90.0, "Bringing the home server's own files");
             let top = Open::top(&self.dev, false)?;
             self.server.put(&top.0, data)?;
+        }
+        if let Some(f) = &self.finish {
+            write(&data.join(crate::finish::NOTE.trim_start_matches("/data/")), (f.to_string() + "\n").as_bytes(), 0o644, "root")?;
         }
         let home = self.home.as_ref().ok_or("where the home folders are isn't known")?;
         write(&data.join("system/home.json"), (home.json().to_string() + "\n").as_bytes(), 0o644, "root")
@@ -310,13 +317,29 @@ impl Brought {
 
 // ------------------------------------------------------------------ the look
 
-/// Server apps that were seen to work on this Hearth, with their data (tests). One that isn't here isn't said to start.
-const SERVER_APPS_TRIED: [&str; 0] = [];
+/// What of a home server was seen to work here after a move, with its data (tests.d/86, 87, 91, 92). What isn't here isn't said to start.
+const SERVER_TRIED: [&str; 5] = ["Shared folders", "Jellyfin", "oss:vaultwarden", "oss:nextcloud", "app:immich"];
 
-/// Can containers run here? A podman that answers, not one that's only there: the system's own, or the Store's (extras).
-fn podman() -> bool {
-    let answers = |p: &str| std::process::Command::new(p).arg("--version").output().is_ok_and(|o| o.status.success() && o.stdout.starts_with(b"podman version"));
-    ["/usr/bin/podman", "/run/hearth/extras/bin/podman"].iter().any(|p| Path::new(p).exists() && answers(p))
+/// What a page calls it: "app:ID" (Settings' Server apps), "oss:NAME" (Hearth's open-source servers), or a container's own name.
+pub fn server_name(key: &str) -> String {
+    let id = key.split_once(':').map_or(key, |k| k.1);
+    match id {
+        "ntfy" => "ntfy".into(),
+        "urbackup" => "UrBackup".into(),
+        "homeassistant" => "Home Assistant".into(),
+        _ if !key.contains(':') => id.into(),
+        _ => id[..1].to_uppercase() + &id[1..],
+    }
+}
+
+/// What's on a page as staying behind: "mid" something to do again, "no" it isn't in this Hearth.
+fn stay(kind: &str, title: impl Into<String>, text: impl Into<String>) -> Value {
+    json!({"kind": kind, "title": title.into(), "text": text.into()})
+}
+
+/// Can containers run here? The system's own Podman, or the Hearth Store's, which a moved home server gets by itself (finish.rs).
+fn podman(sys: &Path) -> bool {
+    has(sys, &["usr/bin/podman"]) || std::fs::read_to_string(sys.join("usr/share/hearth/store/extras.json")).is_ok_and(|t| t.contains("\"podman\""))
 }
 
 /// The server apps that are on in somebody's Settings (server-apps.json), and containers they start themselves. A list that can't be
@@ -325,7 +348,7 @@ fn server_apps(home: &Path) -> Vec<String> {
     let mut v = Vec::new();
     match std::fs::read(home.join(".config/nimbus/server-apps.json")) {
         Ok(b) => match serde_json::from_slice::<Value>(&b) {
-            Ok(j) => v.extend(j["apps"].as_object().into_iter().flatten().filter(|(_, a)| a["on"] == true).map(|(k, _)| k.clone())),
+            Ok(j) => v.extend(j["apps"].as_object().into_iter().flatten().filter(|(_, a)| a["on"] == true).map(|(k, _)| format!("app:{k}"))),
             Err(_) => v.push("server apps (their list can't be read)".into()),
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -336,18 +359,20 @@ fn server_apps(home: &Path) -> Vec<String> {
             v.push(n.to_string());
         }
     }
+    v.extend(crate::finish::containers(home).into_iter().filter(|c| c.starts_with("oss:")));
     v.sort();
     v.dedup();
     v
 }
 
-/// What each server app does here: starts, or why not. `can`: containers run here.
-pub fn server_words(apps: &[String], can: bool) -> Vec<Value> {
-    apps.iter().map(|a| {
-        let ok = can && SERVER_APPS_TRIED.contains(&a.as_str());
-        let why = if ok { "" } else if can { "not tried on this Hearth yet" } else { "nothing on this Hearth runs containers yet (Podman, from the Hearth Store)" };
-        json!({"name": a, "starts": ok, "why": why})
-    }).collect()
+/// What each part of a home server does here: starts, or why not. `can`: containers run here.
+pub fn server_words(parts: &[&str], apps: &[String], can: bool) -> Vec<Value> {
+    let word = |key: &str, can: bool| {
+        let ok = can && SERVER_TRIED.contains(&key);
+        let why = if ok { "" } else if can { "Not tried on the new Hearth yet" } else { "Nothing on the new Hearth runs containers yet" };
+        json!({"id": key, "name": server_name(key), "starts": ok, "why": why})
+    };
+    parts.iter().map(|p| word(p, true)).chain(apps.iter().map(|a| word(a, can))).collect()
 }
 
 /// How the reason begins that a home server isn't moved yet. Only a test's own virtual PC gets past it (`tried_anyway`).
@@ -380,23 +405,24 @@ fn server_data(homes: &[PathBuf]) -> (Vec<(PathBuf, &'static str)>, Vec<(String,
 }
 
 /// UrBackup's backups can be on a drive somebody picked; its list of them is in its database, and that's a copy here.
-fn backups_elsewhere(home: &Path) -> Option<String> {
+fn backups_elsewhere(home: &Path) -> Option<Value> {
     let j: Value = serde_json::from_slice(&std::fs::read(home.join(".config/nimbus/server-apps.json")).ok()?).ok()?;
     let a = &j["apps"]["urbackup"];
     let store = a["opts"]["store"].as_str().filter(|s| a["on"] == true && !s.starts_with("~/Server apps/") && !s.contains("/Server apps/"))?;
-    Some(format!("UrBackup's list of backups made here: the backups themselves go to {store} from both systems, but if you go back, its list there doesn't know the ones from here"))
+    Some(stay("mid", "UrBackup's list of new backups", format!("Both write to {store}; if you go back, the list there doesn't know the ones made here")))
 }
 
 /// The packages somebody added to Debian's own system (hearth-unlock's record), by name.
-fn added_packages(record: std::io::Result<Vec<u8>>) -> Option<String> {
+fn added_packages(record: std::io::Result<Vec<u8>>) -> Option<Value> {
+    let unread = || stay("no", "Packages you added (.deb)", "Their list can't be read");
     let b = match record {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
-        Err(_) => return Some("packages added to Debian's own system (their list can't be read)".into()),
+        Err(_) => return Some(unread()),
     };
-    let Ok(v) = serde_json::from_slice::<Value>(&b) else { return Some("packages added to Debian's own system (their list can't be read)".into()) };
+    let Ok(v) = serde_json::from_slice::<Value>(&b) else { return Some(unread()) };
     let names: Vec<&str> = v["manual"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-    (!names.is_empty()).then(|| format!("packages added to Debian's own system: {}", names.join(", ")))
+    (!names.is_empty()).then(|| stay("no", if names.len() == 1 { "1 package you added (.deb)".into() } else { format!("{} packages you added (.deb)", names.len()) }, names.join(", ")))
 }
 
 /// Whether a program is in this system (`sys`: `/`; the stick's is the one that's put on the drive). Read from it, never from a list made by hand.
@@ -437,7 +463,7 @@ fn plugins(home: &Path) -> usize {
 const DECKY: &str = "usr/lib/hearth-decky/PluginLoader";
 
 /// Things on it that this Hearth has nothing for yet, as (what's in the way, what only doesn't come along, the server apps).
-fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>, Vec<Value>) {
+fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, Vec<Value>) {
     let sys = Path::new("/");
     let (mut stops, mut stays) = (Vec::new(), Vec::new());
     let some = |p: PathBuf| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
@@ -446,12 +472,12 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>,
         let h = top.join("home").join(&p.name);
         let own = server_apps(&h);
         if own.is_empty() && some(h.join(".local/share/containers/storage/overlay-images")) {
-            stays.push(format!("{}'s containers: they and their files stay with Hearth OS on Debian", p.name));
+            stays.push(stay("no", format!("{}'s own containers", if p.full.is_empty() { &p.name } else { &p.full }), "They and their files stay on the Hearth you have now"));
         }
         apps.extend(own);
     }
     if !apps.is_empty() {
-        server.push(format!("server apps ({})", apps.join(", ")));
+        server.push(format!("server apps ({})", apps.iter().map(|a| server_name(a)).collect::<Vec<_>>().join(", ")));
     }
     // (the folder itself, with its lock, is on every Hearth OS on Debian: a container has a folder of its own in it)
     if std::fs::read_dir(var.join("lib/containers/storage/overlay-containers")).is_ok_and(|d| d.flatten().any(|e| e.path().is_dir())) {
@@ -464,20 +490,27 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<String>,
         stops.push(format!("{IS_SERVER}: {}. Not all of that is known to work on this Hearth yet, so it could stop while this Hearth is on.", server.join(", ")));
     }
     if some(var.join("lib/fprint")) {
-        stays.push(if has(sys, &["usr/libexec/fprintd"]) { "fingerprints: put your finger in again here" } else { "fingerprints" }.into());
+        stays.push(if has(sys, &["usr/libexec/fprintd"]) { stay("mid", "Your fingerprints", "Put your finger in again on the new Hearth") } else { stay("no", "Your fingerprints", "The new Hearth can't use the reader yet") });
     }
     let homes = || b.people.iter().map(|p| top.join("home").join(&p.name));
     if !has(sys, &[DECKY]) && homes().any(|h| h.join("homebrew/plugins").is_dir()) {
-        stays.push("Decky and its plugins".into());
+        stays.push(stay("no", "Decky and its plugins", "Not in the new Hearth yet"));
     }
     stays.extend(added_packages(std::fs::read(var.join("lib/hearth/unlock/record.json"))));
     let mut again: Vec<String> = homes().flat_map(|h| store_apps(&h, sys).1).collect();
     again.sort();
     again.dedup();
     if !again.is_empty() {
-        stays.push(format!("{} from the Hearth Store: get {} again (the settings are there): {}", if again.len() == 1 { "1 app".into() } else { format!("{} apps", again.len()) }, if again.len() == 1 { "it" } else { "them" }, again.join(", ")));
+        let (n, one) = (again.len(), again.len() == 1);
+        stays.push(stay("mid", if one { "1 app from the Hearth Store".into() } else { format!("{n} apps from the Hearth Store") }, format!("Get {} again: {}. {} settings are there.", if one { "it" } else { "them" }, again.join(", "), if one { "Its" } else { "Their" })));
     }
-    (stops, stays, server_words(&apps, !apps.is_empty() && podman()))
+    let parts: Vec<&str> = ["Shared folders", "Backups", "Jellyfin", "AI models", "The home's DNS and game cache"].into_iter().filter(|p| b.server.has(p)).collect();
+    let mut words = if server.is_empty() { Vec::new() } else { server_words(&parts, &apps, podman(sys)) };
+    let ups = std::fs::read(b.etc.join("hearth/home-server.json")).ok().and_then(|t| serde_json::from_slice::<Value>(&t).ok()).is_some_and(|v| v["power"]["ups"] == true);
+    if ups && !has(sys, &["usr/sbin/upsd", "usr/bin/upsd", "bin/upsd"]) {
+        words.push(json!({"id": "ups", "name": "Your UPS", "starts": false, "why": "Not in the new Hearth yet: only the one you have now turns off in time"}));
+    }
+    (stops, stays, words)
 }
 
 /// How much of the file system's end is asked for. None: there isn't enough room.
@@ -515,8 +548,8 @@ fn free_beside(o: &Old) -> u64 {
 }
 
 fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
-    let mut v = json!({"disk": format!("/dev/{}", o.disk), "id": install::id_of(&o.disk), "part": o.dev, "uuid": o.sup.uuid, "size": o.part.sectors() * o.table.sector});
-    let (mut stops, mut stays): (Vec<String>, Vec<String>) = Default::default();
+    let mut v = json!({"model": install::model(&o.disk), "disk": format!("/dev/{}", o.disk), "id": install::id_of(&o.disk), "part": o.dev, "uuid": o.sup.uuid, "size": o.part.sectors() * o.table.sector});
+    let (mut stops, mut stays): (Vec<String>, Vec<Value>) = Default::default();
     let mut brought = Err("not looked at".to_string());
     if o.sup.devices != 1 {
         stops.push("Hearth OS is spread over more than one drive there.".into());
@@ -566,6 +599,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 let mut b = bring(&dep, &var, elsewhere)?;
                 b.server = crate::server::read(at, &dep, &var)?;
                 b.dev = o.dev.clone();
+                b.etc = dep.join("etc");
                 v["server"] = b.server.names().into_iter().map(|(n, bytes)| json!({"name": n, "bytes": bytes})).collect();
                 // (what this Hearth itself has under those numbers is said before anything is changed)
                 let mut own = ["passwd", "group", "shadow"].map(|f| std::fs::read_to_string(Path::new("/etc").join(f)).unwrap_or_default());
@@ -584,10 +618,22 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                     if let Some(h) = &mut b.home {
                         h.server = Some(SERVER.into());
                     }
+                    let first = b.people[0].name.clone();
+                    let mut programs = crate::finish::programs(&at.join("home").join(&first), b.server.has("Tailscale"));
+                    let was = crate::finish::open_on_debian(&dep.join("etc"))?;
+                    if was["timers"].as_array().is_some_and(|t| t.iter().any(|t| t == "hearth-server-dns.timer")) && !programs.contains(&"podman") {
+                        programs.push("podman");
+                    }
+                    v["programs"] = json!(programs);
+                    // (said before the yes that also is the yes for this: finish.rs)
+                    v["serverStarts"] = "Your home server starts here too, with the same settings. Nothing is open to your network that isn't open now.".into();
+                    b.finish = Some(crate::finish::note(&first, &programs, &crate::finish::containers(&at.join("home").join(&first)), was));
                     let homes: Vec<PathBuf> = b.people.iter().map(|p| at.join("home").join(&p.name)).collect();
                     let (kept, away) = server_data(&homes);
                     if let (false, Some(l)) = (kept.is_empty(), v["server"].as_array_mut()) {
-                        l.push(json!({"name": "What the server apps keep, as a copy", "bytes": 0, "why": "What they save here isn't on Hearth OS on Debian if you go back, until you keep this one"}));
+                        let bytes: u64 = kept.iter().map(|(h, f)| crate::server::size(&h.join(f)).unwrap_or(0)).sum();
+                        let why = format!("It takes hardly any room at first, and up to {} GB more as it changes. What's saved here isn't on Hearth OS on Debian if you go back", bytes.div_ceil(1_000_000_000));
+                        l.push(json!({"name": "What the server apps keep, as a copy", "bytes": bytes, "why": why}));
                     }
                     stops.extend(away.iter().map(|(f, to)| format!("What the server apps keep ({f}) is on another drive ({to}), and two systems can't share a database.")));
                     sy_more.extend(homes.iter().filter_map(|h| backups_elsewhere(h)));
@@ -595,7 +641,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 stops.extend(st);
                 stays.extend(sy);
                 stays.extend(sy_more);
-                stays.extend(b.server.unplaced.iter().map(|d| format!("the place of a drive ({d}): it's written down by the drive's order, not its own number, and that can change")));
+                stays.extend(b.server.unplaced.iter().map(|d| stay("mid", format!("The place of a drive ({d})"), "It's written down by the drive's order, not its own number, and that can change")));
                 for p in &b.people {
                     if !at.join("home").join(&p.name).is_dir() {
                         return Err(format!("{}'s folder isn't there", p.name));
@@ -609,7 +655,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                     let homes = || b.people.iter().map(|p| at.join("home").join(&p.name));
                     let decky = if has(Path::new("/"), &[DECKY]) { homes().map(|h| plugins(&h)).sum() } else { 0 };
                     let apps: usize = homes().map(|h| store_apps(&h, Path::new("/")).0).sum();
-                    v["comes"] = json!({"deckyPlugins": decky, "storeApps": apps, "name": b.host, "timezone": b.timezone, "networks": b.wifi, "bluetooth": b.bluetooth, "printers": b.printers, "flathub": b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), "files": true});
+                    v["comes"] = json!({"deckyPlugins": decky, "storeApps": apps, "name": b.host, "timezone": b.timezone, "networks": b.wifi, "bluetooth": b.bluetooth, "printers": b.printers, "flathubApps": b.held.len(), "browser": homes().any(|h| h.join(".local/share/nimbus/hearth-browser").is_dir()), "flathub": b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), "files": true});
                 }
                 Err(e) => stops.push(format!("{}{}.", e[..1].to_uppercase(), &e[1..])),
             }
@@ -855,6 +901,7 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
     };
     p.from = Some(b);
     let mut done = install::put_on(&p, src)?;
+    old_goes_on(o);
     if let Some(n) = note {
         println!("log: {n}");
         done["note"] = n.into();
@@ -873,10 +920,123 @@ fn once_more(o: &Old) -> R<Value> {
     if let Err(e) = &entry {
         println!("log: the PC's start-up list wasn't changed: {e}");
     }
+    old_goes_on(o);
     Ok(json!({"disk": format!("/dev/{}", o.disk), "again": true, "entry": entry.is_ok()}))
 }
 
 // ------------------------------------------------------------------ which one starts
+
+/// What a line of the PC's start-up list starts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Starts {
+    /// A program on a partition, as an installed system's line does.
+    Program,
+    /// A USB stick or drive, by a line the firmware made up.
+    Usb,
+    /// Something of the firmware's own that isn't started by itself (its settings).
+    Own,
+    /// Anything else the firmware made up: a whole drive, the network, a shell.
+    Other,
+}
+
+fn starts(option: &[u8]) -> Starts {
+    // (LOAD_OPTION_CATEGORY_APP: in the list, never started by its order)
+    if option.get(..4).is_some_and(|a| u32::from_le_bytes([a[0], a[1], a[2], a[3]]) & 0x1f00 == 0x100) {
+        return Starts::Own;
+    }
+    let mut at = 6;
+    while option.get(at..at + 2).is_some_and(|c| c != [0, 0]) {
+        at += 2;
+    }
+    at += 2;
+    let (mut part, mut file, mut usb) = (false, false, false);
+    while let Some(h) = option.get(at..at + 4) {
+        let len = usize::from(u16::from_le_bytes([h[2], h[3]]));
+        if len < 4 || h[0] == 0x7f {
+            break;
+        }
+        part |= h[0] == 4 && h[1] == 1;
+        file |= h[0] == 4 && h[1] == 4;
+        // (by its plug, by its kind, by its number)
+        usb |= h[0] == 3 && [5, 15, 16].contains(&h[1]);
+        at += len;
+    }
+    match (part && file, usb) {
+        (true, _) => Starts::Program,
+        (_, true) => Starts::Usb,
+        _ => Starts::Other,
+    }
+}
+
+/// Where the line of the Hearth from before goes when the list has none for it: behind the installed systems and the USB sticks that go before it now, and before
+/// everything else the firmware made up by itself. `n` is its number, `ours` this Hearth's, `before` says what stays in front of it. `kept`: the person said "keep
+/// using this one", so it goes right behind this Hearth.
+fn with_the_old(order: &[u16], n: u16, ours: &[u16], kept: bool, before: impl Fn(u16) -> bool) -> Vec<u16> {
+    let mut v: Vec<u16> = order.iter().copied().filter(|x| *x != n).collect();
+    let at = match v.iter().position(|x| ours.contains(x)).filter(|_| kept) {
+        Some(at) => at + 1,
+        None => v.iter().position(|x| ours.contains(x) || !before(*x)).unwrap_or(v.len()),
+    };
+    v.insert(at, n);
+    v
+}
+
+/// The Hearth from before has a line of its own in the PC's list, that's in its order. Debian's installer makes one; but some firmware forgets those (a battery, an
+/// update of its own) and starts a drive by a line it made up, which it may throw away and put behind the network's at any time. Then this Hearth's own
+/// line would be the only one that counts. So before this Hearth can be started even once, the other one's is made sure of. A line that's there is never touched.
+/// true: something had to be done.
+fn make_sure_of(o: &Old) -> R<bool> {
+    let esp = o.table.parts().into_iter().find(|p| p.kind == gpt::ESP && !p.name.starts_with("HEARTH-")).ok_or("the start-up partition of Hearth OS on Debian can't be found")?;
+    let id = gpt::guid(&esp.id).ok_or("its number can't be read")?;
+    let ours: Vec<u16> = o.table.parts().iter().filter(|p| p.kind == gpt::ESP && p.name.starts_with("HEARTH-")).filter_map(|p| gpt::guid(&p.id)).flat_map(|i| install::entries_on(&i)).collect();
+    let (theirs, order) = (install::entries_on(&id), install::boot_order());
+    let option = |n: u16| install::firmware_get(&format!("Boot{n:04X}")).unwrap_or_default();
+    // (a line can be switched off: the first bit)
+    if theirs.iter().any(|n| order.contains(n) && option(*n).first().is_some_and(|b| b & 1 == 1)) {
+        return Ok(false);
+    }
+    install::firmware_open()?;
+    let n = match theirs.iter().find(|n| option(**n).first().is_some_and(|b| b & 1 == 1)) {
+        Some(n) => *n,
+        None => {
+            let at = "/run/hearth/look-esp";
+            std::fs::create_dir_all(at).map_err(e2s)?;
+            mount(&gpt::part_dev(&format!("/dev/{}", o.disk), esp.number), at, "vfat", libc::MS_RDONLY, "").map_err(|e| format!("its start-up partition doesn't open ({e})"))?;
+            let file = ["EFI/debian/shimx64.efi", "EFI/BOOT/BOOTX64.EFI"].into_iter().find(|f| Path::new(at).join(f).is_file());
+            let c = std::ffi::CString::new(at).map_err(e2s)?;
+            unsafe { libc::umount2(c.as_ptr(), 0) };
+            install::add_option("Hearth OS (Debian)", &esp, &id, &format!("\\{}", file.ok_or("nothing to start is on its start-up partition")?.replace('/', "\\")))?
+        }
+    };
+    // (the stick this was started from, whatever the firmware calls it)
+    let stick = keep::from_stick().then(|| install::firmware_get("BootCurrent")).flatten().and_then(|b| install::numbers(&b).first().copied());
+    install::set_boot_order(&with_the_old(&order, n, &ours, Path::new(KEPT).exists(), |x| stick == Some(x) || starts(&option(x)) != Starts::Other))?;
+    Ok(true)
+}
+
+/// There while the person has said "keep using this one". What the PC's list says can be the firmware's doing.
+const KEPT: &str = "/data/system/move-kept";
+
+/// At each start of this Hearth (services/move-list.service): a firmware that forgot the line of the Hearth from before, and has this one's, would never start
+/// that one again by itself. It's put in again; with everything there, nothing is touched.
+pub fn sure() -> R<()> {
+    if keep::from_stick() || !matches!(home::read(Path::new(home::FILE)), Ok(Some(_)) | Err(_)) {
+        return Ok(());
+    }
+    let olds = olds();
+    if let Some(o) = olds.iter().find(|o| slots::our_disk().is_some_and(|d| d == o.disk) || olds.len() == 1) {
+        old_goes_on(o);
+    }
+    Ok(())
+}
+
+fn old_goes_on(o: &Old) {
+    match make_sure_of(o) {
+        Ok(false) => {}
+        Ok(true) => println!("log: the PC's start-up list had no line of its own for Hearth OS on Debian: it has one now, so that one goes on starting"),
+        Err(e) => println!("log: the line of Hearth OS on Debian in the PC's start-up list couldn't be made sure of: {e}"),
+    }
+}
 
 /// The number (GUID) of this Hearth's start-up partition.
 fn our_esp() -> R<[u8; 16]> {
@@ -890,6 +1050,19 @@ fn our_esp() -> R<[u8; 16]> {
 pub fn ordered(order: &[u16], ours: &[u16], first: bool) -> Vec<u16> {
     let rest = order.iter().copied().filter(|n| !ours.contains(n));
     if first { ours.iter().copied().chain(rest).collect() } else { rest.chain(ours.iter().copied()).collect() }
+}
+
+/// The PC's own start-up list in words, for a log: what started now, what starts next and once, the order, and each line (* = switched on).
+pub fn list() -> String {
+    let num = |n: &str| install::firmware_get(n).map_or("-".into(), |b| install::numbers(&b).iter().map(|n| format!("{n:04X}")).collect::<Vec<_>>().join(","));
+    let current = num("BootCurrent");
+    let mut v = vec![format!("current {current} next {} order {}", num("BootNext"), num("BootOrder"))];
+    for n in install::entries() {
+        let b = install::firmware_get(&format!("Boot{n:04X}")).unwrap_or_default();
+        let units: Vec<u16> = b.get(6..).unwrap_or_default().chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
+        v.push(format!("{n:04X}{} {}{}", if b.first().is_some_and(|b| b & 1 == 1) { "*" } else { "" }, String::from_utf16_lossy(&units), if starts(&b) == Starts::Program { " (a program)" } else { "" }));
+    }
+    v.join(" | ")
 }
 
 /// Is this a Hearth beside another one, and which of the two starts first? As the PC's own list says it now.
@@ -913,7 +1086,21 @@ pub fn put_first(first: bool) -> R<Value> {
         return Err("your files can't be opened from this Hearth right now, so the one from before stays first".into());
     }
     install::firmware_open()?;
-    let ours = install::entries_on(&our_esp()?);
+    // (some firmware forgets the lines of its list: the two are put in again)
+    let mine = our_esp()?;
+    let olds = olds();
+    let old = olds.iter().find(|o| slots::our_disk().is_some_and(|d| d == o.disk) || olds.len() == 1);
+    if let Some(o) = old {
+        old_goes_on(o);
+    }
+    if install::entries_on(&mine).is_empty() {
+        if let Some((o, esp)) = old.and_then(|o| Some((o, o.table.parts().into_iter().find(|p| gpt::guid(&p.id) == Some(mine))?))) {
+            let n = install::add_option("Hearth OS", &esp, &mine, "\\EFI\\Hearth\\hearth-boot.efi")?;
+            install::set_boot_order(&install::boot_order().into_iter().filter(|x| *x != n).chain([n]).collect::<Vec<_>>())?;
+            println!("log: this Hearth is in the PC's start-up list again (it was on {})", o.disk);
+        }
+    }
+    let ours = install::entries_on(&mine);
     if ours.is_empty() {
         return Err("this Hearth isn't in the PC's own start-up list. Pick what starts first in the PC's own settings (BIOS)".into());
     }
@@ -938,6 +1125,14 @@ pub fn put_first(first: bool) -> R<Value> {
         if let Err(e) = hold(Path::new("/var/lib/flatpak"), &apps, false) {
             println!("log: the apps from Flathub still wait with their updates: {e}");
         }
+    }
+    if first {
+        // (without it a firmware that forgets lines gets the other Hearth first again: the careful way round)
+        if let Err(e) = crate::etc::replace(Path::new(KEPT), "", 0o644) {
+            println!("log: that it was kept isn't written down: {e}");
+        }
+    } else {
+        let _ = std::fs::remove_file(KEPT);
     }
     let said = || {
         if first {
@@ -1294,7 +1489,7 @@ mod tests {
         set("~/Server apps/UrBackup/Backups");
         assert_eq!(backups_elsewhere(&h), None);
         set("/var/mnt/Big/pcs");
-        assert!(backups_elsewhere(&h).unwrap().contains("/var/mnt/Big/pcs"));
+        assert!(backups_elsewhere(&h).unwrap()["text"].as_str().unwrap().contains("/var/mnt/Big/pcs"));
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -1302,8 +1497,8 @@ mod tests {
     fn added_packages_are_named() {
         assert_eq!(added_packages(Err(std::io::ErrorKind::NotFound.into())), None);
         assert_eq!(added_packages(Ok(br#"{"manual": [], "removed": ["x"]}"#.to_vec())), None);
-        assert_eq!(added_packages(Ok(br#"{"manual": ["htop", "vlc"]}"#.to_vec())).unwrap(), "packages added to Debian's own system: htop, vlc");
-        assert!(added_packages(Ok(b"{".to_vec())).unwrap().contains("can't be read"));
+        assert_eq!(added_packages(Ok(br#"{"manual": ["htop", "vlc"]}"#.to_vec())).unwrap(), stay("no", "2 packages you added (.deb)", "htop, vlc"));
+        assert!(added_packages(Ok(b"{".to_vec())).unwrap()["text"].as_str().unwrap().contains("can't be read"));
     }
 
     #[test]
@@ -1312,10 +1507,12 @@ mod tests {
         assert!(server_apps(&d).is_empty());
         put(&d, ".config/nimbus/server-apps.json", r#"{"apps": {"immich": {"on": true}, "ntfy": {"on": false}}}"#);
         put(&d, ".config/containers/systemd/mine.container", "[Container]");
-        assert_eq!(server_apps(&d), ["immich", "mine"]);
-        let w = server_words(&server_apps(&d), false);
-        assert!(w.iter().all(|a| a["starts"] == false && a["why"].as_str().unwrap().contains("Podman")));
-        assert!(server_words(&["immich".into()], true)[0]["why"].as_str().unwrap().contains("not tried"));
+        assert_eq!(server_apps(&d), ["app:immich", "mine"]);
+        let w = server_words(&[], &server_apps(&d), false);
+        assert!(w.iter().all(|a| a["starts"] == false && a["why"].as_str().unwrap().contains("containers")));
+        let w = server_words(&["Shared folders", "Jellyfin"], &["app:immich".into(), "oss:vaultwarden".into(), "app:vaultwarden".into()], true);
+        assert_eq!(w.iter().map(|a| (a["name"].as_str().unwrap(), a["starts"] == true)).collect::<Vec<_>>(), [("Shared folders", true), ("Jellyfin", true), ("Immich", true), ("Vaultwarden", true), ("Vaultwarden", false)]);
+        assert!(w[4]["why"].as_str().unwrap().contains("Not tried"));
         put(&d, ".config/nimbus/server-apps.json", "{");
         assert_eq!(server_apps(&d).len(), 2, "a list that can't be read isn't none");
         std::fs::remove_dir_all(d).unwrap();
@@ -1329,6 +1526,38 @@ mod tests {
         assert_eq!(how_much(0), None);
         install::divide(LEAST, 1300 * MIB, FILES).unwrap();
         install::divide(ROOM, 1300 * MIB, FILES).unwrap();
+    }
+
+    #[test]
+    fn the_hearth_from_before_goes_before_what_the_firmware_made_up() {
+        // 1, 2: installed systems; 7: this Hearth; 5, 6: a stick and the network
+        let sys = |n: u16| [1, 2, 7].contains(&n);
+        assert_eq!(with_the_old(&[5, 6, 7], 9, &[7], false, sys), [9, 5, 6, 7]);
+        assert_eq!(with_the_old(&[1, 5, 7], 9, &[7], false, sys), [1, 9, 5, 7], "Windows went first, and still does");
+        assert_eq!(with_the_old(&[7], 9, &[7], false, sys), [9, 7], "a list that was empty");
+        assert_eq!(with_the_old(&[1, 7, 5], 9, &[7], false, sys), [1, 9, 7, 5]);
+        assert_eq!(with_the_old(&[], 9, &[], false, sys), [9]);
+        assert_eq!(with_the_old(&[7, 5], 9, &[7], true, sys), [7, 9, 5], "kept: this one goes on starting first");
+        assert_eq!(with_the_old(&[5], 9, &[7], true, sys), [9, 5]);
+        let mut g = Gpt::new(512, 100 << 30).unwrap();
+        let p = g.add(2048, 1 << 20, gpt::ESP, [3; 16], "EFI System").unwrap();
+        let o = install::load_option("Hearth OS", &p, &gpt::guid(&p.id).unwrap(), 512, "\\EFI\\BOOT\\BOOTX64.EFI");
+        assert_eq!(starts(&o), Starts::Program);
+        // what OVMF makes for a drive: PciRoot(0)/Pci(0x10,0)
+        let mut m = 1u32.to_le_bytes().to_vec();
+        m.extend([22, 0]);
+        m.extend("UEFI Misc Device\0".encode_utf16().flat_map(u16::to_le_bytes));
+        m.extend([2, 1, 12, 0, 0xd0, 0x41, 3, 0x0a, 0, 0, 0, 0, 1, 1, 6, 0, 0, 0x10, 0x7f, 0xff, 4, 0]);
+        assert_eq!((starts(&m), starts(&[]), starts(&[1, 0, 0, 0])), (Starts::Other, Starts::Other, Starts::Other));
+        // a stick: ... /USB(2,0)
+        let mut u = m[..m.len() - 4].to_vec();
+        u.extend([3, 5, 6, 0, 2, 0, 0x7f, 0xff, 4, 0]);
+        assert_eq!(starts(&u), Starts::Usb);
+        // the firmware's settings, which are first in OVMF's list
+        m[1] = 1;
+        assert_eq!(starts(&m), Starts::Own);
+        // 0: those settings, 5: the stick. They stay in front; the network doesn't
+        assert_eq!(with_the_old(&[0, 5, 6, 7], 9, &[7], false, |n| [0, 5].contains(&n)), [0, 5, 9, 6, 7]);
     }
 
     #[test]

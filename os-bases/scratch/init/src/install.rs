@@ -48,7 +48,7 @@ pub(crate) fn sys(disk: &str, f: &str) -> String {
 // ------------------------------------------------------------------ the drives
 
 /// What a drive calls itself. Built-in storage (eMMC) and SD cards say it in a file of their own.
-fn model(disk: &str) -> String {
+pub(crate) fn model(disk: &str) -> String {
     ["device/model", "device/name"].iter().map(|f| sys(disk, f)).find(|s| !s.is_empty()).unwrap_or_default()
 }
 
@@ -862,6 +862,11 @@ pub(crate) fn firmware_open() -> R<()> {
 
 /// The entries in the firmware's list that start something from the partition with this number (its GUID).
 pub(crate) fn entries_on(id: &[u8; 16]) -> Vec<u16> {
+    entries().into_iter().filter(|n| firmware_get(&format!("Boot{n:04X}")).is_some_and(|b| b.windows(16).any(|w| w == id))).collect()
+}
+
+/// The numbers of all its lines, also those that aren't in its order.
+pub(crate) fn entries() -> Vec<u16> {
     efivars();
     let mut v: Vec<u16> = std::fs::read_dir(VARS)
         .into_iter()
@@ -871,10 +876,16 @@ pub(crate) fn entries_on(id: &[u8; 16]) -> Vec<u16> {
             let n = e.file_name().to_string_lossy().strip_suffix(GLOBAL)?.strip_prefix("Boot")?.trim_end_matches('-').to_string();
             (n.len() == 4).then(|| u16::from_str_radix(&n, 16).ok())?
         })
-        .filter(|n| firmware_get(&format!("Boot{n:04X}")).is_some_and(|b| b.windows(16).any(|w| w == id)))
         .collect();
     v.sort();
     v
+}
+
+/// A new line in the firmware's list, not in its order yet: its number.
+pub(crate) fn add_option(title: &str, esp: &Part, id: &[u8; 16], file: &str) -> R<u16> {
+    let n = (0..=u16::MAX).find(|n| !Path::new(&var(&format!("Boot{n:04X}"))).exists()).ok_or("the list is full")?;
+    firmware_set(&format!("Boot{n:04X}"), &load_option(title, esp, id, 512, file))?;
+    Ok(n)
 }
 
 /// Adds "Hearth OS" to the firmware's list and puts it first; the other entries stay, in their order. `once`: it goes last, and only the
@@ -882,8 +893,8 @@ pub(crate) fn entries_on(id: &[u8; 16]) -> Vec<u16> {
 pub(crate) fn boot_entry(esp: &Part, id: &[u8; 16], sector: u64, once: bool) -> R<()> {
     firmware_open()?;
     let order = boot_order();
-    let n = (0..=u16::MAX).find(|n| !Path::new(&var(&format!("Boot{n:04X}"))).exists()).ok_or("the list is full")?;
-    firmware_set(&format!("Boot{n:04X}"), &load_option("Hearth OS", esp, id, sector, "\\EFI\\Hearth\\hearth-boot.efi"))?;
+    let _ = sector;
+    let n = add_option("Hearth OS", esp, id, "\\EFI\\Hearth\\hearth-boot.efi")?;
     let rest = order.into_iter().filter(|o| *o != n);
     if once {
         set_boot_order(&rest.chain([n]).collect::<Vec<_>>())?;

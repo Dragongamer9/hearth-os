@@ -31,12 +31,31 @@ pub enum Step {
     Failed(String),
 }
 
+fn mover() -> String {
+    std::env::var("HEARTH_MOVE").unwrap_or_else(|_| "/bin/hearth-move".into())
+}
+
+/// Hearth OS on Debian on this PC, and what putting the new Hearth beside it would be (init/src/moving.rs). Changes nothing.
+pub fn look() -> Result<Value, String> {
+    let o = Command::new(mover()).arg("look").output().map_err(|e| e.to_string())?;
+    serde_json::from_slice(&o.stdout).map_err(|_| "This PC couldn't be looked at".to_string())
+}
+
 /// Starts the install; its steps come as they happen.
 pub fn install(plan: Value) -> UnboundedReceiver<Step> {
+    engine_run(engine(), "run", plan)
+}
+
+/// The new Hearth beside the one that's there, or (`out`) taken out again.
+pub fn beside_it(plan: Value, out: bool) -> UnboundedReceiver<Step> {
+    engine_run(mover(), if out { "undo" } else { "run" }, plan)
+}
+
+fn engine_run(program: String, verb: &'static str, plan: Value) -> UnboundedReceiver<Step> {
     let (tx, rx) = unbounded();
     std::thread::spawn(move || {
         let fail = |e: String| drop(tx.unbounded_send(Step::Failed(e)));
-        let mut child = match Command::new(engine()).arg("run").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() {
+        let mut child = match Command::new(&program).arg(verb).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() {
             Ok(c) => c,
             Err(e) => return fail(format!("Hearth's installer couldn't be started: {e}")),
         };
@@ -57,7 +76,7 @@ pub fn install(plan: Value) -> UnboundedReceiver<Step> {
         let ok = child.wait().is_ok_and(|s| s.success());
         match error {
             None if ok && result => drop(tx.unbounded_send(Step::Done)),
-            e => fail(e.unwrap_or_else(|| "The install stopped.".into())),
+            e => fail(e.unwrap_or_else(|| "It stopped.".into())),
         }
     });
     rx

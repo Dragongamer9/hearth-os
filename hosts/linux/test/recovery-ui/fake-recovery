@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """A pretend hearth-recovery for the Recovery screen's CI pictures (.github/workflows/recovery-ui-test.yml): the
 screen runs it instead of the real one (HEARTH_RECOVERY_BIN). HEARTH_FAKE_CASE picks what the health check finds:
-broken (a new version that never started), fine, or slow (the check takes 30 seconds)."""
+broken (a new version that never started), fine, or slow (the check takes 30 seconds). scratch and scratch-fine: Hearth OS from scratch
+(docs/mockups/move-from-debian/5-recovery.png), damaged and fine."""
 import json
 import os
 import sys
@@ -11,6 +12,31 @@ CASE = os.environ.get('HEARTH_FAKE_CASE', 'broken')
 cmd = sys.argv[1] if len(sys.argv) > 1 else ''
 dep = lambda i, v, when: {'index': i, 'role': ['current', 'previous', 'older'][i], 'hearthVersion': v, 'osName': 'Debian GNU/Linux', 'osVersion': '13',
                           'deployedText': when, 'builtText': when, 'edition': 'peppermint', 'title': 'Hearth OS ' + v}
+if CASE.startswith('scratch'):
+    one = lambda i, v: {'index': i, 'hearthVersion': '', 'osName': 'Hearth OS', 'osVersion': v, 'title': v, 'deployedText': '', 'builtText': '', 'edition': 'scratch', 'checksum': 'ab'[i], 'serial': 0}
+    chk = lambda i, s, t, d: {'id': i, 'state': s, 'title': t, 'detail': d}
+    if cmd == 'scan':
+        print(json.dumps({'systems': [{'id': '/dev/nvme0n1p6', 'device': '/dev/nvme0n1p6', 'model': 'Samsung SSD 980 PRO 1TB', 'size': 1000204886016, 'edition': 'scratch', 'editionLabel': 'Hearth OS',
+                                       'offline': True, 'users': [{'name': 'chris', 'full': 'Chris'}], 'hostname': 'tower', 'deployments': [one(0, 'of today'), one(1, 'of last week')]}]}))
+    elif cmd == 'health':
+        drive = chk('drive', 'unknown', 'The drive', "Samsung SSD 980 PRO 1TB · It couldn't be asked how it's doing")
+        good = [chk('files', 'ok', 'Your files are there', 'Chris · this check only looked at them'), chk('space', 'ok', 'There is room on the drive', '412 GB free')]
+        if CASE == 'scratch':
+            fix = "Puts the Hearth OS on this USB stick on the drive, and checks and repairs the part with your files. Your files, games, accounts and settings stay. No internet is needed; it takes a few minutes."
+            print(json.dumps({'title': "We found what's wrong", 'checks': [drive] + good + [chk('system', 'bad', 'Hearth OS is damaged', "System A can't be read"),
+                              chk('starts', 'bad', "It didn't finish starting", 'Its last 2 starts stopped before the sign-in came up (6:12 pm, 6:15 pm)')],
+                              'fix': {'act': 'update', 'title': 'Reinstall Hearth OS, keeping your files', 'body': fix, 'button': 'Reinstall, keeping my files'}, 'starts': {}}))
+        else:
+            print(json.dumps({'title': 'Everything looks fine', 'checks': [drive] + good + [chk('system', 'ok', 'Hearth OS is there', '1 other version on the drive to go back to'), chk('starts', 'ok', 'It started fine last time', 'Hearth came up today at 6:02 pm')], 'fix': None, 'starts': {}}))
+    elif cmd == 'net-status':
+        print(json.dumps({'online': False, 'connection': '', 'connectivity': 'none'}))
+    elif cmd == 'reset-system':
+        time.sleep(1)
+        print('result: ' + json.dumps({'ok': True, 'stayed': 12, 'copy': '/data/system/etc/aside/recovery-1'}))
+    else:
+        print('error: not in the pretend PC')
+        sys.exit(1)
+    sys.exit(0)
 if cmd == 'scan':
     print(json.dumps({'systems': [{'id': '/dev/nvme0n1p3:root', 'device': '/dev/nvme0n1p3', 'model': 'Samsung SSD 980 1TB', 'size': 1000204886016,
                                    'edition': 'peppermint', 'editionLabel': 'Hearth OS on Debian', 'users': [{'name': 'chris', 'full': 'Chris', 'home': '/var/home/chris'}],

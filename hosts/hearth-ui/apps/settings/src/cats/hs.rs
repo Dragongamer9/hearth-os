@@ -35,7 +35,7 @@ fn reads(page: &str, st: &St) -> Vec<Rd> {
 
 fn follow(page: &str, slot: &str, st: &St) -> Vec<Rd> {
     match page {
-        "hs-aiengine" => overview::follow(page, slot, st),
+        "hs-aiengine" | "hs-overview" => overview::follow(page, slot, st),
         "hs-aidevices" => services::follow(page, slot, st),
         "hs-alerts" => safe::follow(page, slot, st),
         _ => Vec::new(),
@@ -53,7 +53,7 @@ fn submit(st: &mut St, key: &str, text: String) -> Result<Vec<kit::Act>, String>
 
 fn live(page: &str, st: &St) -> bool {
     match page {
-        "hs-setup" | "hs-aiengine" => overview::live(page, st),
+        "hs-overview" | "hs-setup" | "hs-aiengine" => overview::live(page, st),
         "hs-files" => sharing::live(page, st),
         "hs-services" | "hs-ai" | "hs-apps" => services::live(page, st),
         "hs-backups" => safe::live(page, st),

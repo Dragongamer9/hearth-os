@@ -75,7 +75,7 @@ pub struct Server {
     group: Option<u32>,
 }
 
-fn size(p: &Path) -> std::io::Result<u64> {
+pub fn size(p: &Path) -> std::io::Result<u64> {
     let m = std::fs::symlink_metadata(p)?;
     if !m.is_dir() {
         return Ok(if m.is_file() { m.blocks() * 512 } else { 0 });
@@ -171,6 +171,10 @@ pub fn read(top: &Path, dep: &Path, var: &Path) -> R<Server> {
 }
 
 impl Server {
+    pub fn has(&self, what: &str) -> bool {
+        self.things.iter().any(|t| t.0 == what)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.things.is_empty() && self.drives.is_empty()
     }

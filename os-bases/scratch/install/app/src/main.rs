@@ -11,6 +11,7 @@
 mod bt;
 mod draw;
 mod held;
+mod look;
 mod looks;
 mod pages;
 mod pc;
@@ -35,6 +36,8 @@ use stops::{Dir, Kind, Touch};
 pub enum At {
     Splash,
     Welcome,
+    /// Hearth OS on Debian is on this PC: the new Hearth can go beside it.
+    Look,
     Wifi,
     Drive,
     Confirm,
@@ -51,6 +54,7 @@ impl At {
         match self {
             At::Splash => "splash",
             At::Welcome => "welcome",
+            At::Look => "look",
             At::Wifi => "wifi",
             At::Drive => "drive",
             At::Confirm => "confirm",
@@ -64,7 +68,7 @@ impl At {
     }
     fn before(self) -> Option<At> {
         Some(match self {
-            At::Wifi => At::Welcome,
+            At::Wifi | At::Look => At::Welcome,
             At::Drive => At::Wifi,
             At::Confirm | At::You => At::Drive,
             At::Time => At::You,
@@ -101,11 +105,26 @@ pub enum Using {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Box_ {
     TurnOff,
+    /// A home server stays as it is: this PC restarts into the Hearth it has.
+    Leave,
+    /// The new Hearth is taken out again.
+    TakeOut,
     Password(Net),
+}
+
+/// What's being done, for the steps, the end and what to say when it stops.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Job {
+    Install,
+    Beside,
+    TakeOut,
 }
 
 #[derive(Debug, Clone)]
 pub enum Msg {
+    Looked(Option<Result<Value, String>>),
+    /// How big the page really is (the window's own word for it doesn't always come).
+    Size(Size),
     Touch(Touch),
     /// Everything the window hears, and whether a control used it already.
     Heard(Event, bool),
@@ -165,6 +184,11 @@ pub struct App {
     pub wired: Vec<String>,
     pub devs: Vec<(String, PadState)>,
     pub drives: Option<Result<Value, String>>,
+    /// What's on this PC to go beside (None: still looking), which one is shown, and whether the person said "not now".
+    pub found_old: Option<Vec<Value>>,
+    pub nth: usize,
+    skip: bool,
+    pub job: Job,
     /// The drive being looked at, and the one picked (with only its free space, or the whole of it).
     pub cur: usize,
     pub pick: Option<(usize, bool)>,
@@ -230,12 +254,16 @@ impl App {
         let v = looks::plain();
         let mut a = App {
             v, looks: looks::all(), look: "hearth".into(), mode: "dark", look_picked: false, mode_picked: false, at: At::Splash, focus: String::new(), over: String::new(), using: Using::Keys, size: Size::new(1280.0, 800.0),
-            picker: false, modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), drives: None, cur: 0, pick: None, picked: String::new(),
+            picker: false, modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), found_old: None, nth: 0, skip: false, job: Job::Install, drives: None, cur: 0, pick: None, picked: String::new(),
             wifi: None, scanning: false, joining: None, full: String::new(), user: String::new(), host: String::new(), pw: String::new(), pw2: String::new(), wifi_pw: String::new(), user_own: false, host_own: false,
             touched: Vec::new(), none: false, ask: false, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, all: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
             text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
         };
         let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives)];
+        // (a picture's PC is a pretend one)
+        if app::arg("--show").is_none() {
+            first.push(Task::perform(pc::beside(pc::look), Msg::Looked));
+        }
         if app::arg("--show").as_deref() == Some("time-all") {
             first.push(after(900, Msg::ToZone));
         }
@@ -272,6 +300,9 @@ impl App {
         }
         let at = match s {
             "splash" => At::Splash,
+            "look" | "look-server" | "look-leave" | "look-there" => At::Look,
+            "beside" => At::Install,
+            "beside-done" => At::Done,
             "wifi" | "wifi-password" => At::Wifi,
             "drive" => At::Drive,
             "erase" | "erase-free" | "erase-hold" => At::Confirm,
@@ -283,8 +314,18 @@ impl App {
             "failed" => At::Failed,
             _ => At::Welcome,
         };
+        if s.starts_with("look") || s.starts_with("beside") {
+            let mut v = look::example(s == "look-server" || s == "look-leave");
+            if s == "look-there" {
+                v["state"] = "beside".into();
+            }
+            self.found_old = Some(vec![v]);
+            self.job = Job::Beside;
+        }
         self.go(at);
         match s {
+            "look-leave" => self.open_modal(Box_::Leave),
+            "beside" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Hearth OS".into()),
             "looks" => self.open_picker(),
             "pairing" => self.devs.push(("8BitDo Pro 2".into(), PadState::Pairing)),
             "pad-failed" => self.devs = vec![("Xbox Wireless Controller".into(), PadState::Failed)],
@@ -428,6 +469,7 @@ impl App {
         self.focus = match at {
             At::Splash | At::Install => "",
             At::Welcome | At::Wifi | At::Time => "next",
+            At::Look => self.look_main(),
             At::Drive => "",
             // (only the free space: nothing is erased, and that button has a name of its own)
             At::Confirm if self.pick.is_some_and(|p| p.1) => "use-free",
@@ -443,13 +485,27 @@ impl App {
         }
     }
 
+    /// The Hearth OS on Debian that's shown.
+    pub fn old(&self) -> Option<&Value> {
+        self.found_old.as_ref()?.get(self.nth)
+    }
+    /// The marked button of the look: never one that changes anything on a home server.
+    pub fn look_main(&self) -> &'static str {
+        match self.old().map(|o| look::page(o).can) {
+            None => "notnow",
+            Some(look::Can::Server) => "leave",
+            Some(look::Can::Not) => "lookagain",
+            Some(_) => "beside",
+        }
+    }
+
     fn open_picker(&mut self) {
         if !self.looks.is_empty() && self.at == At::Welcome && !self.on_top() {
             (self.picker, self.over) = (true, format!("lk-{}", self.look));
         }
     }
     fn open_modal(&mut self, b: Box_) {
-        self.over = if matches!(b, Box_::TurnOff) { "m-cancel" } else { "in-wifipw" }.into();
+        self.over = if matches!(b, Box_::Password(_)) { "in-wifipw" } else { "m-cancel" }.into();
         self.modal = Some(b);
     }
     fn open_osk(&mut self, f: F) {
@@ -613,6 +669,19 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
             n => a.bt = Some(n),
         },
         Msg::Pads(v) => a.wired = v,
+        Msg::Size(s) => a.size = s,
+        Msg::Looked(d) => {
+            let was = a.found_old.is_none();
+            a.found_old = Some(d.and_then(Result::ok).and_then(|v| v["systems"].as_array().cloned()).unwrap_or_default());
+            a.nth = 0;
+            if a.at == At::Look && was && !a.on_top() {
+                // Nothing to go beside after all: the ordinary install.
+                if a.old().is_none() {
+                    return internet(a);
+                }
+                a.focus = a.look_main().into();
+            }
+        }
         Msg::Drives(d) => {
             a.drives = Some(d.unwrap_or_else(|| Err("The drives in this PC couldn't be read.".into())));
             // The one that was picked, wherever it is in the list now. Gone: nothing is picked, and the drives are shown again.
@@ -666,7 +735,7 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Step(Step::Failed(e)) => {
             let mut c = e.chars();
-            a.error = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or("The install stopped.".into());
+            a.error = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or("It stopped.".into());
             a.go(At::Failed);
         }
     }
@@ -851,6 +920,10 @@ fn finish_typing(a: &mut App) {
 
 fn back(a: &mut App) -> Task<Msg> {
     a.hold = None;
+    // (from a home server's page back and on again: somebody may want to erase it after all)
+    if a.at == At::Look && !a.on_top() && matches!(a.old().map(|o| look::page(o).can), Some(look::Can::Server | look::Can::Not)) {
+        a.skip = true;
+    }
     if a.osk.is_some() {
         close_osk(a);
     } else if a.modal.take().is_some() || std::mem::take(&mut a.picker) {
@@ -868,7 +941,11 @@ fn to(a: &mut App, at: At) -> Task<Msg> {
         bt::stop();
     }
     match at {
-        At::Welcome => welcome(a),
+        At::Welcome => {
+            // ("Not now" isn't for good: from Welcome on it's asked again)
+            a.skip = false;
+            welcome(a)
+        }
         At::Drive => Task::perform(pc::beside(pc::drives), Msg::Drives),
         _ => Task::none(),
     }
@@ -943,10 +1020,8 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
     }
     match n {
         "next" => match a.at {
-            At::Welcome => {
-                let t = to(a, At::Wifi);
-                return Task::batch([t, scan(a), Task::perform(pc::beside(pc::where_am_i), Msg::Guess)]);
-            }
+            At::Welcome if !a.skip && a.found_old.as_ref().is_none_or(|v| !v.is_empty()) => return to(a, At::Look),
+            At::Welcome => return internet(a),
             At::Wifi => return to(a, At::Drive),
             At::You => {
                 if !a.you_ok() {
@@ -977,6 +1052,8 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         }
         "m-cancel" => a.modal = None,
         "m-ok" => match a.modal.take() {
+            Some(Box_::Leave) => return Task::perform(pc::beside(|| pc::restart(false)), |_| Msg::Nothing),
+            Some(Box_::TakeOut) => return go_beside(a, true),
             Some(Box_::TurnOff) => return Task::perform(pc::beside(|| pc::restart(true)), |_| Msg::Nothing),
             Some(Box_::Password(net)) => {
                 let pw = std::mem::take(&mut a.wifi_pw);
@@ -1011,8 +1088,24 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
                 return after(80, Msg::ToZone);
             }
         }
+        "notnow" => {
+            a.skip = true;
+            return internet(a);
+        }
+        "leave" => a.open_modal(Box_::Leave),
+        "takeout" => a.open_modal(Box_::TakeOut),
+        "beside" => return go_beside(a, false),
+        "lookagain" => return look_again(a),
+        "nextold" => {
+            a.nth = (a.nth + 1) % a.found_old.as_ref().map_or(1, |v| v.len().max(1));
+            // (the button may not be on this one's page)
+            if a.found_old.as_ref().is_none_or(|v| v.len() < 2) {
+                a.focus = a.look_main().into();
+            }
+        }
         "install" => return begin_install(a),
         "restart" => return Task::perform(pc::beside(|| pc::restart(false)), |_| Msg::Nothing),
+        "again" if a.job != Job::Install => return look_again(a),
         "again" => {
             a.pick = None;
             return to(a, At::Drive);
@@ -1034,6 +1127,33 @@ fn join(a: &mut App, net: Net, pw: Option<String>) -> Task<Msg> {
     Task::perform(pc::beside(move || pc::join(net.name, pw)), Msg::Joined)
 }
 
+/// On to the ordinary install.
+fn internet(a: &mut App) -> Task<Msg> {
+    a.job = Job::Install;
+    let t = to(a, At::Wifi);
+    Task::batch([t, scan(a), Task::perform(pc::beside(pc::where_am_i), Msg::Guess)])
+}
+
+fn look_again(a: &mut App) -> Task<Msg> {
+    a.found_old = None;
+    let t = to(a, At::Look);
+    Task::batch([t, Task::perform(pc::beside(pc::look), Msg::Looked)])
+}
+
+/// The new Hearth beside the one that was looked at, or out again: exactly that one, by its drive's and its own number.
+fn go_beside(a: &mut App, out: bool) -> Task<Msg> {
+    let Some(o) = a.old().filter(|_| a.at == At::Look) else { return Task::none() };
+    let can = look::page(o).can;
+    if !matches!(can, look::Can::Move | look::Can::GoOn | look::Can::There) || (out && can == look::Can::Move) {
+        return Task::none();
+    }
+    let plan = json!({"disk": o["disk"], "id": o["id"], "uuid": o["uuid"]});
+    a.job = if out { Job::TakeOut } else { Job::Beside };
+    a.go(At::Install);
+    (a.pct, a.stage, a.text) = (0.0, String::new(), "Starting".into());
+    Task::run(pc::beside_it(plan, out), Msg::Step)
+}
+
 /// Only from the last screen, with everything filled in, and only once.
 fn begin_install(a: &mut App) -> Task<Msg> {
     if a.at != At::Review || !a.you_ok() {
@@ -1041,6 +1161,7 @@ fn begin_install(a: &mut App) -> Task<Msg> {
     }
     let Some(plan) = a.plan() else { return to(a, At::Drive) };
     a.go(At::Install);
+    a.job = Job::Install;
     (a.pct, a.stage, a.text) = (0.0, "disk".into(), "Starting".into());
     Task::run(pc::install(plan), Msg::Step)
 }
@@ -1235,6 +1356,32 @@ mod tests {
             see(&a);
             assert!(stops::names().contains(&a.focus), "{at:?}: {} isn't in {:?}", a.focus, stops::names());
         }
+        // the look: a home server's marked button leaves it as it is, and nothing puts the new Hearth beside it
+        for (server, main) in [(false, "beside"), (true, "leave")] {
+            a.found_old = Some(vec![look::example(server)]);
+            a.go(At::Look);
+            see(&a);
+            assert_eq!(a.focus, main);
+            assert!(stops::names().contains(&a.focus), "{:?}", stops::names());
+            assert_eq!(stops::names().iter().any(|n| n == "beside"), !server);
+            if server {
+                let _ = act(&mut a, "beside");
+                assert_eq!(a.at, At::Look, "not even when asked by name");
+                let _ = act(&mut a, "leave");
+                assert_eq!(a.modal, Some(Box_::Leave));
+                a.modal = None;
+            }
+        }
+        // "Not now", and back: the look is there again
+        a.found_old = Some(vec![look::example(false)]);
+        a.go(At::Look);
+        see(&a);
+        let _ = act(&mut a, "notnow");
+        assert_eq!(a.at, At::Wifi);
+        let _ = to(&mut a, At::Welcome);
+        let _ = act(&mut a, "next");
+        assert_eq!(a.at, At::Look);
+        a.found_old = Some(Vec::new());
         // only the free space: Enter goes on, it doesn't go back
         a.pick = Some((0, true));
         a.go(At::Confirm);
@@ -1342,8 +1489,9 @@ mod tests {
     fn everything_fits_or_slides_into_sight() {
         for (w, ht) in [(1366.0, 768.0), (1280.0, 800.0), (1280.0, 720.0), (1920.0, 1080.0), (800.0, 1280.0)] {
             let all = Rectangle::with_size(Size::new(w, ht));
-            for at in [At::Welcome, At::Wifi, At::Drive, At::Confirm, At::You, At::Time, At::Review, At::Done, At::Failed] {
+            for at in [At::Welcome, At::Look, At::Wifi, At::Drive, At::Confirm, At::You, At::Time, At::Review, At::Done, At::Failed] {
                 let mut h = Hand::new(at, w, ht);
+                h.a.found_old = Some(vec![look::example(w > 1300.0), look::example(false)]);
                 for over in ["", "box", "keyboard", "looks"] {
                     match over {
                         "box" => h.a.open_modal(if at == At::Wifi { Box_::Password(Net { name: "Casa".into(), signal: 90, locked: true, here: false }) } else { Box_::TurnOff }),

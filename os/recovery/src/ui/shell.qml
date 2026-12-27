@@ -51,6 +51,8 @@ ShellRoot {
     // The main screen as a health check (what's wrong, the suggested fix, the other tools in a grid); a narrow
     // (portrait) screen keeps the plain list.
     readonly property bool healthView: screen === "home" && !win.narrow
+    // Hearth OS from scratch, put back from this stick: its own drawing of the same screen (Board.qml).
+    readonly property bool board: healthView && !!(sys && sys.offline)
     property string pickUser: ""
     property string wifiSsid: ""
     property string pw: ""
@@ -105,18 +107,23 @@ ShellRoot {
                          sub: prev ? depName(prev) + " (" + (prev.deployedText || prev.builtText || "older") + ") instead of " + depName(cur) : "There's no previous version on this drive" });
             items.push({ label: "Start in Desktop Mode", icon: "window", act: "desktop",
                          sub: "Starts in Desktop Mode instead of Game Mode, and resets the display settings that can turn the screen black" });
-            items.push({ label: "Reset Game Mode's display settings", icon: "display", act: "resetdisplay",
+            items.push({ label: "Reset Game Mode's display settings", short: "Reset display settings", icon: "display", board: "screen", act: "resetdisplay",
                          sub: "Renderer, resolution and refresh rate back to automatic. Your games and other settings stay" });
-            items.push({ label: "Send logs to the developer", icon: "help", act: "logs",
+            if (s && s.offline) items.push({ label: "Put the system settings back", icon: "restart", board: "refresh", act: "resetsystem",
+                         sub: "For a PC that broke after changing something in the system. Accounts, passwords, Wi-Fi and the PC's name stay" });
+            items.push({ label: "Send logs to the developer", short: "Send logs", icon: "help", board: "send", act: "logs",
                          sub: "The installed system's logs from its last starts. You get a code to share" + (net.online ? "" : " · needs Wi-Fi") });
-            items.push({ label: "Reinstall Hearth OS, keeping my files", icon: "update", act: "update",
-                         sub: "Puts the newest " + (s ? s.editionLabel : "Hearth OS") + " on the drive. Keeps your games, files, settings and the versions already there" + (net.online ? "" : " · needs Wi-Fi") });
-            items.push({ label: "Copy my files off this device", icon: "folder", act: "copy", sub: "Your home folder (not games), onto a USB drive or another drive" });
-            items.push({ label: "Wi-Fi", icon: "wifi", act: "wifi", sub: net.online ? "Connected" + (net.connection ? " to " + net.connection : "") : "Not connected" });
+            items.push({ label: "Reinstall Hearth OS, keeping my files", short: "Reinstall, keeping my files", icon: "update", act: "update",
+                         sub: s && s.offline ? "Puts the Hearth OS on this USB stick on the drive. Keeps your games, files and settings" : "Puts the newest " + (s ? s.editionLabel : "Hearth OS") + " on the drive. Keeps your games, files, settings and the versions already there" + (net.online ? "" : " · needs Wi-Fi") });
+            items.push({ label: "Copy my files off this device", short: "Copy my files off", icon: "folder", act: "copy", sub: "Your home folder (not games), onto a USB drive or another drive" });
+            items.push({ label: "Wi-Fi", short: "Wi-Fi (only for sending logs)", icon: "wifi", act: "wifi", sub: net.online ? "Connected" + (net.connection ? " to " + net.connection : "") : "Not connected" });
             items.push({ label: "Factory reset", icon: "trash", act: "factory", danger: true, sub: "Erases Hearth OS and everything in it, then installs it again. Other systems on the drive stay" });
             if (systems.length > 1) items.push({ label: "Choose another Hearth OS", icon: "file", act: "systems", sub: systems.length + " found on this PC" });
             items.push({ label: "Restart", icon: "restart", act: "restart", sub: "Into the Hearth OS on the drive (take the USB stick out if this screen comes back)" });
             items.push({ label: "Power off", icon: "power", act: "poweroff", sub: "" });
+            // (that screen has its tools in its own order: docs/mockups/move-from-debian/5-recovery.png)
+            if (s && s.offline) { const order = ["previous", "desktop", "resetdisplay", "resetsystem", "copy", "logs", "wifi", "factory"], at = it => it.fix ? -1 : order.indexOf(it.act) < 0 ? 99 : order.indexOf(it.act);
+                items.map((it, i) => [at(it), i, it]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((x, i) => { items[i] = x[2]; }); }
             // The suggested fix isn't listed again among the other tools.
             const same = fx ? (fx.act === "previous" ? "previous" : fx.act) : "";
             const shown = items.filter((it, i) => it.fix || !same || it.act !== same);
@@ -156,15 +163,17 @@ ShellRoot {
                     const bk = done.filter(u => u.backup);
                     body = !done.length ? "Nothing was changed: no account's home folder could be found on that drive.\n\n" + lines.join("\n") : (work.kind === "desktop" ? "Hearth starts in Desktop Mode from now on. Once it works again, Settings › Sign-in › Start in › Game Mode switches back.\n\n" : "Game Mode's display settings are back to automatic.\n\n") + lines.join("\n") + (bk.length ? "\n\nThe old files are in " + bk[0].backup + " (" + bk.map(u => u.user).join(", ") + ")" : "");
                 }
+                else if (work.kind === "update" && r["new"] && r["new"].edition === "scratch") body = "Hearth OS from this USB stick is on the drive and starts next time." + (r.repaired ? " Your files' partition was checked and repaired." : "") + (r.kept ? " The version that was there stays too: Start the previous version brings it back." : "");
                 else if (work.kind === "update") body = (r.same ? "The newest " + r.image + " is the version you already had; it was installed again fresh and starts next time." : "Installed " + depName(r["new"]) + (r["new"].builtText ? " (built " + r["new"].builtText + ")" : "") + ". It starts next time.")
                     + " The " + (r.kept === 1 ? "version that was there stays" : r.kept + " versions that were there stay") + " on the drive: Start the previous version brings one back." + (r.lost ? " (" + r.lost + " older version" + (r.lost === 1 ? " was" : "s were") + " removed by ostree.)" : "");
+                else if (work.kind === "resetsystem") body = "The system's own settings are how Hearth comes again. Accounts, passwords, Wi-Fi and the PC's name stayed. What was changed is kept in " + r.copy + ".";
                 else if (work.kind === "copy") body = "Copied " + (r.bytes ? gb(r.bytes) + " " : "") + "to the folder " + r.folder + " on " + (r.drive || "the drive") + "." + (r.partial ? " Some files couldn't be copied (names the drive can't hold, or files that changed)." : "") + " Games, caches and Steam's folders were left out.";
                 else if (work.kind === "factory") body = "Hearth OS is installed again. Sign in as " + r.user + " (no password: set one in Settings › Users)." + (r.kept && r.kept.length ? " Nothing else on the drive was changed." : "") + " Take the USB stick out and restart.";
                 else body = "Done.";
             }
             items.push({ label: "Back to the menu", icon: "back", act: "menu", sub: "" });
-            if (ok && ["previous", "desktop", "resetdisplay", "update", "factory"].indexOf(work.kind) >= 0) items.unshift({ label: "Restart now", icon: "restart", act: "restart", sub: "Into the Hearth OS on the drive" });
-            if (!ok && (work.kind === "logs" || work.kind === "update" || work.kind === "factory") && !net.online) items.unshift({ label: "Wi-Fi", icon: "wifi", act: "wifi", sub: "Not connected" });
+            if (ok && ["previous", "desktop", "resetdisplay", "resetsystem", "update", "factory"].indexOf(work.kind) >= 0) items.unshift({ label: "Restart now", icon: "restart", act: "restart", sub: "Into the Hearth OS on the drive" });
+            if (!ok && (work.kind === "logs" || (!(sys && sys.offline) && (work.kind === "update" || work.kind === "factory"))) && !net.online) items.unshift({ label: "Wi-Fi", icon: "wifi", act: "wifi", sub: "Not connected" });
             items.push({ label: "Power off", icon: "power", act: "poweroff", sub: "" });
             return { title: ok ? (work.doneTitle || "Done") : "That didn't work", body: body, big: big, items: items, good: ok, bad: !ok };
         }
@@ -270,11 +279,14 @@ ShellRoot {
         else if (a === "resetdisplay") ask({ kind: "resetdisplay", title: "Reset Game Mode's display settings?", confirm: "Reset display settings", doneTitle: "Display settings reset",
             body: "Renderer back to automatic; Game Mode's resolution, refresh rate and saved screen modes cleared (a copy of the old files is kept). Hearth still starts in Game Mode. Everything else stays.",
             run: ["reset-display", sys.id] });
+        else if (a === "resetsystem") ask({ kind: "resetsystem", title: "Put the system settings back?", confirm: "Put them back", doneTitle: "The system settings are back",
+            body: "For a PC that broke after changing something in the system. Accounts, passwords, Wi-Fi and the PC's name stay; everything else in the system's own settings goes back to how Hearth comes. A copy is kept. Files and apps aren't touched.",
+            run: ["reset-system", sys.id] });
         else if (a === "logs") ask({ kind: "logs", title: "Send logs to the developer?", confirm: "Send logs", doneTitle: "Logs sent",
             body: "Sends the installed Hearth OS's system journal from its last three starts and Hearth's own logs. Names, e-mail addresses, passwords and sign-in tokens are taken out first. You get a code to share." + (net.online ? "" : "\n\nConnect to Wi-Fi first (Wi-Fi on the main screen)."),
             run: ["send-logs", sys.id, "Sent from Hearth Recovery"] });
         else if (a === "update") ask({ kind: "update", title: "Reinstall Hearth OS, keeping your files?", confirm: "Reinstall Hearth OS", doneTitle: "Hearth OS reinstalled",
-            body: "Downloads the newest " + sys.editionLabel + " and installs it fresh on " + sys.model + " as the version that starts next. Your games, files, accounts and settings stay (they're kept apart from the system). Every version already on the drive stays too, so Start the previous version can still bring one back. This needs Wi-Fi and takes a while (a few GB)." + (net.online ? "" : "\n\nConnect to Wi-Fi first."),
+            body: sys.offline ? "Puts the Hearth OS on this USB stick fresh on " + sys.model + ", checks your files' partition, and sets up starting up again. Your games, files, accounts and settings stay (they're kept apart from the system). No internet is needed; it takes a few minutes." : "Downloads the newest " + sys.editionLabel + " and installs it fresh on " + sys.model + " as the version that starts next. Your games, files, accounts and settings stay (they're kept apart from the system). Every version already on the drive stays too, so Start the previous version can still bring one back. This needs Wi-Fi and takes a while (a few GB)." + (net.online ? "" : "\n\nConnect to Wi-Fi first."),
             run: ["update", sys.id] });
         else if (a === "copy") {
             if (sys.users.length === 1) { pickUser = sys.users[0].name; go("drives"); driveScan(); }
@@ -319,9 +331,9 @@ ShellRoot {
             body: "Everything in this Hearth OS is deleted for good: games, saves that aren't in the cloud, files, accounts, settings and every version on the drive. This can't be undone.\n\nHold A for 3 seconds to erase " + erase + " and install " + (f.editionLabel || "Hearth OS") + " again.",
             run: ["factory-reset", sys.id, f.mode] };
         ask({ kind: "factory", title: "Erase Hearth OS and start over?", confirm: "Continue", danger: true, next: second,
-              body: "Erases " + erase + ", then downloads " + (f.editionLabel || "Hearth OS") + " and installs it again (needs Wi-Fi). The account is made again as " + f.user + " with no password."
+              body: "Erases " + erase + (sys.offline ? ", then installs the Hearth OS on this USB stick" : ", then downloads " + (f.editionLabel || "Hearth OS") + " and installs it again (needs Wi-Fi)") + ". The account is made again as " + f.user + " with no password."
                     + (whole ? " Nothing else is on this drive." : "\n\nThese stay as they are: " + f.others.join(" · ") + ".")
-                    + "\n\nCopy your files off first (Copy my files off this device) if you need them." + (net.online ? "" : "\n\nConnect to Wi-Fi first.") });
+                    + "\n\nCopy your files off first (Copy my files off this device) if you need them." + (net.online || sys.offline ? "" : "\n\nConnect to Wi-Fi first.") });
     }
 
     // ---------------------------------------------------------------- running hearth-recovery
@@ -337,7 +349,7 @@ ShellRoot {
     }
     function runDialog() {
         if (!dialog) return;
-        const titles = { previous: "Changing which version starts…", desktop: "Changing the settings…", resetdisplay: "Changing the settings…", logs: "Collecting the logs…",
+        const titles = { previous: "Changing which version starts…", desktop: "Changing the settings…", resetdisplay: "Changing the settings…", resetsystem: "Putting the settings back…", logs: "Collecting the logs…",
                          update: "Updating Hearth OS…", copy: "Copying your files…", factory: "Reinstalling Hearth OS…" };
         run(dialog.run, dialog.kind, titles[dialog.kind] || "Working…");
     }
@@ -544,7 +556,8 @@ ShellRoot {
             return JSON.stringify({ screen: app.screen, sel: app.sel, title: app.pg.title, items: app.pg.items.map(i => i.label + (i.off ? " (off)" : "")),
                                     big: app.pg.big || "", body: app.pg.body, systems: app.systems.length, busy: app.busy, work: app.work,
                                     osk: app.screen === "osk" ? { row: app.oskRow, col: app.oskCol, key: app.oskRows[app.oskRow][app.oskCol], typed: app.pw.length } : null,
-                                    net: app.net, pads: app.pads, hold: app.hold, health: app.health, healthView: app.healthView });
+                                    net: app.net, pads: app.pads, hold: app.hold, health: app.health, healthView: app.healthView, board: app.board,
+                                    spots: boardLoader.item ? boardLoader.item.spots() : [] });
         }
     }
 
@@ -588,7 +601,16 @@ ShellRoot {
             }
         }
 
+        // (loaded by its name: on Hearth OS on Debian's own recovery stick the file isn't there, and isn't needed)
+        Loader {
+            id: boardLoader
+            anchors.fill: parent
+            readonly property bool wanted: app.board
+            onWantedChanged: wanted ? setSource("Board.qml", { app: app, win: win }) : setSource("")
+        }
+
         ColumnLayout {
+            visible: !app.board
             anchors { fill: parent; leftMargin: 56 * win.u; rightMargin: 56 * win.u; topMargin: 36 * win.u; bottomMargin: 24 * win.u }
             spacing: 20 * win.u
 

@@ -3,7 +3,8 @@
 use crate::draw::{self, Icon};
 use crate::looks::{a as alpha, Frame, Vars};
 use crate::stops::{self, Kind};
-use crate::{bt, gb, osk_rows, zones, App, At, Box_, Msg, Using, F, FIELDS, LAYOUTS};
+use crate::look::{self, Can, Sign};
+use crate::{bt, gb, osk_rows, zones, App, At, Box_, Job, Msg, Using, F, FIELDS, LAYOUTS};
 use bt::{News, PadState};
 use iced::font::Weight;
 use iced::widget::{column, container, row, scrollable, space, stack, text, text_input, Column, Row, Space};
@@ -65,10 +66,16 @@ enum B {
 /// A button (.btn): the words, a picture before them, its size (54 high, or 62 for .lg).
 fn btn<'a>(a: &App, name: &str, label: &str, pic: Option<Icon>, how: B, lg: bool, off: bool) -> E<'a> {
     let v = &a.v;
-    let (mut h, mut size) = if lg { (62.0, 19.0) } else { (54.0, 17.0) };
-    if v.big {
-        (h, size) = if lg { (66.0, 20.0) } else { (60.0, 18.0) };
-    }
+    let (h, size) = match (lg, v.big) { (true, false) => (62.0, 19.0), (false, false) => (54.0, 17.0), (true, true) => (66.0, 20.0), (false, true) => (60.0, 18.0) };
+    btn_sized(a, name, label, pic, how, h, size, if lg { v.r * 1.9 } else { v.r * 1.7 }, if lg { 38.0 } else { 30.0 }, off)
+}
+/// A button of the page that's drawn as its board is, in the board's own measure (`look_size`).
+fn btn_k<'a>(a: &App, k: f32, name: &str, label: &str, pic: Option<Icon>, how: B, _lg: bool, off: bool) -> E<'a> {
+    btn_sized(a, name, label, pic, how, 66.0 * k, 23.0 * k, a.v.r * 2.5 * k, 38.0 * k, off)
+}
+#[allow(clippy::too_many_arguments)]
+fn btn_sized<'a>(a: &App, name: &str, label: &str, pic: Option<Icon>, how: B, h: f32, size: f32, round: f32, side: f32, off: bool) -> E<'a> {
+    let v = &a.v;
     let dim = if off { 0.55 } else { 1.0 };
     let on = a.now() == name;
     let ink = match how {
@@ -84,8 +91,7 @@ fn btn<'a>(a: &App, name: &str, label: &str, pic: Option<Icon>, how: B, lg: bool
     if !label.is_empty() {
         r = r.push(txt(label, size, Weight::Bold, ink).wrapping(text::Wrapping::None));
     }
-    let round = (if lg { v.r * 1.9 } else { v.r * 1.7 }).min(h / 2.0);
-    let side = if lg { 38.0 } else { 30.0 };
+    let round = round.min(h / 2.0);
     let mut c = container(r).center_y(h).padding([0.0, side]);
     c = if label.is_empty() { container(draw::icon(pic.unwrap_or(draw::POWER), ink, 20.0)).center_x(h).center_y(h) } else if label.chars().count() < 6 { container(c).center_x(120.0) } else { c };
     let el: E = match how {
@@ -162,8 +168,11 @@ const BAR: f32 = 10.0;
 
 /// A part of the page that scrolls when it doesn't fit.
 fn scroll<'a>(a: &App, inner: E<'a>) -> E<'a> {
+    scroll_(a, inner, 16.0)
+}
+fn scroll_<'a>(a: &App, inner: E<'a>, below: f32) -> E<'a> {
     let v = a.v;
-    let s = scrollable(container(inner).padding(pad(6.0, BAR, 16.0, BAR)).width(Fill)).id("page").height(Fill).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(8.0).scroller_width(8.0))).style(move |t: &Theme, s| {
+    let s = scrollable(container(inner).padding(pad(6.0, BAR, below, BAR)).width(Fill)).id("page").height(Fill).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(8.0).scroller_width(8.0))).style(move |t: &Theme, s| {
         let mut st = scrollable::default(t, s);
         st.vertical_rail.background = None;
         // (plain to see: on a small laptop there's more under the fold)
@@ -674,9 +683,108 @@ fn review<'a>(a: &'a App) -> E<'a> {
     )
 }
 
+// ------------------------------------------------------------------ the look (docs/mockups/move-from-debian/2, 2b)
+
+/// Everything there is drawn for 1920 x 1080; smaller screens get it smaller, down to what can still be read.
+fn look_size(a: &App) -> f32 {
+    (a.size.width / 1920.0).min(a.size.height / 1080.0).clamp(0.62, 2.0)
+}
+fn spaced<'a>(s: &str, size: f32, c: Color) -> E<'a> {
+    Row::with_children(s.chars().map(|x| if x == ' ' { gap(size * 0.42, 1.0).into() } else { txt(x, size, Weight::Bold, c).into() })).spacing(size * 0.16).into()
+}
+fn found<'a>(v: &Vars, k: f32, l: &look::Line, last: bool) -> E<'a> {
+    let (i, c) = match l.sign { Sign::Yes => (draw::CHECK, v.ok), Sign::Mind => (draw::MIND, v.warm), Sign::No => (draw::CROSS, v.danger) };
+    let dot = container(draw::icon(i, c, 20.0 * k)).center_x(36.0 * k).center_y(36.0 * k).style(style(alpha(c, 0.16), 18.0 * k, None, Shadow::default()));
+    let mut words = Column::new().spacing(3.0 * k);
+    if !l.title.is_empty() {
+        words = words.push(txt(&l.title, 20.0 * k, Weight::Semibold, v.text).line_height(1.2));
+    }
+    words = words.push(txt(&l.text, 17.0 * k, Weight::Normal, v.muted).line_height(1.35));
+    let r = container(row![dot, words.width(Fill)].spacing(18.0 * k).align_y(Center)).padding([13.0 * k, 0.0]);
+    if last { r.into() } else { column![r, container(space()).height(1.0).width(Fill).style(style(alpha(v.text, 0.06), 0.0, None, Shadow::default()))].into() }
+}
+fn look_<'a>(a: &'a App) -> E<'a> {
+    let v = &a.v;
+    let k = look_size(a);
+    let side = 70.0 * k;
+    let pill = container(row![draw::icon(draw::USB, v.text, 25.0 * k), txt("From the USB stick", 19.0 * k, Weight::Normal, v.text)].spacing(10.0 * k).align_y(Center)).center_y(44.0 * k).padding([0.0, 20.0 * k]).style(style(alpha(v.text, 0.055), 24.0 * k, None, Shadow::default()));
+    let head = container(row![draw::mark(46.0 * k), txt("Hearth OS", 25.0 * k, Weight::Bold, v.text), txt("The new Hearth on this PC", 20.0 * k, Weight::Normal, v.muted), space().width(Fill), pill].spacing(16.0 * k).align_y(Center)).padding(pad(34.0 * k, side, 0.0, side));
+    let Some(old) = a.old() else {
+        let c = column![
+            container(column![spaced("NOTHING HAS CHANGED YET", 17.0 * k, v.warm), gap(1.0, 12.0 * k), title_("Looking at this PC…", 52.0 * k, v.text, 1.12, XL, false), txt("What's on its drives, and what would come along. This takes a few seconds.", 22.0 * k, Weight::Normal, v.muted)]).padding([42.0 * k, side]),
+            space().height(Fill), container(acts(vec![btn_k(a, k, "notnow", "Not now", None, B::Plain, true, false)])).padding(pad(0.0, side, 82.0 * k, side)),
+        ];
+        return column![head, c].into();
+    };
+    let p = look::page(old);
+    let card = |t: &str, l: &[look::Line]| -> E<'a> {
+        let mut c = Column::new().push(container(txt(t, 30.0 * k, Weight::Bold, v.text).line_height(1.2)).padding([6.0 * k, 0.0]));
+        for (i, x) in l.iter().enumerate() {
+            c = c.push(found(v, k, x, i + 1 == l.len()));
+        }
+        panel(v, v.panel, v.line, container(c).padding([18.0 * k, 32.0 * k]).width(Fill), false)
+    };
+    // The drive as it would be: used now, free after, and the new Hearth's part. (Portions of a thousand.)
+    let all = (p.used + p.left + p.takes).max(1);
+    let part = |n: u64| ((n as f64 / all as f64 * 1000.0) as u16).max(1);
+    let round = 11.0 * k;
+    let seg = |n: u64, bg: Background, first: bool, last: bool| {
+        let (l, r) = (if first { round } else { 0.0 }, if last { round } else { 0.0 });
+        let radius = iced::border::Radius { top_left: l, bottom_left: l, top_right: r, bottom_right: r };
+        container(space()).height(22.0 * k).width(Length::FillPortion(part(n))).style(move |_: &Theme| container::Style { background: Some(bg), border: Border { radius, ..Default::default() }, ..Default::default() })
+    };
+    let blue = Color::from_rgb8(0x6f, 0xa3, 0xff);
+    let mut bar = row![seg(p.used, blue.into(), true, false), seg(p.left, alpha(blue, 0.28).into(), false, p.takes == 0)];
+    if p.takes > 0 {
+        bar = bar.push(seg(p.takes, draw::across(v.accent, v.btn_hi), false, true));
+    }
+    let key = |c: Color, t: String| row![container(space().width(12.0 * k).height(12.0 * k)).style(style(c, 1.0, None, Shadow::default())), txt(t, 17.0 * k, Weight::Normal, v.muted)].spacing(8.0 * k).align_y(Center);
+    let room = column![
+        row![txt(format!("Room on {}", p.model), 23.0 * k, Weight::Bold, v.text).width(Fill), txt(p.room(), 18.0 * k, Weight::Normal, v.muted)].spacing(16.0 * k).align_y(Center), gap(1.0, 18.0 * k),
+        container(bar).style(style(alpha(v.text, 0.07), round, None, Shadow::default())), gap(1.0, 14.0 * k),
+        row![key(blue, "Hearth OS now, and your files".into()), key(v.accent, p.new_room())].spacing(28.0 * k),
+    ];
+    let room = panel(v, v.panel, v.line, container(room).padding([28.0 * k, 32.0 * k]).width(Fill), false);
+    let right: E = if p.used + p.free > 0 { column![card(p.side_title, &p.side), room].spacing(26.0 * k).into() } else { card(p.side_title, &p.side) };
+    let tall = a.size.width < a.size.height * 1.15;
+    let cards: E = match (p.comes.is_empty(), tall) {
+        (true, _) => right,
+        (_, true) => column![card("What comes along", &p.comes), right].spacing(26.0 * k).into(),
+        _ => row![container(card("What comes along", &p.comes)).width(Length::FillPortion(1)), container(right).width(Length::FillPortion(1))].spacing(30.0 * k).into(),
+    };
+    let mut b: Vec<E> = Vec::new();
+    if a.found_old.as_ref().is_some_and(|l| l.len() > 1) {
+        b.push(btn_k(a, k, "nextold", "The other one", None, B::Ghost, false, false));
+    }
+    match p.can {
+        Can::Move => b.extend([btn_k(a, k, "notnow", "Not now", None, B::Plain, true, false), btn_k(a, k, "beside", "Put the new Hearth beside it", None, B::Main, true, false)]),
+        Can::GoOn => b.extend([btn_k(a, k, "takeout", "Take the new Hearth out", None, B::Plain, true, false), btn_k(a, k, "beside", "Go on with it", None, B::Main, true, false)]),
+        Can::There => b.extend([btn_k(a, k, "takeout", "Take the new Hearth out", None, B::Plain, true, false), btn_k(a, k, "beside", "Start it once more", None, B::Main, true, false)]),
+        // ("Put the new Hearth beside it anyway" waits for the owner: 2c-home-server-anyway-undecided.png)
+        Can::Server => b.push(btn_k(a, k, "leave", "Leave this PC as it is", None, B::Main, true, false)),
+        Can::Not => b.extend([btn_k(a, k, "notnow", "Not now", None, B::Plain, true, false), btn_k(a, k, "lookagain", "Look again", None, B::Main, true, false)]),
+    }
+    let back = row![
+        pic(v, draw::BACK, 52.0 * k, 27.0 * k),
+        column![txt("How to go back", 18.0 * k, Weight::Bold, v.text), txt("Restart: the Hearth you have now starts. “Take the new Hearth out” gives its room back.", 18.0 * k, Weight::Normal, v.muted)].spacing(3.0 * k).width(Fill)
+    ].spacing(16.0 * k).align_y(Center);
+    let foot: E = if tall { column![back, acts(b)].spacing(14.0 * k).into() } else { row![container(back).width(Fill), Row::with_children(b).spacing(18.0 * k).align_y(Center)].spacing(24.0 * k).align_y(Center).into() };
+    let top_ = column![spaced("NOTHING HAS CHANGED YET", 17.0 * k, v.warm), gap(1.0, 12.0 * k), title_(p.title.clone(), 52.0 * k, v.text, 1.12, XL, false), gap(1.0, 12.0 * k), txt(p.lead.clone(), 22.0 * k, Weight::Normal, v.muted).line_height(1.5)];
+    column![head, container(top_).padding(pad(42.0 * k, side, 28.0 * k - 6.0, side)), container(scroll_(a, cards, 2.0)).height(Fill).padding([0.0, side - BAR]), container(foot).padding(pad(0.0, side, 80.0 * k, side))].into()
+}
+
+/// What's done, step by step, for each job: its name, and the engine's own words for it.
+fn steps_of(j: Job) -> &'static [(&'static str, &'static str)] {
+    match j {
+        Job::Install => &[("Preparing the drive", "disk format"), ("Copying Hearth OS", "download"), ("Setting up the boot menu", "boot"), ("Your account and settings", "user"), ("Finishing up", "finish done")],
+        Job::Beside => &[("Keeping your files as they are now", "snapshot server apps"), ("Making room beside Hearth OS", "room disk format"), ("Copying the new Hearth", "download"), ("Setting up starting up", "boot"), ("Your account and settings", "user own"), ("Finishing up", "finish done")],
+        Job::TakeOut => &[("Taking the new Hearth out", "undo"), ("Giving its room back", "done")],
+    }
+}
+
 fn install<'a>(a: &'a App) -> E<'a> {
     let v = &a.v;
-    let steps = [("Preparing the drive", "disk format"), ("Copying Hearth OS", "download"), ("Setting up the boot menu", "boot"), ("Your account and settings", "user"), ("Finishing up", "finish done")];
+    let steps = steps_of(a.job);
     let now = steps.iter().position(|s| s.1.split(' ').any(|x| x == a.stage)).unwrap_or(0);
     let mut list = Column::new().spacing(13.0);
     for (i, s) in steps.iter().enumerate() {
@@ -692,7 +800,7 @@ fn install<'a>(a: &'a App) -> E<'a> {
     let pct = a.pct.clamp(0.0, 100.0);
     let big = if a.size.width <= 860.0 { 96.0 } else { 124.0 };
     let left = column![
-        eyebrow("INSTALLING", v.accent), gap(1.0, 10.0), row![crate::tight::title(format!("{pct:.0}"), big, hearth_ui::ui::weight(Weight::Black), v.text, 1.0, -0.04, false), container(txt("%", big / 2.0, Weight::Black, v.warm).line_height(1.0)).padding(pad(0.0, 0.0, big * 0.08, 0.0))].align_y(iced::Bottom), gap(1.0, 8.0),
+        eyebrow(match a.job { Job::Install => "INSTALLING", Job::Beside => "PUTTING THE NEW HEARTH BESIDE IT", Job::TakeOut => "TAKING IT OUT" }, v.accent), gap(1.0, 10.0), row![crate::tight::title(format!("{pct:.0}"), big, hearth_ui::ui::weight(Weight::Black), v.text, 1.0, -0.04, false), container(txt("%", big / 2.0, Weight::Black, v.warm).line_height(1.0)).padding(pad(0.0, 0.0, big * 0.08, 0.0))].align_y(iced::Bottom), gap(1.0, 8.0),
         txt(&a.text, 18.0, Weight::Normal, v.muted), gap(1.0, 30.0), list,
     ];
     let bar = row![container(space()).height(4.0).width(Length::FillPortion((pct * 10.0) as u16 + 1)).style(style(draw::across(v.accent, v.btn_hi), 0.0, None, Shadow::default())), container(space()).height(4.0).width(Length::FillPortion(((100.0 - pct) * 10.0) as u16 + 1)).style(style(v.panel2, 0.0, None, Shadow::default()))];
@@ -702,9 +810,14 @@ fn install<'a>(a: &'a App) -> E<'a> {
 fn done<'a>(a: &'a App) -> E<'a> {
     let v = &a.v;
     let tip = container(line(a, "", Some(draw::USB), "Take out the USB stick".into(), "Then choose Restart now".into(), space().into())).width(520.0);
+    let (eye, title, words) = match a.job {
+        Job::Install => ("INSTALLED", "Hearth OS\nis ready.", "Take out the USB stick, then restart. Sign in to Steam in Hearth OS and your games are waiting."),
+        Job::Beside => ("IT'S BESIDE IT", "The new Hearth\nis ready.", "Take out the USB stick, then restart. The new Hearth starts once, for you to look around. After that the Hearth you have now starts again, until you say “Keep using this one”."),
+        Job::TakeOut => ("TAKEN OUT", "Everything is\nas it was.", "The new Hearth is gone and the drive has its room back. Take out the USB stick, then restart into the Hearth you have."),
+    };
     let left = column![
-        eyebrow("INSTALLED", v.ok), gap(1.0, 14.0), title_("Hearth OS\nis ready.", if a.size.width <= 860.0 { 48.0 } else if v.big { 70.0 } else { 62.0 }, v.text, 1.0, XL, false), gap(1.0, 16.0),
-        txt("Take out the USB stick, then restart. Sign in to Steam in Hearth OS and your games are waiting.", if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45).width(Length::Fixed(520.0)), gap(1.0, 28.0), tip, gap(1.0, 22.0),
+        eyebrow(eye, v.ok), gap(1.0, 14.0), title_(title, if a.size.width <= 860.0 { 48.0 } else if v.big { 70.0 } else { 62.0 }, v.text, 1.0, XL, false), gap(1.0, 16.0),
+        txt(words, if v.big { 20.0 } else { 18.0 }, Weight::Normal, v.muted).line_height(1.45).width(Length::Fixed(520.0)), gap(1.0, 28.0), tip, gap(1.0, 22.0),
         row![btn(a, "restart", "Restart now", None, B::Main, true, false), btn(a, "off", "Turn off", None, B::Plain, false, false)].spacing(8.0).align_y(Center),
     ];
     stack![big_flame(a, true), container(left).center_y(Fill).padding(pad(0.0, 0.0, 40.0, if a.size.width <= 860.0 { 28.0 } else { 70.0 }))].into()
@@ -713,8 +826,8 @@ fn done<'a>(a: &'a App) -> E<'a> {
 fn failed<'a>(a: &'a App) -> E<'a> {
     let v = &a.v;
     let c = column![
-        sign(draw::WARN, v.danger), gap(1.0, 22.0), title_("The install stopped", if v.big { 52.0 } else { 46.0 }, v.text, 1.05, H1, false), gap(1.0, 10.0),
-        txt(&a.error, 18.0, Weight::Normal, v.muted).line_height(1.45).align_x(Center), gap(1.0, 24.0), row![btn(a, "off", "Turn off", None, B::Ghost, false, false), btn(a, "again", "Back to the drives", None, B::Main, false, false)].spacing(8.0),
+        sign(draw::WARN, v.danger), gap(1.0, 22.0), title_(match a.job { Job::Install => "The install stopped", Job::Beside => "It stopped partway", Job::TakeOut => "It couldn't all be taken out" }, if v.big { 52.0 } else { 46.0 }, v.text, 1.05, H1, false), gap(1.0, 10.0),
+        txt(&a.error, 18.0, Weight::Normal, v.muted).line_height(1.45).align_x(Center), gap(1.0, 24.0), row![btn(a, "off", "Turn off", None, B::Ghost, false, false), btn(a, "again", if a.job == Job::Install { "Back to the drives" } else { "Look again" }, None, B::Main, false, false)].spacing(8.0),
     ];
     container(c.align_x(Center).max_width(780)).center(Fill).padding(pad(40.0, 40.0, 66.0, 40.0)).into()
 }
@@ -728,6 +841,14 @@ fn modal<'a>(a: &'a App, b: &'a Box_) -> E<'a> {
         Box_::TurnOff => column![
             h2("Turn off this PC?".into()), gap(1.0, 6.0), txt(match a.at { At::Done => "Hearth OS is installed: it starts the next time you turn it on.", At::Failed => "Hearth OS isn't installed yet: start from this USB stick again to go on.", _ => "Nothing was changed on it." }, 16.0, Weight::Normal, v.muted), gap(1.0, 16.0),
             acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Turn off", None, B::Main, false, false)]),
+        ],
+        Box_::Leave => column![
+            h2("Restart into the Hearth you have?".into()), gap(1.0, 6.0), txt("Nothing was changed on this PC. Take out the USB stick when the screen goes dark.", 15.0, Weight::Normal, v.muted),
+            acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Restart", None, B::Main, false, false)]),
+        ],
+        Box_::TakeOut => column![
+            h2("Take the new Hearth out?".into()), gap(1.0, 6.0), txt("The Hearth OS you had gets its room back. Your files stay; what's only in the new Hearth goes: apps you got there, its browser's pages and passwords, and system settings made there.", 15.0, Weight::Normal, v.muted).line_height(1.4),
+            acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Take it out", None, B::Main, false, false)]),
         ],
         Box_::Password(n) => column![
             h2(format!("Password for {}", n.name)), gap(1.0, 6.0), txt("The network's Wi-Fi password.", 15.0, Weight::Normal, v.muted), gap(1.0, 14.0), input(a, F::Wifi, "", ""),
@@ -773,14 +894,16 @@ fn keyboard<'a>(a: &'a App, f: F) -> E<'a> {
 /// The line at the bottom: what the keys do now.
 fn hints<'a>(a: &'a App) -> E<'a> {
     let v = &a.v;
-    let size = if v.big { 15.5 } else { 14.0 };
+    // (the look's page is drawn in its board's measure, and so are the keys under it)
+    let f = if a.at == At::Look && a.osk.is_none() && !a.picker { look_size(a) * 1.34 } else { 1.0 };
+    let size = (if v.big { 15.5 } else { 14.0 }) * f;
     let pad_ = a.using == Using::Pad;
     let k = |key: &str, what: &str| -> E<'a> {
-        let cap = container(txt(key, 12.0, Weight::Bold, v.text)).center_x(if key.chars().count() == 1 { Length::Fixed(26.0) } else { Length::Shrink }).center_y(26.0).padding([0.0, 6.0]).style(style(v.panel3, 13.0, None, Shadow::default()));
-        row![cap, txt(what, size, Weight::Normal, v.muted)].spacing(7.0).align_y(Center).into()
+        let cap = container(txt(key, 12.0 * f, Weight::Bold, v.text)).center_x(if key.chars().count() == 1 { Length::Fixed(26.0 * f) } else { Length::Shrink }).center_y(26.0 * f).padding([0.0, 6.0 * f]).style(style(v.panel3, 13.0, None, Shadow::default()));
+        row![cap, txt(what, size, Weight::Normal, v.muted)].spacing(7.0 * f).align_y(Center).into()
     };
     let offline = matches!(&a.drives, Some(Ok(d)) if d["offline"] == true);
-    let mut left = if offline { "Everything is on this USB stick: no internet needed" } else { "" };
+    let mut left = if a.at == At::Look { "" } else if offline { "Everything is on this USB stick: no internet needed" } else { "" };
     let h: Vec<E> = if a.osk.is_some() {
         if pad_ { vec![k("Ⓐ", "Type"), k("Ⓧ", "Delete"), k("Ⓨ", "Shift"), k("☰", "Done"), k("Ⓑ", "Close")] } else { vec![k("Enter", "Type"), k("Esc", "Close")] }
     } else if a.picker {
@@ -819,11 +942,11 @@ fn hints<'a>(a: &'a App) -> E<'a> {
     };
     // A finger has no keys to be told about.
     let h = if a.using == Using::Finger { Vec::new() } else { h };
-    let mut r = Row::new().spacing(22.0).align_y(Center).push(txt(left, size, Weight::Normal, v.muted).width(Fill));
+    let mut r = Row::new().spacing(22.0 * f).align_y(Center).push(txt(left, size, Weight::Normal, v.muted).width(Fill));
     for x in h {
         r = r.push(x);
     }
-    column![space().height(Fill), container(r).center_y(58.0).padding([0.0, 44.0]).width(Fill)].into()
+    column![space().height(Fill), container(r).center_y(if a.at == At::Look { 70.0 * f } else { 58.0 }).padding([0.0, if a.at == At::Look { 70.0 * look_size(a) } else { 44.0 }]).width(Fill)].into()
 }
 
 /// The bar at the top of the middle screens: the flame, the name, and the steps.
@@ -851,6 +974,7 @@ pub fn view(a: &App) -> E<'_> {
     let page = match a.at {
         At::Splash => splash(),
         At::Welcome => welcome(a),
+        At::Look => look_(a),
         At::Wifi => internet(a),
         At::Drive => drive(a),
         At::Confirm => confirm(a),
@@ -889,5 +1013,5 @@ pub fn view(a: &App) -> E<'_> {
         all = all.push(column![space().height(Fill), container(c).center_x(Fill), gap(1.0, 76.0)]);
     }
     stops::made();
-    stops::hands(all)
+    iced::widget::sensor(stops::hands(all)).on_show(Msg::Size).on_resize(Msg::Size).into()
 }

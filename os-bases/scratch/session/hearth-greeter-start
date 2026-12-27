@@ -21,4 +21,6 @@ if [ "$1" = installer ]; then
     exec sleep infinity'
 fi
 [ "$(hearth-people list 2>/dev/null)" = "[]" ] && export HEARTH_GREETER_DIR=/usr/share/hearth/first-start
+# Their folders are on a part of the drive that can't be opened: nobody can sign in, so the page says why and what to do instead.
+[ -s /run/hearth/home-missing ] && [ -f /usr/share/hearth/files-missing/shell.qml ] && export HEARTH_GREETER_DIR=/usr/share/hearth/files-missing
 exec /usr/libexec/nimbus/hearth-greeter
