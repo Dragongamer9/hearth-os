@@ -715,7 +715,19 @@ ShellRoot {
                 putBack.running = true;
             }
         }
-        Process { id: putBack }
+        // A TV that kept dropping out gets one more try once it has been still for a while (hearth-screens says when)
+        property var late: []
+        Timer { id: lateTry; onTriggered: { for (const n of reconnect.late) if (reconnect.names.indexOf(n) >= 0) reconnect.back[n] = true; settle.restart(); } }
+        Process {
+            id: putBack
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    let r = null;
+                    try { r = JSON.parse(text); } catch (e) {}
+                    if (r && r.again) { reconnect.late = r.again.names; lateTry.interval = r.again.in * 1000; lateTry.restart(); }
+                }
+            }
+        }
     }
 
     Component.onCompleted: {
