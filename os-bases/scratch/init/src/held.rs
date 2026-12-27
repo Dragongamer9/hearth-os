@@ -9,7 +9,7 @@ use std::io::{Error, Result};
 use std::os::unix::fs::FileExt;
 use std::path::Path;
 
-use crate::{btrfs, drives};
+use crate::{btrfs, drives, early};
 
 /// Which kinds this system opens, one a line: an update, going back and Recovery look here before a system goes on a PC (slots stay startable).
 pub const OPENS: &str = "/usr/share/hearth/files-kinds";
@@ -119,6 +119,24 @@ pub fn options(dev: &str) -> String {
     format!("compress=zstd:1{}", if dev.starts_with("/dev/mmcblk") { ",nodiscard" } else { "" })
 }
 
+/// Asks `mount` for its records of a moment before, to write.
+pub const OLDER: libc::c_ulong = libc::MS_NOATIME | libc::MS_REMOUNT;
+
+/// One step's mount at `at`. The kernel looks for its older records only when it's opened to read; once they're found it can be opened to write
+/// too, and nothing is written before that. When it can't be, it's closed again.
+pub fn step(dev: &str, at: &str, flags: libc::c_ulong, options: &str) -> Result<()> {
+    if flags & libc::MS_REMOUNT == 0 {
+        return early::mount(dev, at, "btrfs", flags, options);
+    }
+    let flags = flags & !libc::MS_REMOUNT;
+    early::mount(dev, at, "btrfs", flags | libc::MS_RDONLY, &format!("{options},rescue=usebackuproot"))?;
+    early::mount(dev, at, "btrfs", flags | libc::MS_REMOUNT, options).inspect_err(|_| {
+        if let Ok(c) = std::ffi::CString::new(at) {
+            unsafe { libc::umount2(c.as_ptr(), 0) };
+        }
+    })
+}
+
 /// The steps. `mount` tries one (flags, options); `mend` puts a damaged first block right from its copy.
 pub fn open(says: Says, options: &str, mount: &mut dyn FnMut(libc::c_ulong, &str) -> Result<()>, mend: &mut dyn FnMut() -> bool) -> Result<Opened> {
     if says == Says::Damaged {
@@ -128,10 +146,10 @@ pub fn open(says: Says, options: &str, mount: &mut dyn FnMut(libc::c_ulong, &str
         Ok(()) => return Ok(Opened::Whole),
         Err(e) => e,
     };
-    if mount(libc::MS_NOATIME, &format!("{options},rescue=usebackuproot")).is_ok() {
+    if mount(OLDER, options).is_ok() {
         return Ok(Opened::Older);
     }
-    for o in ["rescue=nologreplay", "rescue=usebackuproot:all"] {
+    for o in ["rescue=nologreplay", "rescue=usebackuproot,rescue=nologreplay", "rescue=usebackuproot,rescue=all"] {
         if mount(libc::MS_NOATIME | libc::MS_RDONLY, o).is_ok() {
             return Ok(Opened::ToRead);
         }
@@ -262,6 +280,7 @@ mod tests {
         let run = |works: &dyn Fn(bool, &str) -> bool, says: Says| {
             let (mut tried, mut mended) = (Vec::new(), 0);
             let r = open(says, "compress=zstd:1", &mut |f, o| {
+                let o = if f == OLDER { "older" } else { o };
                 tried.push((f & libc::MS_RDONLY != 0, o.to_string()));
                 if works(f & libc::MS_RDONLY != 0, o) { Ok(()) } else { Err(Error::from_raw_os_error(libc::EIO)) }
             }, &mut || { mended += 1; true });
@@ -270,11 +289,11 @@ mod tests {
         let is = Says::Is(Kind::Btrfs);
         assert_eq!(run(&|_, _| true, is), (Some(Opened::Whole), vec![(false, "compress=zstd:1".into())], 0));
         assert_eq!(run(&|_, _| true, Says::Damaged).2, 1);
-        assert_eq!(run(&|_, o| o.contains("usebackuproot"), is).0, Some(Opened::Older));
+        assert_eq!(run(&|_, o| o == "older", is).0, Some(Opened::Older));
         assert_eq!(run(&|ro, o| ro && o == "rescue=nologreplay", is).0, Some(Opened::ToRead));
-        let (r, tried, _) = run(&|ro, o| ro && o == "rescue=usebackuproot:all", is);
-        assert_eq!((r, tried.len()), (Some(Opened::ToRead), 4));
-        assert!(tried[2..].iter().all(|t| t.0), "the last two write nothing");
+        let (r, tried, _) = run(&|ro, o| ro && o == "rescue=usebackuproot,rescue=all", is);
+        assert_eq!((r, tried.len()), (Some(Opened::ToRead), 5));
+        assert!(tried[2..].iter().all(|t| t.0), "the last three write nothing");
         assert_eq!(run(&|_, _| false, is).0, None);
         let w = make_words("/dev/mmcblk0p4", 60 << 30);
         assert_eq!((w[9].as_str(), w[10].as_str(), w.len()), ("62277025792", "-K", 12));

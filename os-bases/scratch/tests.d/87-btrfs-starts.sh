@@ -77,7 +77,7 @@ FROM="$w/bt-off.img" try first-old-ext4 first-old-ext4 "had a damaged first bloc
 try first-block-cut first "what was saved in the last seconds may be missing"
 try one-copy one-copy - "$there && $all && btrfs scrub start -B /data; btrfs device stats /data; echo SCRUBBED"
 try log log "can only be read"
-try newest newest "as it was a moment before"
+try newest newest "as it was a moment before" "$there"; has bt-newest "a moment before"
 FROM="$w/bt-try.img" try newest-again none -            # and the next start is an ordinary one
 # everything that says where anything is, gone: Hearth starts, says so, and wrote nothing there
 try all-roots all-roots "nothing on it was changed" 'echo STILL-STARTS'

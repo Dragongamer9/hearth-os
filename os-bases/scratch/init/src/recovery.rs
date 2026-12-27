@@ -56,7 +56,7 @@ fn open(dev: &str, name: &str, kind: &str, write: bool, options: &str) -> R<Moun
     let o = [options, own].iter().filter(|o| !o.is_empty()).copied().collect::<Vec<_>>().join(",");
     let r = mount(dev, &at.to_string_lossy(), kind, flags, &o);
     // A damaged Btrfs, to read what can be read of it.
-    let r = ["rescue=usebackuproot:nologreplay", "rescue=usebackuproot:all"].iter().filter(|_| kind == "btrfs" && !write).fold(r, |r, how| {
+    let r = ["rescue=usebackuproot,rescue=nologreplay", "rescue=usebackuproot,rescue=all"].iter().filter(|_| kind == "btrfs" && !write).fold(r, |r, how| {
         r.or_else(|_| mount(dev, &at.to_string_lossy(), kind, flags, &[options, how].iter().filter(|o| !o.is_empty()).copied().collect::<Vec<_>>().join(",")))
     });
     r.map_err(|e| format!("{dev} can't be opened ({e})"))?;
@@ -528,7 +528,7 @@ fn mend_btrfs(s: &Sys, dev: &str) -> R<bool> {
     let to = at.to_string_lossy().into_owned();
     let safe = libc::MS_NOSUID | libc::MS_NODEV;
     let open_it = || {
-        let r = held::open(s.files, &held::options(dev), &mut |flags, o| mount(dev, &to, "btrfs", flags | safe, o), &mut || first_block(dev));
+        let r = held::open(s.files, &held::options(dev), &mut |flags, o| held::step(dev, &to, flags | safe, o), &mut || first_block(dev));
         if r.is_ok() {
             unsafe { libc::sync() };
             drop(Mounted(at.clone()));

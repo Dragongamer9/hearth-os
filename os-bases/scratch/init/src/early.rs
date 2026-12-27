@@ -191,7 +191,7 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
     };
     let opened = held::open(says, &held::options(dev), &mut |flags, options| {
         if flags & libc::MS_RDONLY == 0 {
-            return mount(dev, "/data", "btrfs", flags, options);
+            return held::step(dev, "/data", flags, options);
         }
         std::fs::create_dir_all(held::BENEATH)?;
         mount(dev, held::BENEATH, "btrfs", flags, options)
