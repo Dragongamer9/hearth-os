@@ -3,7 +3,10 @@
 //! only while it shows), drawn on the CPU into shared memory, nothing at all while the PC is locked and Turn off when
 //! the PC sleeps or locks is on. It never takes the keyboard or the pointer.
 //!
-//! In Desktop Mode (labwc) the picture is a layer-shell surface on the cooler's screen only. Steam's Game Mode
+//! In Desktop Mode the screen is borrowed from labwc or Firebox (`borrow`; the owner, Dec 27, 2026: "have it where an
+//! AIO screen can't be used by apps, mouse etc"): hearth-cooler-kms (with the Session part) asks for it and shows the
+//! same picture file as in Game Mode, and the desktop doesn't have that screen any more. When it isn't lent, the picture
+//! is a layer-shell surface on the cooler's screen only, far from the others, and the Screen page says so. Steam's Game Mode
 //! (gamescope) drives one screen and turns the others off, so there the same picture goes to
 //! $XDG_RUNTIME_DIR/hearth/cooler-frame, and Hearth's gamescope (hosts/gamescope-hearth, with the Session part) leases
 //! the cooler's screen to hearth-cooler-kms, which shows it; without it the cooler's screen is dark in Game Mode and
@@ -394,6 +397,160 @@ mod wl {
     }
 }
 
+// ------------------------------------------------------------------ the screen borrowed from the desktop
+
+/// The helper's own unit, apart from the faces' service: the app starting again never gives the screen back.
+pub const LENT_UNIT: &str = "hearth-cooler-lent.service";
+
+/// "DP-3" and the process that holds it, from cooler-frame.leased.
+fn parse_leased(t: &str) -> Option<(String, u32)> {
+    let mut l = t.lines();
+    let name = l.next()?.trim().to_string();
+    let pid = l.next()?.trim().parse().ok()?;
+    (!name.is_empty()).then_some((name, pid))
+}
+
+/// The screen that's borrowed right now (its helper is really running, not only its mark left behind).
+pub fn lent_now() -> Option<String> {
+    let (name, pid) = parse_leased(&std::fs::read_to_string(frame_file().with_extension("leased")).ok()?)?;
+    // (the kernel keeps a program's first 15 letters)
+    std::fs::read_to_string(format!("/proc/{pid}/comm")).ok().filter(|c| c.trim() == "hearth-cooler-k").map(|_| name)
+}
+
+/// hearth-cooler-kms of the session in use: the Hearth Store's copy, next to its nimbus-session.
+fn kms_program() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("HEARTH_COOLER_KMS") {
+        return Some(PathBuf::from(p));
+    }
+    let s = hearth_g15::run_out(&["/usr/libexec/hearth/hearth-part", "path", "hearth-session", "/usr/bin/nimbus-session"], 5)?;
+    let p = PathBuf::from(s.trim()).parent()?.join("gamescope/hearth-cooler-kms");
+    p.exists().then_some(p)
+}
+
+/// Where a helper that borrowed the screen but couldn't draw on it is remembered (its path, then why), so the next
+/// sign-in shows the faces the old way. Look again forgets it; a newer Session part is tried by itself.
+fn lent_failed_file() -> PathBuf {
+    gamescope_failed_file().with_file_name("cooler-lent-failed")
+}
+pub fn lent_try_again() {
+    let _ = std::fs::remove_file(lent_failed_file());
+}
+
+fn user_systemd(args: &[&str]) -> bool {
+    let mut v = vec!["systemctl".to_string(), "--user".into()];
+    v.extend(args.iter().map(|s| s.to_string()));
+    hearth_ui::run::blocking(&v).ok
+}
+
+/// Borrows the cooler's screen (or finds it borrowed already). Err: why not, in plain words.
+pub fn borrow(name: &str) -> Result<(), String> {
+    if lent_now().as_deref() == Some(name) {
+        return Ok(());
+    }
+    let old = "it needs the Session update from the Hearth Store";
+    let kms = kms_program().ok_or(old)?;
+    let k = kms.to_string_lossy().to_string();
+    if hearth_g15::run_out(&[&k, "--version"], 5).map(|v| v.trim() == "hearth-cooler-kms 1").unwrap_or(true) {
+        return Err(old.into());
+    }
+    if std::fs::read_to_string(lent_failed_file()).map(|t| t.lines().next() == Some(&k)).unwrap_or(false) {
+        return Err("the graphics card couldn't draw on it when it was borrowed. Look again tries once more".into());
+    }
+    let leased = frame_file().with_extension("leased");
+    if let Some(d) = leased.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    user_systemd(&["stop", LENT_UNIT]);
+    user_systemd(&["reset-failed", LENT_UNIT]);
+    let _ = std::fs::remove_file(&leased);
+    let mut cmd = vec!["systemd-run".to_string(), "--user".into(), "--quiet".into(), format!("--unit={LENT_UNIT}"), "--property=Nice=10".into(), "--property=RemainAfterExit=no".into()];
+    for v in ["WAYLAND_DISPLAY", "XDG_RUNTIME_DIR"] {
+        if let Ok(x) = std::env::var(v) {
+            cmd.push(format!("--setenv={v}={x}"));
+        }
+    }
+    cmd.extend([k.clone(), "--wayland".into(), "--connector".into(), name.to_string()]);
+    let o = hearth_ui::run::blocking(&cmd);
+    if !o.ok {
+        return Err(format!("its helper didn't start ({})", o.why()));
+    }
+    for _ in 0..30 {
+        std::thread::sleep(Duration::from_millis(200));
+        if lent_now().as_deref() == Some(name) {
+            return Ok(());
+        }
+        let code = hearth_g15::run_out(&["systemctl", "--user", "show", "-p", "ActiveState", "-p", "ExecMainStatus", LENT_UNIT], 3).unwrap_or_default();
+        if code.contains("ActiveState=failed") {
+            return Err(if code.lines().any(|l| l == "ExecMainStatus=1") {
+                let f = lent_failed_file();
+                if let Some(d) = f.parent() {
+                    let _ = std::fs::create_dir_all(d);
+                }
+                let _ = std::fs::write(&f, format!("{k}\nborrowed, but nothing could be drawn on it\n"));
+                "the graphics card couldn't draw on it when it was borrowed".into()
+            } else {
+                "the desktop or the graphics driver doesn't lend it".into()
+            });
+        }
+    }
+    give_back();
+    Err("its helper didn't answer".into())
+}
+
+/// The screen given back to the desktop.
+pub fn give_back() {
+    user_systemd(&["stop", LENT_UNIT]);
+    user_systemd(&["reset-failed", LENT_UNIT]);
+    let _ = std::fs::remove_file(frame_file().with_extension("leased"));
+}
+
+/// One picture for hearth-cooler-kms, replaced whole.
+fn put_frame(buf: &[u8]) {
+    let f = frame_file();
+    let tmp = f.with_extension("tmp");
+    if std::fs::write(&tmp, buf).is_ok() {
+        let _ = std::fs::rename(&tmp, &f);
+    }
+}
+
+/// Desktop Mode with the screen borrowed: a picture a second until it's taken back or the app is turned off.
+fn lent_frames(p: &mut Painter, name: &str) {
+    let mut lock_at = Instant::now() - Duration::from_secs(60);
+    let mut is_locked = false;
+    let mut buf = vec![0u8; (crate::W * crate::H * 4) as usize];
+    while lent_now().as_deref() == Some(name) {
+        if lock_at.elapsed() >= Duration::from_secs(5) {
+            lock_at = Instant::now();
+            is_locked = p.conf.off_locked && locked();
+        }
+        let (pm, wait, mut st) = p.paint();
+        if !p.conf.on {
+            return;
+        }
+        if is_locked {
+            st["locked"] = json!(true);
+            buf.iter_mut().for_each(|b| *b = 0);
+        } else {
+            to_bgra(pm.data(), crate::W, crate::H, &mut buf);
+        }
+        put_frame(&buf);
+        st["lent"] = json!(true);
+        write_status(st);
+        std::thread::sleep(if is_locked { Duration::from_secs(5) } else { wait });
+    }
+}
+
+/// What the Screen page says under "Never use it as a desktop screen": how it's kept off right now (red flag 18).
+pub fn kept_off_words(status: &serde_json::Value) -> String {
+    if status.get("lent").and_then(|l| l.as_bool()).unwrap_or(false) {
+        return "Not part of the desktop now: no pointer, window, game or screenshot can reach it".into();
+    }
+    match status.get("apart").and_then(|a| a.as_str()) {
+        Some(why) => format!("Kept far from the others, but a quick move of the pointer can still reach it: {why}"),
+        None => "Hearth keeps windows, Game Mode and the main screen off it".into(),
+    }
+}
+
 /// The service: runs until Hearth Cooler Screen is turned off (then exits, and the unit is gone).
 pub fn run() -> i32 {
     let mut painter = Painter::new();
@@ -402,6 +559,9 @@ pub fn run() -> i32 {
         find_wayland();
         painter.conf = Conf::load();
         if !painter.conf.on {
+            if lent_now().is_some() {
+                give_back();
+            }
             write_status(json!({"off": true, "at": crate::data::now_secs() * 1000}));
             return 0;
         }
@@ -410,13 +570,25 @@ pub fn run() -> i32 {
             game_mode_frames(&mut painter);
             continue;
         } else {
+            let why = match crate::screen::connector() {
+                None => String::new(),
+                Some(n) => match borrow(&n) {
+                    Ok(()) => {
+                        said.clear();
+                        lent_frames(&mut painter, &n);
+                        std::thread::sleep(Duration::from_secs(1));
+                        continue;
+                    }
+                    Err(why) => why,
+                },
+            };
             match crate::screen::set_on(true).and_then(|_| crate::screen::cooler(&crate::screen::outputs()).ok_or_else(|| "The cooler's screen isn't connected".to_string())) {
                 Err(e) => e,
                 Ok(c) => match wl::open(&c.name) {
                     Err(e) => format!("Couldn't show on the cooler's screen: {e}"),
                     Ok(mut w) => {
                         said.clear();
-                        desktop_frames(&mut painter, &mut w);
+                        desktop_frames(&mut painter, &mut w, &why);
                         std::thread::sleep(Duration::from_secs(1));
                         continue;
                     }
@@ -433,7 +605,7 @@ pub fn run() -> i32 {
 }
 
 /// Desktop Mode: a picture a second until the screen goes away or the app is turned off.
-fn desktop_frames(p: &mut Painter, w: &mut wl::Wl) {
+fn desktop_frames(p: &mut Painter, w: &mut wl::Wl, why: &str) {
     let mut lock_at = Instant::now() - Duration::from_secs(60);
     let mut is_locked = false;
     loop {
@@ -449,6 +621,7 @@ fn desktop_frames(p: &mut Painter, w: &mut wl::Wl) {
         if is_locked {
             st["locked"] = json!(true);
         }
+        st["apart"] = json!(why);
         if let Err(e) = w.show(&shown) {
             write_status(json!({"error": format!("Couldn't show on the cooler's screen: {e}"), "at": crate::data::now_secs() * 1000}));
             return;
@@ -581,7 +754,13 @@ pub fn set_service(on: bool) -> Result<(), String> {
         let _ = sc(&["disable", "--now", UNIT]);
         let _ = std::fs::remove_file(&unit);
         let _ = sc(&["daemon-reload"]);
-        crate::screen::set_on(false)?;
+        if lent_now().is_some() {
+            give_back();
+            let _ = std::fs::remove_file(frame_file());
+            crate::screen::off_after_lent()?;
+        } else {
+            crate::screen::set_on(false)?;
+        }
     }
     Ok(())
 }
@@ -590,6 +769,16 @@ pub fn set_service(on: bool) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::data::{Game, Song};
+
+    #[test]
+    fn the_borrowed_screen_and_its_words() {
+        assert_eq!(parse_leased("DP-3\n812\n"), Some(("DP-3".into(), 812)));
+        assert_eq!(parse_leased("DP-3\n"), None, "no process: a mark nobody stands behind");
+        assert_eq!(parse_leased(""), None);
+        assert!(kept_off_words(&json!({"lent": true})).starts_with("Not part of the desktop now"));
+        assert!(kept_off_words(&json!({"apart": "its helper didn't start"})).ends_with("can still reach it: its helper didn't start"));
+        assert_eq!(kept_off_words(&serde_json::Value::Null), "Hearth keeps windows, Game Mode and the main screen off it", "no word from the service: nothing claimed");
+    }
 
     #[test]
     fn which_face_shows() {

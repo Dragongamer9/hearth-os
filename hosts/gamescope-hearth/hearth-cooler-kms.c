@@ -18,7 +18,7 @@
  *   hearth-cooler-kms --offers [--connector DP-3]      which screens the desktop would lend; asks for none, changes nothing
  *
  * While it's lent, the screen isn't part of the desktop: no pointer, window, game or screenshot can get there. It runs
- * apart from the app (so the app starting again changes nothing), writes cooler-frame.leased (the screen's name) once it
+ * apart from the app (so the app starting again changes nothing), writes cooler-frame.leased (the screen, its own process) once it
  * draws, goes black when no picture came for a minute (never an old one as if it were now), turns the screen off while
  * cooler-frame.off is there, and ends when the desktop does or takes the screen back.
  * It ends with 3: the desktop doesn't lend that screen; 4: it (or the graphics driver) said no; 1: it couldn't draw.
@@ -452,7 +452,7 @@ static uint8_t *read_frame( const char *path )
 	return p;
 }
 
-/* FRAME.leased says which screen is held (none: it isn't there). */
+/* FRAME.leased says which screen is held and by which process (none: it isn't there). */
 static void mark_leased( const char *frame, const char *name )
 {
 	char path[ 4200 ];
@@ -465,7 +465,7 @@ static void mark_leased( const char *frame, const char *name )
 	FILE *f = fopen( path, "we" );
 	if ( f )
 	{
-		fprintf( f, "%s\n", name );
+		fprintf( f, "%s\n%d\n", name, (int)getpid() );
 		fclose( f );
 	}
 }
@@ -528,7 +528,9 @@ static int dump( const struct kms *k, const char *out )
 }
 
 static volatile sig_atomic_t stop;
+#ifdef HEARTH_WAYLAND
 static void on_term( int s ) { (void)s; stop = 1; }
+#endif
 
 int main( int argc, char **argv )
 {
@@ -653,7 +655,13 @@ int main( int argc, char **argv )
 	char offname[ 4200 ];
 	snprintf( offname, sizeof( offname ), "%s.off", base );
 	if ( wayland )
+	{
+		/* a "screens off" from before doesn't count: the person is here now, starting this */
+		char was[ 4200 ];
+		snprintf( was, sizeof( was ), "%s.off", frame );
+		unlink( was );
 		mark_leased( frame, want );
+	}
 	for ( int first = 1;; first = 0 )
 	{
 		if ( !first )

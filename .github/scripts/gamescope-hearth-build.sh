@@ -21,7 +21,7 @@ Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 SRC
 apt-get update -qq >/dev/null
 apt-get install -y -qq --no-install-recommends dpkg-dev devscripts build-essential fakeroot patch ca-certificates \
-  libdrm-dev pkg-config >/dev/null
+  libdrm-dev pkg-config libwayland-dev libwayland-bin wayland-protocols >/dev/null
 apt-get build-dep -y -qq -t trixie-backports gamescope > /tmp/gs-deps.log 2>&1 \
   || { echo "::error title=Hearth gamescope::its build tools didn't install: $(tail -5 /tmp/gs-deps.log | tr '\n' ' ' | cut -c1-600)"; exit 1; }
 work=$(mktemp -d)
@@ -49,7 +49,11 @@ for b in gamescope gamescopereaper; do
   [ -n "$f" ] || { echo "::error title=Hearth gamescope::$b isn't in the built package"; exit 1; }
   install -m755 "$f" "$out/$b"
 done
-gcc -O2 -Wall -Wextra -Werror -o "$out/hearth-cooler-kms" "$here/hearth-cooler-kms.c" $(pkg-config --cflags --libs libdrm)
+# (with Wayland: in Desktop Mode it asks labwc or Firebox to lend it the cooler's screen)
+xml="$(pkg-config --variable=pkgdatadir wayland-protocols)/staging/drm-lease/drm-lease-v1.xml"
+gen=$(mktemp -d); wayland-scanner client-header "$xml" "$gen/drm-lease-v1-client-protocol.h"; wayland-scanner private-code "$xml" "$gen/drm-lease-v1.c"
+gcc -O2 -Wall -Wextra -Werror -DHEARTH_WAYLAND -I"$gen" -o "$out/hearth-cooler-kms" "$here/hearth-cooler-kms.c" "$gen/drm-lease-v1.c" $(pkg-config --cflags --libs libdrm wayland-client)
+"$out/hearth-cooler-kms" --version | grep -qx 'hearth-cooler-kms 2' || { echo "::error title=Hearth gamescope::hearth-cooler-kms doesn't run"; exit 1; }
 strip "$out/hearth-cooler-kms"
 install -m644 LICENSE "$out/LICENSE" 2>/dev/null || install -m644 debian/copyright "$out/LICENSE"
 printf "Hearth's gamescope: Debian's gamescope %s (BSD-2-Clause; Valve and the gamescope authors) with Hearth's lease\nand no-surface patches, and hearth-cooler-kms. Source and patch:\nhttps://github.com/%s/tree/%s/hosts/gamescope-hearth\n" \

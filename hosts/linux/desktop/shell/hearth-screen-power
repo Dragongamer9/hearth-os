@@ -29,11 +29,15 @@ if [ "$kwin" = 1 ]; then
   esac
 else
   command -v wlopm >/dev/null 2>&1 || exit 1
+  # A cooler's screen that Hearth Cooler Screen borrowed isn't the desktop's: wlopm can't turn it off, its helper
+  # (hearth-cooler-kms) does while this file is there.
+  lent="${XDG_RUNTIME_DIR:-/tmp}/hearth/cooler-frame"
   case "$1" in
     check) exit 0 ;;
-    on) exec wlopm --on '*' ;;
+    on) rm -f "$lent.off"; exec wlopm --on '*' ;;
     off)
       ex=" $(exempt off) "
+      [ "$ex" = "  " ] && [ -e "$lent.leased" ] && : >"$lent.off"
       [ "$ex" = "  " ] && exec wlopm --off '*'
       args=""
       for n in $(wlopm 2>/dev/null | awk '{print $1}'); do

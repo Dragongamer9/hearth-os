@@ -410,6 +410,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return Task::perform(
                 off(move || {
                     if on {
+                        show::lent_try_again();
                         let _ = show::set_service(true);
                     }
                     screen::outputs()

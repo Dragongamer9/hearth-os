@@ -266,7 +266,7 @@ pub fn rows(a: &App) -> Vec<R> {
                 (true, false, _) => "On: the faces stay on it in Steam's Game Mode too",
             };
             v.push(r(Some(G::Pad), "Show the cooler screen in Game Mode", gm_sub, Right::Switch(c.game_mode), Some(Msg::Set("gameMode", json!(!c.game_mode)))));
-            v.push(r(Some(G::Display), "Never use it as a desktop screen", "Hearth keeps windows, Game Mode and the main screen off it", Right::Words("Always".into()), None));
+            v.push(r(Some(G::Display), "Never use it as a desktop screen", hearth_cooler_screen::show::kept_off_words(&a.status), Right::Words("Always".into()), None));
             v.push(r(Some(G::Gear), "Cooler screen settings", "The same choices in a window of their own; Settings › Apps opens it too", Right::Chev, Some(Msg::OpenSettings)).group("In Settings"));
         }
         (Page::About, _) => {

@@ -20,6 +20,8 @@ pub struct Out {
     pub w: i64,
     pub h: i64,
     pub width_mm: i64,
+    /// Hearth Cooler Screen borrowed it from the desktop (show.rs, `borrow`): on, though the desktop doesn't have it.
+    pub lent: bool,
 }
 
 /// The cooler screens Hearth knows (the same list as hearth_main_screen.py's COOLER_RE).
@@ -49,6 +51,7 @@ pub fn parse(v: &Value) -> Vec<Out> {
             w: i(&cur, "width"),
             h: i(&cur, "height"),
             width_mm: o.get("physical_size").map(|p| i(p, "width")).unwrap_or(0),
+            lent: false,
         });
     }
     out
@@ -64,7 +67,42 @@ pub fn outputs() -> Vec<Out> {
         return parse(&std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null));
     }
     let o = hearth_g15::run_out(&["python3", &helper(), "get"], 10);
-    parse(&o.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null))
+    with_lent(parse(&o.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)), crate::show::lent_now())
+}
+
+/// The borrowed screen is on, whatever the desktop's list says (labwc 0.8 lists it as off, newer ones not at all).
+pub fn with_lent(mut outs: Vec<Out>, lent: Option<String>) -> Vec<Out> {
+    let Some(name) = lent else { return outs };
+    match outs.iter_mut().find(|o| o.name == name) {
+        Some(o) => {
+            o.enabled = true;
+            o.lent = true;
+        }
+        None => outs.push(Out { name, model: "The cooler's screen".into(), enabled: true, cooler: true, lent: true, ..Out::default() }),
+    }
+    outs
+}
+
+/// The connector of the cooler's screen: from the desktop, else from the kernel (a borrowed one, or one just plugged in).
+pub fn connector() -> Option<String> {
+    cooler(&outputs()).map(|c| c.name).or_else(|| {
+        let h = hearth_ui::run::shell_helper("hearth_main_screen.py");
+        hearth_g15::run_out(&["python3", &h, "coolers"], 5)?.split_whitespace().next().map(str::to_string)
+    })
+}
+
+/// The borrowed screen given back and the app off: kept off, so it isn't a desktop screen at the next sign-in either.
+/// (A newer labwc lists it again a moment after it's given back, turned on: waited for.)
+pub fn off_after_lent() -> Result<(), String> {
+    for _ in 0..15 {
+        let outs = outputs();
+        if let Some(c) = cooler(&outs) {
+            let o = hearth_ui::run::blocking(&["python3".to_string(), helper(), "set".into(), change(&outs, &c, false).to_string()]);
+            return if o.ok { Ok(()) } else { Err(format!("Couldn't turn the cooler's screen off: {}", o.why())) };
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    Ok(())
 }
 
 /// The cooler's screen, if one is plugged in.
@@ -129,6 +167,18 @@ mod tests {
         assert_eq!(apart(&o, "DP-3"), (4840, 0), "a 1000-pixel gap past the TV");
         assert_eq!(change(&o, &c, true), json!({"outputs": {"DP-3": {"enabled": true, "pos": {"x": 4840, "y": 0}}}}));
         assert_eq!(change(&o, &c, false), json!({"outputs": {"DP-3": {"enabled": false}}}));
+    }
+
+    #[test]
+    fn a_borrowed_screen_is_on_whatever_the_desktop_says() {
+        // labwc 0.8 lists it as off; a newer one doesn't list it
+        let o = with_lent(outs(), Some("DP-3".into()));
+        let c = cooler(&o).expect("listed");
+        assert!(c.enabled && c.lent && c.model == "Nautilus LCD");
+        let gone: Vec<Out> = outs().into_iter().filter(|o| !o.cooler).collect();
+        let o = with_lent(gone.clone(), Some("DP-3".into()));
+        assert!(cooler(&o).map(|c| c.enabled && c.lent && c.name == "DP-3").unwrap_or(false));
+        assert_eq!(with_lent(gone.clone(), None), gone);
     }
 
     #[test]
