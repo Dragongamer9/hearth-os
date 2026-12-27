@@ -120,3 +120,12 @@ store_home home-a one-world/no-answer
 run store-one-12-flatpak-cant-tell hearth-store 3 "$BIN/hearth-store-app" --page flatpak:com.heroicgameslauncher.hgl
 run store-one-13-library-cant-tell hearth-store 3 "$BIN/hearth-store-app" --page store-library
 store_done
+# Two Hearths on this PC (os-bases/scratch/MOVE-FROM-DEBIAN.md): the Flatpaks whose updates wait until one is chosen are said, with where to choose.
+mkdir -p "$OW/two-hearths"
+find "$OW" -maxdepth 1 -type f -exec cp -a {} "$OW/two-hearths/" \;
+echo '{"beside": true, "first": false, "homes": true, "heldApps": ["net.lutris.Lutris", "com.usebottles.bottles", "com.obsproject.Studio"]}' > "$OW/two-hearths/hearth-move-status.json"
+store_home home-a one-world/two-hearths
+run store-one-14-library-waits hearth-store 3 "$BIN/hearth-store-app" --page store-library
+run store-one-15-library-waits-controller hearth-store 3 "$BIN/hearth-store-app" --controller --page store-library --focus held
+run store-one-16-app-waits hearth-store 3 "$BIN/hearth-store-app" --page flatpak:net.lutris.Lutris
+store_done

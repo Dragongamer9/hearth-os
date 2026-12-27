@@ -480,7 +480,7 @@ impl App {
             decky_busy: false,
             sys_parts: parts::system_status(),
             refused: BTreeMap::new(),
-            one: one::One::default(),
+            one: one::One { flat_held: Some(Vec::new()), ..Default::default() },
             steam_far: Default::default(),
             steam_failed: false,
             steam_missing: Vec::new(),
