@@ -10,10 +10,13 @@ store-claude Claude Desktop from Anthropic, its sign-in page, its sandbox, its l
 store-bad    a program that stops the PC dead whenever it's used: the PC starts, and leaves it off by the third start; taken away,
              everything else as it was, across restarts and with another system under it"""
 import base64
+import io
 import json
 import os
 import subprocess
+import tarfile
 import time
+import urllib.request
 
 APPS = '/home/chris/.local/share/hearth/parts'
 CATALOG = json.load(open('live-catalog.json')) if os.path.exists('live-catalog.json') else {'apps': []}
@@ -182,7 +185,8 @@ def store_open(d):
     if not d.check('the AI Command Center is got', pc.until('ls %s/*.AppImage' % f, 400, 5), root(d, 'ls -la %s' % f)[0]):
         return
     time.sleep(8)
-    run = 'pgrep -u chris -f mount_.*type=renderer'
+    started = 'pgrep -u chris -f mount_'
+    store = '-u chris -x hearth-store-ap'       # (the kernel keeps 15 letters of a name: the whole one never matched, so the Store was never looked for)
     own = ('New chat', 'Reverse Eng', 'Habitat', 'Agent Desktop')
 
     def shown(name):
@@ -206,15 +210,16 @@ def store_open(d):
         if name == 'own-group':
             d.check('in its own group an app outlives what opened it', good, said + root(d, 'tail -5 /tmp/cc-%s.log' % name)[0])
     # the Store: Open, and closed the moment the app is on its way
-    for how, end in (('closed', None), ('ended', 'pkill -u chris hearth-store-app')):
-        root(d, 'pkill -u chris hearth-store-app; sleep 2')
-        if not page(d, 'command-center', 'command-center-' + how) or not main_button(d, run):
+    for how, end in (('closed', None), ('ended', 'pkill ' + store)):
+        root(d, 'pkill %s; sleep 2' % store)
+        if not page(d, 'command-center', 'command-center-' + how) or not d.check('the Store runs', root(d, 'pgrep ' + store)[1] == 0) or not main_button(d, started):
             return
+        # (at once, while the Store's window is still the one with the keys: a moment later Alt+F4 closes the app)
         if end:
             root(d, end)
         else:
             pc.key('alt-f4')      # as anybody would
-            d.check('the Store is closed', pc.until('! pgrep -u chris hearth-store-app', 8, 1))
+        d.check('the Store is %s' % how, pc.until('! pgrep ' + store, 8, 1))
         good, said = shown('store-' + how)
         d.check('the Store %s right after Open: the app is there' % how, good, said)
 
@@ -331,12 +336,25 @@ def store_parts(d):
         d.check('the test version %s %s is got, and is the one that\'s used' % (p['id'], p['version']), c == 0 and p['version'] in d.session('hearth-part path %s /usr/libexec/hearth/apps/%s' % (p['id'], p['id']))[0], t[-300:])
         d.session('hearth-part remove ' + p['id'])
     # ---- one of Hearth's helpers that run as root, from the signed list, and back
-    i = 'hearth-home-server-helper'
+    used = lambda i: root(d, '/usr/libexec/hearth/hearth-system-part path %s /usr/libexec/nimbus/%s' % (i, i))[0].strip()
+    i = 'hearth-storage-helper'
     t, c = admin(d, 'system-part-install', i, limit=200)
     got_it = json.loads(root(d, '/usr/libexec/hearth/hearth-system-part status')[0] or '{}').get(i, {})
-    d.check('a system part made for Debian is put in and used', c == 0 and got_it.get('version') and '/var/lib/hearth/system-parts' in root(d, '/usr/libexec/hearth/hearth-system-part path %s /usr/libexec/nimbus/%s' % (i, i))[0], t + str(got_it))
+    d.check('a system part made for Debian is put in and used', c == 0 and got_it.get('version') and '/var/lib/hearth/system-parts' in used(i), t + str(got_it))
     t, c = admin(d, 'system-part-remove', i)
-    d.check('and the built-in one is back', c == 0 and root(d, '/usr/libexec/hearth/hearth-system-part path %s /usr/libexec/nimbus/%s' % (i, i))[0].strip().startswith('/usr/libexec/nimbus'), t)
+    d.check('and the built-in one is back', c == 0 and used(i).startswith('/usr/libexec/nimbus'), t)
+    # Home server's helper only when it knows this Hearth (also-for.json, mustHave): the list's own copy is fetched and read here to know which.
+    i = 'hearth-home-server-helper'
+    p, (f, word) = next(e['part'] for e in CATALOG['apps'] if e.get('part', {}).get('id') == i), also['mustHave'][i]
+    with tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(p['url'], timeout=60).read())) as copy:
+        knows = any(word.encode() in copy.extractfile(m).read() for m in copy.getmembers() if m.isfile() and m.name.split('/')[-1] == f)
+    t, c = admin(d, 'system-part-install', i, limit=200)
+    if knows:
+        d.check('the Home server helper %s knows this Hearth: put in and used' % p['version'], c == 0 and '/var/lib/hearth/system-parts' in used(i), t)
+        admin(d, 'system-part-remove', i)
+    else:
+        d.check('the Home server helper %s doesn\'t know this Hearth: refused in plain words' % p['version'], c != 0 and "doesn't know this Hearth yet, so nothing changed" in t, t)
+    d.check('and Home server uses the built-in one', used(i).startswith('/usr/libexec/nimbus'), used(i))
     # ---- ones that must not be put in say why, and what's here stays
     for i in also['mustHave']:
         p = live.get(i, {}).get('part')

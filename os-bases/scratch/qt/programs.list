@@ -229,11 +229,13 @@ umu-run other hearth-proton-run
 xrandr other wlr-randr
 ntfs-3g.probe other ntfsfix
 modprobe other hearth-devices
-# Not here, and the control says so
-tailscale says hosts/linux/desktop/shell/SetHomeSetup.qml "Tailscale isn't on this PC yet"
-tailscaled says hosts/linux/desktop/shell/SetHomeSetup.qml "Tailscale isn't on this PC yet"
-syncthing says hosts/linux/desktop/shell/SetHomeBackups.qml "Syncthing (folder sync) isn't on this PC yet"
-podman says hosts/linux/desktop/shell/SetHomeApps.qml "Podman isn't on this PC"
+upsmon apps
+upsc apps
+# Not in the system (some can be got in the Store), and the control says so
+tailscale says hosts/linux/desktop/shell/SetHomeSetup.qml "Tailscale isn't on this PC"
+tailscaled says hosts/linux/desktop/shell/SetHomeSetup.qml "Tailscale isn't on this PC"
+syncthing says hosts/linux/desktop/shell/SetHomeBackups.qml "Folder sync needs Syncthing, which isn't on this PC."
+podman says hosts/linux/desktop/shell/SetHomeApps.qml "Server apps need Podman, which isn't on this PC."
 distrobox says hosts/linux/desktop/shell/hearth-debbox "so the Debian box can\'t be made"
 ludusavi says hosts/linux/desktop/shell/SetSavedGames.qml "Ludusavi isn't on this Hearth"
 moonlight says hosts/hearth-ui/apps/settings/src/cats/gaming/family.rs "Moonlight isn't installed"
@@ -246,9 +248,7 @@ discord says hosts/linux/desktop/shell/hearth-discord "Discord isn't installed. 
 dorion says hosts/linux/desktop/shell/hearth-discord "Discord isn't installed. Pick one in the bar's Discord button"
 c++ says hosts/linux/desktop/shell/hearth-listen-install "building whisper.cpp needs:"
 g++ says hosts/linux/desktop/shell/hearth-listen-install "building whisper.cpp needs:"
-rclone says hosts/linux/desktop/shell/SetHomeBackups.qml "restic (backups) isn't on this PC yet"
-upsmon says hosts/linux/desktop/shell/SetHomeAlerts.qml "NUT isn't on this PC yet"
-upsc says hosts/linux/desktop/shell/SetHomeAlerts.qml "NUT isn't on this PC yet"
+rclone says hosts/linux/desktop/shell/SetHomeBackups.qml "Backups need restic, which isn't on this PC, so none are made."
 fuse-overlayfs says os/system_files/usr/libexec/nimbus/hearth-coop "fuse-overlayfs is missing: games that save into their own folder may fail."
 ryzenadj says os/system_files/usr/libexec/nimbus/hearth-admin "this device's power limit can't be set"
 # Not here, and the control isn't shown without it

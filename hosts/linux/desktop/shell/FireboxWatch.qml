@@ -13,7 +13,9 @@ Item {
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("hearth-your-desktop").toString().replace(/^file:\/\//, ""))
     readonly property string told: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hearth-firebox-told"
     Component.onCompleted: OwnFrames.check()
-    Timer { interval: 12000; running: true; onTriggered: finish.running = true }   // after Mantel and the session's notice
+    property bool asked: false
+    // After Mantel and the session's notice, and never over "How do you want your desktop?" (SettingsNav.firstStartDue)
+    Timer { interval: 12000; running: !fw.asked && !SettingsNav.firstStartDue; onTriggered: { fw.asked = true; finish.running = true; } }
     // What this PC still needs after an update (the Store's Session, a Chromebook's speakers and touchscreen): the Store
     // asks for the password by itself, once (finish_setup.rs; the owner, Dec 24, 2026: "it should auto do it"). An older
     // Store without it is never started. It said so itself when it's done; otherwise Firebox's own notice follows.

@@ -35,14 +35,18 @@ printf '[General]\nName=Headphones\n\n[LinkKey]\nKey=00112233445566778899AABBCCD
 printf '[core]\nrepo_version=1\nmode=bare-user-only\n' > $v/lib/flatpak/repo/config; head -c 3000000 /dev/urandom > $v/lib/flatpak/repo/objects/ab/cd.file; ln $v/lib/flatpak/repo/objects/ab/cd.file $v/lib/flatpak/app/org.example.App/current/files/app
 setfattr -n user.ostreemeta -v kept $v/lib/flatpak/repo/objects/ab/cd.file
 truncate -s 64M $v/swap/swapfile
-h=home/sam; g="$h/.local/share/Steam/steamapps"; mkdir -p $h/{Documents,Pictures,.config/nimbus,.config/hearth,.local/share/{nimbus,keyrings,hearth/parts/mantel},.var/app/org.example.App} "$g/common/Pretend Game"
+h=home/sam; g="$h/.steam/debian-installation/steamapps"; mkdir -p $h/{Documents,Pictures,.config/nimbus,.config/hearth,.local/share/{nimbus,keyrings,hearth/parts/mantel},.var/app/org.example.App} "$g/common/Pretend Game"
 echo 'Dear Mom' > $h/Documents/letter; echo '{"look": "glass", "mode": "dark"}' > $h/.local/share/nimbus/desktop.json; echo '{"of": "debian"}' > $h/.local/share/hearth/parts/mantel/part.json
 # (two of the Hearth Store's apps: one this Hearth has too, one it can't have; and a plugin of Decky's)
 for a in hearth-text hearth-pretend; do p=$h/.local/share/hearth/parts/$a; mkdir -p $p/9/share/applications; echo '{"version": "9", "path": "'$a'"}' > $p/part.json; echo x > $p/9/$a; echo "Name=Pretend App" > $p/9/share/applications/$a.desktop; done
 mkdir -p $h/homebrew/plugins/pretend; echo '{}' > $h/homebrew/plugins/pretend/plugin.json
 echo '{"keep": 1}' > $h/.config/nimbus/settings.json; ln -s /var/home/sam/Documents $h/Papers
 printf '"AppState"\n{\n\t"appid"\t"12345"\n\t"name"\t"Pretend Game"\n\t"installdir"\t"Pretend Game"\n}\n' > "$g/appmanifest_12345.acf"
-printf '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t"/var/home/sam/.local/share/Steam"\n\t}\n}\n' > "$g/libraryfolders.vdf"
+printf '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t"/var/home/sam/.steam/debian-installation"\n\t}\n}\n' > "$g/libraryfolders.vdf"
+# (as Debian's steam-installer leaves it: its own place, the two links, and a menu entry that starts /usr/games/steam)
+ln -s /var/home/sam/.steam/debian-installation $h/.steam/steam; ln -s /var/home/sam/.steam/debian-installation $h/.steam/root; mkdir -p $h/.steam/debian-installation/deb-installer $h/.local/share/applications
+printf '#!/bin/sh\necho "pretend Steam $*"\n' > $h/.steam/debian-installation/steam.sh; chmod 755 $h/.steam/debian-installation/steam.sh
+printf '[Desktop Entry]\nType=Application\nName=Steam\nExec=/usr/games/steam %%U\nIcon=steam\n' > $h/.steam/debian-installation/deb-installer/steam.desktop; ln -s /var/home/sam/.steam/debian-installation/deb-installer/steam.desktop $h/.local/share/applications/steam.desktop
 head -c 300000000 /dev/urandom > "$g/common/Pretend Game/data"; for i in $(seq 400); do head -c 20000 /dev/urandom > $h/Pictures/$i.jpg; done
 chown -R 1000:1000 $h; chmod 700 $h
 S

@@ -48,6 +48,26 @@ class Parity(unittest.TestCase):
                 text = f.read_text()
                 self.assertFalse(re.search(r'^(StandardInput=socket|TTYPath=|PAMName=)', text, re.M), f.name)
 
+    def test_hearths_plugins_know_this_system(self):
+        """Hearth Sync, Link and Music do nothing on a system that isn't called Hearth: it was renamed once, and they were off (Dec 27, 2026)."""
+        root = pathlib.Path(__file__).resolve().parents[3]
+        line = re.search(r"^printf '(NAME=.*)' > \"\$root/etc/os-release\"", (root / 'os-bases/scratch/build.sh').read_text(), re.M)[1].replace('\\n', '\n')
+        sys.path.insert(0, str(root / 'hosts/decky-shared'))
+        import hearth_only
+        self.assertTrue(hearth_only.is_hearth_release(hearth_only.parse_os_release(line)), line)
+        self.assertIn('PRETTY_NAME="Hearth OS"', line)
+
+    def test_programs_are_looked_for_by_names_the_kernel_keeps(self):
+        """It keeps 15 letters: pgrep and pkill without -f never find a longer one, so "it's closed" was true whatever ran (Dec 27, 2026)."""
+        root = pathlib.Path(__file__).resolve().parents[3] / 'os-bases/scratch'
+        bad = []
+        for f in root.rglob('*'):
+            if f.suffix in ('.py', '.sh') and 'target' not in f.parts:
+                for m in re.finditer(r'\b(pgrep|pkill)((?: +-[a-zA-Z0-9]+(?: +(?:%s|\$\w+|chris|sam|player|root|greeter)(?= ))?)*) +([a-z][a-z0-9-]{15,})', f.read_text(errors='replace')):
+                    if not re.search(r'-[a-zA-Z]*f', m[2]):
+                        bad.append('%s: %s' % (f.name, m[0]))
+        self.assertEqual(bad, [])
+
     def test_from_the_stick_nothing_writes_by_itself(self):
         """Started from the USB stick, none of what writes, makes a swap file, opens, trims or checks starts, and hearth-memory makes none when asked."""
         off = units.not_from_stick()

@@ -256,10 +256,10 @@ def without_anybody(d, came):
             d.check('%s is there for the desktop too' % name, answers(d, port, path, 200))
         d.windows_closed()
         said = d.session('quickshell ipc -p /usr/share/nimbus/desktop/shell call leave logout')
-        time.sleep(3)
-        d.shot('sign-out')
+        time.sleep(5)
         if d.pc.until(up, 1):
-            d.pc.key('ret')      # (it asks first when something is open)
+            d.shot('sign-out')
+            d.pc.key('ret')      # (it asks first when something is open; signed out already, there's no desktop to picture)
         if d.check('signing out works', d.pc.until('! ' + up, 60), '%s | %s' % (said, d.pc.words[:400])):
             time.sleep(60)
             for name, port, path in came:
@@ -319,7 +319,7 @@ def more(d):
     import os
     put_in(d, 'restic', 'rclone', 'podman')
     # ---- a drive, then a second one as its mirror
-    disks = root(d, 'lsblk -dnbo NAME,SIZE | awk "\\$2==8589934592 || \\$2==9663676416 {print \\$1}"')[0].split()
+    disks = root(d, 'lsblk -dnbo NAME,SIZE | grep -v ^zram | awk "\\$2==8589934592 || \\$2==9663676416 {print \\$1}"')[0].split()
     if not d.check('the PC has two empty drives', len(disks) == 2, disks):
         return
     v = ok(d, 'the first can be picked', 'format-plan /dev/' + disks[0], more=lambda v: v.get('canFormat'))

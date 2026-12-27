@@ -1,0 +1,4 @@
+# Steam that's in your folder already (a PC that came from Hearth OS on Debian): its menu entry and the command `steam`.
+if = /bin/hearth-steam
+run = /bin/hearth-steam here
+restart = never

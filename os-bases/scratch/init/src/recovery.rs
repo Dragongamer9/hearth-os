@@ -511,7 +511,8 @@ pub fn reset_display(id: &str, desktop: bool, user: Option<&str>) -> R<Value> {
 // ------------------------------------------------------------------ the system's own settings, as Hearth comes
 
 /// What stays of a PC's /etc: its people and their passwords, its name, time zone and keyboard, how signing in goes, networks, printers.
-const STAYS: [&str; 17] = ["passwd", "group", "shadow", "gshadow", "subuid", "subgid", "hostname", "hosts", "timezone", "localtime", "locale.conf", "default/keyboard", "hearth/signin.json", "nimbus/no-autologin",
+/// (Not /etc/hosts: a wrong line in it is one of the things this mends, and hearth-sys puts the PC's name in it at every start.)
+const STAYS: [&str; 16] = ["passwd", "group", "shadow", "gshadow", "subuid", "subgid", "hostname", "timezone", "localtime", "locale.conf", "default/keyboard", "hearth/signin.json", "nimbus/no-autologin",
     "NetworkManager/system-connections", "cups/printers.conf", "cups/ppd"];
 
 /// Makes `upper` (this PC's changes to /etc) hold only what STAYS; all of it as it was goes to `kept`. The two change places in one step, so a

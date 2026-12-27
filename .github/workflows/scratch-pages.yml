@@ -56,6 +56,25 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pages-settings, path: shots, if-no-files-found: ignore, retention-days: 7 }
+  store:
+    # the Hearth Store: which updates wait until one of two Hearths is chosen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick xdotool x11-utils tesseract-ocr libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev libfontconfig-dev libdbus-1-dev pkg-config fonts-inter fonts-noto-core >/dev/null
+      - uses: actions/cache@v4
+        with: { path: hosts/hearth-ui/target, key: "pages-store-${{ github.sha }}", restore-keys: "pages-store-" }
+      - shell: bash
+        run: |
+          cargo test --manifest-path os-bases/scratch/games/tools/Cargo.toml > /tmp/s.log 2>&1 || { grep -aE -A14 '^error|panicked' /tmp/s.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=hearth-steam::/'; echo; exit 1; }
+          cd hosts/hearth-ui; c=0; cargo test --release -p hearth-store -- --test-threads=1 > /tmp/b.log 2>&1 && cargo build --release -p hearth-store >> /tmp/b.log 2>&1 || c=1
+          grep -a '^test result' /tmp/b.log | head -4 | sed 's/^/::notice title=Store::/'; [ $c = 0 ] && exit 0
+          grep -aE -A14 '^error|panicked' /tmp/b.log | head -90 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Store::/'; echo; tail -20 /tmp/b.log; exit 1
+      - run: hosts/linux/test/move-cards/store.sh hosts/hearth-ui/target/release/hearth-store-app shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages-store, path: shots, if-no-files-found: ignore, retention-days: 7 }
   installer:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -80,7 +99,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: pages-installer, path: shots, if-no-files-found: ignore, retention-days: 7 }
   pictures:
-    needs: [recovery, cards, settings, installer]
+    needs: [recovery, cards, settings, store, installer]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -89,6 +108,8 @@ jobs:
       - run: |
           cd all; rm -f *.log; git init -q; git checkout -q --orphan p; git add .; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "The move's pages, as they are in ${GITHUB_SHA:0:9}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" p:refs/heads/ci/move-pages; ls -la
+# run
+# run
 # run
 # run
 # run

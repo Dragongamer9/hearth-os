@@ -23,9 +23,22 @@ fn mark() -> PathBuf {
     std::env::var_os("HEARTH_STEAM_MARK").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/usr/share/hearth/steam-from-valve"))
 }
 
-/// Where Steam is once it's got.
+/// Where Steam is, or goes once it's got.
 pub fn folder() -> PathBuf {
-    hearth_ui::paths::home().join(".local/share/Steam")
+    folder_in(&hearth_ui::paths::home())
+}
+
+/// The same choice as hearth-steam's (os-bases/scratch/games/tools/src/hearth-steam.rs, steam_in): a PC that came from Hearth OS on Debian has
+/// Steam and its games in Debian's own place.
+fn folder_in(home: &Path) -> PathBuf {
+    let usual = home.join(".local/share/Steam");
+    let known = [home.join(".steam/debian-installation"), usual.clone()];
+    let has = |p: &Path| p.join("steam.sh").is_file() || p.join("steamapps").is_dir();
+    let links = [home.join(".steam/steam"), home.join(".steam/root")];
+    let all: Vec<PathBuf> = links.iter().chain([&known[1], &known[0]]).filter(|p| has(p)).cloned().collect();
+    let Some(p) = all.iter().find(|p| p.join("steam.sh").is_file()).or(all.first()) else { return usual };
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    known.into_iter().find(|k| real(k) == real(p)).unwrap_or_else(|| real(p))
 }
 
 /// What the system says about Valve's launcher: "version = 1.0.0.87", "size = 20409598".
@@ -38,12 +51,13 @@ pub fn entry() -> Option<Entry> {
     if !mark().is_file() || !helper().is_file() {
         return None;
     }
+    let at = crate::paths::tilde(&folder());
     let mut e = Entry::from_json(
         &json!({
             "id": ID, "name": "Steam", "kind": "coming", "icon": "S", "from": "#66c0f4", "to": "#1b2838", "author": "Valve", "group": "apps",
             "tagline": "Valve's game store and library", "card": "Valve's game store and library, and Steam's Game Mode",
             "about": "Steam itself, straight from Valve: Hearth downloads Valve's launcher, checks it and sets Steam up in your home folder. The first time you open it, it downloads the rest of itself and shows its own sign-in; Hearth never signs in for you and never sees your password. Sign in once here on the desktop and Game Mode is ready too. Windows games run with Proton, Steam's own or the one that comes with Hearth. Steam updates itself. Uninstalling it leaves your games and saves where they are.",
-            "selfUpdates": true, "data": ["~/.local/share/Steam/steamapps", "~/.local/share/Steam/userdata"]
+            "selfUpdates": true, "data": [format!("{at}/steamapps"), format!("{at}/userdata")]
         }),
         false,
     )?;
@@ -177,6 +191,20 @@ mod tests {
         assert!(get(&far).unwrap_err().contains("couldn't start"));
         std::env::remove_var("HEARTH_STEAM_MARK");
         std::env::remove_var("HEARTH_STEAM");
+    }
+
+    #[test]
+    fn steam_from_debian_shows_as_installed_where_it_is() {
+        let d = tempfile::tempdir().unwrap();
+        let h = std::fs::canonicalize(d.path()).unwrap();
+        let deb = h.join(".steam/debian-installation");
+        assert_eq!(folder_in(&h), h.join(".local/share/Steam"));
+        std::fs::create_dir_all(deb.join("steamapps")).unwrap();
+        std::fs::write(deb.join("steam.sh"), "").unwrap();
+        std::os::unix::fs::symlink(&deb, h.join(".steam/steam")).unwrap();
+        std::fs::create_dir_all(h.join(".local/share/Steam/steamapps")).unwrap();
+        assert_eq!(folder_in(&h), deb);
+        assert!(installed_in(&folder_in(&h)).is_some());
     }
 
     #[test]

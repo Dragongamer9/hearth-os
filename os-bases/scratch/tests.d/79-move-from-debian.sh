@@ -28,7 +28,8 @@ is "how signing in goes" "$(jq -r .mode+.user /etc/hearth/signin.json)" startsam
 is "whose home" "$(stat -c %U:%a /home/sam)" sam:700
 is "the letter" "$(cat /home/sam/Documents/letter)" "Dear Mom"
 is "the letter, through a link Debian made" "$(cat /home/sam/Papers/letter)" "Dear Mom"
-is "the game's folder, where Steam wrote it down" "$([ -s "$(jq -Rrs 'capture("path\"\\s+\"(?<p>[^\"]+)").p' "/home/sam/.local/share/Steam/steamapps/libraryfolders.vdf")/steamapps/common/Pretend Game/data" ] && echo there)" there
+is "the game's folder, where Steam wrote it down" "$([ -s "$(jq -Rrs 'capture("path\"\\s+\"(?<p>[^\"]+)").p' "/home/sam/.steam/steam/steamapps/libraryfolders.vdf")/steamapps/common/Pretend Game/data" ] && echo there)" there
+is "Debian's Steam is the one used" "$(HOME=/home/sam hearth-steam status | jq -c .installed) $(HOME=/home/sam $(sed -n 's/^Exec=\([^ ]*\).*/\1/p' /home/sam/.local/share/applications/steam.desktop) one)" "true pretend Steam one"
 is "Mantel's settings" "$(jq -r .look /home/sam/.local/share/nimbus/desktop.json)" glass
 is "an app from Flathub" "$(cmp /var/lib/flatpak/repo/objects/ab/cd.file /var/lib/flatpak/app/org.example.App/current/files/app && stat -c %h /var/lib/flatpak/repo/objects/ab/cd.file)" 2
 is "the apps that came along keep their version" "$(flatpak mask --system | grep -c org.example.App)" 1

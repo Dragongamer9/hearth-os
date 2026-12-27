@@ -34,6 +34,7 @@ for j in /usr/share/vulkan/icd.d/*.json; do f="$(sed -n 's/.*"library_path": *"\
 o="$(me /usr/bin/bwrap --unshare-all --uid 0 --ro-bind / / --proc /proc --dev /dev --tmpfs /tmp /bin/id -u 2>&1)"; [ "$o" = 0 ] && echo "bubblewrap: a box of its own, as you" || no "bubblewrap as you: $o"
 # gamescope starts (its version), Steam's helper says what's there
 o="$(me /usr/bin/gamescope --version 2>&1)" && echo "gamescope: $(echo "$o" | tail -1)" || no "gamescope: $o"
+[ "$(readlink /usr/games/steam)" = /bin/hearth-steam ] || no "/usr/games/steam, which the menu entry of Debian's Steam starts, isn't here"
 o="$(me /bin/hearth-steam check 2>&1)" && echo "$o" || no "hearth-steam check: $o"
 # what nimbus-session and nimbus-mode call to go into Game Mode and out of it
 for p in setsid timeout pgrep pkill ps sed tail tr wc cut readlink dirname find nm-online python3; do command -v $p >/dev/null 2>&1 || no "Game Mode needs $p, which isn't here"; done

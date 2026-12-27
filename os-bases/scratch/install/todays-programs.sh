@@ -11,6 +11,8 @@ if [ -n "${INSTALLER:-}" ]; then
   sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config >/dev/null; cargo build -q --release --manifest-path "$s/install/app/Cargo.toml" --target-dir target-app; sudo cp target-app/release/hearth-install-app "$r/bin/hearth-install-app"
 fi
 for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$b" ] && { [ -e "$r/bin/$n" ] || [[ " hearth-move hearth-recovery " = *" $n "* ]]; }; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
+cargo build -q --release --manifest-path "$s/games/tools/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir target; sudo cp $t/hearth-steam "$r/bin/hearth-steam"; sudo install -m644 "$s/services/user/steam.service" "$r/etc/hearth/user-services/steam.service"
+sudo mkdir -p "$r/usr/games"; sudo ln -sfn /bin/hearth-steam "$r/usr/games/steam"
 for f in "$s"/session/pam.d/*; do sudo install -m644 "$f" "$r/etc/pam.d/$(basename "$f")"; done
 sudo mkdir -p "$r/var" "$r/usr/share/hearth-recovery" "$r/usr/libexec/hearth-recovery"; [ -e "$r/var/home" ] || sudo ln -sfn ../home "$r/var/home"
 sudo cp -r "$s/../../os/recovery/src/ui" "$r/usr/share/hearth-recovery/"; sudo install -m755 "$s/../../os/recovery/src/recovery-pad" "$r/usr/libexec/hearth-recovery/"
