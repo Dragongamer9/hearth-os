@@ -603,6 +603,12 @@ conn l2tp
     run(['nmcli', 'device', 'set', 'far0', 'managed', 'yes'])
     said += run(['nmcli', 'connection', 'add', 'type', 'ethernet', 'ifname', 'far0', 'con-name', 'to-work', 'ipv4.method', 'manual', 'ipv4.addresses', '10.79.0.1/24', 'ipv4.gateway', '10.79.0.2', 'ipv6.method', 'disabled'])[1]
     said += run(['nmcli', '--wait', '30', 'connection', 'up', 'to-work'], timeout=45)[1]
+    # (this machine's own way out was made by the kernel, with a 0 in front of every other: an ordinary PC's is NetworkManager's, behind a VPN's)
+    way = run(['ip', '-4', 'route', 'show', 'default'])[1].splitlines()
+    ordinary = [w for w in way if ' metric ' not in w]
+    for w in ordinary:
+        run(['ip', 'route', 'del'] + w.split())
+        said += run(['ip', 'route', 'add'] + w.split() + ['metric', '1000'])[1]
     up = until(lambda: ':500 ' in run(ns('ss', '-lnu'))[1] and ':1701 ' in run(ns('ss', '-lnu'))[1], 20)
     check('(the test: a server of a work is there)', up, said[-400:] + open(d + '/server.log').read()[-500:])
     have = {t['id'] for t in helper('hearth-network', 'status').get('vpnTypes', []) if t.get('installed')}
@@ -641,6 +647,9 @@ conn l2tp
         pass
     run(ns('sh', '-c', 'nft delete table inet work; ip addr del 10.98.0.1/32 dev lo; for p in $(ip netns pids far); do case "$(cat /proc/$p/comm)" in starter|charon|xl2tpd|pppd) kill $p ;; esac; done'))
     run(['nmcli', 'connection', 'delete', 'to-work'])
+    for w in ordinary:
+        run(['ip', 'route', 'del'] + w.split() + ['metric', '1000'])
+        run(['ip', 'route', 'add'] + w.split())
     left = lambda: run(['sh', '-c', 'ps -eo pid,ppid,args | grep -E "ipsec/(charon|starter)( |$)|xl2tpd|pppd" | grep -v grep'])[1].strip()
     gone = until(lambda: not left(), 40)
     check('and none of L2TP runs or listens afterwards', gone and ':1701 ' not in run(['ss', '-lnup'])[1], left() + run(['sh', '-c', 'grep -hiE "l2tp|ipsec|charon|starter" /run/log/*.log | tail -14 | cut -c1-160'])[1])

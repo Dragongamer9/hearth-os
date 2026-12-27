@@ -240,7 +240,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - works · `tests.d/32-qt-desktop.sh` · write-file journal-read login-background
 - differently · Handheld Daemon and the makers' own switches (`checks.d/62-handheld.sh`); `ryzenadj` isn't here · tdp tdp-info
 - not tried · the same Python as on Debian · usb-check usb-raw usb-prepare usb-ventoy usb-finish system-part-retry
-- not tried · installing and taking off are tried by `tests.d/52-store.sh` on hearth/scratch-home, not joined yet · system-part-install system-part-remove
+- not tried · installing and taking off are tried on hearth/scratch-home (its test 52-store), not joined yet · system-part-install system-part-remove
 - missing · on hearth/scratch-steam · decky-install decky-remove decky-start decky-stop
 - missing · on hearth/scratch-firmware · firmware-refresh firmware-update
 - missing · only for Fedora · dvd-decoding-add dvd-decoding-remove
