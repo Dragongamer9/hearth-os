@@ -527,10 +527,16 @@ pub fn reap(mut child: std::process::Child) {
     });
 }
 
+/// A program that goes on by itself: in a group of its own, so whoever ends the app that opened it (and what's left in that app's
+/// group) doesn't take half of this one along. The Command Center opened as the Store was closed said "failed to start" (Dec 26).
+pub fn on_its_own(c: &mut Command) -> &mut Command {
+    std::os::unix::process::CommandExt::process_group(c, 0)
+}
+
 /// Starts a program and doesn't wait (opening a folder, rebooting).
 pub fn detached(cmd: &[&str]) {
     if let Some((p, a)) = cmd.split_first() {
-        let _ = Command::new(p).args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(reap);
+        let _ = on_its_own(Command::new(p).args(a)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(reap);
     }
 }
 
@@ -698,5 +704,24 @@ mod link_program_tests {
         assert_eq!(super::link_program(part.to_str().unwrap(), "/usr/bin/hearth-link"), store.to_string_lossy());
         assert_eq!(super::link_program("/nonexistent/hearth-part", "/usr/bin/hearth-link"), "/usr/bin/hearth-link");
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod on_its_own_tests {
+    #[test]
+    fn an_opened_program_isnt_in_this_ones_group() {
+        let d = std::env::temp_dir().join(format!("hearth-own-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("group");
+        super::detached(&["sh", "-c", "cut -d' ' -f1,5 /proc/$$/stat > \"$0.new\"; mv \"$0.new\" \"$0\"", f.to_str().unwrap()]);
+        let said = (0..100).find_map(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            std::fs::read_to_string(&f).ok()
+        });
+        let _ = std::fs::remove_dir_all(&d);
+        let said = said.expect("it ran");
+        let (pid, group) = said.trim().split_once(' ').unwrap();
+        assert_eq!(pid, group, "it leads a group of its own");
     }
 }

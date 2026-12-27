@@ -57,7 +57,8 @@ ShellRoot {
         screen: root.realScreen()
         visible: !!root.claudeScreen() && !settingsApp.shown && !root.claudeOpen
         anchors { top: true; right: true }
-        margins { top: 18; right: 18 }
+        // (in the top line's free middle, before the clock and what stands beside it)
+        margins { top: Math.max(4, Math.round((dash.topH - 40) / 2)); right: Math.round(dash.topRight) + 12 }
         implicitWidth: btnRow.implicitWidth + 28
         implicitHeight: 40
         color: "transparent"
@@ -170,6 +171,7 @@ ShellRoot {
         function back(): void { dash.backInfo = { back: true, played: 9660 }; dash.overlay = "back"; }
         function close(): void { dash.overlay = ""; dash.cancelSwitch(); }
         // Claude's screen (the virtual monitor) shown over the dashboard, or hidden again
+        function misfits(): string { return JSON.stringify(dash.misfits()); }
         function claude(on: bool): void { root.claudeOpen = on; }
         function cancel(): void { dash.remoteCancel(); }
         // An opened page's buttons, for the screenshot test (its keys don't reach the dashboard there): "new" a new rule,

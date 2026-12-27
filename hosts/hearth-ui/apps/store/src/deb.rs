@@ -170,7 +170,7 @@ pub fn running(d: &Deb) -> Vec<i32> {
 }
 
 pub fn start(d: &Deb) -> bool {
-    Command::new(program(d)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok()
+    hearth_ui::run::on_its_own(&mut Command::new(program(d))).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok()
 }
 
 /// `dpkg -V`'s lines for files in `dir` that aren't as the package left them: (changed, missing). Documentation the

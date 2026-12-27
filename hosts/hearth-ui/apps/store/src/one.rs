@@ -627,7 +627,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         M::Tick => {}
         M::OpenUrl(u) => {
             if u.starts_with("https://") {
-                let _ = std::process::Command::new("xdg-open").arg(u).spawn().map(hearth_ui::run::reap);
+                let _ = hearth_ui::run::on_its_own(std::process::Command::new("xdg-open").arg(u)).spawn().map(hearth_ui::run::reap);
             }
         }
         M::FindWord(w) => {
@@ -636,7 +636,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::CheckNow => return Task::batch([Task::done(Msg::TryAgain), have()]),
         M::FlatOpen(id) => {
-            if fh::valid_id(&id) && std::process::Command::new("flatpak").args(["run", &id]).spawn().map(hearth_ui::run::reap).is_err() {
+            if fh::valid_id(&id) && hearth_ui::run::on_its_own(std::process::Command::new("flatpak").args(["run", &id])).spawn().map(hearth_ui::run::reap).is_err() {
                 a.note = "Flatpak couldn't start it.".into();
                 a.note_bad = true;
             }
@@ -1005,7 +1005,7 @@ fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
         State::BuiltIn if e.here == hearth_store::catalog::Here::Yes => installed_chip(&p),
         State::BuiltIn => look::chip(&p, view::built_word(e), Chip::Built),
         State::UpToDate(_) => installed_chip(&p),
-        State::Coming => look::chip(&p, "Coming", Chip::Coming),
+        State::Coming => look::chip(&p, view::coming(a, e), Chip::Coming),
         State::Get(_) => get_btn(a.p, look::accent(), a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
     }
 }

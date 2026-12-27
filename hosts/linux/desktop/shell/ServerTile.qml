@@ -47,14 +47,16 @@ Rectangle {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Row {
+                RowLayout {
                     Layout.fillWidth: true
                     spacing: 8 * tile.k
-                    Text { text: tile.t.title || ""; color: tile.cText; font.family: Theme.font; font.pixelSize: 18 * tile.k; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    // (a long name goes on a second line, never under the chip)
+                    Text { id: nameT; Layout.fillWidth: true; Layout.maximumWidth: Math.ceil(implicitWidth); text: tile.t.title || ""; color: tile.cText; font.family: Theme.font; font.pixelSize: 18 * tile.k; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                     // NEW on a new tile (the AI team, mockup server-ai-team-dash)
                     Rectangle {
                         visible: !!tile.t.new
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitHeight: 18 * tile.k; implicitWidth: newT.implicitWidth + 10 * tile.k
                         width: newT.implicitWidth + 10 * tile.k; height: 18 * tile.k; radius: 4 * tile.k
                         color: "transparent"; border.color: tile.cAcc; border.width: 1
                         Text { id: newT; anchors.centerIn: parent; text: "NEW"; color: tile.cAcc; font.family: Theme.font; font.pixelSize: 10.5 * tile.k; font.weight: Font.Bold }
@@ -119,12 +121,13 @@ Rectangle {
             }
         }
         // The big number and its unit ("4 questions a minute", "2.6 TB of 8 TB used").
-        Row {
+        RowLayout {
             visible: (tile.t.big || "") !== "" && !tile.t.boxes
+            Layout.fillWidth: true
             Layout.topMargin: 8 * tile.k
             spacing: 10 * tile.k
-            Text { id: bigT; text: tile.t.big || ""; color: tile.cText; font.family: Theme.font; font.pixelSize: 34 * tile.k; font.weight: Font.DemiBold }
-            Text { anchors.baseline: bigT.baseline; text: tile.t.unit || ""; color: tile.cMuted; font.family: Theme.font; font.pixelSize: 18 * tile.k }
+            Text { id: bigT; Layout.alignment: Qt.AlignBaseline; text: tile.t.big || ""; color: tile.cText; font.family: Theme.font; font.pixelSize: 34 * tile.k; font.weight: Font.DemiBold }
+            Text { Layout.alignment: Qt.AlignBaseline; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; text: tile.t.unit || ""; color: tile.cMuted; font.family: Theme.font; font.pixelSize: 18 * tile.k }
         }
         Text {
             visible: (tile.t.sub || "") !== ""

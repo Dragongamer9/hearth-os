@@ -471,7 +471,7 @@ pub fn start(e: &Entry) -> bool {
     if !fuse_ok() {
         c.env("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
-    c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok()
+    hearth_ui::run::on_its_own(&mut c).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok()
 }
 
 // ------------------------------------------------------------------ Settings › Where apps go › Change…

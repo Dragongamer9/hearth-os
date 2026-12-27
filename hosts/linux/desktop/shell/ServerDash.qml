@@ -421,9 +421,33 @@ PanelWindow {
     readonly property color gInk: "#140c03"
     readonly property color gOk: "#6fe39a"
     readonly property color gWarn: "#ff8a4c"
-    readonly property int cols: 5
+    // A small screen (a handheld, 1280 x 800): four tiles in a row, a little bigger, so their words fit
+    readonly property bool small: width < 1500
+    readonly property int cols: small ? 4 : 5
+    readonly property real tileK: k * 0.86 * (small ? 1.12 : 1)
     // 1.13: a tile's height, as in the mockups (the Services area scrolls when they don't all fit)
-    readonly property real tileH: 262 * k
+    readonly property real tileH: 262 * k * (small ? 1.12 : 1)
+    // Where the top line's right side (Tailscale, the web page, the clock) begins, from the right edge: "Claude's screen" sits before it
+    readonly property real topRight: width - topRow.x - topGap.x - topGap.width
+    readonly property real topH: top.height
+    // Words that don't fit where they are (the picture test): past the edge of a card they're in, or ended with "…".
+    function misfits() {
+        const out = [];
+        const walk = function (it, cards) {
+            if (!it || !it.visible || it.opacity === 0) return;
+            if (typeof it.text === "string" && it.text !== "" && it.contentWidth !== undefined) {
+                for (let i = 0; i < cards.length; i++) {
+                    const p = it.mapToItem(cards[i], 0, 0);
+                    if (p.x + it.contentWidth > cards[i].width + 1 || p.y + it.contentHeight > cards[i].height + 1) { out.push("past the edge: " + it.text); break; }
+                }
+                if (it.truncated) out.push("shortened: " + it.text);
+            }
+            const next = it.contentY !== undefined ? [] : (it.radius !== undefined && it.width > 30 ? cards.concat([it]) : cards);
+            for (let j = 0; j < it.children.length; j++) walk(it.children[j], next);
+        };
+        walk(board, []);
+        return out;
+    }
 
     // The last hour, one sample every 30 seconds (only on this screen, never saved).
     property var hist: ({ vram: [], storage: [], power: [], net: [] })
@@ -481,12 +505,14 @@ PanelWindow {
         radius: 12 * dash.k; color: dash.gPanel2; border.color: dash.gLine
         Text { id: fl; x: 14 * dash.k; y: 10 * dash.k; text: parent.label; color: dash.gMuted; font.family: Theme.font; font.pixelSize: 14 * dash.k }
         Text { id: fv; x: 14 * dash.k; anchors.top: fl.bottom; anchors.topMargin: 2 * dash.k; text: parent.value; color: dash.gHi; font.family: Theme.font; font.pixelSize: 23 * dash.k; font.weight: Font.DemiBold }
-        Text { x: 14 * dash.k; anchors.top: fv.bottom; anchors.topMargin: 2 * dash.k; width: parent.width - 28 * dash.k; text: parent.sub; color: dash.gMuted; font.family: Theme.font; font.pixelSize: 13 * dash.k; elide: Text.ElideRight }
+        implicitHeight: fs.y + fs.height + 8 * dash.k
+        Text { id: fs; x: 14 * dash.k; anchors.top: fv.bottom; anchors.topMargin: 2 * dash.k; width: parent.width - 28 * dash.k; text: parent.sub; color: dash.gMuted; font.family: Theme.font; font.pixelSize: 13 * dash.k; elide: Text.ElideRight }
         Spark { anchors { right: parent.right; rightMargin: 14 * dash.k; top: parent.top; topMargin: 28 * dash.k } width: 120 * dash.k; height: 32 * dash.k; pts: parent.pts; line: parent.line }
     }
 
     // ---------------------------------------------------------------- the dashboard
     Item {
+        id: board
         anchors.fill: parent
         visible: dash.screenState === "on"
         // The dotted grid behind everything.
@@ -507,13 +533,14 @@ PanelWindow {
             height: 78 * dash.k; color: "transparent"
             Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: dash.gLine }
             RowLayout {
+                id: topRow
                 anchors.fill: parent; anchors.leftMargin: 36 * dash.k; anchors.rightMargin: 36 * dash.k
                 spacing: 16 * dash.k
                 Rectangle { implicitWidth: 42 * dash.k; implicitHeight: 42 * dash.k; radius: 11 * dash.k; color: "#2b1a08"
                     Icon { anchors.centerIn: parent; name: "server"; size: 22 * dash.k; color: Theme.accent } }
                 Text { text: "◢ SERVER MODE"; color: dash.gAcc; font.family: Theme.font; font.pixelSize: 14 * dash.k; font.weight: Font.DemiBold; font.letterSpacing: 3.6 * dash.k }
-                Text { text: (dash.d ? dash.d.host : "Hearth").toUpperCase(); color: dash.gHi; font.family: Theme.font; font.pixelSize: 24 * dash.k; font.weight: Font.DemiBold; font.letterSpacing: 2.4 * dash.k }
-                Item { Layout.fillWidth: true }
+                Text { text: (dash.d ? dash.d.host : "Hearth").toUpperCase(); color: dash.gHi; font.family: Theme.font; font.pixelSize: 24 * dash.k; font.weight: Font.DemiBold; font.letterSpacing: 2.4 * dash.k; elide: Text.ElideRight; Layout.maximumWidth: top.width * 0.36 }
+                Item { id: topGap; Layout.fillWidth: true }
                 Repeater {
                     model: [["Tailscale", !!(dash.d && dash.tiles.find(t => t.id === "who" && t.state === "running"))], ["Web page", !!(dash.d && dash.d.web && dash.d.web.on)]]
                     delegate: Rectangle {
@@ -631,9 +658,9 @@ PanelWindow {
             GPanel {
                 id: heroCard
                 title: "This PC · " + (dash.d ? dash.d.host : "")
-                Layout.fillWidth: true; Layout.preferredHeight: 178 * dash.k
+                Layout.fillWidth: true; Layout.preferredHeight: Math.max(178 * dash.k, heroCol.implicitHeight + 58 * dash.k)
                 readonly property color sc: dash.d && dash.d.status && dash.d.status.level !== "ok" ? dash.gWarn : dash.gOk
-                ColumnLayout { anchors.fill: parent; spacing: 10 * dash.k
+                ColumnLayout { id: heroCol; anchors.fill: parent; spacing: 10 * dash.k
                     RowLayout { Layout.fillWidth: true; spacing: 12 * dash.k
                         Text { id: statusTitle; text: dash.backInfo && dash.overlay === "back" ? "Coming back" : (dash.d ? dash.d.status.title : (dash.dataProblem ? "Status unavailable" : "Starting…")); color: heroCard.sc; font.family: Theme.font; font.pixelSize: 34 * dash.k; font.weight: Font.DemiBold }
                         Text { Layout.alignment: Qt.AlignBaseline; text: dash.dataProblem ? "· " + dash.dataProblem + " (trying again)" : (dash.d ? "· " + dash.d.status.sub : ""); color: dash.dataProblem ? dash.gWarn : dash.gMuted; font.family: Theme.font; font.pixelSize: 21 * dash.k }
@@ -724,7 +751,7 @@ PanelWindow {
                                 Layout.preferredWidth: w; Layout.minimumWidth: w; Layout.maximumWidth: w
                                 Layout.preferredHeight: dash.tileH; Layout.minimumHeight: dash.tileH; Layout.maximumHeight: dash.tileH
                                 Layout.columnSpan: modelData.wide ? 2 : 1
-                                t: modelData; k: dash.k * 0.86; focused: dash.sel === index + 1; gold: true
+                                t: modelData; k: dash.tileK; focused: dash.sel === index + 1; gold: true
                                 team: dash.d ? dash.d.team : null
                                 brain: modelData.ithil ? dash.ithilBrain : null
                                 MouseArea { anchors.fill: parent; onClicked: { dash.sel = index + 1; dash.overlay = "detail"; } }
