@@ -352,7 +352,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                     Some(u) if !u.read || (u.booted.is_empty() && u.available.is_empty()) => "Open to check".into(),
                     Some(u) if !u.staged.is_empty() => "Restart to finish".into(),
                     Some(u) if !u.available.is_empty() => format!("Hearth {} is ready", data::shown_version(&u.available)),
-                    Some(u) => format!("Up to date · Hearth OS {}", data::shown_version(&u.booted)),
+                    Some(u) => format!("Up to date · {}", data::hearth_os(&u.booted)),
                 };
                 let inner = column![icon(G::Update), Space::new().height(Length::Fill), words(name, sub.clone())];
                 Some(big_tile(&p, name, &sub, Kind::Open, Some(Msg::Go("updates")), inner.into(), h))

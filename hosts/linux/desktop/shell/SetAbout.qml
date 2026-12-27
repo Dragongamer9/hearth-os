@@ -48,7 +48,7 @@ SetPage {
         return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(Qt.locale(), "MMMM d, yyyy") : "";
     }
     readonly property string hearthVersion: {
-        if (!info.hver || info.hver === "0.0.0") return "";
+        if (!/^\d/.test(info.hver || "") || info.hver === "0.0.0") return "";   // (from scratch it has no number yet)
         const d = shownDate(info.hdate);
         return shownVersion(info.hver) + (d ? " · " + d : "");
     }
@@ -70,7 +70,7 @@ SetPage {
             spacing: 2
             Text { text: "Hearth"; color: Theme.text; font.family: Theme.font; font.pixelSize: 22; font.weight: Font.DemiBold }
             Text {
-                text: page.hearthVersion ? "Hearth OS " + page.hearthVersion : page.info.ver ? "Version " + page.info.ver : ""; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
+                text: page.hearthVersion ? "Hearth OS " + page.hearthVersion : page.info.ver ? "Version " + page.info.ver : "Hearth OS"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
                 // (SettingsNav.tapVersion: what seven taps do is written there.)
                 MouseArea { anchors.fill: parent; onClicked: SettingsNav.tapVersion() }
             }

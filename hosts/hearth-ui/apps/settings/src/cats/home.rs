@@ -720,7 +720,7 @@ fn quick_view<'a>(a: &'a App) -> Element<'a, Msg> {
             Some(u) if !u.error.is_empty() => "Open to check".into(),
             Some(u) if !u.staged.is_empty() => "Restart to finish".into(),
             Some(u) if !u.available.is_empty() => format!("Hearth {} is ready", data::shown_version(&u.available)),
-            Some(u) => format!("Up to date · Hearth OS {}", data::shown_version(&u.booted)),
+            Some(u) => format!("Up to date · {}", data::hearth_os(&u.booted)),
         };
         tiles.push((1, qtile(&p, kit::I::G(G::Update), "Updates", sub, None, None, false, Some(Msg::Go("updates")))));
     }

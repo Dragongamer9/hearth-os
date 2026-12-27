@@ -970,7 +970,7 @@ def fits(entry, hearth=None, decky=None):
     decky = decky if decky is not None else decky_loader_version()
     if entry.get('min_hearth_os'):
         if not hearth or cmp_versions(hearth, entry['min_hearth_os']) < 0:
-            return 'needs Hearth OS %s or newer (this is %s)' % (entry['min_hearth_os'], hearth or 'unknown')
+            return 'needs Hearth OS %s or newer (this is %s)' % (entry['min_hearth_os'], hearth if (hearth or '')[:1].isdigit() else 'one without a number')
     if entry.get('min_decky'):
         if not decky or cmp_versions(decky, entry['min_decky']) < 0:
             return 'needs Decky Loader %s or newer (this has %s)' % (entry['min_decky'], decky or 'unknown')

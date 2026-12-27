@@ -24,6 +24,9 @@ pub fn version_words(v: &str, date: &str) -> String {
         return String::new();
     }
     let shown = data::shown_version(v);
+    if shown.is_empty() {
+        return shown;
+    }
     let d: Vec<i64> = date.split('-').filter_map(|x| x.parse().ok()).collect();
     if d.len() == 3 && (1..=12).contains(&d[1]) {
         const M: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -51,7 +54,7 @@ fn about(a: &App) -> El<'_> {
     let version = if !hv.is_empty() { hv } else if !booted.is_empty() { booted } else { g("ver") };
     let fedora = st.updates.booted_image.contains("hearth-os:") || g("os").contains("Fedora") || g("os").to_lowercase().contains("anatase");
     let logo = container(tb("H", 30.0, p.ink)).center_x(Length::Fixed(64.0)).center_y(Length::Fixed(64.0)).style(ui::boxed(p.accent, 16.0, None));
-    c = c.push(row![logo, column![tb("Hearth", sz(22.0), p.text), t(if version.is_empty() { String::new() } else { format!("Hearth OS {version}{}", if fedora { " · Fedora edition" } else { "" }) }, sz(13.0), p.muted)].spacing(2.0)].spacing(16.0).align_y(iced::Center));
+    c = c.push(row![logo, column![tb("Hearth", sz(22.0), p.text), t(if version.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {version}{}", if fedora { " · Fedora edition" } else { "" }) }, sz(13.0), p.muted)].spacing(2.0)].spacing(16.0).align_y(iced::Center));
     c = c.push(match &st.rename {
         Some(n) => card(&p, crate::cats::home::rename_box(&p, n, Msg::RenameText, Msg::RenameSave, Msg::RenameCancel)),
         None => srow(&p, G::Info, if a.sh.info.host.is_empty() { "This PC".to_string() } else { a.sh.info.host.clone() }, "This PC's name on your network and your other devices", btn(&p, "Rename", Kind::Normal, false, Some(Msg::Rename))),

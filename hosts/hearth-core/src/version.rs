@@ -36,7 +36,7 @@ pub fn date_of_build(version: &str) -> Option<String> {
 /// The Hearth OS image's version and release date (/usr/share/nimbus/version and version-date), when this is one.
 pub fn image() -> (Option<String>, Option<String>) {
     let read = |p: &str| std::fs::read_to_string(p).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && s != "0.0.0");
-    (read("/usr/share/nimbus/version"), read(IMAGE_DATE_FILE).and_then(|d| valid_date(&d)))
+    (read("/usr/share/nimbus/version").filter(|v| v.starts_with(|c: char| c.is_ascii_digit())), read(IMAGE_DATE_FILE).and_then(|d| valid_date(&d)))
 }
 
 #[cfg(test)]

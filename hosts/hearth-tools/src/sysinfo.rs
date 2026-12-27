@@ -72,7 +72,7 @@ fn os() -> Value {
         "name": osr.get("PRETTY_NAME").or(osr.get("NAME")),
         "edition": if base.is_empty() { Value::Null } else { json!(hearthfetch::parse::edition_name(base)) },
         "editionDetail": image["base-detail"], "imageRef": image["image-ref"], "imageTag": image["image-tag"],
-        "hearth": line("/usr/share/nimbus/version").filter(|v| v != "0.0.0"),
+        "hearth": line("/usr/share/nimbus/version").filter(|v| v != "0.0.0" && v.starts_with(|c: char| c.is_ascii_digit())),
         // Its release date (/usr/share/nimbus/version-date; none on older images): "Hearth OS 1.0 · November 2, 2026".
         "hearthDate": line(hearth_core::version::IMAGE_DATE_FILE).and_then(|d| hearth_core::version::valid_date(&d)), "toolsVersion": env!("CARGO_PKG_VERSION"),
         "kernel": line("/proc/sys/kernel/osrelease"), "arch": std::env::consts::ARCH,
