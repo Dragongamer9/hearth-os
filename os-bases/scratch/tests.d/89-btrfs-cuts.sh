@@ -6,7 +6,7 @@ BIG=1
 . "$(dirname "$0")/../install/vm.sh"
 . "$here/install/btrfs/pc.sh"
 sudo apt-get install -y -qq btrfs-progs >/dev/null 2>&1 || true
-pc="$w/cuts.img"; btrfs_pc "$pc" 20G
+pc="$w/cuts.img"; btrfs_pc "$pc" 32G
 steps c-first < <(echo 'su sam -c "echo Dear Mom > /home/sam/Documents/letter; mkdir /home/sam/Documents/pages" && sync && echo READY')
 VARS="$w/c.vars" "$here/run-disk.sh" "$pc" "$w/c-first" "$w/c-first.steps" || fail "the first start"; has c-first READY
 cp --sparse=always "$pc" "$w/c-before.img"

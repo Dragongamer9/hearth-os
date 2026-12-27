@@ -55,6 +55,22 @@ new = d._write(lambda x: x.__setitem__('uuid:new', {'letter': 'Y', 'name': 'n', 
 assert {k: v['letter'] for k, v in was.items()}.items() <= {k: v['letter'] for k, v in d.load(sys.argv[2]).items()}.items() and 'uuid:new' in new
 P
 echo "their folders after three starts: only the drives' letters (which Debian reads) and two empty folders are new (.local/state/hearth/parts, and the browser's, only theirs to look in)"
+# ---- Previous versions there too, made by Debian's own helper in Debian's own place, so either system finds the other's
+cp --sparse=always "$b" "$w/pv.img"; truncate -s 16G "$w/pv.img"; sudo mount -o loop "$w/pv.img" "$m"; sudo btrfs -q filesystem resize max "$m"
+sudo mkdir -p "$m/home/.hearth-snapshots"; sudo btrfs -q subvolume snapshot -r "$m/home" "$m/home/.hearth-snapshots/2026-12-01_1200"; sudo umount "$m"
+steps pv "$here/../../hosts/linux/desktop/shell/hearth_settings_io.py" < <(cat <<'S'
+mkdir -p /run/share/desktop/shell; cp /run/test/hearth_settings_io.py /run/share/desktop/shell/; export NIMBUS_SHARE=/run/share    # (the small system is without the desktop)
+wrong() { echo "NOT RIGHT: $*"; exit 1; }; H=/usr/libexec/nimbus
+as() { su hearth -c "$1"; }
+$H/hearth-storage-helper restore-points > /run/o; cat /run/o; jq -e '.available and .points[0].name == "2026-12-01_1200"' /run/o || wrong "the one Debian made isn't seen"
+[ "$(as 'cat /home/.hearth-snapshots/2026-12-01_1200/hearth/Documents/letter')" = "Dear Mom" ] || wrong "Debian's can't be read"
+$H/hearth-hwset set disk.snapshots daily && systemctl is-active hearth-snapshots.timer || wrong "they can't be turned on"
+$H/hearth-hwset snapshot > /run/o; cat /run/o; a="$(jq -r .made /run/o)"; [ -n "$a" ] && [ "$a" != null ] || wrong "none was made"
+as 'echo changed > /home/hearth/Documents/letter'; as "cp -p /home/.hearth-snapshots/$a/hearth/Documents/letter /home/hearth/Documents/letter"; [ "$(cat /home/hearth/Documents/letter)" = "Dear Mom" ] || wrong "it can't be brought back"
+$H/hearth-storage-helper restore-points | jq -e '(.points | length) == 2' || wrong "both aren't there"; $H/hearth-hwset scrub | jq -e .ok || wrong "checking it"; sync; echo VERSIONS-OF-BOTH
+S
+)
+go pv pv "$w/pv.img" || fail "Previous versions on a PC that moved"; has pv VERSIONS-OF-BOTH; echo "RIGHT Previous versions on a PC that moved from Debian"; rm -f "$w/pv.img"
 # ---- and when it can't be used
 steps no "$w/signin.py" < <(cat <<'S'
 wrong() { echo "NOT RIGHT: $*"; exit 1; }

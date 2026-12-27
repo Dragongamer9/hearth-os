@@ -6,10 +6,11 @@ BIG=1
 . "$(dirname "$0")/../install/btrfs/pc.sh"
 pc="$w/days.img"; btrfs_pc "$pc" 52G
 mark='import hashlib,sys; sys.stdout.buffer.write(b"".join(hashlib.sha256(b"hearth-mark-%d" % i).digest() for i in range(4096)))'
-steps days < <(cat <<S
+steps days "$here/../../hosts/linux/desktop/shell/hearth_settings_io.py" < <(cat <<S
 MARK='$mark'
 S
 cat <<'S'
+mkdir -p /run/share/desktop/shell; cp /run/test/hearth_settings_io.py /run/share/desktop/shell/; export NIMBUS_SHARE=/run/share    # (the small system is without the desktop)
 H=/usr/libexec/nimbus; no() { echo "WRONG: $*"; exit 1; }
 n="$(cat /data/system/step 2>/dev/null || echo 0)"; echo "DAY $n"; echo $((n + 1)) > /data/system/step; sync
 as() { su sam -c "$1"; }; kept() { $H/hearth-diskguard status | jq .reserve; }
@@ -111,7 +112,8 @@ with open(sys.argv[1], 'r+b') as f:
             at += len(b) or 4096
 sys.exit(0 if done else 'the marked file is not found on the drive')
 P
-steps bad-file < <(cat <<'S'
+steps bad-file "$here/../../hosts/linux/desktop/shell/hearth_settings_io.py" < <(cat <<'S'
+mkdir -p /run/share/desktop/shell; cp /run/test/hearth_settings_io.py /run/share/desktop/shell/; export NIMBUS_SHARE=/run/share    # (the small system is without the desktop)
 cat /home/sam/Documents/marked > /dev/null && { echo "WRONG: read as if nothing was"; exit 1; }; echo NOT-READ-WRONG; [ "$(cat /home/sam/Documents/letter)" = "other words" ] || exit 1
 /usr/libexec/nimbus/hearth-hwset scrub | tee /run/o; jq -e '.ok == false' /run/o && echo SCRUB-SAYS-SO
 S

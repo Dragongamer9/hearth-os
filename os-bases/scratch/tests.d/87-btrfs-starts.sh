@@ -11,7 +11,8 @@ rm -rf "${w:?}/r"; unsquashfs -q -n -d "$w/r" "$w/tiny.sqfs" >/dev/null 2>&1 || 
 e="$(readlink -f "$w/r/bin/e2fsck" | sed "s#^$w/r##")"; [ -x "$w/r$e" ] || fail "where is e2fsck?"
 mv "$w/r$e" "$w/r$e.real"; printf '#!/bin/sh\necho "<2>E2FSCK-RAN $*" > /dev/kmsg\nexec %s.real "$@"\n' "$e" > "$w/r$e"; chmod 755 "$w/r$e"
 mksquashfs "$w/r" "$w/sys.sqfs" -all-root -noappend -quiet -no-progress -comp zstd -Xcompression-level 3 >/dev/null || fail "a system that says when e2fsck runs"
-quiet() { ! grep -aq E2FSCK-RAN "$w/$1.txt" || fail "$1: ext4's repair was run on a Btrfs: $(grep -a E2FSCK-RAN "$w/$1.txt" | head -2)"; }
+quiet() { # NAME [the PC's drive: vdc beside a stick, whose own files are on an ext4]
+  ! grep -aq "E2FSCK-RAN.*/dev/${2:-vda}" "$w/$1.txt" || fail "$1: ext4's repair was run on a Btrfs: $(grep -a E2FSCK-RAN "$w/$1.txt" | head -2)"; }
 SYSTEM="$w/sys.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4' >/dev/null
 pc="$w/bt.img"; rm -f "$pc" "$w"/bt*.vars "$w"/bt-*.txt; truncate -s 40G "$pc"
 echo '{"mode":"whole","disk":"/dev/vdc","files":"btrfs","id":"|THEPC|83886080","user":{"name":"sam","full":"Sam","password":"correct horse"},"hostname":"sams-pc","timezone":"UTC","signin":"start","kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}' > "$w/plan.json"
@@ -116,7 +117,7 @@ hearth-recovery update $S || exit 1; echo PUT-RIGHT
 S
   steps "bt-$1" < "$w/mend.sh"; rm -f "$w/bt-stick.vars"
   SECONDS_MOST=1200 VARS="$w/bt-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/bt-$1" "" -drive "file=$w/bt-$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$img,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c -drive "file=$w/usb-drive.img,format=raw,if=none,id=u" -device virtio-blk-pci,drive=u,addr=0x1d || fail "$1: from the stick"
-  quiet "bt-$1"
+  quiet "bt-$1" vdc
   if [ "$2" = all-roots ]; then has "bt-$1" SAID-AND-NOTHING-ELSE
   elif [ "$2" = newest ]; then has "bt-$1" COPIED-OFF; has "bt-$1" RESET-AFTER-COPYING; steps "bt-$1-after" < <(echo 'getent passwd sam && [ ! -e /run/hearth/problems ] && echo NEW-AGAIN'); start "bt-$1-after" "$img" || fail "$1: after the reset"; has "bt-$1-after" NEW-AGAIN
   else has "bt-$1" PUT-RIGHT; steps "bt-$1-after" < <(printf '%s\n' "$look" "[ ! -e /run/hearth/files-read-only ] && $there"); start "bt-$1-after" "$img" || fail "$1: it doesn't start after"; has "bt-$1-after" WITH-THE-FILES; hasnt "bt-$1-after" "can only be read"; fi
