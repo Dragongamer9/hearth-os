@@ -202,6 +202,10 @@ and the setup steps. **Stage 2**: Backups & sync, People, Alerts & power, and th
   Syncthing stops again when no folder is synced. Folder sync is light and keeps running while you play.
 - **Phone photos**: any SMB app on the phone (FolderSync or PhotoSync on Android, PhotoSync on iPhone), pointed at a
   read & write share with your or a person's name and password; at home or through Tailscale. Or Syncthing-Fork.
+- **A mirror with a drive missing**: the system doesn't open it at the next start (Btrfs wants to be told that half is enough). A minute
+  after the start `hearth-home-server-mirror-open.timer` (`mirrors open`; the helper makes it in /etc once there's a mirror) opens the drive that's
+  there to read only, writing nothing to it (`degraded`, `nologreplay`), so both go on together when the other one is back. Alerts says so. It never
+  rebuilds anything. Shown in a virtual PC by `.github/scripts/mirror-missing-vm.sh`.
 - **Alerts**: `hearth-home-server-alerts.timer` (hourly, off until you turn alerts on) runs `alerts run`: SMART
   (smartctl) and temperature of every drive, how full the drives with a share or a backup are, each backup's last run
   (failed, late: a day for hourly, 3 days for daily, 10 for weekly) and its check, and Hearth's mirrors (`btrfs

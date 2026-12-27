@@ -40,6 +40,7 @@ Storage's shares in /etc/samba/hearth-storage.conf, the home server's in /etc/sa
   backup-restore        JSON on stdin {"id","snapshot","path"}: into a NEW folder in Home › Restored from backups, never over
   receive-add NAME      a backup code for one of your other Hearth devices (shown once; only its hash is kept)
   receive-remove USER
+  mirrors open          a mirror with a drive missing: what's on the other one, to read only (its own timer, a minute after the start)
   alerts run|test       the alert timer: drive health, a drive filling up, a failed backup, a mirror missing a drive
   power run             the power timer: spin down idle data drives, stay awake while used, sleep when nobody needs it
   ups-status            the UPS's charge (upsc)
@@ -953,6 +954,7 @@ def plan_write(data, shares, user, backups=(), svc=None):
     backups_on = any(j['on'] for j in backups)
     unit_switch(BACKUP_TIMER, backups_on)
     unit_switch(ALERT_TIMER, alerts['on'])
+    mirror_timer()
     power_on = bool(power['sleepIdle'] or power['spinDown'] or power['keepAwake'] or power['schedule'] or power['night'] or power['history'])
     unit_switch(POWER_TIMER, power_on)
     services_on = bool(svc) and services_timer_needed(plan)
@@ -1384,6 +1386,7 @@ def format_drive(req):
         code, out = run(step, timeout=600)
         if code != 0:
             raise Fail('%s didn\'t work: %s' % (step[0], out.strip()[:300]))
+    mirror_timer()
     plan['done'] = True
     return plan
 
@@ -2427,13 +2430,104 @@ def taildrop_alert(peers, text, now):
     return sent
 
 
+MIRROR_OPEN = '/etc/systemd/system/hearth-home-server-mirror-open'       # .service and .timer, made once there's a mirror
+MIRROR_UNITS = {
+    '.service': """# Home server (hearth-home-server-helper): a mirror with a drive missing isn't opened by the system. A minute after the
+# start, on its own and never waited for, what's on the drive that's there is opened to read only.
+[Unit]
+Description=Hearth home server: a mirror with a drive missing, to read only
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/libexec/nimbus/hearth-home-server-helper mirrors open
+TimeoutStartSec=3min
+""",
+    '.timer': """[Unit]
+Description=Hearth home server: a mirror with a drive missing, a minute after the start
+
+[Timer]
+OnBootSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+"""}
+# To read only, nothing written at all: not even what the drive had still noted down to do (nologreplay). So it stays exactly the same as
+# the drive that's away, and the two go on together when that one is back. The last: systemd would close it again at once, because for it
+# a drive with a part missing isn't there.
+MIRROR_RO = 'ro,degraded,rescue=nologreplay,noatime,x-systemd.device-bound=no'
+
+
+def hearth_drives():
+    """[(uuid, place)] of the drives Hearth set up."""
+    try:
+        lines = [l.split() for l in read(FSTAB).splitlines() if FSTAB_MARK in l]
+    except OSError:
+        return []
+    return [(l[0][5:], l[1]) for l in lines if len(l) > 3 and l[0].startswith('UUID=') and l[1].startswith('/var/mnt/') and l[2] == 'btrfs']
+
+
+def is_open(mnt):
+    """Tests replace this."""
+    return os.path.ismount(mnt)
+
+
+def half_there(uuid):
+    """The drive of a mirror that's here while another one isn't, or ''."""
+    code, dev = run(['blkid', '-U', uuid], timeout=20)
+    dev = dev.strip()
+    if code != 0 or not dev.startswith('/dev/'):
+        return ''
+    code, out = run(['btrfs', 'filesystem', 'show', uuid], timeout=20)
+    return dev if code == 0 and 'missing' in out.lower() else ''
+
+
+def mirrors_open():
+    """Each mirror with a drive missing, opened to read only. Never the ordinary way, never a rebuild, never a word in fstab."""
+    out = []
+    if which('btrfs'):
+        for uuid, mnt in hearth_drives():
+            dev = '' if is_open(mnt) else half_there(uuid)
+            if not dev:
+                continue
+            os.makedirs(mnt, exist_ok=True)
+            code, said = run(['mount', '-t', 'btrfs', '-o', MIRROR_RO, dev, mnt], timeout=90)
+            settle()
+            out.append({'path': mnt, 'open': code == 0 and is_open(mnt), 'said': said.strip()[-200:]})
+    if out and clean_alerts(plan_read().get('alerts'))['on']:
+        alerts_run()
+    return {'ok': True, 'mirrors': out}
+
+
+def mirror_timer():
+    """The timer for the above, once there's a mirror. Never a reason for anything else to fail."""
+    try:
+        if not which('btrfs') or not any(len(re.findall(r'^\s*devid\s', o, re.M)) > 1 or 'missing' in o.lower() for u, _m in hearth_drives()
+                                         for c, o in [run(['btrfs', 'filesystem', 'show', u], timeout=20)] if c == 0):
+            return
+        new = False
+        for k, text in MIRROR_UNITS.items():
+            p = MIRROR_OPEN + k
+            if not os.path.exists(p) or read(p) != text:
+                write(p, text)
+                new = True
+        if new:
+            run(['systemctl', 'daemon-reload'])
+        # (enabled only: started now, a minute after a start long ago is over, and it would run at once)
+        if run(['systemctl', 'is-enabled', os.path.basename(MIRROR_OPEN) + '.timer'])[0] != 0:
+            run(['systemctl', 'enable', os.path.basename(MIRROR_OPEN) + '.timer'])
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write('hearth-home-server-helper: the mirror timer: %s\n' % e)
+
+
 def mirror_problem(mnt):
     """A btrfs drive with more than one device: one missing, or read/write errors counted."""
     code, out = run(['btrfs', 'filesystem', 'show', mnt], timeout=20)
     if code != 0:
         return None
     if 'missing' in out.lower():
-        return 'a drive in the mirror is missing'
+        ro = 'ro' in run(['findmnt', '-n', '-o', 'OPTIONS', mnt], timeout=10)[1].strip().split(',')
+        return 'a drive in the mirror is missing' + ('. Your files are open to read only until it\'s back' if ro else '')
     devs = len(re.findall(r'^\s*devid\s', out, re.M))
     if devs < 2:
         return None
@@ -2492,18 +2586,10 @@ def alerts_find(plan, now):
             if (s.get('checked') or {}).get('ok') is False:
                 found.append({'key': 'check:' + j['id'], 'kind': 'backup', 'text': 'Backup "%s" didn\'t pass its check: %s' % (j.get('name'), s['checked'].get('error', ''))})
     if a['mirror'] and which('btrfs'):
-        mnts = set()
-        try:
-            for l in read(FSTAB).splitlines():
-                if FSTAB_MARK in l and len(l.split()) > 1:
-                    mnts.add(l.split()[1])
-        except OSError:
-            pass
-        for m in sorted(mnts):
-            if os.path.ismount(m):
-                why = mirror_problem(m)
-                if why:
-                    found.append({'key': 'mirror:' + m, 'kind': 'mirror', 'text': 'The mirror at %s needs you: %s' % (m, why)})
+        for uuid, m in sorted(hearth_drives(), key=lambda d: d[1]):
+            why = mirror_problem(m) if is_open(m) else ('a drive in the mirror is missing, and it couldn\'t be opened' if half_there(uuid) else None)
+            if why:
+                found.append({'key': 'mirror:' + m, 'kind': 'mirror', 'text': 'The mirror at %s needs you: %s' % (m, why)})
     return found
 
 
@@ -2511,6 +2597,7 @@ def alerts_run(now=None, test=False):
     """The alert timer (hourly, while alerts are on): finds what's wrong, tells you about what's new (and again after a
     day), and keeps the list for the Overview page and Quick Access."""
     now = time.time() if now is None else now
+    mirror_timer()
     plan = plan_read()
     a = clean_alerts(plan.get('alerts'))
     user = plan.get('user') or ''
@@ -4160,6 +4247,7 @@ def main(argv):
             res = hsh.smb_password(sys.stdin.readline())
         elif a == ['drives']:
             caller()
+            mirror_timer()
             res = drives()
         elif len(a) == 2 and a[0] == 'format-plan':
             caller()
@@ -4213,6 +4301,10 @@ def main(argv):
             res = receive_add(a[1])
         elif len(a) == 2 and a[0] == 'receive-remove':
             res = receive_remove(a[1])
+        elif a == ['mirrors', 'open']:
+            if os.environ.get('PKEXEC_UID'):
+                raise Fail('mirrors open is started by its timer only')
+            res = mirrors_open()
         elif a == ['alerts', 'run']:
             res = alerts_run()
         elif a == ['alerts', 'test']:
@@ -4255,7 +4347,7 @@ def main(argv):
                        'snapshot run | tailscale start|stop | exit-node on|off | wol IFACE | person-add | person-password | '
                        'person-remove NAME | person-folder | backup-secret ID | backup-forget ID | backup run [--now ID] | '
                        'backup-now ID | backup-snapshots ID | backup-restore | receive-add NAME | receive-remove USER | '
-                       'alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | app-fix NAME | app-log NAME | services run | guard-reset | '
+                       'mirrors open | alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | app-fix NAME | app-log NAME | services run | guard-reset | '
                        'svc stop|start|restart ollama|jellyfin | gpu-limit WATTS|reset | '
                        'remote-fw tailscale|local [PORT]|off|load')
         print(json.dumps(res))

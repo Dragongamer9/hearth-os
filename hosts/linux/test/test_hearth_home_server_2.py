@@ -478,6 +478,76 @@ class Alerts(Stage2):
         hh.run = run
         self.assertIn('missing', hh.mirror_problem('/var/mnt/big'))
 
+    def half_a_mirror(self, show='\tTotal devices 2 FS bytes used 1GiB\n\tdevid 1 size 4TiB path /dev/sda1\n\t*** Some devices missing\n', mount=0):
+        '''A PC where the other drive of the mirror at /var/mnt/Big is gone.'''
+        up = '1111abcd-0000-1111-2222-333344445555'
+        with open(hh.FSTAB, 'w') as f:
+            f.write('UUID=aaaa-bbbb / btrfs defaults 0 0\nUUID=9999-0000 /var/mnt/Own btrfs defaults 0 0\n' + hh.fstab_line(up, '/var/mnt/Big') + '\n')
+        for k in ('MIRROR_OPEN', 'is_open'):
+            self.addCleanup(setattr, hh, k, getattr(hh, k))
+        hh.MIRROR_OPEN = os.path.join(self.etc, 'systemd/system/hearth-home-server-mirror-open')
+        state, orig, made = {'open': False}, self.rec.run, os.makedirs
+        hh.is_open = lambda m: state['open']
+        self.addCleanup(setattr, hh.os, 'makedirs', made)
+        hh.os.makedirs = lambda p, *a, **k: None if str(p).startswith('/var/mnt') else made(p, *a, **k)
+
+        def run(cmd, stdin=None, timeout=60):
+            said = orig(cmd, stdin, timeout)
+            if cmd[:1] == ['blkid']:
+                return (0, '/dev/sda1\n') if cmd[-1] == up else (2, '')
+            if cmd[:3] == ['btrfs', 'filesystem', 'show']:
+                return 0, show
+            if cmd[:1] == ['mount']:
+                state['open'] = mount == 0
+                return mount, '' if mount == 0 else 'mount: wrong fs type'
+            if cmd[:1] == ['findmnt'] and 'OPTIONS' in cmd:
+                return 0, 'ro,noatime,degraded\n'
+            return said
+        hh.run = run
+        return state
+
+    def test_a_mirror_with_a_drive_missing_opens_to_read_only(self):
+        self.half_a_mirror()
+        self.assertEqual(hh.mirrors_open()['mirrors'], [{'path': '/var/mnt/Big', 'open': True, 'said': ''}])
+        [m] = self.rec.ran('mount')
+        self.assertEqual((m[-2], m[-1]), ('/dev/sda1', '/var/mnt/Big'))
+        options = m[m.index('-o') + 1].split(',')
+        for o in ('ro', 'degraded', 'rescue=nologreplay'):      # nothing is written, not even what was still noted down to do
+            self.assertIn(o, options)
+        self.assertFalse(self.rec.ran('btrfs', 'balance') + self.rec.ran('btrfs', 'device') + self.rec.ran('btrfs', 'replace'), 'nothing is rebuilt')
+        self.assertIn('open to read only', hh.mirror_problem('/var/mnt/Big'))
+        hh.mirrors_open()
+        self.assertEqual(len(self.rec.ran('mount')), 1, 'an open one is left alone')
+
+    def test_only_a_mirror_with_a_drive_missing(self):
+        self.half_a_mirror(show='\tTotal devices 2 FS bytes used 1GiB\n\tdevid 1 size 4TiB path /dev/sda1\n\tdevid 2 size 4TiB path /dev/sdb\n')
+        self.assertEqual(hh.mirrors_open()['mirrors'], [])
+        self.assertFalse(self.rec.ran('mount'))
+
+    def test_one_that_cant_be_opened_is_said(self):
+        self.half_a_mirror(mount=32)
+        self.assertFalse(hh.mirrors_open()['mirrors'][0]['open'])
+        found = hh.alerts_find({'alerts': {'on': True, 'smart': False, 'full': False, 'backup': False}}, 0)
+        self.assertEqual([f['key'] for f in found], ['mirror:/var/mnt/Big'])
+        self.assertIn("couldn't be opened", found[0]['text'])
+
+    def test_its_timer_is_there_once_theres_a_mirror_and_nothing_waits_for_it(self):
+        self.half_a_mirror()
+        hh.mirror_timer()
+        with open(hh.MIRROR_OPEN + '.service') as f:
+            service = f.read()
+        self.assertIn('ExecStart=-', service)
+        for w in ('WantedBy', 'Before=', 'RequiredBy'):
+            self.assertNotIn(w, service)
+        self.assertEqual(self.rec.ran('systemctl', 'enable'), [['systemctl', 'enable', 'hearth-home-server-mirror-open.timer']])
+        hh.mirror_timer()
+        self.assertEqual(len(self.rec.ran('systemctl', 'daemon-reload')), 1, 'made once')
+
+    def test_one_drive_alone_gets_no_timer(self):
+        self.half_a_mirror(show='\tTotal devices 1 FS bytes used 1GiB\n\tdevid 1 size 4TiB path /dev/sda1\n')
+        hh.mirror_timer()
+        self.assertFalse(os.path.exists(hh.MIRROR_OPEN + '.timer'))
+
 
 # ---------------------------------------------------------------------------------------------------- power
 
