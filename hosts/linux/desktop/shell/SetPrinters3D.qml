@@ -109,7 +109,7 @@ SetPage {
         spacing: 6
 
         SetHeader { text: "Your printers" }
-        SetRow { visible: !(page.list && page.list.printers && page.list.printers.length > 0); Layout.fillWidth: true; icon: "grid"; title: "No printers yet"; sub: "Add yours below" }
+        SetRow { visible: !(page.list && page.list.printers && page.list.printers.length > 0); Layout.fillWidth: true; icon: "grid"; title: "No printers yet"; sub: "Add yours below: Find looks for a Flashforge 5M on your network, and any other make is added by typing its name" }
         Repeater {
             model: page.list && page.list.printers ? page.list.printers : []
             delegate: ColumnLayout {

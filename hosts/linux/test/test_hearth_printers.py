@@ -171,6 +171,42 @@ class Printers(unittest.TestCase):
         self.assertEqual([p['name'] for p in self.conf()['printers']], ['My Chiron', 'Adventurer 5M'])
         self.assertEqual(self.conf()['default'], 'ff5m-snmomc9900123')
 
+    def test_the_chiron_stays_on_a_pc_that_printed_with_it(self):
+        old = 1798000000   # Dec 23, 2026
+        def sign(rel, text='', when=None, root=self.tmp):
+            p = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            put(p, text)
+            if when:
+                os.utime(p, (when, when))
+            return p
+        orca = '.var/app/com.orcaslicer.OrcaSlicer/config/OrcaSlicer/'
+        for rel, text, when in (('Hearth/Forge/lantern/exports/lantern.stl', 'solid', old), (orca + 'user/default/machine/My Chiron.json', '{}', None),
+                                (orca + 'OrcaSlicer.conf', '{"presets": {"machine": "Anycubic Chiron 0.4 nozzle"}}', None),
+                                ('config/PrusaSlicer/printer/Chiron.ini', '', None), ('config/hearth-cad/settings.json', '{"printer": "Anycubic Chiron"}', old)):
+            p = sign(rel, text, when)
+            r = self.run_h('list')
+            self.assertEqual([x['id'] for x in r['printers']], ['chiron'], rel)
+            self.assertEqual(r['default'], 'chiron', rel)
+            os.remove(p)
+            self.assertEqual([x['id'] for x in self.run_h('list')['printers']], ['chiron'], 'it stays when the file goes: ' + rel)
+            shutil.rmtree(os.path.join(self.tmp, 'config'))
+        self.assertEqual(self.run_h('list')['printers'], [])
+
+    def test_no_sign_no_chiron(self):
+        for rel, text in (('Hearth/Forge/lantern/exports/lantern.stl', 'solid'), ('Hearth/Forge/lantern/exports/lantern.glb', ''),
+                          ('config/hearth-cad/settings.json', '{"printer": "Anycubic Chiron"}'),
+                          ('config/OrcaSlicer/system/Anycubic/machine/Anycubic Chiron 0.4 nozzle.json', '{}'),
+                          ('config/OrcaSlicer/OrcaSlicer.conf', '{"presets": {"machine": "Flashforge Adventurer 5M"}}')):
+            p = os.path.join(self.tmp, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            put(p, text)
+            os.utime(p, (1799000000, 1799000000))   # Jan 3, 2027: after the list changed
+        self.assertEqual(self.run_h('list')['printers'], [])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, 'config', 'nimbus', 'printers.json')), 'and nothing is written')
+        self.assertTrue(self.run_h('add-other', 'Anycubic', 'Chiron')['ok'])
+        self.assertEqual([p['name'] for p in self.run_h('list')['printers']], ['Anycubic Chiron'])
+
     # ---- pairing
 
     def test_pairing_keeps_the_code_in_the_password_store_only(self):

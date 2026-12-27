@@ -34,6 +34,7 @@ Every command prints one JSON object (ok true/false; an error is in plain words,
   orca                                    is OrcaSlicer here, and how it's run
 """
 import base64
+import calendar
 import glob
 import json
 import os
@@ -129,8 +130,58 @@ def printers(c=None):
 
 
 def before_lists(c):
-    """Settings saved from before a list was: the printer that was there then stays there."""
-    return [dict(CHIRON)] if c.get('default') == 'chiron' or any(k in c for k in ('filament', 'quality', 'levelFirst')) else []
+    """No list was ever saved: the printer that was there before Dec 28, 2026 stays where it was used."""
+    old = c.get('default') == 'chiron' or any(k in c for k in ('filament', 'quality', 'levelFirst'))
+    return [dict(CHIRON)] if old or was_used() else []
+
+
+LIST_WAS_CHIRON = calendar.timegm((2026, 12, 28, 0, 0, 0))   # until then every PC's list started with it
+
+
+def was_used():
+    """Signs that this PC printed with the Chiron without ever saving a printer setting: a model Hearth Forge got ready for it (an STL from
+    before the list changed), its profile in a slicer, or Hearth CAD's own settings naming it (from before too: it was CAD's to start with)."""
+    conf = os.environ.get('XDG_CONFIG_HOME') or os.path.join(home(), '.config')
+    data = os.environ.get('XDG_DATA_HOME') or os.path.join(home(), '.local', 'share')
+    orca = os.path.join(home(), '.var', 'app', ORCA_FLATPAK, 'config', 'OrcaSlicer')
+
+    def found(pattern, by_name=False, before=False):
+        for f in glob.iglob(pattern, recursive=True):
+            try:
+                st = os.stat(f)
+                if not os.path.isfile(f) or before and st.st_mtime >= LIST_WAS_CHIRON:
+                    continue
+                if by_name:
+                    if 'chiron' in os.path.basename(f).lower():
+                        return True
+                elif st.st_size < 2_000_000:
+                    with open(f, encoding='utf-8', errors='replace') as fh:
+                        if 'chiron' in fh.read().lower():
+                            return True
+            except OSError:
+                continue
+        return False
+    forge = os.environ.get('HEARTH_FORGE_DIR') or os.path.join(home(), 'Hearth', 'Forge')
+    for f in glob.iglob(os.path.join(glob.escape(forge), '*', 'exports', '*.stl')):
+        try:
+            if os.path.getmtime(f) < LIST_WAS_CHIRON:
+                return True
+        except OSError:
+            continue
+    # (only what's yours in a slicer: its own list of every printer there is has the Chiron on every PC)
+    for d in (orca, os.path.join(conf, 'OrcaSlicer')):
+        if found(os.path.join(glob.escape(d), 'user', '**', '*'), by_name=True) or found(os.path.join(glob.escape(d), 'OrcaSlicer.conf')):
+            return True
+    if found(os.path.join(glob.escape(conf), 'PrusaSlicer', 'printer', '*'), by_name=True) or found(os.path.join(glob.escape(data), 'cura', '*', 'machine_instances', '*'), by_name=True):
+        return True
+    return any(found(os.path.join(glob.escape(b), '[Hh]earth*[Cc][Aa][Dd]*', '*.' + e), before=True) for b in (conf, data) for e in ('json', 'conf', 'toml', 'ini'))
+
+
+def keep_the_old_one():
+    """Once: a PC where the signs were found gets the printer in its own list, so it stays when those files go."""
+    c = read_conf()
+    if not isinstance(c.get('printers'), list) and before_lists(c):
+        change_list(lambda ps, d: ps)
 
 
 def default_id(c=None):
@@ -671,6 +722,10 @@ def set_pref(k, v):
 
 
 def listing():
+    try:
+        keep_the_old_one()
+    except Exception:   # (a settings folder that can't be written: it's still shown)
+        pass
     c = read_conf()
     return {'ok': True, 'printers': printers(c), 'default': default_id(c), 'filament': c.get('filament', FILAMENTS[0]),
             'quality': c.get('quality', '0.20mm Standard'), 'levelFirst': bool(c.get('levelFirst', False)), 'filaments': FILAMENTS, 'qualities': QUALITIES,
