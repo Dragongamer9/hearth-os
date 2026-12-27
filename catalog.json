@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 350,
+  "serial": 351,
   "apps": [
     {
       "id": "command-center",
@@ -1038,14 +1038,15 @@
       "about": "Ollama, Jellyfin, AI photos, shares. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-home-server-helper",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-home-server-helper",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-home-server-helper-1.18.5/hearth-home-server-helper-1.18.5.tar.gz",
-        "sha256": "00837427cb21a38a4b6fe3ccbad7ff59851c02af567d164ddac44206ffd36d4a",
-        "size": 59096,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-home-server-helper-1.18.6/hearth-home-server-helper-1.18.6.tar.gz",
+        "sha256": "25739e0d1930536053b4993f29854cbab104fabf6731d5c3341f2bcd9bcf9001",
+        "size": 60093,
         "notes": [
-          "Add a drive works again, says what is on a drive before it is erased, and refuses the drive Hearth is on and drives in use"
+          "AI pictures can be installed again",
+          "The ransomware guard checks itself every hour, and Make them writable again stays that way"
         ],
         "system": true
       }
