@@ -364,7 +364,7 @@ print(r[3]&15, struct.unpack(">H",r[6:8])[0], ".".join(str(x) for x in r[-4:]))'
                 break
             time.sleep(5)
         d.check('and none for ads', ads.endswith('0.0.0.0') or ads.startswith('3'), ads)
-        d.check('its numbers are there for the dashboard', d.pc.until('grep -q '\\"percent\\"' /run/hearth/server-dns/status.json', 60, 3), root(d, 'cat /run/hearth/server-dns/status.json')[0])
+        d.check('its numbers are there for the dashboard', d.pc.until('grep -q percent /run/hearth/server-dns/status.json', 60, 3), root(d, 'cat /run/hearth/server-dns/status.json')[0])
     d.check('off again', root(d, '/usr/libexec/nimbus/hearth-server-dns ads off', 60)[1] == 0 and d.pc.until('! ss -lun | grep -q "10.0.2.15:53"', 30))
     # ---- UrBackup, with its backups on the mirror
     root(d, 'mkdir -p /var/mnt/Safe/House; chown chris: /var/mnt/Safe/House')
