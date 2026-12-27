@@ -32,11 +32,11 @@ jobs:
       - name: In virtual PCs
         env: { SIZES: "${{ matrix.sizes }}" }
         run: |
-          n=${{ matrix.test }}; r=0; bash os-bases/scratch/tests.d/$n.sh out > n.log 2>&1 || r=1; cat n.log
+          n=${{ matrix.test }}; r=0; bash os-bases/scratch/tests.d/$n.sh out > n.raw 2>&1 || r=1; tr '\r' '\n' < n.raw | tr -d '\000' | cat -v > n.log; cat n.log
           { grep -a 'FULL' out/install-test/full-*.txt; grep -aE 'RIGHT|KEPT|FAILED' n.log; } 2>/dev/null | sed 's/^[^:]*:FULL //' | grep -vE 'kernel:|a folder|an empty|opened in|DISK-NEARLY' | cut -c1-230 > look.txt; split -l 26 look.txt look-
           for f in $(ls look-* | tail -8); do cat -v "$f" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=What it did::/"; echo; done
-          if [ $r = 0 ]; then echo "::notice title=$n::passed: $(tail -1 n.log)"; else tail -45 n.log | cut -c1-330 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; exit $r
+          if [ $r = 0 ]; then echo "::notice title=$n::passed: $(tail -1 n.log)"; else grep -v '^$' n.log | tail -48 | cut -c1-330 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi; exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "btrfs-${{ strategy.job-index }}", retention-days: 7, path: "out/install-test/*.txt", if-no-files-found: ignore }
-# (tried again by changing this number: 4)
+# (tried again by changing this number: 5)
