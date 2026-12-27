@@ -9,7 +9,7 @@ import unittest
 SHELL = pathlib.Path(__file__).resolve().parents[1] / 'desktop/shell'
 # Given their screen by whoever makes them (one for each screen), so made anew with it; or not in use (archived Firehold, demos,
 # Server mode's own page, programs of their own that end with what they ask).
-OWN = {'Bar', 'BlockWindow', 'Desktop', 'Dock', 'FhpCouch', 'FireholdCouch', 'GlassMotionDemo', 'HintStrip', 'Islands', 'LayerPanel', 'Screen',
+OWN = {'Bar', 'BlockWindow', 'Desktop', 'Dock', 'FhpCouch', 'FireholdCouch', 'GlassMotionDemo', 'HintStrip', 'Islands', 'LayerPanel', 'RiseBar', 'Screen',
        'ServerDash', 'Wallpaper', 'WidgetWindow', 'access-prompt', 'cast-picker'}
 
 
