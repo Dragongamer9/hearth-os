@@ -7,8 +7,8 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: 'scratch-store-try-${{ github.ref_name }}', cancel-in-progress: true }
-# home 11. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
-env: { RUN: "51977313570", MADE: "", APPS: "52027620976" }
+# home 12. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+env: { RUN: "51977313570", MADE: "51927564987 52029969176", APPS: "52027620976" }
 jobs:
   units:
     runs-on: ubuntu-24.04
@@ -33,7 +33,7 @@ jobs:
       - name: What the earlier try made
         if: ${{ env.MADE != '' }}
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh run download "$MADE" -n store-made -D made
+        run: mkdir made; for r in $MADE; do gh run download "$r" -n store-made -D "m-$r"; cp -a "m-$r/." made/; done
       - if: ${{ env.MADE == '' }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
