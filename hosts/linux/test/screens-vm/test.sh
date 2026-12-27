@@ -48,13 +48,19 @@ mantel() {  # mantel DIR: start its taskbar and all from that copy
   for i in $(seq 90); do grep -q 'Mantel: loaded in' /tmp/qs.log && break; kill -0 $QS 2>/dev/null || break; sleep 1; done
   grep -o 'Mantel: loaded in.*' /tmp/qs.log | head -1; sleep 8; }
 
+why() {   # the mode didn't come back: what the desktop says, and what it does when asked again by hand
+  echo "why $1: now $(now $TV); modes $(wlr-randr --output $TV | grep Hz | tr -s ' ' | tr '\n' ';')"
+  tail -4 ~/.local/state/hearth/*.log ~/.local/share/nimbus/*.log 2>/dev/null | cut -c1-500 | sed "s/^/why $1: /"
+  grep -aE 'ERROR|INFO|commit|mode' /tmp/labwc.log | tail -25 | cut -c1-200 | sed "s/^/why $1: labwc /"
+  n=$(wc -l < /tmp/labwc.log); wlr-randr --output $TV --mode 2560x1440@119.998Hz 2>&1 | sed "s/^/why $1: wlr-randr /"; sleep 2
+  echo "why $1: asked by hand: $(now $TV)"; tail -n +$((n+1)) /tmp/labwc.log | tail -12 | cut -c1-220 | sed "s/^/why $1: then /"; }
 morning() {   # morning COPY LABEL
   O1=none; O2=none; saved; start || return; python3 "$1/hosts/linux/desktop/shell/hearth-screens" restore > /dev/null; sleep 1
   echo "$2: labwc lists $(wlr-randr --output $TV 2>/dev/null | grep -c Hz) modes"; is "$2: at the start" "$(now $TV)" "$GOOD"
   mantel "$1"
   is "$2: Mantel is up" "$(now $TV)" "$GOOD"
   unplug $TV; sleep 3; echo "$2: the TV is off: $(now $TV)"; plug $TV; sleep 1; echo "$2: 1 s after it's back: $(now $TV)"; sleep 11
-  echo "RESULT $2, away once: $(now $TV)"; O1=$(now $TV)
+  echo "RESULT $2, away once: $(now $TV)"; O1=$(now $TV); [ "$O1" = "$GOOD" ] || why "$2"
   sleep 5
   unplug $TV; sleep 2; plug $TV; sleep 5; unplug $TV; sleep 1; plug $TV; sleep 15
   echo "RESULT $2, away twice within 10 s: $(now $TV)"; O2=$(now $TV)
