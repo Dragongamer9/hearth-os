@@ -555,11 +555,27 @@ class Hub:
         self.send_once('keys', {'t': 'keys', 'caps': caps, 'num': num, 'known': known})
         return True
 
+    def drives_moved(self):
+        """Whether lsblk has something new to say: the kernel's own lists of drives and of what's open are read (no program is started),
+        and once a minute it's asked anyway (a new name on a drive isn't in either)."""
+        seen = []
+        for p in ('/proc/partitions', '/proc/self/mountinfo'):
+            try:
+                with open(p, 'rb') as f:
+                    seen.append(f.read())
+            except OSError:
+                seen.append(None)
+        now = time.monotonic()
+        if None not in seen and seen == getattr(self, '_drives', None) and now - self._drives_at < 60:
+            return False
+        self._drives, self._drives_at = seen, now
+        return True
+
     def poll_slow(self):
         f = fixture('disks.json')
         if f is not None:
             self.send_once('disks', {'t': 'disks', 'disks': f.get('disks', [])})
-        elif shutil.which('lsblk'):
+        elif self.drives_moved() and shutil.which('lsblk'):
             try:
                 out = subprocess.run(['lsblk', '-J', '-o', 'NAME,PATH,LABEL,MODEL,SIZE,MOUNTPOINTS,RM,HOTPLUG,TYPE,TRAN,FSTYPE'],
                                      capture_output=True, text=True, timeout=5).stdout

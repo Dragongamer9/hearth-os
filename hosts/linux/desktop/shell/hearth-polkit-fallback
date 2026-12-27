@@ -31,14 +31,17 @@ if [ -z "$AGENTS" ]; then
   done
 fi
 
-# Mantel's agent is registered: the marker names a running quickshell.
+# Mantel's agent is registered: the marker names a running quickshell. Asked every 2 seconds for as long as somebody is signed in, so
+# with the shell's own words only: head, tr and cat started each time were a quarter of what a PC at rest did.
 mantel_up() {
   [ "$HEARTH_POLKIT" = classic ] && return 1
   [ -s "$MARK" ] || return 1
-  p=$(head -c 20 "$MARK" 2>/dev/null | tr -dc 0-9)
-  [ -n "$p" ] && kill -0 "$p" 2>/dev/null || return 1
+  p=""; read -r p 2>/dev/null <"$MARK"
+  case "$p" in ""|*[!0-9]*) return 1 ;; esac
+  kill -0 "$p" 2>/dev/null || return 1
   [ -r "/proc/$p/comm" ] || return 0
-  case "$(cat "/proc/$p/comm" 2>/dev/null)" in quickshell*|qs|.quickshell*) return 0 ;; esac
+  c=""; read -r c 2>/dev/null <"/proc/$p/comm"
+  case "$c" in quickshell*|qs|.quickshell*) return 0 ;; esac
   return 1
 }
 classic_running() { [ -n "$CLASSIC" ] && kill -0 "$CLASSIC" 2>/dev/null; }
