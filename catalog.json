@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 357,
+  "serial": 358,
   "apps": [
     {
       "id": "command-center",
@@ -224,17 +224,15 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.47",
+        "version": "1.18.48",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.47/mantel-1.18.47.tar.gz",
-        "sha256": "9ebd7e292a595a324413a36a915059f599cbce24caeee85808498d0b75672eb6",
-        "size": 11306729,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.48/mantel-1.18.48.tar.gz",
+        "sha256": "0886fd42793ae3b5e39addbce4a4bf473a8dca87e14208d9ca5846297cdc173b",
+        "size": 11294429,
         "notes": [
-          "The first questions come one after another, never over an open app, and a controller answers them",
-          "Quick settings notices a Bluetooth adapter that shows up late",
-          "A new PC has no printer on it; a PC that printed with one keeps it",
-          "Pages and words that were cut off have their room"
+          "A TV or monitor gets its saved resolution, refresh rate, size and place back every time it comes back",
+          "A mode you are trying out is left alone"
         ]
       },
       "group": "desktop"
