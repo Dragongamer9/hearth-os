@@ -13,6 +13,7 @@ import time
 import unittest
 from unittest import mock
 
+os.environ['LC_ALL'] = 'C.UTF-8'      # (heat in °C, whatever this machine's language is)
 HERE = os.path.dirname(__file__)
 SHELL = os.path.join(HERE, '..', 'desktop', 'shell')
 HELPER = os.path.join(HERE, '..', '..', '..', 'os', 'system_files', 'usr', 'libexec', 'nimbus', 'hearth-home-server-helper')
@@ -82,6 +83,8 @@ class Tile(unittest.TestCase):
         tile, warn = sm.drives_tile(rec, now=2000)
         self.assertEqual((tile['id'], tile['chip'], tile['state'], tile['big']), ('drives', 'Watch', 'warn', '2'))
         self.assertEqual(tile['rows'][0], ['Samsung 990 Pro (system)', 'Good · 38 °C · 1 yr'])
+        with unittest.mock.patch.dict(os.environ, {'LC_ALL': 'en_US.UTF-8'}):
+            self.assertEqual(sm.degrees(38), '100 °F')
         self.assertTrue(tile['rows'][1][1].startswith('Wearing · 44 °C · 3 yr'))
         self.assertEqual(len(warn), 1); self.assertIn('WD Red is wearing out', warn[0]['text'])
         healthy, none = sm.drives_tile({'drives': [{'model': 'A', 'smart': helper.smart_read(HEALTHY_SSD)}]})

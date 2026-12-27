@@ -76,7 +76,7 @@ SetPage {
     SetSwitch {
         visible: !!page.al && page.al.on
         icon: "store"; title: "A drive starts to fail"
-        sub: "Its health check (SMART) fails, or it runs very hot (65 °C or more)"
+        sub: "Its health check (SMART) fails, or it runs very hot (" + Units.temp(65) + " or more)"
         checked: !!page.al && page.al.smart
         onToggled: v => page.set("alertSmart", v ? "on" : "off")
     }

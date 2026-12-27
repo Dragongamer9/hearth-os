@@ -543,6 +543,16 @@ class Alerts(Stage2):
         hh.mirror_timer()
         self.assertEqual(len(self.rec.ran('systemctl', 'daemon-reload')), 1, 'made once')
 
+    def test_heat_is_said_the_way_this_pc_writes_it(self):
+        self.addCleanup(setattr, hh, 'LOCALES', hh.LOCALES)
+        p = os.path.join(self.etc, 'locale.conf')
+        hh.LOCALES = (p,)
+        self.assertEqual(hh.degrees(65), '65 °C')
+        for text, want in (('LANG=en_US.UTF-8\n', '149 °F'), ('LANG="en_US.UTF-8"\nLC_MEASUREMENT=de_DE.UTF-8\n', '65 °C'), ('LANG=en_GB.UTF-8\n', '65 °C')):
+            with open(p, 'w') as f:
+                f.write(text)
+            self.assertEqual(hh.degrees(65), want)
+
     def test_one_drive_alone_gets_no_timer(self):
         self.half_a_mirror(show='\tTotal devices 1 FS bytes used 1GiB\n\tdevid 1 size 4TiB path /dev/sda1\n')
         hh.mirror_timer()

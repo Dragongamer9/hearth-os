@@ -670,11 +670,11 @@ PanelWindow {
                     }
                     RowLayout { Layout.fillWidth: true; Layout.fillHeight: true; spacing: 12 * dash.k
                         Fact { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; label: dash.d ? dash.d.facts[0][0] : "Graphics memory"; value: dash.d ? dash.d.facts[0][1] : "—"; line: "#e8d66e"; pts: dash.hist.vram
-                            sub: dash.d && dash.d.live ? (dash.d.gpuName || "Graphics card") + (dash.d.live.gpuBusy !== null && dash.d.live.gpuBusy !== undefined ? " · " + Math.round(dash.d.live.gpuBusy) + "% busy" : "") + (dash.d.live.gpuTemp ? " · " + Math.round(dash.d.live.gpuTemp) + " °C" : "") : "" }
+                            sub: dash.d && dash.d.live ? (dash.d.gpuName || "Graphics card") + (dash.d.live.gpuBusy !== null && dash.d.live.gpuBusy !== undefined ? " · " + Math.round(dash.d.live.gpuBusy) + "% busy" : "") + (dash.d.live.gpuTemp ? " · " + Units.temp(dash.d.live.gpuTemp) : "") : "" }
                         Fact { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; label: dash.d ? dash.d.facts[1][0] : "Storage"; value: dash.d ? dash.d.facts[1][1] : "—"; line: dash.gAcc; pts: dash.hist.storage
                             sub: dash.d && dash.d.live && dash.d.live.storage !== null && dash.d.live.storage !== undefined ? dash.d.live.storage + "% used" : "" }
                         Fact { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; label: dash.d ? dash.d.facts[2][0] : "Power"; value: dash.d ? dash.d.facts[2][1] : "—"; line: dash.gWarn; pts: dash.hist.power
-                            sub: dash.d && dash.d.live ? "processor " + (dash.d.live.cpuTemp ? dash.d.live.cpuTemp + " °C · " : "") + (dash.d.live.cpu !== null && dash.d.live.cpu !== undefined ? Math.round(dash.d.live.cpu) + "% busy" : "") : "" }
+                            sub: dash.d && dash.d.live ? "processor " + (dash.d.live.cpuTemp ? Units.temp(dash.d.live.cpuTemp) + " · " : "") + (dash.d.live.cpu !== null && dash.d.live.cpu !== undefined ? Math.round(dash.d.live.cpu) + "% busy" : "") : "" }
                         Fact { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; label: "Network"; line: "#7fb2ff"; pts: dash.hist.net
                             value: dash.d && dash.d.live ? "↓" + dash.mbps(dash.d.live.rx) + " ↑" + dash.mbps(dash.d.live.tx) + " MB/s" : "—"
                             sub: dash.d && dash.d.live ? dash.d.live.online + " online on Tailscale" : "" }

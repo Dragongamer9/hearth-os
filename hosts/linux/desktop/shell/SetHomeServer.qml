@@ -26,7 +26,7 @@ SetPage {
         const failing = ds.filter(d => d.smart.passed === false);
         const temps = ds.map(d => d.smart.temp).filter(t => t > 0);
         return { big: failing.length ? "Check" : "Good", bad: failing.length > 0,
-                 sub: drv.drives.length + " drives" + (temps.length ? " · " + Math.min.apply(null, temps) + "–" + Math.max.apply(null, temps) + " °C" : "") };
+                 sub: drv.drives.length + " drives" + (temps.length ? " · " + Units.deg(Math.min.apply(null, temps)) + "–" + Units.temp(Math.max.apply(null, temps)) : "") };
     }
     function alertList() { return st && st.alerts ? (st.alerts.active || []) : []; }
     readonly property var svc: st ? (st.services || {}) : ({})

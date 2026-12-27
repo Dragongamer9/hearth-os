@@ -2458,6 +2458,23 @@ WantedBy=timers.target
 MIRROR_RO = 'ro,degraded,rescue=nologreplay,noatime,x-systemd.device-bound=no'
 
 
+LOCALES = ('/etc/locale.conf', '/etc/default/locale')
+
+
+def degrees(c):
+    """A temperature as this PC writes them (Settings › Region & language), from °C."""
+    said = {}
+    for p in LOCALES:
+        try:
+            said.update(l.strip().split('=', 1) for l in read(p).splitlines() if '=' in l and not l.lstrip().startswith('#'))
+            break
+        except OSError:
+            continue
+    lang = (said.get('LC_MEASUREMENT') or said.get('LANG') or '').strip('"\'')
+    us = re.split(r'[.@]', lang)[0] in ('en_US', 'en_LR', 'my_MM', 'es_US', 'chr_US', 'haw_US')
+    return '%d °%s' % (round(c * 9 / 5 + 32) if us else round(c), 'F' if us else 'C')
+
+
 def hearth_drives():
     """[(uuid, place)] of the drives Hearth set up."""
     try:
@@ -2551,7 +2568,7 @@ def alerts_find(plan, now):
                 found.append({'key': 'wear:' + d['token'], 'kind': 'wear',
                               'text': '%s is showing early signs of wearing out (%s): back it up soon' % (d['model'], ', '.join(sm.get('signs')[:3]))})
             elif isinstance(sm.get('temp'), int) and sm['temp'] >= 65:
-                found.append({'key': 'hot:' + d['token'], 'kind': 'smart', 'text': '%s is very hot (%d °C)' % (d['model'], sm['temp'])})
+                found.append({'key': 'hot:' + d['token'], 'kind': 'smart', 'text': '%s is very hot (%s)' % (d['model'], degrees(sm['temp']))})
     if a['full']:
         paths = [s['path'] for s in plan.get('shares') or [] if isinstance(s, dict) and s.get('path')]
         paths += [j['target']['path'] for j in plan.get('backups') or [] if isinstance(j, dict) and (j.get('target') or {}).get('kind') == 'drive']

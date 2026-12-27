@@ -97,7 +97,7 @@ fn health(drv: &Value) -> (String, String, bool) {
     if !temps.is_empty() {
         let lo = temps.iter().cloned().fold(f64::MAX, f64::min);
         let hi = temps.iter().cloned().fold(f64::MIN, f64::max);
-        sub.push_str(&format!(" · {lo}–{hi} °C"));
+        sub.push_str(&format!(" · {}", hearth_ui::units::temps(lo, hi)));
     }
     (if failing > 0 { "Check".into() } else { "Good".into() }, sub, failing > 0)
 }

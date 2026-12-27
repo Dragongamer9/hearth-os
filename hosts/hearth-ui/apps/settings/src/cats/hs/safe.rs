@@ -148,7 +148,7 @@ pub fn drives<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         let mounts: Vec<String> = arr(d, "mounts").iter().map(vs).collect();
         let sub = join(&[
             format!("{} {}", s(d, "sizeText"), s(d, "kind")),
-            if n(smart, "temp") > 0.0 { format!("{} °C", s(smart, "temp")) } else { String::new() },
+            if n(smart, "temp") > 0.0 { hearth_ui::units::temp(n(smart, "temp")) } else { String::new() },
             signs.join(", "),
             if n(d, "total") > 0.0 { format!("{} of {} used", size(n(d, "used")), size(n(d, "total"))) } else if b(d, "empty") { "empty".into() } else { "not in use".into() },
             if b(d, "system") { "Hearth OS lives here: never shared, formatted or picked".into() } else { mounts.join(", ") },
@@ -656,7 +656,7 @@ pub fn alerts<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(r("bell", "Alerts").sub(if on { "On: checked every hour, and you're told once a day while something's wrong" } else { "Off. Turn on to hear about a failing drive, a full drive, a failed backup or a broken mirror" }).switch(p, on, Some(set("alertsOn", if on { "off" } else { "on" }, if on { "Alerts off" } else { "Alerts on" }))).el(p));
         if on {
             let smart = b(al, "smart");
-            rs.add(r("store", "A drive starts to fail").sub("Its health check (SMART) fails, or it runs very hot (65 °C or more)").switch(p, smart, Some(flip("alertSmart", smart))).el(p));
+            rs.add(r("store", "A drive starts to fail").sub(format!("Its health check (SMART) fails, or it runs very hot ({} or more)", hearth_ui::units::temp(65.0))).switch(p, smart, Some(flip("alertSmart", smart))).el(p));
             let full = b(al, "full");
             rs.add(r("store", "A drive is almost full").sub("A drive with a share or a backup on it").switch(p, full, Some(flip("alertFull", full))).el(p));
             if full {

@@ -389,12 +389,12 @@ fn left_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)> 
     } else {
         let mut x = { let g = s(d, "gpuName"); if g.is_empty() { "Graphics card".into() } else { g } };
         if let Some(b) = f(&live, "gpuBusy") { x += &format!(" · {}% busy", b.round()); }
-        if let Some(t) = f(&live, "gpuTemp").filter(|t| *t > 0.0) { x += &format!(" · {} °C", t.round()); }
+        if let Some(t) = f(&live, "gpuTemp").filter(|t| *t > 0.0) { x += &format!(" · {}", hearth_ui::units::temp(t)); }
         x
     };
     let st_sub = f(&live, "storage").map(|v| format!("{v}% used")).unwrap_or_default();
     let cpu_sub = if live.is_null() { String::new() } else {
-        format!("processor {}{}", f(&live, "cpuTemp").filter(|t| *t > 0.0).map(|t| format!("{t} °C · ")).unwrap_or_default(), f(&live, "cpu").map(|c| format!("{}% busy", c.round())).unwrap_or_default())
+        format!("processor {}{}", f(&live, "cpuTemp").filter(|t| *t > 0.0).map(|t| format!("{} · ", hearth_ui::units::temp(t))).unwrap_or_default(), f(&live, "cpu").map(|c| format!("{}% busy", c.round())).unwrap_or_default())
     };
     let mbps = |v: Option<f64>| v.map(|b| format!("{:.1}", b / 1e6)).unwrap_or_else(|| "—".into());
     let net_v = if live.is_null() { "—".into() } else { format!("↓{} ↑{} MB/s", mbps(f(&live, "rx")), mbps(f(&live, "tx"))) };

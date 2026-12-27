@@ -31,6 +31,7 @@ pub mod studio_model;
 pub mod theme;
 pub mod time;
 pub mod ui;
+pub mod units;
 
 #[path = "../../hearth-core/src/settings_file.rs"]
 #[allow(dead_code)]

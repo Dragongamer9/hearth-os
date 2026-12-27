@@ -133,6 +133,14 @@ class Fail(Exception):
     pass
 
 
+def degrees(c):
+    """A temperature as this PC writes them (Settings › Region & language), from °C: the same rule as Units.qml."""
+    lang = next((v for v in (os.environ.get(k) for k in ('LC_ALL', 'LC_MEASUREMENT', 'LANG')) if v), '')
+    if re.split(r'[.@]', lang)[0] in ('en_US', 'en_LR', 'my_MM', 'es_US', 'chr_US', 'haw_US'):
+        return '%d °F' % round(c * 9 / 5 + 32)
+    return '%d °C' % round(c)
+
+
 def out(obj):
     print(json.dumps(obj, ensure_ascii=False))
 
@@ -758,14 +766,14 @@ def drives_tile(rec, now=None):
         if lvl == 'failing' or (lvl == 'watch' and worst != 'failing'):
             worst = lvl
         word = {'failing': 'Failing', 'watch': 'Wearing', 'ok': 'Good', 'unknown': 'No data'}.get(lvl, 'No data')
-        bits = [word] + (['%d °C' % sm['temp']] if isinstance(sm.get('temp'), int) else []) + ([age_text(sm.get('hours'))] if age_text(sm.get('hours')) else [])
+        bits = [word] + ([degrees(sm['temp'])] if isinstance(sm.get('temp'), int) else []) + ([age_text(sm.get('hours'))] if age_text(sm.get('hours')) else [])
         if isinstance(sm.get('lifeUsed'), int):
             bits.append('%d%% life used' % sm['lifeUsed'])
         rows.append(['%s%s' % (d.get('model') or 'Drive', ' (system)' if d.get('system') else ''), ' · '.join(bits)])
         if lvl in ('failing', 'watch'):
             warn.append({'level': 'warn', 'text': '%s %s' % (d.get('model') or 'A drive', 'is failing its health check: copy what\'s on it now' if lvl == 'failing' else 'is wearing out (%s): back it up soon' % ', '.join((sm.get('signs') or [])[:2])), 'sub': '', 'at': ''})
         elif isinstance(sm.get('temp'), int) and sm['temp'] >= 65:
-            warn.append({'level': 'warn', 'text': '%s is very hot (%d °C)' % (d.get('model') or 'A drive', sm['temp']), 'sub': '', 'at': ''})
+            warn.append({'level': 'warn', 'text': '%s is very hot (%s)' % (d.get('model') or 'A drive', degrees(sm['temp'])), 'sub': '', 'at': ''})
     at = rec.get('at') or 0
     tile = {'id': 'drives', 'title': 'Drive health', 'engine': 'Self-check (SMART), every few hours', 'icon': 'drive',
             'state': 'warn' if worst in ('failing', 'watch') else 'running' if ds else 'off',
@@ -1104,8 +1112,8 @@ def dash():
     tiles.append({'id': 'heat', 'title': 'Heat & power', 'engine': 'Lower limits while idle' if idle.get('on') else 'Full power, no limits',
                   'icon': 'cpu', 'state': 'warn' if (ct or 0) >= 90 or ((g or {}).get('temp') or 0) >= 85 else 'running',
                   'chip': 'Hot' if (ct or 0) >= 90 or ((g or {}).get('temp') or 0) >= 85 else 'Cool',
-                  'boxes': [['Processor', '%d °C' % ct if ct is not None else '—', '%d%% busy' % r['cpu'] if r['cpu'] is not None else ''],
-                            ['Graphics card', '%d °C' % g['temp'] if g and g.get('temp') is not None else '—',
+                  'boxes': [['Processor', degrees(ct) if ct is not None else '—', '%d%% busy' % r['cpu'] if r['cpu'] is not None else ''],
+                            ['Graphics card', degrees(g['temp']) if g and g.get('temp') is not None else '—',
                              ((g or {}).get('name') or '') + (' · %d%% busy' % g['busy'] if g and g.get('busy') is not None else '')],
                             ['Power now', '%d W' % g['power'] if g and g.get('power') else '—', 'graphics card'],
                             ['Memory', '%d GB' % round(mem_used / 1e9), 'of %d GB' % round(mem_total / 1e9)]],
