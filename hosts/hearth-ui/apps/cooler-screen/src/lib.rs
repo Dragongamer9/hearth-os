@@ -12,6 +12,7 @@
 pub mod conf;
 pub mod data;
 pub mod face;
+pub mod live;
 pub mod room;
 pub mod screen;
 pub mod show;

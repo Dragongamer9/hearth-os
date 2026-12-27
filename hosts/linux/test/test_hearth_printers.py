@@ -115,6 +115,8 @@ class Printers(unittest.TestCase):
                         XDG_STATE_HOME=os.path.join(self.tmp, 'state'), PATH=self.bin + os.pathsep + os.environ['PATH'],
                         FAKE_SECRETS=os.path.join(self.tmp, 'secrets'), HEARTH_PRINTERS_PORTS='%d:%d' % (self.fake.http_port, self.fake.tcp_port),
                         HEARTH_PRINTERS_PROBE='127.0.0.1:%d' % self.fake.udp_port, HEARTH_PRINTERS_SETTLE='0')
+        for k in ('HEARTH_FORGE_DIR', 'XDG_DATA_HOME'):   # this PC is the made-up one, whatever the tests before set
+            self.env.pop(k, None)
 
     def tearDown(self):
         self.fake.close()
