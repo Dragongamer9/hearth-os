@@ -151,6 +151,7 @@ function isDirty(t) {
 }
 
 function markDirty(tab) {
+  keepSoon(tab);
   clearTimeout(tab.dirtyTimer);
   tab.dirtyTimer = setTimeout(() => {
     const d = tab.metaDirty || !tab.ed.view.state.doc.eq(tab.saved);
@@ -158,6 +159,72 @@ function markDirty(tab) {
     if (tab === current) $('start').hidden = !showStart();
   }, 120);
   if (tab === current) $('start').hidden = true;
+}
+
+// ------------------------------------------------------------------ words that aren't saved, kept as you type
+// Every few seconds while something changes, the tab's words go to Text's own folder (keep.rs), never to your file.
+// A crash or a power cut leaves them there and the next start offers them (offerLeft). Nothing runs once you stop.
+const KEEP_MS = 2000, KEEP_BIG_MS = 15000;
+const unsaved = t => t.metaDirty || !t.ed.view.state.doc.eq(t.saved);
+function keepSoon(t) {
+  if (t.keepTimer) return;
+  t.keepTimer = setTimeout(() => { t.keepTimer = 0; keepNow(t); }, t.big ? KEEP_BIG_MS : KEEP_MS);
+}
+/// One after another for each tab, so an older copy never lands after a newer one or after it was cleared.
+function keepNow(t) {
+  t.keepRun = (t.keepRun || Promise.resolve()).then(async () => {
+    if (!tabs.includes(t)) return;
+    if (!unsaved(t)) return clearKept(t);
+    t.keepId = t.keepId || 'k' + Date.now().toString(36) + '-' + t.id;
+    await invoke('keep_save', { id: t.keepId, copy: { name: t.name, path: t.path, text: t.ed.text(), encoding: t.encoding, bom: t.bom, eol: t.eol, mtime: t.mtime } });
+    keepNow.told = false;
+  }).catch(e => { if (!keepNow.told) toast('Text can\'t keep a safety copy right now, so save often: ' + e, 6000); keepNow.told = true; });
+  return t.keepRun;
+}
+async function clearKept(t) {
+  if (!t.keepId) return;
+  const id = t.keepId;
+  t.keepId = null;
+  await invoke('keep_clear', { id });
+}
+/// The tab was saved, read again or thrown away: its copy goes.
+function dropKept(t) {
+  clearTimeout(t.keepTimer);
+  t.keepTimer = 0;
+  t.keepRun = (t.keepRun || Promise.resolve()).then(() => clearKept(t)).catch(() => {});
+  return t.keepRun;
+}
+
+/// What a Text that closed without asking left behind: back in tabs, thrown away, or asked again next time.
+async function offerLeft(list) {
+  if (!list.length) return;
+  const when = ms => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const one = list.length === 1;
+  const a = await dialog({
+    title: 'Text closed before you saved',
+    text: (one ? `“${list[0].name}” had words that weren't saved (${when(list[0].time)}).` : 'These had words that weren\'t saved:\n' + list.map(c => `• ${c.name} (${when(c.time)})`).join('\n'))
+      + '\n\nBring ' + (one ? 'it' : 'them') + ' back and nothing in your files changes until you save.',
+    buttons: [{ label: 'Not now', value: 'later' }, { label: one ? 'Throw it away' : 'Throw them away', value: 'drop', danger: true }, { label: one ? 'Bring it back' : 'Bring them back', value: 'back', primary: true }],
+    cancel: 'later',
+  });
+  if (a === 'drop') { for (const c of list) await invoke('keep_clear', { id: c.id }).catch(e => toast(String(e), 4500)); return; }
+  if (a !== 'back') return;
+  for (const c of list) await bringBack(c);
+}
+async function bringBack(c) {
+  let f = null, gone = false;
+  if (c.path) try { f = await invoke('open_file', { path: c.path, mode: 'auto', encoding: null }); } catch (_) { gone = true; }
+  // its file can't be read, or isn't what it was (too big now): the words come back on their own, and Save asks where
+  if (!f || f.part || f.binary) f = null;
+  let t = f && tabs.find(x => x.path === f.path);
+  if (t && unsaved(t)) t = null;
+  const reuse = current && !current.path && !current.dirty && current.ed.view.state.doc.length === 0 ? current : null;
+  if (!t) t = makeTab(f || { path: gone ? c.path : null, name: c.name, text: '', encoding: c.encoding, bom: c.bom, eol: c.eol, mixed_eol: false, mtime: 0, size: 0, writable: true, binary: false, lossy: false, too_big: false, part: null, shown: 0 });
+  if (reuse && reuse !== t) dropTab(reuse);
+  t.ed.setText(c.text);
+  Object.assign(t, { encoding: c.encoding || t.encoding, bom: !!c.bom, eol: c.eol || t.eol, gone, keepId: c.id, metaDirty: true, changedOnDisk: !!f && f.mtime !== c.mtime });
+  t.dirty = true;
+  activate(t);
 }
 
 function activate(tab, focus = true) {
@@ -345,6 +412,7 @@ async function reload(t, opts = {}) {
   t.ed.setText(f.text);
   t.saved = t.ed.view.state.doc;
   t.dirty = false;
+  dropKept(t);
   t.readonly = isReadOnly(t);
   t.ed.setReadOnly(t.readonly);
   if (!f.part) E.gotoLine(t.ed.view, line);
@@ -399,6 +467,7 @@ async function save(t, opts = {}) {
     if (!path) return false;
   }
   const admin = t.admin && path === t.path;
+  const doc = t.ed.view.state.doc;                       // (what you type while it's being saved isn't saved yet)
   let st;
   try {
     st = await invoke('save_file', { path, text: t.ed.text(), encoding: t.encoding, bom: t.bom, eol: t.eol, admin });
@@ -424,8 +493,9 @@ async function save(t, opts = {}) {
     const lang = E.detectLanguage(t.name, t.ed.view.state.doc.line(1).text);
     if (lang !== t.lang) { t.lang = lang; t.ed.setLanguage(lang); }
   }
-  t.saved = t.ed.view.state.doc;
-  t.dirty = false;
+  t.saved = doc;
+  t.dirty = unsaved(t);
+  if (t.dirty) keepSoon(t); else dropKept(t);
   t.readonly = isReadOnly(t);
   t.ed.setReadOnly(t.readonly);
   remember(path);
@@ -459,6 +529,7 @@ async function closeTab(t) {
     if (a === 'save' && !await save(t)) return;
   }
   rememberLine(t);
+  dropKept(t);
   const i = tabs.indexOf(t);
   dropTab(t);
   if (!tabs.length) makeTab(null);
@@ -492,6 +563,7 @@ async function closeWindow() {
     if (a === 'save' && !await saveAll()) return;
   }
   for (const t of tabs) rememberLine(t);
+  await Promise.all(tabs.map(dropKept));
   clearTimeout(saveTimer);
   try { await invoke('settings_save', { value: S }); } catch (_) { }
   invoke('quit');
@@ -503,7 +575,7 @@ async function checkDisk() {
     if (!t.path || t.part) continue;
     let st;
     try { st = await invoke('stat_file', { path: t.path }); } catch (_) { continue; }
-    if (!st.exists) { if (!t.gone && t.mtime) { t.gone = true; t.metaDirty = true; t.dirty = true; renderTabs(); } continue; }
+    if (!st.exists) { if (!t.gone && t.mtime) { t.gone = true; t.metaDirty = true; t.dirty = true; keepSoon(t); renderTabs(); } continue; }
     if (t.gone) { t.gone = false; }
     if (st.mtime !== t.mtime) {
       if (!t.dirty) { t.mtime = st.mtime; await reload(t, { force: true }); toast(`“${t.name}” was changed by another program and has been reloaded`); }
@@ -937,6 +1009,7 @@ async function start() {
   T.event.listen('tauri://drag-drop', async ev => { for (const p of (ev.payload && ev.payload.paths) || []) await openPath(p); });
   window.addEventListener('focus', () => checkDisk());
   setInterval(() => { if (document.hasFocus()) checkDisk(); }, 4000);
+  offerLeft(INFO.left || []);
   window.__hearthText = { tabs, openPath, save, closeTab, openFind, mainMenu, current: () => current, dialog, E };
 }
 start();

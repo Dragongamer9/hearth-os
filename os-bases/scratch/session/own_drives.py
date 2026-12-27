@@ -37,7 +37,7 @@ OTHERS = ['-drive', 'file=outside.img,format=raw,if=none,id=o1,cache=writethroug
 
 def stick(img, vars_):
     return ['-global', 'ICH9-LPC.disable_s3=0', '-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + vars_,
-            '-device', 'qemu-xhci,id=xhci'] + OTHERS + ['-device', 'usb-storage,bus=xhci.0,drive=o1,id=outside,serial=OUTSIDE', '-drive', 'file=%s,format=raw,if=none,id=u1' % img, '-device', 'usb-storage,bus=xhci.0,drive=u1,serial=HEARTHSTICK,removable=on,bootindex=0', '-no-reboot']
+            '-device', 'qemu-xhci,id=xhci,p2=8,p3=8'] + OTHERS + ['-device', 'usb-storage,bus=xhci.0,drive=o1,id=outside,serial=OUTSIDE', '-drive', 'file=%s,format=raw,if=none,id=u1' % img, '-device', 'usb-storage,bus=xhci.0,drive=u1,serial=HEARTHSTICK,removable=on,bootindex=0', '-no-reboot']
 
 
 def finish(pc):
@@ -105,7 +105,7 @@ def nothing_started(pc):
 def only_whats_needed(pc):
     """What the Store and the other programs could start waits until somebody turns it on: nothing of it may run by itself from the stick."""
     t = pc.run('ps -eo comm=')[0].split('\n')
-    extra = sorted({x.strip() for x in t} & {'tailscaled', 'podman', 'conmon', 'syncthing', 'restic', 'rclone', 'ludusavi', 'ollama', 'jellyfin', 'smbd', 'wsdd', 'fprintd', 'fwupd', 'hearth-ai'})
+    extra = sorted({x.strip() for x in t} & {'tailscaled', 'podman', 'conmon', 'syncthing', 'restic', 'rclone', 'ludusavi', 'ollama', 'jellyfin', 'smbd', 'wsdd', 'fprintd', 'fwupd', 'hearth-ai', 'upsd', 'upsmon', 'upsdrvctl', 'usbhid-ups', 'nutdrv_qx', 'blazer_usb', 'dummy-ups', 'mdadm', 'mdmon'})
     check('nothing of the Store\'s, of sharing or of backups runs by itself', not extra, extra)
     t = pc.run('[ ! -x /bin/hearth-extra ] || hearth-extra status')[0].strip()
     check('no program beside the system is there', t in ('', '{}'), t)
@@ -368,6 +368,23 @@ def try_stick():
     pc.until('grep -q LATER /run/hearth/drives.json', 20)
     x = table(pc).get('LATER', {})
     check('a stick plugged in for the first time is read-only too', x and x['readOnly'] and pc.run('echo hi > %s/hi.txt' % x['path'])[1] != 0, x)
+    # A mirror over two drives (Home server's, or another Linux's): not put together from the stick, not even to look.
+    halves = ['mirror1.img', 'mirror2.img']
+    for f in halves:
+        open(f, 'wb').truncate(300 << 20)
+    subprocess.run(['mkfs.btrfs', '-q', '-L', 'MIRROR', '-d', 'raid1', '-m', 'raid1'] + halves, check=True, stdout=subprocess.DEVNULL)
+    was = [hashlib.sha256(open(f, 'rb').read()).hexdigest() for f in halves]
+    for i, f in enumerate(halves):
+        pc.monitor('drive_add 0 file=%s,format=raw,if=none,id=m%d,cache=writethrough' % (f, i), 1)
+        pc.monitor('device_add usb-storage,bus=xhci.0,drive=m%d,id=mirror%d' % (i, i), 1)
+    check('both halves of a mirror are there', pc.until('[ $(blkid -t LABEL=MIRROR -o device | wc -l) = 2 ]', 30), pc.run('blkid; tail -5 /run/log/drives.log')[0])
+    time.sleep(12)
+    t = pc.run('grep -c btrfs /proc/mounts; cat /run/hearth/drives.json; tail -12 /run/log/drives.log')[0]
+    check('it isn\'t put together, and the log says why', 'MIRROR' not in json.dumps(drives(pc)) and 'belong together' in t and pc.run('for d in $(blkid -t LABEL=MIRROR -o device); do grep "^$d " /proc/mounts; done')[0] == '', t[-900:])
+    for i in range(2):
+        pc.monitor('device_del mirror%d' % i, 1)
+    time.sleep(2)
+    check('and not a byte of it changed', was == [hashlib.sha256(open(f, 'rb').read()).hexdigest() for f in halves])
     hunt(pc, other)
     own_clock(pc, 'after two sleeps, before it turns off')
     pc.run('for d in /run/media/%s/*; do fuser -k $d; done 2>/dev/null; pkill -f hearth-files-app' % me)

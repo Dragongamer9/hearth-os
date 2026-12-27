@@ -654,7 +654,7 @@ window.DEMO = (cmd, a) => {
     { id: 's1', name: 'Crunchyroll', url: 'https://www.crunchyroll.com/', category: 'Anime', favorite: true, opened: Date.now() - 3600e3, art: '', icon: '' },
     { id: 's2', name: 'Tubi', url: 'https://tubitv.com/', category: 'Movies', favorite: false, opened: Date.now() - 86400e3, art: '', icon: '' },
     { id: 's3', name: 'Pluto TV', url: 'https://pluto.tv/', category: 'TV', favorite: false, opened: 0, art: '', icon: '' },
-    { id: 's4', name: 'Jellyfin · chris-hearth', kind: 'jellyfin', url: 'http://chris-hearth:8096/', category: 'Movies', favorite: true, opened: Date.now() - 600e3, art: '', icon: '' },
+    { id: 's4', name: 'Jellyfin · my-pc', kind: 'jellyfin', url: 'http://my-pc:8096/', category: 'Movies', favorite: true, opened: Date.now() - 600e3, art: '', icon: '' },
   ], catalogs: window.__demoCatalogs || {}, titles: [] };
   if (!window.__demoCatalogs && !D.catalogs.s4) {
     const P = (h, t) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},55%,40%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360},60%,14%)"/></linearGradient></defs><rect width="200" height="300" fill="url(#g)"/><text x="100" y="260" font-family="sans-serif" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">${t}</text></svg>`)}`;
@@ -683,8 +683,8 @@ window.DEMO = (cmd, a) => {
     const res = window.__demoSearch?.[a.id];
     return new Promise(r => setTimeout(() => r(res ? { items: res } : { items: [], nosearch: true }), 150));
   }
-  if (cmd === 'sync_status') return window.__demoSync || { on: true, server: 'chris-hearth', last: Date.now() - 120e3, devices: [{ name: 'ROG Ally', state: 'synced 2 min ago' }, { name: 'Living room PC', state: 'synced yesterday' }] };
-  if (cmd === 'jellyfin_find') return { servers: [{ name: 'chris-hearth', url: 'http://chris-hearth:8096/', version: '10.10', where: 'your home server, over Tailscale' }] };
+  if (cmd === 'sync_status') return window.__demoSync || { on: true, server: 'my-pc', last: Date.now() - 120e3, devices: [{ name: 'ROG Ally', state: 'synced 2 min ago' }, { name: 'Living room PC', state: 'synced yesterday' }] };
+  if (cmd === 'jellyfin_find') return { servers: [{ name: 'my-pc', url: 'http://my-pc:8096/', version: '10.10', where: 'your home server, over Tailscale' }] };
   if (cmd === 'jellyfin_connect') return { code: '482913' };
   if (cmd === 'jellyfin_wait') return {};
   if (cmd === 'favorite' || cmd === 'remove' || cmd === 'open') return null;

@@ -88,7 +88,8 @@ jobs:
           sudo apt-get install -y -qq netpbm "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
           sudo modprobe vkms; sudo modprobe vgem
           chmod +x fb/firebox; mkdir -p shots/asan
-          inside() { sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" -v "$PWD/.github/scripts:/scripts:ro" --user root \
+          # (podman for Hearth OS's image: it has more layers than docker takes, "max depth exceeded")
+          inside() { sudo podman run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" -v "$PWD/.github/scripts:/scripts:ro" --user root \
             --entrypoint python3 ghcr.io/dragongamer9/hearth-peppermint:testing /scripts/firebox-motion-test.py "$@"; }
           inside /fb/firebox /shots; echo $? > code.txt
           sudo docker run --rm -e FIREBOX_SANITIZE=1 -v "$PWD:/src:ro" -v "$PWD/fb:/fb" debian:trixie bash /src/.github/scripts/firebox-build.sh /src /fb/asan
@@ -106,7 +107,7 @@ jobs:
 
   pictures:
     needs: build
-    if: inputs.only != 'motion'
+    if: ${{ !cancelled() && inputs.only != 'motion' && (needs.build.result == 'success' || inputs.built != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -117,9 +118,7 @@ jobs:
             hosts/linux/desktop
             .github/scripts
       - uses: actions/download-artifact@v4
-        with:
-          name: firebox
-          path: fb
+        with: { name: firebox, path: fb, run-id: "${{ inputs.built || github.run_id }}", github-token: "${{ github.token }}" }
       - name: A virtual screen (vkms) for Mesa's software OpenGL
         run: |
           sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
@@ -199,6 +198,8 @@ jobs:
             pkill -f 'quickshell -p /demo' ; sleep 1
             foot -o colors.background=f5f1e8 -o colors.foreground=111111 -T "A window behind the glass" sh -c 'for i in $(seq 1 60); do echo "Hearth behind the glass  ||||||||||||||||||||||||||||||  $i"; done; sleep 600' > /dev/null 2>&1 &
             sleep 3
+            # ("Pick your browser" answered: it came over every picture)
+            python3 /mantel/desktop/shell/hearth-browser asked > /shots/browser-asked.txt 2>&1 || true
             # session bus in this shell, exported before Mantel starts, so it registers org.freedesktop.Notifications here
             command -v dbus-daemon >/dev/null && dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" || true
             export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" || true
@@ -295,6 +296,24 @@ jobs:
             quickshell ipc -p /mantel/desktop/shell call tasks open > /dev/null 2>&1; sleep 6
             grim /shots/mantel-tasks.png
             quickshell ipc -p /mantel/desktop/shell call tasks close > /dev/null 2>&1; sleep 1
+            # nothing cut off or under another button, on a screen at 150 % too: Task Manager, Resource Monitor, Bar and dock
+            out=$(wlr-randr | sed -n '1s/ .*//p')
+            wlr-randr --output "$out" --mode 1920x1080 > /dev/null 2>&1 || wlr-randr --output "$out" --custom-mode 1920x1080 > /dev/null 2>&1; sleep 2
+            for s in 1 1.5; do
+              wlr-randr --output "$out" --scale $s > /dev/null 2>&1; sleep 3
+              n=$([ $s = 1 ] && echo 100 || echo 150)
+              for a in "tasks open" "resmon open" "settings page bar-dock"; do
+                w=${a%% *}
+                quickshell ipc -p /mantel/desktop/shell call $a > /shots/room-$w.txt 2>&1; sleep 7
+                grim "/shots/room-$w-$n.png"
+                quickshell ipc -p /mantel/desktop/shell call $w close > /dev/null 2>&1; sleep 2
+              done
+            done
+            wlr-randr --output "$out" --scale 1 > /dev/null 2>&1; wlr-randr --output "$out" --preferred > /dev/null 2>&1; sleep 2
+            # and a very small one
+            wlr-randr --output "$out" --scale 1.5 > /dev/null 2>&1; sleep 3
+            quickshell ipc -p /mantel/desktop/shell call tasks open > /dev/null 2>&1; sleep 7; grim /shots/room-tasks-small.png
+            quickshell ipc -p /mantel/desktop/shell call tasks close > /dev/null 2>&1; wlr-randr --output "$out" --scale 1 > /dev/null 2>&1; sleep 2
             # the fallback's notice (Firebox didn't start twice: labwc until Try Firebox again), as Mantel shows it
             pkill -f 'quickshell -p /mantel' ; sleep 2
             mkdir -p "$HOME/.local/state/hearth" && echo "firebox twice $(date +%s)" > "$HOME/.local/state/hearth/desktop-notice"
@@ -389,7 +408,7 @@ jobs:
           true
           EOF
           chmod +x run.sh
-          sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" \
+          sudo podman run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" \
             -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/hosts/firebox/hearth/app-over-app:/appover" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/.github/scripts:/scripts:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
             ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh
           sudo chown -R "$(id -u)" shots

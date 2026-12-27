@@ -957,7 +957,7 @@ pub fn look_more(a: &App) -> E<'_> {
     c = c.push(irow(&p, Ic::G(G::Palette), "Accent colour in the frames", if plasma { "0% keeps the look's own frames. More tints Hearth's window frames with your accent (KDE's frames take the look's colour scheme)" } else { "0% keeps the look's own frames. More tints the title bars and edges with your accent" }, kit::slide(&p, tint / 100.0, 0.0..=1.0, 0.05, shown, Msg::Tint)));
     c = c.push(head(&p, "Apps"));
     let af = sh.d_bool("appsFollow", true);
-    c = c.push(irow(&p, Ic::G(G::Palette), "Apps follow Hearth", if af { "Qt, KDE and GTK apps use the look's colours and your accent" } else { "Qt, KDE and GTK apps keep their own colours (Breeze and Adwaita)" }, switch(&p, af, Some(Msg::AppsFollow(!af)))));
+    c = c.push(irow(&p, Ic::G(G::Palette), "Apps follow Hearth", if af { "Other makers' apps use the look's colours and your accent" } else { "Other makers' apps keep their own colours" }, switch(&p, af, Some(Msg::AppsFollow(!af)))));
     c = c.push(small(&p, "Apps already open change the next time they're opened. Hearth's own apps always follow the look."));
     c = c.push(head(&p, "After you sign in"));
     let cur = sh.d_str("signinSplash");

@@ -100,7 +100,7 @@ SetPage {
     Text {
         visible: !!page.st && !!page.st.tools && !page.st.tools.smartctl
         Layout.fillWidth: true
-        text: "Drive health (smartmontools) comes with the Hearth OS update that brings Home server."
+        text: "Drive health needs smartmontools, which isn't on this PC."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap
     }
 

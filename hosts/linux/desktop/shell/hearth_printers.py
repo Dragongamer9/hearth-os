@@ -9,8 +9,10 @@ this one file, so a printer works the same everywhere. It knows two kinds today,
     every request carries the serial number and check code), and, where that port is closed, its older text channel
     (TCP 8899: ~M119, ~M27, ~M105, ~M28/~M29 upload). Our own code, written from the public descriptions in
     docs/PRINTERS.md; nothing copied from other projects.
-  * "chiron": the Anycubic Chiron, as it works today: Hearth Forge saves an STL for it (Hearth CAD prints it). Hearth
-    can't see its state over the network, and says so.
+  * "chiron" (named after the first one): any other printer, by the name you give it: Hearth Forge saves an STL for it
+    (Hearth CAD or your own slicer prints it). Hearth can't see its state over the network, and says so.
+
+A new PC's list is empty: nobody else's printer is on it (test_nothing_personal.py).
 
 The check code is a password: it comes in on stdin only, is kept in the system's password store (secret-tool, the
 same as Hearth Forge's Tripo3D key: hearth-app printers, key <printer id>) and is never printed, logged or written to a
@@ -27,10 +29,12 @@ Every command prints one JSON object (ok true/false; an error is in plain words,
   control ID pause|resume|cancel|light-on|light-off
   slice MODEL --printer ID                OrcaSlicer's own command line with the printer's profiles: G-code + summary
   print ID JOB                            upload JOB's G-code (from slice) and start it
+  add-other NAME                          a printer Hearth can't talk to: Hearth Forge saves an STL for it
   rename ID NAME · remove ID · default ID · set KEY VALUE (filament, quality, levelFirst)
   orca                                    is OrcaSlicer here, and how it's run
 """
 import base64
+import calendar
 import glob
 import json
 import os
@@ -51,8 +55,10 @@ import hearth_settings_io as sio  # noqa: E402
 
 HTTP_PORT = 8898
 TCP_PORT = 8899
+# The list used to start with this one on every PC. A PC that saved something about its printers while it did keeps it
+# (its settings never change by themselves); a new PC starts empty.
 CHIRON = {'id': 'chiron', 'kind': 'chiron', 'name': 'Anycubic Chiron', 'model': 'Anycubic Chiron'}
-KINDS = {'flashforge-5m': 'Flashforge Adventurer 5M', 'chiron': 'Anycubic Chiron'}
+KINDS = {'flashforge-5m': 'Flashforge Adventurer 5M', 'chiron': 'Another printer'}
 # What OrcaSlicer calls the Adventurer 5M's own profiles (resources/profiles/Flashforge, OrcaSlicer 2.x)
 ORCA_MACHINE = {'Adventurer 5M': 'Flashforge Adventurer 5M 0.4 Nozzle', 'Adventurer 5M Pro': 'Flashforge Adventurer 5M Pro 0.4 Nozzle'}
 ORCA_PROCESS = {'Adventurer 5M': '@Flashforge AD5M 0.4 Nozzle', 'Adventurer 5M Pro': '@Flashforge AD5M Pro 0.4 Nozzle'}
@@ -119,8 +125,63 @@ def printers(c=None):
     c = read_conf() if c is None else c
     ps = c.get('printers')
     if not isinstance(ps, list):
-        return [dict(CHIRON)]
+        return before_lists(c)
     return [p for p in ps if isinstance(p, dict) and p.get('id')]
+
+
+def before_lists(c):
+    """No list was ever saved: the printer that was there before Dec 28, 2026 stays where it was used."""
+    old = c.get('default') == 'chiron' or any(k in c for k in ('filament', 'quality', 'levelFirst'))
+    return [dict(CHIRON)] if old or was_used() else []
+
+
+LIST_WAS_CHIRON = calendar.timegm((2026, 12, 28, 0, 0, 0))   # until then every PC's list started with it
+
+
+def was_used():
+    """Signs that this PC printed with the Chiron without ever saving a printer setting: a model Hearth Forge got ready for it (an STL from
+    before the list changed), its profile in a slicer, or Hearth CAD's own settings naming it (from before too: it was CAD's to start with)."""
+    conf = os.environ.get('XDG_CONFIG_HOME') or os.path.join(home(), '.config')
+    data = os.environ.get('XDG_DATA_HOME') or os.path.join(home(), '.local', 'share')
+    orca = os.path.join(home(), '.var', 'app', ORCA_FLATPAK, 'config', 'OrcaSlicer')
+
+    def found(pattern, by_name=False, before=False):
+        for f in glob.iglob(pattern, recursive=True):
+            try:
+                st = os.stat(f)
+                if not os.path.isfile(f) or before and st.st_mtime >= LIST_WAS_CHIRON:
+                    continue
+                if by_name:
+                    if 'chiron' in os.path.basename(f).lower():
+                        return True
+                elif st.st_size < 2_000_000:
+                    with open(f, encoding='utf-8', errors='replace') as fh:
+                        if 'chiron' in fh.read().lower():
+                            return True
+            except OSError:
+                continue
+        return False
+    forge = os.environ.get('HEARTH_FORGE_DIR') or os.path.join(home(), 'Hearth', 'Forge')
+    for f in glob.iglob(os.path.join(glob.escape(forge), '*', 'exports', '*.stl')):
+        try:
+            if os.path.getmtime(f) < LIST_WAS_CHIRON:
+                return True
+        except OSError:
+            continue
+    # (only what's yours in a slicer: its own list of every printer there is has the Chiron on every PC)
+    for d in (orca, os.path.join(conf, 'OrcaSlicer')):
+        if found(os.path.join(glob.escape(d), 'user', '**', '*'), by_name=True) or found(os.path.join(glob.escape(d), 'OrcaSlicer.conf')):
+            return True
+    if found(os.path.join(glob.escape(conf), 'PrusaSlicer', 'printer', '*'), by_name=True) or found(os.path.join(glob.escape(data), 'cura', '*', 'machine_instances', '*'), by_name=True):
+        return True
+    return any(found(os.path.join(glob.escape(b), '[Hh]earth*[Cc][Aa][Dd]*', '*.' + e), before=True) for b in (conf, data) for e in ('json', 'conf', 'toml', 'ini'))
+
+
+def keep_the_old_one():
+    """Once: a PC where the signs were found gets the printer in its own list, so it stays when those files go."""
+    c = read_conf()
+    if not isinstance(c.get('printers'), list) and before_lists(c):
+        change_list(lambda ps, d: ps)
 
 
 def default_id(c=None):
@@ -137,11 +198,11 @@ def find_printer(pid):
 
 
 def change_list(fn):
-    """Change the list under the settings lock: the default list (the Chiron) is written only once you change it."""
+    """Change the list under the settings lock: it's written only once you change it."""
     def apply(d):
         ps = d.get('printers')
         if not isinstance(ps, list):
-            ps = [dict(CHIRON)]
+            ps = before_lists(d)
         d['printers'] = fn(ps, d) or ps
     return sio.update_json(conf_path(), apply)
 
@@ -577,12 +638,37 @@ def pair(ip, serial, name, code):
     def add(ps, c):
         ps = [x for x in ps if x.get('id') != pid]
         ps.append(entry)
-        if not c.get('default') or c.get('default') == 'chiron':
+        if not any(x.get('id') == c.get('default') and x.get('kind') != 'chiron' for x in ps):
             c['default'] = pid
         return ps
     change_list(add)
     s = from_detail(d)
     return {'ok': True, 'printer': entry, 'state': s, 'stateText': WORDS.get(s['state'], s['state'])}
+
+
+def add_other(name):
+    """A printer Hearth can't talk to (any make): Hearth Forge offers it, and saves an STL for it."""
+    name = (name or '').strip()[:60]
+    if not name:
+        return fail('bad-name', error='Type a name for it first, like the one on the printer.')
+    entry = {'id': '', 'kind': 'chiron', 'name': name, 'model': name}
+
+    def add(ps, c):
+        same = next((x for x in ps if x.get('kind') == 'chiron' and x.get('name') == name), None)
+        if same:
+            entry.update(same)
+            return ps
+        base = pid = 'stl-' + (slug(name) or 'printer')
+        n = 1
+        while any(x.get('id') == pid for x in ps):
+            n += 1
+            pid = '%s-%d' % (base, n)
+        entry['id'] = pid
+        if not any(x.get('id') == c.get('default') for x in ps):
+            c['default'] = ps[0]['id'] if ps else pid
+        return ps + [entry]
+    change_list(add)
+    return {'ok': True, 'printer': entry}
 
 
 def rename(pid, name):
@@ -608,7 +694,7 @@ def remove(pid):
     def apply(d):
         ps = d.get('printers')
         if not isinstance(ps, list):
-            ps = [dict(CHIRON)]
+            ps = before_lists(d)
         ps = [x for x in ps if x.get('id') != pid]
         d['printers'] = ps
         if d.get('default') == pid or not any(x.get('id') == d.get('default') for x in ps):
@@ -636,6 +722,10 @@ def set_pref(k, v):
 
 
 def listing():
+    try:
+        keep_the_old_one()
+    except Exception:   # (a settings folder that can't be written: it's still shown)
+        pass
     c = read_conf()
     return {'ok': True, 'printers': printers(c), 'default': default_id(c), 'filament': c.get('filament', FILAMENTS[0]),
             'quality': c.get('quality', '0.20mm Standard'), 'levelFirst': bool(c.get('levelFirst', False)), 'filaments': FILAMENTS, 'qualities': QUALITIES,
@@ -834,7 +924,7 @@ def slice_model(model_path, pid):
     if not p:
         return fail('not-yours')
     if p.get('kind') != 'flashforge-5m':
-        return fail('no-slice', error='Only network printers are sliced here: the Chiron gets an STL for Hearth CAD.')
+        return fail('no-slice', error='Only network printers are sliced here: the others get an STL for Hearth CAD.')
     if not os.path.isfile(model_path) or not model_path.lower().endswith(('.stl', '.3mf')):
         return fail('bad-model', error='Hearth slices an .stl or .3mf model.')
     o = orca()
@@ -971,6 +1061,8 @@ def main(argv):
         return out(slice_model(rest[0], opt('--printer', default_id())))
     if cmd == 'print' and len(rest) >= 2:
         return out(print_job(rest[0], rest[1]))
+    if cmd == 'add-other':
+        return out(add_other(' '.join(rest)))
     if cmd == 'rename' and len(rest) >= 2:
         return out(rename(rest[0], ' '.join(rest[1:])))
     if cmd == 'remove' and rest:

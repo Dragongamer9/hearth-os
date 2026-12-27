@@ -36,6 +36,9 @@ fn cmdline_has(word: &str) -> bool {
 
 /// Home server's drives. Nothing waits for them: a slow one comes when it's there, a missing one is said and left.
 fn kept() {
+    if keep::from_stick() {
+        return println!("[hearth-drives] Home server's drives stay closed while Hearth runs from the USB stick");
+    }
     let mut todo = drives::kept(&std::fs::read_to_string("/etc/fstab").unwrap_or_default());
     let mut why: Vec<String> = vec!["it isn't plugged in".into(); todo.len()];
     for second in 0..60 {
@@ -62,6 +65,21 @@ fn kept() {
         }
         if todo.is_empty() {
             return;
+        }
+        // Half of a mirror: its other drive had time enough to come. Read only, so nothing is written that the other one wouldn't have.
+        if second == 40 {
+            todo.retain(|k| {
+                if k.kind != "btrfs" {
+                    return true;
+                }
+                let o = if k.options.is_empty() { "degraded,ro".to_string() } else { format!("{},degraded,ro", k.options) };
+                let open = std::process::Command::new("/bin/mount").args(["-t", "btrfs", "-o", &o, &k.source, &k.target]).output().is_ok_and(|o| o.status.success());
+                if open {
+                    println!("[hearth-drives] {} is open read only: a drive of its mirror is missing", k.target);
+                }
+                !open
+            });
+            why.resize(todo.len(), "it isn't plugged in".into());
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }

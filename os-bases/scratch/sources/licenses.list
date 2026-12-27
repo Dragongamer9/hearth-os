@@ -226,6 +226,7 @@ npth LGPL-2.1-or-later
 nspr MPL-2.0
 nss MPL-2.0
 ntfsprogs GPL-2.0-or-later
+nut GPL-2.0-or-later | LICENSE-GPL2
 nv-codec-headers MIT | include/ffnvcodec/nvEncodeAPI.h
 nvidia LicenseRef-NVIDIA-driver
 nvidia-open-modules MIT OR GPL-2.0-only

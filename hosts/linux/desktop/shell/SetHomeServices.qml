@@ -66,7 +66,7 @@ SetPage {
     Text {
         Layout.fillWidth: true
         Layout.bottomMargin: 4
-        text: "Optional apps this PC runs for your devices. Each one is off until you turn it on, and can pause in Game Mode. Apps that don't come with Debian are downloaded only when you ask, from their makers, and checked before they're installed."
+        text: "Optional apps this PC runs for your devices. Each one is off until you turn it on, and can pause in Game Mode. Apps that don't come with Hearth OS are downloaded only when you ask, from their makers, and checked before they're installed."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
 

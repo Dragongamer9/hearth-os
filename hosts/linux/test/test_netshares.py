@@ -175,13 +175,13 @@ class Sidebar(unittest.TestCase):
         self.assertEqual(media['sub'], 'Whole drive · Read only')
         self.assertEqual(side[2]['sub'], 'Home · Read & write')
         self.assertEqual(media['net'], {'device': 'a1' * 16, 'name': 'chris-hearth', 'share': 'Media', 'home': 'chris-hearth.local',
-                                        'away': 'chris-hearth.tail4f2a.ts.net', 'wake': True, 'reach': 'home', 'user': ''})
+                                        'away': 'chris-hearth.tail1234.ts.net', 'wake': True, 'reach': 'home', 'user': ''})
         self.assertTrue(side[3]['offline'])
         self.assertEqual(side[3]['sub'], 'Offline or asleep')
         how = side[-1]['howto']
         self.assertEqual(how[0]['windows'], '\\\\chris-hearth.local\\Media')
         self.assertEqual(how[0]['phone'], 'smb://chris-hearth.local/Media')
-        self.assertEqual(how[0]['away'], '\\\\chris-hearth.tail4f2a.ts.net\\Media')
+        self.assertEqual(how[0]['away'], '\\\\chris-hearth.tail1234.ts.net\\Media')
         self.assertEqual(ns.sidebar(st, show=False), [])
         self.assertEqual(ns.sidebar({}), [])                                   # nothing found: no section
 
@@ -312,7 +312,7 @@ def load_files():
 class ConnectAutomatically(unittest.TestCase):
     """Hearth OS 1.7: a shared folder's "Connect automatically" (files.json autoConnect, the user timer)."""
     NET = {'device': 'abc123', 'name': 'chris-hearth', 'share': 'Games', 'home': 'chris-hearth.local',
-           'away': 'chris-hearth.tail0e2082.ts.net', 'wake': True}
+           'away': 'chris-hearth.tail5678.ts.net', 'wake': True}
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -431,13 +431,13 @@ class HearthNetwork(unittest.TestCase):
         hn = {'running': True, 'host': 'chris-hearth-laptop.hearth', 'peers': [
             {'name': 'chris-hearth', 'host': 'chris-hearth.hearth', 'address': '10.77.218.148', 'connected': True}]}
         old_ts = {'running': False, 'self': '', 'peers': [
-            {'name': 'chris-hearth', 'dns': 'chris-hearth.tail0e2082.ts.net', 'online': False, 'ip': '100.72.99.97'}]}
+            {'name': 'chris-hearth', 'dns': 'chris-hearth.tail5678.ts.net', 'online': False, 'ip': '100.64.20.11'}]}
         st = ns.with_hearth_network(old_ts, hn)
         self.assertTrue(st['running'])
         self.assertEqual([p['dns'] for p in st['peers']], ['chris-hearth.hearth'])
         ips = ns.tailscale_ips(st)
         self.assertEqual(ips['chris-hearth.hearth'], '10.77.218.148')
-        self.assertEqual(ips['chris-hearth.tail0e2082.ts.net'], '10.77.218.148', 'a share saved with its Tailscale name opens over the Hearth network')
+        self.assertEqual(ips['chris-hearth.tail5678.ts.net'], '10.77.218.148', 'a share saved with its Tailscale name opens over the Hearth network')
 
     def test_neither_network(self):
         self.assertEqual(ns.with_hearth_network({}, {}), {})

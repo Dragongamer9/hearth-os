@@ -15,6 +15,7 @@
 
 pub mod app;
 pub mod arrange;
+pub mod beside;
 pub mod blocks;
 pub mod focus;
 pub mod follow;

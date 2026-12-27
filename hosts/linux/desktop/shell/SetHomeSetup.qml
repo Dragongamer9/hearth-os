@@ -84,8 +84,8 @@ SetPage {
     }
     SetRow {
         visible: page.step === 1 && page.ts.installed === false
-        icon: "info"; chevron: false; interactive: false; title: "Tailscale isn't on this PC yet"
-        sub: "It comes with the Hearth OS update that brings Home server. Skip this step for now."
+        icon: "info"; chevron: false; interactive: false; title: "Tailscale isn't on this PC"
+        sub: "It's what reaches this PC from outside your home. Everything at home works without it: skip this step."
     }
     SetRow {
         visible: page.step === 1 && page.ts.installed === true && page.ts.state !== "Running"

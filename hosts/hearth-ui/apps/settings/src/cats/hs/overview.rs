@@ -168,7 +168,7 @@ pub fn overview<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         "This PC shares folders, media and AI with your other devices: Windows PCs, phones, TVs and Hearth devices, at home and through Tailscale.".into()
     }));
     if b(stv, "error") || at(stv, "helper") == &Value::Bool(false) {
-        rs.add(words(p, if b(stv, "error") { s(stv, "error") } else { "Parts of Home server come with the Hearth OS update that brings it (Samba, Tailscale): what you choose here is kept.".into() }));
+        rs.add(words(p, if b(stv, "error") { s(stv, "error") } else { "Some parts of Home server aren't on this PC (Samba, Tailscale). What you choose here is kept.".into() }));
     }
     crate::cats::moved::finish(p, st, &mut rs);
     // What needs a look.
@@ -333,7 +333,7 @@ pub fn setup<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
                 rs.add(r("check", "Signed in ✓").sub(format!("This PC is {} on your tailnet", if s(ts_, "dns").is_empty() { s(ts_, "name") } else { s(ts_, "dns") })).el(p));
             }
             if at(ts_, "installed") == &Value::Bool(false) {
-                rs.add(r("info", "Tailscale isn't on this PC yet").sub(from_store("Tailscale", "It comes with the Hearth OS update that brings Home server. Skip this step for now.")).el(p));
+                rs.add(r("info", "Tailscale isn't on this PC").sub(from_store("Tailscale", "It's what reaches this PC from outside your home. Everything at home works without it: skip this step.")).el(p));
             }
             let login = st.get("login");
             if b(ts_, "installed") && !running {

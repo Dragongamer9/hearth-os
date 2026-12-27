@@ -63,12 +63,15 @@ pub fn check_all(cat: &Catalog, test: bool) -> Seen {
     let mut seen = release::read_seen();
     let mut asked = 0;
     let mut offline = 0;
-    for e in cat.apps.iter().filter(|e| e.kind == Kind::Install) {
-        if e.github.is_empty() && e.pin.is_none() {
-            continue;
-        }
+    // All at once: a slow answer about one app doesn't keep the others waiting.
+    let ask: Vec<&catalog::Entry> = cat.apps.iter().filter(|e| e.kind == Kind::Install && !(e.github.is_empty() && e.pin.is_none())).collect();
+    let said: Vec<Result<Option<Rel>, Fail>> = std::thread::scope(|s| {
+        let all: Vec<_> = ask.iter().map(|e| s.spawn(move || latest(e, test))).collect();
+        all.into_iter().map(|t| t.join().unwrap_or_else(|_| Err(Fail::Other("looking stopped".into())))).collect()
+    });
+    for (e, said) in ask.into_iter().zip(said) {
         asked += 1;
-        match latest(e, test) {
+        match said {
             // (off the web page there are no notes: the same version seen before, with them, stays)
             Ok(Some(r)) if r.notes.is_empty() && seen.rel_of(e).is_some_and(|o| o.version == r.version && o.sha256 == r.sha256) => {}
             Ok(Some(r)) => {

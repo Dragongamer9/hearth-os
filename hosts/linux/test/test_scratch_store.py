@@ -1,5 +1,6 @@
 """The Hearth Store's side of Hearth from scratch, where there's no apt and no dpkg (os-bases/scratch/apps/STORE.md): what the
 helpers say and do there, and that Hearth OS on Debian keeps doing what it did."""
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
@@ -174,10 +175,10 @@ class Lists(unittest.TestCase):
 
     def test_copies_must_keep_what_makes_them_work_here(self):
         """The marks looked for in a copy (mustHave) are really in this source."""
-        where = {'mantel': 'hosts/linux/desktop/shell', 'hearth-store-app': 'hosts/hearth-ui/apps/store/src', 'hearth-settings-app': 'hosts/hearth-ui/apps/settings/src', 'hearth-files-app': 'hosts/hearth-ui/apps/files/src'}
+        where = {'hearth-home-server-helper': 'os/system_files/usr/libexec/nimbus', 'mantel': 'hosts/linux/desktop/shell', 'hearth-store-app': 'hosts/hearth-ui/apps/store/src', 'hearth-settings-app': 'hosts/hearth-ui/apps/settings/src', 'hearth-files-app': 'hosts/hearth-ui/apps/files/src'}
         for i, (f, text) in self.also['mustHave'].items():
             d = os.path.join(ROOT, where[i])
-            files = [os.path.join(d, os.path.basename(f))] if i == 'mantel' else [os.path.join(b, n) for b, _, ns in os.walk(d) for n in ns if n.endswith('.rs')]
+            files = [os.path.join(d, os.path.basename(f))] if i in ('mantel', 'hearth-home-server-helper') else [os.path.join(b, n) for b, _, ns in os.walk(d) for n in ns if n.endswith('.rs')]
             self.assertTrue(any(text in open(x, encoding='utf-8').read() for x in files), i)
 
     def test_the_system_part_helper_takes_debians_there_and_only_there(self):
@@ -185,6 +186,90 @@ class Lists(unittest.TestCase):
         self.assertFalse(m.fits('1.18', 'scratch'))
         with mock.patch.dict(os.environ, {'HEARTH_ALSO_FOR': os.path.join(SCRATCH, 'apps/also-for.json')}):
             self.assertTrue(m.fits('1.18', 'scratch') and m.fits('scratch', 'scratch') and not m.fits('2.0', 'scratch'))
+
+
+    def test_a_helper_marked_for_it_fits_there_and_debian_doesnt_care(self):
+        m = load('os/system_files/usr/libexec/hearth/hearth-system-part', 'part')
+        self.assertEqual(m.runs_here({'os': '1.19', 'runsOn': {'scratch': 1}}), '')
+        with mock.patch.dict(os.environ, {'HEARTH_ALSO_FOR': os.path.join(SCRATCH, 'apps/also-for.json')}):
+            self.assertEqual(m.runs_here({'os': '1.19', 'runsOn': {'scratch': 1}}), 'scratch')
+            for no in ({}, {'runsOn': {'scratch': 99}}, {'runsOn': {'scratch': 'x'}}, {'runsOn': {'other': 1}}, {'runsOn': 1}):
+                self.assertEqual(m.runs_here(no), '', no)
+
+
+    def test_a_helper_never_takes_this_system_a_step_back(self):
+        """Dec 26, 2026: the Store would have put Debian's Home server helper over the one that knows this system."""
+        m = load('os/system_files/usr/libexec/hearth/hearth-system-part', 'part')
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, 'hearth-home-server-helper')
+            open(f, 'w').write('old')
+            self.assertEqual(m.lacks('hearth-home-server-helper', '9.9.9', t), '')      # Debian
+            with mock.patch.dict(os.environ, {'HEARTH_ALSO_FOR': os.path.join(SCRATCH, 'apps/also-for.json')}):
+                self.assertIn("doesn't know", m.lacks('hearth-home-server-helper', '9.9.9', t))
+                self.assertIn('newer', m.lacks('hearth-home-server-helper', '1.18.1', t))
+                open(f, 'w').write('serve-always')
+                self.assertEqual(m.lacks('hearth-home-server-helper', '9.9.9', t), '')
+                self.assertEqual(m.lacks('hearth-storage-helper', '9.9.9', t), '')
+
+
+class RunsOn(unittest.TestCase):
+    """tools/store-runs-on.py: which updates are marked for Hearth from scratch."""
+
+    def setUp(self):
+        self.m = load('tools/store-runs-on.py', 'runs_on')
+        self.system, self.also = self.m.rules()
+        self.t = tempfile.TemporaryDirectory()
+        self.addCleanup(self.t.cleanup)
+
+    def copy(self, code='int main(void){return 0;}', name='app', *flags):
+        """A program made here and packed as a part."""
+        d = os.path.join(self.t.name, 'copy')
+        shutil.rmtree(d, ignore_errors=True)
+        os.mkdir(d)
+        subprocess.run(['gcc', '-x', 'c', '-', '-o', os.path.join(d, name), *flags], input=code.encode(), check=True)
+        f = os.path.join(self.t.name, 'f.tar.gz')
+        with tarfile.open(f, 'w:gz') as t:
+            t.add(d, '.')
+        return d, f
+
+    def test_its_numbers_agree(self):
+        self.assertEqual(self.also['runs'], {'scratch': self.system['base']})
+        self.assertIn('libc.so.6', self.system['libs'])
+
+    def test_what_stands_in_the_way(self):
+        d, _ = self.copy()
+        self.assertEqual(self.m.look(d, 'x', {**self.system, 'libs': ['libc.so.6']}, self.also), [])
+        self.assertIn('asks for libc.so.6', self.m.look(d, 'x', {**self.system, 'libs': []}, self.also)[0])
+        self.assertIn('GLIBC', self.m.look(d, 'x', {**self.system, 'glibc': '2.1'}, self.also)[0])
+        self.assertIn("isn't for", self.m.look(d, 'hearth-session', self.system, self.also)[0])
+        self.assertIn("doesn't know", self.m.look(d, 'mantel', self.system, self.also)[0])
+
+    def test_only_whats_new_and_right_is_marked(self):
+        _, f = self.copy()
+        sha = hashlib.sha256(open(f, 'rb').read()).hexdigest()
+        part = lambda i, **k: {'id': i, 'name': i, 'part': {'id': i, 'version': '1', 'os': '1.18', 'path': 'app', 'url': 'https://x/f', 'sha256': sha, **k}}
+        before = {'apps': [part('old')]}
+        lst = {'serial': 1, 'apps': [part('old'), part('new'), part('hearth-session', runsOn={'scratch': 1}), part('other', sha256='0' * 64), {'id': 'theater', 'name': 'x', 'part': part('hearth-theater')['part']}]}
+        said = self.m.mark(lst, before, {**self.system, 'libs': ['libc.so.6']}, self.also, lambda _u, to: shutil.copy(f, to))
+        self.assertEqual([a['part'].get('runsOn') for a in lst['apps']], [None, {'scratch': self.system['base']}, None, None, None])
+        self.assertEqual(len(said), 4)
+        check = load('tools/store-check.py', 'store_check')
+        self.assertEqual(check.problems(lst), [])
+        lst['apps'][1]['part']['runsOn'] = {'scratch': '1'}
+        self.assertEqual(len(check.problems(lst)), 1)
+
+    def test_every_send_marks_before_the_list_is_checked(self):
+        w = open(os.path.join(ROOT, '.github/workflows/quick-update.yml'), encoding='utf-8').read()
+        self.assertEqual(w.count('tools/store-runs-on.py" mark catalog.json'), w.count('tools/store-check.py" catalog.json'))
+
+
+class BuiltIn(unittest.TestCase):
+    def test_only_what_this_tree_has_all_of(self):
+        m = load('tools/store-built-in.py', 'built_in')
+        lst = {'apps': [{'part': {'id': i, 'version': v}} for i, v in (('a', '1.18.10'), ('b', '1.18.3'), ('c', '1.18.2'), ('d', '1.18.9'), ('e', '1.0'))] + [{'id': 'none'}]}
+        source = {'a': 'here', 'b': 'elsewhere', 'c': 'here', 'd': ''}
+        built = {'a': '1.18.9', 'b': '1.18.2', 'c': '1.18.2', 'd': '1.18.1'}
+        self.assertEqual(m.newest(lst, built, lambda c: c == 'here', lambda i, v: source[i]), {'a': '1.18.10'})
 
 
 class HomeServer(unittest.TestCase):

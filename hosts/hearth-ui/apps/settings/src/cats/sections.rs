@@ -632,7 +632,12 @@ fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R]) -> Vec<El
 
 /// Fingerprint's row only on a PC with a reader (hearth-settings-values says "no reader", or nothing when it can't tell).
 fn has_it(v: &Map<String, Value>, x: &R) -> bool {
-    x.label != "Fingerprint" || !matches!(s(v, "fingerprint").as_str(), "" | "no reader")
+    match x.label {
+        "Fingerprint" => !matches!(s(v, "fingerprint").as_str(), "" | "no reader"),
+        // only where Debian is underneath (Hearth from scratch has none)
+        "Debian updates" => matches!(s(v, "base_name").as_str(), "" | "Debian"),
+        _ => true,
+    }
 }
 
 /// Settings › Apps: a row for each app you have whose settings are its own (docs/mockups/settings-rework): it opens them.

@@ -3,6 +3,8 @@ hearth-home-server, which is what Settings asks, as the person at the desktop.  
 store-home       a second drive set up; folders shared, a person let in, tried as another PC would; snapshots; a backup and a restore;
                  alerts and power; all of it again after the PC was off
 store-home-apps  Jellyfin; Nextcloud, Home Assistant and Vaultwarden; ntfy, Navidrome and Immich; folder sync; off and on
+store-home-more  a mirror, and half of it missing; a backup to somewhere else through rclone, and one from another device; the home's DNS;
+                 UrBackup; Server mode's dashboard; a UPS (a pretend one) whose battery runs low: the PC turns itself off cleanly
 store-home-ai    Ollama with a small model that answers; ComfyUI with PyTorch for the processor; voices"""
 import json
 import time
@@ -312,4 +314,130 @@ def ai(d):
         d.say('ComfyUI: ' + ('answers' if up else 'needs a graphics card, which this PC doesn\'t have'))
 
 
-PARTS = {'store-home': home, 'store-home-apps': apps, 'store-home-ai': ai}
+# ================================================================ store-home-more
+def more(d):
+    import os
+    put_in(d, 'restic', 'rclone', 'podman')
+    # ---- a drive, then a second one as its mirror
+    disks = root(d, 'lsblk -dnbo NAME,SIZE | awk "\\$2==8589934592 || \\$2==9663676416 {print \\$1}"')[0].split()
+    if not d.check('the PC has two empty drives', len(disks) == 2, disks):
+        return
+    v = ok(d, 'the first can be picked', 'format-plan /dev/' + disks[0], more=lambda v: v.get('canFormat'))
+    ok(d, 'and is set up', 'format', json.dumps({'device': '/dev/' + disks[0], 'use': 'storage', 'label': 'Safe', 'token': v.get('token'), 'confirm1': True, 'confirm2': v.get('confirm')}), more=lambda v: v.get('done'))
+    root(d, 'mkdir -p /var/mnt/Safe/Photos /home/chris/Papers; head -c 30M /dev/urandom > /var/mnt/Safe/Photos/one; echo a letter > /home/chris/Papers/letter.txt; chown -R chris: /var/mnt/Safe /home/chris/Papers; sync')
+    papers = ok(d, 'a folder is shared', 'share-add /home/chris/Papers Papers').get('share', {}).get('id', '')
+    photos = ok(d, 'and one on that drive', 'share-add /var/mnt/Safe/Photos Photos').get('share', {}).get('id', '')
+    v = ok(d, 'the second can be picked', 'format-plan /dev/' + disks[1], more=lambda v: v.get('canFormat'))
+    ok(d, 'and is made its mirror', 'format', json.dumps({'device': '/dev/' + disks[1], 'use': 'mirror', 'target': '/var/mnt/Safe', 'token': v.get('token'), 'confirm1': True, 'confirm2': v.get('confirm')}), more=lambda v: v.get('done'))
+    d.check('everything is on both', d.pc.until('btrfs filesystem df /var/mnt/Safe | grep -q "^Data, RAID1" && ! btrfs filesystem df /var/mnt/Safe | grep -q "^Data, single" && btrfs balance status /var/mnt/Safe | grep -q "No balance"', 120, 3), root(d, 'btrfs filesystem df /var/mnt/Safe; btrfs balance status /var/mnt/Safe; journalctl -u hearth-home-server-mirror -n 6')[0])
+    v, said = ask(d, 'format-plan /dev/' + disks[1])
+    d.check('its second drive can\'t be erased by mistake', v.get('canFormat') is False, said)
+    # ---- a backup to somewhere else: rclone's way, to a server of the test's own (any cloud is another word in the same file)
+    root(d, 'mkdir -p /tmp/cloud /etc/hearth/backup; chmod 700 /etc/hearth/backup; systemd-run --unit=t-cloud rclone serve webdav /tmp/cloud --addr 127.0.0.1:9009; printf "[mine]\\ntype = webdav\\nurl = http://127.0.0.1:9009\\nvendor = other\\n" > /etc/hearth/backup/rclone.conf; chmod 600 /etc/hearth/backup/rclone.conf')
+    b = ok(d, 'a backup to the cloud is set up', 'backup-add', json.dumps({'name': 'Away', 'shares': [papers], 'target': {'kind': 'cloud', 'provider': 'custom', 'remote': 'mine', 'path': 'home/hearth'}, 'every': 'daily', 'password': WORDS})).get('backup', {}).get('id', '')
+    made(d, b, 'the cloud', '/tmp/cloud')
+    # ---- this PC as the one that keeps another device's backups (the Hearth network's own card is a pretend one here)
+    root(d, 'ip link add hearth0 type dummy; ip addr add 10.77.1.2/16 dev hearth0; ip link set hearth0 up; mkdir -p /var/mnt/Safe/Devices; chown chris: /var/mnt/Safe/Devices')
+    ok(d, 'backups from other devices have a place', 'receive-path /var/mnt/Safe/Devices')
+    ok(d, 'and are on', 'set receiveOn on', more=lambda v: (v.get('applied') or {}).get('receive') == 'on')
+    code = ok(d, 'the laptop gets its code', 'receive-add laptop').get('code', '')
+    if d.check('a code', ':' in code):
+        d.pc.until('ss -ltn | grep -q 10.77.1.2:8095', 30)
+        b = ok(d, 'a device backs up to it', 'backup-add', json.dumps({'name': 'Laptop', 'shares': [papers], 'target': {'kind': 'hearth', 'peer': '10.77.1.2'}, 'every': 'daily', 'password': WORDS, 'code': code})).get('backup', {}).get('id', '')
+        made(d, b, 'the other device', '/var/mnt/Safe/Devices')
+        t = root(d, 'curl -s -o /dev/null -w "%{http_code} " http://10.77.1.2:8095/; curl -s -o /dev/null -w "%{http_code}" -u ' + code.split(':')[0] + ':wrong http://10.77.1.2:8095/')[0]
+        d.check('nobody gets in without the code', t.split() == ['401', '401'], t)
+    # ---- the home's DNS with the ad blocker
+    t, c = root(d, '/usr/libexec/nimbus/hearth-server-dns ads on', 90)
+    d.check('the ad blocker goes on', c == 0, t[-500:])
+    look = """python3 -c 'import socket,struct,sys
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(5); n=sys.argv[1]
+s.sendto(struct.pack(">HHHHHH",7,256,1,0,0,0)+b"".join(bytes([len(p)])+p.encode() for p in n.split("."))+b"\\0\\0\\1\\0\\1",("10.0.2.15",53)); r=s.recv(512)
+print(r[3]&15, struct.unpack(">H",r[6:8])[0], ".".join(str(x) for x in r[-4:]))' """
+    up = d.pc.until(look + 'example.com | grep -q "^0 [1-9]"', 240, 4)
+    d.check('it finds addresses for the house', up, log(d, 'hearth-server-dns') + root(d, 'podman ps -a; ss -lun | grep :53')[0][-500:])
+    if up:
+        ads = ''
+        for _ in range(20):
+            ads = root(d, look + 'doubleclick.net')[0].strip()
+            if ads.endswith('0.0.0.0') or ads.startswith('3'):
+                break
+            time.sleep(5)
+        d.check('and none for ads', ads.endswith('0.0.0.0') or ads.startswith('3'), ads)
+        d.check('its numbers are there for the dashboard', d.pc.until('grep -q percent /run/hearth/server-dns/status.json', 60, 3), root(d, 'cat /run/hearth/server-dns/status.json')[0])
+    d.check('off again', root(d, '/usr/libexec/nimbus/hearth-server-dns ads off', 60)[1] == 0 and d.pc.until('! ss -lun | grep -q "10.0.2.15:53"', 30))
+    # ---- UrBackup, with its backups on the mirror
+    root(d, 'mkdir -p /var/mnt/Safe/House; chown chris: /var/mnt/Safe/House')
+    ask(d, 'install urbackup', tool='hearth-server-apps')
+    at = lambda: next((a for a in ask(d, 'list', tool='hearth-server-apps')[0].get('apps', []) if a.get('id') == 'urbackup'), {})
+    for _ in range(40):
+        time.sleep(8)
+        a = at()
+        if a.get('installed') or a.get('error'):
+            break
+    if d.check('UrBackup is got', a.get('installed'), json.dumps(a)[:500]):
+        ok(d, 'its backups go on the big drive', 'opt urbackup store /var/mnt/Safe/House', tool='hearth-server-apps')
+        v, said = ask(d, 'set urbackup on on', tool='hearth-server-apps')
+        d.check('UrBackup answers', answers(d, 55414, '/', 150), said[-300:] + log(d, 'hearth-app@urbackup', True))
+        ask(d, 'set urbackup on off', tool='hearth-server-apps')
+    # ---- Server mode: the dashboard instead of the desktop, and back
+    ok(d, 'Server mode is turned on', 'set on on', tool='hearth-server-mode')
+    v, said = ask(d, 'dash', tool='hearth-server-mode')
+    d.check('the dashboard has its answers', v, said[-600:])
+    ask(d, 'go server', tool='hearth-server-mode')
+    up = d.pc.until('pgrep -u chris -f server-mode.qml', 60, 2)
+    time.sleep(12)
+    d.shot('server-mode')
+    d.check('Server mode shows its dashboard', up and d.pc.shows('Storage', 'Backups', 'Play'), d.pc.words[:600] + root(d, 'tail -12 /home/chris/.local/state/nimbus/session.log 2>/dev/null')[0])
+    root(d, "su chris -c 'XDG_RUNTIME_DIR=/run/user/1000 nimbus-mode desktop'", 30)
+    d.check('and the desktop is back after it', d.pc.until('pgrep -u chris -f "quickshell.*desktop/shell$" && [ -e /run/user/1000/hearth-shell-up ]', 90, 2), root(d, 'ps -u chris -o args= | head -12')[0])
+    # ---- half of the mirror is gone at the next start: what's on it is there to read, and Alerts says why
+    ok(d, 'alerts are on', 'set alertsOn on')
+    two = os.environ.get('DAY_MORE', '')
+    os.environ['DAY_MORE'] = ' '.join(two.split()[:-1])
+    if again(d) and signed_in(d):
+        d.check('with one drive of the mirror missing, the files are there', d.pc.until('findmnt -n /var/mnt/Safe', 75, 2) and root(d, 'stat -c %s /var/mnt/Safe/Photos/one')[0].strip() == '31457280', root(d, 'cat /run/log/data-drives.log; dmesg | grep -i btrfs | tail -5')[0])
+        d.check('to read only', root(d, 'findmnt -no OPTIONS /var/mnt/Safe')[0].startswith('ro'), root(d, 'findmnt -no OPTIONS /var/mnt/Safe')[0])
+        root(d, 'systemctl start hearth-home-server-alerts.service; sleep 6', 60)
+        t = root(d, 'cat /var/lib/hearth/home-server-alerts.json')[0]
+        d.check('and Alerts says a drive is missing', 'missing' in t, t[-600:])
+    os.environ['DAY_MORE'] = two
+    # ---- a UPS: what Settings turns on, with a pretend one in place of the USB one
+    ok(d, 'the UPS goes on', 'set ups on', more=lambda v: (v.get('applied') or {}).get('ups') == 'on')
+    d.check('its files are only for root and NUT', set(root(d, 'stat -c "%a %G" /etc/nut/upsd.users /etc/nut/upsmon.conf | sort -u')[0].split()) == {'640', 'nut'}, root(d, 'ls -la /etc/nut')[0])
+    root(d, """sed -i 's/driver = .*/driver = dummy-ups/; s#port = .*#port = /etc/nut/pretend.dev#' /etc/nut/ups.conf; printf 'ups.mfr: Pretend\\nups.status: OL\\nbattery.charge: 97\\nbattery.runtime: 1800\\n' > /etc/nut/pretend.dev; chgrp nut /etc/nut/pretend.dev; systemctl restart nut-driver-enumerator nut-server nut-monitor""", 60)
+    seen = d.pc.until('upsc hearth@localhost ups.status | grep -q OL', 60, 2)
+    d.check('it\'s watched', seen and d.pc.until('pgrep -x upsmon', 10), log(d, 'nut-driver-enumerator') + log(d, 'nut-server') + log(d, 'nut-monitor'))
+    v, said = ask(d, 'ups-status')
+    d.check('Settings has its charge', '97' in said, said[-300:])
+    d.check('nobody else on the network can ask it', '0.0.0.0:3493' not in root(d, 'ss -ltn | grep 3493')[0], root(d, 'ss -ltn | grep 3493')[0])
+    if seen:
+        root(d, "sync; sed -i 's/ups.status: .*/ups.status: OB LB/; s/battery.charge: .*/battery.charge: 4/' /etc/nut/pretend.dev")
+        began = time.time()
+        while time.time() - began < 120 and d.pc.p.poll() is None:
+            time.sleep(1)
+        if d.check('the power is out and the battery low: the PC turns itself off', d.pc.p.poll() is not None, 'still on'):
+            d.say('after %d s' % (time.time() - began))
+            if again(d, off=False):
+                d.check('it was a clean end (nothing had to be mended on the drive)', 'recovery' not in root(d, 'dmesg | grep -i "ext4.*recover\\|btrfs.*replay"')[0], root(d, 'dmesg | grep -i "ext4\\|btrfs" | tail -6')[0])
+                d.check('and the UPS is watched again', d.pc.until('upsc hearth@localhost ups.mfr | grep -q Pretend', 60, 2), log(d, 'nut-server'))
+
+
+def made(d, b, where, folder):
+    """A backup made now, found, and brought back."""
+    if not b:
+        return
+    ok(d, 'the backup to %s is started' % where, 'backup-now ' + b)
+    snaps = {}
+    for _ in range(25):
+        time.sleep(4)
+        snaps, _said = ask(d, 'backup-snapshots ' + b)
+        if snaps.get('snapshots'):
+            break
+    if d.check('it\'s made', snaps.get('snapshots'), '%s %s' % (snaps, root(d, 'cat /var/lib/hearth/home-server-backups.json; ls -R %s | head -12' % folder)[0])):
+        d.check('nothing readable is there', root(d, 'grep -rl "a letter" %s | wc -l' % folder)[0].strip() == '0')
+        r = ok(d, 'and brought back from %s' % where, 'backup-restore %s latest /home/chris/Papers' % b)
+        d.check('with the letter in it', d.pc.until('grep -rq "a letter" "%s"' % r.get('dest', '/none'), 60, 2), r)
+
+
+PARTS = {'store-home-more': more, 'store-home': home, 'store-home-apps': apps, 'store-home-ai': ai}

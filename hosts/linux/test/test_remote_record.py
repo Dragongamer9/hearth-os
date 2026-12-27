@@ -397,7 +397,7 @@ class X509(Patch):
 class Pieces(unittest.TestCase):
     def test_who_may_connect(self):
         a = vnc.peer_allowed
-        self.assertEqual(a('100.101.102.103', 'tailscale'), 'tailscale')
+        self.assertEqual(a('100.64.20.31', 'tailscale'), 'tailscale')
         self.assertEqual(a('fd7a:115c:a1e0::1', 'tailscale'), 'tailscale')
         self.assertEqual(a('192.168.1.20', 'tailscale'), '')
         self.assertEqual(a('192.168.1.20', 'home'), 'home')
@@ -453,10 +453,10 @@ class Pieces(unittest.TestCase):
         self.assertNotEqual(vnc.addr_key('fd7a:115c:a1e0:ab12::1'), vnc.addr_key('fd7a:115c:a1e0:ab13::1'))
 
     def test_tailscale_needs_tailscales_own_address_here(self):
-        ts = {'100.71.12.40', 'fd7a:115c:a1e0::40'}
-        self.assertTrue(vnc.tailscale_ok('100.71.12.40', ts))
-        self.assertTrue(vnc.tailscale_ok('::ffff:100.71.12.40', ts))
-        self.assertFalse(vnc.tailscale_ok('100.80.0.2', ts))      # carrier-grade NAT, not Tailscale
+        ts = {'100.64.20.9', 'fd7a:115c:a1e0::40'}
+        self.assertTrue(vnc.tailscale_ok('100.64.20.9', ts))
+        self.assertTrue(vnc.tailscale_ok('::ffff:100.64.20.9', ts))
+        self.assertFalse(vnc.tailscale_ok('100.64.20.14', ts))      # carrier-grade NAT, not Tailscale
         self.assertFalse(vnc.tailscale_ok('192.168.1.20', ts))
 
     def test_keyring_search_never_unlocks(self):

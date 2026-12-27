@@ -23,6 +23,20 @@ mkdir -p "$root/etc/containers/storage.rootless.conf.d"
 printf '[storage]\ngraphroot = "$HOME/.local/share/hearth/containers/storage"\n' > "$root/etc/containers/storage.rootless.conf.d/50-hearth.conf"
 # Home server's own drives open under here (layout.rs, hearth-drives kept).
 mkdir -p "$root/var/mnt"
+# NUT (recipes/list.d/58-store.list), for a UPS: off until Home server turns it on. Its account is "nut", as on Debian.
+if [ -x "$sys/usr/sbin/upsmon" ]; then
+  for b in upsd upsmon upsdrvctl upssched; do [ -x "$sys/usr/sbin/$b" ] && install -m755 "$sys/usr/sbin/$b" "$root/bin/$b"; done
+  for b in upsc upscmd upsrw; do [ -x "$sys/usr/bin/$b" ] && install -m755 "$sys/usr/bin/$b" "$root/bin/$b"; done
+  mkdir -p "$root/usr/lib/nut" "$root/etc/nut" "$root/usr/lib/tmpfiles.d" "$root/usr/lib/udev/rules.d" "$root/usr/share/nut"
+  for d in usbhid-ups nutdrv_qx blazer_usb dummy-ups; do install -m755 "$sys/usr/lib/nut/$d" "$root/usr/lib/nut/$d"; done
+  cp -a "$sys"/usr/lib/libupsclient.so* "$root/usr/lib/"; cp "$sys"/usr/share/cmdvartab "$sys"/usr/share/driver.list "$root/usr/share/nut/" 2>/dev/null || cp -a "$sys"/usr/share/nut/. "$root/usr/share/nut/" 2>/dev/null || true
+  cp "$sys"/usr/lib/udev/rules.d/*nut-usbups.rules "$root/usr/lib/udev/rules.d/"
+  "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" --strip-unneeded "$root"/usr/lib/nut/* "$root"/bin/ups{d,mon,drvctl,c} 2>/dev/null || true
+  grep -q '^nut:' "$root/etc/passwd" 2>/dev/null || printf 'nut:x:89:89:Network UPS Tools:/run/nut:/bin/false\n' >> "$root/etc/passwd"
+  grep -q '^nut:' "$root/etc/group" 2>/dev/null || printf 'nut:x:89:\n' >> "$root/etc/group"
+  printf 'd /run/nut 0770 root nut -\n' > "$root/usr/lib/tmpfiles.d/nut.conf"
+  cp "$here"/apps/nut/*.service "$root/usr/lib/systemd/system/"
+else echo "::warning title=The Store::NUT isn't built: a UPS can't be watched"; fi
 # Services that start only when a person turns them on in Settings, as on Debian: Home server, its apps, the AI engines, remote play.
 for f in "$st_repo"/os/system_files/usr/lib/systemd/system/hearth-{ollama,jellyfin,home-server,ai-share,server-dns,server-rules,lancache,dns-client,remote-desktop}*.{service,timer}; do [ -f "$f" ] && cp "$f" "$root/usr/lib/systemd/system/"; done
 for f in "$st_repo"/os/system_files/usr/lib/systemd/user/hearth-{ai-share,home-assistant,home-server-web,vaultwarden,nextcloud,taildrop,server-mode-web,comfyui,kokoro,colibri,voice-studio,vnc}*.{service,timer}; do [ -f "$f" ] && cp "$f" "$root/usr/lib/systemd/user/"; done

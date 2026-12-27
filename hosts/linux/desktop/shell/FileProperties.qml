@@ -1199,7 +1199,7 @@ Scope {
                             Text {
                                 Layout.fillWidth: true
                                 visible: !!pr.share && !pr.share.error
-                                text: pr.share && pr.share.samba === false ? "Samba (Windows file sharing) comes with the next Hearth OS update." : "Your devices ask for your user name and your sharing password: set it in Settings › Home server › Shared folders. Who else can open it: Settings › Home server › People."
+                                text: pr.share && pr.share.samba === false ? "Sharing needs Samba, which isn't on this PC." : "Your devices ask for your user name and your sharing password: set it in Settings › Home server › Shared folders. Who else can open it: Settings › Home server › People."
                                 color: Theme.muted; wrapMode: Text.WordWrap; font.family: Theme.font; font.pixelSize: 13
                             }
                         }

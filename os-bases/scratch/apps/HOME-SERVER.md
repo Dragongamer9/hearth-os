@@ -4,8 +4,8 @@ What Hearth's home server on Debian sets up, what each thing needs here, and whe
 (`hearth-home-server`, its root helper, `hearth-server-apps`, `hearth-oss-server`, their services). The pages in Settings and the helpers are the
 same ones; only what's under them differs.
 
-**Run**: *not tried* until a virtual PC did it; then the test's name. All of it on Dec 26, 2026: runs 52005927065 (AI), 52016685371 and 52020480045. No real PC yet. `tests.d/52-store.sh` has three parts for it: `store-home` (drives, sharing,
-people, snapshots, backups, alerts), `store-home-apps` (the servers), `store-home-ai`.
+**Run**: *not tried* until a virtual PC did it; then the test's name. All of it on Dec 26, 2026: runs 52005927065 (AI), 52016685371, 52020480045, 52024152922 and 52036342772. No real PC yet. `tests.d/52-store.sh` has four parts for it: `store-home` (drives, sharing,
+people, snapshots, backups, alerts), `store-home-apps` (the servers), `store-home-more` (a mirror, the cloud, other devices, DNS, UrBackup, Server mode, a UPS), `store-home-ai`.
 **Changes**: does it write while it's running? Then a move needs it stopped, and going back loses what was written here unless it's brought along.
 **Back**: can Debian's copy open the data after this Hearth used it? "Same" means both run the same version of it.
 
@@ -16,13 +16,13 @@ people, snapshots, backups, alerts), `store-home-apps` (the servers), `store-hom
 | Shared folders (Samba) | Samba, in the system (`parts.d/58-programs.sh`) | `/etc/samba/`, the passwords in `/var/lib/samba/private/` | a password change; its small databases always | not known: compare the two Samba versions first | part `store-home`: two folders, read only and read & write, the recycle bin, hidden files, no way in without the password; there again after a restart |
 | People who only share | `useradd`; the group `hearth-share` | `/etc/passwd`, `/etc/shadow`, `/etc/group`, Samba's passwords | when one is added | same numbers needed on both | part `store-home`: one let in to one folder only, who can't sign in to the PC |
 | Tailscale | a Store program (`apps/extras.json`) | `/var/lib/tailscale` | its keys are renewed | one system at a time; after a renewal: to try | got, starts, waits for sign-in: part `store`. Signing in: never tried |
-| Extra drives, mirrors | `parted`, `btrfs`; a place at `/var/mnt/NAME` (`hearth-drives kept`) | the lines marked `# hearth-home-server` in `/etc/fstab` | yes, it's the same drive for both | same drive, nothing to copy | part `store-home`: a second drive set up, and back in its place after a restart. A mirror: not tried |
+| Extra drives, mirrors | `parted`, `btrfs`; a place at `/var/mnt/NAME` (`hearth-drives kept`) | the lines marked `# hearth-home-server` in `/etc/fstab` | yes, it's the same drive for both | same drive, nothing to copy | part `store-home`: a second drive set up, and back in its place after a restart. part `store-home-more`: a second drive made its mirror; with one of the two gone the files open after a start, to read only, and Alerts says so |
 | Snapshots | Btrfs. **The system's own drive is ext4 here, so none for folders in Home** (the page says why) | `.hearth-snapshots` on that drive | hourly | yes | part `store-home`: taken and brought back |
-| Backups | restic, a Store program; for the cloud and other devices rclone too | `/etc/hearth/backup/` (passwords, only root's), `/var/lib/hearth/home-server-backups.json` | each run | not known: compare the two restic versions first | part `store-home`: to a second drive with restic, brought back, its password only root's. The cloud and other devices: not tried |
-| Backups from other devices | rclone, Tailscale | `/etc/hearth/backup-receiver/`, the folder that was picked | yes | yes | not tried (needs a second device) |
+| Backups | restic, a Store program; for the cloud and other devices rclone too | `/etc/hearth/backup/` (passwords, only root's), `/var/lib/hearth/home-server-backups.json` | each run | not known: compare the two restic versions first | part `store-home`: to a second drive with restic, brought back, its password only root's. Part `store-home-more`: to another place through rclone (WebDAV; no real cloud account tried), found and brought back |
+| Backups from other devices | rclone, Tailscale | `/etc/hearth/backup-receiver/`, the folder that was picked | yes | yes | part `store-home-more`: made, unreadable where it's kept, brought back, nobody in without the code. Both ends on one PC with a pretend network card; two real devices: not tried |
 | Folder sync (Syncthing) | a Store program | `~/.local/state/syncthing` or `~/.config/syncthing` (in Home) | always | not known: a newer one may change its list | part `store-home-apps`: runs and has its ID. Two PCs in step: not tried |
 | Alerts, power, light mode, the ransomware guard | timers; the log answers `journalctl -t smbd_audit` | `/etc/hearth/home-server.json` and `/var/lib/hearth/home-server-*.json` | yes | same files | part `store-home`: their timers run; the guard stops 520 deletes, stays off after "it was you", and says so when it can't see. Sleep and spin-down: not tried |
-| A UPS | **NUT isn't here.** The page says no UPS was found | `/etc/nut` | - | - | missing |
+| A UPS | NUT 2.8.3 (`recipes/build.d/st-nut.sh`): USB ones only; off until it's turned on | `/etc/nut` | no | off and on again in Settings makes it anew | part `store-home-more`: a pretend UPS is watched; battery low, and the PC turned itself off 15 s later, cleanly, and watched it again after the start. A real one over USB: not tried |
 | Only through Hearth Link or Tailscale | `nft`, in the system | `/etc/hearth/home-server.nft` | - | yes | not tried |
 
 ## The servers
@@ -34,15 +34,21 @@ people, snapshots, backups, alerts), `store-home-apps` (the servers), `store-hom
 | Nextcloud, for Hearth Cloud | container `nextcloud:31-apache` | 8090 | `~/.local/share/hearth/nextcloud` | always | same version only; it never goes back a version | part `store-home-apps`: answers, back after a restart |
 | Home Assistant, for Hearth Home | container `home-assistant:2025.10` | 8123 | `~/.local/share/hearth/homeassistant` | always | same | part `store-home-apps`: answers, back after a restart |
 | Immich | three containers in a pod | 2283 | `~/Server apps/Immich` | always (Postgres) | only while neither is updated | part `store-home-apps`: answers, back after a restart |
-| Navidrome, ntfy, UrBackup, Vaultwarden (server apps) | containers | 4533, 2586, 55414, 8222 | `~/Server apps/NAME` | always | only while neither is updated | part `store-home-apps`: Navidrome and ntfy answer and are back after a restart; UrBackup not tried |
+| Navidrome, ntfy, UrBackup, Vaultwarden (server apps) | containers | 4533, 2586, 55414, 8222 | `~/Server apps/NAME` | always | only while neither is updated | part `store-home-apps`: Navidrome and ntfy answer and are back after a restart; part `store-home-more`: UrBackup answers, its backups on another drive; no PC backed up with it |
 | Minecraft, Horizon, Valheim, Terraria, Palworld | containers | the game's own | `~/Server apps/NAME`, backups in `World backups` | always | a world a newer game opened doesn't go back | not tried |
-| Lancache and the home's DNS | containers, as root | 80, 443, 53 | `/etc/hearth/server-dns.json`, `/var/lib/hearth/server-dns` (the cache in it, unless another folder was picked) | always | the cache can be made again | not tried |
+| Lancache and the home's DNS | containers, as root | 80, 443, 53 | `/etc/hearth/server-dns.json`, `/var/lib/hearth/server-dns` (the cache in it, unless another folder was picked) | always | the cache can be made again | part `store-home-more`: the ad blocker answers for the house, not for ads. The game download cache: not tried |
 
 - **Passwords and keys**: `~/.local/state/nimbus/server-apps-secrets.json` and what's in each app's folder. Never printed, never in a log.
 - **Containers' files belong to numbers from `/etc/subuid` and `/etc/subgid`**: the person's lines have to be Debian's exactly.
 - **Podman's own store is this Hearth's own** (`~/.local/share/hearth/containers`, `/etc/containers/storage.rootless.conf.d`): Podman here is 6.2, Debian's is 5.4, and
   an older one mustn't find lists a newer one wrote. So the images are downloaded again here, once; what the apps keep isn't in there. Containers
   and named volumes somebody made by hand with Podman stay with Debian and have to be named in the look before a move.
+
+- **Half a mirror**: from reading, not tried on Debian: its line in `/etc/fstab` doesn't open a mirror with a drive missing (Btrfs wants to be told), so there the folder is just empty after a
+  restart, with the reason only in the log. Here `hearth-drives kept` waits 40 seconds for the other drive, then opens it to read only. Putting a new drive in its
+  place has no page yet, on either.
+- **Server mode's dashboard** runs (part `store-home-more`). On a small screen (1280 x 800) some of its words are cut off and a "Claude's screen" label covers its clock; the
+  page is the same file as on Debian.
 
 ## AI
 

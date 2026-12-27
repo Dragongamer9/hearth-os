@@ -19,6 +19,9 @@
 //! mode (nothing is set until somebody picks one, and that's undone when it turns off), a handheld's buttons and lights (Handheld Daemon
 //! doesn't start by itself).
 //!
+//! From the stick a mirror (Btrfs over several drives) isn't put together either, and none of Home server's things runs: its drives, backups,
+//! a UPS (NUT), waking the PC (parity/services.list, "stick").
+//!
 //! Swap, LVM, RAID and hibernation images on a PC's drives are never started: Hearth has no program that does, and its kernel
 //! only does it when told to on the start line.
 
@@ -243,6 +246,11 @@ pub fn left(kind: &str, get: Get) -> Option<Left> {
         "xfs" => None,
         _ => Some(Left { clean: true, opened: 0 }),
     }
+}
+
+/// A Btrfs that lies over several drives (a mirror, a pool): opening one of them puts them all together.
+pub fn several(kind: &str, get: Get) -> bool {
+    kind == "btrfs" && get(0x10000, 4096).and_then(|s| u64_at(&s, 0x88)).is_none_or(|n| n > 1)
 }
 
 /// F2FS keeps two checkpoints, and marks the newer one when it's closed properly (CP_UMOUNT_FLAG).
@@ -479,6 +487,10 @@ pub fn open(dev: &str, kind: &str, id: &str, at: &str, options: &str, asked: boo
             }
         }
     }
+    // From the stick no mirror is put together, not even to look: its drives stay closed.
+    if from_stick() && several(kind, &look_at(dev)) {
+        return Err("it's one of several drives that belong together (a mirror): they stay closed while Hearth runs from the USB stick".into());
+    }
     let ro = |why: &str| read_only(dev, at, kind, options).map(|()| Opened { read_only: true, why: why.into() }).map_err(words);
     if locked(name) {
         return ro(WHY_STICK);
@@ -554,6 +566,18 @@ mod tests {
 
     fn from(b: Vec<u8>) -> impl Fn(u64, usize) -> Option<Vec<u8>> {
         move |at, n| b.get(at as usize..at as usize + n).map(<[u8]>::to_vec)
+    }
+
+    #[test]
+    fn a_mirror_is_known_by_its_first_blocks() {
+        let one = |n: u64| {
+            let mut b = vec![0u8; 0x11000];
+            b[0x10088..0x10090].copy_from_slice(&n.to_le_bytes());
+            b
+        };
+        assert!(!several("btrfs", &from(one(1))) && several("btrfs", &from(one(2))));
+        assert!(several("btrfs", &from(vec![0u8; 100])), "it can't be read: left closed");
+        assert!(!several("ext4", &from(one(2))));
     }
 
     #[test]

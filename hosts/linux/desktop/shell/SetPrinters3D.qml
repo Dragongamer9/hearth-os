@@ -109,6 +109,7 @@ SetPage {
         spacing: 6
 
         SetHeader { text: "Your printers" }
+        SetRow { visible: !(page.list && page.list.printers && page.list.printers.length > 0); Layout.fillWidth: true; icon: "grid"; title: "No printers yet"; sub: "Add yours below: Find looks for a Flashforge 5M on your network, and any other make is added by typing its name" }
         Repeater {
             model: page.list && page.list.printers ? page.list.printers : []
             delegate: ColumnLayout {
@@ -211,6 +212,8 @@ SetPage {
                 SetButton { ghost: true; text: "Add by address"; onActivated: { ipF.text = ""; snF.text = ""; page.adding = true; } }
             }
         }
+        SetRow { Layout.fillWidth: true; icon: "grid"; title: "Another make"; sub: "Hearth Forge saves an STL for it, to print from Hearth CAD or your own slicer. Type its name, then Enter" }
+        SetField { id: otherF; placeholder: "Its name"; onSubmitted: t => page.call(["add-other", t], r => { if (r.ok) otherF.text = ""; page.after(r); }) }
         SetRow {
             visible: !!page.found && (page.found.ok !== true || page.found.found.length === 0)
             Layout.fillWidth: true
@@ -235,7 +238,7 @@ SetPage {
             SetRow { Layout.fillWidth: true; icon: "globe"; title: "Address"; sub: "Settings › Network on the printer: four numbers like 192.168.1.50" }
             SetField { id: ipF; placeholder: "192.168.1.50" }
             SetRow { Layout.fillWidth: true; icon: "info"; title: "Serial number"; sub: "Settings › Network on the printer" }
-            SetField { id: snF; placeholder: "SNMOMC…" }
+            SetField { id: snF; placeholder: "SN…" }
             SetRow { Layout.fillWidth: true; icon: "grid"; title: "Name"; sub: "What Hearth calls it (it can be changed)" }
             SetField { id: nameF; placeholder: "Flashforge Adventurer 5M" }
             SetRow { Layout.fillWidth: true; icon: "shield"; title: "Check code"; sub: "Settings › Network on the printer. Kept in this PC's password store, never in a file" }

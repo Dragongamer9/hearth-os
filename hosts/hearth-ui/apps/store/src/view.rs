@@ -766,7 +766,7 @@ fn status_chip<'a>(a: &App, e: &Entry, st: &State, focused_btn: bool) -> E<'a, M
         State::Ready(..) => click(chip(&p, if e.self_updates { "Open to update" } else { "Update" }, Chip::Up), primary(e, st)),
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
         State::BuiltIn => chip(&p, built_word(e), Chip::Built),
-        State::Coming => look::dashed(chip(&p, coming_word(e), Chip::Coming), 13.0, tone(&p).line),
+        State::Coming => look::dashed(chip(&p, coming(a, e), Chip::Coming), 13.0, tone(&p).line),
         State::Get(_) => btn(&p, a.get_word(e, "Install"), B::Normal, false, focused_btn, if a.offline() { None } else { primary(e, st) }),
     }
 }
@@ -780,6 +780,7 @@ fn tile_sub(a: &App, e: &Entry, st: &State) -> String {
         State::BuiltIn if e.here == catalog::Here::No => "Not on this PC".into(),
         State::BuiltIn => "Comes with Hearth OS".into(),
         State::Coming if !e.cant.is_empty() => "Not on this Hearth".into(),
+        State::Coming if a.seen.unknown(e) => coming(a, e).into(),
         State::Coming => "Not out yet".into(),
         State::Get(r) | State::Ready(_, r) => format!("{} · {}", kind_word(e), dl_size(e, r.size)),
         State::UpToDate(i) => format!("{} · {}", kind_word(e), mb(i.size, false)),
@@ -1032,7 +1033,7 @@ fn app_chips<'a>(a: &App, e: &Entry, st: &State) -> E<'a, Msg> {
         State::Ready(i, _) => r = r.push(chip(&p, format!("Installed · {}", i.version), Chip::Ok)).push(chip(&p, "Update ready", Chip::Up)),
         State::BuiltIn if e.test => r = r.push(chip(&p, "TEST", Chip::Test)),
         State::BuiltIn => r = r.push(chip(&p, built_word(e), Chip::Built)),
-        State::Coming => r = r.push(look::dashed(chip(&p, coming_word(e), Chip::Coming), 13.0, tone(&p).line)),
+        State::Coming => r = r.push(look::dashed(chip(&p, coming(a, e), Chip::Coming), 13.0, tone(&p).line)),
         // what's left of it is here but it can't run: not installed, it needs repair (red flag 18)
         State::Get(_) if a.broken_copy(e) => r = r.push(chip(&p, "Needs repair", Chip::Up)),
         State::Get(_) => {}
@@ -1056,6 +1057,20 @@ fn app_chips<'a>(a: &App, e: &Entry, st: &State) -> E<'a, Msg> {
 /// The word for something that can't be got: not out yet, or not for this Hearth (its page says why).
 pub fn coming_word(e: &Entry) -> &'static str {
     if e.cant.is_empty() { "Coming" } else { "Not here" }
+}
+
+/// The same, when it may be that nobody could say yet whether there's one: never "Coming" for something that's out.
+pub fn coming(a: &App, e: &Entry) -> &'static str {
+    match (a.seen.unknown(e), a.checking) {
+        (false, _) => coming_word(e),
+        (_, true) => "Checking…",
+        _ => "Couldn't check",
+    }
+}
+
+/// The big button's word and what it does for something that can't be got now: another try when that's what it needs.
+pub fn coming_button(a: &App, e: &Entry) -> (&'static str, Option<Msg>) {
+    if a.seen.unknown(e) && !a.checking { ("Try again", Some(Msg::TryAgain)) } else { (coming(a, e), None) }
 }
 
 pub fn open_label(e: &Entry, st: &State) -> &'static str {
@@ -1097,13 +1112,13 @@ fn app_head<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     if e.test {
         right = right.push(look::chip(&p, "TEST", look::Chip::Test));
     } else if a.dlg.is_none() {
-        let on = if matches!(st, State::Coming) { None } else { primary(e, &st) };
+        let on = if matches!(st, State::Coming) { coming_button(a, e).1 } else { primary(e, &st) };
         if a.part_busy.contains(&e.id) {
             right = right.push(btn(&p, if a.got(e) { "Updating…" } else { "Getting…" }, B::Primary, true, lit(a, "open"), None));
         } else if matches!(st, State::BuiltIn) && on.is_none() {
             // a built-in part with no window and no Settings page of its own: no button (never a dead "Open")
         } else {
-            right = right.push(btn(&p, if matches!(st, State::Get(_)) { a.get_word(e, "Install") } else { open_label(e, &st) }, B::Primary, true, lit(a, "open"), if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { on }));
+            right = right.push(btn(&p, if matches!(st, State::Get(_)) { a.get_word(e, "Install") } else if matches!(st, State::Coming) { coming_button(a, e).0 } else { open_label(e, &st) }, B::Primary, true, lit(a, "open"), if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { on }));
         }
         if a.got(e) {
             right = right.push(btn(&p, "⋯", B::Normal, true, lit(a, "more") || a.menu, Some(Msg::Menu)));
@@ -1413,7 +1428,7 @@ fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             facts = facts.push(kv(&p, "Updates", "With Hearth OS (Settings › Updates & recovery)", None, true));
         }
         State::Coming => {
-            facts = facts.push(kv(&p, "Version", if e.cant.is_empty() { "Not out yet".to_string() } else { e.cant.clone() }, None, false));
+            facts = facts.push(kv(&p, "Version", if a.seen.unknown(e) { coming(a, e).to_string() } else if e.cant.is_empty() { "Not out yet".to_string() } else { e.cant.clone() }, None, false));
             facts = facts.push(kv(&p, "Installs as", installs_as(e), Some(pc_line), true));
         }
         _ => {
@@ -2016,7 +2031,7 @@ fn pad_home(a: &App) -> E<'_, Msg> {
             State::UpToDate(i) => format!("{} · Installed", i.version),
             State::Ready(i, r) => format!("{} → {}", i.version, r.version),
             State::BuiltIn => built_word(e).into(),
-            State::Coming => coming_word(e).into(),
+            State::Coming => coming(a, e).into(),
             State::Get(r) => format!("{} · Install", r.version),
         };
         let from = look::hex(&e.from, accent());
@@ -2035,7 +2050,7 @@ fn pad_home(a: &App) -> E<'_, Msg> {
         let st = a.state(e);
         let line = match &st {
             State::BuiltIn => built_word(e).to_string(),
-            State::Coming => coming_word(e).into(),
+            State::Coming => coming(a, e).into(),
             State::UpToDate(_) => "Installed".into(),
             State::Ready(..) => "Update ready".into(),
             State::Get(_) => "Install".into(),

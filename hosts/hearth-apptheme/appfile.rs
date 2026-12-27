@@ -66,6 +66,15 @@ fn atomic_as(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
     r
 }
 
+/// Writes a file only you can read, whole or not at all, with no .bak left beside it (words that aren't saved yet).
+pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> { atomic_as(path, bytes, true) }
+
+/// Whether another window of this same app is still open as process `pid` (what it keeps isn't left over).
+pub fn open_elsewhere(pid: u64) -> bool {
+    let comm = |p: &str| std::fs::read_to_string(format!("/proc/{p}/comm")).ok();
+    pid != 0 && pid != u64::from(std::process::id()) && comm(&pid.to_string()).is_some_and(|c| Some(c) == comm("self"))
+}
+
 /// Good JSON (any kind: an object, a list...). Empty, cut short or zeros from a power cut is not.
 fn parse(b: &[u8]) -> Option<Value> {
     if b.iter().all(u8::is_ascii_whitespace) { return None; }

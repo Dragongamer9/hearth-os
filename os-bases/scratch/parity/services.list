@@ -154,3 +154,13 @@ stick hearth-search.service             it reads every file and writes an index
 stick hearth-app-history.service        it writes every 5 minutes
 stick hearth-net-today.service          it writes every minute
 stick hearth-claude-update.service      it downloads
+stick nut-driver-enumerator.service     it talks to a UPS, which keeps what it's told
+stick nut-server.service                a UPS is watched only by a Hearth that's installed
+stick nut-monitor.service               it turns the PC and the UPS off
+stick hearth-home-server-alerts.service it looks after a home server
+stick hearth-home-server-backup.service it writes backups, to another drive too
+stick hearth-home-server-power.service  it turns the PC off and on by the clock
+stick hearth-home-server-receive.service it takes in other PCs' backups
+stick hearth-home-server-services.service it starts what a home server shares
+stick hearth-home-server-snapshots.service it writes snapshots
+stick hearth-home-server-wake.service   it sets the PC's own clock to wake it

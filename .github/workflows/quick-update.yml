@@ -110,7 +110,9 @@ jobs:
           [ "${{ inputs.channel }}" = main ] || { echo "::error title=Web apps::all at once goes to main only"; exit 1; }
           git fetch --depth=1 origin store && git worktree add /tmp/store FETCH_HEAD
           python3 .github/scripts/web-apps-send.py send /tmp/got /tmp/store/catalog.json
-          cd /tmp/store && python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
+          cd /tmp/store
+          git show HEAD:catalog.json > /tmp/list-before.json; python3 "$GITHUB_WORKSPACE/tools/store-runs-on.py" mark catalog.json /tmp/list-before.json || echo "::warning title=Hearth from scratch::the updates weren't marked for it (this send is as before for Hearth OS on Debian)"
+          python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
           git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qam "Hearth's web apps for Hearth OS $OS"
           git push origin HEAD:store
           for try in 1 2 3; do gh workflow run store.yml --ref main -R "$GITHUB_REPOSITORY" && exit 0; sleep 20; done
@@ -165,7 +167,9 @@ jobs:
           git fetch --depth=1 origin store && git worktree add /tmp/store FETCH_HEAD
           python3 .github/scripts/web-apps-send.py pack-ui /tmp/all.tar /tmp/got /tmp/store/catalog.json
           python3 .github/scripts/web-apps-send.py send-ui /tmp/got /tmp/store/catalog.json
-          cd /tmp/store && python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
+          cd /tmp/store
+          git show HEAD:catalog.json > /tmp/list-before.json; python3 "$GITHUB_WORKSPACE/tools/store-runs-on.py" mark catalog.json /tmp/list-before.json || echo "::warning title=Hearth from scratch::the updates weren't marked for it (this send is as before for Hearth OS on Debian)"
+          python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
           git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qam "Hearth's Rust apps for Hearth OS $OS"
           git push origin HEAD:store
           for try in 1 2 3; do gh workflow run store.yml --ref main -R "$GITHUB_REPOSITORY" && exit 0; sleep 20; done
@@ -186,7 +190,9 @@ jobs:
           echo "$SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "::error title=Store apps::version is the whole commit they were built from"; exit 1; }
           git fetch --depth=1 origin store && git worktree add /tmp/store FETCH_HEAD
           python3 .github/scripts/web-apps-send.py adopt /tmp/store/catalog.json "$SHA"
-          cd /tmp/store && python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
+          cd /tmp/store
+          git show HEAD:catalog.json > /tmp/list-before.json; python3 "$GITHUB_WORKSPACE/tools/store-runs-on.py" mark catalog.json /tmp/list-before.json || echo "::warning title=Hearth from scratch::the updates weren't marked for it (this send is as before for Hearth OS on Debian)"
+          python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
           git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qam "Hearth's apps for Hearth OS $OS"
           git push origin HEAD:store
           for try in 1 2 3; do gh workflow run store.yml --ref main -R "$GITHUB_REPOSITORY" && exit 0; sleep 20; done
@@ -614,6 +620,7 @@ jobs:
           os.replace(tmp, p)
           print(f"::notice title=Quick update::{app} {part['version']} for Hearth OS {part['os']} is in the store branch's list (serial {d['serial']}). Publish the Hearth Store list starts by itself to send it.")
           PY
+          git show HEAD:catalog.json > /tmp/list-before.json; python3 "$GITHUB_WORKSPACE/tools/store-runs-on.py" mark catalog.json /tmp/list-before.json || echo "::warning title=Hearth from scratch::the updates weren't marked for it (this send is as before for Hearth OS on Debian)"
           python3 "$GITHUB_WORKSPACE/tools/store-check.py" catalog.json
           [ -f private.json ] && git add private.json
           git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qam "$APP $VER for Hearth OS $OS"

@@ -1380,7 +1380,7 @@ var ENTRIES = [
 {
 "t": "There's no firewall on this system",
 "p": "firewall",
-"d": "Hearth OS doesn't ship one: your router already keeps the internet out. With firewalld or ufw installed (Peppermint unlocked), it's set here",
+"d": "Hearth OS doesn't ship one: your router already keeps the internet out. With firewalld or ufw installed, it's set here",
 "i": "info"
 },
 {
@@ -1498,7 +1498,7 @@ var ENTRIES = [
 {
 "t": "Window title font",
 "p": "fonts",
-"d": "The title bars of windows (Mantel on KWin, KDE and GNOME apps)"
+"d": "The title bars of windows"
 },
 {
 "t": "Window title size",
@@ -1540,7 +1540,7 @@ var ENTRIES = [
 {
 "t": "Icon theme",
 "p": "fonts",
-"d": "App icons in Qt/KDE and GTK apps (Hearth's own icons stay)",
+"d": "App icons in other makers' apps (Hearth's own icons stay)",
 "i": "grid"
 },
 {
@@ -2939,9 +2939,9 @@ var ENTRIES = [
 "i": "check"
 },
 {
-"t": "Tailscale isn't on this PC yet",
+"t": "Tailscale isn't on this PC",
 "p": "hs-setup",
-"d": "It comes with the Hearth OS update that brings Home server. Skip this step for now.",
+"d": "It's what reaches this PC from outside your home. Everything at home works without it: skip this step.",
 "i": "info"
 },
 {
@@ -4207,6 +4207,12 @@ var ENTRIES = [
 "i": "grid"
 },
 {
+"t": "No printers yet",
+"p": "printers3d",
+"d": "Add yours below: Find looks for a Flashforge 5M on your network, and any other make is added by typing its name",
+"i": "grid"
+},
+{
 "t": "File",
 "p": "printers3d",
 "i": "doc"
@@ -4257,6 +4263,12 @@ var ENTRIES = [
 {
 "t": "Find printers on this network",
 "p": "printers3d",
+"i": "grid"
+},
+{
+"t": "Another make",
+"p": "printers3d",
+"d": "Hearth Forge saves an STL for it, to print from Hearth CAD or your own slicer. Type its name, then Enter",
 "i": "grid"
 },
 {
@@ -4830,7 +4842,7 @@ var ENTRIES = [
 {
 "t": "Alt+Space or Alt+F2 opens it at the top of the screen",
 "p": "search",
-"d": "Like KDE's KRunner: everything the app menus find, in the order below. Type ? in it to see what you can type. When Settings › Keyboard switches layouts with Alt+Space, Alt+F2 opens it.",
+"d": "Everything the app menus find, in the order below. Type ? in it to see what you can type. When Settings › Keyboard switches layouts with Alt+Space, Alt+F2 opens it.",
 "i": "search"
 },
 {

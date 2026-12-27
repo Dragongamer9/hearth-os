@@ -544,9 +544,20 @@ function sendToTvMenu(win) {
   });
 }
 
+/** The window's title ends with this browser's name, not "Mozilla Firefox" (Alt+Tab, the taskbar, Task Manager). Whichever
+    way Firefox puts a title together (it changed between versions), it sets document.title: only the ending is changed there,
+    so a page about Mozilla Firefox keeps its own words. */
+function ourName(win) {
+  const doc = win.document, title = Object.getOwnPropertyDescriptor(win.Document.prototype, "title");
+  const ours = t => String(t).replace(/(Mozilla )?Firefox( Private Browsing|( \([^)]*\))?)$/, "Hearth Browser$2");
+  Object.defineProperty(doc, "title", { configurable: true, enumerable: true, get() { return title.get.call(doc); }, set(t) { title.set.call(doc, ours(t)); } });
+  doc.title = title.get.call(doc);
+}
+
 function setUpWindow(win) {
   try {
     if (win.document.documentURI !== BROWSER_DOC) return;
+    try { ourName(win); } catch (e) { report("window title", e); }
     newTabPage();
     keyboardButton();
     // The start page on a new tab leaves the address bar empty, as Firefox's own does.

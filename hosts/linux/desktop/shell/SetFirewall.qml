@@ -36,7 +36,7 @@ SetPage {
             visible: page.none
             interactive: false; chevron: false; icon: "info"
             title: "There's no firewall on this system"
-            sub: "Hearth OS doesn't ship one: your router already keeps the internet out. With firewalld or ufw installed (Peppermint unlocked), it's set here"
+            sub: "Hearth OS doesn't ship one: your router already keeps the internet out. With firewalld or ufw installed, it's set here"
         }
         SetSwitch {
             visible: !!page.st && !page.none

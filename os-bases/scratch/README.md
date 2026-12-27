@@ -228,6 +228,14 @@ because it uses the session part's PAM and polkit).
   prints every warning Mantel gave. Pictures: hearth-scratch-use-*.png.
 - **The quick way to try a change to Mantel** (`.github/workflows/scratch-qt-use.yml`, branch hearth/scratch-qt only): lays this branch's Mantel
   over a finished run's system and runs that test, without building anything.
+- **An app that crashes** (`init/src/bin/hearth-crash.rs`, started by the kernel): it's noted for its person in `/var/lib/hearth/crashes/UID.jsonl`,
+  which Reliability history reads through `journalctl`, and said on the screen when it was an app from the menu, at most once in five minutes.
+  What was in its memory is never kept. A crashed app isn't opened again by itself, and Text doesn't bring back what wasn't saved.
+- **A first day** (`qt/life.py`, started by `qt/life.sh` on a PC with its own drive at 1920x1080): signing up, Wi-Fi with a wrong and a right
+  password, every app, every kind of file, every page of Settings, settings kept over signing out, a full drive, the browser, the Store, crashes on purpose, and
+  hours at rest. Too long for the whole run: `.github/workflows/scratch-everyday.yml` does it by hand, on a system another run built, with
+  this branch's changed files put over it (`qt/life-over.sh`), and puts its pictures on `ci/scratch-everyday-PART`. The whole run has only the short
+  one, `tests.d/35-first-day.sh`: programs, files and a page open, and a restart comes back with the files there.
 - **"Which file?"** (`qt/answers`, Rust): Mantel's pages ask `kdialog`; here that name opens Hearth Files' own picker.
 - **`runuser`** (`hearth-ctl`, Rust; the session part): root's helpers do one thing as the person with it. Without it "change your password" couldn't work.
 - **Updates in Settings** ask this system's own updater (`hearth-update`) through hearth-admin, never bootc.
@@ -411,7 +419,8 @@ unlocks the one drive that was picked, after it was confirmed, while it installs
 closed properly: a Windows that's asleep (Fast Startup is that too; its other drives count as well), a dirty NTFS, an ext4 or Btrfs with a
 journal to play back, and another system's own drive open read-only, with the reason in Files (`why` in `/run/hearth/drives.json`), and
 without playing the journal back. One Hearth itself had open when the power went is its own to put right. Start-up, recovery and swap
-partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. `tests.d/73-other-systems-drives.sh`
+partitions inside the PC are never opened; swap, LVM, RAID, bcache and hibernation images never started. A Btrfs over
+several drives (a mirror, Home server's too) isn't put together from the stick, not even to look; a UPS (NUT) isn't talked to there. `tests.d/73-other-systems-drives.sh`
 compares every byte of a PC's two drives and its UEFI variables. The finished USB image goes through all of its parts from the stick too (all but "installed", which needs no stick), and
 is looked into (`install/usb-check.sh`), before it's handed out. An XFS drive always opens read-only (how it was
 left can't be told). Known limit: a Btrfs that Hearth had open when the power went, then used and put to sleep by another system, counts as Hearth's own.

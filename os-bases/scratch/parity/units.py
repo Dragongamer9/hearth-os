@@ -91,7 +91,7 @@ def wrong():
         if what == 'no' and not why:
             out.append('%s isn\'t here, and nobody says why' % n)
     for n, why in not_from_stick().items():
-        if not why or not n.endswith('.service') or (n != 'fstrim.service' and names.get(n, ('',))[0] not in ('on', 'there')):
+        if not why or not n.endswith('.service') or (n != 'fstrim.service' and names.get(n, ('',))[0] not in ('on', 'there', 'part') and not list(HERE.parent.glob('apps/*/' + n))):
             out.append('stick %s: why, and is it put in?' % n)
     return out
 
