@@ -23,6 +23,11 @@ kde_output_management) and KWin's own D-Bus (Night Light's settings, tearing, sc
   hearth-screens restore             at Desktop Mode's start: put the saved settings back (a mode a screen doesn't list
                                      is left out and you're told; never every screen off); KWin's Night Light and
                                      tearing from the saved settings; small sharp screens without a saved scale get one
+  hearth-screens restore reconnect [JSON]
+                                     a screen came back or lost its settings by itself (shell.qml's reconnect): only the
+                                     screens in {"back": [names], "reset": [names]} (none given: any). What you were
+                                     trying out counts before what's saved, a change that isn't a reset is left alone,
+                                     and it never goes round in circles (BACK_TRIES)
   hearth-screens autoscale           only that last part
   hearth-screens night [JSON]        KWin's Night Light from Settings (nightLight, nightTemp, nightMode, nightFrom,
                                      nightTo: as given, else desktop.json's); labwc's is wlsunset, started by the shell
@@ -785,8 +790,22 @@ def apply(changes, wmname=None, live=None):
     return after, problem
 
 
+def asked(outs, live):
+    """Changed now but not kept (yet): a screen that blinks because of it comes back to it, not to the saved settings."""
+    now = {o['name']: entry_of(o) for o in live}
+
+    def change(d):
+        for n in outs:
+            if n in now:
+                d['asked'][n] = now[n]
+    if not FIXTURE:
+        desk_note(change)
+
+
 def keep(names, wmname=None, live=None):
     live = live if live is not None else read(wmname)
+    if not FIXTURE:
+        desk_note(lambda d: [d['asked'].pop(n, None) for n in names])
     entries = {o['name']: entry_of(o) for o in live if o['name'] in names}
     return save_entries(entries)
 
@@ -1555,21 +1574,131 @@ def cooler_app_on():
         return False
 
 
-def restore(reconnect=False):
+# ------------------------------------------------------------------ a screen that comes back
+#
+# The owner's TV (Dec 21, 23, 25 and 26, 2026) came back in the morning at its own 3840 × 2160, 60 Hz, scale 1: a TV
+# that wakes goes away and comes back more than once, and Mantel left out every return within 10 seconds of the one
+# before. Now each return counts, and what stops it going round in circles is here: a screen is put back at most
+# BACK_TRIES times in BACK_WINDOW seconds (a TV that drops out each time its settings go on is left as it is, and you're
+# told). What's asked for during one desktop is remembered in the runtime folder, never in your settings.
+
+BACK_TRIES, BACK_WINDOW = 3, 120
+
+
+def _desk_file():
+    return os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth', 'screens-now.json')
+
+
+def _desk_id():
+    """This desktop (its Wayland socket): what the last one had asked for doesn't count in the next."""
+    d = os.environ.get('WAYLAND_DISPLAY') or ''
+    try:
+        st = os.stat(d if d.startswith('/') else os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', d or 'wayland-0'))
+        return '%s:%d:%d' % (d, st.st_ino, st.st_mtime_ns)
+    except OSError:
+        return d
+
+
+def desk_now():
+    """{"asked": {name: entry changed now but not kept}, "back": {name: [times put back]}, "reset": [names]}."""
+    try:
+        with open(_desk_file()) as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    if not isinstance(d, dict) or d.get('desk') != _desk_id():
+        d = {'desk': _desk_id()}
+    for k, v in (('asked', {}), ('back', {}), ('reset', [])):
+        if not isinstance(d.get(k), type(v)):
+            d[k] = v
+    return d
+
+
+def desk_note(change):
+    """change(d) on it. Never in the way: a runtime folder that can't be written only loses this."""
+    try:
+        os.makedirs(os.path.dirname(_desk_file()), mode=0o700, exist_ok=True)
+        with io.locked(_desk_file()):
+            d = desk_now()
+            change(d)
+            tmp = '%s.tmp.%d' % (_desk_file(), os.getpid())
+            with open(tmp, 'w') as f:
+                json.dump(d, f)
+            os.replace(tmp, _desk_file())
+    except OSError:
+        pass
+
+
+def was_reset(o):
+    """The screen is as the desktop sets up one it has never seen: its own preferred mode, scale 1, not turned."""
+    cur = next((m for m in o.get('modes', []) if m.get('current')), None)
+    return bool(o.get('enabled') and cur and cur.get('preferred') and abs(float(o.get('scale') or 1) - 1) < 0.001
+                and (o.get('rotation') or 'normal') == 'normal')
+
+
+def reconnect_plan(live, sv, wmname, want=None, now=None):
+    """(changes, left out, names given up on) for the screens that came back or were reset. want: {"back", "reset"}."""
+    now = time.time() if now is None else now
+    d = desk_now()
+    want = want if isinstance(want, dict) else None
+    back = set((want or {}).get('back') or []) if want is not None else {o['name'] for o in live}
+    reset = set((want or {}).get('reset') or []) - back
+    sv = dict(sv, outputs={n: dict(e) for n, e in (sv.get('outputs') or {}).items()})
+    for n, e in d['asked'].items():
+        if isinstance(e, dict):
+            sv['outputs'].setdefault(n, {}).update(e)       # a mode you're trying out, a room's: that one, not the saved one
+    changes, left_out = restore_plan(live, sv, wmname)
+    on_now = {o['name']: o for o in live if o.get('enabled')}
+    out, gave_up = {}, []
+    for n, c in changes.items():
+        # (A cooler's screen that comes back with its app off isn't a desktop: that one does go off.)
+        off = want is not None and n in back and on_now.get(n, {}).get('cooler') and not cooler_app_on()
+        if n in on_now and c.get('enabled') is False and not off:
+            c = {k: v for k, v in c.items() if k != 'enabled'}
+        if not c:
+            continue
+        if n in reset:
+            # It never went away. Only a screen that lost everything (what was asked for here is in sv, so that's no
+            # change), and once: a mode you chose with another program is yours.
+            if wmname == 'kwin' or n not in on_now or n not in sv['outputs'] or not was_reset(on_now[n]) or n in d['reset']:
+                continue
+        elif n not in back:
+            continue
+        if len([t for t in d['back'].get(n) or [] if 0 <= now - t < BACK_WINDOW]) >= BACK_TRIES:
+            gave_up.append(n)
+            continue
+        out[n] = c
+    names = back | reset
+    return out, [x for x in left_out if x.split(':')[0] in names], gave_up
+
+
+def restore(reconnect=False, want=None):
     """Desktop Mode's start (and, with reconnect, a screen that came back). A screen that came back only gets its
     settings put back: no screen that's on is ever turned off then (the owner, Dec 11, 2026: the cooler's LCD went off
     by itself during play when the TV blinked)."""
     wmname = wm()
     live = read(wmname)
     sv = saved()
-    changes, left_out = restore_plan(live, sv, wmname)
     if reconnect:
-        on_now = {o['name'] for o in live if o.get('enabled')}
-        for n in list(changes):
-            if n in on_now and changes[n].get('enabled') is False:
-                changes[n].pop('enabled')
-                if not changes[n]:
-                    del changes[n]
+        changes, left_out, gave_up = reconnect_plan(live, sv, wmname, want)
+        now = time.time()
+
+        def note(d):
+            for n in (want or {}).get('back') or []:
+                d['reset'] = [x for x in d['reset'] if x != n]
+            for n in changes:
+                d['back'][n] = [t for t in d['back'].get(n) or [] if 0 <= now - t < BACK_WINDOW] + [now]
+                if n in ((want or {}).get('reset') or []) and n not in d['reset']:
+                    d['reset'].append(n)
+        desk_note(note)
+        io.log_event('Screens back: %s: %s' % (json.dumps(want or 'any', sort_keys=True), json.dumps(changes, sort_keys=True) if changes else 'as they should be'))
+        if gave_up:
+            io.log_event('Screens back: gave up on %s after %d times' % (', '.join(gave_up), BACK_TRIES))
+            io.notice('screens-back:' + ','.join(gave_up), '%s keeps going off and on, so Hearth stopped putting its settings back for now. '
+                      'They are still saved: Settings › Display.' % ', '.join(gave_up), 'Hearth screens')
+    else:
+        changes, left_out = restore_plan(live, sv, wmname)
+        desk_note(lambda d: d.update(asked={}, reset=[]))
     problem = ''
     if changes:
         try:
@@ -1878,6 +2007,8 @@ def main(argv):
             ch = json.loads(arg or '{}')
             wmname = wm()
             live, problem = apply(ch, wmname)
+            if not problem and cmd == 'apply':
+                asked(ch.get('outputs') or {}, live)
             if cmd == 'set':
                 if 'tearing' in ch:
                     if wmname != 'kwin':
@@ -1907,7 +2038,8 @@ def main(argv):
         elif cmd == 'xprimary':
             print(json.dumps(xprimary()))
         elif cmd == 'restore':
-            print(json.dumps(restore(reconnect=(arg == 'reconnect'))))
+            want = json.loads(argv[3]) if arg == 'reconnect' and len(argv) > 3 else None
+            print(json.dumps(restore(reconnect=(arg == 'reconnect'), want=want)))
         elif cmd == 'autoscale':
             print(json.dumps(autoscale()))
         elif cmd == 'night':
