@@ -7,7 +7,7 @@ def procs():
         try:
             s = open(f'/proc/{p}/stat').read(); f = s[s.rindex(')') + 2:].split()
             cmd = open(f'/proc/{p}/cmdline').read().replace('\0', ' ').strip()
-            if cmd: r[int(p)] = (cmd, (int(f[11]) + int(f[12])) / os.sysconf('SC_CLK_TCK'), s)
+            r[int(p)] = (cmd or s[s.index('('):s.rindex(')') + 1], (int(f[11]) + int(f[12])) / os.sysconf('SC_CLK_TCK'), s)
         except OSError: pass
     return r
 a = procs(); t = time.time(); ca = open('/proc/stat').readline().split()[1:9]
@@ -19,6 +19,8 @@ for p, (cmd, cpu, s) in b.items():
     except OSError: continue
     own = m.get('Private_Clean', 0) + m.get('Private_Dirty', 0)
     rows.append((m.get('Pss', 0) // 1024, own // 1024, m.get('Pss_Anon', 0) // 1024, 100 * (cpu - a[p][1]) / d if p in a else 0.0, p, cmd))
+busiest = sorted(((100 * (cpu - (a[p][1] if p in a else 0)) / d, p, cmd) for p, (cmd, cpu, s) in b.items()), reverse=True)
+rows = [r for r in rows if not r[5].startswith('(')]
 rows.sort(reverse=True)
 print('  MB   own  anon   CPU%   pid  program')
 for r in rows[:45]: print('%4d  %4d  %4d  %5.1f  %4d  %s' % (r[0], r[1], r[2], r[3], r[4], r[5][:130]))
@@ -34,5 +36,7 @@ print('NOT-AVAILABLE %d' % (m['MemTotal'] - m['MemAvailable']))
 vm = lambda k: open('/proc/sys/vm/' + k).read().strip()
 print('kept free by the kernel: min_free_kbytes %s, watermark_scale_factor %s; ' % (vm('min_free_kbytes'), vm('watermark_scale_factor')) + ' '.join('%s=%d' % (k, m.get(k, 0)) for k in ('Buffers', 'SReclaimable', 'SwapTotal', 'SwapFree', 'Zswap', 'VmallocUsed', 'Percpu', 'Hugetlb')))
 busy = [int(y) - int(x) for x, y in zip(ca, cb)]
+print('BUSIEST ' + '; '.join('%.2f %s' % (c, cmd[:70]) for c, p, cmd in busiest[:12] if c > 0))
+print('BUSY-BY user %.2f, nice %.2f, system %.2f, irq %.2f, softirq %.2f, steal %.2f; %d programs came and went, %d new' % (*(100 * busy[i] / os.sysconf('SC_CLK_TCK') / d for i in (0, 1, 2, 5, 6, 7)), len([p for p in a if p not in b]), len([p for p in b if p not in a])))
 print('BUSY %.1f' % (100 * (sum(busy) - busy[3] - busy[4]) / os.sysconf('SC_CLK_TCK') / d))
 '''

@@ -776,4 +776,4 @@ def stores():
 
 
 if __name__ == '__main__':
-    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store-winkey', 'store', 'store-open', 'store-claude', 'store-parts', 'store-bad', 'store-server', 'store-home', 'store-home-apps', 'store-home-more', 'store-home-ai')}})
+    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store', 'store-open', 'store-claude', 'store-parts', 'store-bad', 'store-server', 'store-home', 'store-home-apps', 'store-home-more', 'store-home-ai')}})

@@ -75,6 +75,60 @@ class Repo(unittest.TestCase):
         self.assertIn('moved-aside', out)
 
 
+NEW = """[core]
+repo_version=1
+mode=bare-user-only
+min-free-space-size=500MB
+xa.applied-remotes=flathub;
+
+[remote "flathub"]
+url=https://dl.flathub.org/repo/
+xa.title=Flathub
+"""
+
+
+class YourOwnSetup(unittest.TestCase):
+    """What a person did to Flathub stays (red flag 9): it was put back at every start (Dec 27, 2026)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='hearth-flatpak-own-')
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        os.makedirs(os.path.join(self.tmp, fs.REPO))
+        self.config = pathlib.Path(self.tmp, fs.REPO, 'config')
+        self.asked = []
+        old = fs.ROOT, fs.flatpak
+        self.addCleanup(lambda: (setattr(fs, 'ROOT', old[0]), setattr(fs, 'flatpak', old[1])))
+        fs.ROOT = self.tmp
+
+        def flatpak(args, timeout=0):
+            self.asked.append(args[0])
+            if args[0] == 'remote-add':
+                self.config.write_text(self.config.read_text() + '\n[remote "flathub"]\nurl=x\n')
+            return 0, ''
+        fs.flatpak = flatpak
+
+    def setup(self, text):
+        self.config.write_text(text)
+        self.asked.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            r = fs.ensure_remote()
+        return r, 'remote-add' in self.asked, self.config.read_text() == text
+
+    def test_a_new_one_is_left_as_flatpak_made_it(self):
+        self.assertEqual(self.setup(NEW), (True, False, True))
+
+    def test_turned_off_stays_off(self):
+        self.assertEqual(self.setup(NEW + 'xa.disable=true\n'), (True, False, True))
+
+    def test_taken_out_stays_out(self):
+        self.assertEqual(self.setup(NEW.split('\n[remote')[0] + '\n[remote "mine"]\nurl=https://example.org/\n'), (None, False, True))
+
+    def test_never_there_it_comes_once(self):
+        old = '[core]\nrepo_version=1\nmode=bare-user-only\n'
+        self.assertEqual(self.setup(old), (True, True, False))
+        self.assertEqual(self.setup(old), (None, False, True), 'taken out after that: left out')
+
+
 class BazaarPlan(unittest.TestCase):
     def test_plan(self):
         self.assertEqual(fs.bazaar_plan(True, False, False), 'skip-packaged')
