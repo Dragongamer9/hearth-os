@@ -779,6 +779,9 @@ def apply(changes, wmname=None, live=None):
     problem = ''
     for name, e in outs.items():
         o = next((x for x in after if x['name'] == name), None)
+        if o and e.get('enabled') and not o.get('enabled') and not failed:
+            # labwc 0.8 doesn't take a screen back that a program borrowed (the cooler's) until the next start
+            problem = "%s stayed off: the desktop can use it again from your next sign-in." % (o.get('model') or name)
         if o and e.get('mode') and o.get('enabled'):
             m = next((x for x in o['modes'] if x.get('current')), None)
             w = e['mode']

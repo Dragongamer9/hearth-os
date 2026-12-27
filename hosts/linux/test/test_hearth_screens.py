@@ -976,6 +976,12 @@ class CoolerStaysOn(Base):
         self.assertNotIn('DP-3', r['changed'])
         self.assertFalse(any('DP-3' in (c.get('outputs') or {}) for c in applied))
 
+    def test_a_borrowed_screen_that_stays_off_says_so(self):
+        off = [dict(self.LIVE[0]), dict(self.LIVE[1], enabled=False)]
+        with mock.patch.object(hs, 'read', return_value=off), mock.patch.object(hs, 'RUN', return_value=(0, '', '')):
+            _, problem = hs.apply({'outputs': {'DP-3': {'enabled': True}}}, 'labwc', off)
+        self.assertIn('next sign-in', problem)
+
     def test_mantel_restores_a_returning_screen_as_a_reconnect(self):
         qml = (SHELL / 'shell.qml').read_text()
         self.assertIn('/hearth-screens", "restore", "reconnect", JSON.stringify(want)]', qml)
