@@ -4,7 +4,8 @@
 //!
 //! From the USB stick the PC's own clock (it runs while the PC is off, and Windows reads it) is never written: Windows keeps it hours
 //! off from what Hearth would write. ntp-daemon tells the kernel that the time is in step, and the kernel then copies it to that clock every
-//! 11 minutes by itself; so it isn't started there. The time is asked for once an hour instead (`from_web`), and only the running clock is
+//! 11 minutes by itself; so it isn't started there. The time is asked for once an hour instead (`from_web`; every minute until an answer was
+//! quick enough to be sure of), and only the running clock is
 //! set, the old way (settimeofday), after which the kernel counts it as not in step (STA_UNSYNC) and copies nothing.
 
 use crate::{auth, store};
@@ -127,10 +128,11 @@ pub fn tick() {
                 let mut g = DAEMON.lock().unwrap_or_else(|e| e.into_inner());
                 // (turned off while it was asked: the clock is the person's)
                 if let (Some(d), Some(t)) = (g.as_mut(), r) {
-                    match put_clock_right(t) {
+                    match put_clock_right(&t) {
                         Ok(()) => {
                             SET.store(true, Ordering::SeqCst);
-                            d.next = Instant::now() + Duration::from_secs(3600);
+                            // (a slow answer is better than hours off, and asked again in a minute)
+                            d.next = Instant::now() + Duration::from_secs(if t.close() { 3600 } else { 60 });
                         }
                         Err(e) => eprintln!("{e}"),
                     }
@@ -150,21 +152,75 @@ pub fn tick() {
     }
 }
 
-/// The time by the internet, in seconds, and when it was so. A web server's own "Date", over a connection whose certificate is checked;
-/// a plain time server when that doesn't work (a clock so wrong that certificates look out of date), as in ntp.toml.
-fn from_web() -> Option<(i64, Instant)> {
+/// The time by the internet: it was `usec` at `at`, give or take `give`. An answer says when it was written, not when it came: one that was
+/// seconds on its way and taken for "now" once left the clock 5 seconds behind for an hour (Dec 27, 2026).
+#[derive(Debug, Clone, Copy)]
+struct Reading {
+    usec: i64,
+    at: Instant,
+    give: Duration,
+}
+
+impl Reading {
+    /// What was written as `usec` at some moment between `from` and `to`.
+    fn between(usec: i64, from: Instant, to: Instant) -> Reading {
+        let half = to.saturating_duration_since(from) / 2;
+        Reading { usec, at: from + half, give: half }
+    }
+
+    fn close(&self) -> bool {
+        self.give <= Duration::from_millis(1500)
+    }
+
+    fn now(&self) -> i64 {
+        self.usec + self.at.elapsed().as_micros() as i64
+    }
+}
+
+/// A web server's own "Date", over a connection whose certificate is checked; a plain time server when that doesn't work (a clock so wrong
+/// that certificates look out of date) or was slow, as in ntp.toml. The closest of what they say; None: nobody said anything of use.
+fn from_web() -> Option<Reading> {
     let me = std::env::current_exe().unwrap_or_else(|_| "/bin/hearth-sys".into());
+    let mut best: Option<Reading> = None;
+    let mut keep = |r: Option<Reading>| {
+        if let Some(r) = r.filter(|r| r.give < Duration::from_secs(5) && best.is_none_or(|b| r.give < b.give)) {
+            best = Some(r);
+        }
+        best.filter(Reading::close)
+    };
     for url in ["https://www.cloudflare.com/", "https://github.com/"] {
         let asked = Instant::now();
-        let Ok(o) = std::process::Command::new(&me).args(["run", "ntp", "none", "--", "/bin/curl", "-q", "-sSI", "-m", "15", url]).stdin(std::process::Stdio::null()).output() else { continue };
-        let text = String::from_utf8_lossy(&o.stdout);
-        let date = text.lines().filter_map(|l| l.split_once(':')).find(|(k, _)| k.eq_ignore_ascii_case("date")).and_then(|(_, v)| web_date(v.trim()));
-        // (an answer that took long says too little about now)
-        if let (true, Some(t), true) = (o.status.success(), date, asked.elapsed().as_secs() < 5) {
-            return Some((t, Instant::now()));
+        let Ok(o) = std::process::Command::new(&me).args(["run", "ntp", "none", "--", "/bin/curl", "-q", "-sSI", "-m", "15", "-w", CURL_TIMES, url]).stdin(std::process::Stdio::null()).output() else { continue };
+        let got = Instant::now();
+        let r = if o.status.success() { web_reading(&String::from_utf8_lossy(&o.stdout), asked, got) } else { None };
+        if let Some(r) = keep(r) {
+            return Some(r);
         }
     }
-    time_server("time.nist.gov:123")
+    keep(time_server("time.nist.gov:123"));
+    best
+}
+
+const CURL_TIMES: &str = "\nhearth-times: %{time_pretransfer} %{time_starttransfer} %{time_total}\n";
+
+/// curl's answer (headers, then CURL_TIMES) -> the time. The date was written after the question was sent and before the first of the answer
+/// came; finding the server, the certificate and curl's own start and end don't count. An answer out of a cache is as old as it says: not used.
+fn web_reading(text: &str, asked: Instant, got: Instant) -> Option<Reading> {
+    let head = |k: &str| text.lines().filter_map(|l| l.split_once(':')).find(|(a, _)| a.eq_ignore_ascii_case(k)).map(|(_, v)| v.trim());
+    if head("age").is_some_and(|a| a != "0") {
+        return None;
+    }
+    let date = web_date(head("date")?)?;
+    let t: Vec<Duration> = head("hearth-times")?.split_whitespace().map(|n| n.parse().ok().and_then(|n| Duration::try_from_secs_f64(n).ok())).collect::<Option<_>>()?;
+    let [sent, first, all] = t[..] else { return None };
+    let (from, to) = (asked + sent, got.checked_sub(all.checked_sub(first)?)?);
+    if to < from {
+        return None;
+    }
+    // (whole seconds: it was that second, somewhere in it)
+    let mut r = Reading::between(date * 1_000_000 + 500_000, from, to);
+    r.give += Duration::from_millis(500);
+    Some(r)
 }
 
 /// "Sat, 26 Dec 2026 17:03:12 GMT" -> seconds since 1970.
@@ -183,7 +239,7 @@ fn web_date(t: &str) -> Option<i64> {
     Some(unsafe { libc::timegm(&mut tm) })
 }
 
-fn time_server(at: &str) -> Option<(i64, Instant)> {
+fn time_server(at: &str) -> Option<Reading> {
     use std::net::{ToSocketAddrs, UdpSocket};
     let to = at.to_socket_addrs().ok()?.find(|a| a.is_ipv4())?;
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
@@ -192,30 +248,36 @@ fn time_server(at: &str) -> Option<(i64, Instant)> {
     let mut ask = [0u8; 48];
     ask[0] = 0x23; // version 4, a client
     ask[40..48].copy_from_slice(&now_usec().to_be_bytes()); // it has to say this back
+    let sent = Instant::now();
     s.send(&ask).ok()?;
     let mut b = [0u8; 48];
     let n = s.recv(&mut b).ok()?;
-    (n == 48).then(|| server_time(&ask, &b)).flatten().map(|t| (t, Instant::now()))
+    let got = Instant::now();
+    (n == 48).then(|| server_time(&ask, &b)).flatten().map(|t| Reading::between(t, sent, got))
 }
 
-/// A time server's answer to `ask` -> seconds since 1970.
+/// A time server's answer to `ask` -> microseconds since 1970.
 fn server_time(ask: &[u8; 48], b: &[u8; 48]) -> Option<i64> {
     if b[0] & 7 != 4 || b[0] >> 6 == 3 || !(1..16).contains(&b[1]) || b[24..32] != ask[40..48] {
         return None;
     }
     let t = u32::from_be_bytes([b[40], b[41], b[42], b[43]]) as i64;
+    let part = (u32::from_be_bytes([b[44], b[45], b[46], b[47]]) as i64 * 1_000_000) >> 32;
     // Counted from 1900, and from 2036 on again.
-    Some(t + if t < 1 << 31 { 1 << 32 } else { 0 } - 2_208_988_800).filter(|t| *t > 1_767_225_600)
+    Some(t + if t < 1 << 31 { 1 << 32 } else { 0 } - 2_208_988_800).filter(|t| *t > 1_767_225_600).map(|t| t * 1_000_000 + part)
 }
 
-/// The running clock, when it's more than 2 seconds off. It never touches the PC's own.
-fn put_clock_right((t, when): (i64, Instant)) -> Result<(), String> {
-    let t = t + when.elapsed().as_secs() as i64;
-    if (t - (now_usec() / 1_000_000) as i64).abs() <= 2 {
-        return Ok(());
-    }
-    println!("the clock was {} s off: set from the internet (the PC's own is left as it is)", t - (now_usec() / 1_000_000) as i64);
-    set_clock(t * 1_000_000)
+/// How far the running clock has to be moved, in microseconds: when it's more than 2 seconds off, and more than the reading itself may be.
+fn to_move(r: &Reading, running: i64) -> Option<i64> {
+    let off = r.now() - running;
+    (off.unsigned_abs() as u128 > r.give.as_micros().max(2_000_000)).then_some(off)
+}
+
+/// The running clock put right. It never touches the PC's own.
+fn put_clock_right(r: &Reading) -> Result<(), String> {
+    let Some(off) = to_move(r, now_usec() as i64) else { return Ok(()) };
+    println!("the clock was {} s off: set from the internet, give or take {:.1} s (the PC's own is left as it is)", off / 1_000_000, r.give.as_secs_f32());
+    set_clock(r.now())
 }
 
 fn set_clock(usec: i64) -> Result<(), String> {
@@ -383,17 +445,55 @@ mod tests {
         (b[0], b[1]) = (0x24, 1);
         b[24..32].copy_from_slice(&7u64.to_be_bytes());
         b[40..44].copy_from_slice(&((1_798_304_592i64 + 2_208_988_800) as u32).to_be_bytes());
-        assert_eq!(server_time(&ask, &b), Some(1_798_304_592));
+        b[44] = 0x40; // and a quarter of a second
+        assert_eq!(server_time(&ask, &b), Some(1_798_304_592_250_000));
+        b[44] = 0;
         // After 2036 the count starts at 0 again.
         let mut later = b;
         later[40..44].copy_from_slice(&((2_100_000_000i64 + 2_208_988_800 - (1 << 32)) as u32).to_be_bytes());
-        assert_eq!(server_time(&ask, &later), Some(2_100_000_000));
+        assert_eq!(server_time(&ask, &later), Some(2_100_000_000_000_000));
         // Not an answer to what was asked, from a server that isn't in step, or no time at all.
         for (at, v) in [(31, 8), (0, 0xe4), (1, 0), (0, 0x23)] {
             let mut x = b;
             x[at] = v;
             assert_eq!(server_time(&ask, &x), None, "byte {at}");
         }
+    }
+
+    /// curl's words, for an answer that was asked for `sent` seconds after curl began, came at `first`, and was all there at `all`.
+    fn answer(sent: f64, first: f64, all: f64, more: &str) -> String {
+        format!("HTTP/2 200 \r\ndate: Sat, 26 Dec 2026 17:03:12 GMT\r\n{more}\r\nhearth-times: {sent:.6} {first:.6} {all:.6}\n")
+    }
+
+    #[test]
+    fn a_slow_answer_isnt_taken_for_now() {
+        const T: i64 = 1_798_304_592_500_000; // (that second, its middle)
+        let s = Duration::from_secs_f64;
+        let asked = Instant::now().checked_sub(s(20.0)).unwrap();
+        let at = |r: &Reading, when: f64| r.usec + (asked + s(when)).saturating_duration_since(r.at).as_micros() as i64;
+        // Quick to ask and to answer, and then 4.5 s until curl was done: the clock was set 5 s behind by this.
+        let r = web_reading(&answer(0.1, 0.2, 4.7, ""), asked, asked + s(4.7)).unwrap();
+        assert!(r.close() && (at(&r, 4.7) - (T + 4_550_000)).abs() < 1000, "{r:?}");
+        // The server took its time: when in it the date was written nobody knows, and it says so.
+        let r = web_reading(&answer(0.1, 4.6, 4.7, ""), asked, asked + s(4.7)).unwrap();
+        assert!(!r.close() && r.give >= s(2.7) && (at(&r, 4.7) - (T + 2_350_000)).abs() < 1000, "{r:?}");
+        // Finding the server took long, curl itself started late: neither makes it less sure than it is.
+        let r = web_reading(&answer(4.0, 4.1, 4.1, ""), asked, asked + s(4.6)).unwrap();
+        assert!(r.close() && r.give >= s(0.5), "{r:?}");
+        // Out of a cache, without times, or times that can't be.
+        for bad in [answer(0.1, 0.2, 0.3, "age: 5\r\n"), answer(0.1, 0.2, 0.3, "").replace("hearth-times", "x"), answer(0.3, 0.2, 0.1, ""), answer(9.0, 9.1, 9.2, "")] {
+            assert!(web_reading(&bad, asked, asked + s(0.3)).is_none(), "{bad}");
+        }
+        assert!(web_reading(&answer(0.1, 0.2, 0.3, "Age: 0\r\n"), asked, asked + s(0.3)).is_some());
+    }
+
+    #[test]
+    fn the_clock_moves_only_when_its_surely_wrong() {
+        let r = |give| Reading { usec: 1_000_000_000, at: Instant::now(), give: Duration::from_millis(give) };
+        assert_eq!(to_move(&r(600), 1_001_500_000), None);
+        assert!(to_move(&r(600), 1_005_800_000).unwrap() < -5_000_000, "5.8 s off is put right");
+        assert_eq!(to_move(&r(4000), 1_003_500_000), None, "it may be right: the answer isn't surer");
+        assert!(to_move(&r(4000), 900_000_000).is_some());
     }
 
     #[test]
