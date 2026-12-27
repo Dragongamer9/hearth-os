@@ -2,7 +2,8 @@
 # Starts Steam the way a person does and waits for its own sign-in window: never signed in to. Runs as the person, in a desktop without a screen
 # (labwc), on either system; it writes in OUT.   steam-opens.sh OUT COMMAND...
 o="$1"; shift; rm -f "$o"/steam.*; export GDK_BACKEND=x11
-names() { if [ -x /usr/share/hearth/checks.d/games/xnames ]; then /usr/share/hearth/checks.d/games/xnames; else for i in $(xdotool search --onlyvisible --name . 2>/dev/null); do echo "shown $(xdotool getwindowname "$i" 2>/dev/null)"; done; fi; }
+names() { if [ -x /usr/share/hearth/checks.d/games/xnames ]; then /usr/share/hearth/checks.d/games/xnames; 
+  else xwininfo -root -tree > "$o/steam.tree" 2>&1 || return 1; sed -n 's/^ *\(0x[0-9a-f]*\) "\(.*\)": (.*/\1 \2/p' "$o/steam.tree" | while read -r i n; do xwininfo -id "$i" 2>/dev/null | grep -q IsViewable && echo "shown $n"; done; true; fi; }
 s=0; while [ $s -lt 20 ] && ! names >/dev/null 2>&1; do sleep 1; s=$((s+1)); done
 # (its own list of what it starts: only what was started here is ever closed)
 "$@" > "$o/steam.log" 2>&1 & p=$!
