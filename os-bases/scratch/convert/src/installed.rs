@@ -111,7 +111,11 @@ pub fn install(files: &[&str], anyone: bool) -> R<Value> {
     }
     // What each needs is there in just the right one, before the switch.
     for (id, v) in &new.now {
-        let o = package::open(&file(id, v))?;
+        // (one that was here already and is damaged is left off and said, and stops nobody else's)
+        let o = match package::open(&file(id, v)) {
+            Err(_) if old.now.get(id) == Some(v) => continue,
+            o => o?,
+        };
         for n in o.manifest["needs"].as_array().into_iter().flatten() {
             let (nid, want) = (n["id"].as_str().unwrap_or(""), &n["exactly"]);
             let have = new.now.get(nid).map(|v| package::open(&file(nid, v))).transpose()?;
@@ -144,7 +148,9 @@ pub fn remove(id: &str) -> R<Value> {
     let mut s = State::read()?;
     let v = s.now.remove(id).ok_or(format!("{id} isn't installed"))?;
     for (other, v) in &s.now {
-        if package::open(&file(other, v))?.manifest["needs"].as_array().into_iter().flatten().any(|n| n["id"] == id) {
+        // (a damaged one can't be started, so it needs nothing)
+        let Ok(o) = package::open(&file(other, v)) else { continue };
+        if o.manifest["needs"].as_array().into_iter().flatten().any(|n| n["id"] == id) {
             return Err(format!("{other} needs it: take that one off first"));
         }
     }
