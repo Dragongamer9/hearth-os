@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 353,
+  "serial": 354,
   "apps": [
     {
       "id": "command-center",
@@ -310,15 +310,14 @@
       "open": "hearth-task-manager",
       "part": {
         "id": "hearth-task-manager",
-        "version": "1.18.7",
+        "version": "1.18.8",
         "os": "1.18",
         "path": "hearth-task-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.7/hearth-task-manager-1.18.7.tar.gz",
-        "sha256": "994c15393b0a931aa92633be08b8f7968573477ecbadc5f4644cdd9296ea5f41",
-        "size": 7975839,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.8/hearth-task-manager-1.18.8.tar.gz",
+        "sha256": "d40a3e67e358c161e421a4c6e0381477b5cffb222ead497af812c0bcbeab4771",
+        "size": 7836348,
         "notes": [
-          "Leaves no dead processes behind",
-          "End task can't close the desktop itself"
+          "Names and buttons have their room on small screens"
         ]
       },
       "group": "apps"
