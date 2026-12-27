@@ -478,7 +478,11 @@ fn make(what: &str, only_own: bool) -> R<Value> {
     }
     // 4: its own little system. Its scripts run here, in the box, without the internet
     say("own", "set up in its own little system, in the closed box, without the internet");
-    got.map_err(|e| format!("what it needs can't be got: {e}"))?;
+    if let Err(e) = got {
+        out["kind"] = json!("neither");
+        out["why"] = json!(format!("it wants parts its distribution doesn't have (any more): {e}"));
+        return Ok(out);
+    }
     let (code, t) = k.a_box(layer.clone(), Some(x), true, false).run(&["/bin/sh", "-c", &k.install.replace("{}", &inside)], LONG).map_err(e2s)?;
     if code != 0 {
         out["own"] = json!({"why_not": format!("its own tools couldn't install it: {}", tail(&t))});
@@ -488,6 +492,9 @@ fn make(what: &str, only_own: bool) -> R<Value> {
     write_json(&app.join("app.json"), &json!({"id": id, "how": "own", "found": found, "version": p.get("version"), "where": what, "sha256": sum, "kind": k.id, "main": {"desktops": d, "command": n, "service": s}}))?;
     let tried = view::try_it(&id)?;
     out["kind"] = json!(if tried["ok"] == true { "own" } else { "neither" });
+    if tried["ok"] != true && tried["what"] == "service" && found["services_with_full_rights"].as_array().is_some_and(|l| l.contains(&s)) {
+        out["why"] = json!("it's a service that wants full rights over the whole PC, which it doesn't get from being converted");
+    }
     // What it asks on the system's message bus, that no part of Hearth answers.
     let names = |d: &Path| -> BTreeSet<String> {
         std::fs::read_dir(d.join("usr/share/dbus-1/system-services")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().trim_end_matches(".service").to_string()).collect()

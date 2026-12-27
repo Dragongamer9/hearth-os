@@ -1,5 +1,6 @@
 //! A screen nobody sees, for trying an app: a compositor without a monitor, and a look at which windows came up on it.
 
+use std::collections::BTreeSet;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -128,6 +129,40 @@ impl Screen {
     }
 }
 
+const TILE: usize = 20;
+
+/// Which tiles of the screen aren't what they were.
+fn changed(w: usize, a: &[u8], b: &[u8]) -> BTreeSet<(usize, usize)> {
+    let mut n = std::collections::BTreeMap::new();
+    if a.len() == b.len() {
+        for (i, (x, y)) in a.chunks(3).zip(b.chunks(3)).enumerate() {
+            if x.iter().zip(y).any(|(p, q)| p.abs_diff(*q) > 12) {
+                *n.entry((i % w / TILE, i / w / TILE)).or_insert(0) += 1;
+            }
+        }
+    }
+    n.into_iter().filter(|(_, n)| *n > 3).map(|(t, _)| t).collect()
+}
+
+/// Where there's something to click: the busiest tile of each part of the screen, not at its top (a window's own buttons close it).
+fn places(w: usize, h: usize, d: &[u8]) -> Vec<(usize, usize)> {
+    let (cols, rows) = (w / TILE, h / TILE);
+    let busy = |x: usize, y: usize| -> usize {
+        let light = |x: usize, y: usize| d.get((y * w + x) * 3..(y * w + x) * 3 + 3).map_or(0, |c| c.iter().map(|c| *c as usize).sum::<usize>());
+        (0..TILE).flat_map(|b| (1..TILE).map(move |a| (a, b))).filter(|(a, b)| light(x * TILE + a, y * TILE + b).abs_diff(light(x * TILE + a - 1, y * TILE + b)) > 90).count()
+    };
+    let mut out = vec![];
+    for part in 0..16 {
+        let (px, py) = (part % 4, part / 4);
+        let tiles = (py * rows / 4..(py + 1) * rows / 4).flat_map(|y| (px * cols / 4..(px + 1) * cols / 4).map(move |x| (x, y))).filter(|(_, y)| y * TILE >= 100);
+        if let Some((n, x, y)) = tiles.map(|(x, y)| (busy(x, y), x, y)).max().filter(|t| t.0 > 8) {
+            out.push((n, x * TILE + TILE / 2, y * TILE + TILE / 2));
+        }
+    }
+    out.sort();
+    out.into_iter().rev().take(10).map(|(_, x, y)| (x, y)).collect()
+}
+
 impl Screen {
     fn command(&self, c: &[&str]) -> bool {
         let mut x = Command::new(c[0]);
@@ -149,46 +184,60 @@ impl Screen {
         Some((n[1].parse().ok()?, n[2].parse().ok()?, d[at..].to_vec()))
     }
 
-    /// Uses the app a little, as a person would try whether it's alive: keys, then a click, until the picture changes by more than it does by
-    /// itself (a blinking line isn't an answer).
+    /// Uses the app a little, as a person would try whether it's alive. First it's left alone until it has settled; what still moves by itself
+    /// then (a blinking line, a picture that turns) counts for nothing. Then keys, and clicks where there's something to see: an answer is a
+    /// change somewhere else, that comes after the key or the click. A window that asks for a yes to terms is never clicked in: that yes is a person's.
     pub fn use_it(&self) -> serde_json::Value {
         let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
-        let apart = |a: &Option<(usize, usize, Vec<u8>)>, b: &Option<(usize, usize, Vec<u8>)>| match (a, b) {
-            (Some(a), Some(b)) if a.2.len() == b.2.len() => a.2.chunks(3).zip(b.2.chunks(3)).filter(|(x, y)| x.iter().zip(*y).any(|(p, q)| p.abs_diff(*q) > 12)).count(),
-            _ => 0,
-        };
-        let mut alone = 0;
-        let mut last = self.dots();
-        for _ in 0..3 {
-            wait(1200);
-            let now = self.dots();
-            alone = apart(&last, &now).max(alone);
+        let Some((w, h, mut last)) = self.dots() else { return serde_json::json!({"ok": false, "how": "no picture of it could be made"}) };
+        let mut quiet = 0;
+        for _ in 0..30 {
+            wait(1000);
+            let Some((_, _, now)) = self.dots() else { break };
+            quiet = if changed(w, &last, &now).is_empty() { quiet + 1 } else { 0 };
             last = now;
-        }
-        if alone > 5000 {
-            return serde_json::json!({"ok": true, "how": "it moves by itself", "dots": alone});
-        }
-        let Some((w, h, _)) = last else { return serde_json::json!({"ok": false, "how": "no picture of it could be made"}) };
-        let (w, h) = (w as u32, h as u32);
-        let ways: [(&str, Box<dyn Fn() -> bool>); 7] = [
-            ("the Tab key", Box::new(|| self.command(&["wtype", "-k", "Tab"]))),
-            ("typing 7", Box::new(|| self.command(&["wtype", "7"]))),
-            ("the arrow down", Box::new(|| self.command(&["wtype", "-k", "Down"]))),
-            ("a click in the middle", Box::new(move || self.click(w / 2, h / 2, w, h))),
-            ("a click lower down", Box::new(move || self.click(w / 2, h * 2 / 3, w, h))),
-            ("the F10 key", Box::new(|| self.command(&["wtype", "-k", "F10"]))),
-            ("a click with the right button", Box::new(move || self.press(w / 2, h / 2, w, h, 0x111))),
-        ];
-        for (how, f) in ways {
-            let before = self.dots();
-            let went = f();
-            wait(1500);
-            let n = apart(&before, &self.dots());
-            if went && n > (alone * 3).max(120) {
-                return serde_json::json!({"ok": true, "how": how, "dots": n});
+            if quiet >= 3 {
+                break;
             }
         }
-        serde_json::json!({"ok": false, "how": "it's there, and answered no key and no click", "by_itself": alone})
+        // where it moves by itself, and beside that
+        let mut own = BTreeSet::new();
+        for _ in 0..6 {
+            wait(700);
+            let Some((_, _, now)) = self.dots() else { break };
+            for (x, y) in changed(w, &last, &now) {
+                own.extend((x.saturating_sub(1)..=x + 1).flat_map(|a| (y.saturating_sub(1)..=y + 1).map(move |b| (a, b))));
+            }
+            last = now;
+        }
+        let all = (w / TILE) * (h / TILE);
+        if own.len() * 10 > all * 9 {
+            return serde_json::json!({"ok": false, "how": "all of it moves by itself, so it can't be told whether it answers"});
+        }
+        let terms = self.windows().iter().any(|(_, t)| ["terms", "license", "licence", "agreement", "eula"].iter().any(|w| t.to_lowercase().contains(w)));
+        let mut ways: Vec<(String, Box<dyn Fn() -> bool + '_>)> = vec![];
+        for (how, key) in [("the Tab key", "Tab"), ("the Tab key again", "Tab"), ("the arrow down", "Down")] {
+            ways.push((how.into(), Box::new(move || self.command(&["wtype", "-k", key]))));
+        }
+        ways.push(("typing 7".into(), Box::new(|| self.command(&["wtype", "7"]))));
+        if !terms {
+            for (x, y) in places(w, h, &last) {
+                ways.push((format!("a click at {x}, {y}"), Box::new(move || self.click(x as u32, y as u32, w as u32, h as u32))));
+            }
+        }
+        for (how, f) in ways {
+            let Some((_, _, before)) = self.dots() else { break };
+            if !f() {
+                continue;
+            }
+            wait(1500);
+            let Some((_, _, now)) = self.dots() else { break };
+            let n = changed(w, &before, &now).iter().filter(|t| !own.contains(t)).count();
+            if n > 0 {
+                return serde_json::json!({"ok": true, "how": how, "tiles": n, "moves_by_itself": own.len()});
+            }
+        }
+        serde_json::json!({"ok": false, "how": if terms { "it asks for a yes to its terms, which a test doesn't give, and answered no key" } else { "it's there, and answered no key and no click" }, "moves_by_itself": own.len()})
     }
 
     fn click(&self, x: u32, y: u32, w: u32, h: u32) -> bool {
@@ -267,5 +316,31 @@ impl Dispatch<handle::ZwlrForeignToplevelHandleV1, ()> for List {
             handle::Event::Title { title } => w.2 = title,
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_changed_and_where_to_click() {
+        let (w, h) = (400, 300);
+        let a = vec![0u8; w * h * 3];
+        let mut b = a.clone();
+        // a button with stripes, at 200, 200
+        for y in 200..220 {
+            for x in (200..220).step_by(2) {
+                b[(y * w + x) * 3..(y * w + x) * 3 + 3].fill(255);
+            }
+        }
+        assert_eq!(changed(w, &a, &b), BTreeSet::from([(10, 10)]));
+        assert!(changed(w, &b, &b).is_empty());
+        assert_eq!(places(w, h, &b), [(210, 210)]);
+        assert!(places(w, h, &a).is_empty(), "nothing on an empty screen");
+        // one dot isn't a change
+        let mut c = a.clone();
+        c[30] = 255;
+        assert!(changed(w, &a, &c).is_empty());
     }
 }

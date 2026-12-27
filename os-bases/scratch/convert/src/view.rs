@@ -249,7 +249,8 @@ pub fn command(line: &str) -> Vec<String> {
     if any || !w.is_empty() {
         out.push(w);
     }
-    out.retain(|w| !(w.len() == 2 && w.starts_with('%')));
+    // (what's filled in from a service's settings is empty until somebody writes some)
+    out.retain(|w| !(w.len() == 2 && w.starts_with('%') || w.starts_with('$')));
     out
 }
 
@@ -440,6 +441,7 @@ mod tests {
     fn a_menu_entrys_command() {
         assert_eq!(command("/usr/share/code/code --new-window %F"), ["/usr/share/code/code", "--new-window"]);
         assert_eq!(command(r#""/opt/My App/app" 'a b' x\ y %U"#), ["/opt/My App/app", "a b", "x y"]);
+        assert_eq!(command("/usr/sbin/dockerd -H fd:// $DOCKER_OPTS"), ["/usr/sbin/dockerd", "-H", "fd://"]);
         assert_eq!(command("-/usr/sbin/thing -f"), ["/usr/sbin/thing", "-f"]);
         assert_eq!(exec_of("[Desktop Entry]\nExec=a %u\n[Desktop Action n]\nExec=b\n", "[Desktop Entry]", "Exec="), Some(vec!["a".into()]));
     }
