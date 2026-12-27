@@ -263,6 +263,14 @@ PanelWindow {
             }
         }
     }
+    // The watcher (NetBtWatch.qml, which the bar reads too) hears about every change: an adapter plugged in or a device that connects while
+    // the panel is there showed only the next time it was opened ("No adapter" stayed).
+    Connections {
+        target: NetBtWatch
+        function onBtPresentChanged() { root.btPresent = NetBtWatch.btPresent; netRead.running = true; }
+        function onBtPoweredChanged() { root.btPowered = NetBtWatch.btPowered; }
+        function onBtConnectedChanged() { root.btConnected = NetBtWatch.btConnected; }
+    }
     function setBt(on) { btPowered = on; btSet.command = ["bluetoothctl", "power", on ? "on" : "off"]; btSet.running = true; }
     Process { id: btSet; onExited: btRead.running = true }
     Process {

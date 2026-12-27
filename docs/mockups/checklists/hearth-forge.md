@@ -57,7 +57,7 @@ The boards' top bar and wallpaper are the desktop's, not this app's. Pictures: h
 - [x] Hearth 3D · open and keep working (a .blend it opens) — hosts/hearth-ui/apps/forge/src/main.rs: "run::detached(&[\"hearth-3d\", &out.to_string_lossy()]);"
 - [x] Godot · glTF (.glb) · Gravesleep (into its project's assets/forge) — hosts/hearth-ui/apps/forge/src/main.rs: "forge::find_project(\"project.godot\", \"gravesleep\")"
 - [x] Noclip Protocol (O3DE) · .fbx (into its project's Assets/Forge) — hosts/hearth-ui/apps/forge/src/main.rs: "forge::find_project(\"project.json\", \"noclip\")"
-- [x] Hearth CAD · STL · Anycubic Chiron (ready for printing) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/main.rs: "k::target(&p, \"Hearth CAD · Anycubic Chiron\", \".stl\""
+- [x] Hearth CAD · STL · Anycubic Chiron (ready for printing; with the name of the person's own printer since Dec 26: his was on everybody's PC) (Liquid Glass look, Dec 20) — hosts/hearth-ui/apps/forge/src/main.rs: "k::target(&p, &print::cad_label(&a.pr.list), \".stl\""
 - [x] Save as… .glb .obj .fbx .stl .usdz — hosts/hearth-ui/apps/forge/helper/hearth-forge.py: "bpy.ops.wm.usd_export(filepath=out)"
 - [x] WAITING: Knight's helmet, dented · from words — next; Backrooms chair, 3 photos — 2nd (the service's queue) — hosts/hearth-ui/apps/forge/src/main.rs: "format!(\"{title} · from words\")"
 - [x] MADE LATELY: Old lantern, Plague doctor mask, Yellow wall lamp, Wooden cart, Mech foot, Truck console knob (open one to see it) — hosts/hearth-ui/apps/forge/src/main.rs: "\"Made lately\""

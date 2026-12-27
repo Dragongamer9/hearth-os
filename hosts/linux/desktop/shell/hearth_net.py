@@ -70,7 +70,7 @@ def tailscale_status():
 
 
 def short(name):
-    """'chris-hearth.hearth', 'chris-hearth.tail1234.ts.net.' and 'Chris-Hearth' are all 'chris-hearth'."""
+    """'my-pc.hearth', 'my-pc.tail1234.ts.net.' and 'My-PC' are all 'my-pc'."""
     return str(name or '').strip().rstrip('.').split('.')[0].lower()
 
 

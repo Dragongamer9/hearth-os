@@ -10,9 +10,11 @@ import sys
 sys.dont_write_bytecode = True
 import json
 import os
+import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_hearth_home_server import hh, hs, USER, ROOT, SHELL, UNITS  # noqa: E402
@@ -139,9 +141,9 @@ class RootPart(Stage3):
 
         def run(c, stdin=None, timeout=60):
             if c[:1] == ['ss']:
-                return (0, 'ESTAB 0 0 100.84.12.7:8880 100.70.1.9:51234\n') if ':8880' in c[-1] else (0, '')
+                return (0, 'ESTAB 0 0 100.64.20.18:8880 100.64.20.6:51234\n') if ':8880' in c[-1] else (0, '')
             if c[:3] == ['tailscale', 'status', '--json']:
-                return 0, json.dumps({'Peer': {'a': {'HostName': 'Work-PC', 'TailscaleIPs': ['100.70.1.9']}}})
+                return 0, json.dumps({'Peer': {'a': {'HostName': 'Work-PC', 'TailscaleIPs': ['100.64.20.6']}}})
             return orig(c, stdin, timeout)
         hh.run = run
         hh.services_run(now=1_800_000_000)
@@ -248,7 +250,7 @@ class MantelAI(unittest.TestCase):
         self.tools = {'git', 'podman', 'tailscale'}
         hs.have = lambda n: n in self.tools
         hs.free_gb = lambda p: 500
-        hs.ts_ip4 = lambda: '100.72.99.97'
+        hs.ts_ip4 = lambda: '100.64.20.11'
         hs.hearth_me = lambda: ('', '')
         hs.http_json = lambda m, u, b=None, timeout=5: None
         hs.KOKORO_DIGEST = DIGEST
@@ -261,7 +263,7 @@ class MantelAI(unittest.TestCase):
     def owner_unit(self, enabled=True):
         p = os.path.join(hs.CONFIG_HOME, 'systemd', 'user', 'comfyui.service')
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        open(p, 'w').write('[Service]\nExecStart=%s/venv/bin/python main.py --listen 100.72.99.97 --port 8188\n' % self.cd)
+        open(p, 'w').write('[Service]\nExecStart=%s/venv/bin/python main.py --listen 100.64.20.11 --port 8188\n' % self.cd)
         self.c.owner_enabled = enabled
         if enabled:
             self.active.add('comfyui.service')
@@ -314,6 +316,21 @@ class MantelAI(unittest.TestCase):
 
     # ---- where they listen
 
+    def test_pip_takes_the_words_it_is_given(self):
+        """"pip --progress-bar off install" stops with "no such option" before it does anything: AI pictures could never be got or updated
+        (found Dec 26, 2026, the first time it was really tried). The real pip reads the real command line."""
+        import sys
+        said = []
+        with mock.patch.object(hs, 'cmd', lambda a, t=0, cwd=None: said.append(a) or (0, '')):
+            hs.pip('/x', ['install', '--index-url', 'https://x', 'torch'], 10)
+            hs.pip('/x', ['show', 'torch'], 10)
+        self.assertLess(said[0].index('install'), said[0].index('--progress-bar'))
+        self.assertNotIn('--progress-bar', said[1])
+        if subprocess.run([sys.executable, '-m', 'pip', '--version'], capture_output=True).returncode == 0:
+            for a in said:
+                r = subprocess.run([sys.executable] + a[1:] + ['--help'], capture_output=True, text=True)
+                self.assertNotIn('no such option', r.stderr + r.stdout)
+
     def test_comfyui_listens_only_on_this_pc_and_its_tailscale_address(self):
         self.make_comfy()
         got = {}
@@ -324,7 +341,7 @@ class MantelAI(unittest.TestCase):
         hs.os.execv = lambda p, argv: got.update(argv=argv)
         hs.ai_run('comfyui')
         a = got['argv']
-        self.assertEqual(a[a.index('--listen') + 1], '127.0.0.1,100.72.99.97')
+        self.assertEqual(a[a.index('--listen') + 1], '127.0.0.1,100.64.20.11')
         self.assertEqual(a[a.index('--port') + 1], '8188')
         self.assertTrue(a[0].endswith('ComfyUI/venv/bin/python'))
         hs.ts_ip4 = lambda: ''
@@ -336,7 +353,7 @@ class MantelAI(unittest.TestCase):
         # The owner, Dec 11: everything on the Hearth network, connecting by itself. AI pictures and voices listen on
         # this PC's Hearth network address (and Tailscale's while it's there), and your devices get its .hearth name.
         hs.hearth_me = lambda: ('nvidia-pc.hearth', '10.77.4.9')
-        self.assertEqual(hs.ai_listen(), ['127.0.0.1', '10.77.4.9', '100.72.99.97'])
+        self.assertEqual(hs.ai_listen(), ['127.0.0.1', '10.77.4.9', '100.64.20.11'])
         self.tools.discard('tailscale')
         hs.ts_ip4 = lambda: ''
         self.assertEqual(hs.ai_listen(), ['127.0.0.1', '10.77.4.9'])
@@ -358,7 +375,7 @@ class MantelAI(unittest.TestCase):
         devs = hs.my_devices()
         self.assertEqual([(d['peer'], d['via'], d['address']) for d in devs], [('rog-ally.hearth', 'hearth', '10.77.8.1')])
         self.assertEqual(hs.peer_ips('rog-ally.hearth'), ['10.77.8.1'])
-        self.assertEqual(hs.peer_ips('rog-ally.tail4f2a.ts.net'), ['10.77.8.1'], 'a sync saved with its Tailscale name finds it too')
+        self.assertEqual(hs.peer_ips('rog-ally.tail1234.ts.net'), ['10.77.8.1'], 'a sync saved with its Tailscale name finds it too')
         with self.assertRaises(hs.Fail):
             hs.peer_ips('someone-else')
 
@@ -372,7 +389,7 @@ class MantelAI(unittest.TestCase):
         self.assertIn('--cap-drop=all', a)
         self.assertIn('no-new-privileges', a)
         ports = [a[i + 1] for i, x in enumerate(a) if x == '-p']
-        self.assertEqual(ports, ['127.0.0.1:8880:8880', '100.72.99.97:8880:8880'])
+        self.assertEqual(ports, ['127.0.0.1:8880:8880', '100.64.20.11:8880:8880'])
         self.assertNotIn('0.0.0.0', ' '.join(a))
         hs.KOKORO_DIGEST = 'latest'
         with self.assertRaises(hs.Fail):
@@ -564,7 +581,7 @@ class MantelAI(unittest.TestCase):
         pips = [c for c in self.c.calls if c[1:3] == ['-m', 'pip'] and 'install' in c]
         self.assertIn('https://download.pytorch.org/whl/cu128', pips[0])
         self.assertEqual(pips[0][-3:], ['torch', 'torchvision', 'torchaudio'])
-        self.assertEqual(pips[1][-3:], ['install', '-r', 'requirements.txt'])
+        self.assertEqual((pips[1][-2:], 'install' in pips[1]), (['-r', 'requirements.txt'], True))
         st = hs.ai_state()['comfyui']
         self.assertEqual((st['installing'], st['cuda'], st['gpu']), (False, True, 'NVIDIA GeForce RTX 5070'))
         self.assertTrue(st['hearthMade'])
@@ -745,7 +762,7 @@ class MantelAI(unittest.TestCase):
         hs.kokoro_job()
         saved = hs.ts_name_ip
         self.addCleanup(setattr, hs, 'ts_name_ip', saved)
-        hs.ts_name_ip = lambda: ('chris-hearth.tail1234.ts.net', '100.72.99.97')
+        hs.ts_name_ip = lambda: ('chris-hearth.tail1234.ts.net', '100.64.20.11')
         self.active.add('hearth-kokoro.service')
         hs.http_json = lambda m, u, b=None, timeout=5: {'status': 'healthy'} if u.endswith('/health') else {'voices': ['af_heart', 'am_adam']}
         v = hs.home_ai_view()['voices']

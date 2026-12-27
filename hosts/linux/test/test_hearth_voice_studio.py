@@ -156,7 +156,7 @@ class Secrets(Base):
         self.assertFalse(vs.key_ok('Bearer ' + k))
 
     def test_only_this_pc_and_tailscale(self):
-        for ok in ('127.0.0.1', '::1', '100.101.102.103', 'fd7a:115c:a1e0::5', '::ffff:100.64.0.9'):
+        for ok in ('127.0.0.1', '::1', '100.64.20.31', 'fd7a:115c:a1e0::5', '::ffff:100.64.0.9'):
             self.assertTrue(vs.peer_allowed(ok), ok)
         for bad in ('192.168.1.20', '10.0.0.4', '8.8.8.8', '100.128.0.1', 'nonsense'):
             self.assertFalse(vs.peer_allowed(bad), bad)

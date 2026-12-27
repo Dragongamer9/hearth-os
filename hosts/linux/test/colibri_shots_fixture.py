@@ -50,7 +50,7 @@ def main(out, dash_in, dash_out):
               'download': {'id': 'huihui-qwen3-30b-a3b-instruct-2507-abliterated-q4_k_m', 'name': 'Huihui Qwen3-30B-A3B Instruct 2507 abliterated · Q4_K_M', 'running': True,
                            'done': 7_100_000_000, 'total': 18_556_687_008, 'rate': 48_000_000, 'pct': 38.3},
               'server': {'health': 'ready', 'modelId': 'qwen36-35b', 'tokensPerSecond': 24.6, 'answers': 12},
-              'port': 11440, 'openai': 'http://127.0.0.1:11440/v1', 'listen': ['127.0.0.1', '100.101.102.103'], 'ollamaOn': True,
+              'port': 11440, 'openai': 'http://127.0.0.1:11440/v1', 'listen': ['127.0.0.1', '100.64.20.31'], 'ollamaOn': True,
               'engine': 'both', 'default': 'ollama', 'modelsDir': '/run/media/owner/NVMe/colibri-models'}
     for m in cat['models']:
         if m['id'] == status['download']['id']:

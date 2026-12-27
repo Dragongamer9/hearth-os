@@ -281,6 +281,7 @@ pub fn recovery_save(id: &str, meta: &Value, body: &str) -> Result<(), String> {
     if !m.is_object() { m = json!({}); }
     m["time"] = json!(now());
     m["id"] = json!(id);
+    m["pid"] = json!(std::process::id());
     write_atomic(&dir.join(format!("{id}.body")), body.as_bytes()).map_err(|e| e.to_string())?;
     write_atomic(&dir.join(format!("{id}.json")), &serde_json::to_vec(&m).unwrap_or_default()).map_err(|e| e.to_string())
 }
@@ -293,12 +294,14 @@ pub fn recovery_clear(id: &str) {
     }
 }
 
-/// Recovery copies left for `app` (by windows that closed without saving, or crashed), newest first.
+/// Recovery copies left for `app` (by windows that closed without saving, or crashed), newest first. Not those of a
+/// window that's still open: a second window offered the first one's document as if it had been lost.
 pub fn recovery_list(app: App) -> Value {
     let mut out: Vec<Value> = std::fs::read_dir(recovery_dir()).into_iter().flatten().flatten()
         .filter(|e| e.path().extension().map(|x| x == "json").unwrap_or(false))
         .map(|e| read_json(&e.path()))
         .filter(|m| m.get("app").and_then(Value::as_str) == Some(app.id()))
+        .filter(|m| !appfile::open_elsewhere(m.get("pid").and_then(Value::as_u64).unwrap_or(0)))
         .collect();
     out.sort_by_key(|m| std::cmp::Reverse(m.get("time").and_then(Value::as_u64).unwrap_or(0)));
     Value::Array(out)

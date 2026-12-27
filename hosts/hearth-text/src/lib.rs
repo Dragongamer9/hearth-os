@@ -8,5 +8,6 @@ pub mod appfile;
 pub mod admin;
 pub mod cli;
 pub mod files;
+pub mod keep;
 pub mod settings;
 pub mod textfile;

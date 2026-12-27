@@ -1,6 +1,6 @@
 // A block your AI made (build-anything board 5), on your desktop: `hearth-layout run-block ID` is its own small
 // program (stopped by itself past 2 s of processor or 256 MB, and after 10 s), run every few seconds while it's on
-// screen; what it read is drawn here: the chip ("Live · Anycubic Chiron"), a picture from the same home address, the
+// screen; what it read is drawn here: the chip ("Live · Adventurer 5M"), a picture from the same home address, the
 // title, a progress bar, its lines. Before it reaches anything it asks, here on the block: Allow (remembered), Just this
 // once, No. Off in Settings › Your desktop › Your blocks.
 import QtQuick

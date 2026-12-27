@@ -126,7 +126,7 @@ SetPage {
         visible: page.loaded && page.prov.secretService === false
         kind: "bad"; icon: "lock"
         title: "No keyring on this device"
-        sub: "Hearth keeps online accounts' passwords only in the system keyring (GNOME Keyring), and it isn't running. Accounts can't be added until it is."
+        sub: "Hearth keeps online accounts' passwords only in the system's password store, and it isn't running. Accounts can't be added until it is."
     }
 
     // ---------------------------------------------------------------- your accounts

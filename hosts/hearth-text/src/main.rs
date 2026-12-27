@@ -7,7 +7,7 @@
 // Hearth's look (Settings › Appearance), shared by Hearth's apps.
 #[path = "../../hearth-apptheme/apptheme.rs"]
 mod apptheme;
-use hearth_text::{admin, cli, files, settings, textfile};
+use hearth_text::{admin, cli, files, keep, settings, textfile};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -45,6 +45,7 @@ fn init(start: tauri::State<Startup>) -> Value {
         "version": env!("CARGO_PKG_VERSION"),
         "admin": admin::available(),
         "eol": textfile::default_eol(),
+        "left": keep::left(),
         "limits": { "edit": files::EDIT_MAX, "view": files::VIEW_MAX, "part": files::PART_SIZE },
     })
 }
@@ -96,6 +97,13 @@ fn settings_save(value: Value) -> Result<(), String> {
     settings::save(&value).map_err(|e| e.to_string())
 }
 
+/// What a tab holds that isn't saved, kept while you type (keep.rs); keep_clear once it's saved or thrown away.
+#[tauri::command(async)]
+fn keep_save(id: String, copy: Value) -> Result<(), String> { keep::save(&id, &copy) }
+
+#[tauri::command(async)]
+fn keep_clear(id: String) -> Result<(), String> { keep::clear(&id) }
+
 /// The page checked for unsaved changes: close for real.
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
@@ -128,7 +136,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .manage(Startup { launch, cwd })
-        .invoke_handler(tauri::generate_handler![init, open_file, save_file, stat_file, pick_open, pick_save, settings_save, quit])
+        .invoke_handler(tauri::generate_handler![init, open_file, save_file, stat_file, pick_open, pick_save, settings_save, keep_save, keep_clear, quit])
         .setup(|app| {
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Text")

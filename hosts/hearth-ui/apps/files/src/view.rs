@@ -2135,7 +2135,7 @@ fn props_dialog<'a>(a: &'a App, pr: &'a Props) -> El<'a> {
                             }
                         }
                     }
-                    body = body.push(t(if sh.get("samba") == Some(&Value::Bool(false)) { "Samba (Windows file sharing) comes with the next Hearth OS update." } else { "Your devices ask for your user name and your sharing password: set it in Settings › Home server › Shared folders. Who else can open it: Settings › Home server › People." }, 13.0, p.muted));
+                    body = body.push(t(if sh.get("samba") == Some(&Value::Bool(false)) { "Sharing needs Samba, which isn't on this PC." } else { "Your devices ask for your user name and your sharing password: set it in Settings › Home server › Shared folders. Who else can open it: Settings › Home server › People." }, 13.0, p.muted));
                 }
             }
             "Checksums" => {

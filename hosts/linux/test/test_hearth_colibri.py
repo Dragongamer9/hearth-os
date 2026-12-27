@@ -484,7 +484,7 @@ class Service(Base):
             p.wait(10)
 
     def test_only_tailscale_addresses_are_passed_on(self):
-        self.assertTrue(self.hc.from_tailscale('100.101.102.103'))
+        self.assertTrue(self.hc.from_tailscale('100.64.20.31'))
         self.assertTrue(self.hc.from_tailscale('fd7a:115c:a1e0::1'))
         self.assertFalse(self.hc.from_tailscale('192.168.1.20'))
         self.assertFalse(self.hc.from_tailscale('8.8.8.8'))

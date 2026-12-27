@@ -62,6 +62,8 @@ pub fn site_word(uri: &str) -> String {
 /// The logins that fit a window's title, best first.
 pub fn fits<'a>(title: &str, logins: &'a [Login]) -> Vec<&'a Login> {
     let t = title.to_lowercase();
+    // (the browser's own name at the end isn't the page's)
+    let t = ["hearth browser", "mozilla firefox"].iter().find_map(|b| t.strip_suffix(b)).unwrap_or(&t);
     let mut v: Vec<(u32, &Login)> = logins
         .iter()
         .filter_map(|l| {
@@ -218,6 +220,8 @@ mod tests {
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].name, "GitHub");
         assert_eq!(fits("Hearth AI", &v)[0].name, "Hearth AI");
+        assert_eq!(fits("Sign in to GitHub · GitHub — Hearth Browser", &v).len(), 1);
+        assert!(fits("A page — Hearth Browser", &[l("Hearth", "")]).is_empty(), "the browser's own name isn't the page's");
         assert!(fits("Some page", &v).is_empty());
         assert!(is_browser("firefox") && is_browser("google-chrome") && !is_browser("hearth-ai"));
     }

@@ -271,6 +271,31 @@ pub fn min_s(secs: u64) -> String {
     }
 }
 
+/// Whether `dir` is the project whose `file` speaks of `word`.
+pub fn is_project(dir: &std::path::Path, file: &str, word: &str) -> bool {
+    std::fs::read_to_string(dir.join(file)).is_ok_and(|t| t.to_lowercase().contains(word))
+}
+
+/// What a project a model went into is called: a game Hearth Forge knows, else plainly yours.
+pub fn called(dir: &std::path::Path) -> &'static str {
+    if is_project(dir, "project.godot", "gravesleep") {
+        "Gravesleep"
+    } else if is_project(dir, "project.json", "noclip") {
+        "Noclip Protocol"
+    } else if dir.join("project.godot").is_file() {
+        "your Godot project"
+    } else {
+        "your O3DE project"
+    }
+}
+
+/// Whether Gravesleep's and Noclip Protocol's projects are on this PC (chosen in Settings, or found): Send it to says their names only then
+/// (everybody saw the owner's two games there).
+pub fn games_here(godot: &str, o3de: &str) -> (bool, bool) {
+    let here = |chosen: &str, file: &str, word: &str| if chosen.is_empty() { find_project(file, word).is_some() } else { is_project(std::path::Path::new(chosen), file, word) };
+    (here(godot, "project.godot", "gravesleep"), here(o3de, "project.json", "noclip"))
+}
+
 /// The project a game's folder is: the first project.godot (or O3DE project.json) under the home folder, three
 /// folders down at most, whose own name has this word in it.
 pub fn find_project(file: &str, word: &str) -> Option<PathBuf> {
@@ -419,11 +444,11 @@ mod tests {
         use hearth_ui::net::Peer;
         let peers = vec![
             Peer { name: "chris-hearth".into(), host: "chris-hearth.hearth".into(), address: "10.77.203.88".into(), online: true, relay: Some(false), via: "hearth" },
-            Peer { name: "dad-hearth".into(), host: "dad-hearth.tail0e2082.ts.net".into(), address: "100.1.2.3".into(), online: true, relay: None, via: "tailscale" },
+            Peer { name: "dad-hearth".into(), host: "dad-hearth.tail5678.ts.net".into(), address: "100.1.2.3".into(), online: true, relay: None, via: "tailscale" },
         ];
         let c = candidates("http://127.0.0.1:8191/", &peers);
         let urls: Vec<&str> = c.iter().map(|(_, u)| u.as_str()).collect();
-        assert_eq!(urls, ["http://127.0.0.1:8191", "http://chris-hearth.hearth:8191", "http://10.77.203.88:8191", "http://dad-hearth.tail0e2082.ts.net:8191", "http://100.1.2.3:8191"]);
+        assert_eq!(urls, ["http://127.0.0.1:8191", "http://chris-hearth.hearth:8191", "http://10.77.203.88:8191", "http://dad-hearth.tail5678.ts.net:8191", "http://100.1.2.3:8191"]);
         // shown by its .hearth name (the port is Hearth Forge's own, 8191, never another)
         assert_eq!(c[1].0, "chris-hearth.hearth");
         assert_eq!(c[2].0, "chris-hearth.hearth");

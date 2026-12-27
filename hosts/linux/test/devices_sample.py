@@ -33,7 +33,7 @@ def sample(now=None):
           'drives': [{'name': 'System', 'used': 512.0, 'total': 2000.4}, {'name': 'Games', 'used': 3410.9, 'total': 4000.8}],
           'uptime': 3 * 86400 + 4 * 3600, 'history': history(now, 55, 20, 60), 'updated': now,
           'shares': [{'name': 'Media', 'write': False, 'reach': 'home', 'badge': 'drive'}],
-          'smb': {'home': 'chris-hearth.local', 'away': 'chris-hearth.tail4f2a.ts.net'},
+          'smb': {'home': 'chris-hearth.local', 'away': 'chris-hearth.tail1234.ts.net'},
           'server': {'status': {'level': 'ok', 'title': 'All good'}, 'playing': True, 'since': '7:02 AM', 'web': 8460,
                      'services': [{'title': 'AI chat', 'engine': 'Ollama', 'state': 'paused', 'chip': 'Paused for your game', 'big': '0', 'unit': 'devices asking now'},
                                   {'title': 'Media', 'engine': 'Jellyfin', 'state': 'running', 'chip': 'Running', 'big': '1', 'unit': 'watching now'},
@@ -54,10 +54,10 @@ def sample(now=None):
 def files_state(now=None):
     """Hearth Files' "Your devices" state (hearth_netshares.py), found just now (an hour ahead, so it doesn't look again)."""
     now = now or time.time()
-    return {'at': int(now) + 3600, 'tailscale': {'running': True, 'self': 'laptop.tail4f2a.ts.net'}, 'users': {},
+    return {'at': int(now) + 3600, 'tailscale': {'running': True, 'self': 'laptop.tail1234.ts.net'}, 'users': {},
             'devices': [
                 {'id': 'a1' * 16, 'name': 'chris-hearth', 'online': True, 'kind': 'desktop', 'home': 'chris-hearth.local',
-                 'away': 'chris-hearth.tail4f2a.ts.net', 'wake': True,
+                 'away': 'chris-hearth.tail1234.ts.net', 'wake': True,
                  'shares': [{'name': 'Media', 'write': False, 'badge': 'drive', 'reach': 'home'},
                             {'name': 'chris', 'write': True, 'badge': 'home', 'reach': 'home'}]},
                 {'id': 'c3' * 16, 'name': 'ROG Ally', 'online': False, 'kind': 'handheld', 'home': 'rog-ally.local', 'away': '',

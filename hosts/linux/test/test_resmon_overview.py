@@ -35,7 +35,7 @@ class NetworkPorts(unittest.TestCase):
         self.assertEqual(m._hexaddr('0100007F:1F90'), ('127.0.0.1', 8080))
         self.assertEqual(m._hexaddr('00000000000000000000000000000000:0016'), ('::', 22))
         self.assertEqual(m.open_to('127.0.0.1'), 'This PC only')
-        self.assertEqual(m.open_to('100.72.99.97'), 'Tailscale only')
+        self.assertEqual(m.open_to('100.64.20.11'), 'Tailscale only')
         self.assertTrue(m.open_to('0.0.0.0').startswith('Any network'))
         self.assertIn('listening', m.ports())
 

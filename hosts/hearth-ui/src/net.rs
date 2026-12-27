@@ -139,8 +139,8 @@ mod tests {
 
     fn ts() -> Value {
         json!({"BackendState": "Running", "Self": {"HostName": "chris-hearth", "UserID": 1}, "Peer": {
-            "k1": {"HostName": "dad-hearth", "DNSName": "dad-hearth.tail0e2082.ts.net.", "TailscaleIPs": ["100.1.2.3"], "Online": true, "UserID": 1},
-            "k2": {"HostName": "iphone172", "DNSName": "iphone172.tail0e2082.ts.net.", "TailscaleIPs": ["100.1.2.9"], "Online": true, "UserID": 1},
+            "k1": {"HostName": "dad-hearth", "DNSName": "dad-hearth.tail5678.ts.net.", "TailscaleIPs": ["100.1.2.3"], "Online": true, "UserID": 1},
+            "k2": {"HostName": "iphone172", "DNSName": "iphone172.tail5678.ts.net.", "TailscaleIPs": ["100.1.2.9"], "Online": true, "UserID": 1},
             "k3": {"HostName": "someone-else", "TailscaleIPs": ["100.9.9.9"], "UserID": 2}}})
     }
     fn hearth() -> Value {
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn your_devices_only() {
-        for a in ["10.77.0.5", "100.72.99.97", "fd7a:115c:a1e0::5", "[fd7a:115c:a1e0::5]"] {
+        for a in ["10.77.0.5", "100.64.20.11", "fd7a:115c:a1e0::5", "[fd7a:115c:a1e0::5]"] {
             assert!(reach_ok(a), "{a}");
         }
         for a in ["192.168.1.5", "8.8.8.8", "10.78.0.1", "100.128.0.1", "nonsense", ""] {

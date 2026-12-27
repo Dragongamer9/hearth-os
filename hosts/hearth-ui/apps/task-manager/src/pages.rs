@@ -570,6 +570,19 @@ const PROC_COLS: [Col; 11] = [
     col("gpuengine", "", 0.0, false),
 ];
 
+/// The columns that fit in `width` with 200 px left for the names (they were cut to nothing in the window as it opens): Compressed, Power,
+/// Network, Status and PID step aside, in that order, and come back in a wider window.
+fn proc_cols(width: f32) -> Vec<usize> {
+    let mut l: Vec<usize> = (0..10).collect();
+    for k in ["swap", "power", "net", "status", "pid"] {
+        if width - 42.0 - l.iter().map(|i| PROC_COLS[*i].width).sum::<f32>() >= 200.0 {
+            break;
+        }
+        l.retain(|i| PROC_COLS[*i].key != k);
+    }
+    l
+}
+
 fn status_of(g: &Group) -> String {
     if g.suspended {
         if g.frozen { "Paused to save memory ⏸".into() } else if g.kind == "game" { "Quick Resume ⏸".into() } else { "Suspended ⏸".into() }
@@ -746,18 +759,23 @@ fn processes(a: &App) -> Element<'_, Msg> {
         pb(&p, "End task", Kind::Normal, false, if can_end { Some(Msg::TopEnd) } else { None }),
     ];
     let tabs_el = tabs(a, &[("groups", "Apps & groups"), ("all", "All processes")], if view_id == "all" { "all" } else { "groups" }, Msg::ProcView);
-    let mut list = Column::new();
-    let rows = proc_rows(a);
-    if a.sample.is_none() {
-        list = list.push(container(t("Measuring…", 13.0, p.muted)).padding(22.0));
-    }
-    for r in rows {
-        if let Some(sec) = r.section {
-            list = list.push(section(&p, sec));
+    let table: Element<Msg> = iced::widget::responsive(move |sz| {
+        let on = proc_cols(sz.width);
+        let cols: Vec<Col> = on.iter().map(|i| PROC_COLS[*i]).collect();
+        let mut list = Column::new();
+        if a.sample.is_none() {
+            list = list.push(container(t("Measuring…", 13.0, p.muted)).padding(22.0));
         }
-        list = list.push(row_view(a, r.key, &PROC_COLS[..10], r.cells, Some(r.lead), 34.0));
-    }
-    let table: Element<Msg> = column![heads(a, "procs", &PROC_COLS[..10], a.sample.as_deref()), scrollable(list).height(Length::Fill)].into();
+        for r in proc_rows(a) {
+            if let Some(sec) = r.section {
+                list = list.push(section(&p, sec));
+            }
+            let cells = r.cells.into_iter().enumerate().filter(|(i, _)| on.contains(i)).map(|(_, c)| c).collect();
+            list = list.push(row_view(a, r.key, &cols, cells, Some(r.lead), 34.0));
+        }
+        column![heads(a, "procs", &cols, a.sample.as_deref()), scrollable(list).height(Length::Fill)].into()
+    })
+    .into();
     head_and(a, "processes", head_items(a, "Processes", String::new(), Some(tabs_el), buttons), "table", table)
 }
 
@@ -1411,4 +1429,24 @@ fn sheet(a: &App) -> Element<'_, Msg> {
     }
     col = col.push(container(r).align_right(Length::Fill));
     ui::dialog_box(&p, 520.0, col)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_names_always_have_room() {
+        let keys = |w: f32| proc_cols(w).iter().map(|i| PROC_COLS[*i].key).collect::<Vec<_>>();
+        assert_eq!(keys(1400.0).len(), 10, "a wide window has every column");
+        // the window as it opens (1180 with the pages down the side), and on a small screen at 150 %
+        for w in [950.0, 820.0] {
+            let left = w - 42.0 - proc_cols(w).iter().map(|i| PROC_COLS[*i].width).sum::<f32>();
+            assert!(left >= 200.0, "{left} at {w}");
+        }
+        assert!(!keys(950.0).contains(&"swap") && keys(950.0).contains(&"net"));
+        for w in [300.0, 950.0] {
+            assert!(["name", "cpu", "mem", "disk", "gpu"].iter().all(|k| keys(w).contains(k)));
+        }
+    }
 }

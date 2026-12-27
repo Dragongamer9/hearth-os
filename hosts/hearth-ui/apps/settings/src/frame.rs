@@ -554,7 +554,6 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
         return tb("Home", 34.0, p.text).into();
     }
     let cat = CATEGORIES[a.cat];
-    let mut chain = registry::chain(a.page);
     // The category's own name leads, unless the page is the category's landing page (Home, Wi-Fi under Network…
     // keep their own name, as the mockups show "System › Display" and "Home").
     let landing = registry::page(a.page).map(|x| x.id == cat.2).unwrap_or(true);
@@ -565,6 +564,15 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
         }
         return tb(label, 34.0, p.text).into();
     }
+    // as wide as it really gets: a small screen has room for less of it ("Bar and dock" was cut off)
+    ui::by_width(move |room| crumbs_in(a, room))
+}
+
+/// The path over a page, in `room`.
+fn crumbs_in(a: &App, room: f32) -> Element<'_, Msg> {
+    let p = a.sh.p;
+    let cat = CATEGORIES[a.cat];
+    let mut chain = registry::chain(a.page);
     chain.retain(|x| x.id != cat.2);
     // The whole path: the category, then the pages down to this one. A long one (Bluetooth & devices › Bluetooth ›
     // Your Bluetooth devices) would run past the title's room and wrap, so only its last two parts show, after "…"
@@ -572,12 +580,12 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
     let mut parts: Vec<(&'static str, Msg)> = vec![(cat.1, Msg::Cat(a.cat))];
     parts.extend(chain.into_iter().map(|x| (x.label, Msg::Go(x.id))));
     // Two parts can still be too long ("Firmware & device security › Firmware update history"): then only the page's
-    // own name, after "…" (about 46 letters fit at the title's size beside the list, "… › " counted).
-    const ROOM: usize = 46;
-    let len = |v: &[(&str, Msg)], cut: bool| v.iter().map(|x| x.0.chars().count() + 3).sum::<usize>() + if cut { 4 } else { 0 };
+    // own name, after "…".
+    let wide = |s: &str| ui::text_width(s, 34.0, ui::weight(iced::font::Weight::Bold));
+    let len = |v: &[(&str, Msg)], cut: bool| v.iter().map(|x| wide(x.0)).sum::<f32>() + (v.len().saturating_sub(1) + usize::from(cut)) as f32 * 46.0 + if cut { wide("…") } else { 0.0 };
     let mut cut = parts.len() > 2;
     let mut shown: Vec<(&'static str, Msg)> = if cut { parts.split_off(parts.len() - 2) } else { parts };
-    if shown.len() > 1 && len(&shown, cut) > ROOM {
+    if shown.len() > 1 && len(&shown, cut) > room {
         shown = shown.split_off(shown.len() - 1);
         cut = true;
     }
@@ -587,12 +595,14 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
         r = r.push(mouse_area(tb("…", 34.0, p.muted)).on_press(Msg::Cat(a.cat)).interaction(mouse::Interaction::Pointer)).push(chev());
     }
     let n = shown.len();
+    // (a name too long even on its own goes on to a second line)
+    let wrap = if len(&shown, cut) > room { iced::widget::text::Wrapping::Word } else { iced::widget::text::Wrapping::None };
     for (i, (label, go)) in shown.into_iter().enumerate() {
         if i > 0 {
             r = r.push(chev());
         }
         if i + 1 == n {
-            r = r.push(tb(label, 34.0, p.text).wrapping(iced::widget::text::Wrapping::None));
+            r = r.push(tb(label, 34.0, p.text).wrapping(wrap));
         } else {
             r = r.push(mouse_area(tb(label, 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(go).interaction(mouse::Interaction::Pointer));
         }

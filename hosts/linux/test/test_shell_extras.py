@@ -247,15 +247,15 @@ class ClipboardStore(unittest.TestCase):
         return self.c.list_items()['items']
 
     def test_kept_with_the_app_and_time_in_its_own_folder(self):
-        r = self.put('chris-hearth.tail0e2082.ts.net:8188')
+        r = self.put('chris-hearth.tail5678.ts.net:8188')
         self.assertTrue(r['stored'])
         it = self.items()[0]
-        self.assertEqual((it['kind'], it['text'], it['app'], it['pinned']), ('text', 'chris-hearth.tail0e2082.ts.net:8188', 'Firefox', False))
+        self.assertEqual((it['kind'], it['text'], it['app'], it['pinned']), ('text', 'chris-hearth.tail5678.ts.net:8188', 'Firefox', False))
         d = os.path.join(self.tmp, 'data', 'hearth', 'clipboard')
         self.assertEqual(os.path.dirname(it['path']), d)
         self.assertEqual(os.stat(d).st_mode & 0o777, 0o700)
         with open(it['path'], 'rb') as f:
-            self.assertEqual(f.read(), b'chris-hearth.tail0e2082.ts.net:8188')
+            self.assertEqual(f.read(), b'chris-hearth.tail5678.ts.net:8188')
 
     def test_about_25_items_and_pins_on_top_of_that(self):
         first = self.put('keep me')['id']

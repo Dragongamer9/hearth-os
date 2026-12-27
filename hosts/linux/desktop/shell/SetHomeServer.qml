@@ -88,7 +88,7 @@ SetPage {
     Text {
         visible: !!page.st && (!!page.st.error || page.st.helper === false)
         Layout.fillWidth: true
-        text: page.st && page.st.error ? page.st.error : "Parts of Home server come with the Hearth OS update that brings it (Samba, Tailscale): what you choose here is kept."
+        text: page.st && page.st.error ? page.st.error : "Some parts of Home server aren't on this PC (Samba, Tailscale). What you choose here is kept."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
     SetBanner {

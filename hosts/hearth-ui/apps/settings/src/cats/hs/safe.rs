@@ -160,7 +160,7 @@ pub fn drives<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(r("folder", format!("Share the whole drive: {}", s(w, "name"))).chip("Whole drive", Ck::Ok).sub(format!("{path} · everything on it, read only to start, on your home network and your devices; hidden files stay out")).on(act_v(H::Hs, vec!["share-whole".into(), "drive".into(), path.clone()]).ok("Shared ✓ {share.name} (Shared folders has its settings)").msg()).el(p));
     }
     if has(stv, "tools") && !b(stv, "tools.smartctl") {
-        rs.add(words(p, "Drive health (smartmontools) comes with the Hearth OS update that brings Home server."));
+        rs.add(words(p, "Drive health needs smartmontools, which isn't on this PC."));
     }
 
     rs.add(h(p, "Snapshots (undo)"));
@@ -343,7 +343,7 @@ pub fn backups<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let mut rs = Rows::new();
     rs.add(words(p, "Back up your shared folders to a backup drive, another Hearth device or the cloud, encrypted with your password. Restoring always goes to a new folder: nothing is ever written over your files."));
     if has(stv, "tools") && !b(stv, "tools.restic") {
-        rs.add(words_c("restic (backups) isn't on this PC yet: it comes with the Hearth OS update that brings it. What you set up here is kept.", p.flame));
+        rs.add(words_c("Backups need restic, which isn't on this PC, so none are made. What you set up here is kept.", p.flame));
     }
     if nf(cfg, "lightMode") && b(stv, "playing") {
         rs.add(words_c("You're playing: backups wait until you stop (Light mode, on the Overview page).", p.flame));
@@ -500,7 +500,7 @@ pub fn backups<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
 
     rs.add(h(p, "Folders kept the same on your Hearth devices"));
     if sync.is_object() && !b(sync, "installed") {
-        rs.add(words(p, "Syncthing (folder sync) isn't on this PC yet: it comes with the Hearth OS update that brings it."));
+        rs.add(words(p, "Folder sync needs Syncthing, which isn't on this PC."));
     }
     if b(sync, "installed") {
         let id = s(sync, "id");
@@ -596,7 +596,7 @@ pub fn safety<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     }
     if guard.is_object() {
         let on = b(guard, "on");
-        rs.add(r("lock", "Ransomware guard").sub(if on { format!("Watching: if {} or more files are renamed or deleted on your shares within 5 minutes, they all turn read only and you're told", s(guard, "limit")) } else { "If far more files change at once than you'd ever do, your shares turn read only right away and you're told. Off until you turn it on".into() }).switch(p, on, Some(act(H::Hs, &["set", "guardOn", if on { "off" } else { "on" }]).msg())).el(p));
+        rs.add(r("lock", "Ransomware guard").sub(if on && !s(guard, "blind").is_empty() { format!("On, but it can't see changes right now: {}", s(guard, "blind")) } else if on { format!("Watching: if {} or more files are renamed or deleted on your shares within 5 minutes, they all turn read only and you're told", s(guard, "limit")) } else { "If far more files change at once than you'd ever do, your shares turn read only right away and you're told. Off until you turn it on".into() }).switch(p, on, Some(act(H::Hs, &["set", "guardOn", if on { "off" } else { "on" }]).msg())).el(p));
         if on {
             let cur = s(guard, "limit");
             rs.add(choice(p, "", "Turn shares read only after", "Files renamed or deleted through Samba within 5 minutes", opts(&[("500", "500", false), ("1000", "1,000", false), ("5000", "5,000", false)], &cur, |v| act(H::Hs, &["set", "guardLimit", v]).msg())));

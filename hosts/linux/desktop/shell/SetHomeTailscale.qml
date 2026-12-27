@@ -37,7 +37,7 @@ SetPage {
     Text {
         visible: !!page.st && page.ts.installed === false
         Layout.fillWidth: true
-        text: "Tailscale isn't on this PC yet: it comes with the Hearth OS update that brings Home server. Your choices below are kept."
+        text: "Tailscale isn't on this PC, so it can't be reached from outside your home this way. Your choices below are kept."
         color: Theme.flame; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
 

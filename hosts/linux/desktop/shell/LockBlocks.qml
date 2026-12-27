@@ -293,7 +293,7 @@ Item {
             st: parent.st
             readonly property string mode: lb.privacy.notifications || "names"
             visible: mode !== "none"
-            readonly property var list: lb.editing ? [{ summary: "Mantel is ready in the Store", body: "" }, { summary: "Dad", body: "trains 2010 crashed again" }]
+            readonly property var list: lb.editing ? [{ summary: "Mantel is ready in the Store", body: "" }, { summary: "Sam", body: "Are you on tonight?" }]
                 : (DeskState.history || []).filter(h => h.lock && h.time >= lb.lockedAt)
             Column {
                 anchors { fill: parent; margins: 22 }
@@ -440,7 +440,7 @@ Item {
         Card {
             id: fr
             st: parent.st
-            property var online: lb.editing ? [{ name: "Dad", game: "Trains 2010" }, { name: "Sam", game: "Quad Mech" }] : []
+            property var online: lb.editing ? [{ name: "Alex", game: "Portal 2" }, { name: "Sam", game: "Celeste" }] : []
             Process {
                 id: frp
                 command: ["python3", lb.helper, "friends"]

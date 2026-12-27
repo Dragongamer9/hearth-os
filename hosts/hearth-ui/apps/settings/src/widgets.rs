@@ -9,6 +9,7 @@
 //! and leaving `btn` out of the `hearth_ui::ui::{...}` list is all it takes).
 
 use crate::nav::{self, Kind};
+use hearth_ui::beside::beside;
 use hearth_ui::ui::{self, glyph, t, t1, tb, tm, ts, Kind as BtnKind, G};
 use hearth_ui::Pal;
 use iced::widget::text::IntoFragment;
@@ -195,7 +196,8 @@ fn segmented<'a, M: Clone + 'a>(p: Pal, items: Vec<(String, bool, Option<M>)>) -
             _ => cell.into(),
         });
     }
-    container(r).padding(3.0).style(surface(p, Pal::mix(p.panel, p.bg, 0.4), p.r(if b { 10.0 } else { 8.0 }), None)).into()
+    // (choices that don't fit side by side go on to a second line)
+    container(r.wrap()).padding(3.0).style(surface(p, Pal::mix(p.panel, p.bg, 0.4), p.r(if b { 10.0 } else { 8.0 }), None)).into()
 }
 
 /// Choices side by side, the picked one in the accent (Scale 100% 125% 150%, Start in Game Mode / Desktop Mode). The
@@ -245,7 +247,7 @@ pub fn srow<'a, M: 'a>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<S
     if let Some(n) = note {
         words = words.push(n);
     }
-    let line: E<'a, M> = if b { row![words.width(Length::Fill), control].spacing(18.0).align_y(iced::Center).into() } else { row![icon_box(p, g), words.width(Length::Fill), control].spacing(16.0).align_y(iced::Center).into() };
+    let line: E<'a, M> = if b { beside(None, words.width(Length::Fill), control, 18.0) } else { beside(Some(icon_box(p, g)), words.width(Length::Fill), control, 16.0) };
     let row = container(line)
         .id(r.key)
         .padding(if b { Padding { top: 16.0, right: 24.0, bottom: 16.0, left: 24.0 } } else { Padding { top: 14.0, right: 20.0, bottom: 14.0, left: 20.0 } })
@@ -418,7 +420,7 @@ pub fn inner_row<'a, M: 'a>(p: &Pal, g: G, title: impl Into<String>, sub: impl I
     if let Some(n) = note {
         words = words.push(n);
     }
-    let line: E<'a, M> = if big() { row![words, control].spacing(16.0).align_y(iced::Center).into() } else { row![icon_box(p, g), words, control].spacing(16.0).align_y(iced::Center).into() };
+    let line: E<'a, M> = if big() { beside(None, words, control, 16.0) } else { beside(Some(icon_box(p, g)), words, control, 16.0) };
     ring(p, r.lit, p.r(10.0), container(line).id(r.key).padding(Padding { top: 6.0, right: 8.0, bottom: 6.0, left: 8.0 }).width(Length::Fill).style(row_style(*p, Color::TRANSPARENT, p.r(10.0), r.lit)))
 }
 

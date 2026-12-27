@@ -26,7 +26,7 @@ main.full { grid-template-columns:1fr; }
 .cell { border-radius:min(12px, var(--corner, 12px)); background:var(--panel); border:1px solid var(--line); padding:.3em .4em; text-align:left; overflow:hidden; display:flex; flex-direction:column; gap:2px; min-height:0; }
 .cell.out { background:var(--bg2); opacity:.6; }
 .cell.sel { border-color:color-mix(in srgb, var(--line) 64%, var(--ember)); background:var(--panel2); }
-.cell .dn { font-size:.85em; font-weight:600; display:inline-grid; place-items:center; min-width:1.8em; height:1.8em; border-radius:50%; }
+.cell .dn { font-size:.85em; font-weight:600; display:inline-grid; place-items:center; align-self:center; flex:none; min-width:1.8em; height:1.8em; border-radius:50%; }
 .cell.today .dn { background:var(--ember); color:var(--ink); }
 .pill { font-size:.7em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:.05em .4em; border-radius:min(6px, var(--corner, 6px)); background:color-mix(in srgb, var(--c, var(--ember)) 22%, transparent); color:var(--text); }
 .pill.all { background:var(--c, var(--ember)); color:var(--ink); font-weight:600; }

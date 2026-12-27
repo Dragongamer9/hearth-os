@@ -29,6 +29,19 @@ BOARD = ['Hunyuan3D 2.0', 'Hunyuan3D 2.0 mini', 'Hunyuan3D 2.0 Turbo', 'Hunyuan3
          'HY-World 2.0', 'Lyra 2.0', 'SHARP']
 
 
+SAVED = {}
+
+
+def setUpModule():
+    SAVED.update(os.environ)
+
+
+def tearDownModule():
+    """The other test files run in this same process: a made-up Forge folder left behind sent the printers' tests looking there."""
+    os.environ.clear()
+    os.environ.update(SAVED)
+
+
 def helper(tmp):
     os.environ['HEARTH_FORGE_DIR'] = os.path.join(tmp, 'Forge')
     os.environ['XDG_STATE_HOME'] = os.path.join(tmp, 'state')

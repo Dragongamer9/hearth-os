@@ -354,7 +354,7 @@ pub fn rename_box<'a, M: Clone + Send + 'static>(p: &Pal, n: &str, on: impl Fn(S
     column![
         hearth_ui::ui::ts("Rename this PC", sz(18.0), p.text),
         t("Letters, numbers and dashes. Your other devices see this name.", sz(13.0), p.muted),
-        field(p, "chris-hearth", n, on).on_submit(save.clone()).width(Length::Fixed(320.0)),
+        field(p, "my-pc", n, on).on_submit(save.clone()).width(Length::Fixed(320.0)),
         row![btn(p, "Save", Kind::Primary, false, if n.is_empty() { None } else { Some(save) }), btn(p, "Cancel", Kind::Normal, false, Some(cancel))].spacing(8.0)
     ]
     .spacing(10.0)
