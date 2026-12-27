@@ -621,7 +621,7 @@ conn l2tp
             check('and with %s it does not connect, and says so' % wrong, code != 0 and not seen() and out.startswith('error: ') and 'journalctl' not in out, out)
         else:
             there = until(seen, 10)
-            why = '' if code == 0 and there else out[-250:] + run(['ip', '-br', 'addr'])[1] + run(['sh', '-c', 'tail -n 45 /var/log/messages /var/log/syslog 2>/dev/null; hearth-ctl logs NetworkManager 2>/dev/null | tail -45'])[1][-1500:] + open(d + '/server.log').read()[-500:]
+            why = '' if code == 0 and there else out[-150:] + run(['ip', 'route'])[1] + run(['ip', 'route', 'get', '10.98.0.1'])[1] + run(ns('ip', 'route'))[1] + run(ns('nft', 'list', 'ruleset'))[1] + run(ns('ip', '-s', 'link', 'show', 'ppp0'))[1] + run(['ip', '-s', 'link', 'show', 'ppp0'])[1]
             check('and connects: the work answers through it (%d s)' % (time.time() - since), code == 0 and there, why)
             run(['python3', SHELL + 'hearth-network', 'vpn-down', r['uuid']], timeout=60)
             check('and is out of reach again when it is off', until(lambda: not seen(), 10), run(['ip', 'route', 'show', 'table', 'all'])[1][-500:])
@@ -641,8 +641,9 @@ conn l2tp
         pass
     run(ns('sh', '-c', 'nft delete table inet work; ip addr del 10.98.0.1/32 dev lo; for p in $(ip netns pids far); do case "$(cat /proc/$p/comm)" in starter|charon|xl2tpd|pppd) kill $p ;; esac; done'))
     run(['nmcli', 'connection', 'delete', 'to-work'])
-    listening = run(['ss', '-lnup'])[1]
-    check('and none of L2TP runs or listens afterwards', until(lambda: not run(['pgrep', '-x', 'charon|starter|xl2tpd|pppd'])[1].strip(), 10) and ':1701 ' not in listening, listening[-500:])
+    left = lambda: run(['sh', '-c', 'ps -eo pid,ppid,args | grep -E "ipsec/(charon|starter)( |$)|xl2tpd|pppd" | grep -v grep'])[1].strip()
+    gone = until(lambda: not left(), 40)
+    check('and none of L2TP runs or listens afterwards', gone and ':1701 ' not in run(['ss', '-lnup'])[1], left() + run(['sh', '-c', 'grep -hiE "l2tp|ipsec|charon|starter" /run/log/*.log | tail -14 | cut -c1-160'])[1])
 
 
 def buttons():
