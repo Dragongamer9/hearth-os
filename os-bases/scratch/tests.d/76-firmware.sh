@@ -39,6 +39,10 @@ pretend() { # DELAY in ms: the pretend webcam, how long writing to it takes, and
 }
 up() { local p; for p in $(pgrep -x fwupd); do grep -qs "^State:.Z" /proc/$p/status || return 0; done; return 1; }   # (ended ones stay in the list here)
 update() { PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin firmware-update "$1" > /tmp/upd 2>&1; }
+# (while PID 1 waits for this file it starts no service that comes after another one: polkit, as its service has it)
+asks() { busctl --system --acquired --no-legend list 2>/dev/null | grep -q '^org.freedesktop.PolicyKit1 '; }
+asks || { $(sed -n 's/^run = //p' /etc/hearth/services/polkit.service /usr/lib/hearth/services/polkit.service 2>/dev/null | head -1) > /run/log/polkit-test.log 2>&1 & for _ in $(seq 40); do asks && break; sleep 0.25; done; }
+asks || no "polkit isn't there: $(cat /run/log/polkit-test.log)"
 case $n in
   0) NVME=1 bash /run/test/75-firmware.sh || exit 1
     python3 -c '
