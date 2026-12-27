@@ -40,7 +40,7 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | The browser, web video | works | `tests.d/50-apps.sh` |
 | Hearth's apps | works | `tests.d/50-apps.sh` opens each |
 | Flatpak apps, AppImages | works | `tests.d/50-apps.sh` |
-| `.deb` packages | not needed | the owner: "Need to add them all except the packages"; it says what to use instead |
+| `.deb` packages | missing | the owner now wants them made into Hearth's own package, with Fedora's, Arch's and Nix's: a proof is on hearth/scratch-convert, no page yet |
 | Steam, Proton, Game Mode and back | works | nobody signs in to Steam in a test, so no game was started from it: `tests.d/40-games.sh`, `tests.d/41-games-mode.sh` |
 | Hearth Sync, Link and Music in Steam (Decky) | missing | on hearth/scratch-steam |
 | MangoHud's overlay | missing | on hearth/scratch-steam |
@@ -54,7 +54,8 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Phone link | works | its service is here now and waits until it's turned on: `checks.d/59-hearth-services.sh`; no phone was tried |
 | Wi-Fi, wired, hotspot, WireGuard, Wi-Fi with a name and password | works | with pretend cards: `checks.d/22-services-wifi.sh`, `checks.d/20-services.sh` |
 | OpenVPN | works | Settings takes the file and it connects, to a server of the test's own: `checks.d/58-programs.sh` |
-| Other work VPNs (L2TP, PPTP, Cisco, SSTP, Fortinet, IPsec) | missing | Settings says so |
+| L2TP/IPsec, IPsec | works | typed in on Settings' page, to servers of the test's own: `checks.d/58-programs.sh`. IPsec with a name and password works here; on Debian it doesn't (two packages aren't in it) |
+| Other work VPNs (Cisco/OpenConnect, PPTP, SSTP, Fortinet) | not needed | none of them connects on Debian either (`parity/vpn`, run 52013750230); Settings says they aren't here |
 | Tailscale | missing | an app to Get on hearth/scratch-store |
 | Bluetooth: headphones, controllers, files | works | a pretend card: `checks.d/20-services.sh`. No AAC sound (its license) |
 | Sound: speakers, microphone, per app | works | `checks.d/23-services-sound.sh` |
@@ -185,7 +186,8 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - works · `tests.d/59-phone-pictures.sh` · libheif-examples libheif-plugin-libde265
 - works · `checks.d/58-programs.sh` · wimtools network-manager-openvpn openssh-client rsync sshfs nano input-remapper gstreamer1.0-plugins-ugly
 - not tried · an Nvidia card's encoder and a gaming mouse: only real ones can show · gstreamer1.0-plugins-bad ratbagd
-- missing · the other VPNs from work · network-manager-strongswan network-manager-l2tp network-manager-pptp network-manager-openconnect network-manager-sstp network-manager-fortisslvpn
+- works · `checks.d/58-programs.sh` · network-manager-strongswan network-manager-l2tp
+- not needed · they don't connect on Debian either (parity/vpn) · network-manager-pptp network-manager-openconnect network-manager-sstp network-manager-fortisslvpn
 - missing · Lights · openrgb
 - missing · playing on another device with Moonlight · sunshine
 - missing · a UPS (Home server's alerts say so) · nut-client nut-server
@@ -270,7 +272,7 @@ Mantel's pages; Settings in Rust has the same ones. `tests.d/32-qt-desktop.sh` o
 - missing · there's nothing to update from until something is published · SetUpdates
 - missing · the six start-up pictures (Use this is greyed out and says why); Game Mode's animations can be chosen · SetBoot
 - missing · Hearth's own sign-in is the only one here, so the choice between two does nothing · SetLoginScreen
-- differently · WireGuard and OpenVPN work, the others say they aren't here · SetVpn
+- differently · WireGuard, OpenVPN, L2TP and IPsec work, the others say they aren't here · SetVpn
 - missing · on hearth/scratch-firmware · SetFirmware SetFirmwareHistory
 - missing · its service or program is on hearth/scratch-store · SetHomeServer SetHomeSetup SetHomeServices SetHomeApps SetHomeAI SetHomeAIDevices SetHomeAlerts SetHomeBackups SetHomeDrives SetHomeFamily SetHomeFiles SetHomeGaming SetHomePeople SetHomePhone SetHomeSafety SetHomeTailscale SetServerMode SetAIEngine SetAIModels SetAIDescribe SetRemote SetRemoteDesktop SetSaveSync SetSavedGames
 - missing · needs a Store app that isn't tried here · SetHearthHelper SetHearthMemory SetCoolerScreen SetPrinters3D
