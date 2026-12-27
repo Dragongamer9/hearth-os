@@ -158,6 +158,19 @@ jobs:
           xdotool type 'unsaved words'; xdotool key ctrl+q; sleep 2; shot 13-unsaved-question
           xdotool key Escape; sleep 1
           pgrep -f target/release/hearth-text >/dev/null || { echo "::error title=close::the window closed without asking"; exit 1; }
+          pkill -f 'target/release/hearth-text' || true; sleep 2
+          # 5. It crashes with words that aren't saved: the file stays as it was, and the next start brings them back.
+          rm -rf ~/.local/state/hearth-text; printf 'first line' > "$D/letter.txt"
+          "$bin" "$D/letter.txt" >> run.log 2>&1 & sleep 8; win
+          xdotool key ctrl+End; xdotool type --delay 30 ' and words'; sleep 4
+          pkill -9 -f 'target/release/hearth-text'; sleep 2
+          ls -la ~/.local/state/hearth-text/unsaved
+          test "$(cat "$D/letter.txt")" = "first line" || { echo "::error title=crash::the file was written: $(cat "$D/letter.txt")"; exit 1; }
+          "$bin" >> run.log 2>&1 & sleep 8; win; shot 14-after-a-crash
+          xdotool key Return; sleep 3; shot 15-brought-back; xdotool key ctrl+s; sleep 2
+          test "$(cat "$D/letter.txt")" = "first line and words" || { echo "::error title=crash::after bringing it back and saving: $(cat "$D/letter.txt") $(ls ~/.local/state/hearth-text/unsaved)"; exit 1; }
+          test -z "$(ls ~/.local/state/hearth-text/unsaved)" || { echo "::error title=crash::a copy stayed after saving"; exit 1; }
+          echo "::notice title=crash::the words came back after kill -9, and saving wrote them"
           pkill -f 'target/release/hearth-text' || true
           echo "::notice title=App output::$(tail -c 1200 run.log | tr '\n' '|')"
       - name: Publish screenshots to a branch

@@ -224,7 +224,7 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let pic_owner_runs = pic.is_object() && (b(pic, "owner.active") || b(pic, "owner.enabled")) && !b(pic, "takenOver");
     let ai_shown = b(stv, "seen.commandCenter") && (b(stv, "seen.commandCenter.shown") || b(ai, "on") || b(ai, "installed"));
     let mut rs = Rows::new();
-    rs.add(words(p, "Optional apps this PC runs for your devices. Each one is off until you turn it on, and can pause in Game Mode. Apps that don't come with Debian are downloaded only when you ask, from their makers, and checked before they're installed."));
+    rs.add(words(p, "Optional apps this PC runs for your devices. Each one is off until you turn it on, and can pause in Game Mode. Apps that don't come with Hearth OS are downloaded only when you ask, from their makers, and checked before they're installed."));
     if b(sv_, "error") {
         rs.add(words_c(s(sv_, "error"), p.danger));
     }
@@ -1101,7 +1101,7 @@ pub fn apps<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let mut rs = Rows::new();
     rs.add(words(p, "Game servers for you and your friends, and your own versions of apps you'd otherwise pay for. Each one is off until you install it and turn it on, runs in Podman as your own service, and never holds up starting this PC or Game Mode. Your worlds and data live in Home › Server apps."));
     if lst.is_object() && (b(lst, "error") || at(lst, "podman") == &Value::Bool(false)) {
-        rs.add(words_c(if b(lst, "error") { s(lst, "error") } else { from_store("Podman", "Podman isn't on this PC: server apps come with the Hearth OS update that brings it.") }, p.danger));
+        rs.add(words_c(if b(lst, "error") { s(lst, "error") } else { from_store("Podman", "Server apps need Podman, which isn't on this PC.") }, p.danger));
     }
     if !games.is_empty() {
         rs.add(h(p, "Game servers"));

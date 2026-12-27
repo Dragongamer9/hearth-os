@@ -1,6 +1,6 @@
 //! Send it to › your 3D printers (docs/PRINTERS.md): each network printer of yours (Settings › Hearth › 3D printers)
-//! gets its own line next to the Anycubic Chiron's, with its live state. Choosing it makes the model's STL (the same
-//! print options as the Chiron's: solid, flat bottom, hollow), slices it with OrcaSlicer's own command line and the
+//! gets its own line next to Hearth CAD's, with its live state. Choosing it makes the model's STL (the same
+//! print options as Hearth CAD's: solid, flat bottom, hollow), slices it with OrcaSlicer's own command line and the
 //! printer's own OrcaSlicer profiles, and shows a summary (time, filament, size in inches, which printer). Only Print
 //! on that summary uploads it and starts it. The work is hearth_ui::printers' helper; nothing here keeps a state.
 
@@ -16,6 +16,8 @@ use serde_json::Value;
 #[derive(Debug, Clone)]
 pub enum PMsg {
     List(Value),
+    /// Gravesleep and Noclip Protocol: their projects are on this PC
+    Games(Option<(bool, bool)>),
     States(Value),
     Poll,
     Prepare(String),
@@ -30,6 +32,8 @@ pub enum PMsg {
 #[derive(Default)]
 pub struct PState {
     pub list: Vec<Value>,
+    pub gravesleep: bool,
+    pub noclip: bool,
     pub live: std::collections::HashMap<String, Value>,
     /// what's under way, in words ("Slicing for the Adventurer 5M…")
     pub doing: String,
@@ -40,6 +44,11 @@ pub struct PState {
 
 pub fn load() -> Task<Msg> {
     Task::perform(printers::call(printers::args(&["list"]), None), |v| Msg::Print(PMsg::List(v)))
+}
+
+/// Looked for once at the start, and again when a project's folder is chosen.
+pub fn games(godot: String, o3de: String) -> Task<Msg> {
+    Task::perform(crate::forge::bg(move || crate::forge::games_here(&godot, &o3de)), |v| Msg::Print(PMsg::Games(v)))
 }
 
 fn poll() -> Task<Msg> {
@@ -53,6 +62,7 @@ pub fn ticking(a: &App) -> bool {
 
 pub fn update(a: &mut App, m: PMsg) -> Task<Msg> {
     match m {
+        PMsg::Games(v) => (a.pr.gravesleep, a.pr.noclip) = v.unwrap_or_default(),
         PMsg::List(v) => {
             a.pr.list = v.get("printers").and_then(Value::as_array).cloned().unwrap_or_default();
             if ticking(a) {
@@ -103,7 +113,7 @@ fn name_of(a: &App, id: &str) -> String {
     a.pr.list.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).and_then(|p| p.get("name").and_then(Value::as_str)).unwrap_or("printer").to_string()
 }
 
-/// The STL (the Chiron's print options), then OrcaSlicer: the summary comes back for Print.
+/// The STL (Hearth CAD's print options), then OrcaSlicer: the summary comes back for Print.
 fn prepare(a: &mut App, id: String) -> Task<Msg> {
     let Some(it) = a.shown().cloned() else {
         a.said = "Make a model first.".into();
@@ -175,7 +185,15 @@ fn line<'a>(a: &App, p: &Value) -> Element<'a, Msg> {
     k::click(c, Msg::Print(PMsg::Prepare(id)), pal.r(12.0))
 }
 
-/// The lines for "Send it to": every network printer, after the Chiron's line.
+/// Hearth CAD's line: with the name of your printer it's for, when you have one Hearth can't talk to.
+pub fn cad_label(list: &[Value]) -> String {
+    match list.iter().find(|p| p.get("kind").and_then(Value::as_str) == Some("chiron")).and_then(|p| p.get("name").and_then(Value::as_str)) {
+        Some(n) => format!("Hearth CAD · {n}"),
+        None => "Hearth CAD".into(),
+    }
+}
+
+/// The lines for "Send it to": every network printer, after Hearth CAD's line.
 pub fn targets(a: &App) -> Vec<Element<'_, Msg>> {
     a.pr.list.iter().filter(|p| p.get("kind").and_then(Value::as_str) == Some("flashforge-5m")).map(|p| line(a, p)).collect()
 }
@@ -217,4 +235,31 @@ pub fn panel(a: &App) -> Option<Element<'_, Msg>> {
         c = c.push(buttons);
     }
     Some(container(c).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(10.0), Some((p.line, 1.0)))).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_game_is_named_only_where_its_project_is() {
+        let d = std::env::temp_dir().join(format!("forge-games-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("mine")).unwrap();
+        std::fs::create_dir_all(d.join("his")).unwrap();
+        std::fs::write(d.join("mine/project.godot"), "config/name=\"My game\"").unwrap();
+        std::fs::write(d.join("his/project.godot"), "config/name=\"Gravesleep\"").unwrap();
+        let (mine, his) = (d.join("mine"), d.join("his"));
+        assert_eq!(crate::forge::games_here(&mine.to_string_lossy(), &mine.to_string_lossy()), (false, false));
+        assert_eq!(crate::forge::games_here(&his.to_string_lossy(), &mine.to_string_lossy()), (true, false));
+        assert_eq!((crate::forge::called(&mine), crate::forge::called(&his)), ("your Godot project", "Gravesleep"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn hearth_cad_has_your_printers_name_and_nobody_elses() {
+        assert_eq!(cad_label(&[]), "Hearth CAD");
+        assert_eq!(cad_label(&[json!({"id": "ff5m-a", "kind": "flashforge-5m", "name": "Garage 5M"})]), "Hearth CAD");
+        assert_eq!(cad_label(&[json!({"id": "stl-ender-3", "kind": "chiron", "name": "Ender 3"})]), "Hearth CAD · Ender 3");
+    }
 }

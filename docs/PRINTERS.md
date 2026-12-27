@@ -7,19 +7,20 @@ Hearth's 3D printers live in one place, shared by every app (the owner, Dec 20, 
 |---|---|
 | `hosts/linux/desktop/shell/hearth_printers.py` | The one helper: finds printers, pairs, reads live state, pause/resume/cancel/light, slices with OrcaSlicer, uploads and starts. Every app runs it. |
 | Settings › Hearth › 3D printers (`cats/printers3d.rs`, `SetPrinters3D.qml`) | Add a printer (found, or by address), live state and camera, pause/resume/cancel (asks first), light, rename, remove (asks first), default, filament/layers/level-first, OrcaSlicer (Get it). |
-| Hearth Forge › Send it to (`apps/forge/src/print.rs`) | "Adventurer 5M · print it" next to the Chiron's line, with its live state. Makes the STL, slices it for the 5M, shows a summary (time, filament, size in inches, printer) and prints only when you press Print. |
+| Hearth Forge › Send it to (`apps/forge/src/print.rs`) | "Adventurer 5M · print it" next to Hearth CAD's line, with its live state. Makes the STL, slices it for the 5M, shows a summary (time, filament, size in inches, printer) and prints only when you press Print. |
 | Hearth Layout's Live block (`hosts/hearth-layout/src/made.rs`, reach `printer`) | A desktop block with the printer's camera and how far the print is ("Make a Live block" in Settings). |
 | `hosts/hearth-ui/src/printers.rs` | The Rust side every app shares: writes the helper next to `hearth_settings_io.py` in `~/.local/share/hearth/printers`, runs it, and says its answers in US units (°F with °C beside, hours and minutes, inches, ounces and feet). |
 
 Your list is `~/.config/nimbus/printers.json`, written only through `hearth_settings_io` (atomic, `.bak`, merged under
-its lock: red flag 9). Until you change something the list is just the Chiron, and reading it never writes it. Each
+its lock: red flag 9). A new PC's list is empty (it had the owner's Chiron on it until Dec 26, 2026; a PC that saved something about its
+printers before then keeps it), and reading it never writes it. Each
 printer's **check code** is a password: it goes to the helper on stdin, is kept in the system's password store
 (`secret-tool`, `hearth-app printers key <printer id>`, the same as Hearth Forge's Tripo3D key) and is never in a file,
 on a command line or in a log. Every state on screen is read live from the printer with when it was read (red flag
 18); a printer that's off, a wrong code, or cloud mode each say so in plain words with Try again (red flags 20, 22).
 
-The **Anycubic Chiron** stays as it works today: Hearth Forge saves an STL for it and Hearth CAD prints it. Hearth
-can't see its state over the network, and says that rather than guess.
+**Another make** (like the owner's Anycubic Chiron) is added by its name: Hearth Forge saves an STL for it, printed from
+Hearth CAD or your own slicer. Hearth can't see its state over the network, and says that rather than guess.
 
 ## Once, on the printer and the PC
 

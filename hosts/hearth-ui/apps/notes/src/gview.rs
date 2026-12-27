@@ -415,9 +415,9 @@ pub fn lines(a: &App) -> Vec<(String, Color, Vec<(f32, f32)>, Vec<usize>)> {
         }
         out.push((name.to_string(), Color::from_rgb8(c[0], c[1], c[2]), pts.to_vec(), st));
     }
-    let dad: Vec<usize> = a.vault.items().into_iter().filter(|it| it.starts_with("other/")).filter_map(|it| a.vault.item_note(&it)).filter(|i| a.node_shown(*i)).collect();
-    if !dad.is_empty() {
-        out.push(("Dad's line · other".to_string(), Color::from_rgb8(0xff, 0x8f, 0xc0), vec![(0.48, 0.52), (0.48, 0.64), (0.54, 0.70), (0.72, 0.70)], dad));
+    let other: Vec<usize> = a.vault.items().into_iter().filter(|it| it.starts_with("other/")).filter_map(|it| a.vault.item_note(&it)).filter(|i| a.node_shown(*i)).collect();
+    if !other.is_empty() {
+        out.push(("Other line · other".to_string(), Color::from_rgb8(0xff, 0x8f, 0xc0), vec![(0.48, 0.52), (0.48, 0.64), (0.54, 0.70), (0.72, 0.70)], other));
     }
     out
 }

@@ -2,7 +2,7 @@
 # The screens off or back on (Settings › Power's "Turn the screen off after", Server mode's dashboard), on both of
 # Mantel's compositors (docs/SCREENS.md): wlopm under labwc, KWin's own DPMS (kscreen-doctor --dpms, KWin's
 # org_kde_kwin_dpms; KWin turns the screens back on at the next key, click or touch by itself) under KWin.
-# A cooler's little screen stays on when the others go off (chris-hearth, Dec 17, 2026: DP-3, his Nautilus LCD, went
+# A cooler's little screen stays on when the others go off (the owner's PC, Dec 17, 2026: DP-3, his Nautilus LCD, went
 # dark with them), unless you chose "Turn off with the other screens when the PC is idle" in Hearth Cooler Screen
 # (hearth_main_screen.py idle-exempt). If that can't be told, every screen goes off as before.
 #   hearth-screen-power off | on

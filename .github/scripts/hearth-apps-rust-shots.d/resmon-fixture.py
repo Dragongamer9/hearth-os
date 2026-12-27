@@ -128,7 +128,7 @@ def main():
                              {'pid': 902, 'name': 'sshd', 'port': 22, 'openTo': 'Tailscale only', 'what': 'remote terminal'}],
                'connections': [{'pid': 4410, 'name': 'steam', 'remote': '23.62.99.12', 'host': 'cache8-dfw1.steamcontent.com', 'port': 443, 'ping': 22, 'state': 'Open'},
                                {'pid': 320684, 'name': 'node', 'remote': '160.79.104.10', 'host': 'api.anthropic.com', 'port': 443, 'ping': 31, 'state': 'Open'},
-                               {'pid': 1180, 'name': 'tailscaled', 'remote': '100.84.2.9', 'host': 'gaming-pc (100.84.2.9)', 'port': 41641, 'ping': 4, 'state': 'Open'}],
+                               {'pid': 1180, 'name': 'tailscaled', 'remote': '100.64.20.17', 'host': 'gaming-pc (100.64.20.17)', 'port': 41641, 'ping': 4, 'state': 'Open'}],
                'apps': {'4410': {'down': int(2.4 * M), 'up': 40 * K}, '383590': {'down': 90 * K, 'up': 12 * K}, '320684': {'down': 20 * K, 'up': 8 * K}}}
         # a little ping history for the graph: the real helper's every 3 s
         out['connections'][0]['ping'] = 18 + int(time.time()) % 5

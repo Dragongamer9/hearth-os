@@ -34,7 +34,7 @@ elif cmd == 'sharing' and len(args) == 2:
     print(json.dumps({'path': os.path.realpath(args[1]), 'shared': True, 'samba': True,
                       'share': {'id': 'desktop', 'name': 'Desktop', 'write': False,
                                 'how': {'windows': '\\\\HEARTH-PC\\Desktop', 'mac': 'smb://hearth-pc.local/Desktop',
-                                        'away': 'smb://hearth-pc.tail0a1b2.ts.net/Desktop'}}}))
+                                        'away': 'smb://hearth-pc.tail1234.ts.net/Desktop'}}}))
 elif cmd == 'this-pc':
     v = real()
     v.setdefault('drives', []).append({'id': 'games', 'label': 'Games (D:)', 'letter': 'D', 'path': '/run/media/ci/Games',

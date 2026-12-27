@@ -78,7 +78,7 @@ SetPage {
                 onMoved: v => sizeTimer.restartWith("smallSize", Math.round((6 + v * 18) * 2) / 2)
             }
             SetDropdown {
-                title: "Window title font"; sub: "The title bars of windows (Mantel on KWin, KDE and GNOME apps)"
+                title: "Window title font"; sub: "The title bars of windows"
                 options: page.st ? page.opts(page.st.fonts, page.st.defaults.titleFont || "Noto Sans") : []
                 current: page.s.titleFont || ""
                 boxWidth: 300
@@ -162,7 +162,7 @@ SetPage {
     SetCardGroup {
         title: "Icons"
         SetDropdown {
-            icon: "grid"; title: "Icon theme"; sub: "App icons in Qt/KDE and GTK apps (Hearth's own icons stay)"
+            icon: "grid"; title: "Icon theme"; sub: "App icons in other makers' apps (Hearth's own icons stay)"
             options: page.st ? page.opts(page.st.icons, "follows light or dark") : []
             current: page.s.icons || ""
             boxWidth: 300

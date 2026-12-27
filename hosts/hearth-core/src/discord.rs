@@ -579,9 +579,9 @@ mod tests {
 
     #[test]
     fn secrets_round_trip_and_fit() {
-        let s = make_secret("steam:620", "100.101.102.103", "0420", 1790000000, "Portal 2").unwrap();
-        assert_eq!(s, "h1|steam:620|100.101.102.103|0420|1790000000|Portal 2");
-        assert_eq!(parse_secret(&s), Some(Secret { id: "steam:620".into(), addr: "100.101.102.103".into(), pin: "0420".into(), expires: 1790000000, title: "Portal 2".into() }));
+        let s = make_secret("steam:620", "100.64.20.31", "0420", 1790000000, "Portal 2").unwrap();
+        assert_eq!(s, "h1|steam:620|100.64.20.31|0420|1790000000|Portal 2");
+        assert_eq!(parse_secret(&s), Some(Secret { id: "steam:620".into(), addr: "100.64.20.31".into(), pin: "0420".into(), expires: 1790000000, title: "Portal 2".into() }));
         let long = make_secret("epic:abcdef", "192.168.1.20", "1234", 1790000000, &"Ü|".repeat(200)).unwrap();
         assert!(long.len() <= SECRET_MAX && !long[long.rfind("|").unwrap() + 1..].contains('|'));
         assert!(parse_secret(&long).is_some());

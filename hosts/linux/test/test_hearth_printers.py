@@ -134,14 +134,23 @@ class Printers(unittest.TestCase):
 
     # ---- the list
 
-    def test_the_chiron_is_there_as_it_is_today_and_reading_writes_nothing(self):
+    def test_a_new_pc_has_no_printers_and_reading_writes_nothing(self):
         r = self.run_h('list')
-        self.assertEqual([p['id'] for p in r['printers']], ['chiron'])
-        self.assertEqual(r['default'], 'chiron')
+        self.assertEqual((r['ok'], r['printers'], r['default']), (True, [], ''), "nobody else's printer is there")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, 'config', 'nimbus', 'printers.json')), 'reading must never write')
-        s = self.run_h('state', 'chiron')
+        self.assertEqual(self.run_h('states')['printers'], [])
+
+    def test_another_make_by_its_name(self):
+        self.assertFalse(self.run_h('add-other', ' ')['ok'])
+        self.assertTrue(self.run_h('add-other', 'Ender', '3')['ok'])
+        self.assertTrue(self.run_h('add-other', 'Ender', '3')['ok'], 'again: the same one')
+        self.run_h('add-other', 'Ender-3')
+        r = self.run_h('list')
+        self.assertEqual([(p['id'], p['name']) for p in r['printers']], [('stl-ender-3', 'Ender 3'), ('stl-ender-3-2', 'Ender-3')])
+        self.assertEqual(r['default'], 'stl-ender-3')
+        s = self.run_h('state', 'stl-ender-3')
         self.assertTrue(s['ok'])
-        self.assertIsNone(s['online'], 'the Chiron is never guessed online or offline')
+        self.assertIsNone(s['online'], "it's never guessed online or offline")
         self.assertIn("can't see", s['stateText'])
 
     def test_it_finds_the_printer_by_its_own_answer(self):
@@ -152,6 +161,52 @@ class Printers(unittest.TestCase):
         self.assertEqual((f['serial'], f['name'], f['model'], f['httpPort'], f['tcpPort'], f['canPair']), (ff.SERIAL, 'Adventurer 5M', 'Adventurer 5M', 8898, 8899, True))
         self.assertFalse(f['added'])
 
+    def test_a_pc_that_had_the_old_list_keeps_its_printer(self):
+        d = os.path.join(self.tmp, 'config', 'nimbus')
+        os.makedirs(d)
+        for before in ({'quality': '0.12mm Fine'}, {'default': 'chiron'}, {'printers': [{'id': 'chiron', 'kind': 'chiron', 'name': 'My Chiron'}]}):
+            put(os.path.join(d, 'printers.json'), before)
+            self.assertEqual([p['id'] for p in self.run_h('list')['printers']], ['chiron'], before)
+        self.pair()
+        self.assertEqual([p['name'] for p in self.conf()['printers']], ['My Chiron', 'Adventurer 5M'])
+        self.assertEqual(self.conf()['default'], 'ff5m-snmomc9900123')
+
+    def test_the_chiron_stays_on_a_pc_that_printed_with_it(self):
+        old = 1798000000   # Dec 23, 2026
+        def sign(rel, text='', when=None, root=self.tmp):
+            p = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            put(p, text)
+            if when:
+                os.utime(p, (when, when))
+            return p
+        orca = '.var/app/com.orcaslicer.OrcaSlicer/config/OrcaSlicer/'
+        for rel, text, when in (('Hearth/Forge/lantern/exports/lantern.stl', 'solid', old), (orca + 'user/default/machine/My Chiron.json', '{}', None),
+                                (orca + 'OrcaSlicer.conf', '{"presets": {"machine": "Anycubic Chiron 0.4 nozzle"}}', None),
+                                ('config/PrusaSlicer/printer/Chiron.ini', '', None), ('config/hearth-cad/settings.json', '{"printer": "Anycubic Chiron"}', old)):
+            p = sign(rel, text, when)
+            r = self.run_h('list')
+            self.assertEqual([x['id'] for x in r['printers']], ['chiron'], rel)
+            self.assertEqual(r['default'], 'chiron', rel)
+            os.remove(p)
+            self.assertEqual([x['id'] for x in self.run_h('list')['printers']], ['chiron'], 'it stays when the file goes: ' + rel)
+            shutil.rmtree(os.path.join(self.tmp, 'config'))
+        self.assertEqual(self.run_h('list')['printers'], [])
+
+    def test_no_sign_no_chiron(self):
+        for rel, text in (('Hearth/Forge/lantern/exports/lantern.stl', 'solid'), ('Hearth/Forge/lantern/exports/lantern.glb', ''),
+                          ('config/hearth-cad/settings.json', '{"printer": "Anycubic Chiron"}'),
+                          ('config/OrcaSlicer/system/Anycubic/machine/Anycubic Chiron 0.4 nozzle.json', '{}'),
+                          ('config/OrcaSlicer/OrcaSlicer.conf', '{"presets": {"machine": "Flashforge Adventurer 5M"}}')):
+            p = os.path.join(self.tmp, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            put(p, text)
+            os.utime(p, (1799000000, 1799000000))   # Jan 3, 2027: after the list changed
+        self.assertEqual(self.run_h('list')['printers'], [])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, 'config', 'nimbus', 'printers.json')), 'and nothing is written')
+        self.assertTrue(self.run_h('add-other', 'Anycubic', 'Chiron')['ok'])
+        self.assertEqual([p['name'] for p in self.run_h('list')['printers']], ['Anycubic Chiron'])
+
     # ---- pairing
 
     def test_pairing_keeps_the_code_in_the_password_store_only(self):
@@ -159,7 +214,7 @@ class Printers(unittest.TestCase):
         self.assertTrue(r['ok'], r)
         c = self.conf()
         ids = [p['id'] for p in c['printers']]
-        self.assertEqual(ids, ['chiron', 'ff5m-snmomc9900123'], 'the Chiron stays, the 5M is added')
+        self.assertEqual(ids, ['ff5m-snmomc9900123'])
         self.assertEqual(c['default'], 'ff5m-snmomc9900123')
         for root, _, files in os.walk(os.path.join(self.tmp, 'config')):
             for f in files:
@@ -348,19 +403,20 @@ class Printers(unittest.TestCase):
     # ---- rename, default, remove (red flag 9)
 
     def test_rename_default_remove_keep_everything_else(self):
+        self.run_h('add-other', 'Ender 3')
         self.pair()
         pid = 'ff5m-snmomc9900123'
         self.assertTrue(self.run_h('rename', pid, 'Garage', '5M')['ok'])
-        self.assertTrue(self.run_h('default', 'chiron')['ok'])
+        self.assertTrue(self.run_h('default', 'stl-ender-3')['ok'])
         self.assertTrue(self.run_h('set', 'filament', 'Flashforge PETG Basic')['ok'])
         self.assertFalse(self.run_h('set', 'filament', 'cheese')['ok'])
         c = self.conf()
-        self.assertEqual([p['name'] for p in c['printers']], ['Anycubic Chiron', 'Garage 5M'])
-        self.assertEqual((c['default'], c['filament']), ('chiron', 'Flashforge PETG Basic'))
+        self.assertEqual([p['name'] for p in c['printers']], ['Ender 3', 'Garage 5M'])
+        self.assertEqual((c['default'], c['filament']), ('stl-ender-3', 'Flashforge PETG Basic'))
         self.assertTrue(os.path.exists(os.path.join(self.tmp, 'config', 'nimbus', 'printers.json.bak')))
         self.assertTrue(self.run_h('remove', pid)['ok'])
         c = self.conf()
-        self.assertEqual([p['id'] for p in c['printers']], ['chiron'])
+        self.assertEqual([p['id'] for p in c['printers']], ['stl-ender-3'])
         self.assertEqual(c['filament'], 'Flashforge PETG Basic', 'removing a printer keeps the other settings')
         self.assertEqual(os.listdir(os.path.join(self.tmp, 'secrets')), [], 'its check code is cleared too')
 
@@ -369,7 +425,7 @@ class Printers(unittest.TestCase):
         os.makedirs(d)
         put(os.path.join(d, 'printers.json'), '{"printers": [{"id": "chi')
         r = self.run_h('list')
-        self.assertEqual([p['id'] for p in r['printers']], ['chiron'])
+        self.assertEqual(r['printers'], [])
         self.assertTrue(any(f.startswith('printers.json.broken-') for f in os.listdir(d)), 'the damaged file is kept')
 
 

@@ -2377,7 +2377,7 @@ def notify(user, text, urgent=False):
 
 
 def short_name(n):
-    """'ROG Ally', 'rog-ally.hearth' and 'rog-ally.tail4f2a.ts.net' are all 'rog-ally'."""
+    """'ROG Ally', 'rog-ally.hearth' and 'rog-ally.tail1234.ts.net' are all 'rog-ally'."""
     return re.sub(r'[^a-z0-9]+', '-', str(n or '').strip().split('.')[0].lower()).strip('-')
 
 

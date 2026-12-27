@@ -1927,6 +1927,6 @@ mod tests {
         assert_eq!(super::parse_plain_ping("64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=18.4 ms\n"), Some(18));
         assert_eq!(super::parse_plain_ping("1 packets transmitted, 0 received, 100% packet loss"), None);
         assert!(super::on_hearth_network("chris-hearth.hearth") && super::on_hearth_network("10.77.3.4"));
-        assert!(!super::on_hearth_network("chris-hearth.tail0e2082.ts.net") && !super::on_hearth_network("10.7.1.1"));
+        assert!(!super::on_hearth_network("chris-hearth.tail5678.ts.net") && !super::on_hearth_network("10.7.1.1"));
     }
 }

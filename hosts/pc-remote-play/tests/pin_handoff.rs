@@ -16,16 +16,16 @@ fn your_own_pc_under_its_tailscale_name_gets_the_pin_over_hearth_link() {
             {"id": "ally1", "name": "ROG Ally", "online": true, "relation": "mine", "kind": "handheld"},
             {"id": "pc1", "name": "Nvidia PC", "online": true, "relation": "mine", "kind": "pc"}]},
         "remote:ally1": {"on": false, "running": false, "host": "chris-ally", "ip": "100.64.0.9"},
-        "remote:pc1": {"on": true, "running": true, "host": "chris-hearth", "name": "chris-hearth", "ip": "100.72.99.97"},
+        "remote:pc1": {"on": true, "running": true, "host": "chris-hearth", "name": "chris-hearth", "ip": "100.64.20.11"},
         "remote:dad1": {"on": true, "running": true, "host": "dads-pc", "ip": "100.64.0.4"}}}).to_string()).unwrap();
     std::env::set_var("HEARTH_PRP_FIXTURE", &f);
-    assert_eq!(link::hearth_link_id_for("chris-hearth.tail0e2082.ts.net").as_deref(), Some("pc1"), "by what its remote play calls it");
-    assert_eq!(link::hearth_link_id_for("chris-hearth.tail0e2082.ts.net.").as_deref(), Some("pc1"), "with Tailscale's trailing dot");
-    assert_eq!(link::hearth_link_id_for("nvidia-pc.tail0e2082.ts.net").as_deref(), Some("pc1"), "by its Hearth Link name");
-    assert_eq!(link::hearth_link_id_for("dads-pc.tail0e2082.ts.net"), None, "a family member's PC isn't yours: its PIN is still shown to type there");
-    assert_eq!(link::hearth_link_id_for("someone-else.tail0e2082.ts.net"), None, "a PC Hearth Link doesn't know");
+    assert_eq!(link::hearth_link_id_for("chris-hearth.tail5678.ts.net").as_deref(), Some("pc1"), "by what its remote play calls it");
+    assert_eq!(link::hearth_link_id_for("chris-hearth.tail5678.ts.net.").as_deref(), Some("pc1"), "with Tailscale's trailing dot");
+    assert_eq!(link::hearth_link_id_for("nvidia-pc.tail5678.ts.net").as_deref(), Some("pc1"), "by its Hearth Link name");
+    assert_eq!(link::hearth_link_id_for("dads-pc.tail5678.ts.net"), None, "a family member's PC isn't yours: its PIN is still shown to type there");
+    assert_eq!(link::hearth_link_id_for("someone-else.tail5678.ts.net"), None, "a PC Hearth Link doesn't know");
     // Only a family member's PC may ever show a PIN; your own never do.
     assert_eq!(link::relation_of("dad1").as_deref(), Some("family"));
     assert_eq!(link::relation_of("pc1").as_deref(), Some("mine"));
-    assert_eq!(link::relation_of("ts:chris-hearth.tail0e2082.ts.net"), None, "a Tailscale-only entry is one of yours (never family)");
+    assert_eq!(link::relation_of("ts:chris-hearth.tail5678.ts.net"), None, "a Tailscale-only entry is one of yours (never family)");
 }

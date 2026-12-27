@@ -56,7 +56,7 @@ class Base(unittest.TestCase):
             return 0, ''
         self.m.cmd = cmd
         self.m.have = lambda n: n in ('podman', 'tailscale')
-        self.m.ts_ip4 = lambda: '100.84.12.7'
+        self.m.ts_ip4 = lambda: '100.64.20.18'
         self.m.lan_ip = lambda: '192.168.1.20'
         self.m.post = lambda url, text, title, priority='default', tags='': (self.posts.append((url, text, title, priority)), (True, ''))[1]
 
@@ -164,13 +164,13 @@ class Switching(Base):
 class Running(Base):
     def test_home_binds_everywhere_tailscale_binds_only_tailscale(self):
         cfg = self.m.settings()['apps']['minecraft']
-        argv = self.m.run_argv('minecraft', cfg, {}, '100.84.12.7')
+        argv = self.m.run_argv('minecraft', cfg, {}, '100.64.20.18')
         self.assertIn('25565:25565/tcp', argv)
         self.assertIn('--pull=never', argv)
         cfg['reach'] = 'tailscale'
-        argv = self.m.run_argv('minecraft', cfg, {}, '100.84.12.7')
+        argv = self.m.run_argv('minecraft', cfg, {}, '100.64.20.18')
         ps = [argv[i + 1] for i, a in enumerate(argv) if a == '-p']
-        self.assertEqual(ps, ['127.0.0.1:25565:25565/tcp', '100.84.12.7:25565:25565/tcp'])
+        self.assertEqual(ps, ['127.0.0.1:25565:25565/tcp', '100.64.20.18:25565:25565/tcp'])
         argv = self.m.run_argv('minecraft', cfg, {}, '')
         self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-p'], ['127.0.0.1:25565:25565/tcp'])
 
@@ -183,10 +183,10 @@ class Running(Base):
         self.assertEqual(self.m.mine_ips(), ['10.77.4.9'])
         argv = self.m.run_argv('minecraft', cfg, {})
         self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-p'], ['127.0.0.1:25565:25565/tcp', '10.77.4.9:25565:25565/tcp'])
-        self.m.ts_ip4 = lambda: '100.84.12.7'
+        self.m.ts_ip4 = lambda: '100.64.20.18'
         argv = self.m.run_argv('minecraft', cfg, {})
         self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-p'],
-                         ['127.0.0.1:25565:25565/tcp', '10.77.4.9:25565:25565/tcp', '100.84.12.7:25565:25565/tcp'])
+                         ['127.0.0.1:25565:25565/tcp', '10.77.4.9:25565:25565/tcp', '100.64.20.18:25565:25565/tcp'])
         got = self.m.address('minecraft', cfg, '', '192.168.1.20', 'nvidia-pc', ('nvidia-pc.hearth', '10.77.4.9'))
         self.assertEqual([a['where'] for a in got], ['Your devices', 'This PC'])
         self.assertIn('nvidia-pc.hearth:25565', got[0]['url'])

@@ -767,16 +767,16 @@ fn send(a: &mut App, target: &'static str) -> Task<Msg> {
                     let out = ex.join(format!("{id}-rigged.fbx"));
                     run("fbx", &out, "o3de")?;
                     match if o3de.is_empty() { forge::find_project("project.json", "noclip") } else { Some(std::path::PathBuf::from(&o3de)) } {
-                        Some(p) => Ok(format!("In Noclip Protocol: {} (O3DE's Asset Processor picks it up, its moves with it).", forge::copy_into(&out, &p.join("Assets/Forge"), &format!("{id}-rigged.fbx"))?.display())),
-                        None => Ok(format!("Saved {} (Noclip Protocol's O3DE project wasn't found: set it in Settings).", out.display())),
+                        Some(p) => Ok(format!("In {}: {} (O3DE's Asset Processor picks it up, its moves with it).", forge::called(&p), forge::copy_into(&out, &p.join("Assets/Forge"), &format!("{id}-rigged.fbx"))?.display())),
+                        None => Ok(format!("Saved {} (no O3DE project of yours was found: choose its folder in Settings).", out.display())),
                     }
                 }
                 "godot" => {
                     let out = ex.join(format!("{id}-rigged.glb"));
                     run("glb", &out, "godot")?;
                     match if godot.is_empty() { forge::find_project("project.godot", "gravesleep") } else { Some(std::path::PathBuf::from(&godot)) } {
-                        Some(p) => Ok(format!("In Gravesleep: {} (Godot imports it with its moves).", forge::copy_into(&out, &p.join("assets/forge"), &format!("{id}-rigged.glb"))?.display())),
-                        None => Ok(format!("Saved {} (Gravesleep's Godot project wasn't found: set it in Settings).", out.display())),
+                        Some(p) => Ok(format!("In {}: {} (Godot imports it with its moves).", forge::called(&p), forge::copy_into(&out, &p.join("assets/forge"), &format!("{id}-rigged.glb"))?.display())),
+                        None => Ok(format!("Saved {} (no Godot project of yours was found: choose its folder in Settings).", out.display())),
                     }
                 }
                 "hearth3d" => {
@@ -963,7 +963,7 @@ fn rig_side<'a>(a: &'a App) -> E<'a> {
         w::kv(&p, "Bones", segp(a, "rigBones", "usual", &[("fewer", cnt("fewer", "Fewer")), ("usual", cnt("usual", "Usual")), ("more", cnt("more", "More"))])),
         w::kv(&p, "Skin", segp(a, "rigSkin", "natural", &[("stiff", "Stiff".into()), ("natural", "Natural".into()), ("soft", "Soft".into())])),
         w::kv(&p, "Left and right", segp(a, "rigMirror", "mirror", &[("mirror", "Mirror".into()), ("each", "Each its own".into())])),
-        w::kv(&p, "For", segp(a, "rigFor", "o3de", &[("o3de", "O3DE · Noclip".into()), ("godot", "Godot".into()), ("unity", "Unity".into()), ("any", "Any".into())])),
+        w::kv(&p, "For", segp(a, "rigFor", "o3de", &[("o3de", if a.pr.noclip { "O3DE · Noclip" } else { "O3DE" }.into()), ("godot", "Godot".into()), ("unity", "Unity".into()), ("any", "Any".into())])),
     ]
     .spacing(2.0);
     let running = a.status.pointer("/running/id").and_then(Value::as_str) == Some(&format!("{}@rig", a.rg.id));
@@ -1165,8 +1165,8 @@ fn rig_right<'a>(a: &'a App) -> E<'a> {
     let names = column![cap(&p, "Names"), w::kv(&p, "Bone names", segp(a, "rigNames", "plain", &[("plain", "Plain".into()), ("mixamo", "Mixamo".into()), ("unreal", "Unreal".into())]))];
     let send = column![
         cap(&p, "Send it to"),
-        target(&p, "Noclip Protocol (O3DE) · .fbx rigged".into(), Msg::Rig(RMsg::Send("o3de"))),
-        target(&p, "Godot · .glb rigged · Gravesleep".into(), Msg::Rig(RMsg::Send("godot"))),
+        target(&p, if a.pr.noclip { "Noclip Protocol (O3DE) · .fbx rigged" } else { "O3DE · .fbx rigged" }.into(), Msg::Rig(RMsg::Send("o3de"))),
+        target(&p, if a.pr.gravesleep { "Godot · .glb rigged · Gravesleep" } else { "Godot · .glb rigged" }.into(), Msg::Rig(RMsg::Send("godot"))),
         target(&p, "Hearth 3D · open and keep working".into(), Msg::Rig(RMsg::Send("hearth3d"))),
         target(&p, "Save as… .glb .fbx".into(), Msg::Menu("rigsave")),
     ]
@@ -1544,8 +1544,8 @@ fn anim_right<'a>(a: &'a App) -> E<'a> {
     let nm = arr(&a.rg.moves, "moves").iter().filter(|m| s(m, "state") == "made").count();
     let mut send = column![
         cap(&p, "Send it to"),
-        target(&p, format!("Noclip Protocol (O3DE) · .fbx + {nm} moves"), Msg::Rig(RMsg::Send("o3de"))),
-        target(&p, "Godot · .glb + moves · Gravesleep".into(), Msg::Rig(RMsg::Send("godot"))),
+        target(&p, format!("{} · .fbx + {nm} moves", if a.pr.noclip { "Noclip Protocol (O3DE)" } else { "O3DE" }), Msg::Rig(RMsg::Send("o3de"))),
+        target(&p, if a.pr.gravesleep { "Godot · .glb + moves · Gravesleep" } else { "Godot · .glb + moves" }.into(), Msg::Rig(RMsg::Send("godot"))),
         target(&p, "Save as… .glb .fbx · each move named".into(), Msg::Menu("animsave")),
     ]
     .spacing(8.0);

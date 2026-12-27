@@ -481,7 +481,7 @@ def browser():
         say('BROWSER %-28s %s ms' % (name, a.get('ms')))
         time.sleep(3)
         shot(name)
-        print(session('pkill -f /tmp/watch.py; cat /tmp/watch.txt; tail -5 /tmp/app.log')[0][-6000:], flush=True)
+        print(session('pkill -f /tmp/watc[h].py; sleep 0.3; cat /tmp/watch.txt; tail -5 /tmp/app.log')[0][-6000:], flush=True)
         windows_closed()
         pc.until('! pgrep -f hearth-browser/firefox/firefox', 20)
     pc.run(cold, 60)
@@ -952,7 +952,7 @@ def firststart():
         time.sleep(3)
         shot('first-' + name)
         if name == 'browser':
-            print(session('pkill -u %s -f /tmp/watch.py; cut -c1-1500 /tmp/watch.txt | head -60; tail -20 /tmp/app.log' % ME)[0], flush=True)
+            print(session('pkill -u %s -f /tmp/watc[h].py; sleep 0.3; cut -c1-1500 /tmp/watch.txt | head -60; tail -20 /tmp/app.log' % ME)[0], flush=True)
 
 
 def idle():

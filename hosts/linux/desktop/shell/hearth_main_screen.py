@@ -57,7 +57,7 @@ def pick(screens, path=None):
 # ------------------------------------------------------------------ the cooler's screen and "screen off when idle"
 #
 # Settings › Power's "Turn the screen off after" and Server mode's dark screen turn the screens off with
-# hearth-screen-power. A cooler's little screen stays on then (chris-hearth, Dec 17, 2026: DP-3, his Nautilus LCD,
+# hearth-screen-power. A cooler's little screen stays on then (the owner's PC, Dec 17, 2026: DP-3, his Nautilus LCD,
 # kept going dark), unless you choose otherwise in Hearth Cooler Screen or Settings › Hearth › Cooler screen ("Turn off
 # with the other screens when the PC is idle", cooler-screen.json "offIdle", off unless you turn it on). Read only.
 
