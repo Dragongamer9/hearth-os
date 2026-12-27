@@ -10,6 +10,9 @@ publish = false
 libc = "0.2"
 serde_json = "1"
 sha2 = "0.10"
+# One file, signed (package.rs): what it's signed with, and its files as a squashfs.
+ed25519-dalek = "2"
+backhand = { version = "0.23", default-features = false, features = ["zstd"] }
 flate2 = "1"
 ruzstd = "0.7"
 lzma-rs = "0.3"

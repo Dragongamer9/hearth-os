@@ -75,12 +75,19 @@ pub fn scripts(p: &Package) -> (BTreeSet<&'static str>, BTreeSet<&'static str>, 
 
 pub fn look(p: &Package) -> std::io::Result<Value> {
     let (mut menu, mut commands, mut services, mut own_services, mut setuid, mut cant, mut size) = (vec![], vec![], vec![], vec![], vec![], BTreeSet::new(), 0u64);
+    let (mut full_rights, mut printer) = (vec![], false);
     let (mut never, mut modules, mut kernel) = (None::<&str>, false, false);
     p.each(&mut |e, r| {
         let s = e.path.display().to_string();
         let name = s.rsplit('/').next().unwrap_or("").to_string();
         let file = e.what == What::File;
-        if file {
+        if file && s.ends_with(".service") && s.contains("systemd/system/") {
+            let mut t = String::new();
+            size += std::io::Read::read_to_string(r, &mut t).unwrap_or(0) as u64;
+            if !["User=", "DynamicUser=yes", "DynamicUser=true"].iter().any(|w| t.lines().any(|l| l.starts_with(w))) {
+                full_rights.push(s.rsplit('/').next().unwrap_or("").to_string());
+            }
+        } else if file {
             size += std::io::copy(r, &mut std::io::sink())?;
         }
         if e.what == What::Dir {
@@ -110,6 +117,9 @@ pub fn look(p: &Package) -> std::io::Result<Value> {
         if s.starts_with("boot/vmlinuz") || dir.ends_with("/kernel/") || s.ends_with("/vmlinuz") {
             kernel = true;
         }
+        if s.contains("lib/cups/") || s.starts_with("usr/share/ppd/") || s.contains("share/cups/model/") {
+            printer = true;
+        }
         if s.contains("lib/modules/") && s.contains(".ko") || s.ends_with("/dkms.conf") {
             modules = true;
         }
@@ -127,6 +137,14 @@ pub fn look(p: &Package) -> std::io::Result<Value> {
     } else if p.get("essential") == "yes" || ["glibc", "libc6", "systemd", "filesystem", "linux-firmware"].contains(&p.get("name")) {
         never = Some("It's a part every system is made of. Hearth has its own.");
     }
+    if ["steam", "steam-launcher", "steam-installer", "steam-libs"].contains(&p.get("name")) {
+        never = Some("Steam is in the Hearth Store already, made for this PC: get it there.");
+    }
+    if printer && menu.is_empty() && commands.is_empty() {
+        never = Some("It's a printer's driver: a part of the system's printing, not an app. Most printers work in Hearth without one: Settings, Printers.");
+    } else if printer {
+        cant.insert("the printer's driver in it");
+    }
     let depends = p.get("depends").to_string();
     if never.is_none() && menu.is_empty() && commands.is_empty() && services.is_empty() && own_services.is_empty() && size < 100_000 && (depends.contains("linux-image-") || depends.contains("-dkms")) {
         never = Some("It only brings a kernel or a driver along: a part of a system, not an app.");
@@ -134,7 +152,7 @@ pub fn look(p: &Package) -> std::io::Result<Value> {
     let (does, not, unknown) = scripts(p);
     cant.extend(not);
     Ok(json!({"kind": p.kind, "name": p.get("name"), "version": p.get("version"), "about": p.get("about").lines().next().unwrap_or(""), "maker_says": p.get("maker"), "site": p.get("site"),
-        "size": size, "needs": depends, "menu": menu, "commands": commands, "services": services, "user_services": own_services, "setuid_taken_off": setuid, "cant_come": cant, "never": never,
+        "size": size, "needs": depends, "menu": menu, "commands": commands, "services": services, "user_services": own_services, "services_with_full_rights": full_rights, "setuid_taken_off": setuid, "cant_come": cant, "never": never,
         "scripts": {"how_many": p.scripts.len(), "hearth_does": does, "cant_tell": unknown.len(), "lines": unknown.iter().take(12).collect::<Vec<_>>()}}))
 }
 

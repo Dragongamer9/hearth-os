@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use crate::{e2s, root, screen, KINDS};
+use crate::{e2s, installed, root, screen};
 
 type R<T> = Result<T, String>;
 
@@ -27,8 +27,35 @@ fn read_app(id: &str) -> R<Value> {
     if id.contains('/') {
         return Err("that's no app's name".into());
     }
+    // One that's installed (its file says how it's started), or one that was just made.
+    if let Ok(t) = std::fs::read(installed::run_dir().join(format!("{id}.json"))) {
+        let m: Value = serde_json::from_slice(&t).map_err(e2s)?;
+        let mut a = m["run"].clone();
+        a["installed"] = json!(id);
+        return Ok(a);
+    }
     let p = root().join("apps").join(id).join("app.json");
     serde_json::from_slice(&std::fs::read(&p).map_err(|_| format!("there's no app {id}"))?).map_err(e2s)
+}
+
+/// Where an app's parts lie: in folders while it's being made, in opened packages once it's installed.
+struct Places {
+    /// Light: its files.
+    files: PathBuf,
+    /// With its own little system: what that's made of, the lowest first.
+    layers: Vec<PathBuf>,
+    /// Nix's: where /nix/store/... is found.
+    stores: Vec<PathBuf>,
+}
+
+fn places(app: &Value) -> Places {
+    let kind = app["kind"].as_str().unwrap_or("");
+    if let Some(id) = app["installed"].as_str() {
+        let me = installed::at(id);
+        return Places { files: me.clone(), layers: vec![installed::at(&format!("system.{kind}")), installed::at(&format!("system.{kind}-common")), me.clone()], stores: vec![me, installed::at("nix.driver")] };
+    }
+    let (dir, base) = (root().join("apps").join(app["id"].as_str().unwrap_or("-")), root().join("base"));
+    Places { files: dir.join("files"), layers: vec![base.join(kind), base.join(format!("{kind}-common")), dir.join("own/layer")], stores: vec![base.join("nix-store"), base.join("nix")] }
 }
 
 /// Everything that's mounted on this PC.
@@ -67,12 +94,11 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
     let mut a: Vec<String> = ["--unshare-user", "--unshare-pid", "--unshare-ipc", "--die-with-parent"].map(String::from).to_vec();
     let mut add = |l: &[&str]| a.extend(l.iter().map(|s| s.to_string()));
     let id = app["id"].as_str().unwrap_or("");
-    let dir = root().join("apps").join(id);
+    let at_ = places(app);
     let mut libs = Vec::new();
     let how = app["how"].as_str().unwrap_or("");
     if how == "own" {
-        let k = KINDS.iter().find(|k| k.id == app["kind"]).ok_or("what it stands on isn't here")?;
-        for l in [root().join("base").join(k.id), root().join("base").join(format!("{}-common", k.id)), dir.join("own/layer")] {
+        for l in &at_.layers {
             add(&["--overlay-src", &l.to_string_lossy()]);
         }
         add(&["--tmp-overlay", "/"]);
@@ -84,7 +110,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
         }
     } else {
         // Hearth's own top folders, and the app's files in their places over them.
-        let files = dir.join("files");
+        let files = if how == "nix" { PathBuf::from("/nowhere") } else { at_.files.clone() };
         let under = mounts();
         for e in std::fs::read_dir("/").map_err(e2s)?.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
@@ -119,7 +145,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
             }
         }
         for p in app["paths"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-            let real = ["base/nix-store", "base/nix"].iter().map(|r| root().join(r).join(p.trim_start_matches('/'))).find(|x| x.symlink_metadata().is_ok()).ok_or(format!("a part of it is gone: {p}"))?;
+            let real = at_.stores.iter().map(|r| r.join(p.trim_start_matches('/'))).find(|x| x.symlink_metadata().is_ok()).ok_or(format!("a part of it is gone: {p}"))?;
             match std::fs::read_link(&real) {
                 Ok(to) => add(&["--symlink", &to.to_string_lossy(), p]),
                 Err(_) => add(&["--ro-bind", &real.to_string_lossy(), p]),
@@ -134,6 +160,10 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
     }
     if Path::new("/tmp/.X11-unix").exists() {
         add(&["--ro-bind", "/tmp/.X11-unix", "/tmp/.X11-unix"]);
+    }
+    // The system's message bus, as every app has it: battery, network, "don't sleep now". What may be asked there is asked of the person.
+    if Path::new("/run/dbus/system_bus_socket").exists() {
+        add(&["--ro-bind", "/run/dbus/system_bus_socket", "/run/dbus/system_bus_socket"]);
     }
     // Where Nix's programs look for the driver, as on NixOS.
     if let Some(gl) = app["gl"][0].as_str() {
@@ -156,7 +186,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
     if how == "own" {
         // The person is somebody in it too, beside its own accounts.
         let mut t = String::new();
-        for l in ["base/{}", "base/{}-common"].iter().map(|x| root().join(x.replace("{}", app["kind"].as_str().unwrap_or("")))).chain([dir.join("own/layer")]) {
+        for l in &at_.layers {
             if let Ok(x) = std::fs::read_to_string(l.join("etc/passwd")) {
                 t = x;
             }
@@ -186,14 +216,12 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
 
 /// Where one of its files really is.
 fn file(app: &Value, p: &str) -> Option<PathBuf> {
-    let dir = root().join("apps").join(app["id"].as_str()?);
-    let kind = app["kind"].as_str()?;
-    let mut at = vec![dir.join("own/layer"), dir.join("files"), root().join(format!("base/{kind}-common")), root().join("base").join(kind)];
-    at.retain(|d| (app["how"] == "own") != d.ends_with("files"));
-    at.into_iter()
-        .map(|d| d.join(p))
-        .find(|x| x.exists())
-        .or_else(|| app["out"].as_array()?.iter().filter_map(Value::as_str).map(|o| root().join("base/nix-store").join(o.trim_start_matches('/')).join(p.trim_start_matches("usr/"))).find(|x| x.exists()))
+    let at = places(app);
+    match app["how"].as_str()? {
+        "own" => at.layers.iter().rev().map(|d| d.join(p)).find(|x| x.exists()),
+        "nix" => app["out"].as_array()?.iter().filter_map(Value::as_str).flat_map(|o| at.stores.iter().map(move |s| s.join(o.trim_start_matches('/')))).map(|o| o.join(p.trim_start_matches("usr/"))).find(|x| x.exists()),
+        _ => Some(at.files.join(p)).filter(|x| x.exists()),
+    }
 }
 
 /// A desktop entry's or a service's command, as words, without what's filled in later (%U).
@@ -239,8 +267,15 @@ fn exec_of(text: &str, part: &str, key: &str) -> Option<Vec<String>> {
         .filter(|c| !c.is_empty())
 }
 
+/// Its menu entries that people see, as they are: (the file's name, its text).
+pub fn entries(app: &Value) -> Vec<(String, String)> {
+    let l = app["main"]["desktops"].as_array().into_iter().flatten().filter_map(Value::as_str);
+    l.filter_map(|d| Some((d.to_string(), std::fs::read_to_string(file(app, &format!("usr/share/applications/{d}"))?).ok()?))).collect()
+}
+
 pub fn start(id: &str, cmd: &[&str]) -> R<()> {
     let app = read_app(id)?;
+    let cmd = cmd.strip_prefix(&["--"]).unwrap_or(cmd);
     let get = |k: &str| std::env::var(k).ok();
     let uid = unsafe { libc::getuid() };
     let run: PathBuf = get("XDG_RUNTIME_DIR").unwrap_or(format!("/run/user/{uid}")).into();
@@ -251,6 +286,7 @@ pub fn start(id: &str, cmd: &[&str]) -> R<()> {
         a.extend(["/bin/sh", "-c", UNTIL_ALL_END].map(String::from));
         a.extend(main_command(&app)?.1)
     } else {
+        a.extend(["/bin/sh", "-c", UNTIL_ALL_END].map(String::from));
         a.extend(cmd.iter().map(|s| s.to_string()))
     }
     use std::os::unix::process::CommandExt;
@@ -312,6 +348,7 @@ pub fn try_it(id: &str) -> R<Value> {
         crate::tail(&String::from_utf8_lossy(&t))
     };
     let begun = Instant::now();
+    let before = listening();
     if what == "command" {
         let mut last = String::new();
         for a in ["--version", "--help", "-V", "version"] {
@@ -363,9 +400,36 @@ pub fn try_it(id: &str) -> R<Value> {
         std::fs::create_dir_all(&to).map_err(e2s)?;
         s.picture(&to.join(format!("{id}-{}.png", app["how"].as_str().unwrap_or(""))));
     }
-    let ok = ended.is_none() && (what == "service" || !seen.is_empty());
+    // Used a little: does it answer a key or a click?
+    let mut used = Value::Null;
+    if ended.is_none() && !seen.is_empty() {
+        used = s.use_it();
+        if let Some(s) = c.try_wait().map_err(e2s)? {
+            ended = Some(s.to_string());
+        }
+        s.picture(&root().join("pictures").join(format!("{id}-{}-used.png", app["how"].as_str().unwrap_or(""))));
+    }
+    let listens: Vec<u16> = if what == "service" { listening().into_iter().filter(|p| !before.contains(p)).collect() } else { vec![] };
+    let ok = ended.is_none() && (what == "service" || used["ok"] == true);
     screen::end(&mut c);
-    Ok(json!({"ok": ok, "what": what, "ran": cmd.join(" "), "windows": seen, "after_seconds": after, "ended": ended, "said": said()}))
+    Ok(json!({"ok": ok, "what": what, "ran": cmd.join(" "), "windows": seen, "used": used, "listens_on": listens, "after_seconds": after, "ended": ended, "said": said()}))
+}
+
+/// The ports something waits on.
+fn listening() -> Vec<u16> {
+    ["tcp", "tcp6", "udp", "udp6"]
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(format!("/proc/net/{f}")).ok())
+        .flat_map(|t| {
+            t.lines()
+                .skip(1)
+                .filter_map(|l| {
+                    let w: Vec<&str> = l.split_whitespace().collect();
+                    (["0A", "07"].contains(w.get(3)?)).then(|| u16::from_str_radix(w[1].rsplit(':').next()?, 16).ok()).flatten()
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 #[cfg(test)]

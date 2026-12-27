@@ -3,6 +3,13 @@
 //!
 //!   hearth-convert look WHAT            what it is, what comes along, what can't. Runs nothing of it
 //!   hearth-convert make WHAT [--own]    light first, tried; then with its own little system, tried. What came out is said as JSON
+//!   hearth-convert pack ID              one signed .hearth of what was made (and of the small system it stands on, once); where they are
+//!   hearth-convert check FILE           who made a .hearth, what's in it. Refused: one that was changed, isn't whole, isn't signed
+//!   hearth-convert install FILE...      puts them in, all or nothing, by one write
+//!   hearth-convert back                 one press back: all the last change changed, together
+//!   hearth-convert remove ID            off this PC
+//!   hearth-convert start                what's installed is there for this start
+//!   hearth-convert try ID               starts it where nobody sees it, uses it a little, and says what happened
 //!   hearth-convert run ID [COMMAND...]  starts it (as the person who asks)
 //!
 //! WHAT: a file, an address, or deb:NAME, rpm:NAME, arch:NAME, nix:NAME (from that distribution). All of it is in $HEARTH_CONVERT (/data/convert).
@@ -11,6 +18,8 @@ mod boxed;
 #[path = "../../init/src/elf.rs"]
 mod elf;
 mod get;
+mod installed;
+mod package;
 mod read;
 mod screen;
 mod view;
@@ -55,13 +64,13 @@ struct Kind {
 
 const KINDS: [Kind; 3] = [
     Kind { id: "deb", image: ("public.ecr.aws", "docker/library/debian", "trixie"), cache: "/var/cache/apt/archives",
-        common: "printf '#!/bin/sh\\nexit 101\\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d; apt-get update && apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgl1 libgles2 libglx-mesa0 mesa-vulkan-drivers fonts-dejavu-core ca-certificates xkb-data libasound2-plugins",
+        common: "printf '#!/bin/sh\\nexit 101\\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d; apt-get update && apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgl1 gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-adw-1 librsvg2-common adwaita-icon-theme libqt6widgets6 qt6-wayland python3-gi libgles2 libglx-mesa0 mesa-vulkan-drivers fonts-dejavu-core ca-certificates xkb-data libasound2-plugins",
         get: "apt-get install -y --download-only {}", install: "apt-get install -y {}", by_name: "cd /x && apt-get download NAME" },
     Kind { id: "rpm", image: ("quay.io", "fedora/fedora", "43"), cache: "/var/cache/libdnf5",
-        common: "echo keepcache=1 >> /etc/dnf/dnf.conf; dnf install -y --setopt=install_weak_deps=False mesa-dri-drivers mesa-libEGL mesa-libGL libglvnd-gles libglvnd-egl libglvnd-glx mesa-libgbm mesa-vulkan-drivers dejavu-sans-fonts xkeyboard-config",
+        common: "echo keepcache=1 >> /etc/dnf/dnf.conf; dnf install -y --setopt=install_weak_deps=False mesa-dri-drivers mesa-libEGL mesa-libGL libglvnd-gles libglvnd-egl libglvnd-glx mesa-libgbm mesa-vulkan-drivers dejavu-sans-fonts xkeyboard-config gtk3 gtk4 libadwaita librsvg2 adwaita-icon-theme qt6-qtbase-gui qt6-qtwayland python3-gobject",
         get: "dnf install -y --setopt=keepcache=1 --downloadonly {}", install: "dnf install -y -C {}", by_name: "cd /x && dnf download --arch x86_64 --arch noarch NAME" },
     Kind { id: "arch", image: ("ghcr.io", "archlinux/archlinux", "base"), cache: "/var/cache/pacman/pkg",
-        common: "(pacman-key --init && pacman-key --populate archlinux) >/dev/null 2>&1; pacman -Syu --noconfirm --disable-sandbox && pacman -S --noconfirm --needed --disable-sandbox mesa libglvnd vulkan-swrast vulkan-icd-loader ttf-dejavu xkeyboard-config",
+        common: "(pacman-key --init && pacman-key --populate archlinux) >/dev/null 2>&1; pacman -Syu --noconfirm --disable-sandbox && pacman -S --noconfirm --needed --disable-sandbox mesa libglvnd vulkan-swrast vulkan-icd-loader ttf-dejavu xkeyboard-config gtk3 gtk4 libadwaita librsvg adwaita-icon-theme qt6-base qt6-wayland python-gobject",
         get: "pacman -U -w --noconfirm --disable-sandbox {}", install: "pacman -U --noconfirm --disable-sandbox {}", by_name: "pacman -Swdd --noconfirm --disable-sandbox --cachedir /x NAME" },
 ];
 
@@ -423,6 +432,7 @@ fn make(what: &str, only_own: bool) -> R<Value> {
     let got = (code == 0).then_some(()).ok_or(tail(&t));
     let mut out = json!({"id": id, "found": found, "light": {}, "own": {}});
     let (d, n, s) = found_main(&found);
+    let sum = get::sum(&file)?;
     // 2, 3: light, and tried
     if !only_own {
         say("light", "tried on what Hearth has, nothing of it run while putting it together");
@@ -451,7 +461,7 @@ fn make(what: &str, only_own: bool) -> R<Value> {
             }
             take_out(&p, &files, None, true).map_err(e2s)?;
             let (added, missed) = libraries(&files, &[pool.join("files"), k.base(), k.common_dir()], &pool.join("read"))?;
-            let m = json!({"id": id, "how": "light", "kind": k.id, "main": {"desktops": d, "command": n, "service": s}});
+            let m = json!({"id": id, "how": "light", "found": found, "version": p.get("version"), "where": what, "sha256": sum, "kind": k.id, "main": {"desktops": d, "command": n, "service": s}});
             write_json(&app.join("app.json"), &m)?;
             Ok(json!({"libraries_added": added, "parts_that_miss_something": missed, "size": size_of(&files), "tried": view::try_it(&id)?}))
         })();
@@ -475,10 +485,15 @@ fn make(what: &str, only_own: bool) -> R<Value> {
         out["kind"] = json!("neither");
         return Ok(out);
     }
-    write_json(&app.join("app.json"), &json!({"id": id, "how": "own", "kind": k.id, "main": {"desktops": d, "command": n, "service": s}}))?;
+    write_json(&app.join("app.json"), &json!({"id": id, "how": "own", "found": found, "version": p.get("version"), "where": what, "sha256": sum, "kind": k.id, "main": {"desktops": d, "command": n, "service": s}}))?;
     let tried = view::try_it(&id)?;
     out["kind"] = json!(if tried["ok"] == true { "own" } else { "neither" });
-    out["own"] = json!({"size": size_of(&layer), "shared": size_of(&k.base()) + size_of(&k.common_dir()), "tried": tried, "its_tools_said": tail(&t)});
+    // What it asks on the system's message bus, that no part of Hearth answers.
+    let names = |d: &Path| -> BTreeSet<String> {
+        std::fs::read_dir(d.join("usr/share/dbus-1/system-services")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().trim_end_matches(".service").to_string()).collect()
+    };
+    let behind: Vec<String> = names(&layer).difference(&names(Path::new("/"))).cloned().collect();
+    out["own"] = json!({"services_that_stay_behind": behind, "size": size_of(&layer), "shared": size_of(&k.base()) + size_of(&k.common_dir()), "tried": tried, "its_tools_said": tail(&t)});
     out["seconds"] = json!(begun.elapsed().as_secs());
     Ok(out)
 }
@@ -615,13 +630,69 @@ fn nix(name: &str, begun: Instant) -> R<Value> {
     let (size, driver): (u64, u64) = (sizes[..itself].iter().sum(), sizes[itself..].iter().sum());
     write_json(
         &app.join("app.json"),
-        &json!({"id": id, "how": "nix", "kind": "nix", "paths": all, "out": mine, "gl": gl, "main": {"desktops": menu, "command": main, "service": Value::Null, "window": window.is_some()}}),
+        &json!({"id": id, "how": "nix", "kind": "nix", "found": about, "version": about["version"], "where": LIST, "own_paths": &all[..itself], "driver_paths": &all[itself..], "paths": all, "out": mine, "gl": gl, "main": {"desktops": menu, "command": main, "service": Value::Null, "window": window.is_some()}}),
     )?;
     let tried = view::try_it(&id)?;
     Ok(
         json!({"id": id, "kind": if tried["ok"] == true { "light" } else { "neither" }, "found": {"about": about, "menu": menu, "commands": cmds.iter().take(12).collect::<Vec<_>>(), "services": services, "free": free}, "to_build": to_build,
         "light": {"size": size, "driver": driver, "parts": itself, "tried": tried}, "seconds": begun.elapsed().as_secs()}),
     )
+}
+
+/// The manifest of what was made, and the package files: the app's own, and those it stands on.
+fn pack(id: &str) -> R<Value> {
+    let app: Value = serde_json::from_slice(&std::fs::read(root().join("apps").join(id).join("app.json")).map_err(|_| format!("there's no app {id}"))?).map_err(e2s)?;
+    let key = package::own_key(&root().join("key"))?;
+    let out = root().join("out");
+    std::fs::create_dir_all(&out).map_err(e2s)?;
+    let (how, kind, dir, base) = (app["how"].as_str().unwrap_or(""), app["kind"].as_str().unwrap_or(""), root().join("apps").join(id), root().join("base"));
+    let mut needs = Vec::new();
+    let mut files = Vec::new();
+    // What it stands on: made once, and it needs just that one.
+    let mut library = |lib: &str, version: &str, trees: &[(PathBuf, String)], over: &[PathBuf]| -> R<()> {
+        let to = out.join(format!("{lib}-{version}.hearth"));
+        let m = if to.exists() {
+            package::open(&to)?.manifest
+        } else {
+            say("pack", &format!("{lib}, shared by all that stand on it"));
+            package::write(&to, json!({"id": lib, "name": lib, "version": version, "library": true, "for": {"os": ["scratch"], "cpu": "x86_64"}, "may": [], "converted": {"from": kind}}), trees, over, &key)?
+        };
+        needs.push(json!({"id": lib, "exactly": m["files"]["sha256"]}));
+        files.push(to.display().to_string());
+        Ok(())
+    };
+    let (mut trees, mut over) = (vec![(dir.join("files"), String::new())], vec![]);
+    if how == "own" {
+        let d: String = std::fs::read_to_string(base.join(kind).with_extension("done")).map_err(e2s)?.chars().take(12).collect();
+        let (b, c) = (base.join(kind), base.join(format!("{kind}-common")));
+        library(&format!("system.{kind}"), &d, &[(b.clone(), String::new())], &[])?;
+        library(&format!("system.{kind}-common"), &d, &[(c.clone(), String::new())], &[b.clone()])?;
+        trees = vec![(dir.join("own/layer"), String::new())];
+        over = vec![b, c];
+    } else if how == "nix" {
+        let real = |p: &str| ["nix-store", "nix"].iter().map(|r| base.join(r).join(p.trim_start_matches('/'))).find(|x| x.symlink_metadata().is_ok()).ok_or(format!("a part of it is gone: {p}"));
+        let list = |k: &str| -> R<Vec<(PathBuf, String)>> { app[k].as_array().into_iter().flatten().filter_map(Value::as_str).map(|p| Ok((real(p)?, p.trim_start_matches('/').to_string()))).collect() };
+        if let Some(gl) = app["gl"][0].as_str() {
+            library("nix.driver", &gl.trim_start_matches("/nix/store/").chars().take(12).collect::<String>(), &list("driver_paths")?, &[])?;
+        }
+        trees = list("own_paths")?;
+    }
+    let text = |k: &str| app["found"][k].as_str().unwrap_or("").to_string();
+    let menu: serde_json::Map<String, Value> = view::entries(&app).into_iter().map(|(n, t)| (n, json!(t))).collect();
+    // (a version as Hearth can use it: Debian's have a number and ":" in front, some a space)
+    let version: String = app["version"].as_str().unwrap_or("1").chars().map(|c| if c.is_ascii_alphanumeric() || ".+-_~:".contains(c) { c } else { '-' }).collect();
+    let me = format!("converted.{}", id.replacen('-', ".", 1));
+    let to = out.join(format!("{me}-{version}.hearth"));
+    say("pack", &me);
+    let mut run = app.clone();
+    for k in ["found", "own_paths", "driver_paths", "id"] {
+        run.as_object_mut().unwrap().remove(k);
+    }
+    let m = json!({"id": me, "name": text("name"), "version": version, "maker": text("maker_says"), "site": text("site"), "licence": text("licence"), "about": text("about"), "for": {"os": ["scratch"], "cpu": "x86_64"},
+        "needs": needs, "menu": menu, "may": ["your files", "the internet"], "run": run, "converted": {"from": kind, "name": text("name"), "version": app["version"], "where": app["where"], "sha256": app["sha256"]}});
+    let m = package::write(&to, m, &trees, &over, &key)?;
+    files.push(to.display().to_string());
+    Ok(json!({"id": me, "version": version, "files": files, "size": m["files"]["size"]}))
 }
 
 fn main() {
@@ -631,6 +702,15 @@ fn main() {
         ["look", what] => fetch(what).and_then(|f| std::fs::read(f).map_err(e2s)).and_then(|d| Package::read(&d)).and_then(|p| words::look(&p).map_err(e2s)),
         ["make", what] => make(what, false),
         ["make", what, "--own"] => make(what, true),
+        ["pack", id] => pack(id),
+        ["check", f] => package::open(Path::new(f))
+            .and_then(|o| Ok(json!({"who": installed::who(&o)?, "id": o.manifest["id"], "version": o.manifest["version"], "may": o.manifest["may"], "needs": o.manifest["needs"], "size": o.manifest["files"]["size"]}))),
+        ["install", "--anyone", ref f @ ..] if !f.is_empty() => installed::install(f, true),
+        ["install", ref f @ ..] if !f.is_empty() => installed::install(f, false),
+        ["back"] => installed::back(),
+        ["remove", id] => installed::remove(id),
+        ["start"] => installed::use_all(),
+        ["try", id] => view::try_it(id),
         ["run", id, ref cmd @ ..] => view::start(id, cmd).map(|()| Value::Null),
         _ => Err("hearth-convert look|make WHAT, or run ID".into()),
     };

@@ -5,12 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use wayland_client::{
-    event_created_child,
-    protocol::{wl_registry, wl_seat},
-    Connection, Dispatch, Proxy, QueueHandle,
-};
+use wayland_client::{event_created_child, protocol::wl_registry, Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{zwlr_foreign_toplevel_handle_v1 as handle, zwlr_foreign_toplevel_manager_v1 as manager};
+use wayland_protocols_wlr::virtual_pointer::v1::client::{zwlr_virtual_pointer_manager_v1 as pointers, zwlr_virtual_pointer_v1 as pointer};
 
 pub struct Screen {
     comp: Child,
@@ -131,6 +128,99 @@ impl Screen {
     }
 }
 
+impl Screen {
+    fn command(&self, c: &[&str]) -> bool {
+        let mut x = Command::new(c[0]);
+        x.args(&c[1..]).env_clear().env("PATH", "/usr/bin:/bin").env("XDG_RUNTIME_DIR", &self.dir).env("WAYLAND_DISPLAY", &self.wayland).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        as_who(&mut x, self.who).status().is_ok_and(|s| s.success())
+    }
+
+    /// The screen as it is now: how wide, and its dots.
+    fn dots(&self) -> Option<(usize, usize, Vec<u8>)> {
+        let to = self.dir.join("shot.ppm");
+        self.command(&["grim", "-t", "ppm", &to.to_string_lossy()]).then_some(())?;
+        let d = std::fs::read(&to).ok()?;
+        let (mut at, mut n) = (0, vec![]);
+        while n.len() < 4 {
+            let e = at + d[at..].iter().position(|b| b.is_ascii_whitespace())?;
+            n.push(String::from_utf8_lossy(&d[at..e]).into_owned());
+            at = e + 1;
+        }
+        Some((n[1].parse().ok()?, n[2].parse().ok()?, d[at..].to_vec()))
+    }
+
+    /// Uses the app a little, as a person would try whether it's alive: keys, then a click, until the picture changes by more than it does by
+    /// itself (a blinking line isn't an answer).
+    pub fn use_it(&self) -> serde_json::Value {
+        let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+        let apart = |a: &Option<(usize, usize, Vec<u8>)>, b: &Option<(usize, usize, Vec<u8>)>| match (a, b) {
+            (Some(a), Some(b)) if a.2.len() == b.2.len() => a.2.chunks(3).zip(b.2.chunks(3)).filter(|(x, y)| x.iter().zip(*y).any(|(p, q)| p.abs_diff(*q) > 12)).count(),
+            _ => 0,
+        };
+        let mut alone = 0;
+        let mut last = self.dots();
+        for _ in 0..3 {
+            wait(1200);
+            let now = self.dots();
+            alone = apart(&last, &now).max(alone);
+            last = now;
+        }
+        if alone > 5000 {
+            return serde_json::json!({"ok": true, "how": "it moves by itself", "dots": alone});
+        }
+        let Some((w, h, _)) = last else { return serde_json::json!({"ok": false, "how": "no picture of it could be made"}) };
+        let (w, h) = (w as u32, h as u32);
+        let ways: [(&str, Box<dyn Fn() -> bool>); 7] = [
+            ("the Tab key", Box::new(|| self.command(&["wtype", "-k", "Tab"]))),
+            ("typing 7", Box::new(|| self.command(&["wtype", "7"]))),
+            ("the arrow down", Box::new(|| self.command(&["wtype", "-k", "Down"]))),
+            ("a click in the middle", Box::new(move || self.click(w / 2, h / 2, w, h))),
+            ("a click lower down", Box::new(move || self.click(w / 2, h * 2 / 3, w, h))),
+            ("the F10 key", Box::new(|| self.command(&["wtype", "-k", "F10"]))),
+            ("a click with the right button", Box::new(move || self.press(w / 2, h / 2, w, h, 0x111))),
+        ];
+        for (how, f) in ways {
+            let before = self.dots();
+            let went = f();
+            wait(1500);
+            let n = apart(&before, &self.dots());
+            if went && n > (alone * 3).max(120) {
+                return serde_json::json!({"ok": true, "how": how, "dots": n});
+            }
+        }
+        serde_json::json!({"ok": false, "how": "it's there, and answered no key and no click", "by_itself": alone})
+    }
+
+    fn click(&self, x: u32, y: u32, w: u32, h: u32) -> bool {
+        self.press(x, y, w, h, 0x110)
+    }
+
+    fn press(&self, x: u32, y: u32, w: u32, h: u32, button: u32) -> bool {
+        let go = || -> Option<()> {
+            let c = Connection::from_socket(std::os::unix::net::UnixStream::connect(self.dir.join(&self.wayland)).ok()?).ok()?;
+            let mut q = c.new_event_queue();
+            c.display().get_registry(&q.handle(), ());
+            let mut l = List::default();
+            q.roundtrip(&mut l).ok()?;
+            let p = l.1.as_ref()?.create_virtual_pointer(None, &q.handle(), ());
+            let state = wayland_client::protocol::wl_pointer::ButtonState::Pressed;
+            for (n, s) in [(0, None), (1, None), (2, Some(state)), (3, Some(wayland_client::protocol::wl_pointer::ButtonState::Released))] {
+                match s {
+                    None => p.motion_absolute(n * 50, x + n, y, w, h),
+                    Some(s) => p.button(n * 50, button, s),
+                }
+                p.frame();
+                q.roundtrip(&mut l).ok()?;
+                std::thread::sleep(Duration::from_millis(120));
+            }
+            std::thread::sleep(Duration::from_millis(500));
+            p.destroy();
+            q.roundtrip(&mut l).ok().map(|_| ())
+        };
+        go().is_some()
+    }
+}
+
 impl Drop for Screen {
     fn drop(&mut self) {
         end(&mut self.comp);
@@ -141,19 +231,25 @@ impl Drop for Screen {
 }
 
 #[derive(Default)]
-struct List(Vec<(wayland_client::backend::ObjectId, String, String)>);
+struct List(Vec<(wayland_client::backend::ObjectId, String, String)>, Option<pointers::ZwlrVirtualPointerManagerV1>);
 
 impl Dispatch<wl_registry::WlRegistry, ()> for List {
-    fn event(_: &mut Self, r: &wl_registry::WlRegistry, e: wl_registry::Event, _: &(), _: &Connection, q: &QueueHandle<Self>) {
+    fn event(l: &mut Self, r: &wl_registry::WlRegistry, e: wl_registry::Event, _: &(), _: &Connection, q: &QueueHandle<Self>) {
         if let wl_registry::Event::Global { name, interface, version } = e {
             if interface == manager::ZwlrForeignToplevelManagerV1::interface().name {
                 r.bind::<manager::ZwlrForeignToplevelManagerV1, _, _>(name, version.min(3), q, ());
             }
+            if interface == pointers::ZwlrVirtualPointerManagerV1::interface().name {
+                l.1 = Some(r.bind(name, version.min(2), q, ()));
+            }
         }
     }
 }
-impl Dispatch<wl_seat::WlSeat, ()> for List {
-    fn event(_: &mut Self, _: &wl_seat::WlSeat, _: wl_seat::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+impl Dispatch<pointers::ZwlrVirtualPointerManagerV1, ()> for List {
+    fn event(_: &mut Self, _: &pointers::ZwlrVirtualPointerManagerV1, _: pointers::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+impl Dispatch<pointer::ZwlrVirtualPointerV1, ()> for List {
+    fn event(_: &mut Self, _: &pointer::ZwlrVirtualPointerV1, _: pointer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
 }
 impl Dispatch<manager::ZwlrForeignToplevelManagerV1, ()> for List {
     fn event(l: &mut Self, _: &manager::ZwlrForeignToplevelManagerV1, e: manager::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
