@@ -69,7 +69,9 @@ pub fn squash(trees: &[(PathBuf, String)], over: &[PathBuf], to: &mut (impl Writ
     let mut made = std::collections::BTreeSet::new();
     for (tree, at) in trees {
         let mut todo = vec![PathBuf::new()];
-        for p in Path::new(at).ancestors().collect::<Vec<_>>().into_iter().rev().filter(|p| p.components().count() > 0) {
+        // (one that's a single file, as some of Nix's are, is no folder itself)
+        let single = tree.symlink_metadata().is_ok_and(|m| !m.is_dir());
+        for p in Path::new(at).ancestors().skip(single as usize).collect::<Vec<_>>().into_iter().rev().filter(|p| p.components().count() > 0) {
             if made.insert(p.to_path_buf()) {
                 w.push_dir(p, head(0o755)).map_err(e2s)?;
             }
@@ -247,6 +249,10 @@ mod tests {
         // the same folder gives the same bytes
         write(&d.join("again.hearth"), json!({"id": "test.x", "version": "1", "may": ["your files"]}), &[(d.join("t"), "".into())], &[], &key).unwrap();
         assert_eq!(whole, std::fs::read(d.join("again.hearth")).unwrap());
+        // Nix's: one part is a folder, one a single file, one a link, each in its own place
+        let parts = [("t", "nix/store/a"), ("t/usr/bin/x", "nix/store/b.sh"), ("t/usr/bin/y", "nix/store/c")].map(|(f, t)| (d.join(f), t.to_string()));
+        write(&d.join("nix.hearth"), json!({"id": "test.nix", "version": "1"}), &parts, &[], &key).unwrap();
+        assert!(open(&d.join("nix.hearth")).is_ok());
         // one byte anywhere that counts
         for at in [0, 9, 20, 12 + o.manifest.to_string().len() + 40, o.files_at as usize + 100, whole.len() - 1] {
             let mut b = whole.clone();

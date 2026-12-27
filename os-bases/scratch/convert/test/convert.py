@@ -49,9 +49,10 @@ def the_file():
         r = tool("make '%s'" % what, 3000)
         c('%s is made' % what, r.get('ok') and r['result'].get('kind') in ('light', 'own'), r)
         t = time.time()
-        p = tool('pack ' + app, 3000).get('result', {})
+        packed = tool('pack ' + app, 3000)
+        p = packed.get('result', {})
         files = p.get('files', [])
-        c('and is one file', files, p)
+        c('and is one file', files, packed)
         say('packed in %d s: %s' % (time.time() - t, pc.run('ls -l /data/convert/out | awk \'{print $5,$9}\'')[0].replace('\n', ' · ')))
         if not files:
             continue
