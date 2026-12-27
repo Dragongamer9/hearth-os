@@ -7,7 +7,7 @@ on:
     paths: ['.github/workflows/scratch-store-try.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: 'scratch-store-try-${{ github.ref_name }}', cancel-in-progress: true }
-# home 10. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
+# home 11. MADE: a run of this workflow whose recipes and apps are used again ("" makes them; APPS: the same for the Store and Settings).
 env: { RUN: "51977313570", MADE: "", APPS: "52027620976" }
 jobs:
   units:
@@ -42,7 +42,7 @@ jobs:
           said() { grep -v 'hearth-gcc -o' "$1" | tail -60 | cut -c1-400 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=$2 $f::/"; echo; done; exit 1; }
           touch before; sleep 1
           os-bases/scratch/cbase.sh out > c.log 2>&1 || said c.log recipes
-          grep -a '^::notice' c.log
+          grep -a '^::notice' c.log || true
           mkdir -p made/sys; (cd out/sysroot && find usr/bin usr/sbin usr/lib usr/libexec usr/share -newer ../../before \( -type f -o -type l \) | grep -vE '\.(a|h)$' | tar -cf - -T - | tar -C ../../made/sys -xf -)
           find made -type f | wc -l; du -sh made; ls made/sys/usr/lib made/sys/usr/bin | tr '\n' ' ' | sed 's/^/::notice title=made::/'; echo
       - uses: actions/upload-artifact@v4
