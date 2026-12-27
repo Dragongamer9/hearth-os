@@ -478,8 +478,44 @@ def write_vm(key, value):
         return False
 
 
+LATER = 'applies at the next restart'     # (what Settings and the Task Manager go by: saved, and not in use yet)
+
+
+def zram_empty(base, seconds=10.0):
+    """zram0 emptied, so it can get another size. Right after swapoff something still has it open for a moment (udev looks at every drive
+    that changes), and the kernel says busy: asked again until it lets go."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            with open(os.path.join(base, 'reset'), 'w') as f:
+                f.write('1')
+            return True
+        except OSError:
+            if time.monotonic() >= end:
+                return False
+        time.sleep(0.1)
+
+
+def zram_make(base, size, algo):
+    """An empty zram0 made `size` bytes big. Why not, or ''."""
+    try:
+        if algo:
+            with open(os.path.join(base, 'comp_algorithm'), 'w') as f:
+                f.write(algo)
+        with open(os.path.join(base, 'disksize'), 'w') as f:
+            f.write(str(size))
+    except OSError as e:
+        return e.strerror or str(e)
+    return '' if run([sbin('mkswap'), '-q', '/dev/zram0'], 60)[0] == 0 and zram_swapon() else 'it couldn\'t be turned on'
+
+
+def zram_swapon():
+    return run([sbin('swapon'), '-p', str(ZRAM_PRIO), '/dev/zram0'], 60)[0] == 0
+
+
 def zram_setup(gb, algo, log):
-    """zram0 at gb with algo, swap at priority 100. Only resized when it can be emptied safely."""
+    """zram0 at gb with algo, swap at priority 100. Only resized when it can be emptied safely, and never left off: when the new size can't be
+    had, the one from before is back in use and the log says so."""
     run([sbin('modprobe'), 'zram', 'num_devices=1'], 30)
     z = zram_info()
     if z is None:
@@ -492,44 +528,38 @@ def zram_setup(gb, algo, log):
     if active:
         mi = meminfo()
         if z['orig'] > mi.get('MemAvailable', 0) * 0.5:
-            log.append('zram: holding too much to change now; the new size applies at the next restart')
-            return False
+            log.append('Compressed memory holds too much to change it now: the new size ' + LATER)
+            return True
         if run([sbin('swapoff'), '/dev/zram0'], 600)[0] != 0:
-            log.append('zram: couldn\'t empty it to change it; applies at the next restart')
-            return False
+            log.append('Compressed memory couldn\'t be emptied to change it: the new size ' + LATER)
+            return any(sw['path'] == '/dev/zram0' for sw in swaps())
     base = os.path.join(SYS, 'block', 'zram0')
-    try:
-        with open(os.path.join(base, 'reset'), 'w') as f:
-            f.write('1')
-    except OSError:
-        pass
-    try:
-        if algo:
-            with open(os.path.join(base, 'comp_algorithm'), 'w') as f:
-                f.write(algo)
-        with open(os.path.join(base, 'disksize'), 'w') as f:
-            f.write(str(want))
-    except OSError as e:
-        log.append('zram: %s' % e)
-        return False
-    if run([sbin('mkswap'), '-q', '/dev/zram0'], 60)[0] != 0 or run([sbin('swapon'), '-p', str(ZRAM_PRIO), '/dev/zram0'], 60)[0] != 0:
-        log.append('zram: couldn\'t turn it on')
-        return False
-    return True
+    if not zram_empty(base):
+        # (nothing in it was changed: it's still the swap it was)
+        back = active and zram_swapon()
+        log.append('Compressed memory is still held by another program%s: the new size %s' % (', so it stays as it was' if back else ' and is off for now', LATER))
+        return back
+    why = zram_make(base, want, algo)
+    if not why:
+        return True
+    back = active and z['disksize'] > 0 and zram_empty(base) and not zram_make(base, z['disksize'], z['algo'])
+    log.append('Compressed memory couldn\'t get its new size (%s)%s. It\'s tried again: the new size %s' % (why, ', so it stays as it was' if back else ' and is off for now', LATER))
+    return back
 
 
 def zram_off(log):
     if any(sw['path'] == '/dev/zram0' for sw in swaps()):
         z = zram_info() or {'orig': 0}
         if z['orig'] > meminfo().get('MemAvailable', 0) * 0.5:
-            log.append('zram: holding too much to turn off now; off from the next restart')
+            log.append('Compressed memory holds too much to turn it off now: that ' + LATER)
             return
-        run([sbin('swapoff'), '/dev/zram0'], 600)
-    try:
-        with open(os.path.join(SYS, 'block', 'zram0', 'reset'), 'w') as f:
-            f.write('1')
-    except OSError:
-        pass
+        if run([sbin('swapoff'), '/dev/zram0'], 600)[0] != 0:
+            log.append('Compressed memory couldn\'t be emptied to turn it off: that ' + LATER)
+            return
+    # (its room is given back; empty and unused it takes none, so a moment's wait is enough)
+    base = os.path.join(SYS, 'block', 'zram0')
+    if os.path.isdir(base):
+        zram_empty(base, 2.0)
 
 
 def swapfile_on(everyday, log):

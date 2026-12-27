@@ -633,6 +633,12 @@ pub fn exec(ex: Ex) -> Task<Msg> {
     Task::perform(job_what(cmds, input, secs, change_words(&ex)), move |o| Msg::Done(ex.clone(), o))
 }
 
+/// "Saved ✓" is only so when it's in use: hearth-memory says in its notes what waits for the next restart.
+pub fn with_later(ok: &str, answer: Option<&Value>) -> String {
+    let later: Vec<&str> = answer.and_then(|v| v["notes"].as_array()).into_iter().flatten().filter_map(Value::as_str).filter(|n| n.contains("applies at the next restart")).collect();
+    if later.is_empty() { ok.to_string() } else { format!("{}, but not all in use · {}", ok.trim_end_matches('✓').trim_end(), later.join(" · ")) }
+}
+
 /// A change in words, for another PC's history and for the person at a family member's PC ("change Night light"):
 /// from what Settings says when it fails ("Couldn't change Night light"), else its success words.
 pub fn change_words(ex: &Ex) -> String {
@@ -775,7 +781,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
                 let what = if ex.fail.is_empty() { "That didn't work" } else { ex.fail.as_str() };
                 sh.error = if why.is_empty() { what.to_string() } else { format!("{what}: {why}") };
             } else if !ex.ok.is_empty() {
-                sh.note = ex.ok.clone();
+                sh.note = with_later(&ex.ok, o.json().as_ref());
             }
             if let Some(k) = ex.store {
                 if let Some(v) = o.json() {
@@ -1447,6 +1453,15 @@ mod tests {
         // a screen gone dark: nothing ever shows, and it still goes back by itself
         let mut k = Keep::new(serde_json::json!({}), vec![]);
         assert_eq!((0..60).position(|_| k.second()), Some(Keep::LOOK as usize + 14));
+    }
+
+    #[test]
+    fn saved_isnt_said_of_what_waits_for_a_restart() {
+        let answer = serde_json::json!({"ok": true, "notes": ["vm.swappiness is set by x: yours wins", "Compressed memory is still held by another program, so it stays as it was: the new size applies at the next restart"]});
+        let said = with_later("Saved ✓", Some(&answer));
+        assert!(said.starts_with("Saved, but not all in use · Compressed memory") && !said.contains('✓'), "{said}");
+        assert_eq!(with_later("Saved ✓", Some(&serde_json::json!({"ok": true, "notes": []}))), "Saved ✓");
+        assert_eq!(with_later("Saved ✓", None), "Saved ✓");
     }
 
     #[test]

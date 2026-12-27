@@ -69,8 +69,33 @@ r = ask('hearth-memory', 'set', inp='{"zram": {"on": true, "gb": 2, "algo": "lz4
 if r.get('ok') is not True:
     r = ask('hearth-memory', 'set', '{"zram": {"on": true, "gb": 2, "algo": "lz4"}}')
 check('its size is changed', r.get('ok') is True and 2000 < swap_mb() < 2100, r)
+# While something has it open (udev does, for a moment, each time it changes) the kernel won't change it: that's waited for...
+holder = subprocess.Popen(['python3', '-c', 'import time; f = open("/dev/zram0", "rb"); print("held", flush=True); time.sleep(3)'], stdout=subprocess.PIPE, text=True)
+holder.stdout.readline()
+r = ask('hearth-memory', 'set', inp='{"zram": {"on": true, "gb": 1, "algo": "lz4"}}')
+check('its size is changed though it was held for a moment', 1000 < swap_mb() < 1050 and not any('zram' in n or 'Compressed' in n for n in r.get('notes', [])), (swap_mb(), r))
+holder.wait()
+# ... and when it's never let go, packed memory stays on as it was, and it's said.
+holder = subprocess.Popen(['python3', '-c', 'import time; f = open("/dev/zram0", "rb"); print("held", flush=True); time.sleep(60)'], stdout=subprocess.PIPE, text=True)
+holder.stdout.readline()
+r = ask('hearth-memory', 'set', inp='{"zram": {"on": true, "gb": 2, "algo": "lz4"}}')
+check('held for good it stays on as it was, and that is said', 1000 < swap_mb() < 1050 and any('applies at the next restart' in n for n in r.get('notes', [])), (swap_mb(), r))
+holder.kill()
+holder.wait()
+# (put back by hand to how a start finds it; the kernel says busy while udev still looks at it)
 run(['swapoff', '/dev/zram0'])
-open('/sys/block/zram0/reset', 'w').write('1')
+
+
+def emptied():
+    try:
+        with open('/sys/block/zram0/reset', 'w') as f:
+            f.write('1')
+        return True
+    except OSError:
+        return False
+
+
+check('packed memory is emptied for the next check', until(emptied))
 run(['/bin/sh', '/usr/lib/hearth/zram-start'])
 other = swap_mb()
 run(['systemctl', 'restart', 'hearth-memory'])
