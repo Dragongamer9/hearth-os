@@ -82,4 +82,4 @@ jobs:
         run: |
           mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img || true; sudo mount -o loop,ro tools.img at; }
           for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; cp result.json hearth-scratch-convert-${{ matrix.k }}.json; ls hearth-scratch-convert-*.png; gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png hearth-scratch-convert-*.json --clobber || true
-# (try 9)
+# (try 10)
