@@ -1,16 +1,18 @@
-# Home server's mirror with a drive missing, on the Hearth OS people have now, in a virtual PC (red flag 2).
+# Home server's mirror with a drive missing, and what the drawn page for a new drive promises, on the Hearth OS people have now, in a virtual PC (red flag 2).
 name: A mirror with a drive missing, in a virtual PC
 on:
   workflow_dispatch:
   push:
     branches: ['hearth/live-server-store']
-    paths: ['.github/scripts/mirror-missing-vm.sh', '.github/workflows/mirror-missing-vm.yml']
+    paths: ['.github/scripts/mirror-*.sh', '.github/workflows/mirror-missing-vm.yml']
 permissions:
   contents: read
   packages: read
 jobs:
   vm:
     runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, max-parallel: 1, matrix: { what: [missing, newdrive] } }
+    name: "${{ matrix.what }}"
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -22,11 +24,11 @@ jobs:
         run: |
           echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           sudo podman pull -q ghcr.io/dragongamer9/hearth-peppermint:testing
-      - name: Six starts
-        run: bash .github/scripts/mirror-missing-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing "$PWD/mirror-missing"
+      - name: Started again and again
+        run: bash .github/scripts/mirror-${{ matrix.what }}-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing "$PWD/mirror"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mirror-missing
-          path: mirror-missing
+          name: "mirror-${{ matrix.what }}"
+          path: mirror
           retention-days: 7
