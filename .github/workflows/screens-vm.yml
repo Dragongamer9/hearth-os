@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['hearth/live-cooler-screen']
-    paths: ['hosts/linux/test/screens-vm/**', '.github/scripts/screens-vm.sh', '.github/workflows/screens-vm.yml', 'hosts/gamescope-hearth/hearth-cooler-kms.c', 'tools/cooler-screen-probe.py']
+    paths: ['hosts/linux/test/screens-vm/**', '.github/scripts/screens-vm.sh', '.github/workflows/screens-vm.yml', 'hosts/gamescope-hearth/hearth-cooler-kms.c', 'tools/cooler-screen-probe.py', 'hosts/hearth-ui/apps/cooler-screen/**']
 concurrency:
   group: screens-vm-${{ github.ref }}
   cancel-in-progress: true
@@ -23,11 +23,22 @@ jobs:
           fetch-depth: 0
       - name: Room on the disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+      - uses: actions/cache@v4
+        id: app
+        with:
+          path: app
+          key: cooler-screen-app-${{ hashFiles('hosts/hearth-ui/**', 'hosts/hearth-core/src/**') }}
+      - name: The real Hearth Cooler Screen, built as the Store's is (Debian)
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
+          mkdir -p app
+          docker run --rm -e HEARTH_UI_ONLY='hearth-cooler-screen hearth-cooler-screen-app' -v "$PWD:/src:ro" -v "$PWD/app:/out" "$base" bash /src/.github/scripts/hearth-ui-build.sh
       - name: The released Hearth OS in a virtual PC
         run: |
           echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           git worktree add -q /tmp/old 6c9471e9a
-          OLD=/tmp/old bash .github/scripts/screens-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing "$PWD/screens-vm"
+          APP="$PWD/app/hearth-cooler-screen-app" OLD=/tmp/old bash .github/scripts/screens-vm.sh ghcr.io/dragongamer9/hearth-peppermint:testing "$PWD/screens-vm"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

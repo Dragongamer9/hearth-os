@@ -108,15 +108,22 @@ pub fn game_mode() -> bool {
 }
 
 /// A service started by systemd may not be told which Wayland desktop to use: the person's own socket then.
-fn find_wayland() {
-    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-        return;
-    }
+/// (Looked for again when that desktop has ended: the next one's can have another name.) False: no desktop is running.
+fn find_wayland() -> bool {
     let run = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    // (a socket left behind by a desktop that's gone doesn't answer)
+    let answers = |n: &str| std::os::unix::net::UnixStream::connect(run.join(n)).is_ok();
+    if std::env::var("WAYLAND_DISPLAY").map(|d| answers(&d)).unwrap_or(false) {
+        return true;
+    }
     let mut socks: Vec<String> = std::fs::read_dir(&run).map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with("wayland-") && !n.ends_with(".lock")).collect()).unwrap_or_default();
     socks.sort();
-    if let Some(s) = socks.first() {
-        std::env::set_var("WAYLAND_DISPLAY", s);
+    match socks.iter().find(|s| answers(s)) {
+        Some(s) => {
+            std::env::set_var("WAYLAND_DISPLAY", s);
+            true
+        }
+        None => false,
     }
 }
 
@@ -428,11 +435,11 @@ fn kms_program() -> Option<PathBuf> {
 }
 
 /// Where a helper that borrowed the screen but couldn't draw on it is remembered (its path, then why), so the next
-/// sign-in shows the faces the old way. Look again forgets it; a newer Session part is tried by itself.
+/// sign-in shows the faces the old way. Look again, and turning it on, forget it; a newer Session part is tried by itself.
 fn lent_failed_file() -> PathBuf {
     gamescope_failed_file().with_file_name("cooler-lent-failed")
 }
-pub fn lent_try_again() {
+fn lent_try_again() {
     let _ = std::fs::remove_file(lent_failed_file());
 }
 
@@ -556,7 +563,7 @@ pub fn run() -> i32 {
     let mut painter = Painter::new();
     let mut said = String::new();
     loop {
-        find_wayland();
+        let desktop = find_wayland();
         painter.conf = Conf::load();
         if !painter.conf.on {
             if lent_now().is_some() {
@@ -570,7 +577,7 @@ pub fn run() -> i32 {
             game_mode_frames(&mut painter);
             continue;
         } else {
-            let why = match crate::screen::connector() {
+            let why = match desktop.then(crate::screen::connector).flatten() {
                 None => String::new(),
                 Some(n) => match borrow(&n) {
                     Ok(()) => {
@@ -739,6 +746,7 @@ pub fn set_service(on: bool) -> Result<(), String> {
         hearth_ui::run::blocking(&v)
     };
     if on {
+        lent_try_again();
         // the Store's command for it (~/.local/bin, which always starts its newest copy), else this program
         let store_bin = hearth_ui::paths::home().join(".local/bin/hearth-cooler-screen-app");
         let me = if store_bin.exists() { store_bin.to_string_lossy().to_string() } else { std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "hearth-cooler-screen-app".into()) };

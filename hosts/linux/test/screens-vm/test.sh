@@ -162,3 +162,5 @@ grep -iE 'lease' /tmp/labwc.log | sort | uniq -c | head -8; kill -0 $LAB && ok "
 end; start; wlr-randr --output $LCD --on --pos 3688,0; sleep 1; case "$(now $LCD)" in 640x480*) ok "from the next sign-in the old way works: $(now $LCD)" ;; *) bad "the old way: $(now $LCD)" ;; esac
 sed 's/^/kms: /' /tmp/kms.log | sort | uniq -c | head -20
 end
+
+[ -x /ci/hearth-cooler-screen-app ] && . /ci/app.sh

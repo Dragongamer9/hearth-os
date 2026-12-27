@@ -38,6 +38,14 @@ mkdir -p /tmp/w/os/system_files/usr/lib/systemd/user
 cp /src/os/system_files/usr/lib/systemd/user/hearth-vaultwarden.* /src/os/system_files/usr/lib/systemd/user/hearth-nextcloud.* \
   /src/os/system_files/usr/lib/systemd/user/hearth-home-assistant.* /tmp/w/os/system_files/usr/lib/systemd/user/
 cd /tmp/w/hosts/hearth-ui
+# HEARTH_UI_ONLY="package program": only that app, for a test that needs it (screens-vm.yml)
+if [ -n "${HEARTH_UI_ONLY:-}" ]; then
+  # shellcheck disable=SC2086
+  set -- $HEARTH_UI_ONLY
+  cargo build --release -p "$1" --bin "$2" > /tmp/w/build.log 2>&1 && cp "target/release/$2" /out/ && exit 0
+  awk '/^error/{if (b) print b; b=$0; n=0; next} b && n < 14 {b=b "|" $0; n++} END{if (b) print b}' /tmp/w/build.log | head -12 | while read -r l; do echo "::error title=$2::$(echo "$l" | cut -c1-3500)"; done
+  exit 1
+fi
 if ! cargo build --release --workspace > /tmp/w/build.log 2>&1; then
   # The first errors as annotations (the build's log can't be read from here).
   awk '/^error/{if (b) print b; b=$0; n=0; next} b && n < 14 {b=b "|" $0; n++} END{if (b) print b}' /tmp/w/build.log | head -12 | while read -r l; do

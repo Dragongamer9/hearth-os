@@ -534,7 +534,7 @@ static void on_term( int s ) { (void)s; stop = 1; }
 
 int main( int argc, char **argv )
 {
-	int lease_fd = -1, once = 0, wayland = 0, offers = 0;
+	int lease_fd = -1, once = 0, wayland = 0, offers = 0, cant = 0;
 	const char *card = NULL, *want = NULL, *frame = NULL, *dumpto = NULL;
 	for ( int i = 1; i < argc; i++ )
 	{
@@ -547,6 +547,7 @@ int main( int argc, char **argv )
 		else if ( !strcmp( a, "--once" ) ) once = 1;
 		else if ( !strcmp( a, "--wayland" ) ) wayland = 1;
 		else if ( !strcmp( a, "--offers" ) ) offers = 1;
+		else if ( !strcmp( a, "--cant-draw" ) ) cant = 1; /* CI: as if the card refused */
 		else if ( !strcmp( a, "--version" ) ) { puts( "hearth-cooler-kms 2" ); return 0; }
 		else { say( "usage: --wayland | --lease-fd N | --card PATH, --connector NAME [--frame PATH] [--once] [--dump FILE]; or --offers" ); return 2; }
 	}
@@ -622,7 +623,7 @@ int main( int argc, char **argv )
 		return 1;
 	}
 	/* the screen on, black, until the first picture */
-	int r = commit( &k, k.b[ 0 ].fb, 1 );
+	int r = cant ? -EINVAL : commit( &k, k.b[ 0 ].fb, 1 );
 	if ( r < 0 )
 	{
 		say( "couldn't turn %s on (%s)", want ? want : "the screen", strerror( -r ) );

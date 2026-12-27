@@ -19,6 +19,7 @@ K=$(ls "$W/m/usr/lib/modules" | sort -V | tail -1)
 sudo cp "$W/m/usr/lib/modules/$K/vmlinuz" "$W/vmlinuz"; sudo cp "$W/m/usr/lib/modules/$K/initramfs.img" "$W/initrd"; sudo chmod 644 "$W/vmlinuz" "$W/initrd"
 sudo mkdir -p "$W/m/ci" "$W/m/repo" "$W/m/repo-old" "$W/m/root"; [ -L "$W/m/root" ] && sudo rm "$W/m/root"; sudo mkdir -p "$W/m/root"
 sudo cp "$T"/*.sh "$T"/*.py "$REPO/tools/cooler-screen-probe.py" "$W/hearth-cooler-kms" "$W/m/ci/"
+[ -x "${APP:-}" ] && sudo cp "$APP" "$W/m/ci/"
 sudo chmod 755 "$W/m"/ci/*
 for s in tv cooler; do python3 "$T/edid.py" $s "$W/$s.bin"; sudo cp "$W/$s.bin" "$W/m/ci/"; done
 for x in "$REPO:repo" "$OLD:repo-old"; do sudo mkdir -p "$W/m/${x##*:}/hosts/linux"; sudo cp -a "${x%%:*}/hosts/linux/desktop" "$W/m/${x##*:}/hosts/linux/"; done
@@ -42,7 +43,7 @@ while kill -0 $q 2>/dev/null; do
   n=$(grep -ac 'HCI| SHOT ' "$S"); while [ "$seen" -lt "$n" ]; do seen=$((seen+1)); x=$(tr -d '\r' < "$S" | grep -a 'HCI| SHOT ' | sed -n "${seen}p" | sed 's/.*SHOT //'); case "$x" in tv-*) shot "$x" 0 ;; *) shot "$x" 1 ;; esac; done
   grep -aq 'HCI| ALL-DONE' "$S" && { sleep 3; kill $q; break; }
   grep -aq 'Entering emergency mode' "$S" && { sleep 2; kill $q; break; }
-  [ $(( $(date +%s) - t0 )) -gt 1500 ] && { shot stuck 0; ann error "the virtual PC didn't finish in 25 minutes"; kill $q; break; }
+  [ $(( $(date +%s) - t0 )) -gt 2100 ] && { shot stuck 0; ann error "the virtual PC didn't finish in 35 minutes"; kill $q; break; }
 done
 kill $h 2>/dev/null
 tr -d '\r' < "$S" | sed -n 's/^.*HCI| //p' > "$OUT/result.txt"; cat "$OUT/result.txt" "$OUT/shots.txt" 2>/dev/null
