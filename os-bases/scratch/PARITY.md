@@ -48,21 +48,21 @@ printers and scanners: none of the owner's PCs has run this yet, so "works" is n
 | Nvidia's own driver | works | on a pretended card only: `tests.d/63-nvidia.sh` |
 | Recording and sharing the screen with an Nvidia card's encoder | not tried | FFmpeg and GStreamer have it now (`checks.d/58-programs.sh`), and x264 for a PC without one; only a real card can show it |
 | Instant replay (gpu-screen-recorder) | not tried | the version Debian's edition has is here and starts (`checks.d/58-programs.sh`); recording takes a real card |
-| Playing on another device (PC Remote Play's host) | not tried | the encoders and pieces it needs are here now; the app is on hearth/scratch-store. Sunshine isn't here |
+| Playing on another device (PC Remote Play's host) | not tried | the encoders and pieces it needs are here now; the app is one to Get (`apps/STORE.md`). Sunshine isn't here |
 | Remote desktop (VNC) | missing | its service is on hearth/scratch-store |
 | Send to TV, Hearth Link, sync | not tried | its program and service are here; no two devices were tried together |
 | Phone link | works | its service is here now and waits until it's turned on: `checks.d/59-hearth-services.sh`; no phone was tried |
 | Wi-Fi, wired, hotspot, WireGuard, Wi-Fi with a name and password | works | with pretend cards: `checks.d/22-services-wifi.sh`, `checks.d/20-services.sh` |
 | OpenVPN | works | Settings takes the file and it connects, to a server of the test's own: `checks.d/58-programs.sh` |
 | Other work VPNs (L2TP, PPTP, Cisco, SSTP, Fortinet, IPsec) | missing | Settings says so |
-| Tailscale | missing | an app to Get on hearth/scratch-store |
+| Tailscale | works | an app to Get: `tests.d/52-store.sh`; nobody signs in to it in a test |
 | Bluetooth: headphones, controllers, files | works | a pretend card: `checks.d/20-services.sh`. No AAC sound (its license) |
 | Sound: speakers, microphone, per app | works | `checks.d/23-services-sound.sh` |
 | Printing | works | printers that need no driver, on the network or a cable: `checks.d/24-services-printing.sh`, `checks.d/58-programs.sh` |
 | Older scanners that need a driver of their own | works | SANE's 85 drivers, 1,361 kinds of scanner; tried with SANE's own pretend one: `checks.d/58-programs.sh` |
 | Printers that need their maker's driver | missing | Debian's edition has none built in either, but a person can add one there with a `.deb`; here nothing can be added |
 | Scanning | works | `checks.d/58-programs.sh` |
-| Home server, server mode, AI engines | missing | its services and Podman are on hearth/scratch-store |
+| Home server, server mode, AI engines | works | its services are here, off until they're turned on, and Podman is one to Get: `tests.d/52-store.sh`, each thing in `apps/HOME-SERVER.md`; a real UPS and a day's use weren't tried |
 | Memory settings after a restart, the memory guard | works | they were forgotten at every start: `checks.d/59-hearth-services.sh` |
 | Timers: restore points, App history, what you downloaded today, saves, drive health, Claude's updates | works | none of them ran here: `checks.d/59-hearth-services.sh` |
 | Sleep, the lid, the power button | works | a virtual PC's sleep: `tests.d/60-devices.sh` |
@@ -105,13 +105,13 @@ three marks say it's the stick, and any one is enough. `hearth-memory` also refu
 | `hearth-disks-health` | asks drives how they are |
 | `hearth-saves-auto`, `hearth-restore-points`, `hearth-briefcase-sync` | they write copies, to another drive too |
 | `hearth-files-autoconnect`, `hearth-mods-remount` | they open other PCs' folders, and lay files over a game's |
-| Home server: `hearth-home-server-backup`, `-snapshots`, `-receive`, `-power`, `-wake`, `-services`, `-alerts` | they write to drives, and turn the PC off and on by the clock. Changing something in Home server says it needs an installed Hearth OS |
+| Home server: `hearth-home-server-backup`, `hearth-home-server-snapshots`, `hearth-home-server-receive`, `hearth-home-server-power`, `hearth-home-server-wake`, `hearth-home-server-services`, `hearth-home-server-alerts` | they write to drives, and turn the PC off and on by the clock. Changing something in Home server says it needs an installed Hearth OS |
 | A UPS (NUT): `nut-driver-enumerator`, `nut-server`, `nut-monitor` | a UPS keeps what it's told, and they turn the PC off |
 | `hearth-search`, `hearth-app-history`, `hearth-net-today`, `hearth-claude-update` | they write to the stick all the time, or download |
 
 Left on there: the game cores and a program's limits (only once you choose them), Screen power saving, Phone link (only once it's on), the notice for a disc,
 and the player count. None of them writes to a drive. Home server's own drives, and any mirror (Btrfs over several drives), stay
-closed too (`tests.d/73`). `mdadm` isn't in the system, so a Linux RAID can't be put together at all.
+closed too (`tests.d/73-other-systems-drives.sh`). `mdadm` isn't in the system, so a Linux RAID can't be put together at all.
 
 ## For the owner to decide
 
@@ -182,7 +182,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - differently · Mantel draws its own password window (`tests.d/32-qt-desktop.sh`) · policykit-1-gnome mate-polkit lxpolkit lxqt-policykit polkit-kde-agent-1
 - differently · FFmpeg and tracepath are used instead · iputils-tracepath traceroute ffmpeg
 - missing · on hearth/scratch-steam · mangohud mangoapp gamemode libgamemode0
-- missing · an app to Get on hearth/scratch-store · tailscale podman syncthing restic rclone slirp4netns passt libnss3
+- works · `tests.d/52-store.sh`, to Get · tailscale podman syncthing restic rclone slirp4netns passt libnss3
 - works · `tests.d/76-firmware.sh` · fwupd
 - works · `tests.d/59-phone-pictures.sh` · libheif-examples libheif-plugin-libde265
 - works · `checks.d/58-programs.sh` · wimtools network-manager-openvpn openssh-client rsync sshfs nano input-remapper gstreamer1.0-plugins-ugly
@@ -190,7 +190,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - missing · the other VPNs from work · network-manager-strongswan network-manager-l2tp network-manager-pptp network-manager-openconnect network-manager-sstp network-manager-fortisslvpn
 - missing · Lights · openrgb
 - missing · playing on another device with Moonlight · sunshine
-- missing · a UPS (Home server's alerts say so) · nut-client nut-server
+- works · `tests.d/52-store.sh`, with a pretend UPS; no real one was there · nut-client nut-server
 - missing · Benchmark leaves these tests out · fio vkmark glmark2 glmark2-x11 glmark2-wayland
 - missing · drives with XFS open, they can't be made or repaired · xfsprogs
 - missing · Maps can't ask where you are · geoclue-2.0
@@ -273,16 +273,16 @@ Mantel's pages; Settings in Rust has the same ones. `tests.d/32-qt-desktop.sh` o
 - missing · Hearth's own sign-in is the only one here, so the choice between two does nothing · SetLoginScreen
 - differently · WireGuard and OpenVPN work, the others say they aren't here · SetVpn
 - works · their helpers: `tests.d/76-firmware.sh` · SetFirmware SetFirmwareHistory
-- missing · its service or program is on hearth/scratch-store · SetHomeServer SetHomeSetup SetHomeServices SetHomeApps SetHomeAI SetHomeAIDevices SetHomeAlerts SetHomeBackups SetHomeDrives SetHomeFamily SetHomeFiles SetHomeGaming SetHomePeople SetHomePhone SetHomeSafety SetHomeTailscale SetServerMode SetAIEngine SetAIModels SetAIDescribe SetRemote SetRemoteDesktop SetSaveSync SetSavedGames
+- not tried · its service or program is here now, and no page was gone through (`apps/HOME-SERVER.md`, `apps/STORE.md`) · SetHomeServer SetHomeSetup SetHomeServices SetHomeApps SetHomeAI SetHomeAIDevices SetHomeAlerts SetHomeBackups SetHomeDrives SetHomeFamily SetHomeFiles SetHomeGaming SetHomePeople SetHomePhone SetHomeSafety SetHomeTailscale SetServerMode SetAIEngine SetAIModels SetAIDescribe SetRemote SetRemoteDesktop SetSaveSync SetSavedGames
 - missing · needs a Store app that isn't tried here · SetHearthHelper SetHearthMemory SetCoolerScreen SetPrinters3D
 - not needed · says it needs KWin, on Debian too · SetInputMethods
 
 ## Every item in the Store's list
 
-What the Store's helper found, item by item: `apps/STORE.md` on hearth/scratch-store.
+What the Store's helper found, item by item: `apps/STORE.md`.
 
 - works · `tests.d/50-apps.sh` · accessibility ai-engines benchmark browser calculator calendar camera capture clock colour-filter connect contacts controller controller-lab desktop-layouts disk-usage disks documents emoji family file-chooser files fonts g15 gamestore hearth-link hearth-notes ideas keys logs looks mantel maps mods nearby network-tools paint photos player printers recorder reliability resmon saves server settings share-screen sheets slides sounds store system-info system-restore task-manager terminal text-editor time-notes usb-maker weather welcome windows-app write
-- missing · can be got on hearth/scratch-store · ai-share-helper home-server-helper storage-helper command-center hearth-ai capture-card game-fixer proton-manager retro retro-to-steam studio beat-maker bottles hearth-3d shield listen helper imagine passwords cloud home forge pc-remote-play trivet cleanup cooler-screen
+- works · to Get, one by one in `apps/STORE.md`: `tests.d/52-store.sh` · ai-share-helper home-server-helper storage-helper command-center hearth-ai capture-card game-fixer proton-manager retro retro-to-steam studio beat-maker bottles hearth-3d shield listen helper imagine passwords cloud home forge pc-remote-play trivet cleanup cooler-screen
 - missing · on hearth/scratch-steam · decky-hearth-sync decky-hearth-link decky-hearth-music overlay
 - works · `checks.d/58-programs.sh` · remap
 - not tried · no gaming mouse was there · mouse
@@ -301,7 +301,7 @@ What the Store's helper found, item by item: `apps/STORE.md` on hearth/scratch-s
 under them is here: the tables above. The 783 weren't each tried here. By release, what's known not to work:
 
 - not tried · the same programs; not gone through one by one · 0.0.18 0.0.19 0.0.20 0.0.21 0.0.22 0.0.23 0.0.24 0.0.25 0.0.26 0.0.27 0.0.28 0.0.29 0.0.30 0.0.31 0.1.0 0.1.1 0.1.2 0.1.3 0.1.4 0.1.5 0.1.6 0.1.7 0.1.8 0.1.9 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7 0.2.8 0.2.9 0.2.10 0.3.0 0.3.1 0.4.0 0.5.0 0.5.1 0.6.0 0.6.1 0.6.2 0.6.3 0.6.4 0.6.5 0.6.51 0.6.52 0.6.53 0.6.54 0.6.55 0.6.56 0.6.57 0.6.58 0.6.59 0.6.60 0.6.61 0.6.62 0.6.63 1.0 1.1 1.4 1.5 1.6 1.7 1.8 1.9 1.12 1.13 1.17 1.18
-- missing · Home server and its AI (hearth/scratch-store), Recovery's page · 1.10 1.14
+- missing · Recovery's page (Home server and its AI are here now: `apps/HOME-SERVER.md`) · 1.10 1.14
 - missing · choosing the start-up picture; games kept over a restart (hibernating) · 1.11
 - missing · DVD decoding; an Nvidia card's encoder isn't tried; Fedora's own things aren't needed · 1.15 1.16
 - missing · Theater; remote play's host and the microSD card in Steam aren't tried · Planned_next
