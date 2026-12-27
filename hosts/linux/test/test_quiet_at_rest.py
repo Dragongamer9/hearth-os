@@ -62,6 +62,21 @@ class AtRest(unittest.TestCase):
             clock[0] += 2
             self.assertTrue(hub.drives_moved(), 'once a minute anyway')
 
+    def test_the_lights_are_looked_for_every_five_seconds_and_read_each_time(self):
+        loader = importlib.machinery.SourceFileLoader('hearth_notifyd2', str(SHELL / 'hearth-notifyd'))
+        m = importlib.util.module_from_spec(importlib.util.spec_from_loader('hearth_notifyd2', loader))
+        loader.exec_module(m)
+        looked, clock, on = [], [50.0], ['0']
+        with mock.patch.object(m.glob, 'glob', lambda p: looked.append(p) or ([p.replace('*', 'input3')] if 'caps' in p else [])), \
+                mock.patch.object(m, 'open', lambda p: mock.mock_open(read_data=on[0])(), create=True), mock.patch.object(m.time, 'monotonic', lambda: clock[0]):
+            self.assertEqual(m.leds(), (False, False, True))
+            on[0], clock[0] = '1', 50.3
+            self.assertEqual(m.leds(), (True, False, True), 'pressed: seen at the next look')
+            self.assertEqual(len(looked), 2)
+            clock[0] = 55.1
+            m.leds()
+            self.assertEqual(len(looked), 4, 'a keyboard plugged in is found')
+
     def test_the_mode_watch_slows_down_once_the_mode_works(self):
         text = (ROOT / 'hosts/linux/session/nimbus-session').read_text()
         w = text[text.index('switch_watch() {'):text.index('SWITCH_WATCH=$!')]

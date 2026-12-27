@@ -18,8 +18,7 @@ jobs:
           - 33-session-at-rest
           - "33-session-at-rest 2"
           - "33-session-at-rest 3"
-          - 30-session
-          - 32-qt-desktop
+          - "33-session-at-rest 4"
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
