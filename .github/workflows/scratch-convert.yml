@@ -34,14 +34,10 @@ jobs:
       matrix:
         include:
           - { k: file, what: "FILE" }
-          - { k: makers, what: "nix:vscode|https://discord.com/api/download?platform=linux&format=deb|https://zoom.us/client/latest/zoom_amd64.deb|https://repo.steampowered.com/steam/archive/stable/steam_latest.deb|https://downloads.1password.com/linux/debian/amd64/stable/1password-latest.deb|https://download.teamviewer.com/download/linux/teamviewer_amd64.deb|https://launcher.mojang.com/download/Minecraft.deb|deb:v4l2loopback-dkms|deb:printer-driver-escpr|deb:hplip|deb:docker.io" }
-          - { k: debian, what: "deb:obs-studio|deb:blender|deb:gimp|deb:libreoffice-writer|deb:vlc|deb:firefox-esr|deb:thunderbird|deb:inkscape|deb:audacity|deb:kdenlive" }
-          - { k: debian2, what: "deb:qbittorrent|deb:filezilla|deb:handbrake|deb:lutris|deb:retroarch|deb:nginx|deb:syncthing|deb:nodejs|deb:piper|https://update.code.visualstudio.com/latest/linux-deb-x64/stable" }
-          - { k: fedora, what: "rpm:obs-studio|rpm:gimp|rpm:libreoffice-writer|rpm:kdenlive|rpm:krita|rpm:wireshark|rpm:dolphin-emu|rpm:gnome-boxes|rpm:plasma-workspace|https://zoom.us/client/latest/zoom_x86_64.rpm" }
-          - { k: arch, what: "arch:obs-studio|arch:libreoffice-fresh|arch:firefox|arch:telegram-desktop|arch:mpv|arch:neovim|arch:btop|arch:prismlauncher|arch:proton-vpn-gtk-app|arch:steam" }
-          - { k: nix, what: "nix:slack|nix:spotify|nix:discord|nix:signal-desktop|nix:element-desktop|nix:obsidian|nix:blender|nix:heroic|nix:protonvpn-gui|nix:rustdesk" }
+          - { k: again, what: "arch:btop|arch:mpv|arch:libreoffice-fresh|arch:steam|https://zoom.us/client/latest/zoom_x86_64.rpm|deb:piper|deb:audacity|deb:syncthing|deb:docker.io" }
+          - { k: again-nix, what: "nix:heroic|nix:discord|nix:rustdesk|nix:protonvpn-gui" }
     name: "${{ matrix.k }}"
-    env: { RUN: "51956352834" }
+    env: { RUN: "52027563456" }
     steps:
       - uses: actions/checkout@v4
       - name: The system
@@ -82,4 +78,4 @@ jobs:
         run: |
           mkdir -p at; sudo mount -o loop,ro tools.img at || { e2fsck -fy tools.img || true; sudo mount -o loop,ro tools.img at; }
           for f in at/pictures/*.png; do [ -e "$f" ] && cp "$f" "hearth-scratch-convert-$(basename "$f")"; done; cp result.json hearth-scratch-convert-${{ matrix.k }}.json; ls hearth-scratch-convert-*.png; gh release upload hearth-scratch-pictures hearth-scratch-convert-*.png hearth-scratch-convert-*.json --clobber || true
-# (try 10)
+# (try 11)
