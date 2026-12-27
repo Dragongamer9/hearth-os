@@ -42,9 +42,24 @@ o = next((x for x in json.load(sys.stdin) if x["name"] == sys.argv[1]), None)
 m = next((m for m in (o or {}).get("modes", []) if m.get("current")), None)
 print("gone" if o is None else "off" if not o["enabled"] or not m else "%dx%d@%d %g %d,%d" % (m["width"], m["height"], round(m["refresh"]), o["scale"], o["position"]["x"], o["position"]["y"]))' "$1" 2>/dev/null || echo "no desktop"; }
 GOOD="2560x1440@120 1.25 640,0"
-cursor() {   # is the pointer drawn on this screen?
-  grim -o "$1" -t ppm /tmp/a.ppm 2>/dev/null && grim -c -o "$1" -t ppm /tmp/b.ppm 2>/dev/null || { echo "no such screen"; return; }
-  cmp -s /tmp/a.ppm /tmp/b.ppm && echo no || echo yes; }
+# Where the pointer is, from the graphics card itself (its cursor plane): "Virtual-1 at 700,300", or "nowhere"
+pointer() { python3 - "$D/state" <<'P'
+import re, sys
+t = open(sys.argv[1]).read()
+crtc = dict(re.findall(r'connector\[\d+\]: (\S+)\n\s+crtc=(\S+)', t))
+on = {v: k for k, v in crtc.items()}
+for p in re.split(r'\n(?=plane\[)', t):
+    c, pos = re.search(r'\n\s+crtc=(crtc-\d+)', p), re.search(r'crtc-pos=(\d+)x(\d+)([+-]\d+)([+-]\d+)', p)
+    if p.startswith('plane[') and c and pos and int(pos[1]) <= 256 and not re.search(r'\n\s+fb=0\b', p):
+        print('%s at %d,%d' % (on.get(c[1], c[1]), int(pos[3]), int(pos[4])))
+        break
+else:
+    print('nowhere')
+P
+}
+cursor() {   # is the pointer on this screen? (a screen the desktop doesn't have can't even be pictured)
+  grim -o "$1" -t ppm /tmp/a.ppm 2>/dev/null || { echo "no such screen"; return; }
+  case "$(pointer)" in "$1 "*) echo yes ;; *) echo no ;; esac; }
 
 mantel() {  # mantel DIR: start its taskbar and all from that copy
   quickshell -p "$1/hosts/linux/desktop/shell" > /tmp/qs.log 2>&1 & QS=$!
@@ -97,8 +112,8 @@ saved; start || exit 0
 python3 /repo/hosts/linux/desktop/shell/hearth-screens restore > /dev/null
 wlr-randr --output $LCD --on --pos 3688,0; sleep 1
 echo "as it is today: TV $(now $TV), cooler $(now $LCD)"; echo "SHOT today"; sleep 3
-echo "0 0" >&7; echo "-9000 200" >&7; echo "9 9 12" >&7; sleep 1; echo "today: the pointer on the TV: $(cursor $TV)"; echo "mouse: $(tail -2 /tmp/mouse.log | tr '\n' ' ') $(grep -c 'CI mouse' /tmp/labwc.log); today: the pointer on the cooler's screen: $(cursor $LCD)"
-echo "9000 0" >&7; echo "-9 0 12" >&7; sleep 1; P=$(cursor $LCD); [ "$P" = yes ] && ok "the fault shows: one quick move jumps the 1000 px gap" || echo "note: the pointer on the cooler's screen after a quick move: $P"
+echo "0 0" >&7; echo "-9000 200" >&7; echo "9 9 12" >&7; sleep 1; echo "today: the pointer is $(pointer)"; echo "mouse: $(tail -2 /tmp/mouse.log | tr '\n' ' ') $(grep -c 'CI mouse' /tmp/labwc.log); today: the pointer on the cooler's screen: $(cursor $LCD)"
+echo "9000 0" >&7; echo "-9 0 12" >&7; sleep 1; P=$(cursor $LCD); [ "$P" = yes ] && ok "the fault shows: one quick move jumps the 1000 px gap" || echo "note: the pointer is $(pointer); on the cooler's screen after a quick move: $P"
 xrandr --listmonitors 2>&1 | head -4 | sed 's/^/today, X11: /'
 python3 - > /ci/face.bgrx <<'P'
 import sys
@@ -109,7 +124,7 @@ face() { cp /ci/face.bgrx $F.tmp; mv $F.tmp $F; }
 python3 /ci/cooler-screen-probe.py 2>&1 | sed 's/^/probe: /'; is "the probe changed nothing" "$(now $LCD)" "640x480@60 1 3688,0"
 /ci/hearth-cooler-kms --offers | sed 's/^/offered: /'
 lend() { /ci/hearth-cooler-kms --wayland --connector $LCD 2>> /tmp/kms.log & K=$!; for i in 1 2 3 4 5 6 7 8 9 10; do [ -e $F.leased ] && break; sleep 0.5; done; }
-lend; is "lent by stock labwc" "$(cat $F.leased 2>/dev/null)" "$LCD"
+lend; is "lent by stock labwc" "$(head -1 $F.leased 2>/dev/null)" "$LCD"
 face; sleep 2; [ -s $F.taken ] && ok "the face is drawn" || bad "no face: $(tail -3 /tmp/kms.log)"
 echo "SHOT lent"; sleep 3
 echo "lent: TV $(now $TV), cooler $(now $LCD)"
@@ -119,23 +134,28 @@ one() {  # nothing on the desktop has it
   is "$1: X11 programs see" "$(xrandr --listmonitors 2>/dev/null | awk 'NR>1{print $NF}' | tr '\n' ' ')" "$TV "
   is "$1: a screenshot of it" "$(cursor $LCD)" "no such screen"
   for v in "9000 0" "0 9000" "-9000 0" "0 -9000" "9000 0" "700 30 40" "-9 -9 12"; do echo "$v" >&7; done; sleep 2
-  is "$1: the pointer stays on the TV" "$(cursor $TV)" yes; }
+  echo "$1: the pointer is $(pointer)"; is "$1: the pointer stays on the TV" "$(cursor $TV)" yes; }
 one lent
 python3 /ci/seen.py | sed 's/^/a Wayland program sees: /'
-wlopm --off '*' ; sleep 1; wlopm --on '*'; sleep 2; is "after the screens were off and on" "$(cat $F.leased) $(kill -0 $K 2>/dev/null && echo runs)" "$LCD runs"; one "after off and on"
+wlopm --off '*' ; sleep 1; wlopm --on '*'; sleep 2; is "after the screens were off and on" "$(head -1 $F.leased) $(kill -0 $K 2>/dev/null && echo runs)" "$LCD runs"; one "after off and on"
 python3 /repo/hosts/linux/desktop/shell/hearth-screens restore reconnect '{"back":["'$TV'"],"reset":[]}' | cut -c1-200; one "after a restore"
-unplug $TV; sleep 3; plug $TV; sleep 3; is "the TV went and came: still lent" "$(cat $F.leased) $(kill -0 $K 2>/dev/null && echo runs)" "$LCD runs"; one "after the TV came back"
+unplug $TV; sleep 3; plug $TV; sleep 3; is "the TV went and came: still lent" "$(head -1 $F.leased) $(kill -0 $K 2>/dev/null && echo runs)" "$LCD runs"; one "after the TV came back"
 t0=$(awk '{print $14+$15}' /proc/$K/stat); sleep 10; t1=$(awk '{print $14+$15}' /proc/$K/stat); echo "at rest: $((t1-t0)) ticks in 10 s"
+is "the mark names its process" "$(tail -1 $F.leased)" "$K"
+# Settings > Power's screens off, with "Turn off with the other screens when the PC is idle" on, then off
+P=/repo/hosts/linux/desktop/shell/hearth-screen-power; echo '{"on":true,"offIdle":true}' > ~/.config/nimbus/cooler-screen.json
+sh $P off; [ -e $F.off ] && ok "goes off with the others when chosen" || bad "doesn't go off with the others"; sh $P on; [ -e $F.off ] && bad "stayed off" || ok "and on again"
+echo '{"on":true}' > ~/.config/nimbus/cooler-screen.json; sh $P off; [ -e $F.off ] && bad "went off though not chosen" || ok "stays on when not chosen"; sh $P on; sleep 1
 touch $F.off; sleep 1; echo "SHOT off"; sleep 3; rm $F.off; sleep 1; echo "SHOT on-again"; sleep 3
-kill -9 $K; sleep 3; echo "the helper was killed: cooler $(now $LCD)"; rm -f $F.leased; lend; face; sleep 1; is "lent again after a crash" "$(cat $F.leased 2>/dev/null)" "$LCD"; one "after a crash"
-unplug $LCD; sleep 3; echo "the cooler unplugged: helper $(kill -0 $K 2>/dev/null && echo runs || echo ended), mark $(cat $F.leased 2>/dev/null)"; plug $LCD; sleep 3; echo "plugged in: cooler $(now $LCD)"
-kill $K 2>/dev/null; wait $K 2>/dev/null; rm -f $F.leased; lend; is "lent again after a hot-plug" "$(cat $F.leased 2>/dev/null)" "$LCD"; one "after a hot-plug"
+kill -9 $K; sleep 3; echo "the helper was killed: cooler $(now $LCD)"; rm -f $F.leased; lend; face; sleep 1; is "lent again after a crash" "$(head -1 $F.leased 2>/dev/null)" "$LCD"; one "after a crash"
+unplug $LCD; sleep 3; echo "the cooler unplugged: helper $(kill -0 $K 2>/dev/null && echo runs || echo ended), mark $(head -1 $F.leased 2>/dev/null)"; plug $LCD; sleep 3; echo "plugged in: cooler $(now $LCD)"
+kill $K 2>/dev/null; wait $K 2>/dev/null; rm -f $F.leased; lend; is "lent again after a hot-plug" "$(head -1 $F.leased 2>/dev/null)" "$LCD"; one "after a hot-plug"
 face; sleep 1
 echo "SHOT tv-before-sleep"; sleep 3
 rtcwake -m mem -s 12 > /tmp/wake.log 2>&1; echo "slept: $? $(tail -1 /tmp/wake.log) ($(cat /sys/power/mem_sleep))"; sleep 6; echo "SHOT tv-after-sleep"; sleep 3
 if ! kill -0 $K 2>/dev/null; then echo "after sleep the helper had ended"; rm -f $F.leased; lend; fi
-head -c 1228800 /dev/zero > $F.tmp; mv $F.tmp $F; sleep 1; face; sleep 1; is "after sleep" "$(cat $F.leased 2>/dev/null) $(kill -0 $K 2>/dev/null && echo runs)" "$LCD runs"; echo "SHOT after-sleep"; sleep 3; one "after sleep"
-kill $K; wait $K; sleep 3; echo "turned off: cooler $(now $LCD), mark '$(cat $F.leased 2>/dev/null)'"
+head -c 1228800 /dev/zero > $F.tmp; mv $F.tmp $F; sleep 1; face; sleep 1; is "after sleep" "$(head -1 $F.leased 2>/dev/null) $(kill -0 $K 2>/dev/null && echo runs)" "$LCD runs"; echo "SHOT after-sleep"; sleep 3; one "after sleep"
+kill $K; wait $K; sleep 3; echo "turned off: cooler $(now $LCD), mark '$(head -1 $F.leased 2>/dev/null)'"
 is "turned off: not a desktop screen" "$(now $LCD)" off
 python3 /repo/hosts/linux/desktop/shell/hearth-screens apply '{"outputs":{"'$LCD'":{"enabled":true}}}' | python3 -c 'import json,sys;print("asked for as a desktop screen:", json.load(sys.stdin)["problem"])'
 grep -iE 'lease' /tmp/labwc.log | sort | uniq -c | head -8; kill -0 $LAB && ok "labwc is still running"
