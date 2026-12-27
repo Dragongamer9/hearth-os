@@ -1,0 +1,75 @@
+# Settings > VPN's "Set up a VPN by hand": each kind to a real server program, on the released Hearth OS (Debian). A free machine.
+name: VPN kinds
+on:
+  push:
+    branches: ['hearth/live-vpn']
+    paths: ['.github/workflows/vpn-kinds.yml']
+  workflow_dispatch:
+permissions: { contents: read, packages: read }
+concurrency: { group: vpn-kinds, cancel-in-progress: true }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - name: The image and the servers
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" > /dev/null 2>&1
+          for m in ppp_generic ppp_async ppp_mppe ppp_deflate l2tp_ppp l2tp_netlink pptp ip_gre nf_conntrack_pptp esp4 xfrm_user xfrm_interface tun dummy xt_policy; do sudo modprobe $m || true; done
+          I=ghcr.io/dragongamer9/hearth-peppermint:testing; sudo podman pull -q $I >/dev/null
+          sudo podman network create -d bridge --subnet 10.90.0.0/24 work >/dev/null; mkdir -p srv
+          sudo podman run -d --name server --privileged --network work --ip 10.90.0.2 -v $PWD/.github/scripts/vpn:/vpn:ro -v $PWD/srv:/d docker.io/library/debian:trixie bash /vpn/server.sh 10.90.0.2 /d >/dev/null
+          sudo podman run -d --name pc --privileged --systemd=always --network work --ip 10.90.0.3 -v $PWD/srv:/d:ro --entrypoint /usr/lib/systemd/systemd $I --unit=multi-user.target >/dev/null
+          for _ in $(seq 60); do [ -e srv/ready ] && break; sleep 3; done; [ -e srv/ready ]
+      - name: Looked at
+        run: |
+          say() { python3 -c "
+          import sys
+          t = open('/tmp/s', errors='replace').read(); e = lambda s: s.replace('%', '%25').replace('\n', '%0A')
+          for i in range(0, min(len(t), 10500), 3500): print('::notice title=' + sys.argv[1] + ' (%d)::' % (i // 3500 + 1) + e(t[i:i+3500]))" "$1"; }
+          pc() { sudo podman exec -i pc bash -s; }
+          pc > /tmp/s 2>&1 <<'S'
+          mkdir -p /usr/local/share/ca-certificates; cp /d/ca.pem /usr/local/share/ca-certificates/work-test.crt; update-ca-certificates >/dev/null 2>&1
+          nmcli connection add type ethernet ifname eth0 con-name cable ipv4.method manual ipv4.addresses 10.90.0.3/24 ipv4.gateway 10.90.0.1 ipv6.method disabled >/dev/null; nmcli device set eth0 managed yes; nmcli connection up cable | tail -1
+          echo "lists: $(ls /var/lib/apt/lists | wc -l)"; apt-get update 2>&1 | tail -2
+          apt-cache policy network-manager-fortisslvpn libcharon-extra-plugins libcharon-extauth-plugins strongswan-nm | grep -v '^ *500\|release'
+          for p in libcharon-extra-plugins libcharon-extauth-plugins strongswan-nm strongswan-charon strongswan-starter network-manager-strongswan; do echo "$p: $(apt-cache show $p | grep -m2 -E '^(Depends|Recommends)' | tr '\n' ' ')"; done
+          echo "rdepends extauth: $(apt-cache rdepends --installed libcharon-extauth-plugins | tr '\n' ' ') / $(apt-cache rdepends libcharon-extauth-plugins | tr '\n' ' ')"
+          apt-get install -s libcharon-extra-plugins libcharon-extauth-plugins | grep -E '^(Inst|Remv)'
+          apt-config dump | grep -i recommends; grep -n 'yes\|YES' /usr/share/polkit-1/rules.d/49-hearth-admin.rules | tail -3; ls -l /usr/bin/hearth-unlock; findmnt /usr | tail -1
+          strings /usr/lib/NetworkManager/nm-openconnect-service | grep -x -E '[a-z][a-z_-]{3,24}' | tr '\n' ' ' | head -c 1500
+          S
+          say "Packages"
+          pc > /tmp/s 2>&1 <<'S'
+          u=$(nmcli connection add type vpn vpn-type org.freedesktop.NetworkManager.sstp con-name ss autoconnect no vpn.data "gateway = 10.90.0.2:4443, user = sam, password-flags = 0" vpn.secrets "password = correcthorse" | grep -o '[0-9a-f-]\{36\}')
+          t=$(date +%s); nmcli --wait 40 connection up ss; curl -s -m 4 http://10.66.0.1/; ip -br addr; journalctl -q --no-pager -o short-monotonic --since @$t | grep -v 'charon\|audit\|dhcp' | cut -c1-230 | head -70
+          strings /usr/lib/NetworkManager/nm-sstp-service | grep -i 'mppe\|crypto\|nopcomp\|refuse\|ignore-cert\|proto' | head -20
+          S
+          say "SSTP"
+          pc > /tmp/s 2>&1 <<'S'
+          cat > /tmp/p.py <<'P'
+          import os, pty, select, sys, time
+          args = sys.argv[1:]
+          pid, fd = pty.fork()
+          if pid == 0:
+              os.environ['TERM'] = 'dumb'; os.execvp('openconnect', ['openconnect', '--authenticate'] + args)
+          end = time.time() + 12; out = b''; sent = 0; answers = [b'sam\n', b'correct horse\n']
+          while time.time() < end:
+              r, _, _ = select.select([fd], [], [], 1.5)
+              if r:
+                  try: d = os.read(fd, 4096)
+                  except OSError: break
+                  if not d: break
+                  out += d
+              elif sent < len(answers): os.write(fd, answers[sent]); sent += 1
+          sys.stdout.write(out.decode(errors='replace'))
+          P
+          echo "== right"; python3 /tmp/p.py --protocol=anyconnect https://10.90.0.2; echo "== a server nobody vouches for"; mv /etc/ssl/certs/ca-certificates.crt /tmp/c; : > /etc/ssl/certs/ca-certificates.crt; python3 /tmp/p.py https://10.90.0.2; mv /tmp/c /etc/ssl/certs/ca-certificates.crt
+          echo "== nobody there"; python3 /tmp/p.py https://10.90.0.77 & sleep 11; echo "== no name"; python3 /tmp/p.py https://no.such.name.invalid; echo "== not a vpn"; python3 /tmp/p.py https://10.90.0.2:4443
+          openconnect --help | grep -i 'external\|browser\|usergroup\|authgroup\|non-inter\|passwd'
+          S
+          say "OpenConnect asks"
+          for f in sstpd ppp-sstp; do echo "== $f"; sudo tail -c 2500 srv/$f.log; done > /tmp/s 2>&1; say "SSTP's server"
+# (try 1)
