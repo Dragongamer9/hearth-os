@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 354,
+  "serial": 355,
   "apps": [
     {
       "id": "command-center",
@@ -1534,15 +1534,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.17",
+        "version": "1.18.18",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.17/hearth-forge-app-1.18.17.tar.gz",
-        "sha256": "56d9a1d0075d01ed864c563a182767020e1f89baf5feb1fac14b02505e9e7ecf",
-        "size": 8988621,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.18/hearth-forge-app-1.18.18.tar.gz",
+        "sha256": "556fc99058107044995d62690f218af2e8fa6a6e0789bc80fa485209635f8104",
+        "size": 8825647,
         "notes": [
-          "Leaves no dead processes behind",
-          "Cancel no longer opens a second window"
+          "Names your games only on a PC that has them",
+          "A printer you printed with stays in the list"
         ]
       },
       "group": "apps",
