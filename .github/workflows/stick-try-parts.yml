@@ -15,13 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         test:
-          - 41-games-mode
-          - 52-store store-parts
+          - 73-other-systems-drives
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
-      - name: The system of run 52047344620 with today's programs in it
-        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52047344620" }
+      - name: The system of run 52082440441 with today's programs in it
+        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52082440441" }
         run: |
           s=os-bases/scratch; $s/ci-system.sh out; was="$(stat -c %s out/initramfs.cpio.gz)"
           bash $s/install/todays-programs.sh out
@@ -32,13 +31,13 @@ jobs:
           (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0 | gzip -6) > initramfs.new
           mv initramfs.new out/initramfs.cpio.gz; echo "::notice title=The system::start-up file $was bytes before, $(stat -c %s out/initramfs.cpio.gz) now"; df -h / | tail -1; rm -rf target
       - name: The test
-        env: { WHAT: "${{ matrix.test }}" }
+        env: { WHAT: "${{ matrix.test }}", PARTS: "try" }
         run: |
           read -r n more <<< "$WHAT"; f=0
           # shellcheck disable=SC2086
           timeout 7200 bash os-bases/scratch/tests.d/$n.sh out $more > "test-$n.log" 2>&1 || f=1
           say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; done; }
-          grep -a 'update all' "test-$n.log" | cut -c1-600 | head -c 3500 | say said notice || true
+          grep -aE 'update all|clock' "test-$n.log" | cut -c1-600 | head -c 3500 | say said notice || true
           if [ $f = 0 ]; then echo "::notice title=$WHAT::passed: $(tail -1 "test-$n.log" | cut -c1-600)"; exit 0; fi
           tr '\r' '\n' < "test-$n.log" | grep -aE 'update all|the list now|WRONG|NOT RIGHT|FAILED|Traceback|wrong:' | cut -c1-900 | head -c 7000 | say what error
           tr '\r' '\n' < "test-$n.log" | tail -60 | cut -c1-300 | tail -c 7000 | say end error

@@ -15,9 +15,7 @@ jobs:
       - run: |
           sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config libarchive-tools >/dev/null; c=0
           one() { cargo test "${@:2}" -- --test-threads=1 > t.log 2>&1 || { c=1; grep -aB2 -A14 -E '^error|panicked' t.log | head -110 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s#^#::error title=$1::#"; echo; done; rm -f e-*; }; echo "::notice title=$1::$(grep -a 'test result' t.log | grep -oE '[0-9]+ (passed|failed)' | sort | uniq -c | tr '\n' ' ')"; }
-          one init --manifest-path os-bases/scratch/init/Cargo.toml; one hearth-sys --manifest-path os-bases/scratch/services/hearth-sys/Cargo.toml; one handy --manifest-path os-bases/scratch/programs/handy/Cargo.toml; one games --manifest-path os-bases/scratch/games/tools/Cargo.toml
-          one hearth-link --manifest-path hosts/hearth-link/Cargo.toml apps::
-          for a in store settings remap; do one $a --manifest-path hosts/hearth-ui/Cargo.toml -p "$(sed -n 's/^name = "\(.*\)"/\1/p' hosts/hearth-ui/apps/$a/Cargo.toml | head -1)"; done
+          one hearth-sys --manifest-path os-bases/scratch/services/hearth-sys/Cargo.toml
           exit $c
 # (962d9509c)
 # (next-4)
@@ -28,3 +26,4 @@ jobs:
 # (home, everyday, no mirror from the stick)
 # (the fourth round's reds, Steam's fix)
 # (Update all says when it couldn't look)
+# (the clock from the stick)
