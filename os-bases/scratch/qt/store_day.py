@@ -625,4 +625,4 @@ def winkey(d):
 def run(day):
     d = Day(day)
     import home_day
-    {**home_day.PARTS, 'store': store, 'store-open': store_open, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad, 'winkey': winkey}[day.PART](d)
+    {**home_day.PARTS, 'store': store, 'store-open': store_open, 'store-server': store_server, 'store-claude': store_claude, 'store-parts': store_parts, 'store-bad': store_bad, 'store-winkey': winkey}[day.PART](d)
