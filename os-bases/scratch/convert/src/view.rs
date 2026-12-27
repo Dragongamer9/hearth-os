@@ -152,7 +152,7 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
             }
         }
     }
-    add(&["--proc", "/proc", "--dev", "/dev", "--ro-bind", "/sys", "/sys", "--tmpfs", "/tmp", "--tmpfs", "/run", "--dir", "/run/user", "--tmpfs", "/home"]);
+    add(&["--proc", "/proc", "--dev", "/dev", "--ro-bind", "/sys", "/sys", "--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/run", "--dir", "/run/user", "--tmpfs", "/home"]);
     for d in ["/dev/dri", "/dev/input", "/dev/snd", "/dev/shm", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm"] {
         if Path::new(d).exists() {
             add(&["--dev-bind", d, d]);
@@ -164,6 +164,9 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
     // The system's message bus, as every app has it: battery, network, "don't sleep now". What may be asked there is asked of the person.
     if Path::new("/run/dbus/system_bus_socket").exists() {
         add(&["--ro-bind", "/run/dbus/system_bus_socket", "/run/dbus/system_bus_socket"]);
+    }
+    if how == "nix" && !Path::new("/etc/zoneinfo").exists() {
+        add(&["--symlink", "/usr/share/zoneinfo", "/etc/zoneinfo"]);
     }
     // Where Nix's programs look for the driver, as on NixOS.
     if let Some(gl) = app["gl"][0].as_str() {
@@ -197,7 +200,28 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
         let _ = std::os::unix::fs::chown(&p, Some(w.uid), Some(w.uid));
         add(&["--ro-bind", &p.to_string_lossy(), "/etc/passwd"]);
     }
-    add(&["--clearenv", "--setenv", "HOME", &home, "--setenv", "XDG_RUNTIME_DIR", &run, "--setenv", "LANG", "C.UTF-8", "--setenv", "XDG_CURRENT_DESKTOP", "Hearth"]);
+    let user = if how == "own" { "person".to_string() } else { w.home.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or("person".into()) };
+    add(&[
+        "--clearenv",
+        "--setenv",
+        "HOME",
+        &home,
+        "--setenv",
+        "XDG_RUNTIME_DIR",
+        &run,
+        "--setenv",
+        "LANG",
+        "C.UTF-8",
+        "--setenv",
+        "XDG_CURRENT_DESKTOP",
+        "Hearth",
+        "--setenv",
+        "USER",
+        &user,
+        "--setenv",
+        "LOGNAME",
+        &user,
+    ]);
     let mut path = "/usr/local/bin:/usr/bin:/bin:/usr/games:/usr/sbin:/sbin".to_string();
     let mut share = "/usr/local/share:/usr/share".to_string();
     for o in app["out"].as_array().into_iter().flatten().filter_map(Value::as_str) {
@@ -215,12 +239,53 @@ fn args(app: &Value, w: &Who) -> R<Vec<String>> {
 }
 
 /// Where one of its files really is.
+/// Where a file of a system in folders really is: links in it lead to places in it (`/usr/lib/x` is in the app's view, not on this PC).
+/// `roots`: what that system is made of, the one on top first.
+pub fn resolve(roots: &[&Path], p: &str) -> Option<PathBuf> {
+    let parts = |p: &Path| -> Vec<std::ffi::OsString> {
+        p.components()
+            .filter_map(|c| match c {
+                std::path::Component::Normal(n) => Some(n.to_owned()),
+                std::path::Component::ParentDir => Some("..".into()),
+                _ => None,
+            })
+            .rev()
+            .collect()
+    };
+    let (mut todo, mut at, mut hops) = (parts(Path::new(p)), PathBuf::new(), 0);
+    while let Some(n) = todo.pop() {
+        if n == ".." {
+            at.pop();
+            continue;
+        }
+        let next = at.join(&n);
+        let (real, m) = roots.iter().find_map(|r| r.join(&next).symlink_metadata().ok().map(|m| (r.join(&next), m)))?;
+        if m.is_symlink() {
+            hops += 1;
+            if hops > 40 {
+                return None;
+            }
+            let to = std::fs::read_link(real).ok()?;
+            if to.is_absolute() {
+                at = PathBuf::new();
+            }
+            todo.extend(parts(&to));
+        } else {
+            at = next;
+        }
+    }
+    roots.iter().map(|r| r.join(&at)).find(|x| x.exists())
+}
+
 fn file(app: &Value, p: &str) -> Option<PathBuf> {
     let at = places(app);
     match app["how"].as_str()? {
-        "own" => at.layers.iter().rev().map(|d| d.join(p)).find(|x| x.exists()),
-        "nix" => app["out"].as_array()?.iter().filter_map(Value::as_str).flat_map(|o| at.stores.iter().map(move |s| s.join(o.trim_start_matches('/')))).map(|o| o.join(p.trim_start_matches("usr/"))).find(|x| x.exists()),
-        _ => Some(at.files.join(p)).filter(|x| x.exists()),
+        "own" => resolve(&at.layers.iter().rev().map(|l| l.as_path()).collect::<Vec<_>>(), p),
+        "nix" => {
+            let roots: Vec<&Path> = at.stores.iter().map(|s| s.as_path()).collect();
+            app["out"].as_array()?.iter().filter_map(Value::as_str).find_map(|o| resolve(&roots, &format!("{o}/{}", p.trim_start_matches("usr/"))))
+        }
+        _ => resolve(&[&at.files, Path::new("/")], p),
     }
 }
 
@@ -411,9 +476,29 @@ pub fn try_it(id: &str) -> R<Value> {
         s.picture(&root().join("pictures").join(format!("{id}-{}-used.png", app["how"].as_str().unwrap_or(""))));
     }
     let listens: Vec<u16> = if what == "service" { listening().into_iter().filter(|p| !before.contains(p)).collect() } else { vec![] };
+    // Some have no window: their page is opened in the browser.
+    if what == "window" && ended.is_none() && seen.is_empty() {
+        if let Some(p) = listening().into_iter().filter(|p| !before.contains(p)).find(|p| page(*p)) {
+            used = json!({"ok": true, "how": format!("it has no window: its page answers at http://127.0.0.1:{p}")});
+        }
+    }
     let ok = ended.is_none() && (what == "service" || used["ok"] == true);
     screen::end(&mut c);
     Ok(json!({"ok": ok, "what": what, "ran": cmd.join(" "), "windows": seen, "used": used, "listens_on": listens, "after_seconds": after, "ended": ended, "said": said()}))
+}
+
+/// Does a web page answer there?
+fn page(port: u16) -> bool {
+    use std::io::Write;
+    let go = || -> std::io::Result<bool> {
+        let mut c = std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], port)), Duration::from_secs(2))?;
+        c.set_read_timeout(Some(Duration::from_secs(3)))?;
+        c.write_all(b"GET / HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")?;
+        let mut b = [0u8; 5];
+        c.read_exact(&mut b)?;
+        Ok(&b == b"HTTP/")
+    };
+    go().unwrap_or(false)
 }
 
 /// The ports something waits on.
@@ -436,6 +521,27 @@ fn listening() -> Vec<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_leads_to_a_place_in_the_apps_system() {
+        use std::os::unix::fs::symlink;
+        let d = std::env::temp_dir().join(format!("hearth-resolve-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for p in ["low/usr/lib/office/share", "top/usr/share/applications"] {
+            std::fs::create_dir_all(d.join(p)).unwrap();
+        }
+        std::fs::write(d.join("low/usr/lib/office/share/w.desktop"), "x").unwrap();
+        symlink("/usr/lib/office/share/w.desktop", d.join("top/usr/share/applications/w.desktop")).unwrap();
+        symlink("../lib/office", d.join("top/usr/share/o")).unwrap();
+        symlink("/loop", d.join("top/loop")).unwrap();
+        let (top, low) = (d.join("top"), d.join("low"));
+        let real = Some(d.join("low/usr/lib/office/share/w.desktop"));
+        assert_eq!(resolve(&[&top, &low], "usr/share/applications/w.desktop"), real);
+        assert_eq!(resolve(&[&top, &low], "/usr/share/o/share/w.desktop"), real);
+        assert_eq!(resolve(&[&top, &low], "loop"), None);
+        assert_eq!(resolve(&[&top, &low], "usr/share/../../../../etc/passwd"), None, "never out of it");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn a_menu_entrys_command() {

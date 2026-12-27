@@ -64,8 +64,16 @@ impl Screen {
         }
         let comp = ["labwc", "firebox", "cage"].iter().find_map(|n| ["/bin", "/usr/bin"].iter().map(|d| format!("{d}/{n}")).find(|p| Path::new(p).exists())).ok_or("there's no compositor to try it on")?;
         let log = std::fs::File::create(dir.join("compositor.log")).map_err(|e| e.to_string())?;
+        // (an empty screen answers nothing: its own menu, with a click beside the window, looked like the app's answer)
+        let conf = dir.join("compositor");
+        std::fs::create_dir_all(&conf).map_err(|e| e.to_string())?;
+        let none: String = ["Left", "Middle", "Right"].iter().map(|b| format!("<mousebind button=\"{b}\" action=\"Press\"><action name=\"None\"/></mousebind>")).collect();
+        std::fs::write(conf.join("rc.xml"), format!("<?xml version=\"1.0\"?><labwc_config><mouse><default/><context name=\"Root\">{none}</context></mouse></labwc_config>")).map_err(|e| e.to_string())?;
         let says = "sh -c 'echo \"$WAYLAND_DISPLAY|$DISPLAY\" > $XDG_RUNTIME_DIR/ready.new; mv $XDG_RUNTIME_DIR/ready.new $XDG_RUNTIME_DIR/ready'";
         let mut c = Command::new(&comp);
+        if !comp.ends_with("cage") {
+            c.arg("-C").arg(&conf);
+        }
         c.args(["-s", says])
             .env_clear()
             .env("PATH", "/usr/local/bin:/usr/bin:/bin")

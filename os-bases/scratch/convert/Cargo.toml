@@ -15,7 +15,7 @@ ed25519-dalek = "2"
 backhand = { version = "0.23", default-features = false, features = ["zstd"] }
 flate2 = "1"
 ruzstd = "0.7"
-lzma-rs = "0.3"
+liblzma = { version = "0.4", features = ["static"] }
 tar = { version = "0.4", default-features = false, features = ["xattr"] }
 wayland-client = "0.31"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }

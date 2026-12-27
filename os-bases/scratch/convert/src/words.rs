@@ -73,6 +73,11 @@ pub fn scripts(p: &Package) -> (BTreeSet<&'static str>, BTreeSet<&'static str>, 
     (does, not, unknown)
 }
 
+/// What the Hearth Store has already, made for this PC.
+pub fn in_the_store(name: &str) -> Option<&'static str> {
+    ["steam", "steam-launcher", "steam-installer", "steam-libs"].contains(&name).then_some("Steam is in the Hearth Store already, made for this PC: get it there.")
+}
+
 pub fn look(p: &Package) -> std::io::Result<Value> {
     let (mut menu, mut commands, mut services, mut own_services, mut setuid, mut cant, mut size) = (vec![], vec![], vec![], vec![], vec![], BTreeSet::new(), 0u64);
     let (mut full_rights, mut printer) = (vec![], false);
@@ -137,9 +142,7 @@ pub fn look(p: &Package) -> std::io::Result<Value> {
     } else if p.get("essential") == "yes" || ["glibc", "libc6", "systemd", "filesystem", "linux-firmware"].contains(&p.get("name")) {
         never = Some("It's a part every system is made of. Hearth has its own.");
     }
-    if ["steam", "steam-launcher", "steam-installer", "steam-libs"].contains(&p.get("name")) {
-        never = Some("Steam is in the Hearth Store already, made for this PC: get it there.");
-    }
+    never = in_the_store(p.get("name")).or(never);
     if printer && menu.is_empty() && commands.is_empty() {
         never = Some("It's a printer's driver: a part of the system's printing, not an app. Most printers work in Hearth without one: Settings, Printers.");
     } else if printer {

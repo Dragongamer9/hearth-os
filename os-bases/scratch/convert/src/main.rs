@@ -402,6 +402,9 @@ fn make(what: &str, only_own: bool) -> R<Value> {
     if let Some(name) = what.strip_prefix("nix:") {
         return nix(name, begun);
     }
+    if let Some(why) = what.split_once(':').filter(|(k, _)| KINDS.iter().any(|x| x.id == *k)).and_then(|(_, n)| words::in_the_store(n)) {
+        return Ok(json!({"kind": "none", "why": why}));
+    }
     let file = fetch(what)?;
     let p = Package::read(&std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?)?;
     let found = words::look(&p).map_err(e2s)?;
@@ -489,6 +492,7 @@ fn make(what: &str, only_own: bool) -> R<Value> {
         out["kind"] = json!("neither");
         return Ok(out);
     }
+    no_more_rights(&layer);
     write_json(&app.join("app.json"), &json!({"id": id, "how": "own", "found": found, "version": p.get("version"), "where": what, "sha256": sum, "kind": k.id, "main": {"desktops": d, "command": n, "service": s}}))?;
     let tried = view::try_it(&id)?;
     out["kind"] = json!(if tried["ok"] == true { "own" } else { "neither" });
@@ -499,7 +503,16 @@ fn make(what: &str, only_own: bool) -> R<Value> {
     let names = |d: &Path| -> BTreeSet<String> {
         std::fs::read_dir(d.join("usr/share/dbus-1/system-services")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().trim_end_matches(".service").to_string()).collect()
     };
-    let behind: Vec<String> = names(&layer).difference(&names(Path::new("/"))).cloned().collect();
+    // (systemd's own: here Hearth's own programs do that)
+    const SYSTEMD: [&str; 14] = ["home1", "hostname1", "import1", "locale1", "login1", "machine1", "network1", "oom1", "portable1", "resolve1", "systemd1", "sysupdate1", "timedate1", "timesync1"];
+    let behind: Vec<String> = names(&layer).difference(&names(Path::new("/"))).filter(|n| !n.strip_prefix("org.freedesktop.").is_some_and(|n| SYSTEMD.contains(&n))).cloned().collect();
+    if tried["ok"] != true && out["why"].is_null() {
+        let rights = found["services_with_full_rights"].as_array().is_some_and(|l| !l.is_empty());
+        let part = if rights { "a service of its own that wants full rights over the whole PC".to_string() } else { behind.join(", ") };
+        if !part.is_empty() {
+            out["why"] = json!(format!("a part of it stays behind, and it doesn't go on without: {part}"));
+        }
+    }
     out["own"] = json!({"services_that_stay_behind": behind, "size": size_of(&layer), "shared": size_of(&k.base()) + size_of(&k.common_dir()), "tried": tried, "its_tools_said": tail(&t)});
     out["seconds"] = json!(begun.elapsed().as_secs());
     Ok(out)
@@ -532,7 +545,7 @@ fn nix(name: &str, begun: Instant) -> R<Value> {
             return Err("Nix isn't what its makers say it should be".into());
         }
         let mut raw = Vec::new();
-        lzma_rs::xz_decompress(&mut std::io::BufReader::new(std::fs::File::open(&tar_).map_err(e2s)?), &mut raw).map_err(|e| format!("{e:?}"))?;
+        liblzma::read::XzDecoder::new(std::fs::File::open(&tar_).map_err(e2s)?).read_to_end(&mut raw).map_err(e2s)?;
         open_up(&[base.parent().unwrap()])?;
         let certs = std::fs::read("/etc/ssl/certs/ca-certificates.crt").map_err(e2s)?;
         boxed::make(|| {
@@ -602,7 +615,12 @@ fn nix(name: &str, begun: Instant) -> R<Value> {
     let to_build = plan.lines().skip_while(|l| !l.contains("will be built")).skip(1).take_while(|l| l.trim_start().starts_with("/nix/store")).count();
     say("get", &format!("from Nix's own cache, each part's signature checked; to be built here: {to_build}"));
     let one = format!("nix build --no-link --impure '{list}{name}' && echo CLOSURE && nix path-info --impure '{list}{name}' && echo ALL && nix path-info -r --impure '{list}{name}'");
-    let (c, mut t) = run(&one, !free)?;
+    let (mut c, mut t) = run(&one, !free)?;
+    // One that's free itself can have a closed part in it: that wants its maker's yes as well.
+    let closed_part = c != 0 && free && t.contains("allowUnfree");
+    if closed_part {
+        (c, t) = run(&one, true)?;
+    }
     // Something that draws in 3D asks for the driver where NixOS has it: Mesa of the same list.
     if c == 0 && ["-libglvnd-", "-vulkan-loader-"].iter().any(|w| t.contains(w)) {
         let (c, g) = run(&format!("nix build --no-link '{list}mesa' && echo GL && nix path-info '{list}mesa' && echo GLALL && nix path-info -r '{list}mesa'"), false)?;
@@ -622,9 +640,16 @@ fn nix(name: &str, begun: Instant) -> R<Value> {
     std::fs::create_dir_all(&app).map_err(e2s)?;
     let real = |p: &str| [&store, &base].iter().map(|r| r.join(p.trim_start_matches('/'))).find(|x| x.symlink_metadata().is_ok());
     let (mut menu, mut cmds, mut services) = (vec![], vec![], vec![]);
-    for p in mine.iter().filter_map(|p| real(p)) {
+    for p in &mine {
         let names = |d: &str, e: &str| -> Vec<String> {
-            let mut l: Vec<String> = std::fs::read_dir(p.join(d)).into_iter().flatten().flatten().map(|x| x.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(e) && !n.starts_with('.')).collect();
+            let mut l: Vec<String> = view::resolve(&[&store, &base], &format!("{p}/{d}"))
+                .and_then(|d| std::fs::read_dir(d).ok())
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|x| x.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.ends_with(e) && !n.starts_with('.'))
+                .collect();
             l.sort();
             l
         };
@@ -641,9 +666,20 @@ fn nix(name: &str, begun: Instant) -> R<Value> {
     )?;
     let tried = view::try_it(&id)?;
     Ok(
-        json!({"id": id, "kind": if tried["ok"] == true { "light" } else { "neither" }, "found": {"about": about, "menu": menu, "commands": cmds.iter().take(12).collect::<Vec<_>>(), "services": services, "free": free}, "to_build": to_build,
+        json!({"id": id, "kind": if tried["ok"] == true { "light" } else { "neither" }, "found": {"about": about, "menu": menu, "commands": cmds.iter().take(12).collect::<Vec<_>>(), "services": services, "free": free, "closed_part": closed_part}, "to_build": to_build,
         "light": {"size": size, "driver": driver, "parts": itself, "tried": tried}, "seconds": begun.elapsed().as_secs()}),
     )
+}
+
+/// Rights a package's own scripts put on its files (`setcap`): taken off, as setuid is. With them a program doesn't even start in its view.
+fn no_more_rights(d: &Path) {
+    let mut l = vec![];
+    walk(d, &mut l);
+    for p in l {
+        if let Ok(c) = std::ffi::CString::new(p.as_os_str().as_encoded_bytes()) {
+            unsafe { libc::lremovexattr(c.as_ptr(), c"security.capability".as_ptr()) };
+        }
+    }
 }
 
 /// The manifest of what was made, and the package files: the app's own, and those it stands on.

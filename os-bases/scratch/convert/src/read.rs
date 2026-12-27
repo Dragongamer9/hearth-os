@@ -45,7 +45,7 @@ fn unpacked(d: &[u8]) -> R<Vec<u8>> {
     if d.starts_with(&[0x1f, 0x8b]) {
         flate2::read::MultiGzDecoder::new(d).read_to_end(&mut out).map_err(e2s)?;
     } else if d.starts_with(b"\xfd7zXZ") {
-        lzma_rs::xz_decompress(&mut io::Cursor::new(d), &mut out).map_err(|e| format!("{e:?}"))?;
+        liblzma::read::XzDecoder::new_multi_decoder(d).read_to_end(&mut out).map_err(e2s)?;
     } else if d.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
         let mut left = d;
         while !left.is_empty() {
