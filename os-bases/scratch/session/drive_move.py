@@ -50,6 +50,8 @@ def off(pc, what):
         end(pc)
 
 
+if HOW == 'touch':     # (the stick again, on a PC with a list of its own: picked in its start menu)
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../install/test/pick-stick.py'), VARS, STICK], check=True)
 pc = Pc('look-' + HOW, FIRMWARE + ['-global', 'virtio-gpu-device.xres=%d' % SIZE[0], '-global', 'virtio-gpu-device.yres=%d' % SIZE[1]], [STICK, HANDS], gl=False, memory=4096)
 if not check('the stick starts', pc.listen()):
     end(pc)

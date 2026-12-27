@@ -5,7 +5,10 @@ move_disk() { # IMG STEPS [WRITES]: qemu's words for them
   [ -z "${3:-}" ] || { : > "$3"; d="-blockdev driver=blklogwrites,node-name=t,file.driver=file,file.filename=$1,log.driver=file,log.filename=$3,log-sector-size=512"; }
   echo "-drive file=$2,format=raw,if=virtio,readonly=on $d -device virtio-blk-pci,drive=t,serial=DEBIANS,addr=0x1c${3:+,request-merging=off}"
 }
+command -v virt-fw-vars >/dev/null || sudo apt-get install -y -qq python3-virt-firmware >/dev/null
+pick_stick() { [ ! -s "$1" ] || python3 "$here/install/test/pick-stick.py" "$1" "$2" || fail "the stick can't be picked"; }     # VARS STICK (a PC that never started has no list yet)
 from_stick() { # NAME IMG STEPS VARS [WRITES]
+  pick_stick "$4" "$w/stick.img"
   # shellcheck disable=SC2046
   SECONDS_MOST=1500 VARS="$4" "$here/run-disk.sh" "$w/stick.img" "$w/$1" "" $(move_disk "$2" "$w/$3.steps" "${5:-}")
 }

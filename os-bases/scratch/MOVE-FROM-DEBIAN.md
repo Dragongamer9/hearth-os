@@ -138,7 +138,7 @@ Which Hearth starts first needs no password (`session/49-hearth-move.rules`): th
 - No line that's there is touched, and none is moved. This Hearth's goes last; the one start after the move is asked for with BootNext.
 - Hearth OS on Debian has to have a line of its own, switched on and in the order, before this Hearth can start even once (`make_sure_of` in `init/src/moving.rs`).
   Debian's installer makes one. Some firmware forgets it and starts the drive by a line it made up, which it may throw away and put behind the network's.
-  Then one is made: "Hearth OS (Debian)", behind installed systems that already went first, before what the firmware made up.
+  Then one is made: "Hearth OS (Debian)", behind installed systems and USB sticks that already went first, before what else the firmware made up.
 - Every start of this Hearth looks again (`services/move-list.service`), and so do "Keep using this one" and "Go back".
 - With everything forgotten (a battery, a BIOS update) the firmware starts `\EFI\BOOT\BOOTX64.EFI` of the drive's first start-up partition, which is Debian's, also
   after "keep". "Keep using this one" puts this Hearth's line in again.

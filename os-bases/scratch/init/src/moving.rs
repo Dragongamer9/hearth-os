@@ -926,15 +926,30 @@ fn once_more(o: &Old) -> R<Value> {
 
 // ------------------------------------------------------------------ which one starts
 
-/// Does this line of the PC's start-up list start a program from a partition (as an installed system's does)? The lines a firmware makes by itself, for a
-/// whole drive, a USB stick or the network, name no program.
-fn starts_a_program(option: &[u8]) -> bool {
+/// What a line of the PC's start-up list starts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Starts {
+    /// A program on a partition, as an installed system's line does.
+    Program,
+    /// A USB stick or drive, by a line the firmware made up.
+    Usb,
+    /// Something of the firmware's own that isn't started by itself (its settings).
+    Own,
+    /// Anything else the firmware made up: a whole drive, the network, a shell.
+    Other,
+}
+
+fn starts(option: &[u8]) -> Starts {
+    // (LOAD_OPTION_CATEGORY_APP: in the list, never started by its order)
+    if option.get(..4).is_some_and(|a| u32::from_le_bytes([a[0], a[1], a[2], a[3]]) & 0x1f00 == 0x100) {
+        return Starts::Own;
+    }
     let mut at = 6;
     while option.get(at..at + 2).is_some_and(|c| c != [0, 0]) {
         at += 2;
     }
     at += 2;
-    let (mut part, mut file) = (false, false);
+    let (mut part, mut file, mut usb) = (false, false, false);
     while let Some(h) = option.get(at..at + 4) {
         let len = usize::from(u16::from_le_bytes([h[2], h[3]]));
         if len < 4 || h[0] == 0x7f {
@@ -942,19 +957,25 @@ fn starts_a_program(option: &[u8]) -> bool {
         }
         part |= h[0] == 4 && h[1] == 1;
         file |= h[0] == 4 && h[1] == 4;
+        // (by its plug, by its kind, by its number)
+        usb |= h[0] == 3 && [5, 15, 16].contains(&h[1]);
         at += len;
     }
-    part && file
+    match (part && file, usb) {
+        (true, _) => Starts::Program,
+        (_, true) => Starts::Usb,
+        _ => Starts::Other,
+    }
 }
 
-/// Where the line of the Hearth from before goes when the list has none for it: behind the installed systems that start before it now, and before everything the
-/// firmware made up by itself. `n` is its number, `ours` this Hearth's, `system` says whether a number starts an installed system. `kept`: the person said "keep
+/// Where the line of the Hearth from before goes when the list has none for it: behind the installed systems and the USB sticks that go before it now, and before
+/// everything else the firmware made up by itself. `n` is its number, `ours` this Hearth's, `before` says what stays in front of it. `kept`: the person said "keep
 /// using this one", so it goes right behind this Hearth.
-fn with_the_old(order: &[u16], n: u16, ours: &[u16], kept: bool, system: impl Fn(u16) -> bool) -> Vec<u16> {
+fn with_the_old(order: &[u16], n: u16, ours: &[u16], kept: bool, before: impl Fn(u16) -> bool) -> Vec<u16> {
     let mut v: Vec<u16> = order.iter().copied().filter(|x| *x != n).collect();
     let at = match v.iter().position(|x| ours.contains(x)).filter(|_| kept) {
         Some(at) => at + 1,
-        None => v.iter().position(|x| ours.contains(x) || !system(*x)).unwrap_or(v.len()),
+        None => v.iter().position(|x| ours.contains(x) || !before(*x)).unwrap_or(v.len()),
     };
     v.insert(at, n);
     v
@@ -987,7 +1008,9 @@ fn make_sure_of(o: &Old) -> R<bool> {
             install::add_option("Hearth OS (Debian)", &esp, &id, &format!("\\{}", file.ok_or("nothing to start is on its start-up partition")?.replace('/', "\\")))?
         }
     };
-    install::set_boot_order(&with_the_old(&order, n, &ours, Path::new(KEPT).exists(), |x| starts_a_program(&option(x))))?;
+    // (the stick this was started from, whatever the firmware calls it)
+    let stick = keep::from_stick().then(|| install::firmware_get("BootCurrent")).flatten().and_then(|b| install::numbers(&b).first().copied());
+    install::set_boot_order(&with_the_old(&order, n, &ours, Path::new(KEPT).exists(), |x| stick == Some(x) || starts(&option(x)) != Starts::Other))?;
     Ok(true)
 }
 
@@ -1037,7 +1060,7 @@ pub fn list() -> String {
     for n in install::entries() {
         let b = install::firmware_get(&format!("Boot{n:04X}")).unwrap_or_default();
         let units: Vec<u16> = b.get(6..).unwrap_or_default().chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
-        v.push(format!("{n:04X}{} {}{}", if b.first().is_some_and(|b| b & 1 == 1) { "*" } else { "" }, String::from_utf16_lossy(&units), if starts_a_program(&b) { " (a program)" } else { "" }));
+        v.push(format!("{n:04X}{} {}{}", if b.first().is_some_and(|b| b & 1 == 1) { "*" } else { "" }, String::from_utf16_lossy(&units), if starts(&b) == Starts::Program { " (a program)" } else { "" }));
     }
     v.join(" | ")
 }
@@ -1519,13 +1542,22 @@ mod tests {
         let mut g = Gpt::new(512, 100 << 30).unwrap();
         let p = g.add(2048, 1 << 20, gpt::ESP, [3; 16], "EFI System").unwrap();
         let o = install::load_option("Hearth OS", &p, &gpt::guid(&p.id).unwrap(), 512, "\\EFI\\BOOT\\BOOTX64.EFI");
-        assert!(starts_a_program(&o));
+        assert_eq!(starts(&o), Starts::Program);
         // what OVMF makes for a drive: PciRoot(0)/Pci(0x10,0)
         let mut m = 1u32.to_le_bytes().to_vec();
         m.extend([22, 0]);
         m.extend("UEFI Misc Device\0".encode_utf16().flat_map(u16::to_le_bytes));
         m.extend([2, 1, 12, 0, 0xd0, 0x41, 3, 0x0a, 0, 0, 0, 0, 1, 1, 6, 0, 0, 0x10, 0x7f, 0xff, 4, 0]);
-        assert!(!starts_a_program(&m) && !starts_a_program(&[]) && !starts_a_program(&[1, 0, 0, 0]));
+        assert_eq!((starts(&m), starts(&[]), starts(&[1, 0, 0, 0])), (Starts::Other, Starts::Other, Starts::Other));
+        // a stick: ... /USB(2,0)
+        let mut u = m[..m.len() - 4].to_vec();
+        u.extend([3, 5, 6, 0, 2, 0, 0x7f, 0xff, 4, 0]);
+        assert_eq!(starts(&u), Starts::Usb);
+        // the firmware's settings, which are first in OVMF's list
+        m[1] = 1;
+        assert_eq!(starts(&m), Starts::Own);
+        // 0: those settings, 5: the stick. They stay in front; the network doesn't
+        assert_eq!(with_the_old(&[0, 5, 6, 7], 9, &[7], false, |n| [0, 5].contains(&n)), [0, 5, 9, 6, 7]);
     }
 
     #[test]

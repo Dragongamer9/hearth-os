@@ -19,7 +19,7 @@ debian l0
 from_stick l1 "$pc" again "$v" || fail "the move"; has l1 MOVED; lists l1; has l1 "Hearth OS (Debian) (a program)"
 new l2; debian l3; debian l4
 # ---- once more, by a stick on a PC with other things plugged in: the drive's made-up line isn't the same one any more
-SECONDS_MOST=1500 VARS="$v" "$here/run-disk.sh" "$w/stick.img" "$w/l5" "" $(move_disk "$pc" "$w/again.steps") -device qemu-xhci -device virtio-scsi-pci || fail "once more"; has l5 MOVED; lists l5
+pick_stick "$v" "$w/stick.img"; SECONDS_MOST=1500 VARS="$v" "$here/run-disk.sh" "$w/stick.img" "$w/l5" "" $(move_disk "$pc" "$w/again.steps") -device qemu-xhci -device virtio-scsi-pci || fail "once more"; has l5 MOVED; lists l5
 [ "$(said l5 | grep -ao 'LIST after .*' | tr '|' '\n' | grep -c 'Hearth OS (Debian)')" = 1 ] || fail "Debian's line is there twice"
 new l6; debian l7
 # ---- everything forgotten
