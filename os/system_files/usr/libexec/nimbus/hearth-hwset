@@ -430,7 +430,8 @@ def _timer(unit, value, calendars):
     os.makedirs(dropin, exist_ok=True)
     _sio().write_text(os.path.join(dropin, 'hearth.conf'), '# Task Manager (hearth-hwset)\n[Timer]\nOnCalendar=\nOnCalendar=%s\n' % calendars[value])
     _systemctl('daemon-reload')
-    _systemctl('enable', '--now', unit)
+    if not _systemctl('enable', '--now', unit):
+        raise Fail("it couldn't be turned on: the PC's service manager didn't do it. Try again")
 
 
 def on_ac(sys_root=None):

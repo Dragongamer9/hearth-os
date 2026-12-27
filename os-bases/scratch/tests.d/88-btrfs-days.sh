@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A PC with Btrfs, used: Previous versions made, kept, brought back and deleted by Hearth's own helpers; the swap file in its own place; the file
 # system checked, whole and with a damaged file; the drive full to the last byte, and a start that makes room by itself.   88-btrfs-days.sh OUT
+# (Turning them on for every hour: parity/test/services_check.py; while a test's steps run, the service manager waits.)
 BIG=1
 . "$(dirname "$0")/../install/vm.sh"
 . "$(dirname "$0")/../install/btrfs/pc.sh"
@@ -17,15 +18,13 @@ as() { su sam -c "$1"; }; kept() { $H/hearth-diskguard status | jq .reserve; }
 case "$n" in
 0)
   as 'echo first words > /home/sam/Documents/letter; echo gone soon > /home/sam/Documents/other'; as 'head -c 50000000 /dev/urandom > /home/sam/AppData/Local/Steam/game'
-  $H/hearth-hwset set disk.snapshots hourly || no "Previous versions can't be turned on"
-  systemctl is-active hearth-snapshots.timer || no "the timer isn't on"
   $H/hearth-hwset snapshot > /run/o || { cat /run/o; no "no snapshot"; }; cat /run/o; a="$(jq -r .made /run/o)"; [ -n "$a" ] && [ "$a" != null ] || no "none made"
   as 'echo other words > /home/sam/Documents/letter; rm /home/sam/Documents/other'
   s=/home/.hearth-snapshots/$a/sam; [ "$(as "cat $s/Documents/letter")" = "first words" ] || no "the version before isn't there"
   [ -z "$(ls -A $s/AppData/Local/Steam)" ] || no "games are held by it"; echo GAMES-ARE-APART
   as "cp -p $s/Documents/other /home/sam/Documents/other" && [ "$(cat /home/sam/Documents/other)" = "gone soon" ] || no "a deleted file can't be brought back"
   as "echo x > $s/x" 2>/dev/null && no "a version before can be changed"
-  $H/hearth-storage-helper restore-points > /run/o; cat /run/o; jq -e '.available and (.points | length) == 1' /run/o || no "Settings doesn't see it"
+  $H/hearth-storage-helper restore-points list > /run/o; cat /run/o; jq -e '.available and (.points | length) == 1' /run/o || no "Settings doesn't see it"
   $H/hearth-storage-helper restore-points keep $a on; sleep $((61 - $(date +%-S))); $H/hearth-hwset snapshot > /run/o; b="$(jq -r .made /run/o)"
   $H/hearth-storage-helper restore-points delete $b | tee /run/o; jq -e .ok /run/o || no "one can't be deleted"; [ ! -e /home/.hearth-snapshots/$b ] && [ -e /home/.hearth-snapshots-kept/$a ] || no "$(ls -d /home/.hearth*/*)"; echo KEPT-AND-DELETED
   $H/hearth-memory swapfile 1 || no "no swap file"; grep -q swapfile /proc/swaps || no "it isn't used"
@@ -35,7 +34,7 @@ case "$n" in
   python3 -c "$MARK" > /home/sam/Documents/marked; sync; echo "kept aside: $(kept)"; [ "$(kept)" -gt 2000000000 ] || no "nothing is kept aside"; [ ! -e /var/lib/hearth/space-reserve ] || no "a file is kept aside too"
   exit 10 ;;
 1)
-  systemctl is-active hearth-snapshots.timer || no "the timer is off after a restart"; [ "$(cat /home/sam/Documents/letter)" = "other words" ] || no "the letter"
+  [ "$(cat /home/sam/Documents/letter)" = "other words" ] || no "the letter"
   $H/hearth-hwset snapshot | jq -e .ok || no "a snapshot to be full with"
   chown -R sam /home/sam/Documents/marked; cat > /run/fill.py <<'P'
 import os

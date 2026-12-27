@@ -62,12 +62,11 @@ steps pv "$here/../../hosts/linux/desktop/shell/hearth_settings_io.py" < <(cat <
 mkdir -p /run/share/desktop/shell; cp /run/test/hearth_settings_io.py /run/share/desktop/shell/; export NIMBUS_SHARE=/run/share    # (the small system is without the desktop)
 wrong() { echo "NOT RIGHT: $*"; exit 1; }; H=/usr/libexec/nimbus
 as() { su hearth -c "$1"; }
-$H/hearth-storage-helper restore-points > /run/o; cat /run/o; jq -e '.available and .points[0].name == "2026-12-01_1200"' /run/o || wrong "the one Debian made isn't seen"
+$H/hearth-storage-helper restore-points list > /run/o; cat /run/o; jq -e '.available and .points[0].name == "2026-12-01_1200"' /run/o || wrong "the one Debian made isn't seen"
 [ "$(as 'cat /home/.hearth-snapshots/2026-12-01_1200/hearth/Documents/letter')" = "Dear Mom" ] || wrong "Debian's can't be read"
-$H/hearth-hwset set disk.snapshots daily && systemctl is-active hearth-snapshots.timer || wrong "they can't be turned on"
 $H/hearth-hwset snapshot > /run/o; cat /run/o; a="$(jq -r .made /run/o)"; [ -n "$a" ] && [ "$a" != null ] || wrong "none was made"
 as 'echo changed > /home/hearth/Documents/letter'; as "cp -p /home/.hearth-snapshots/$a/hearth/Documents/letter /home/hearth/Documents/letter"; [ "$(cat /home/hearth/Documents/letter)" = "Dear Mom" ] || wrong "it can't be brought back"
-$H/hearth-storage-helper restore-points | jq -e '(.points | length) == 2' || wrong "both aren't there"; $H/hearth-hwset scrub | jq -e .ok || wrong "checking it"; sync; echo VERSIONS-OF-BOTH
+$H/hearth-storage-helper restore-points list | jq -e '(.points | length) == 2' || wrong "both aren't there"; $H/hearth-hwset scrub | jq -e .ok || wrong "checking it"; sync; echo VERSIONS-OF-BOTH
 S
 )
 go pv pv "$w/pv.img" || fail "Previous versions on a PC that moved"; has pv VERSIONS-OF-BOTH; echo "RIGHT Previous versions on a PC that moved from Debian"; rm -f "$w/pv.img"

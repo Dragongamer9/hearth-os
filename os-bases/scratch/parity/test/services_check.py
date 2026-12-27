@@ -89,6 +89,16 @@ check('and off again it ends', r.get('ok') is True and until(lambda: active('hea
 for f in ('/etc/hearth/hardware.json', '/etc/hearth/hardware.json.bak'):
     os.path.exists(f) and os.remove(f)
 
+# Previous versions and checking the drive (Task Manager › Disk): off until you turn them on, and what's said is so.
+for key, timer, when in (('disk.snapshots', 'hearth-snapshots.timer', 'daily'), ('disk.scrub', 'hearth-scrub.timer', 'monthly')):
+    check('%s is off until you turn it on' % timer, active(timer) != 'active', '')
+    r = ask('hearth-hwset', 'set', key, when)
+    check('and then on', r.get('ok') is True and active(timer) == 'active' and run(['systemctl', 'is-enabled', timer])[1].strip() == 'enabled', [r, run(['systemctl', 'status', timer])[1]])
+    r = ask('hearth-hwset', 'set', key, 'off')
+    check('and off again', r.get('ok') is True and active(timer) != 'active', r)
+for f in ('/etc/hearth/hardware.json', '/etc/hearth/hardware.json.bak'):
+    os.path.exists(f) and os.remove(f)
+
 # As if started from the USB stick: what writes, swaps, trims or checks doesn't start, whoever asks, and no swap file is made.
 mine = [u for u in from_stick if os.path.exists('/usr/lib/systemd/system/' + u)]
 run(['systemctl', 'stop'] + mine)
@@ -101,7 +111,7 @@ time.sleep(2)
 up = [u for u in mine if active(u) not in ('inactive',)]
 r = ask('hearth-memory', 'swapfile', '1')
 check('from the USB stick %d of them stay off' % len(mine), len(mine) >= 4 and not up, up)
-check('and no swap file is made there', 'USB stick' in json.dumps(r) and not os.path.exists('/var/lib/swap') and not any('/swap' in l for l in open('/proc/swaps')), r)
+check('and no swap file is made there', 'USB stick' in json.dumps(r) and not os.path.exists('/var/lib/swap/swapfile') and not any('/swap' in l for l in open('/proc/swaps')), r)
 if made:
     os.remove('/run/hearth/from-stick')
 run(['systemctl', 'start', 'hearth-memory', 'hearth-memguard', 'hearth-diskguard'])

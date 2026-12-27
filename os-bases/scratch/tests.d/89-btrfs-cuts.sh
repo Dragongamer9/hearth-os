@@ -29,6 +29,10 @@ WRITES="$w/c-writes" SECONDS_MOST=1500 VARS="$w/c.vars" "$here/run-disk.sh" "$pc
 echo "every write: $(du -m "$w/c-writes" | cut -f1) MB"
 sudo python3 "$here/install/btrfs/cuts.py" "$w/c-before.img" "$w/c-writes" 80 "$w" 5 > "$w/cuts-looked.txt" 2>&1 || { grep -a "WRONG\|Error\|error\|too few\|^KEPT" "$w/cuts-looked.txt" | head -12; tail -3 "$w/cuts-looked.txt"; fail "a power cut that harms it: $(grep -a -m1 WRONG "$w/cuts-looked.txt" | cut -c1-300)"; }
 grep -a "writes to it\|^KEPT" "$w/cuts-looked.txt" | sed 's/^/RIGHT /'
+# (the test of this test: as if nothing had ever told the drive to keep anything. It has to find drives that are harmed or miss something then)
+sudo mkdir -p "$w/teeth"; sudo NO_FLUSH=1 python3 "$here/install/btrfs/cuts.py" "$w/c-before.img" "$w/c-writes" 14 "$w/teeth" > "$w/teeth.txt" 2>&1 || true
+grep -aq "^WRONG" "$w/teeth.txt" || { tail -5 "$w/teeth.txt"; fail "nothing wrong is found even when the drive never kept anything: this test proves nothing"; }
+echo "RIGHT without the drive's word it finds harm: $(grep -ac "^WRONG" "$w/teeth.txt") of 14"; sudo rm -rf "${w:?}/teeth"
 sudo chown "$(id -u)" "$w"/cut-*.img; rm -f "$w/c-writes" "$w/c-before.img" "$pc"
 steps c-start < <(echo '[ "$(cat /home/sam/Documents/letter)" = "Dear Mom" ] && [ ! -e /run/hearth/problems ] && getent passwd sam && su sam -c "echo x > /home/sam/Desktop/x" && echo STARTED-AFTER-A-CUT')
 n=0; for d in "$w"/cut-*.img; do rm -f "$w/c.vars"; VARS="$w/c.vars" "$here/run-disk.sh" "$d" "$w/c-start" "$w/c-start.steps" || fail "$(basename "$d") doesn't start"; has c-start STARTED-AFTER-A-CUT; n=$((n + 1)); rm -f "$d"; done
