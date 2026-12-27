@@ -1,0 +1,182 @@
+warning: Error disabling address space randomization: Operation not permitted
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib64/libthread_db.so.1".
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/server-mode.qml"
+[32m  INFO[0m: Shell ID: "8cf77242709dae84b05f417b909d0e4c" Path ID "8cf77242709dae84b05f417b909d0e4c"
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[New Thread 0x7f18229ff6c0 (LWP 39245) (id 2)]
+[33m  WARN[0m: Call to org.freedesktop.portal.Settings.ReadAll failed QDBusError("org.freedesktop.DBus.Error.UnknownMethod", "No such interface “org.freedesktop.portal.Settings” on object at path /org/freedesktop/portal/desktop")
+[New Thread 0x7f181f8836c0 (LWP 39246) (id 3)]
+[New Thread 0x7f181e8826c0 (LWP 39247) (id 4)]
+[New Thread 0x7f181cfff6c0 (LWP 39248) (id 5)]
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/2aub1apqt/log.qslog"
+[New Thread 0x7f181a5776c0 (LWP 39249) (id 6)]
+[New Thread 0x7f18186ff6c0 (LWP 39259) (id 7)]
+[New Thread 0x7f1816dff6c0 (LWP 39260) (id 8)]
+[New Thread 0x7f181547f6c0 (LWP 39261) (id 9)]
+[Detaching after vfork from child process 39262]
+[Detaching after vfork from child process 39264]
+[Detaching after vfork from child process 39267]
+[Detaching after vfork from child process 39268]
+[Detaching after vfork from child process 39271]
+[Detaching after vfork from child process 39272]
+[32m  INFO[0m: Configuration Loaded
+[31m ERROR[97m quickshell.wayland.buffer.dmabuf[0m: Failed to query render formats: No GL context.
+[33m  WARN[97m quickshell.wayland.buffer[0m: Render format initialization failed. All buffers will fall back to SHM.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[New Thread 0x7f1812bff6c0 (LWP 39273) (id 10)]
+[33m  WARN[97m scene[0m: QML FileView at @MainScreen.qml[44:5]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ServerDash.qml[132:5]: Read of /tmp/xdg/hearth-server/countdown.json failed: File does not exist.
+[Detaching after vfork from child process 39274]
+[Detaching after vfork from child process 39276]
+[New Thread 0x7f18110ff6c0 (LWP 39277) (id 11)]
+[New Thread 0x7f18100fe6c0 (LWP 39278) (id 12)]
+[New Thread 0x7f180ebff6c0 (LWP 39279) (id 13)]
+[New Thread 0x7f180d5ff6c0 (LWP 39280) (id 14)]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590500 but 0x0 is focused
+[Detaching after vfork from child process 39293]
+[Detaching after vfork from child process 39305]
+[Detaching after vfork from child process 39317]
+[Detaching after vfork from child process 39326]
+[Detaching after vfork from child process 39339]
+[Detaching after vfork from child process 39356]
+[Detaching after vfork from child process 39358]
+[Detaching after vfork from child process 39364]
+[Detaching after vfork from child process 39366]
+[Detaching after vfork from child process 39375]
+[Detaching after vfork from child process 39388]
+[Detaching after vfork from child process 39398]
+[Detaching after vfork from child process 39407]
+[Detaching after vfork from child process 39419]
+[Detaching after vfork from child process 39439]
+[Detaching after vfork from child process 39441]
+[Detaching after vfork from child process 39442]
+[Detaching after vfork from child process 39446]
+[Detaching after vfork from child process 39452]
+[Detaching after vfork from child process 39455]
+[Detaching after vfork from child process 39463]
+[Detaching after vfork from child process 39469]
+[Detaching after vfork from child process 39472]
+[Detaching after vfork from child process 39476]
+[Detaching after vfork from child process 39477]
+[Detaching after vfork from child process 39488]
+[Detaching after vfork from child process 39491]
+[Detaching after vfork from child process 39493]
+[Detaching after vfork from child process 39497]
+[Detaching after vfork from child process 39509]
+[Detaching after vfork from child process 39511]
+[Detaching after vfork from child process 39515]
+[Detaching after vfork from child process 39523]
+[Detaching after vfork from child process 39524]
+[Detaching after vfork from child process 39528]
+[Detaching after vfork from child process 39530]
+[Detaching after vfork from child process 39541]
+[Detaching after vfork from child process 39543]
+[Detaching after vfork from child process 39547]
+[Detaching after vfork from child process 39553]
+[Detaching after vfork from child process 39565]
+[Detaching after vfork from child process 39566]
+[Detaching after vfork from child process 39575]
+[Detaching after vfork from child process 39577]
+[Detaching after vfork from child process 39579]
+[Detaching after vfork from child process 39589]
+[Detaching after vfork from child process 39599]
+[Detaching after vfork from child process 39602]
+[Detaching after vfork from child process 39613]
+[Detaching after vfork from child process 39614]
+[Detaching after vfork from child process 39624]
+[Detaching after vfork from child process 39627]
+[Detaching after vfork from child process 39630]
+[Detaching after vfork from child process 39637]
+[Detaching after vfork from child process 39647]
+[Detaching after vfork from child process 39654]
+[Detaching after vfork from child process 39665]
+[Detaching after vfork from child process 39667]
+[Detaching after vfork from child process 39674]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590500 but 0x0 is focused
+[Detaching after vfork from child process 39675]
+[Detaching after vfork from child process 39676]
+[Detaching after vfork from child process 39677]
+[Detaching after vfork from child process 39678]
+[Detaching after vfork from child process 39687]
+[Detaching after vfork from child process 39690]
+[Detaching after vfork from child process 39691]
+[Detaching after vfork from child process 39700]
+[Detaching after vfork from child process 39706]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[Detaching after vfork from child process 39714]
+[Detaching after vfork from child process 39720]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[Detaching after vfork from child process 39728]
+[Detaching after vfork from child process 39729]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[Detaching after vfork from child process 39781]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155df080 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1807570860 but 0x0 is focused
+[Detaching after vfork from child process 39792]
+[Detaching after vfork from child process 39794]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1807570860 but 0x0 is focused
+[Detaching after vfork from child process 39799]
+[Detaching after vfork from child process 39800]
+[Detaching after vfork from child process 39809]
+[Detaching after vfork from child process 39812]
+[Detaching after vfork from child process 39813]
+[Detaching after vfork from child process 39820]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[Detaching after vfork from child process 39830]
+[Detaching after vfork from child process 39831]
+[Detaching after vfork from child process 39840]
+[Detaching after vfork from child process 39842]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[Detaching after vfork from child process 39864]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f1815590800 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18099e9660 but 0x0 is focused
+[Detaching after vfork from child process 39876]
+[Detaching after vfork from child process 39878]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18099e9660 but 0x0 is focused
+[Detaching after vfork from child process 39881]
+[Detaching after vfork from child process 39882]
+[Detaching after vfork from child process 39891]
+[Detaching after vfork from child process 39892]
+[Detaching after vfork from child process 39895]
+[Detaching after vfork from child process 39897]
+[Detaching after vfork from child process 39898]
+[Detaching after vfork from child process 39909]
+[Detaching after vfork from child process 39918]
+[Detaching after vfork from child process 39920]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155de540 but 0x0 is focused
+[Detaching after vfork from child process 39948]
+[Detaching after vfork from child process 39957]
+[Detaching after vfork from child process 39958]
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18155de540 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f18099159e0 but 0x0 is focused
+[Detaching after vfork from child process 39967]

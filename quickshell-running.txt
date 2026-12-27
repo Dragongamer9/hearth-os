@@ -1,0 +1,3 @@
+1422 quickshell -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell
+20700 [quickshell] <defunct>
+20859 [quickshell] <defunct>

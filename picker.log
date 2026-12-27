@@ -1,0 +1,55 @@
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/hmht78pqt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m scene[0m: QML FileView at @BlockStore.qml[112:5]: Read of /tmp/home/.config/nimbus/blocks.json failed: File does not exist.
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7fe56f067800 but 0x0 is focused
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/4ohv78pqt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m scene[0m: QML FileView at @BlockStore.qml[112:5]: Read of /tmp/home/.config/nimbus/blocks.json failed: File does not exist.
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/pphx78pqt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m scene[0m: QML FileView at @BlockStore.qml[112:5]: Read of /tmp/home/.config/nimbus/blocks.json failed: File does not exist.
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7fbf8b3de840 but 0x0 is focused
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/grh188pqt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m scene[0m: QML FileView at @BlockStore.qml[112:5]: Read of /tmp/home/.config/nimbus/blocks.json failed: File does not exist.
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f78041e2720 but 0x0 is focused
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/0th388pqt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m scene[0m: QML FileView at @BlockStore.qml[112:5]: Read of /tmp/home/.config/nimbus/blocks.json failed: File does not exist.
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7fe40247e6c0 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7fe40247e6c0 but 0x0 is focused
+[33m  WARN[97m scene[0m: @SettingsNav.qml[93:5]: Unable to assign [undefined] to bool
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/picker.qml"
+[32m  INFO[0m: Shell ID: "38fe29446a37d8fb6ad18c48074aa780" Path ID "38fe29446a37d8fb6ad18c48074aa780"
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/9wh588pqt/log.qslog"
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[260:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m qml[0m: own frames: labwc keeps its title bars: no labwc folder for this sign-in
+[33m  WARN[97m scene[0m: QML FileView at @BlockStore.qml[112:5]: Read of /tmp/home/.config/nimbus/blocks.json failed: File does not exist.
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7f9b689e0720 but 0x0 is focused
