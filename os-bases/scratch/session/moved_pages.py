@@ -100,7 +100,10 @@ def sign_in(pc, password):
     time.sleep(3)
     pc.type(password)
     pc.key('ret')
-    return check('signed in, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 180), pc.run('tail -30 /home/sam/.local/share/nimbus/session.log')[0])
+    up = check('signed in, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 180), pc.run('tail -30 /home/sam/.local/share/nimbus/session.log')[0])
+    # Steam that came from Debian has its command by now (services/user/steam.service), and Debian's own menu entry starts it
+    check('Steam from Debian can be started here', pc.until('[ -L /home/sam/.local/bin/steam ]', 30) and '/usr/games/steam' in pc.run('cat /home/sam/.local/share/applications/steam.desktop')[0] and pc.run('[ -x /usr/games/steam ]')[1] == 0, pc.run('ls -la /home/sam/.local/bin /home/sam/.steam')[0])
+    return up
 
 
 def missing_page(pc):

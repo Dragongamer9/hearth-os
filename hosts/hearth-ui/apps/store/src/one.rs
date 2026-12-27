@@ -94,6 +94,10 @@ pub struct One {
     /// here, and says so (red flag 18), instead of showing them all as Get.
     pub flat_unknown: bool,
     pub flat_ups: Vec<fh::Update>,
+    /// Two Hearths on this PC: the Flatpaks whose updates wait until one is chosen (flathub::held). None: it can't be told.
+    pub flat_held: Option<Vec<String>>,
+    /// Keys or a controller are used in here: what they're on has a ring around it.
+    pub keyed: bool,
     pub reach_edit: bool,
     pub scope: Option<Scope>,
     pub scope_open: bool,
@@ -143,6 +147,9 @@ pub enum M {
     FlatDetails(String, Option<Details>, Vec<Reach>),
     /// What flatpak says is installed (None: it didn't answer) and what's waiting to update.
     FlatHave(Option<Vec<fh::Installed>>, Vec<fh::Update>),
+    /// The Flatpaks whose updates wait until a Hearth is chosen, and asking for them again (this window is in front again).
+    FlatHeld(Option<Vec<String>>),
+    AskHeld,
     Scope(Scope),
     ScopeMenu,
     FlatGet(String),
@@ -208,12 +215,18 @@ pub fn start(a: &App) -> Task<Msg> {
 
 fn have() -> Task<Msg> {
     Task::batch([
+        held(),
         Task::perform(hearth_store::net::off(|| (fh::installed_checked(), fh::updates())), |r| {
             let (i, u) = r.unwrap_or((None, Vec::new()));
             Msg::One(M::FlatHave(i, u))
         }),
         Task::perform(hearth_store::net::off(hub::installed), |r| Msg::One(M::HubHave(r.unwrap_or_default()))),
     ])
+}
+
+fn held() -> Task<Msg> {
+    // (no answer at all is "can't tell", never "nothing waits")
+    Task::perform(hearth_store::net::off(fh::held), |r| Msg::One(M::FlatHeld(r.unwrap_or_default())))
 }
 
 /// Icons for a list: downloaded once into the Store's cache, then shown (Msg::Pictures keeps them).
@@ -425,6 +438,15 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 return update(a, M::FlatUpdate(None));
             }
         }
+        M::FlatHeld(h) => {
+            // chosen since (in Settings, or on the card): the updates that waited are there now
+            let freed = a.one.flat_held.as_ref().is_some_and(|v| !v.is_empty()) && h.as_ref().is_some_and(|v| v.is_empty());
+            a.one.flat_held = h;
+            if freed {
+                return have();
+            }
+        }
+        M::AskHeld => return held(),
         M::Scope(s) => {
             a.one.scope = Some(s);
             a.one.scope_open = false;
@@ -826,6 +848,10 @@ pub fn subscription(a: &App) -> iced::Subscription<Msg> {
     }
     if a.one.prefs.check_hours > 0 {
         s.push(iced::time::every(std::time::Duration::from_secs(a.one.prefs.check_hours as u64 * 3600)).map(|_| Msg::One(M::Hourly)));
+    }
+    // Updates that wait for a choice made elsewhere (Settings, the card): looked at again when this window is in front again.
+    if fh::held_words(&a.one.flat_held).is_some() {
+        s.push(iced::event::listen_with(|e, _, _| matches!(e, iced::Event::Window(iced::window::Event::Focused)).then_some(Msg::One(M::AskHeld))));
     }
     iced::Subscription::batch(s)
 }
@@ -1377,7 +1403,7 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
         get_col = get_col.push(row![t(e.clone(), f(15.0), look::BAD).width(Length::Fill), look::btn(&p, "Try again", look::B::Normal, false, false, Some(Msg::One(M::FlatGet(id.to_string()))))].spacing(z(10.0)).align_y(iced::Center));
     }
     let sizes = d.filter(|d| d.download_size > 0).map(|d| format!("{} to download{}. ", size_words(d.download_size), if d.installed_size > 0 { format!(", {} on disk", size_words(d.installed_size)) } else { String::new() })).unwrap_or_default();
-    get_col = get_col.push(t(if installed.is_some() { "It updates here, in Library, with everything else.".to_string() } else { format!("{sizes}The parts it shares with other apps are downloaded once, and only if they aren't on this PC already.") }, f(16.0), tn.muted));
+    get_col = get_col.push(t(if a.one.flat_held.as_ref().is_some_and(|v| v.iter().any(|x| x == id)) { "Its updates wait until you've chosen which Hearth to keep (Settings, Updates).".to_string() } else if installed.is_some() { "It updates here, in Library, with everything else.".to_string() } else { format!("{sizes}The parts it shares with other apps are downloaded once, and only if they aren't on this PC already.") }, f(16.0), tn.muted));
     // what it can reach
     let reach = a.one.flat_reach.get(id).cloned().unwrap_or_default();
     let off = a.one.flat_off.get(id).cloned().unwrap_or_default();
@@ -1412,7 +1438,7 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
     let ver = d.map(|d| if d.released > 0 { format!("{}, {}", d.version, view::ago_pub(a, d.released as i64)) } else { d.version.clone() }).unwrap_or_default();
     let facts = column![
         look::kv(&p, "Version", if ver.is_empty() { "…".to_string() } else { ver }, None, false),
-        look::kv(&p, "Updates", "Here, with your other apps", None, false),
+        look::kv(&p, "Updates", if a.one.flat_held.as_ref().is_some_and(|v| v.iter().any(|x| x == id)) { "Wait until you've chosen" } else { "Here, with your other apps" }, None, false),
         look::kv(&p, "Licence", if x.license.is_empty() { "—".to_string() } else { x.license.clone() }, None, false),
         look::kv(&p, "On Flathub", id.to_string(), None, true),
     ];
@@ -1745,6 +1771,11 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
         // flatpak didn't answer: say so first, with Check again (never "no Flatpaks" when it can't tell)
         rows = rows.push(line(Src::Flat, "Flatpak apps".into(), FLAT_UNKNOWN.into(), flat_unknown_btn(&p)));
     }
+    let waits = fh::held_words(&a.one.flat_held).filter(|_| lf != "hearth" && lf != "hub");
+    if let Some((title, why)) = &waits {
+        let choose = fring(a, "held", z(6.0), look::btn(&p, "Choose", look::B::Normal, false, false, Some(Msg::OpenHearthUpdates)));
+        rows = rows.push(line(Src::Flat, title.clone(), why.to_string(), choose));
+    }
     if lf.is_empty() {
         for (e, i, r) in &hearth_ups {
             let st = a.state(e);
@@ -1767,7 +1798,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
             rows = rows.push(line(Src::Image, name, format!("{old} → {v}"), upd_btn(a.p, Some(Msg::One(M::HubGet(slug.clone()))))));
         }
         if n_up == 0 {
-            rows = rows.push(t("Everything's up to date.", f(18.0), tn.muted));
+            rows = rows.push(t(if waits.is_some() { "Everything else is up to date." } else { "Everything's up to date." }, f(18.0), tn.muted));
         }
     } else {
         if lf == "all" || lf == "hearth" {
@@ -1967,7 +1998,7 @@ pub fn settings(a: &App) -> E<'_, Msg> {
 
 /// The focus ring in the colour of where you are (mockup store-9), with a margin kept so nothing moves.
 fn fring<'a>(a: &App, id: &str, r: f32, inner: E<'a, Msg>) -> E<'a, Msg> {
-    let on = a.pad && a.focus == id;
+    let on = (a.pad || a.one.keyed) && a.focus == id;
     let col = here_src(a).colour();
     let e: E<'a, Msg> = container(inner)
         .padding(z(5.0))
@@ -2031,8 +2062,12 @@ pub fn targets(a: &App) -> Vec<view::Target> {
         }
         Page::Library => {
             v.push(tg("update-all".into(), 0, Some(Msg::One(M::UpdateEverything))));
+            let waits = fh::held_words(&a.one.flat_held).is_some() && a.one.lib_filter != "hearth" && a.one.lib_filter != "hub";
+            if waits {
+                v.push(tg("held".into(), 1, Some(Msg::OpenHearthUpdates)));
+            }
             for (i, u) in a.one.flat_ups.iter().filter(|u| !u.shared).enumerate() {
-                v.push(tg(format!("up:{}", u.id), 1 + i as u16, Some(Msg::One(M::FlatUpdate(Some(u.id.clone()))))));
+                v.push(tg(format!("up:{}", u.id), 1 + i as u16 + u16::from(waits), Some(Msg::One(M::FlatUpdate(Some(u.id.clone()))))));
             }
         }
         Page::Settings => {

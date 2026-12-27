@@ -4,6 +4,8 @@
 //!   hearth-steam run [...]    starts Steam (what its menu entry and the command `steam` do); Steam updates itself
 //!   hearth-steam status       {"installed": true, "running": false, "ready": true, "missing": []}
 //!   hearth-steam remove       takes Steam off; your games, saves and sign-in settings in its folder stay
+//!   hearth-steam here         at each sign-in: a Steam that's in your folder already (from Hearth OS on Debian) gets its menu entry
+//!                             and the command `steam`. Nothing is downloaded, and nothing of yours is replaced
 //!   hearth-steam check        what this system needs for Steam, one line each; 0 when it's all there
 //!
 //! Hearth never signs in to Steam and never reads Steam's sign-in. Steam itself shows Valve's agreement.
@@ -23,7 +25,23 @@ fn home() -> PathBuf {
 }
 
 fn steam_dir() -> PathBuf {
-    home().join(".local/share/Steam")
+    steam_in(&home())
+}
+
+/// Where Steam is in this folder, or where it goes. A PC that came from Hearth OS on Debian has it in ~/.steam/debian-installation (Debian's
+/// own place for it), with the games and saves: that one is used, never a second one beside it. Debian's Steam goes by the links
+/// ~/.steam/steam and ~/.steam/root, so another folder behind them would be a Steam without games there too. (The Store looks the same way:
+/// hosts/hearth-ui/apps/store/src/steam.rs.)
+fn steam_in(home: &Path) -> PathBuf {
+    let usual = home.join(".local/share/Steam");
+    let known = [home.join(".steam/debian-installation"), usual.clone()];
+    let has = |p: &Path| p.join("steam.sh").is_file() || p.join("steamapps").is_dir();
+    let links = [home.join(".steam/steam"), home.join(".steam/root")];
+    let all: Vec<PathBuf> = links.iter().chain([&known[1], &known[0]]).filter(|p| has(p)).cloned().collect();
+    let Some(p) = all.iter().find(|p| p.join("steam.sh").is_file()).or(all.first()) else { return usual };
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    // (by the name both systems know it by)
+    known.into_iter().find(|k| real(k) == real(p)).unwrap_or_else(|| real(p))
 }
 
 /// What Steam and its games' box need, and whether each is here. Checked live, every time.
@@ -179,26 +197,46 @@ fn get() -> Result<(), String> {
     link(&dir, &dot.join("root")).map_err(e)?;
     // The Hearth built-in Proton in Steam's list too, as on Hearth OS (/usr/share/steam/compatibilitytools.d is Steam's own
     // place for the system's; nothing in Steam's settings is changed).
-    link(Path::new("/bin/hearth-steam"), &home().join(".local/bin/steam")).map_err(e)?;
-    let mut icon = "steam".to_string();
+    link(Path::new(ME), &home().join(".local/bin/steam")).map_err(e)?;
     // (the launcher has its picture in several sizes, all of one name)
     let mut pictures = Vec::new();
     find_all(&un, "steam.png", &mut pictures);
     if let Some((_, p)) = pictures.into_iter().max() {
         let to = home().join(ICON);
         let _ = std::fs::create_dir_all(to.parent().unwrap());
-        if std::fs::copy(&p, &to).is_ok() {
-            icon = to.display().to_string();
-        }
+        let _ = std::fs::copy(&p, &to);
     }
-    write_whole(
-        &home().join(".local/share/applications/steam.desktop"),
-        &format!("[Desktop Entry]\nType=Application\nName=Steam\nComment=Valve's game store and library\nExec=/bin/hearth-steam run %U\nIcon={icon}\nCategories=Game;\nMimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;\nStartupWMClass=steam\nPrefersNonDefaultGPU=true\n"),
-    )
-    .map_err(e)?;
+    write_whole(&home().join(ENTRY), &entry(&home())).map_err(e)?;
     let _ = std::fs::remove_dir_all(&un);
     let _ = std::fs::remove_file(&file);
     progress(100, "Steam is ready. It finishes updating itself the first time you open it.");
+    Ok(())
+}
+
+const ME: &str = "/bin/hearth-steam";
+const ENTRY: &str = ".local/share/applications/steam.desktop";
+
+/// Steam's menu entry. It starts `steam`, not this program: the folder may be shared with Hearth OS on Debian, where this program isn't, and
+/// an entry in your folder goes before Debian's own.
+fn entry(home: &Path) -> String {
+    let icon = home.join(ICON);
+    let icon = if icon.is_file() { icon.display().to_string() } else { "steam".into() };
+    format!("[Desktop Entry]\nType=Application\nName=Steam\nComment=Valve's game store and library\nExec=steam %U\nIcon={icon}\nCategories=Game;\nMimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;\nStartupWMClass=steam\nPrefersNonDefaultGPU=true\n")
+}
+
+/// Steam came with your folder (from Hearth OS on Debian): the command, and a menu entry when there's none. What's there already stays as it
+/// is: Debian's Steam makes its own entry there, which starts /usr/games/steam. That's this program on this system (parts.d/40-games.sh).
+fn here(home: &Path) -> std::io::Result<()> {
+    if !steam_in(home).join("steam.sh").is_file() {
+        return Ok(());
+    }
+    let (command, menu) = (home.join(".local/bin/steam"), home.join(ENTRY));
+    if std::fs::symlink_metadata(&command).is_err() {
+        link(Path::new(ME), &command)?;
+    }
+    if std::fs::symlink_metadata(&menu).is_err() {
+        write_whole(&menu, &entry(home))?;
+    }
     Ok(())
 }
 
@@ -275,6 +313,7 @@ fn main() {
     let r = match word {
         "get" => get(),
         "run" => run(rest),
+        "here" => here(&home()).map_err(|e| format!("Steam's menu entry couldn't be made: {e}")),
         "remove" => remove(),
         "check" => {
             let n = needs();
@@ -289,7 +328,7 @@ fn main() {
             Ok(())
         }
         _ => {
-            println!("hearth-steam get | run [options] | status | check | remove");
+            println!("hearth-steam get | run [options] | here | status | check | remove");
             std::process::exit(2);
         }
     };
@@ -340,6 +379,41 @@ mod tests {
         assert!(!is("43\n", me) && !is("", me) && !is("x", me));
         assert!(!running_at(&d.join("none"), &d.join("proc"), me));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A person's folder as Hearth OS on Debian leaves it: Steam in Debian's own place, with a game and a save.
+    #[test]
+    fn steam_from_debian_is_the_one_that_is_used() {
+        let h = std::env::temp_dir().join(format!("hearth-steam-debian-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&h);
+        std::fs::create_dir_all(&h).unwrap();
+        let h = std::fs::canonicalize(&h).unwrap();
+        let (deb, usual) = (h.join(".steam/debian-installation"), h.join(".local/share/Steam"));
+        assert_eq!(steam_in(&h), usual, "no Steam yet: Valve's own place");
+        here(&h).unwrap();
+        assert!(!h.join(ENTRY).exists() && !h.join(".local/bin/steam").exists(), "no Steam, no entry");
+        std::fs::create_dir_all(deb.join("steamapps")).unwrap();
+        assert_eq!(steam_in(&h), deb, "its games are there: Steam goes where they are");
+        std::fs::write(deb.join("steam.sh"), "").unwrap();
+        for l in ["steam", "root"] {
+            symlink(&deb, h.join(".steam").join(l)).unwrap();
+        }
+        assert_eq!(steam_in(&h), deb);
+        here(&h).unwrap();
+        let menu = std::fs::read_to_string(h.join(ENTRY)).unwrap();
+        assert!(menu.contains("\nExec=steam %U\n"), "it has to start on Debian too: {menu}");
+        assert_eq!(std::fs::read_link(h.join(".local/bin/steam")).unwrap(), Path::new(ME));
+        assert_eq!(std::fs::read_link(h.join(".steam/steam")).unwrap(), deb, "Debian's links stay");
+        // an empty folder left at Valve's place, or a second Steam there: the links say which one is used, as on Debian
+        std::fs::create_dir_all(usual.join("steamapps")).unwrap();
+        assert_eq!(steam_in(&h), deb);
+        std::fs::write(usual.join("steam.sh"), "").unwrap();
+        assert_eq!(steam_in(&h), deb);
+        // what's yours isn't written over
+        std::fs::write(h.join(ENTRY), "mine").unwrap();
+        here(&h).unwrap();
+        assert_eq!(std::fs::read_to_string(h.join(ENTRY)).unwrap(), "mine");
+        std::fs::remove_dir_all(&h).unwrap();
     }
 
     #[test]

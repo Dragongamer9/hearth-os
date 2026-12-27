@@ -1,5 +1,5 @@
 //! org.freedesktop.hostname1: this PC's name (/etc/hostname) and what kind of PC it is.
-//! The name is also put in /etc/hosts, so the PC can always look itself up.
+//! The name is also put in /etc/hosts, so the PC can always look itself up; every other line there is the person's and stays.
 
 use crate::{auth, store};
 use zbus::message::Header;
@@ -30,17 +30,52 @@ fn use_name(n: &str) -> Result<(), String> {
     hosts(n)
 }
 
-/// /etc/hosts with this name in it: made in /run and put over the system's own (read-only) one, which stays underneath.
+/// The text of /etc/hosts with this name in it. Only the PC's own line (127.0.1.1) is ever changed; the rest is as it was.
+fn with_name(text: &str, n: &str) -> String {
+    let words = |l: &str| l.split('#').next().unwrap_or("").split_whitespace().map(String::from).collect::<Vec<_>>();
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    if !lines.iter().any(|l| words(l).split_first().is_some_and(|(ip, names)| ip == "127.0.0.1" && names.iter().any(|x| x == "localhost"))) {
+        lines.insert(0, "127.0.0.1 localhost".into());
+    }
+    match lines.iter().position(|l| words(l).first().is_some_and(|ip| ip == "127.0.1.1")) {
+        Some(i) => {
+            let w = words(&lines[i]);
+            if !w[1..].iter().any(|x| x == n) {
+                // (the first name is this PC's, others beside it are somebody's own)
+                let own = w.iter().skip(2).map(|x| format!(" {x}")).collect::<String>();
+                let note = lines[i].find('#').map(|at| format!(" {}", &lines[i][at..])).unwrap_or_default();
+                lines[i] = format!("127.0.1.1 {n}{own}{note}");
+            }
+        }
+        None => {
+            let i = lines.iter().position(|l| words(l).first().is_some_and(|ip| ip == "127.0.0.1")).map_or(0, |i| i + 1);
+            lines.insert(i, format!("127.0.1.1 {n}"));
+        }
+    }
+    lines.join("\n") + "\n"
+}
+
+/// Saved in /etc/hosts itself, and only when something in it has to change. Where /etc can't be written: a copy in /run laid over it.
 fn hosts(n: &str) -> Result<(), String> {
+    let file = store::at("/etc/hosts");
+    let old = match std::fs::read_to_string(&file) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("/etc/hosts can't be read, so it stays as it is: {e}")),
+    };
+    let text = with_name(&old, n);
+    if text.trim_end() == old.trim_end() {
+        return Ok(());
+    }
+    let Err(why) = store::write(&file, &text) else { return Ok(()) };
     let _ = std::fs::create_dir_all("/run/hearth");
-    let text = format!("127.0.0.1 localhost\n127.0.1.1 {n}\n::1 localhost ip6-localhost ip6-loopback\nff02::1 ip6-allnodes\nff02::2 ip6-allrouters\n");
-    // Written in place: what's mounted over /etc/hosts is this very file.
+    // Written in place: what's laid over /etc/hosts is this very file.
     std::fs::write(HOSTS, text).map_err(|e| e.to_string())?;
     let mounted = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default().lines().any(|l| l.split(' ').nth(4) == Some("/etc/hosts"));
     if !mounted {
         let (a, b) = (c"/run/hearth/hosts", c"/etc/hosts");
         if unsafe { libc::mount(a.as_ptr(), b.as_ptr(), std::ptr::null(), libc::MS_BIND, std::ptr::null()) } != 0 {
-            return Err(format!("/etc/hosts keeps the old name: {}", std::io::Error::last_os_error()));
+            return Err(format!("/etc/hosts keeps the old name: {why}; {}", std::io::Error::last_os_error()));
         }
     }
     Ok(())
@@ -193,6 +228,17 @@ impl Hostname {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hosts_keeps_what_people_put_in() {
+        let mine = "127.0.0.1 localhost\n127.0.1.1 sams-pc nas # mine\n::1 localhost\n192.168.1.9 printer\n0.0.0.0 ads.example\n";
+        assert_eq!(with_name(mine, "sams-pc"), mine, "nothing to change: nothing is changed");
+        assert_eq!(with_name(mine, "den"), mine.replace("sams-pc", "den"));
+        assert_eq!(with_name("127.0.0.1 localhost\n10.0.2.2 hearthos.fun\n", "den"), "127.0.0.1 localhost\n127.0.1.1 den\n10.0.2.2 hearthos.fun\n");
+        assert_eq!(with_name("", "den"), "127.0.0.1 localhost\n127.0.1.1 den\n");
+        assert_eq!(with_name("# 127.0.1.1 old\n127.0.0.1 localhost", "den"), "# 127.0.1.1 old\n127.0.0.1 localhost\n127.0.1.1 den\n");
+        assert_eq!(with_name("127.0.1.1\n127.0.0.1 localhost\n", "den"), "127.0.1.1 den\n127.0.0.1 localhost\n");
+    }
 
     #[test]
     fn names() {

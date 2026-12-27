@@ -1,0 +1,54 @@
+# Hours less than the whole run: some tests on a system an earlier run built (os-bases/scratch/ci-system.sh), with this branch's own programs
+# and files put in (install/todays-programs.sh). Only on this branch.
+name: Hearth from scratch, tests on a built system
+on:
+  push:
+    branches: ['hearth/stick-try']
+    paths: ['.github/workflows/stick-try-parts.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: stick-try-parts, cancel-in-progress: true }
+jobs:
+  part:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        test:
+          - 41-games-mode
+          - 52-store store-open store-parts
+          - 52-store store-home-apps
+          - 52-store store-home-more
+          - 68-screen-back
+          - 72-install-screens mouse
+          - 77-updates-whole
+          - 84-publish
+          - 93-recovery-by-hand
+    name: "${{ matrix.test }}"
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system of run 52047344620 with today's programs in it
+        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52047344620" }
+        run: |
+          s=os-bases/scratch; $s/ci-system.sh out; was="$(stat -c %s out/initramfs.cpio.gz)"
+          bash $s/install/todays-programs.sh out
+          cargo build -q --release --manifest-path $s/services/hearth-sys/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target
+          sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys
+          root="$PWD/out/root"; eval "$(grep "^printf 'NAME=" $s/build.sh | sed 's/ > .*$//')" | sudo tee "$root/etc/os-release"
+          sudo rm -f out/system*.sqfs
+          (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0 | gzip -6) > initramfs.new
+          mv initramfs.new out/initramfs.cpio.gz; echo "::notice title=The system::start-up file $was bytes before, $(stat -c %s out/initramfs.cpio.gz) now"; df -h / | tail -1; rm -rf target
+      - name: The test
+        env: { WHAT: "${{ matrix.test }}" }
+        run: |
+          read -r n more <<< "$WHAT"; f=0
+          # shellcheck disable=SC2086
+          timeout 7200 bash os-bases/scratch/tests.d/$n.sh out $more > "test-$n.log" 2>&1 || f=1
+          say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; done; }
+          if [ $f = 0 ]; then echo "::notice title=$WHAT::passed: $(tail -1 "test-$n.log" | cut -c1-600)"; exit 0; fi
+          tr '\r' '\n' < "test-$n.log" | grep -aE 'WRONG|NOT RIGHT|FAILED|Traceback|wrong:' | cut -c1-900 | head -c 7000 | say what error
+          tr '\r' '\n' < "test-$n.log" | tail -60 | cut -c1-300 | tail -c 7000 | say end error
+          tail -c 200000 "test-$n.log" | sed 's/^::/ ::/'; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "part-${{ strategy.job-index }}", retention-days: 7, path: "test-*.log\nhearth-scratch-*.png", if-no-files-found: ignore }

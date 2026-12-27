@@ -1,5 +1,6 @@
 # (a run a line; the name of its files when it is not scratch-built)
 # (what is kept goes by its recipe and by cbase.sh itself: a change there, even one word, has everything built again, for hours)
+# (the licenses are collected anew when a part is added: sources/sources.py stamp says whether they still fit)
 52027563456
 51927781140 qt-built
 51931086988 programs-built
@@ -8,6 +9,6 @@
 51957819998 recipe-built-0
 51961811794 recipe-built-0
 51969112517 recipe-built-0
-52035988261 licenses-built
+52045021131 licenses-built
 51982165514 nimbus-built
 51997225207 recipe-built-0

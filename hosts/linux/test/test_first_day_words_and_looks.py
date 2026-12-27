@@ -25,6 +25,11 @@ class FirstDay(unittest.TestCase):
         bad = [f'{p.name}: {m[0]}' for p in files for m in re.finditer(r'[^"\n]{0,60}with the (next )?Hearth OS update that[^"\n]{0,40}', said(p))]
         self.assertEqual(bad, [], 'say what is missing and what still works, not an update nobody planned')
 
+    def test_notices_wait_for_the_first_question(self):
+        """Firebox's notice lay over "How do you want your desktop?" (Dec 27, 2026)."""
+        for f, wait in (('FireboxWatch.qml', '12000'), ('DesktopNotice.qml', '4000')):
+            self.assertRegex(text(SHELL / f), r'Timer \{ interval: %s; running: !\w+\.asked && !SettingsNav\.firstStartDue;' % wait, f)
+
     def test_mantel_says_nothing_of_the_edition_names(self):
         bad = [f'{p.name}: {m[0]}' for p in SHELL.glob('Set*.qml') for m in re.finditer(r'"[^"\n]*(Peppermint|Anatase|KRunner|Breeze and)[^"\n]*"', said(p))]
         self.assertEqual(bad, [])

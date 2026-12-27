@@ -69,8 +69,10 @@ PanelWindow {
             if (n && n.title) { root.notice = n; root.sel = 0; root.shown = true; }
         } }
     }
-    // After SteamFallback's check (1.5 s), so two cards never ask at the same moment.
-    Timer { interval: 4000; running: true; onTriggered: check.running = true }
+    // After SteamFallback's check (1.5 s), so two cards never ask at the same moment, and after "How do you want your desktop?"
+    // (SettingsNav.firstStartDue): asking for the notice marks it as shown.
+    property bool asked: false
+    Timer { interval: 4000; running: !root.asked && !SettingsNav.firstStartDue; onTriggered: { root.asked = true; check.running = true; } }
 
     visible: ScreenBack.here && shown
     color: "transparent"

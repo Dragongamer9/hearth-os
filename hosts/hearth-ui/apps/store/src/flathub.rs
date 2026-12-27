@@ -408,6 +408,39 @@ pub fn installed_checked() -> Option<Vec<Installed>> {
     crate::net::run_short(15, &["flatpak", "list", "--app", "--columns=application,name,version,origin,installation,size"]).map(|o| parse_list(&o))
 }
 
+/// This Hearth beside the one from before (os-bases/scratch/MOVE-FROM-DEBIAN.md): the apps from Flathub whose updates wait until the person has
+/// chosen which of the two to keep. An older version of an app may not open what a newer one saved, and both use the same files. Asked of
+/// hearth-move now. None: there are two, but it didn't answer. On every other PC the first file isn't there, and nothing is asked.
+pub fn held() -> Option<Vec<String>> {
+    if let Some(f) = crate::paths::fixture() {
+        return std::fs::read_to_string(f.join("hearth-move-status.json")).map_or(Some(Vec::new()), |t| parse_held(&t));
+    }
+    if !std::path::Path::new("/data/system/home.json").is_file() {
+        return Some(Vec::new());
+    }
+    crate::net::run_short(15, &["pkexec", "/bin/hearth-move", "status"]).and_then(|t| parse_held(&t))
+}
+
+fn parse_held(t: &str) -> Option<Vec<String>> {
+    let v: serde_json::Value = serde_json::from_str(t.trim()).ok()?;
+    if v["beside"].as_bool()? {
+        return Some(v["heldApps"].as_array()?.iter().filter_map(|x| x.as_str()).filter(|x| valid_id(x)).map(str::to_string).collect());
+    }
+    Some(Vec::new())
+}
+
+/// The words for them: a title and a line under it. None: nothing waits.
+pub fn held_words(held: &Option<Vec<String>>) -> Option<(String, &'static str)> {
+    match held {
+        None => Some(("Flatpak updates may be waiting".into(), "There are two Hearths on this PC, and this one can't tell whether you've chosen which to keep.")),
+        Some(v) if v.is_empty() => None,
+        Some(v) => Some((
+            if v.len() == 1 { "1 Flatpak app waits with its updates".into() } else { format!("{} Flatpak apps wait with their updates", v.len()) },
+            "Until you've chosen which Hearth to keep. The one from before may not open what newer apps saved.",
+        )),
+    }
+}
+
 /// A program on the PATH (a file).
 fn on_path(name: &str) -> bool {
     std::env::var_os("PATH").map(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file())).unwrap_or(false)
@@ -423,6 +456,22 @@ pub fn updates() -> Vec<Update> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn updates_that_wait_are_said_until_somebody_has_chosen() {
+        let two = parse_held(r#"{"beside": true, "first": false, "homes": true, "heldApps": ["org.libretro.RetroArch", "--evil", "com.obsproject.Studio"]}"#);
+        assert_eq!(two, Some(vec!["org.libretro.RetroArch".to_string(), "com.obsproject.Studio".to_string()]));
+        assert!(held_words(&two).unwrap().0.starts_with("2 Flatpak apps wait"));
+        assert!(held_words(&Some(vec!["a.b.c".into()])).unwrap().0.starts_with("1 Flatpak app waits"));
+        // chosen, or one Hearth only: nothing is said
+        for t in [r#"{"beside": true, "first": true, "heldApps": []}"#, r#"{"beside": false, "first": null, "heldApps": []}"#] {
+            assert_eq!(held_words(&parse_held(t)), None);
+        }
+        // it didn't answer: said, never "nothing waits"
+        for t in ["", "error: x", r#"{"beside": true}"#] {
+            assert!(held_words(&parse_held(t)).unwrap().0.contains("may be waiting"), "{t}");
+        }
+    }
 
     #[test]
     fn flathubs_hits_become_apps() {

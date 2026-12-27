@@ -318,7 +318,7 @@ time.sleep(5)
 pc.picture('hearth-scratch-store-steam-got')
 check('its page says it\'s here', pc.shows('Steam is here') and pc.shows('Not opened yet') and not pc.shows('Try again'), pc.words)
 check('with Steam\'s own picture, the big one of its launcher', pc.run('[ $(stat -c %%s /home/%s/.local/share/icons/hicolor/256x256/apps/steam.png) -gt 8000 ]' % ME)[1] == 0, pc.run('ls -l /home/%s/.local/share/icons/hicolor/256x256/apps' % ME)[0])
-check('Steam is in the app menu', pc.run('grep -c "^Exec=/bin/hearth-steam run" /home/%s/.local/share/applications/steam.desktop' % ME)[0] == '1')
+check('Steam is in the app menu', pc.run('grep -c "^Exec=steam %U" /home/%s/.local/share/applications/steam.desktop' % ME)[0] == '1')
 said = pc.run(as_me('hearth-steam status'))[0]
 check('hearth-steam says so too', '"installed": true' in said and '"running": false' in said and '"missing": []' in said, said)
 pc.run('pkill -f hearth-store-app; mkdir -p %s/steamapps/common/game; echo mine > %s/steamapps/common/game/save; chown -R %s:%s %s' % (STEAM, STEAM, ME, ME, STEAM))

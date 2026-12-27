@@ -4,15 +4,15 @@ name: Hearth from scratch, moving a real Debian edition
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-replace-debian', 'hearth/scratch-replace-home']
+    branches: ['hearth/scratch-replace-debian', 'hearth/scratch-replace-home', 'hearth/scratch-replace-pages']
     paths: ['.github/workflows/scratch-move-real.yml']
-permissions: { contents: read, actions: read, packages: read }
+permissions: { contents: write, actions: read, packages: read }
 concurrency: { group: "scratch-move-real-${{ github.sha }}" }
 jobs:
   vm:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    strategy: { fail-fast: false, matrix: { test: [real-debian, after-session] } }
+    strategy: { fail-fast: false, matrix: { test: [real-debian, after-session, steam-both] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of an earlier run (install/SYSTEM-FROM), with this branch's own programs in it
@@ -29,10 +29,17 @@ jobs:
         run: |
           if bash os-bases/scratch/install/${{ matrix.test }}.sh out ghcr.io/dragongamer9/hearth-peppermint:testing > move.log 2>&1; then grep -a '^::notice title=People' move.log || true; echo "::notice title=${{ matrix.test }}::passed: $(tail -1 move.log | cut -c1-600)"
           else tr "\r" "\n" < move.log > m.log; cat m.log; echo; tail -120 m.log | grep -avE '"stage": ?"download"|"stage":"download"|│|┌|└|BdsDxe|drivers:|slot state|UPSes|glyphs|Press enter|command-line' | tail -40 | cut -c1-330 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=${{ matrix.test }}::/"; echo; exit 1; fi
+      - name: What was said and seen, on a branch of its own
+        if: always()
+        run: |
+          rm -rf /tmp/seen; mkdir /tmp/seen; cd /tmp/seen; cp /mnt/out/*.png . 2>/dev/null || true; for f in /mnt/out/install-test/*.txt; do tail -c 200000 "$f" > "$(basename "$f")" || true; done; git init -q; git checkout -q --orphan p; git add .
+          git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "What ${{ matrix.test }} saw, ${GITHUB_SHA:0:9}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "HEAD:refs/heads/ci/move-real-${{ matrix.test }}" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "move-${{ matrix.test }}", path: "/mnt/out/install-test/*.txt\n/mnt/out/*.png", if-no-files-found: ignore, retention-days: 7 }
 # run 1
+# run
+# run
 # run
 # run
 # run

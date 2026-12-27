@@ -38,6 +38,9 @@ def every_notch(app):
     pc, said = app.pc, []
     pc.run("cat > /run/count.py <<'E'\n%s\nE" % COUNT)
     x, y, w, h, _ = app.boxes['page']
+    # From the top of the page: where it was left is somewhere else each time, and near an end four notches have nowhere to go.
+    app.hand(*app.unit(x + 45, y + h / 2), 0, 40, ms=1000)
+    time.sleep(2)
     for turn, n in enumerate((-4, 4, -4, 4, -4, 4)):
         app.settle()
         was, before = app.stops['tzmore'][1], int(pc.run("grep -c '^wheel' /run/log/installer.log")[0] or 0)
