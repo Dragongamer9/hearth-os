@@ -6,7 +6,7 @@ on:
   push:
     branches: ['hearth/live-server-store']
     paths: ['.github/scripts/server-mode-small.sh', '.github/workflows/server-mode-small.yml']
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   pictures:
     runs-on: ubuntu-latest
@@ -14,11 +14,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - run: |
-          dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng grim wlr-randr python3 python3-pillow python3-evdev wtype dbus-daemon google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme >/dev/null
+          dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng gh grim wlr-randr python3 python3-pillow python3-evdev wtype dbus-daemon google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme >/dev/null
           dnf -y install rsms-inter-fonts >/dev/null || true
           dnf -y copr enable errornointernet/quickshell >/dev/null; dnf -y install quickshell >/dev/null
       - uses: actions/checkout@v4
       - run: dbus-run-session -- bash .github/scripts/server-mode-small.sh small
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: cd small && for f in *.png; do mv "$f" "live-server-mode-$f"; done && gh release upload hearth-scratch-pictures live-server-mode-*.png --clobber -R "$GITHUB_REPOSITORY"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: server-mode-small, path: small, retention-days: 7 }

@@ -29,8 +29,8 @@ sleep 6
 for s in 1280x800 1280x720 1920x1080; do
   wlr-randr --output HEADLESS-1 --custom-mode $s --pos 0,0; sleep 5
   timeout 15 grim -o HEADLESS-1 "$out/$s.png" || bad=1
-  said="$(timeout 20 quickshell ipc -p "$QML" call server misfits)"; echo "$s: $said"
-  case "$said" in '['*) ;; *) echo "::error title=Server mode at $s::the dashboard doesn't answer: $(tail -c 500 "$HOME/.local/share/nimbus/server-dash.log" | tr '\n' '|')"; bad=1; continue ;; esac
+  said="$(timeout 20 quickshell ipc -p "$QML" call server misfits 2>&1)"; echo "$s: $said"
+  case "$said" in '['*) ;; *) echo "::error title=Server mode at $s::the dashboard doesn't answer: $said · state: $(timeout 20 quickshell ipc -p "$QML" call server state 2>&1 | tail -c 300) · $(grep -a 'ServerDash\|server-mode.qml' "$HOME/.local/share/nimbus/server-dash.log" | tail -c 500 | tr '\n' '|') · $(tail -c 500 "$HOME/.local/share/nimbus/server-dash.log" | tr '\n' '|')"; bad=1; continue ;; esac
   case "$said" in *"past the edge"*) echo "::error title=Server mode at $s::words are cut off: $said"; bad=1 ;; *) echo "::notice title=Server mode at $s::nothing is cut off; shortened with an ellipsis: $said" ;; esac
   # nothing over the clock: the button ends before the line's right side begins
   python3 - "$out/$s.png" "$s" <<'PY' || bad=1
