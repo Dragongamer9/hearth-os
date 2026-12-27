@@ -81,6 +81,7 @@ class Base(unittest.TestCase):
                   mock.patch.object(hs, 'KWINRC', os.path.join(self.d.name, 'kwinrc')),
                   mock.patch.object(hs, 'DESKTOP_JSON', os.path.join(self.d.name, 'desktop.json')),
                   mock.patch.object(hs, 'SYS_DRM', os.path.join(self.d.name, 'drm')),
+                  mock.patch.dict(os.environ, {'XDG_RUNTIME_DIR': os.path.join(self.d.name, 'run')}),
                   mock.patch.object(hs.io, 'log_event'), mock.patch.object(hs.io, 'notice'),
                   mock.patch.object(hs, '_gio', return_value=(None, None))]
         for x in self.p:
@@ -95,7 +96,8 @@ class Base(unittest.TestCase):
 
     def files(self):
         out = {}
-        for root, _, fs in os.walk(self.d.name):
+        for root, dirs, fs in os.walk(self.d.name):
+            dirs[:] = [x for x in dirs if x != 'run']       # (the runtime folder: this desktop's own, not settings)
             for f in fs:
                 p = os.path.join(root, f)
                 out[os.path.relpath(p, self.d.name)] = pathlib.Path(p).read_bytes()
@@ -976,7 +978,99 @@ class CoolerStaysOn(Base):
 
     def test_mantel_restores_a_returning_screen_as_a_reconnect(self):
         qml = (SHELL / 'shell.qml').read_text()
-        self.assertIn('/hearth-screens", "restore", "reconnect"]', qml)
+        self.assertIn('/hearth-screens", "restore", "reconnect", JSON.stringify(want)]', qml)
+
+
+class TheTvInTheMorning(Base):
+    """The owner's TV, Dec 21, 23, 25 and 26, 2026: it came back in the morning at its own 3840 x 2160, 60 Hz, scale 1,
+    at another place, though screens.json had his settings. Every return counts now, a person's change is never fought,
+    and it never goes round in circles. (On the real labwc: .github/workflows/screens-vm.yml.)"""
+    SAVED = {'HDMI-A-1': {'enabled': True, 'mode': {'w': 2560, 'h': 1440, 'r': 119.998}, 'scale': 1.25, 'pos': {'x': 640, 'y': 0}, 'rotation': 'normal'}}
+    MODES = [(3840, 2160, 60.0, True), (2560, 1440, 119.998, False), (1920, 1080, 60.0, False)]
+
+    def tv(self, w=3840, h=2160, r=60.0, scale=1.0, x=0):
+        return {'name': 'HDMI-A-1', 'model': 'Beyond TV', 'serial': '1', 'enabled': True, 'cooler': False, 'main': True, 'rotation': 'normal', 'scale': scale,
+                'modes': [{'width': a, 'height': b, 'refresh': c, 'preferred': p, 'current': (a, b, round(c)) == (w, h, round(r))} for a, b, c, p in self.MODES],
+                'position': {'x': x, 'y': 0}, 'physical_size': {'width': 1210, 'height': 680}}
+
+    def setUp(self):
+        super().setUp()
+        self.env = mock.patch.dict(os.environ, {'XDG_RUNTIME_DIR': self.d.name, 'WAYLAND_DISPLAY': 'wayland-9'})
+        self.env.start()
+        with open(os.path.join(self.nimbus, 'screens.json'), 'w') as f:
+            json.dump({'version': 1, 'outputs': self.SAVED}, f)
+        self.before = pathlib.Path(self.nimbus, 'screens.json').read_bytes()
+
+    def tearDown(self):
+        self.assertEqual(pathlib.Path(self.nimbus, 'screens.json').read_bytes(), self.before, 'putting back never writes your settings')
+        self.env.stop()
+        super().tearDown()
+
+    def go(self, live, **want):
+        done = []
+        self.out = None
+        with mock.patch.object(hs, 'read', return_value=[live]), mock.patch.object(hs, 'xprimary', return_value={}), \
+                mock.patch.object(hs, 'wm', return_value='labwc'), \
+                mock.patch.object(hs, 'apply', side_effect=lambda ch, *a, **k: (done.append(ch['outputs']), ([live], ''))[1]):
+            self.out = hs.restore(reconnect=True, want=want)
+        return done[0].get('HDMI-A-1') if done else None
+
+    def test_back_at_its_own_mode_gets_everything_back(self):
+        self.assertEqual(self.go(self.tv(), back=['HDMI-A-1']), {'mode': {'w': 2560, 'h': 1440, 'r': 119.998}, 'scale': 1.25, 'pos': {'x': 640, 'y': 0}})
+
+    def test_the_second_return_within_ten_seconds_counts_too(self):
+        self.assertTrue(self.go(self.tv(), back=['HDMI-A-1']))
+        self.assertTrue(self.go(self.tv(), back=['HDMI-A-1']))
+
+    def test_a_tv_that_drops_out_each_time_is_left_alone_after_a_few(self):
+        got, again = [], []
+        for _ in range(6):
+            got.append(bool(self.go(self.tv(), back=['HDMI-A-1'])))
+            again.append('again' in self.out)
+        self.assertEqual(got, [True] * hs.BACK_TRIES + [False] * (6 - hs.BACK_TRIES))
+        self.assertEqual(again, [False] * hs.BACK_TRIES + [True, False, False], 'one more try later, once')
+        self.assertTrue(hs.io.notice.called, 'you are told')
+
+    def test_the_one_later_try_puts_it_back_and_does_not_start_over(self):
+        for _ in range(4):
+            self.go(self.tv(), back=['HDMI-A-1'])
+        t = hs.time.time() + self.out['again']['in']
+        with mock.patch.object(hs.time, 'time', return_value=t):
+            got = [bool(self.go(self.tv(), back=['HDMI-A-1'])) for _ in range(6)]
+            self.assertEqual(got, [True] * hs.BACK_TRIES + [False] * (6 - hs.BACK_TRIES))
+            self.assertNotIn('again', self.out)
+
+    def test_already_right_does_nothing(self):
+        self.assertIsNone(self.go(self.tv(2560, 1440, 119.998, 1.25, 640), back=['HDMI-A-1'], reset=['HDMI-A-1']))
+
+    def test_reset_without_going_away_is_put_back_once(self):
+        self.assertTrue(self.go(self.tv(), reset=['HDMI-A-1']))
+        self.assertIsNone(self.go(self.tv(), reset=['HDMI-A-1']), 'set to that again: somebody wants it')
+        self.assertTrue(self.go(self.tv(), back=['HDMI-A-1']))
+        self.assertTrue(self.go(self.tv(), reset=['HDMI-A-1']), 'a new return starts afresh')
+
+    def test_a_change_you_make_is_never_fought(self):
+        self.assertIsNone(self.go(self.tv(1920, 1080, 60.0), reset=['HDMI-A-1']), 'another program')
+        # Settings > Display trying 4K at 60 Hz, scale 1 (exactly what a reset looks like), not kept yet
+        hs.asked({'HDMI-A-1': {}}, [self.tv(x=640)])
+        self.assertIsNone(self.go(self.tv(x=640), reset=['HDMI-A-1']))
+        self.assertEqual(self.go(self.tv(), back=['HDMI-A-1']), {'pos': {'x': 640, 'y': 0}}, 'the TV blinks because of it: back to what you are trying')
+
+    def test_only_the_screen_that_came_back(self):
+        self.assertIsNone(self.go(self.tv(), back=['DP-3']))
+        self.assertIsNone(self.go(self.tv(), back=[], reset=[]))
+
+    def test_the_next_desktop_starts_clean(self):
+        hs.asked({'HDMI-A-1': {}}, [self.tv(x=640)])
+        with mock.patch.dict(os.environ, {'WAYLAND_DISPLAY': 'wayland-8'}):
+            self.assertIn('mode', self.go(self.tv(), back=['HDMI-A-1']))
+
+    def test_mantel_leaves_no_return_out(self):
+        qml = (SHELL / 'shell.qml').read_text()
+        block = qml[qml.index('id: reconnect'):qml.index('id: putBack\n')]
+        self.assertNotIn('10000', block)
+        self.assertIn('if (putBack.running) { settle.restart(); return; }', block)
+        self.assertIn('onWidthChanged', block)
 
 
 if __name__ == '__main__':
