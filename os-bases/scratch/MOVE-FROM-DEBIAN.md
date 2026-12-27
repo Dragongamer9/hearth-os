@@ -133,6 +133,18 @@ nobody has explained fails it.
 
 Which Hearth starts first needs no password (`session/49-hearth-move.rules`): the PC's own start menu does the same without one. Everything else of `hearth-move` asks.
 
+## The PC's own start-up list
+
+- No line that's there is touched, and none is moved. This Hearth's goes last; the one start after the move is asked for with BootNext.
+- Hearth OS on Debian has to have a line of its own, switched on and in the order, before this Hearth can start even once (`make_sure_of` in `init/src/moving.rs`).
+  Debian's installer makes one. Some firmware forgets it and starts the drive by a line it made up, which it may throw away and put behind the network's.
+  Then one is made: "Hearth OS (Debian)", behind installed systems that already went first, before what the firmware made up.
+- Every start of this Hearth looks again (`services/move-list.service`), and so do "Keep using this one" and "Go back".
+- With everything forgotten (a battery, a BIOS update) the firmware starts `\EFI\BOOT\BOOTX64.EFI` of the drive's first start-up partition, which is Debian's, also
+  after "keep". "Keep using this one" puts this Hearth's line in again.
+- Taking this Hearth out leaves the line that was made for Debian: without it the PC could be where it was, with no line that lasts.
+- `hearth-move list` says the list in words. `tests.d/94` changes and wipes it in a virtual PC.
+
 ## A home server
 
 - Outside people's folders (`init/src/server.rs`): Samba with its passwords, the people who only share, settings, backups' passwords, Tailscale's name for the PC, Jellyfin,
