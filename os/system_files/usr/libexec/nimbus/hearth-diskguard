@@ -50,34 +50,38 @@ def drive(path=None):
     return size, free, pct
 
 
-def kept_back(what=None):
-    """Hearth from scratch, installed on Btrfs: a full one can refuse even deleting, so a file wouldn't help. It was made 2 GB smaller than its
-    partition instead, and grows into that ('use') or is made smaller again ('keep'). Bytes kept back now; None: this PC isn't one of those."""
-    tool = '/usr/bin/hearth-update'
-    if where() != '/var/lib' or not os.path.exists(tool):
-        return None
-    r = subprocess.run([tool, 'room'] + ([what] if what else []), capture_output=True, text=True)
-    if r.returncode != 0:
-        if what:
-            log(r.stderr.strip())
-        return None
+def btrfs_partition(mounts='/proc/mounts'):
+    """Hearth from scratch, installed on Btrfs: the partition of /data, or None."""
     try:
-        return int(json.loads(r.stdout.strip().splitlines()[-1])['kept'])
-    except (ValueError, KeyError, IndexError):
-        return None
-
-
-def on_btrfs():
-    try:
-        return any(m[1] == '/data' and m[2] == 'btrfs' for m in (l.split() for l in open('/proc/mounts')))
+        return next((os.path.basename(m[0]) for m in (l.split() for l in open(mounts)) if m[1] == '/data' and m[2] == 'btrfs'), None)
     except OSError:
-        return False
+        return None
+
+
+def kept_back(part, sys_block='/sys/class/block'):
+    """A full Btrfs can refuse even deleting, so a file wouldn't help there: it was made 2 GB smaller than its partition instead, and grows into
+    that when it's full (hearth-update room). How much that is now."""
+    try:
+        with open('%s/%s/size' % (sys_block, part)) as f:
+            all_of_it = int(f.read()) * 512
+        st = os.statvfs('/data')
+        n = all_of_it - st.f_blocks * st.f_frsize
+    except (OSError, ValueError):
+        return 0
+    return n if n >= RESERVE_BYTES // 2 else 0
+
+
+def room(what):
+    r = subprocess.run(['/usr/bin/hearth-update', 'room', what], capture_output=True, text=True)
+    if r.returncode:
+        log(r.stderr.strip())
+    return r.returncode == 0
 
 
 def reserve_size(path=RESERVE):
-    if path == RESERVE and on_btrfs():
-        n = kept_back() if os.geteuid() == 0 else None
-        return n if n is not None and n >= RESERVE_BYTES // 2 else 0
+    part = btrfs_partition() if path == RESERVE else None
+    if part:
+        return kept_back(part)
     try:
         return os.stat(path).st_blocks * 512
     except OSError:
@@ -94,8 +98,8 @@ def decide(free, reserve):
 
 
 def release(path=RESERVE):
-    if path == RESERVE and on_btrfs():
-        return kept_back('use') is not None
+    if path == RESERVE and btrfs_partition():
+        return room('use')
     try:
         os.unlink(path)
         log('freed the 2 GB emergency reserve: the drive is nearly full')
@@ -107,8 +111,8 @@ def release(path=RESERVE):
 def make(path=RESERVE):
     """A 2 GB file whose space is really taken (fallocate, so it costs nothing to write); never compressed or shared
     with a snapshot, so deleting it gives the space back."""
-    if path == RESERVE and on_btrfs():
-        return bool(kept_back('keep'))
+    if path == RESERVE and btrfs_partition():
+        return room('keep')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + '.new'
     try:

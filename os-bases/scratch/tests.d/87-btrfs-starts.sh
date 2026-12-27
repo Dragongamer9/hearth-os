@@ -6,7 +6,13 @@ BIG=1
 . "$(dirname "$0")/../install/vm.sh"
 sudo apt-get install -y -qq btrfs-progs >/dev/null 2>&1 || true
 tiny_system
-SYSTEM="$w/tiny.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4' >/dev/null
+# ext4's repair says so on the screen whenever it's run, and by whom doesn't matter: on a Btrfs it never may be, damaged or not.
+rm -rf "${w:?}/r"; unsquashfs -q -n -d "$w/r" "$w/tiny.sqfs" >/dev/null 2>&1 || true
+e="$(readlink -f "$w/r/bin/e2fsck" | sed "s#^$w/r##")"; [ -x "$w/r$e" ] || fail "where is e2fsck?"
+mv "$w/r$e" "$w/r$e.real"; printf '#!/bin/sh\necho "<2>E2FSCK-RAN $*" > /dev/kmsg\nexec %s.real "$@"\n' "$e" > "$w/r$e"; chmod 755 "$w/r$e"
+mksquashfs "$w/r" "$w/sys.sqfs" -all-root -noappend -quiet -no-progress -comp zstd -Xcompression-level 3 >/dev/null || fail "a system that says when e2fsck runs"
+quiet() { ! grep -aq E2FSCK-RAN "$w/$1.txt" || fail "$1: ext4's repair was run on a Btrfs: $(grep -a E2FSCK-RAN "$w/$1.txt" | head -2)"; }
+SYSTEM="$w/sys.sqfs" "$here/disk.sh" "$out" "$w/usb.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4' >/dev/null
 pc="$w/bt.img"; rm -f "$pc" "$w"/bt*.vars "$w"/bt-*.txt; truncate -s 40G "$pc"
 echo '{"mode":"whole","disk":"/dev/vdc","files":"btrfs","id":"|THEPC|83886080","user":{"name":"sam","full":"Sam","password":"correct horse"},"hostname":"sams-pc","timezone":"UTC","signin":"start","kargs":["console=ttyS0","hearth.test=1","hearth.test.run=/dev/vdb"]}' > "$w/plan.json"
 steps bt-put "$w/plan.json" < <(echo 'hearth-install run < /run/test/plan.json')
@@ -28,7 +34,7 @@ hostname > /dev/null; echo sams-other-pc > /etc/hostname; sync; [ ! -e /run/hear
 echo FIRST-START-RIGHT
 S
 )
-start bt-first "$pc" || fail "the first start"; has bt-first FIRST-START-RIGHT; echo "RIGHT installed with Btrfs and started: $(said bt-first | grep -a "kept back" | head -1)"
+start bt-first "$pc" || fail "the first start"; has bt-first FIRST-START-RIGHT; quiet bt-first; echo "RIGHT installed with Btrfs and started: $(said bt-first | grep -a "kept back" | head -1)"
 
 # ---- the power goes just after something was saved: it's there
 steps bt-save < <(cat <<'S'
@@ -43,17 +49,22 @@ S
 )
 start bt-save "$pc" -no-reboot || true      # (the power goes: it never says it ended well)
 has bt-save SAVED
-part() { sfdisk -J "$1" | python3 -c 'import json,sys; print(next(p["start"] for p in json.load(sys.stdin)["partitiontable"]["partitions"] if p["name"] == "HEARTH-DATA") * 512)'; }
+part() { sfdisk -J "$1" | python3 -c 'import json,sys; print(next(p[sys.argv[1]] for p in json.load(sys.stdin)["partitiontable"]["partitions"] if p["name"] == "HEARTH-DATA") * 512)' "${2:-start}"; }
 cp --sparse=always "$pc" "$w/bt-cut.img"
 
 look='cat /run/hearth/problems 2>/dev/null; cat /run/hearth/files-read-only 2>/dev/null; grep " /data " /proc/mounts'
 there='[ "$(cat /home/sam/Documents/letter)" = "Dear Mom" ] && [ "$(cat /proc/sys/kernel/hostname)" = sams-other-pc ] && getent passwd sam && su sam -c "echo new > /home/sam/Desktop/new && cat /home/sam/Desktop/new" && echo WITH-THE-FILES'
+hurt() { # NAME IMG DAMAGE
+  local l why; [ "$3" != none ] || return 0
+  l="$(sudo losetup -f --show -o "$(part "$2")" --sizelimit "$(part "$2" size)" "$2")"
+  why="$(sudo python3 "$here/install/btrfs/damage.py" "$l" "$3" 2>&1)" || { sudo losetup -d "$l"; fail "$1: nothing was damaged: $why"; }; sudo losetup -d "$l"; echo "($1: damaged $why)"; }
 n=0
 try() { # NAME DAMAGE WHAT IT SAYS ("-": nothing) [the steps that say it's right]
   local img="$w/bt-try.img" l; cp --sparse=always "${FROM:-$w/bt-cut.img}" "$img"
-  if [ "$2" != none ]; then l="$(sudo losetup -f --show -o "$(part "$img")" "$img")"; sudo python3 "$here/install/btrfs/damage.py" "$l" "$2" || { sudo losetup -d "$l"; fail "$1: nothing was damaged"; }; sudo losetup -d "$l"; fi
+  hurt "$1" "$img" "$2"
   steps "bt-$1" < <(printf '%s\n' "$look" "${4:-$there}")
   start "bt-$1" "$img" || fail "$1: it doesn't start right"
+  quiet "bt-$1"
   if [ "$3" = - ]; then hasnt "bt-$1" "your files' partition"; else has "bt-$1" "$3"; fi
   echo "RIGHT $1: $(said "bt-$1" | grep -aE "^your|^the data|^the first block" | head -2 | tr '\n' ' ' | cut -c1-300)"; n=$((n + 1)); }
 all='[ "$(cat /home/sam/Documents/saved-* | wc -l)" = 12000 ] && echo EVERYTHING-SAVED'
@@ -61,6 +72,8 @@ try cut none - "$there && $all"; has bt-cut EVERYTHING-SAVED
 cp --sparse=always "$w/bt-try.img" "$w/bt-off.img"       # (turned off properly after that)
 FROM="$w/bt-off.img" try first-block first "had a damaged first block: it was put right" "$there && $all"; has bt-first-block EVERYTHING-SAVED
 # (only the first block says where the last seconds' log is: what was saved just before the cut may be gone, and that's said)
+# the worst for it: the first block gone, and what an ext4 from before left in front of it whole. Taken for an ext4, its repair would ruin everything
+FROM="$w/bt-off.img" try first-old-ext4 first-old-ext4 "had a damaged first block: it was put right" "$there && $all"; has bt-first-old-ext4 EVERYTHING-SAVED
 try first-block-cut first "what was saved in the last seconds may be missing"
 try one-copy one-copy - "$there && $all && btrfs scrub start -B /data; btrfs device stats /data; echo SCRUBBED"
 try log log "can only be read"
@@ -70,9 +83,8 @@ FROM="$w/bt-try.img" try newest-again none -            # and the next start is 
 try all-roots all-roots "nothing on it was changed" 'echo STILL-STARTS'
 
 # ---- an update brings a system that knows only ext4: it never goes on this PC, and what's there stays startable
-rm -rf "$w/old"; mkdir -p "$w/old"; unsquashfs -q -n -d "$w/old/r" "$w/tiny.sqfs" >/dev/null 2>&1 || true
-[ -e "$w/old/r/init" ] && rm -f "$w/old/r/usr/share/hearth/files-kinds" && mksquashfs "$w/old/r" "$w/old.sqfs" -noappend -quiet -no-progress -comp zstd >/dev/null || fail "making an older system"
-cp "$out/bzImage" "$w/old.efi"; cp "$w/tiny.sqfs" "$w/new.sqfs"
+[ -e "$w/r/init" ] && rm -f "$w/r/usr/share/hearth/files-kinds" && mksquashfs "$w/r" "$w/old.sqfs" -noappend -quiet -no-progress -comp zstd >/dev/null || fail "making an older system"
+cp "$out/bzImage" "$w/old.efi"; cp "$w/sys.sqfs" "$w/new.sqfs"; rm -rf "${w:?}/r"
 steps bt-older "$w/old.sqfs" "$w/new.sqfs" "$w/old.efi" < <(cat <<'S'
 sum() { (cd /boot/efi; find . -type f -exec sha256sum {} + | sort); head -c 64M /dev/vda3 | sha256sum; }
 sum > /run/a; hearth-update apply /run/test/old.sqfs /run/test/old.efi > /run/o 2>&1 && { cat /run/o; exit 1; }; cat /run/o; grep -q "couldn't open them. Nothing was changed" /run/o || exit 1
@@ -86,13 +98,13 @@ cp --sparse=always "$w/bt-off.img" "$w/bt-try.img"; start bt-older "$w/bt-try.im
 # ---- the same damage, put right from the USB stick
 mend() { # NAME DAMAGE FROM: Recovery sees it, copies the files off, and puts Hearth on it again with the files kept
   local img="$w/bt-try.img" l; cp --sparse=always "$3" "$img"
-  if [ "$2" != none ]; then l="$(sudo losetup -f --show -o "$(part "$img")" "$img")"; sudo python3 "$here/install/btrfs/damage.py" "$l" "$2" || { sudo losetup -d "$l"; fail "$1: nothing was damaged"; }; sudo losetup -d "$l"; fi
+  hurt "$1" "$img" "$2"
   if [ "$2" = log ]; then steps bt-seen < <(echo '[ -e /run/hearth/files-read-only ] && hearth-update cancel | grep "can only be read" && echo ONLY-TO-READ'); start bt-seen "$img" || fail "$1: the start before"; has bt-seen ONLY-TO-READ; fi
   rm -f "$w/usb-drive.img"; truncate -s 300M "$w/usb-drive.img"; mkfs.vfat -F 32 -n MYSTICK "$w/usb-drive.img" >/dev/null
   { echo "HOW=$2"; cat <<'S'; } > "$w/mend.sh"
 S=/dev/vdc4; hearth-recovery scan > /run/s; cat /run/s; jq -e '.systems[0].fstype == "btrfs"' /run/s || exit 1
 hearth-recovery health $S > /run/h; cat /run/h; f="$(jq -r '.checks[] | select(.id == "files") | .state' /run/h)"
-case $HOW in log|first|all-roots) [ "$f" = bad ] || exit 1 ;; *) [ "$f" = ok ] || exit 1 ;; esac
+case $HOW in log|first*|all-roots) [ "$f" = bad ] || exit 1 ;; *) [ "$f" = ok ] || exit 1 ;; esac
 if [ $HOW = all-roots ]; then
   hearth-recovery copy-home $S sam /dev/vdd && exit 1; hearth-recovery update $S > /run/u 2>&1 && exit 1; cat /run/u; grep -q "can't be repaired from here" /run/u || exit 1; echo SAID-AND-NOTHING-ELSE; exit 0
 fi
@@ -101,11 +113,20 @@ hearth-recovery update $S || exit 1; echo PUT-RIGHT
 S
   steps "bt-$1" < "$w/mend.sh"; rm -f "$w/bt-stick.vars"
   SECONDS_MOST=1200 VARS="$w/bt-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/bt-$1" "" -drive "file=$w/bt-$1.steps,format=raw,if=virtio,readonly=on" -drive "file=$img,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c -drive "file=$w/usb-drive.img,format=raw,if=none,id=u" -device virtio-blk-pci,drive=u,addr=0x1d || fail "$1: from the stick"
+  quiet "bt-$1"
   if [ "$2" = all-roots ]; then has "bt-$1" SAID-AND-NOTHING-ELSE; else has "bt-$1" PUT-RIGHT; steps "bt-$1-after" < <(printf '%s\n' "$look" "[ ! -e /run/hearth/files-read-only ] && $there"); start "bt-$1-after" "$img" || fail "$1: it doesn't start after"; has "bt-$1-after" WITH-THE-FILES; hasnt "bt-$1-after" "can only be read"; fi
   echo "RIGHT from the stick: $1"; }
 mend stick-whole none "$w/bt-off.img"
 mend stick-log log "$w/bt-cut.img"
-mend stick-first first "$w/bt-off.img"
+mend stick-first first-old-ext4 "$w/bt-off.img"
 mend stick-newest newest "$w/bt-off.img"
 mend stick-all-roots all-roots "$w/bt-off.img"
+
+# ---- without asking for Btrfs it's ext4, as before, and there its repair is run at a start (so the word above would have been seen)
+x4="$w/x4.img"; rm -f "$x4" "$w/bt-try.img" "$w/bt-cut.img"; truncate -s 40G "$x4"; sed 's/"files":"btrfs",//' "$w/plan.json" > "$w/plan4.json"; mkdir -p "$w/p4"; mv "$w/plan4.json" "$w/p4/plan.json"
+steps x4-put "$w/p4/plan.json" < <(echo 'hearth-install run < /run/test/plan.json'); rm -f "$w/bt-stick.vars"
+SECONDS_MOST=1200 VARS="$w/bt-stick.vars" "$here/run-disk.sh" "$w/usb.img" "$w/x4-put" "" -drive "file=$w/x4-put.steps,format=raw,if=virtio,readonly=on" -drive "file=$x4,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c || fail "installing with ext4"
+steps x4-start < <(echo '[ "$(awk "\$2 == \"/data\" {print \$3}" /proc/mounts)" = ext4 ] && getent passwd sam && echo AN-EXT4-PC')
+start x4-start "$x4" || fail "an ext4 PC"; has x4-start AN-EXT4-PC; grep -aq E2FSCK-RAN "$w/x4-start.txt" || fail "the word e2fsck says isn't seen where it is run: nothing above is proven"
+echo "RIGHT an ordinary install is ext4, and e2fsck is seen there"
 echo "a PC with Btrfs: installed, started, cut off while saving, and $n kinds of damage: files there, or said and nothing lost"

@@ -19,6 +19,8 @@ pub const NOTE: &str = "hearth/files";
 pub const READ_ONLY: &str = "/run/hearth/files-read-only";
 /// On the start-up partition, while this PC's files can only be read (Recovery says it too: an open drive looks fine to it otherwise).
 pub const TROUBLE: &str = "hearth/files-trouble";
+/// What a start found wrong with people's files, for the desktop: a word for it, then the sentence.
+pub const SAID: &str = "/run/hearth/files-said";
 /// Where they're opened then, under what's kept in memory.
 pub const BENEATH: &str = "/run/hearth/files";
 /// Btrfs is made this much smaller than its partition: what it grows into when it's completely full.
@@ -270,7 +272,7 @@ mod tests {
         assert_eq!(run(&|_, _| true, Says::Damaged).2, 1);
         assert_eq!(run(&|_, o| o.contains("usebackuproot"), is).0, Some(Opened::Older));
         assert_eq!(run(&|ro, o| ro && o == "rescue=nologreplay", is).0, Some(Opened::ToRead));
-        let (r, tried, _) = run(&|ro, o| ro && o == "rescue=all", is);
+        let (r, tried, _) = run(&|ro, o| ro && o == "rescue=usebackuproot:all", is);
         assert_eq!((r, tried.len()), (Some(Opened::ToRead), 4));
         assert!(tried[2..].iter().all(|t| t.0), "the last two write nothing");
         assert_eq!(run(&|_, _| false, is).0, None);

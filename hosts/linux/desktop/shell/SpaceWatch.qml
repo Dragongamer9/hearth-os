@@ -95,6 +95,19 @@ Scope {
             }
         }
     }
+    // Hearth from scratch: what the start found wrong with your files' partition (early.rs), told once each start
+    Process {
+        id: filesSaid
+        running: true
+        command: ["sh", "-c", "f=/run/hearth/files-said; t=\"${XDG_RUNTIME_DIR:-/tmp}/hearth-files-said\"; [ -r $f ] && ! cmp -s $f \"$t\" && cat $f && cp $f \"$t\"; true"]
+        stdout: StdioCollector { onStreamFinished: sw.filesTrouble(text) }
+    }
+    function filesTrouble(text) {
+        const i = text.indexOf("\n"), body = text.slice(i + 1).trim();
+        if (i < 1 || !body) return;
+        const title = { read: "Your files can only be read", closed: "Your files couldn't be opened", mended: "Your drive had a fault, and it was put right", fault: "Your drive has a fault" }[text.slice(0, i)] || "Something is wrong with your drive";
+        Quickshell.execDetached(["notify-send", "-a", "Hearth", "-u", text.startsWith("mended") ? "normal" : "critical", "-i", "drive-harddisk", title, body.charAt(0).toUpperCase() + body.slice(1)]);
+    }
     Process { id: release; command: ["pkexec", "/usr/libexec/nimbus/hearth-diskguard", "release"] }
 
     function take(text) {

@@ -47,15 +47,28 @@ class Reserve(unittest.TestCase):
 
     def test_on_btrfs_the_drive_itself_keeps_it(self):
         # (Hearth from scratch: a full Btrfs can refuse even deleting a file)
-        asked, was = [], (dg.on_btrfs, dg.kept_back, dg.os.geteuid)
-        dg.on_btrfs, dg.kept_back, dg.os.geteuid = (lambda: True), (lambda what=None: asked.append(what) or 2 * 1024 ** 3), (lambda: 0)
-        try:
-            self.assertEqual(dg.decide(1 * GB, dg.reserve_size()), 'release')
-            self.assertTrue(dg.release())
-            self.assertTrue(dg.make())
-        finally:
-            dg.on_btrfs, dg.kept_back, dg.os.geteuid = was
-        self.assertEqual(asked, [None, 'use', 'keep'])
+        with tempfile.TemporaryDirectory() as d:
+            m = os.path.join(d, 'mounts')
+            open(m, 'w').write('tmpfs /run tmpfs rw 0 0\n/dev/sda4 /data btrfs rw 0 0\n')
+            self.assertEqual(dg.btrfs_partition(m), 'sda4')
+            open(m, 'w').write('/dev/sda4 /data ext4 rw 0 0\n/dev/sdb1 /run/media/x btrfs rw 0 0\n')
+            self.assertIsNone(dg.btrfs_partition(m))
+            os.makedirs(os.path.join(d, 'sda4'))
+            own, part, asked = 100 * 1024 ** 3, os.path.join(d, 'sda4/size'), []
+            was = (dg.btrfs_partition, dg.room, dg.os.statvfs, dg.kept_back)
+            dg.os.statvfs = lambda p: os.statvfs_result((4096, 4096, own // 4096, 0, 0, 0, 0, 0, 0, 255))
+            try:
+                open(part, 'w').write(str((own + 2 * 1024 ** 3) // 512))
+                self.assertEqual(dg.kept_back('sda4', d), 2 * 1024 ** 3)
+                open(part, 'w').write(str(own // 512))
+                self.assertEqual(dg.kept_back('sda4', d), 0, 'used already')
+                self.assertEqual(dg.kept_back('gone', d), 0)
+                dg.btrfs_partition, dg.room, dg.kept_back = (lambda: 'sda4'), (lambda w: asked.append(w) or True), (lambda p: 2 * 1024 ** 3)
+                self.assertEqual(dg.decide(1 * GB, dg.reserve_size()), 'release')
+                self.assertTrue(dg.release() and dg.make())
+            finally:
+                dg.btrfs_partition, dg.room, dg.os.statvfs, dg.kept_back = was
+            self.assertEqual(asked, ['use', 'keep'])
 
     def test_measures_where_the_reserve_and_your_files_are(self):
         # (/var isn't on the drive on Hearth from scratch: a full drive was never said there)

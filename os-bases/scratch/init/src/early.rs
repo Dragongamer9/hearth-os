@@ -166,8 +166,17 @@ fn open_data(dev: &str, say: Say) {
             }
         }
         // layout.rs says it and keeps your files in memory
-        Err(e) => problem(say, &format!("the data partition {dev} can't be opened ({e}); nothing on it was changed. Recovery on the Hearth USB stick can look at it")),
+        Err(e) => {
+            tell(say, "closed", "your files' partition couldn't be opened, and nothing on it was changed. What you do now is only kept until the PC restarts. Start Hearth's USB stick and pick Recovery: it can copy your files off and look at what's wrong");
+            say(&format!("{dev}: {e}"));
+        }
     }
+}
+
+/// Trouble with people's files is told on the desktop too (SpaceWatch.qml, an ordinary notice): what kind it is, and the words.
+fn tell(say: Say, what: &str, text: &str) {
+    problem(say, text);
+    let _ = std::fs::write(held::SAID, format!("{what}\n{text}\n"));
 }
 
 /// Btrfs, in the steps of held.rs. When it can only be read, it's opened beneath /data with what's changed kept in memory on top: everybody signs in
@@ -193,9 +202,9 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
     }
     match opened {
         // (after a save, only the first block says where its log is; the copy doesn't)
-        held::Opened::Whole if says == held::Says::Damaged => problem(say, "your files' partition had a damaged first block: it was put right from its copy. If the power went before this, what was saved in the last seconds may be missing"),
+        held::Opened::Whole if says == held::Says::Damaged => tell(say, "mended", "your files' partition had a damaged first block: it was put right from its copy. If the power went before this, what was saved in the last seconds may be missing"),
         held::Opened::Whole => {}
-        held::Opened::Older => problem(say, "your files' partition had a fault in its newest records: it was opened as it was a moment before. What was saved in the last seconds before the PC went off may be missing"),
+        held::Opened::Older => tell(say, "mended", "your files' partition had a fault in its newest records: it was opened as it was a moment before. What was saved in the last seconds before the PC went off may be missing"),
         held::Opened::ToRead => {
             let now = "/run/hearth/files-now";
             for d in ["upper", "work"] {
@@ -205,7 +214,7 @@ fn open_btrfs(dev: &str, says: held::Says, say: Say) -> std::io::Result<()> {
             let why = "your files' partition is damaged and can only be read: your files are all shown, but nothing you change or save now is kept when the PC turns off. Copy what matters to another drive, then start Hearth's USB stick and pick Recovery";
             let _ = std::fs::write(held::READ_ONLY, why);
             let _ = std::fs::write(&trouble, why);
-            problem(say, why);
+            tell(say, "read", why);
             return Ok(());
         }
     }
@@ -231,7 +240,7 @@ fn repair(dev: &str, say: Say) {
             say("your files' partition needs a thorough repair: this can take a few minutes");
             match run(&["-f", "-y"]) {
                 Some((n, _)) if n & 4 == 0 && n < 8 => say("your files' partition was repaired"),
-                r => problem(say, &format!("your files' partition couldn't be repaired completely (e2fsck: {:?})", r.map(|r| r.0))),
+                r => tell(say, "fault", &format!("your files' partition couldn't be repaired completely (e2fsck: {:?})", r.map(|r| r.0))),
             }
         }
         r => say(&format!("couldn't check your files' partition (e2fsck: {:?})", r.map(|r| r.0))),
