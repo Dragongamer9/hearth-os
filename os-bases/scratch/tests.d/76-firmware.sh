@@ -7,8 +7,11 @@
 # No real part's firmware is ever written.
 . "$(dirname "$0")/../install/vm.sh"
 sudo apt-get install -y -qq gcab >/dev/null
-test_system
-SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/fw.img" 'good=a' empty 'hearth.test.run=/dev/vdb loglevel=4'
+# The steps are the only check in that system (hearth.test.parts), so its services run beside them as on any PC: polkit is asked before firmware goes in.
+printf 'mkdir -p /run/test && mount -o ro /dev/vdb /run/test && exec bash /run/test/run.sh\n' > "$w/fw-check"
+rm -f "${w:?}/fw.sqfs"; mksquashfs "$out/root" "$w/fw.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet \
+  -p "usr/share/hearth/checks.d/76-firmware.sh f 755 0 0 cat $w/fw-check" -wildcards -e 'usr/share/hearth/checks.d/*' 'usr/share/hearth/layers/*' 'usr/share/hearth/proton/*'
+SYSTEM="$w/fw.sqfs" "$here/disk.sh" "$out" "$w/fw.img" 'good=a' empty 'hearth.test.only=1 hearth.test.parts=1 loglevel=4'
 truncate -s 1G "$w/fw-drive.img"
 # The updates: 1.2.4 and 1.2.5 for the pretend webcam (it reads its new version off the file).
 mkdir -p "$w/cab"; for v in 4 5; do
@@ -25,7 +28,7 @@ mkdir -p "$w/cab"; for v in 4 5; do
 X
 done
 steps fw "$here/checks.d/75-firmware.sh" "$w/cab" <<'S'
-for _ in $(seq 60); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.5; done; sleep 5
+exec > /dev/console 2>&1
 n="$(cat /data/system/step 2>/dev/null || echo 0)"; echo $((n + 1)) > /data/system/step; sync
 no() { echo "76-firmware: WRONG: $*"; tail -5 /tmp/upd /run/log/dbus.log 2>/dev/null; exit 1; }
 H=/usr/share/nimbus/desktop/shell/hearth-firmware
@@ -37,17 +40,9 @@ pretend() { # DELAY in ms: the pretend webcam, how long writing to it takes, and
   mkdir -p /tmp/cabs; cp /run/test/cab/pretend-$2.cab /tmp/cabs/
   printf '[fwupd Remote]\nEnabled=true\nTitle=Pretend\nMetadataURI=file:///tmp/cabs\nReportURI=http://127.0.0.1:8099/report\nAutomaticReports=false\nApprovalRequired=false\n' > /etc/fwupd/remotes.d/pretend.conf
 }
-up() { local p; for p in $(pgrep -x fwupd); do grep -qs "^State:.Z" /proc/$p/status || return 0; done; return 1; }   # (ended ones stay in the list here)
+up() { pgrep -x fwupd >/dev/null; }
 update() { PKEXEC_UID=1000 /usr/libexec/nimbus/hearth-admin firmware-update "$1" > /tmp/upd 2>&1; }
-# While PID 1 waits for this file it starts no service that comes after another one: logind and polkit, the way their services have them.
-there() { busctl --system --acquired --no-legend list 2>/tmp/bus.err | grep -q "^$1 "; }
-bring() { # SERVICE BUS-NAME
-  there "$2" && return; local r; r="$(sed -n 's/^run = //p' "/etc/hearth/services/$1.service")"; [ -n "$r" ] || no "$1's service says no program"
-  ${r% --no-debug} > "/tmp/$1.said" 2>&1 & local p=$!
-  for _ in $(seq 60); do there "$2" && return; sleep 0.25; done
-  no "$1 isn't there ($r, $(grep -s State /proc/$p/status || echo ended)): $(tail -5 "/tmp/$1.said") $(cat /tmp/bus.err)"
-}
-bring logind org.freedesktop.login1; bring polkit org.freedesktop.PolicyKit1
+for _ in $(seq 120); do busctl --system --acquired --no-legend list 2>/dev/null | grep -q '^org.freedesktop.PolicyKit1 ' && break; sleep 0.5; done
 case $n in
   0) NVME=1 bash /run/test/75-firmware.sh || exit 1
     python3 -c '
@@ -82,5 +77,5 @@ esac
 S
 "$here/run-disk.sh" "$w/fw.img" "$w/fw" "$w/fw.steps" -drive "file=$w/fw-drive.img,format=raw,if=none,id=n" -device nvme,drive=n,serial=PRETEND || { said fw | grep -a '7[56]-firmware' | tail -12; fail "firmware updates"; }
 [ "$(said fw | grep -ac '^76-firmware')" -ge 3 ] || fail "not everything was tried: $(said fw | grep -a '7[56]-firmware' | tr '\n' ' ')"
-rm -rf "${w:?}"/fw*.img "${w:?}/fw.steps" "${w:?}/cab"
+rm -rf "${w:?}"/fw*.img "${w:?}/fw.sqfs" "${w:?}/fw.steps" "${w:?}/cab"
 echo "$(said fw | grep -a '^7[56]-firmware' | tr '\n' ' ')"

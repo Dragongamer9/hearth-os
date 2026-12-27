@@ -1,8 +1,7 @@
 #!/bin/bash
 # Firmware updates: nothing runs at rest; Settings' own helper asks, fwupd starts by itself and answers, a normal person too. It's only
 # asked: nothing's firmware is ever written here.
-# (one that has ended and that nobody has cleared away isn't running: in the tests PID 1 waits for this very file and clears nothing)
-up() { local p; for p in $(pgrep -x fwupd); do grep -qs "^State:.Z" /proc/$p/status || return 0; done; return 1; }
+up() { pgrep -x fwupd >/dev/null; }
 wrong() { echo "75-firmware: WRONG: $1"; tail -20 /tmp/fwupd.said 2>/dev/null; exit 1; }
 [ -x /usr/libexec/fwupd/fwupd ] || wrong "fwupd isn't in the system"
 up && wrong "it runs though nobody asked"
