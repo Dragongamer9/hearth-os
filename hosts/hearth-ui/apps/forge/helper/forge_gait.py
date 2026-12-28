@@ -275,6 +275,32 @@ class Skeleton:
         return out
 
 
+def toes(sk, size):
+    """The joints of toes, fingers, ears and jaws that only fork a limb's end (every branch from that joint is short): a
+    limb goes on through its lowest one, the others just follow. A dragon with two toes on each foot had no legs
+    (Dec 23, 2026)."""
+    out = set()
+    def under(j):
+        found, stack = [], [j]
+        while stack:
+            k = stack.pop()
+            found.append(k)
+            stack.extend(sk.children[k])
+        return found
+    for j in sk.joints:
+        ch = sk.children[j]
+        if len(ch) < 2 or j in out or j in sk.roots:
+            continue
+        parts = {c: under(c) for c in ch}
+        if max(length(sub(sk.wp[k], sk.wp[j])) for ks in parts.values() for k in ks) >= 0.13 * size:
+            continue
+        on = min(ch, key=lambda c: min(sk.wp[k][1] for k in parts[c]))
+        for c in ch:
+            if c != on:
+                out.update(parts[c])
+    return out
+
+
 def body(sk, hints=None):
     """What the body is: the spine, the legs (limbs whose ends rest on the floor), arms, wings, tail, head; which way
     it faces; left and right."""
@@ -283,11 +309,13 @@ def body(sk, hints=None):
     top = max(p[1] for p in pts)
     height = max(top - floor, 1e-6)
     size = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
-    leaves = [j for j in sk.joints if not sk.children[j]]
+    extra = toes(sk, size)
+    kids = {j: [c for c in sk.children[j] if c not in extra] for j in sk.joints}
+    leaves = [j for j in sk.joints if not kids[j] and j not in extra]
     root = max(sk.roots, key=lambda r: len(sk.order))
-    # branch points: a joint with two or more children
+    # branch points: a joint with two or more children (a foot's toes and a hand's fingers aside)
     def is_branch(j):
-        return len(sk.children[j]) >= 2
+        return len(kids[j]) >= 2
     # each leaf's limb: from the leaf up to the first branch point (not included)
     limbs = []
     for lf in leaves:
@@ -308,7 +336,7 @@ def body(sk, hints=None):
         top, foot = sk.wp[ch[0]], sk.wp[ch[-1]]
         span = sum(length(sub(sk.wp[ch[i + 1]], sk.wp[ch[i]])) for i in range(len(ch) - 1))
         return foot[1] - floor < 0.12 * max(height, span) and top[1] - foot[1] > 0.4 * span
-    core = [j for j in sk.joints if j not in in_limb]
+    core = [j for j in sk.joints if j not in in_limb and j not in extra]
 
     def adj(j, allowed):
         nb = list(sk.children[j]) + ([sk.parent[j]] if sk.parent.get(j) in sk.children else [])
@@ -330,7 +358,7 @@ def body(sk, hints=None):
             k = prev[k]
         return end, path
     if not core:
-        allowed = set(sk.joints)
+        allowed = set(sk.joints) - extra
         a, _ = far(root, allowed)
         _, spine = far(a, allowed)
     else:
@@ -381,7 +409,14 @@ def body(sk, hints=None):
         fwd = (0.0, 0.0, 1.0)
     else:
         fwd = norm(along)
-        if fa[1] > fb[1] + 0.05 * height:
+        front = (hints or {}).get('front')
+        if front and abs(dot(fwd, front)) > 0.35:
+            # made from a picture: it looks at whoever looks at the picture (a wolf's raised tail read as its head)
+            if dot(fwd, front) < 0:
+                fwd = mul(fwd, -1.0)
+        elif fa[1] > fb[1] + 0.05 * height:
+            fwd = mul(fwd, -1.0)
+        if (hints or {}).get('turned'):
             fwd = mul(fwd, -1.0)
     side_ax = norm(cross(UP, fwd))  # +: the body's left (glTF: +X is left when facing +Z)
     centre = mul(add(fa, fb), 0.5) if not upright else sk.wp[root]
@@ -421,6 +456,7 @@ def body(sk, hints=None):
         if upright:
             out['head'] = max(spine, key=lambda j: sk.wp[j][1])
             out['tail'] = None
+    even_sides(sk, out)
     # a leg's pair number, rear to front, per side
     for side in ('left', 'right'):
         ls = sorted([l for l in out['legs'] if l['side'] == side], key=lambda l: l['along'])
@@ -428,6 +464,18 @@ def body(sk, hints=None):
             l['index'] = i
     out['legs'].sort(key=lambda l: (l['side'], l['index']))
     return apply_hints(sk, out, hints)
+
+
+def even_sides(sk, bd):
+    """Left and right legs from the middle of the feet, when the middle of the spine puts more on one side (a dragon
+    with its neck turned back, Dec 23, 2026: 3 left, 1 right)."""
+    legs = bd['legs']
+    n = len(legs)
+    if n < 2 or n % 2 or sum(l['side'] == 'left' for l in legs) * 2 == n:
+        return
+    lat = sorted((dot(sk.wp[l['chain'][-1]], bd['left']), k) for k, l in enumerate(legs))
+    for i, (_, k) in enumerate(lat):
+        legs[k]['side'] = 'right' if i < n // 2 else 'left'
 
 
 def _index_legs(bd):
@@ -485,6 +533,7 @@ def apply_hints(sk, bd, hints):
         order = sorted(bd['legs'], key=lambda l: -low(l))[:need]
         bd['arms'] += order
         bd['legs'] = [l for l in bd['legs'] if l not in order]
+    even_sides(sk, bd)
     _index_legs(bd)
     sp = bd['spine']
     if len(sp) >= 2:
@@ -917,7 +966,17 @@ def make_move(sk, bd, move, opts):
             # the knee's side: where it was at rest, past the line hip … foot
             mid = sk.wp[ch[len(ch) // 2]] if len(ch) > 2 else add(mul(add(sk.wp[ch[0]], sk.wp[ch[-1]]), 0.5), mul(UP, 0.1 * height))
             pole = add(mid, mul(UP, 0.2 * height))
-            reach(pose, ch, target, add(pole, pose.root_move))
+            foot = sub(sk.wp[ch[-1]], sk.wp[ch[-2]]) if len(ch) >= 4 else None
+            whole = sum(length(sub(sk.wp[ch[i + 1]], sk.wp[ch[i]])) for i in range(len(ch) - 1))
+            if foot and length(foot) < 0.35 * whole and abs(foot[1]) < 0.85 * length(foot):
+                # a paw or a foot (ankle to toes): the ankle is carried, the foot keeps flat, its toes hanging a little as it swings
+                tip = 0.0 if (still or is_down) else 0.55 * math.sin(math.pi * s)
+                held = qrot(qaxis(left, tip), foot)
+                reach(pose, ch[:-1], sub(target, held if is_down else foot), add(pole, pose.root_move))
+                pos = pose.positions()
+                pose.turn_subtree(ch[-2], qarc(sub(pos[ch[-1]], pos[ch[-2]]), held))
+            else:
+                reach(pose, ch, target, add(pole, pose.root_move))
             pos = pose.positions()
         loc = pose.local()
         times.append(f / fps)

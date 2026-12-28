@@ -189,6 +189,31 @@ class Bodies(unittest.TestCase):
         self.assertTrue(self.read(creature(legs=4, tail=True))['tail'])
         self.assertFalse(self.read(creature(legs=4))['tail'])
 
+    def test_toes_and_fingers_dont_hide_a_limb(self):
+        """A dragon whose feet each fork into toes was said to have no legs (Dec 23, 2026)."""
+        js = creature(legs=4, tail=True)
+        nodes, sk = js['nodes'], G.Skeleton(creature(legs=4, tail=True))
+        for i in [i for i, n in enumerate(nodes) if n['name'].endswith('.foot')]:
+            for k, (x, z) in enumerate(((0.05, 0.08), (-0.05, 0.08), (0.0, -0.05))):
+                nodes.append({'name': '%s.toe%d' % (nodes[i]['name'], k), 'translation': [x, -0.02 * (k + 1), z]})
+                nodes[i].setdefault('children', []).append(len(nodes) - 1)
+                js['skins'][0]['joints'].append(len(nodes) - 1)
+        d, was = self.read(js), G.describe(sk, G.body(sk))
+        self.assertEqual((d['legs'], d['legsLeft'], d['tail'], d['gait']), (4, 2, True, was['gait']))
+        self.assertTrue(all(sk2 >= 3 for sk2 in d['jointsPerLeg']), 'each leg goes on to its lowest toe: %s' % d['jointsPerLeg'])
+
+    def test_a_picture_says_which_way_it_faces(self):
+        """A wolf whose raised tail was higher than its head walked backwards (Dec 23, 2026)."""
+        sk = G.Skeleton(creature(legs=4, tail=True))
+        was = G.body(sk)['forward']
+        for front in (was, G.mul(was, -1.0)):
+            bd = G.body(sk, {'front': list(front)})
+            self.assertGreater(G.dot(bd['forward'], front), 0.99)
+            self.assertEqual(len(bd['legs']), 4)
+            self.assertLess(G.dot(G.body(sk, {'front': list(front), 'turned': True})['forward'], front), -0.99, 'told it faces the other way')
+        side = (was[2], 0.0, -was[0])
+        self.assertGreater(G.dot(G.body(sk, {'front': list(side)})['forward'], was), 0.99, 'drawn from the side: its shape decides')
+
     def test_no_skeleton_says_so(self):
         with self.assertRaises(G.Fail):
             G.Skeleton({'nodes': [], 'skins': []})
@@ -254,6 +279,24 @@ class Moves(unittest.TestCase):
     def test_walks_on_any_number_of_legs(self):
         for n in (2, 4, 6, 8, 10):
             self.check_walk(n)
+
+    def test_paws_stay_flat(self):
+        """Paws flopped to any angle as they reached (a wolf, Dec 23, 2026): on the floor a foot keeps its own angle."""
+        js = creature(legs=4)
+        nodes = js['nodes']
+        toes = {}
+        for i in [i for i, n in enumerate(nodes) if n['name'].endswith('.foot')]:
+            nodes.append({'name': nodes[i]['name'] + '.toe', 'translation': [0.0, 0.0, 0.12]})
+            nodes[i].setdefault('children', []).append(len(nodes) - 1)
+            js['skins'][0]['joints'].append(len(nodes) - 1)
+            toes[i] = len(nodes) - 1
+        _, out, bn = self.run_moves(js, ['walk'])
+        fr = frames(out, bn, out['animations'][0])
+        for a, t in toes.items():
+            flat = [f for f in fr if f[t][1] < 0.005 and abs(f[a][1] - f[t][1]) < 0.01]
+            self.assertGreater(len(flat), len(fr) * 0.4, 'flat while it carries the body')
+            for f in fr:
+                self.assertGreater(G.sub(f[t], f[a])[2], 0.06, 'its toes always ahead of its ankle')
 
     def test_each_gait(self):
         for g in ('tripod', 'wave', 'ripple'):
