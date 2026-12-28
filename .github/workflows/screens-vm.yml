@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['hearth/live-cooler-screen']
-    paths: ['hosts/linux/test/screens-vm/**', '.github/scripts/screens-vm.sh', '.github/workflows/screens-vm.yml', 'hosts/gamescope-hearth/hearth-cooler-kms.c', 'tools/cooler-screen-probe.py', 'hosts/hearth-ui/apps/cooler-screen/**']
+    paths: ['hosts/linux/test/screens-vm/**', '.github/scripts/screens-vm.sh', '.github/workflows/screens-vm.yml', 'hosts/gamescope-hearth/hearth-cooler-kms.c', 'tools/cooler-screen-probe.py', 'hosts/hearth-ui/apps/cooler-screen/**', 'hosts/hearth-ui/Cargo.toml', 'hosts/linux/desktop/shell/hearth-screens', 'hosts/linux/desktop/shell/hearth-screen-power']
 concurrency:
   group: screens-vm-${{ github.ref }}
   cancel-in-progress: true
