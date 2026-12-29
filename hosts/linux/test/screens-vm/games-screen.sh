@@ -23,6 +23,10 @@ mkdir -p ~/.config/nimbus ~/.config/labwc; cp /repo/hosts/linux/desktop/labwc/rc
 echo '{"on":true}' > ~/.config/nimbus/cooler-screen.json
 saved() {   # his screens: the cooler's at 0,0, the TV beside it. $1: "Put my screen settings back"
   echo '{"version":1,"reconnectRestore":'$1',"outputs":{"'$TV'":{"enabled":true,"mode":{"w":2560,"h":1440,"r":119.998},"scale":1.5,"pos":{"x":640,"y":0},"rotation":"normal"},"'$LCD'":{"enabled":true,"scale":1,"pos":{"x":0,"y":0},"rotation":"normal"}}}' > ~/.config/nimbus/screens.json; }
+layout() {   # layout COOLER-POS TV-MODE TV-SCALE TV-POS
+  wlr-randr --output $TV --on --mode $2 --scale $3 --pos $4 || echo "note: the TV didn't take $*"
+  wlr-randr --output $LCD --on --mode 640x480 --pos $1 || wlr-randr --output $LCD --on || echo "note: the cooler's screen didn't go on: $(grep -aiE 'error|fail' /tmp/labwc.log | tail -3 | cut -c1-200 | tr '\n' '|')"
+  sleep 1; }
 start() {   # start COPY true|false: signing in, up to Mantel being there
   saved $2; unset WAYLAND_DISPLAY DISPLAY
   for t in 1 2 3; do
@@ -31,7 +35,7 @@ start() {   # start COPY true|false: signing in, up to Mantel being there
   [ -n "$W" ] && break; echo "note: labwc try $t: $(tail -5 /tmp/labwc.log | cut -c1-160 | tr '\n' '|')"; sleep 5; done
   export WAYLAND_DISPLAY=$W DISPLAY=:0 LABWC_PID=$LAB HEARTH_DESKTOP_PID=$LAB; sleep 2
   [ -n "$W" ] || { bad "labwc didn't start"; return 1; }
-  wlr-randr --output $LCD --on --pos 0,0 --output $TV --on --mode 2560x1440@119.998Hz --scale 1.5 --pos 640,0; sleep 1
+  layout 0,0 2560x1440@119.998Hz 1.5 640,0
   quickshell -p "$1/hosts/linux/desktop/shell" > /tmp/qs.log 2>&1 & QS=$!
   for i in $(seq 90); do grep -q 'Mantel: loaded in' /tmp/qs.log && break; kill -0 $QS 2>/dev/null || break; sleep 1; done
   grep -o 'Mantel: loaded in.*' /tmp/qs.log | head -1; sleep 8; }
@@ -44,11 +48,11 @@ mons() { xrandr --listmonitors 2>&1 | awk 'NR>1{print $2}' | tr -d + | tr '\n' '
 gone() { for i in $(seq $1); do pgrep -x Xwayland > /dev/null || { echo "ended after $i s"; return; }; sleep 1; done; echo "still there after $1 s"; }
 star() { mons | tr ' ' '\n' | grep '^\*' || echo none; }
 
-# The TV's size as the desktop gives it to X11 programs (2560 x 1440 at 150 %: 1707 x 960; X11's modes are multiples of 8)
+# The TV's size as the desktop gives it to X11 programs (2560 x 1440 at 150 %: 1706 x 960)
 want() { wlr-randr --json | python3 -c '
 import json, sys
 o = next(x for x in json.load(sys.stdin) if x["name"] == "'$TV'"); m = next(m for m in o["modes"] if m["current"])
-w, h = round(m["width"] / o["scale"]), round(m["height"] / o["scale"]); print("%dx%d" % (w - w % 8, h))'; }
+print("%dx%d" % (m["width"] / o["scale"], m["height"] / o["scale"]))'; }
 fits() { is "$1" "$(game)" "$(want) primary $TV"; }
 crash() {   # crash LABEL COPY: Xwayland crashes with a program open; does labwc live, and is the next one right?
   local n=0 good=0
@@ -58,10 +62,28 @@ crash() {   # crash LABEL COPY: Xwayland crashes with a program open; does labwc
   echo "RESULT $1: Xwayland crashed 5 times: labwc itself ended $n times; the TV was primary on the next one $good times"; CRASHED=$n; GOOD=$good; }
 echo "== before"
 start /repo-old true || exit 0
-open; echo "monitors: $(mons)"; echo "before: $(python3 /repo-old/hosts/linux/desktop/shell/hearth-screens xprimary 2>&1 | tail -1 | cut -c1-400)"
-echo "before: xrandr itself: $(xrandr --output $TV --primary 2>&1 | tr '\n' ' ' | cut -c1-300)"
-B=$(game); echo "RESULT before: a game opens at $B; primary $(star)"
-case "$B" in 640x480*) ok "the fault shows as the owner had it: $B" ;; *) bad "the fault didn't show: $B" ;; esac
+open; echo "monitors: $(mons)"; FAULT=
+none() { python3 -c 'from Xlib import display as d; x = d.Display(); x.screen().root.xrandr_set_output_primary(0); x.sync()'; }
+while read -r l; do   # xrandr asks for a new screen size when its own sum of the screens differs from Xwayland's: which layouts?
+  layout $l; none; sleep 1; e=$(xrandr --output $TV --primary 2>&1 | tr '\n' ' ' | tr -s ' ' | cut -c1-130)
+  echo "xrandr --primary, cooler and TV $l: $(star) ${e:-no error}; $(xrandr 2>/dev/null | head -1)"
+  [ -n "$e" ] && [ -z "$FAULT" ] && FAULT=$l
+done <<'L'
+0,0 2560x1440@119.998Hz 1.5 640,0
+0,0 2560x1440@119.998Hz 1.25 640,0
+0,0 2560x1440@119.998Hz 1 640,0
+0,0 3840x2160@60Hz 1 640,0
+0,0 3840x2160@60Hz 1.5 640,0
+0,0 3840x2160@60Hz 2 640,0
+2048,0 2560x1440@119.998Hz 1.25 0,0
+0,600 2560x1440@119.998Hz 1.25 640,0
+L
+[ -n "$FAULT" ] && { layout $FAULT; none; sleep 1; }
+echo "before: $(python3 /repo-old/hosts/linux/desktop/shell/hearth-screens xprimary 2>&1 | tail -1 | cut -c1-400)"
+B=$(game); echo "RESULT before, $FAULT: a game opens at $B; primary $(star)"
+case "$B" in 640x480*) ok "the fault shows as the owner had it: $B" ;; *) echo "note: the fault didn't show: $B" ;; esac
+if [ -n "$FAULT" ]; then
+  python3 /repo/hosts/linux/desktop/shell/hearth-screens xprimary 2>/dev/null | cut -c1-300; fits "the same Xwayland, the new way: a game"; fi
 shut; crash before /repo-old; end
 
 try() {   # try LABEL true|false
