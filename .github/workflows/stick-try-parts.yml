@@ -15,12 +15,13 @@ jobs:
       fail-fast: false
       matrix:
         test:
-          - first-page-again std 1
-          - first-page-again std 2
-          - first-page-again std 3
-          - first-page-again virtio 4
-          - 52-store store-claude 5
-          - 52-store store-claude 6
+          - 58-programs a
+          - 58-programs b
+          - 58-programs c
+          - 68-screen-back
+          - 68-screen-back - b
+          - 34-qt-day files
+          - 24-services-person
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
@@ -44,9 +45,9 @@ jobs:
         env: { WHAT: "${{ matrix.test }}" }
         run: |
           f=0; say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; rm -f "$p"; done; }
-          read -r t part _ <<< "$WHAT"; m=1; case "$t" in first*) part="$part 40" ;; 52*) m=2 ;; 58*) m=4; part="" ;; esac
+          read -r t part _ <<< "$WHAT"; m=1; case "$t" in first*) part="$part 40" ;; 52*) m=2 ;; 68*) part="" ;; 58*) m=3; part="" ;; esac
           for i in $(seq $m); do c=0; timeout 6000 bash os-bases/scratch/tests.d/$t.sh out $part > "test-$t-$i.log" 2>&1 || { c=1; f=1; }
-            { echo "$WHAT $i: $([ $c = 0 ] && echo right || echo WRONG)"; tr '\r' '\n' < "test-$t-$i.log" | grep -aE 'WRONG|NOT RIGHT|FAILED|Traceback|FORMAT-LOOP|LOST|FIRST-PAGE|WHO-ASKS|every time|BUSIEST|BUSY|USED|IN-BRUSH|password|came and went|FLATPAK-MADE|Flathub|KEPT at step' | cut -c1-2900 | head -60; } | say "$t $i" notice; done; exit $f
+            { echo "$WHAT $i: $([ $c = 0 ] && echo right || echo WRONG)"; tr '\r' '\n' < "test-$t-$i.log" | grep -aE 'WRONG|the virtual card|THE CARD|NOT RIGHT|FAILED|Traceback|FORMAT-LOOP|LOST|FIRST-PAGE|WHO-ASKS|every time|BUSIEST|BUSY|USED|IN-BRUSH|password|came and went|FLATPAK-MADE|Flathub|KEPT at step' | cut -c1-2900 | head -60; } | say "$t $i" notice; done; exit $f
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "part-${{ strategy.job-index }}", retention-days: 7, path: "test-*.log\nhearth-scratch-*.png", if-no-files-found: ignore }
