@@ -761,7 +761,7 @@ SetPage {
     SetChoice {
         visible: page.outs.length > 1 && !!page.sinfo && !page.kwin
         icon: "pad"; title: "Games open on"
-        sub: page.sinfo && page.sinfo.games ? (page.sinfo.games.screen ? "Windows games (Wine and Proton) open here and draw at its size · " + page.sinfo.games.why : page.sinfo.games.why) : ""
+        sub: page.sinfo && page.sinfo.games ? (page.sinfo.games.screen ? "Windows games (Wine and Proton) open here and draw at its size · " + page.sinfo.games.why : page.sinfo.games.why) + (page.sinfo.games.problem && page.sinfo.games.screen ? " · Not set now: " + page.sinfo.games.problem : "") : ""
         options: [{ value: "auto", label: "The main screen (automatic)" }].concat(page.outs.filter(o => o.enabled && !o.cooler).map(o => ({ value: o.name, label: o.model || o.name })))
         current: page.sinfo && page.sinfo.games ? page.sinfo.games.pick : "auto"
         onChosen: v => screensJob.run(["games", v], r => { page.took(r); SettingsNav.toast(v === "auto" ? "Games open on the main screen" : "Games open on " + v); }, err => { page.problem = err; page.load(); })

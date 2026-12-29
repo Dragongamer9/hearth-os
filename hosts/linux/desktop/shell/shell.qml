@@ -671,6 +671,18 @@ ShellRoot {
         Process { running: autoBright.on; command: ["python3", Quickshell.shellDir + "/hearth-screens", "autobright"] }
     }
 
+    // The screen games open on, as Xwayland's primary (the owner's PC, Dec 29: Steam opened at 640 x 480, the size of his
+    // cooler's LCD): hearth-screens xwatch sets it on every new Xwayland and when a screen comes or goes, whatever "Put my
+    // screen settings back" says. It sleeps in between and ends with Mantel. KWin uses its main screen by itself.
+    Process {
+        id: gamesScreen
+        property int tries: 0
+        running: (Quickshell.env("HEARTH_WM") || "labwc") === "labwc"
+        command: ["python3", Quickshell.shellDir + "/hearth-screens", "xwatch"]
+        onExited: code => { if (code !== 0 && tries < 3) { tries++; gamesAgain.start(); } }
+    }
+    Timer { id: gamesAgain; interval: 5000; onTriggered: gamesScreen.running = true }
+
     // A screen that comes back (the owner's TV, Nov 27: it sleeps or changes input, comes back at its own 4K 60 Hz and his
     // 2560 × 1440 at 120 Hz was gone): his kept screen settings are put back on it, as at the start (hearth-screens
     // restore). On unless "Put my screen settings back when the TV reconnects" is off (Settings › Display,

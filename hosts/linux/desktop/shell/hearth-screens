@@ -19,7 +19,9 @@ kde_output_management) and KWin's own D-Bus (Night Light's settings, tearing, sc
                                      never a cooler's little screen). get marks each screen "main" and "cooler"
   hearth-screens games NAME|auto     Games open on this screen (Xwayland's primary under labwc; screens.json's
                                      "gamesScreen"; auto = the main screen). Never a cooler's screen
-  hearth-screens xprimary            make the games screen Xwayland's primary now (restore and main do this too)
+  hearth-screens xprimary            make the games screen Xwayland's primary now (restore and main do this too), and say what
+                                     Xwayland has afterwards (hearth_xprimary: RandR's SetOutputPrimary, no resize)
+  hearth-screens xwatch              Mantel's watcher: the same on every new Xwayland and when a screen comes or goes
   hearth-screens restore             at Desktop Mode's start: put the saved settings back (a mode a screen doesn't list
                                      is left out and you're told; never every screen off); KWin's Night Light and
                                      tearing from the saved settings; small sharp screens without a saved scale get one
@@ -75,6 +77,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import hearth_settings_io as io  # noqa: E402
 import hearth_main_screen as hms  # noqa: E402
+import hearth_xprimary as xp  # noqa: E402
 
 CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
 NIMBUS = os.path.join(CONFIG, 'nimbus')
@@ -371,8 +374,8 @@ def set_main(name, wmname=None):
 # ------------------------------------------------------------------ the screen games open on (Xwayland's primary)
 # Wine/Proton games open on X's primary screen. Under labwc Xwayland had none, so games took the first screen, a
 # cooler's 640x480 LCD at 0,0, and Skyrim kept drawing at 640 px even moved to the TV (the owner's PC, Dec 11, 2026).
-# At Desktop Mode's start, and whenever the main screen or this choice changes, Hearth makes the games screen X's
-# primary: your pick (Settings › Display › Games open on, screens.json "gamesScreen"), else the main screen. Never a
+# Whenever an Xwayland starts, a screen comes or goes, or the main screen or this choice changes, Hearth makes the games
+# screen X's primary (hearth_xprimary): your pick (Settings › Display › Games open on, screens.json "gamesScreen"), else the main screen. Never a
 # cooler's screen. Under KWin the main screen's priority already does this.
 
 def games_screen(live, sv=None):
@@ -395,29 +398,50 @@ def games_screen(live, sv=None):
     return '', 'no screen that\'s on (a cooler\'s screen is never used)'
 
 
-def xprimary(wmname=None, live=None, tries=10):
-    """Makes the games screen Xwayland's primary (labwc). {screen, why, done, problem}."""
+def xprimary(wmname=None, live=None, force=True):
+    """Makes the games screen Xwayland's primary (labwc), as hearth_xprimary does it: {screen, why, done, problem}. done
+    is what Xwayland says afterwards. waiting: no X11 program is open, so there is no Xwayland; Mantel's watcher
+    (xwatch) sets it when one opens. Without force, a primary you set yourself stays."""
     wmname = wmname or wm()
     if wmname == 'kwin':
         return {'screen': '', 'why': 'KWin uses the main screen', 'done': True}
     live = live if live is not None else read(wmname)
     name, why = games_screen(live)
+    out = {'screen': name, 'why': why, 'done': False}
+    display = xp.display_name()
+    if not xp.running(display):
+        if xp.watching(display):
+            return dict(out, waiting=True)
+        return dict(out, problem='no X11 program is open now, so there is nothing to set it on')
+    try:
+        r = xp.once(display, name, coolers_of(live), force and bool(name))
+    except xp.Trouble as e:
+        io.log_event('Games screen %s: %s' % (name, e))
+        return dict(out, problem=str(e))
+    if r['set']:
+        io.log_event('Games screen: Xwayland\'s primary is now %s' % (r['primary'] or 'none, rather than a cooler\'s screen'))
     if not name:
-        return {'screen': '', 'why': why, 'done': False, 'problem': why}
-    env = dict(os.environ)
-    if not env.get('DISPLAY'):
-        env['DISPLAY'] = ':0'
-    problem = ''
-    for i in range(max(1, tries)):
-        rc, _, err = RUN(['xrandr', '--output', name, '--primary'], env=env)
-        if rc == 0:
-            return {'screen': name, 'why': why, 'done': True}
-        problem = (err or '').strip()[:200] or ('xrandr ended with code %d' % rc)
-        if rc == 127:
-            break
-        time.sleep(1)  # Xwayland may still be starting
-    io.log_event('Games screen %s: %s' % (name, problem))
-    return {'screen': name, 'why': why, 'done': False, 'problem': problem}
+        return dict(out, problem=why)
+    return dict(out, done=r['primary'] == name, primary=r['primary'])
+
+
+def coolers_of(live):
+    return {o['name'] for o in live if o.get('cooler')}
+
+
+def xwatch():
+    """Mantel's watcher (shell.qml), for as long as Desktop Mode runs: the games screen on every new Xwayland and
+    after every change of the screens. It sleeps in between."""
+    if wm() == 'kwin':
+        return
+
+    def look():
+        live = read('labwc')
+        return games_screen(live)[0], coolers_of(live)
+    try:
+        xp.watch(look, io.log_event)
+    except (xp.Trouble, OSError) as e:
+        io.log_event('Games screen: not watched: %s' % e)
 
 
 def set_games(name, wmname=None):
@@ -435,7 +459,7 @@ def set_games(name, wmname=None):
             raise Refused('Games can\'t open on a cooler\'s screen')
         save_entries({}, {'gamesScreen': {'name': name, 'model': o.get('model') or '', 'serial': o.get('serial') or ''}})
     out = info(wmname)
-    out['games'] = xprimary(wmname)
+    out['games'] = dict(out['games'], **xprimary(wmname))
     return out
 
 
@@ -1743,7 +1767,7 @@ def restore(reconnect=False, want=None):
         out['again'] = {'in': again, 'names': late}
     if wmname != 'kwin':
         try:
-            out['games'] = xprimary(wmname)
+            out['games'] = xprimary(wmname, force=False)
         except Exception as e:  # noqa: BLE001 (never in the way of Desktop Mode's start)
             io.log_event('Games screen at start: %s' % e)
     return out
@@ -2047,6 +2071,8 @@ def main(argv):
             print(json.dumps(set_games(arg)))
         elif cmd == 'xprimary':
             print(json.dumps(xprimary()))
+        elif cmd == 'xwatch':
+            xwatch()
         elif cmd == 'restore':
             want = json.loads(argv[3]) if arg == 'reconnect' and len(argv) > 3 else None
             print(json.dumps(restore(reconnect=(arg == 'reconnect'), want=want)))

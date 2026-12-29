@@ -7,6 +7,10 @@ library, and the desktop (Mantel, with Hearth's own apps) one press away.
 number. Work lands on `bughunt` and goes out on `main` when it's tested. What's archived: docs/ARCHIVED.md.
 
 ## Planned next
+- [ ] Games open on the TV, not at the size of the cooler's little screen (the owner, Dec 29, 2026: Steam opened at 640 x 480,
+  The First Descendant at 646 x 512). The games screen is told to Xwayland directly, each time it starts and when a screen comes
+  or goes, and a cooler's screen is never the one. Ships in Mantel. Tests: test_hearth_screens.py (GamesScreen),
+  games-screen-vm.yml.
 - [x] LTX-2.5, video with sound, beside Wan 2.2 in Settings › Home server › AI pictures (the owner, Dec 25, 2026; needs testing
   on a device). About 37 GB, for 12 GB Nvidia cards and up; says why when a PC can't. The model mirror knows it (video:ltx-2.5).
   Ships in Mantel and Hearth Settings. Tests: test_hearth_home_ai_video.py (Ltx).
