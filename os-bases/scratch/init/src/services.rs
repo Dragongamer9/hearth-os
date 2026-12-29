@@ -1714,6 +1714,18 @@ fn code(st: ExitStatus) -> i32 {
     st.code().unwrap_or_else(|| 128 + st.signal().unwrap_or(0))
 }
 
+/// How serious one of the manager's own lines is: a program that ended by itself and wrongly is an error, one that was asked to isn't.
+pub fn how_serious(line: &str) -> hearth_log::Level {
+    use hearth_log::Level;
+    if line.contains("couldn't start ") || line.contains("so it isn't started again") {
+        return Level::Error;
+    }
+    if let Some((_, why)) = line.split_once(" stopped (") {
+        return if why.starts_with("exit status: 0") || why.starts_with("stopped") { Level::Info } else { Level::Error };
+    }
+    hearth_log::level_of(line)
+}
+
 /// Logs over `max` are put aside (<name>.log.1, .2) and go on empty; the programs keep writing to the same file.
 pub fn rotate(dir: &Path, max: u64) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -1990,6 +2002,15 @@ mod tests {
         until(&mut m, "ready", |m| m.state("n") == State::On);
         m.stop_all(Duration::from_secs(5));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_service_that_broke_is_an_error() {
+        use hearth_log::Level;
+        for (l, level) in [("wifi stopped (exit status: 1); starting it again in 250 ms", Level::Error), ("polkit stopped (signal: 11 (SIGSEGV))", Level::Error), ("zram stopped (exit status: 0)", Level::Info),
+                           ("stopped login", Level::Info), ("couldn't start x: no such file", Level::Error), ("x: exit status: 1; it stopped 5 times in a short while, so it isn't started again", Level::Error), ("network is ready", Level::Info)] {
+            assert_eq!(how_serious(l), level, "{l}");
+        }
     }
 
     #[test]

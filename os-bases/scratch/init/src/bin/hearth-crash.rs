@@ -105,6 +105,9 @@ fn main() {
     let args: Vec<String> = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default().split(|b| *b == 0).filter(|x| !x.is_empty()).map(|x| String::from_utf8_lossy(x).into_owned()).collect();
     let new = record(pid, uid, sig, time, &comm, &exe);
     println!("{}", new["MESSAGE"].as_str().unwrap_or_default());
+    // In the log by the program's own name, with which of Hearth's tools it was, and never its other words.
+    let tool = args.iter().position(|a| a == "--app").and_then(|n| args.get(n + 1)).map(|t| format!(" --app {t}")).unwrap_or_default();
+    hearth_log::event(hearth_log::Event { pid, uid, ..hearth_log::Event::new(&comm, hearth_log::Level::Crash, &format!("{exe}{tool} crashed")) }.ended(&signal(sig)));
     if uid < 1000 {
         return;
     }

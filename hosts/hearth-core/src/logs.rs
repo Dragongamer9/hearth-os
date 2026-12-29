@@ -357,7 +357,10 @@ for f in /var/lib/hearth/boot-fallback.json /var/lib/hearth/boot-good.json; do e
 ls /etc/hearth/no-boot-guard /etc/hearth/no-auto-update /run/ostree/staged-deployment 2>/dev/null; \
 for b in -1 0; do echo \"--- start $b\"; journalctl -b \"$b\" --no-pager -o short-iso -n 60 -u hearth-boot-guard -u hearth-boot-good -u ostree-finalize-staged -u hearth-bls-grub -u bootc-fetch-apply-updates -t hearth-boot-guard 2>&1 | tail -60; done";
 
-pub fn report(version: &str) -> String {
+pub fn report(version: &str) -> String { report_about(version, "") }
+
+/// The same, with what the person said happened: a time in it ("froze at 9:30 pm") puts those minutes first (Hearth from scratch).
+pub fn report_about(version: &str, note: &str) -> String {
     let data = crate::paths::data_dir();
     let run = PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into()));
     let mut info = crate::sysinfo::info(Path::new("/")); info["version"] = json!(version); info["host"] = json!("rust");
@@ -366,6 +369,8 @@ pub fn report(version: &str) -> String {
     info["user"] = json!(user);
     if let Some(full) = full_name(&user) { info["userFullName"] = json!(full); }
     let mut out = format!("Hearth logs · {} · Hearth {version}\n\n", chrono::Local::now().format("%Y-%m-%d %H:%M"));
+    // Hearth from scratch: the one log everything goes into, what went wrong and the last minutes first (none elsewhere).
+    out.push_str(&crate::lastlogs::one_log(note));
     let mut section = |title: &str, body: String| { out.push_str(&format!("\n===== {title} =====\n{}\n", body.trim_end())); };
     section("About this device", serde_json::to_string_pretty(&info).unwrap_or_default());
     section("OS", std::fs::read_to_string("/etc/os-release").unwrap_or_default());
@@ -708,16 +713,20 @@ fn full_name(user: &str) -> Option<String> {
 }
 
 /// Saves the report in the home folder: Hearth-logs-<date>.txt
-pub fn save(version: &str) -> Result<(PathBuf, String), String> {
-    let text = report(version);
+pub fn save(version: &str) -> Result<(PathBuf, String), String> { save_about(version, "") }
+
+fn save_about(version: &str, note: &str) -> Result<(PathBuf, String), String> {
+    let text = report_about(version, note);
     let file = crate::paths::home().join(format!("Hearth-logs-{}.txt", chrono::Local::now().format("%Y-%m-%d-%H-%M")));
     std::fs::write(&file, &text).map_err(|e| format!("Couldn't save the logs: {e}"))?;
     Ok((file, text))
 }
 
 /// Saves it in the home folder, and a copy on each USB drive or SD card plugged in: {path, copies: [...]}.
-pub fn send(version: &str) -> Result<Value, String> {
-    let (file, _) = save(version)?;
+pub fn send(version: &str) -> Result<Value, String> { send_about(version, "") }
+
+fn send_about(version: &str, note: &str) -> Result<Value, String> {
+    let (file, _) = save_about(version, note)?;
     let name = file.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     let user = std::env::var("USER").unwrap_or_default();
     let mut copies = vec![];
@@ -742,7 +751,7 @@ pub fn fit(text: &str, max: usize) -> String {
         let (title, body) = chunk.split_once('\n').unwrap_or((chunk, ""));
         parts.push((title.to_string(), body.to_string()));
     }
-    let own = |t: &str| t.starts_with("About this device") || t.starts_with("Hearth log") || t.starts_with("Session log") || t.starts_with("OS ")
+    let own = |t: &str| t.starts_with("About this device") || t.starts_with("Hearth log") || t.starts_with("What went wrong") || t.starts_with("The last minutes") || t.starts_with("The minutes around") || t.starts_with("Session log") || t.starts_with("OS ")
         || t.starts_with("How the last start ended") || t.starts_with("The kernel's last words");
     let total = |p: &[(String, String)]| head.len() + p.iter().map(|(t, b)| t.len() + b.len() + 8).sum::<usize>();
     for round in 0..40 {
@@ -785,7 +794,7 @@ pub fn send_to_developer_note(version: &str, kind: &str, note: &str) -> Result<V
 }
 /// The same, from the fail-safe's own thread (which mustn't mark the stuck request as slow on purpose).
 pub fn send_report(version: &str, kind: &str, note: &str) -> Result<Value, String> {
-    let mut out = send(version)?;
+    let mut out = send_about(version, note)?;
     let path = out["path"].as_str().unwrap_or("").to_string();
     let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let text = fit(&text, MAX_SEND);

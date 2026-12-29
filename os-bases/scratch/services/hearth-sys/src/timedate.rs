@@ -378,24 +378,32 @@ impl Timedate {
     }
 
     async fn set_time(&self, usec_utc: i64, relative: bool, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        auth::check(conn, &hdr, "org.freedesktop.timedate1.set-time", interactive, false).await?;
-        if DAEMON.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
-            return Err(failed("Automatic time synchronization is enabled (NTP)".into()));
-        }
-        let want = if relative { now_usec() as i64 + usec_utc } else { usec_utc };
-        if want < 0 {
-            return Err(fdo::Error::InvalidArgs("a time before 1970".into()));
-        }
-        set_clock(want).map_err(failed)?;
-        save_rtc();
-        Ok(())
+        let what = "set the clock by hand".to_string();
+        crate::told::told(conn, &hdr, what, async {
+            auth::check(conn, &hdr, "org.freedesktop.timedate1.set-time", interactive, false).await?;
+            if DAEMON.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+                return Err(failed("Automatic time synchronization is enabled (NTP)".into()));
+            }
+            let want = if relative { now_usec() as i64 + usec_utc } else { usec_utc };
+            if want < 0 {
+                return Err(fdo::Error::InvalidArgs("a time before 1970".into()));
+            }
+            set_clock(want).map_err(failed)?;
+            save_rtc();
+            Ok(())
+        })
+        .await
     }
 
     async fn set_timezone(&self, timezone: String, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>, #[zbus(signal_emitter)] em: SignalEmitter<'_>) -> fdo::Result<()> {
-        auth::check(conn, &hdr, "org.freedesktop.timedate1.set-timezone", interactive, false).await?;
-        set_zone(&timezone).map_err(fdo::Error::InvalidArgs)?;
-        let _ = self.timezone_changed(&em).await;
-        Ok(())
+        let what = format!("the time zone: {} to {timezone}", self.timezone());
+        crate::told::told(conn, &hdr, what, async {
+            auth::check(conn, &hdr, "org.freedesktop.timedate1.set-timezone", interactive, false).await?;
+            set_zone(&timezone).map_err(fdo::Error::InvalidArgs)?;
+            let _ = self.timezone_changed(&em).await;
+            Ok(())
+        })
+        .await
     }
 
     #[zbus(name = "SetLocalRTC")]
@@ -408,19 +416,23 @@ impl Timedate {
 
     #[zbus(name = "SetNTP")]
     async fn set_ntp(&self, use_ntp: bool, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>, #[zbus(signal_emitter)] em: SignalEmitter<'_>) -> fdo::Result<()> {
-        auth::check(conn, &hdr, "org.freedesktop.timedate1.set-ntp", interactive, false).await?;
-        if use_ntp && !Path::new(NTP).exists() {
-            return Err(fdo::Error::NotSupported("NTP not supported (ntp-daemon isn't on this system)".into()));
-        }
-        // A person's choice replaces a damaged file: that's the one time it may.
-        store::write(&store::file("time.json"), &format!("{{\"ntp\": {use_ntp}}}\n")).map_err(failed)?;
-        if use_ntp {
-            start_daemon();
-        } else {
-            stop_daemon();
-        }
-        let _ = self.n_t_p_changed(&em).await;
-        Ok(())
+        let what = format!("time from the internet: {}", if use_ntp { "on" } else { "off" });
+        crate::told::told(conn, &hdr, what, async {
+            auth::check(conn, &hdr, "org.freedesktop.timedate1.set-ntp", interactive, false).await?;
+            if use_ntp && !Path::new(NTP).exists() {
+                return Err(fdo::Error::NotSupported("NTP not supported (ntp-daemon isn't on this system)".into()));
+            }
+            // A person's choice replaces a damaged file: that's the one time it may.
+            store::write(&store::file("time.json"), &format!("{{\"ntp\": {use_ntp}}}\n")).map_err(failed)?;
+            if use_ntp {
+                start_daemon();
+            } else {
+                stop_daemon();
+            }
+            let _ = self.n_t_p_changed(&em).await;
+            Ok(())
+        })
+        .await
     }
 
     fn list_timezones(&self) -> Vec<String> {

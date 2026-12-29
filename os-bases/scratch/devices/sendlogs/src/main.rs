@@ -111,7 +111,11 @@ fn stick() -> i32 {
     let begun = std::time::Instant::now();
     loop {
         let up = Path::new("/run/hearth/started-ok").exists();
-        let sections = hearth_core::lastlogs::sections(Path::new("/run/hearth"), Path::new("/data/system/log"));
+        let one = hearth_core::lastlogs::one_log("");
+        let mut sections = hearth_core::lastlogs::sections(Path::new("/run/hearth"), Path::new("/data/system/log"));
+        if !one.trim().is_empty() {
+            sections.insert(0, ("Hearth's one log", one));
+        }
         let text = stick_text(up, &pc, &sections, &read("/run/log/hearth-init.log"));
         // Written over in place, never moved into place: on a stick's file system (FAT) a file that was just moved has no size until later,
         // and a power cut then leaves it empty (the test's find).

@@ -1,53 +1,43 @@
-# Hours less than the whole run: some tests on a system an earlier run built (os-bases/scratch/ci-system.sh), with this branch's own programs
-# and files put in (install/todays-programs.sh). Only on this branch.
-name: Hearth from scratch, the USB question
+# The one log (LOGS.md) on a system an earlier run built. Only on this branch.
+name: Hearth from scratch, the one log
 on:
   push:
     branches: ['hearth/stick-try']
     paths: ['.github/workflows/stick-try-keys.yml']
-permissions: { contents: write, actions: read }
+permissions: { contents: read, actions: read }
 concurrency: { group: stick-try-keys, cancel-in-progress: true }
 jobs:
-  part:
+  rust:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        test:
-          - 58-programs fire1
-          - 58-programs fire2
-          - 58-programs labwc
-          - 58-programs plain
-          - 58-programs whole
-          - 58-programs whole2
-    name: "${{ matrix.test }}"
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: The system of run 52184885596 with today's programs in it
-        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52184885596" }
+      - run: |
+          sudo apt-get install -y -qq musl-tools >/dev/null; rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1; f=0; s=os-bases/scratch
+          one() { local n="$1"; shift; if "$@" > t.log 2>&1; then echo "::notice title=$n::right $(grep -h '^test result' t.log | head -1)"; else f=1; grep -aE -A14 '^(error|warning: unused)|panicked|^failures' t.log | cut -c1-400 | head -110 > said; split -C 3700 said said.; for p in said.*; do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::error title=$n::/"; echo; done; rm -f said*; fi; }
+          one log cargo test --manifest-path $s/log/Cargo.toml --target-dir target
+          one init cargo test --manifest-path $s/init/Cargo.toml --target-dir target
+          one hearth-sys cargo test --manifest-path $s/services/hearth-sys/Cargo.toml --target-dir target -- --test-threads=1
+          one send-logs cargo test --manifest-path $s/devices/sendlogs/Cargo.toml --target-dir target
+          one core cargo test --manifest-path hosts/hearth-core/Cargo.toml --target-dir target logs
+          exit $f
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - name: What a system without the log costs, then today's programs in it
+        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52609970211" }
         run: |
-          s=os-bases/scratch; $s/ci-system.sh out; was="$(stat -c %s out/initramfs.cpio.gz)"
-          bash $s/install/todays-programs.sh out
-          cargo build -q --release --manifest-path $s/services/hearth-sys/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target
-          sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys
-          root="$PWD/out/root"; eval "$(grep "^printf 'NAME=" $s/build.sh | sed 's/ > .*$//')" | sudo tee "$root/etc/os-release"
-          sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-memory "$root/usr/libexec/nimbus/hearth-memory"; sudo install -m644 $s/parity/test/services_check.py "$root/usr/share/hearth/checks/services_check.py"
-          sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-flatpak-setup "$root/usr/libexec/nimbus/hearth-flatpak-setup"; f=$(sudo find "$root" -name apps_check.py | head -1); echo "$f"; sudo install -m644 $s/apps/checks/apps_check.py "$f"
-          n=0; for f in $(sudo find "$root" -name nimbus-session -type f); do sudo install -m755 hosts/linux/session/nimbus-session "$f"; n=$((n+1)); done; [ $n -gt 0 ]
-          sudo rm -f out/system*.sqfs
-          (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0 | gzip -6) > initramfs.new
-          mv initramfs.new out/initramfs.cpio.gz; echo "::notice title=The system::start-up file $was bytes before, $(stat -c %s out/initramfs.cpio.gz) now"; df -h / | tail -1; rm -rf target
-      - name: The test, again and again
-        env: { WHAT: "${{ matrix.test }}" }
+          s=os-bases/scratch; $s/ci-system.sh out
+          bash $s/tests.d/95-one-log.sh out measure > before.log 2>&1 || true; { echo "BEFORE"; grep -a 'COST\|WRONG' before.log; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=before::/'; echo
+          bash $s/install/todays-programs.sh out > today.log 2>&1 || { grep -aE -A12 '^error|::error' today.log | cut -c1-400 | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=todays programs::/'; echo; exit 1; }
+          for m in services/hearth-sys devices/sendlogs; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target || exit 1; done
+          sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys; sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-send-logs out/root/bin/hearth-send-logs
+          sudo install -m644 $s/devices/sysctl.conf out/root/usr/lib/sysctl.d/50-hearth.conf; sudo rm -f out/root/bin/hearth-syslog out/system*.sqfs
+          ls -la out/root/bin/hearth-log; rm -rf target
+      - name: The faults, and the log
         run: |
-          f=0; say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; rm -f "$p"; done; }
-          read -r t part _ <<< "$WHAT"; m=1; case "$t" in first*) part="$part 40" ;; 58*) m=3; part="" ;; esac
-          for i in $(seq $m); do c=0; timeout 6000 bash os-bases/scratch/tests.d/$t.sh out $part > "test-$t-$i.log" 2>&1 || { c=1; f=1; }
-            { echo "$WHAT $i: $([ $c = 0 ] && echo right || echo WRONG)"; tr '\r' '\n' < "test-$t-$i.log" | grep -aE 'WRONG|NOT RIGHT|FAILED|Traceback|FORMAT-LOOP|LOST|FIRST-PAGE|WHO-ASKS|every time|BUSIEST|BUSY|USED|IN-BRUSH|password|came and went|FLATPAK-MADE|Flathub|KEPT at step' | cut -c1-2900 | head -60; } | say "$t $i" notice; done; exit $f
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "part-${{ strategy.job-index }}", retention-days: 7, path: "test-*.log\nhearth-scratch-*.png", if-no-files-found: ignore }
-      - if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: for f in x-*.png; do [ -e "$f" ] || exit 0; mv "$f" "hearth-try-${{ strategy.job-index }}-$f"; done; gh release upload hearth-scratch-pictures hearth-try-*.png --clobber
+          c=0; bash os-bases/scratch/tests.d/95-one-log.sh out > one.log 2>&1 || c=1
+          grep -aE '^\[ *[0-9]+ s\] (ok|WRONG)|COST|after 200000|^the one log|Traceback|Error' one.log | cut -c1-900 > said; [ $c = 0 ] || { echo ----; tail -90 one.log | cut -c1-260; } >> said
+          split -C 3700 said said.; for p in $(ls said.* | head -10); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::notice title=the log::/"; echo; done; exit $c
