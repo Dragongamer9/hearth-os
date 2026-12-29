@@ -49,16 +49,27 @@ fn asked() -> Value {
     }
 }
 
+fn note(t: &str) {
+    let p = if unsafe { libc::geteuid() } == 0 { "/run/hearth/people.log".to_string() } else { std::env::var("XDG_RUNTIME_DIR").unwrap_or("/tmp".into()) + "/people.log" };
+    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(p) {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+        let _ = std::io::Write::write_all(&mut f, format!("{n} {} {t}\n", std::process::id()).as_bytes());
+    }
+}
 fn typed(mut from: impl Read + AsRawFd, limit: Duration) -> Option<Value> {
     let begun = Instant::now();
     let (mut t, mut b) = (Vec::new(), [0u8; 4096]);
     while !t.contains(&b'\n') && t.len() < 64 << 10 {
         let mut p = libc::pollfd { fd: from.as_raw_fd(), events: libc::POLLIN, revents: 0 };
         let left = limit.saturating_sub(begun.elapsed()).as_millis() as i32;
-        if unsafe { libc::poll(&mut p, 1, left) } < 1 {
+        let r = unsafe { libc::poll(&mut p, 1, left) };
+        note(&format!("poll {r} revents {} errno {} fd0 {:?}", p.revents, std::io::Error::last_os_error(), std::fs::read_link("/proc/self/fd/0")));
+        if r < 1 {
             break;
         }
-        match from.read(&mut b) {
+        let got = from.read(&mut b);
+        note(&format!("read {got:?}"));
+        match got {
             Ok(n) if n > 0 => t.extend_from_slice(&b[..n]),
             _ => break,
         }

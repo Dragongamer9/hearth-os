@@ -16,13 +16,13 @@ for n in range(int(TIMES)):
         time.sleep(4)
         pc.type('Chris Test'); pc.key('ret', 'ret'); pc.type(pw); pc.key('ret'); pc.type(pw); pc.key('ret')
         t = time.time()
-        if pc.until('[ -e /run/user/1000/hearth-shell-up ]', 75):
+        if pc.until('[ -e /run/user/1000/hearth-shell-up ]', 60):
             took.append(round(time.time() - t))
         else:
             lost += 1
-            pc.picture('hearth-scratch-lost-%s-%d' % (CARD, n))
+            pc.picture('x-lost-%s-%d' % (CARD, n)); time.sleep(4); pc.picture('x-lostb-%s-%d' % (CARD, n))
             say('LOST %d: WORDS %s' % (n, pc.words[:900]))
-            for c in ('cat /run/log/login.log | tail -15', 'tail -40 /run/log/greeter.log', 'cat /etc/passwd | tail -2; ls -la /home /run/user/*; loginctl list-sessions', 'ps -eo pid,ppid,user,etimes,stat,args | grep -v "\\[" | cut -c1-130 | tail -45', 'dmesg | tail -12', 'tail -25 /home/chris/.local/share/nimbus/session.log; tail -15 /home/chris/.local/share/nimbus/firebox.log; tail -30 /run/user/1000/nimbus-shell.log', 'tail -20 /home/chris/.local/state/hearth/log/dbus.log; cat /proc/loadavg'):
+            for c in ('grep -a PAGE /run/log/greeter.log', 'cat /run/user/46/people.log', 'cat /run/hearth/people.log', 'tail -3 /run/log/greeter.log', 'tail -4 /run/log/login.log'):
                 say('LOST %d: %s:: %s' % (n, c[:40], pc.run(c)[0][-2600:].replace('\n', ' | ')))
     finally:
         pc.p.kill(); pc.p.wait()

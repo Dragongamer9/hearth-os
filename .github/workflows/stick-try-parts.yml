@@ -5,7 +5,7 @@ on:
   push:
     branches: ['hearth/stick-try']
     paths: ['.github/workflows/stick-try-parts.yml']
-permissions: { contents: read, actions: read }
+permissions: { contents: write, actions: read }
 concurrency: { group: stick-try-parts, cancel-in-progress: true }
 jobs:
   part:
@@ -15,19 +15,19 @@ jobs:
       fail-fast: false
       matrix:
         test:
-          - first-page-again std 40
-          - "first-page-again std 40 2"
-          - "first-page-again std 40 3"
-          - first-page-again virtio 30
-          - 58-programs
-          - "58-programs 2"
+          - first-page-again std 1
+          - first-page-again std 2
+          - first-page-again std 3
+          - first-page-again std 4 oldlogin
+          - first-page-again std 5 oldlogin
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
       - name: The system of run 52184885596 with today's programs in it
         env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52184885596" }
         run: |
-          s=os-bases/scratch; $s/ci-system.sh out; was="$(stat -c %s out/initramfs.cpio.gz)"
+          s=os-bases/scratch; case "${{ matrix.test }}" in *oldlogin) git fetch -q --depth=1 origin 55e2b87bd8 2>/dev/null || git fetch -q --depth=400 origin hearth/scratch-next-4; git show 55e2b87bd:$s/init/src/bin/hearth-login.rs > $s/init/src/bin/hearth-login.rs; git diff --stat;; esac
+          $s/ci-system.sh out; was="$(stat -c %s out/initramfs.cpio.gz)"
           bash $s/install/todays-programs.sh out
           cargo build -q --release --manifest-path $s/services/hearth-sys/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target
           sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys
@@ -48,3 +48,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "part-${{ strategy.job-index }}", retention-days: 7, path: "test-*.log\nhearth-scratch-*.png", if-no-files-found: ignore }
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: for f in x-*.png; do [ -e "$f" ] || exit 0; mv "$f" "hearth-try-p${{ strategy.job-index }}-$f"; done; gh release upload hearth-scratch-pictures hearth-try-*.png --clobber
