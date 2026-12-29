@@ -12,11 +12,23 @@ use std::io::Write;
 use std::process::Command;
 
 fn say(text: &str) {
-    // The console (the kernel gives PID 1 the console as stdout), and the log.
+    say_as(hearth_log::level_of(text), "init", text)
+}
+
+fn say_as(level: hearth_log::Level, part: &str, text: &str) {
+    // The console (the kernel gives PID 1 the console as stdout), the log, and init's own small one, which the tests and Recovery read.
+    hearth_log::say(part, level, text.strip_prefix("services: ").unwrap_or(text));
     println!("[hearth-init] {text}");
     let _ = std::io::stdout().flush();
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/run/log/hearth-init.log") {
         let _ = writeln!(f, "{text}");
+    }
+}
+
+/// What the service manager says, with how serious it is.
+fn services_say(manager: &mut services::Manager) {
+    for l in manager.log.drain(..) {
+        say_as(services::how_serious(&l), "services", &format!("services: {l}"));
     }
 }
 
@@ -102,6 +114,8 @@ fn last_things() {
     }
     watchdog::stopping();
     crash::mark_clean();
+    // The log's keeper has ended too: the last lines are put in from here.
+    hearth_log::keep::last_words(std::path::Path::new(hearth_log::BASE), std::path::Path::new(hearth_log::RUN));
     state::unmount_all();
 }
 
@@ -140,9 +154,7 @@ fn shut_down(manager: &mut services::Manager, how: control::Power) -> ! {
     let _ = std::fs::write("/run/hearth/stopping", "");
     watchdog::stopping();
     manager.stop_all(std::time::Duration::from_secs(20));
-    for l in manager.log.drain(..) {
-        say(&format!("services: {l}"));
-    }
+    services_say(manager);
     for (sig, wait) in [(libc::SIGTERM, 5000), (libc::SIGKILL, 1000)] {
         unsafe { libc::kill(-1, sig) };
         let begun = std::time::Instant::now();
@@ -451,9 +463,7 @@ fn round(manager: &mut services::Manager, server: Option<&control::Server>, own:
         shut_down(manager, how);
     }
     manager.tick();
-    for l in manager.log.drain(..) {
-        say(&format!("services: {l}"));
-    }
+    services_say(manager);
     watch(manager.pids().into_iter().chain(own));
     reap();
 }
@@ -551,6 +561,7 @@ fn main() {
         mount("tmpfs", "/tmp", "tmpfs", 0);
     }
     let _ = std::fs::create_dir_all("/run/log");
+    hearth_log::keep::prepare();
     let name = CString::new("hearth").unwrap();
     unsafe {
         libc::sethostname(name.as_ptr(), 6);

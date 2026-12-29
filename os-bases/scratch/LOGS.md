@@ -1,0 +1,55 @@
+# The one log
+
+The owner, Dec 29, 2026: "on Hearth from scratch i want EVERYTHING logged so we can find it in the logs when reported".
+
+Everything that happens is a line in one log, in one form:
+
+    2026-12-29 17:40:03.123 -0600 | 12.345 | ERROR | hearth-sys[150] | the USB device 2-3: block (asked by usbguard) | not done: … | 120 ms
+
+when, seconds since the start, how serious (info, warn, ERROR, CRASH), which part and its process (`/1000`: the account, when it isn't
+root), what, how it ended, how long it took. `log/` is the shared part (Rust); `hearth-log` the program.
+
+## How it works
+
+- **Handing in** (`log/src/send.rs`): a program's line goes to `/run/hearth/log/in` and nobody waits. When it can't be taken at once it goes to
+  a small file in memory (512 KB an account), which the keeper puts in the log as soon as it can.
+- **The keeper** (`hearth-log keep`, the service `syslog`): writes the log. It also takes what other programs send to the system's log
+  (`/dev/log`) and what every service prints (`/run/log/*.log`, the kernel's words too).
+- **Where**: `/data/system/log/hearth/00012-003.log`: start 12, its third piece. Finished pieces are packed. Administrators and root can read it.
+- **Room**: 64 MB for all of it, less on a drive that's nearly full (an eighth of what's free); the oldest pieces go first, so many more
+  starts than five are kept. The services' own output files of the last five starts get 64 MB together too.
+- **After a crash or a power cut**: an error is put on the drive at once (once a second at most), everything else within five seconds.
+  hearth-init puts in the last lines itself while turning off.
+- **A full or read-only drive**: the newest lines (1 MB) wait in memory and are put in when it can be written again.
+- **Who shouts** is held back: 300 lines at once, ten a second after that; errors have a measure of their own; the same line again is counted.
+  What was left out is said with its number.
+- **At rest** the keeper does nothing: no timer, no write.
+
+## What's never written
+
+`log/src/clean.rs` is the one cleaner, and every line goes through it: passwords, codes, keys, tokens, web addresses, e-mail addresses, Steam
+numbers, names of networks and Bluetooth things, hardware and internet addresses. Your own files only as folder and kind
+(`~/Documents/….odt`). Its test is a list of such things: add to it whatever turns up. Hearth's own programs never hand in what was
+typed, the clipboard, what's in files or messages in the first place.
+
+The services' own output files (`/run/log/*.log`) are kept as the programs wrote them, as before this log; Send logs cleans them on their way out.
+
+## Finding it
+
+- `hearth-log show [PART] [--wrong] [-n LINES]`
+- Send logs, the stick's file and Hearth Recovery put first: what went wrong (newest first), the last ten minutes, what may be wrong, then
+  everything. A time in what the person wrote ("froze at 9:30 pm", "10 minutes ago") puts the minutes around it before all that.
+- What's sent is 600 KB at most (the bug-report service's limit), the oldest lines left out first; `hearth-send-logs --save` is that same report, whole.
+
+## Steps
+
+- [x] 1. The shared log, hearth-init and the services, hearth-sys (what was asked, by which program, how it ended, settings old and new),
+  crashes, Send logs, the stick and Recovery's Send logs.
+- [ ] 2. `journalctl` (hearth-ctl) reads this log with times and starts, so the Logs app does without a new look.
+- [ ] 3. Sign-in, the session and Mantel; what the person's own services print; sleep and waking; hardware as found and as it comes, goes or fails.
+- [ ] 4. The Rust apps through hosts/hearth-ui, Hearth's Python helpers through one shared module: start, end, crash, each action by its name, each
+  error shown word for word, each setting old and new.
+- [ ] 5. The Store, installs and updates, the installer, moving, Recovery, the home server, games started and ended.
+- [ ] 6. Slow things and missed answers.
+
+For the owner's okay first: a field for the time of the fault on the Send logs page (until then a time in the words works), and any new look for Logs.

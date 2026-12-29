@@ -32,6 +32,7 @@ mod realtime;
 mod rights;
 mod smart;
 mod store;
+mod told;
 mod timedate;
 
 fn main() {
@@ -44,7 +45,12 @@ fn main() {
     // `hearth-sys ufw ...` is the same as `ufw ...`.
     let (name, rest) = if name.starts_with("hearth-sys") { (args.get(1).cloned().unwrap_or_default(), args.get(2..).unwrap_or(&[]).to_vec()) } else { (name, args[1..].to_vec()) };
     let r = match name.as_str() {
-        "serve" => serve(),
+        "serve" => {
+            let mut log = hearth_log::begin("hearth-sys", "");
+            let r = serve();
+            log.ends(r.as_ref().err().map_or("", |e| e));
+            r
+        }
         "run" => rights::run(&rest),
         "timedatectl" => cli::timedatectl(&rest),
         "localectl" => cli::localectl(&rest),
