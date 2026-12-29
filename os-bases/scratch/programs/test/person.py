@@ -126,6 +126,7 @@ pc.monitor('device_add ' + PLUG, 1)
 check('plugged in again it is still blocked', pc.until('[ "$(cat /sys/bus/usb/devices/*-*/authorized 2>/dev/null | grep -cx 0)" = 1 ]', 20) and pc.run('ls /dev/sd?1')[1] != 0, pc.run('cat /var/lib/hearth/system/usb-blocked.json; dmesg | tail -5')[0])
 time.sleep(6)
 pc.picture('hearth-scratch-programs-blocked')
+say('WHO-ASKS blocked: ' + pc.words[:260] + ' :: ' + pc.run('ps -eo pid,ppid,etimes,args | grep -E "usbguard|usbdev|pkexec" | grep -v grep; tail -8 /run/log/polkit.log; tail -6 /run/log/system.log; grep -a "dialog\|usb\|olkit" /run/user/1000/nimbus-shell.log | tail -5; cat /sys/bus/usb/devices/*-*/authorized | tr "\\n" " "')[0][-1500:].replace('\n', ' | '))
 r = said(me(found)[0])
 stick = next((d for d in r.get('devices', []) if (d.get('guard') or {}).get('target') == 'block'), {})
 check('Settings says so', bool(stick), r)
@@ -135,11 +136,15 @@ check('a keyboard can\'t be blocked, not even by root', t[1] != 0 and 'locked ou
 log = me('python3 %shearth-usbdev allow %s always; echo "ended $?"' % (SHELL, (stick.get('guard') or {}).get('id', '0')), wait=False)
 time.sleep(5)
 pc.picture('hearth-scratch-programs-allow')
+say('WHO-ASKS allow: ' + pc.words[:260] + ' :: ' + pc.run('ps -eo pid,ppid,etimes,args | grep -E "usbguard|usbdev|pkexec" | grep -v grep; tail -8 /run/log/polkit.log; tail -6 /run/log/system.log; grep -a "dialog\|usb\|olkit" /run/user/1000/nimbus-shell.log | tail -5; cat /sys/bus/usb/devices/*-*/authorized | tr "\\n" " "')[0][-1500:].replace('\n', ' | '))
 if 'ended' not in pc.run('cat ' + log)[0]:
     pc.type(PASSWORD)
     pc.key('ret')
 check('allowed always, it opens again', pc.until('grep -q "ended 0" ' + log, 20) and pc.until('ls /dev/sd?1', 20), pc.run('cat ' + log)[0])
-time.sleep(4)
+time.sleep(2)
+pc.picture('after-allow')
+say('WHO-ASKS after: ' + pc.words[:260] + ' :: ' + pc.run('ps -eo pid,ppid,etimes,args | grep -E "usbguard|usbdev|pkexec" | grep -v grep; tail -8 /run/log/polkit.log; tail -6 /run/log/system.log; grep -a "dialog\|usb\|olkit" /run/user/1000/nimbus-shell.log | tail -5; cat /sys/bus/usb/devices/*-*/authorized | tr "\\n" " "')[0][-1500:].replace('\n', ' | '))
+time.sleep(2)
 pc.key('esc')
 
 r = said(me('python3 %shearth-info graphics' % SHELL)[0])
@@ -159,6 +164,7 @@ if pc.run('[ -x /usr/lib/nimbus/nimbus ]')[1] == 0:
         ok = bool(pc.words) and pc.shows('look for games', 'bring your games')
         if ok:
             break
+    say('WHO-ASKS import: ' + pc.words[:260] + ' :: ' + pc.run('ps -eo pid,ppid,etimes,args | grep -E "usbguard|usbdev|pkexec" | grep -v grep; tail -8 /run/log/polkit.log; tail -6 /run/log/system.log; grep -a "dialog\|usb\|olkit" /run/user/1000/nimbus-shell.log | tail -5; cat /sys/bus/usb/devices/*-*/authorized | tr "\\n" " "')[0][-1500:].replace('\n', ' | '))
     check('Import opens', ok, pc.words[:900] + pc.run('tail -15 /home/chris/.local/state/hearth/log/q-%d.log' % n)[0][-900:])
     pc.run('pkill -f "nimbus --windowed"; pkill -x nimbus')
     time.sleep(2)
