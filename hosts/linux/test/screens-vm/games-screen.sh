@@ -21,8 +21,8 @@ Xwayland -version 2>&1 | head -1
 export LIBSEAT_BACKEND=builtin SEATD_VTBOUND=0 WLR_RENDERER=pixman HEARTH_WM=labwc XDG_CURRENT_DESKTOP=Nimbus:wlroots XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software
 mkdir -p ~/.config/nimbus ~/.config/labwc; cp /repo/hosts/linux/desktop/labwc/rc.xml ~/.config/labwc/
 echo '{"on":true}' > ~/.config/nimbus/cooler-screen.json
-saved() {   # his screens: the cooler's at 0,0, the TV beside it. $1: "Put my screen settings back"
-  echo '{"version":1,"reconnectRestore":'$1',"outputs":{"'$TV'":{"enabled":true,"mode":{"w":2560,"h":1440,"r":119.998},"scale":1.5,"pos":{"x":640,"y":0},"rotation":"normal"},"'$LCD'":{"enabled":true,"scale":1,"pos":{"x":0,"y":0},"rotation":"normal"}}}' > ~/.config/nimbus/screens.json; }
+saved() {   # his screens: the TV at 640,0, the cooler's far to the right. $1: "Put my screen settings back"
+  echo '{"version":1,"reconnectRestore":'$1',"outputs":{"'$TV'":{"enabled":true,"mode":{"w":2560,"h":1440,"r":119.998},"scale":1.5,"pos":{"x":640,"y":0},"rotation":"normal"},"'$LCD'":{"enabled":true,"scale":1,"pos":{"x":3688,"y":0},"rotation":"normal"}}}' > ~/.config/nimbus/screens.json; }
 layout() {   # layout COOLER-POS TV-MODE TV-SCALE TV-POS
   wlr-randr --output $TV --on --mode $2 --scale $3 --pos $4 || echo "note: the TV didn't take $*"
   wlr-randr --output $LCD --on --pos $1 || wlr-randr --output $LCD --on || echo "note: the cooler's screen didn't go on: $(grep -aiE 'error|fail' /tmp/labwc.log | tail -3 | cut -c1-200 | tr '\n' '|')"
@@ -36,7 +36,7 @@ start() {   # start COPY true|false: signing in, up to Mantel being there
   export WAYLAND_DISPLAY=$W DISPLAY=:0 LABWC_PID=$LAB HEARTH_DESKTOP_PID=$LAB; sleep 2
   [ -n "$W" ] || { bad "labwc didn't start"; return 1; }
   unplug $TV; sleep 2; plug $TV; sleep 2      # (the TV comes on after the cooler's screen, so X11 lists the cooler's first, as on his PC)
-  layout 0,0 2560x1440@119.998Hz 1.5 640,0
+  layout 3688,0 2560x1440@119.998Hz 1.5 640,0
   is "both screens are on" "$(wlr-randr --json | python3 -c 'import json,sys;print(*sorted(o["name"] for o in json.load(sys.stdin) if o["enabled"]))')" "$TV $LCD"
   quickshell -p "$1/hosts/linux/desktop/shell" > /tmp/qs.log 2>&1 & QS=$!
   for i in $(seq 90); do grep -q 'Mantel: loaded in' /tmp/qs.log && break; kill -0 $QS 2>/dev/null || break; sleep 1; done
@@ -66,19 +66,15 @@ echo "== before"
 start /repo-old true || exit 0
 open; echo "monitors: $(mons)"; FAULT=
 none() { python3 -c 'from Xlib import display as d; x = d.Display(); x.screen().root.xrandr_set_output_primary(0); x.sync()'; }
-while read -r l; do   # xrandr asks for a new screen size when its own sum of the screens differs from Xwayland's: which layouts?
-  layout $l; none; sleep 1; e=$(xrandr --output $TV --primary 2>&1 | tr '\n' ' ' | tr -s ' ' | cut -c1-130)
-  echo "xrandr --primary, cooler and TV $l: $(star) ${e:-no error}; $(xrandr 2>/dev/null | head -1)"
+while read -r l; do   # xrandr moves the screens so that they begin at 0,0 and asks for a new screen size: refused where they don't
+  layout $l; none; sleep 1; echo "without a primary: $(mons); a game: $(game)"; e=$(xrandr --output $TV --primary 2>&1 | tr '\n' ' ' | tr -s ' ' | cut -c1-130)
+  echo "xrandr --primary, cooler and TV $l: $(mons) ${e:-no error}; $(xrandr 2>/dev/null | head -1)"
   [ -n "$e" ] && [ -z "$FAULT" ] && FAULT=$l
-done <<'L'
-0,0 2560x1440@119.998Hz 1.5 640,0
+done <<'L'3688,0 2560x1440@119.998Hz 1.5 640,0
+3688,0 2560x1440@119.998Hz 1.25 640,0
 0,0 2560x1440@119.998Hz 1.25 640,0
-0,0 2560x1440@119.998Hz 1 640,0
-0,0 3840x2160 1 640,0
-0,0 3840x2160 1.5 640,0
-0,0 3840x2160 2 640,0
 2048,0 2560x1440@119.998Hz 1.25 0,0
-0,600 2560x1440@119.998Hz 1.25 640,0
+0,600 2560x1440@119.998Hz 1.25 640,600
 L
 [ -n "$FAULT" ] && { layout $FAULT; none; sleep 1; }
 echo "before: $(python3 /repo-old/hosts/linux/desktop/shell/hearth-screens xprimary 2>&1 | tail -1 | cut -c1-400)"
