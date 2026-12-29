@@ -279,6 +279,11 @@ def watch(look, log, display=None):
     lock = open(lock_file(display), 'a')
     fcntl.flock(lock, fcntl.LOCK_EX)                  # never two: a second one waits here for the first one's end
     starts = Starts(os.environ.get('WLR_XWAYLAND') or shutil.which('Xwayland') or '/usr/bin/Xwayland')
+    try:
+        import Xlib.display  # noqa: F401 (now, so a new Xwayland's first program isn't faster than this)
+        import Xlib.ext.randr  # noqa: F401
+    except ImportError:
+        raise Trouble('python3-xlib isn\'t installed') from None
     s, last, again, said = None, '', 0, ''
 
     def tell(text):

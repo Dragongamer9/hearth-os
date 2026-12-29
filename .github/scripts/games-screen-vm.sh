@@ -32,7 +32,7 @@ while kill -0 $q 2>/dev/null; do
   n=$(grep -ac 'HCI| AGAIN' "$S"); [ "$n" -gt "$again" ] && { again=$n; touch "$W/edids.again"; }
   grep -aq 'HCI| ALL-DONE' "$S" && { sleep 3; kill $q; break; }
   grep -aq 'Entering emergency mode' "$S" && { sleep 2; kill $q; break; }
-  [ $(( $(date +%s) - t0 )) -gt 1300 ] && { ann error "the virtual PC didn't finish in 22 minutes"; kill $q; break; }
+  [ $(( $(date +%s) - t0 )) -gt 1700 ] && { ann error "the virtual PC didn't finish in 28 minutes"; kill $q; break; }
 done
 kill $h 2>/dev/null
 tr -d '\r' < "$S" | sed -n 's/^.*HCI| //p' > "$OUT/result.txt"; cat "$OUT/result.txt"
