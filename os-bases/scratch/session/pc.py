@@ -61,6 +61,7 @@ class Pc:
         what it plays goes ("wav,id=snd,path=FILE": into a file)."""
         self.tag = tag
         self.inside = False
+        self.told = False      # (that the card broke)
         self.red = 0
         self.words = ''
         for f in ('mon.sock', 'sh.sock', 'con.sock'):
@@ -206,6 +207,9 @@ class Pc:
                 how += [c + ' | pnmscale 4 | ' + e for c in ('pamcut -left 380 -top 180 -width 520 -height 330', 'pamcut -left 380 -top 420 -width 520 -height 330') for e in ('cat', red)]
             big = ''.join(subprocess.run('pngtopnm %s 2>/dev/null | %s 2>/dev/null | tesseract stdin stdout --psm 11 2>/dev/null' % (png, h), shell=True, capture_output=True, text=True).stdout + ' / ' for h in how)
             self.words = ' '.join(big.split())
+        if self.card_broke() and not self.told:
+            self.told = True
+            say("the build machine's virtual card broke, so pictures from here on may be old or empty: " + self.card_broke())
         say('picture %s.png (%d different colours looked at, %d dots of red); on it: %s' % (name, colours, self.red, self.words[:2600 if close else 700]))
         return colours
 
