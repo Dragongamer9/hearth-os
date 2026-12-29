@@ -356,17 +356,25 @@ def windows(wm):
     gone(3)
     pc.key('ctrl-alt-delete')
     time.sleep(3)
-    on = ''
-    for _ in range(12):
-        try:
-            on = json.loads(ipc('leave state')).get('power', '')
-        except ValueError:
-            on = ''
-        if on == 'Log out':
-            break
+    def picked():
+        """The row that's picked. No answer isn't a row: asked again, and no key is pressed before it's known (once a Log out went by unread)."""
+        t = ''
+        for _ in range(5):
+            t = ipc('leave state')
+            try:
+                on = json.loads(t).get('power', '')
+                if on:
+                    return on
+            except ValueError:
+                pass
+            time.sleep(1)
+        return 'no answer: ' + t[-120:]
+    rows = [picked()]
+    while rows[-1] != 'Log out' and len(rows) < 12:
         pc.key('down')
         time.sleep(0.4)
-    if check('%s: keys alone reach Log out' % wm, on == 'Log out', on):
+        rows.append(picked())
+    if check('%s: keys alone reach Log out' % wm, rows[-1] == 'Log out', ' > '.join(rows)):
         pc.key('ret')
         time.sleep(1.5)
         pc.key('ret')

@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,6 +49,19 @@ class Programs(unittest.TestCase):
             with open('qemu-x.log', 'a') as f:
                 f.write('qemu-system-x86_64: egl: eglMakeCurrent failed: EGL_BAD_ACCESS\n')
             self.assertIn('EGL_BAD_ACCESS', pc.Pc.card_broke(it))
+
+    @unittest.skipUnless(shutil.which('node'), 'no node here')
+    def test_what_is_picked_in_the_power_menu_stays_picked_when_rows_come_late(self):
+        """Hibernate and Restart into firmware setup are asked for as the menu opens: Shut down, picked before the answer, was another row after it."""
+        t = (SHELL / 'PowerMenu.qml').read_text()
+        body = t[t.index('    function nowCan(o) {'):t.index('    function open() {')]
+        self.assertIn('root.nowCan(o)', t)
+        js = """let can = {}, sel = 0; const rows = c => ["Lock", "Sleep", ...(c.hibernate ? ["Hibernate"] : []), "Restart", ...(c.firmware ? ["Firmware"] : []), "Shut down"].map(label => ({ label }));
+        const g = globalThis; Object.defineProperty(g, "items", { get: () => rows(can) });
+        %s
+        for (const [from, name] of [[0, "Lock"], [3, "Shut down"]]) { can = {}; sel = from; nowCan({ hibernate: true, firmware: true }); if (items[sel].label !== name) throw name + " became " + items[sel].label; }""" % body
+        p = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr[-400:])
 
     def test_every_program_is_there_or_explained(self):
         p = subprocess.run([sys.executable, str(ROOT / 'os-bases/scratch/qt/programs.py'), str(ROOT), 'check'], capture_output=True, text=True)

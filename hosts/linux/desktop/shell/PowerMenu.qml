@@ -29,7 +29,14 @@ PanelWindow {
     Process {
         id: canProc
         command: ["python3", root.actions, "can"]
-        stdout: StdioCollector { onStreamFinished: { try { const o = JSON.parse(text.trim().split("\n").pop() || "{}"); if (o && typeof o === "object") root.can = o; } catch (e) {} } }
+        stdout: StdioCollector { onStreamFinished: { try { const o = JSON.parse(text.trim().split("\n").pop() || "{}"); if (o && typeof o === "object") root.nowCan(o); } catch (e) {} } }
+    }
+    // The answer can come after you began to move: more rows then, and what you had picked stays picked.
+    function nowCan(o) {
+        const was = (items[sel] || {}).label;
+        can = o;
+        const i = items.findIndex(x => x.label === was);
+        if (i >= 0) sel = i;
     }
     function open() { sel = 0; shown = true; canProc.running = false; canProc.running = true; }
     IpcHandler {
