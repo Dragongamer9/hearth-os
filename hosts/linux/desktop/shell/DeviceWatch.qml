@@ -44,9 +44,7 @@ Scope {
     }
     Timer { id: restart; interval: 30000; onTriggered: mon.running = true }
 
-    Component.onCompleted: console.warn('DWATCH here')
     function handle(e) {
-        console.warn('DWATCH', started, e.ACTION, e.SUBSYSTEM, e.DEVTYPE, e.DEVPATH);
         // (the question about a blocked device goes away by itself when the device is allowed somewhere else, or pulled out)
         if (dw.asking && e.SUBSYSTEM === "usb" && ((e.ACTION === "remove" && e.DEVPATH === dw.asking) || (e.ACTION === "add" && (e.DEVPATH || "").startsWith(dw.asking + "/")))) stillBlocked.look(false);
         if (!started || e.ACTION !== "add") return;
@@ -108,7 +106,6 @@ Scope {
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                console.warn('DWATCH says', JSON.stringify(text), !!dw.dialog);
                 const says = text.split("\n"), d = guardCheck.looking.find((x, i) => says[i] === "0");
                 if (!d || !dw.dialog) return;
                 allow.vp = d.vp; dw.asking = d.dev;

@@ -53,8 +53,8 @@ Item {
         stdinEnabled: true
         onStarted: {
             write(JSON.stringify({ full: full.text.trim(), name: name.text, password: pass.text, mode: root.mode }) + "\n");
-            // (left open: hearth-people reads one line. Once, on a slow PC, what was sent hadn't arrived, and nobody knows where it went:
-            // then it's sent once more by itself, and the log says so.)
+            // (left open: hearth-people reads one line. It didn't arrive while this page ran with its input closed: hearth-stage says more. Should
+            // it ever happen again it's sent once more by itself, and the log says so.)
         }
         stdout: StdioCollector { id: out }
         onExited: code => {
