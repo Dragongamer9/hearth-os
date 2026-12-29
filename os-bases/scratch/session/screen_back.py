@@ -384,7 +384,12 @@ pc.type(PASSWORD)
 pc.key('ret')
 pc.type(PASSWORD)
 pc.key('ret')
-if not check('signed in, and the desktop is up', up()):
+there = up()
+why = ''
+if not there:       # (what the person would be looking at, whether the account was made, and what the sign-in said last)
+    pc.picture('hearth-scratch-no-desktop-' + CARD)
+    why = pc.words[:220] + ' | ' + pc.run('grep -c "^%s:" /etc/passwd; ls /run/user/*/ | tr "\\n" " "; tail -n 5 /run/log/login.log | cut -c1-140' % ME)[0].replace('\n', ' | ')[-370:]
+if not check('signed in, and the desktop is up', there, why):
     finish()
 time.sleep(12)
 pc.first_question()

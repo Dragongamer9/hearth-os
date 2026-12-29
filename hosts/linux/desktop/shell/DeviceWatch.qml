@@ -45,6 +45,9 @@ Scope {
     Timer { id: restart; interval: 30000; onTriggered: mon.running = true }
 
     function handle(e) {
+        console.warn('DWATCH', started, e.ACTION, e.SUBSYSTEM, e.DEVTYPE, e.DEVPATH);
+        // (the question about a blocked device goes away by itself when the device is allowed somewhere else, or pulled out)
+        if (dw.asking && e.SUBSYSTEM === "usb" && ((e.ACTION === "remove" && e.DEVPATH === dw.asking) || (e.ACTION === "add" && (e.DEVPATH || "").startsWith(dw.asking + "/")))) stillBlocked.look(false);
         if (!started || e.ACTION !== "add") return;
         if (e.SUBSYSTEM === "block") drive(e);
         else if (e.SUBSYSTEM === "usb" && e.DEVTYPE === "usb_device") usb(e);
@@ -83,7 +86,7 @@ Scope {
         const kind = /:0301/.test(e.ID_USB_INTERFACES || "") ? "keyboard" : /:0302/.test(e.ID_USB_INTERFACES || "") ? "mouse" : /:03/.test(e.ID_USB_INTERFACES || "") ? "input device"
             : /:08/.test(e.ID_USB_INTERFACES || "") ? "drive" : /:0e/.test(e.ID_USB_INTERFACES || "") ? "webcam" : /:01/.test(e.ID_USB_INTERFACES || "") ? "sound device" : /:06/.test(e.ID_USB_INTERFACES || "") ? "camera or phone" : "device";
         // USBGuard blocked it (the kernel's authorized flag is 0): ask, whatever the notice switch says.
-        guardCheck.name = name; guardCheck.vp = vp;
+        guardCheck.name = name; guardCheck.vp = vp; guardCheck.dev = e.DEVPATH || "/nonexistent";
         guardCheck.command = ["sh", "-c", 'cat "/sys$1/authorized" 2>/dev/null', "sh", e.DEVPATH || "/nonexistent"];
         if (!guardCheck.running) guardCheck.running = true;
         if (!Settings.usbNotify || dw.seen[vp]) return;
@@ -96,12 +99,34 @@ Scope {
         id: guardCheck
         property string name: ""
         property string vp: ""
+        property string dev: ""
         stdout: StdioCollector {
             onStreamFinished: {
+                console.warn('DWATCH authorized', JSON.stringify(text), !!dw.dialog);
                 if (text.trim() !== "0" || !dw.dialog) return;
-                const nm = guardCheck.name, vp = guardCheck.vp;
+                const nm = guardCheck.name;
+                allow.vp = guardCheck.vp; dw.asking = guardCheck.dev;
                 dw.dialog.confirm(null, "Allow " + nm + "?", "This USB device is blocked. Allow it if you plugged it in yourself; it can be allowed for good in Settings › USB devices.",
-                    "Allow", () => { allow.vp = vp; allow.running = true; });
+                    "Allow", dw.allowIt);
+            }
+        }
+    }
+    // The device the question on the screen is about (its place under /sys), and its Allow. A password is asked for only
+    // when the device is still there and still blocked at that moment.
+    property string asking: ""
+    readonly property var allowIt: () => stillBlocked.look(true)
+    Process {
+        id: stillBlocked
+        property bool pressed: false
+        function look(p) { pressed = p || (running && pressed); command = ["sh", "-c", 'cat "/sys$1/authorized" 2>/dev/null', "sh", dw.asking]; running = true; }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const blocked = text.trim() === "0", pressed = stillBlocked.pressed;
+                stillBlocked.pressed = false;
+                if (blocked) { if (pressed && !allow.running) allow.running = true; return; }
+                dw.asking = "";
+                if (pressed) SettingsNav.toast("That USB device is already allowed, or it was unplugged");
+                else if (dw.dialog && dw.dialog.shown && dw.dialog.done === dw.allowIt) dw.dialog.cancel();
             }
         }
     }
