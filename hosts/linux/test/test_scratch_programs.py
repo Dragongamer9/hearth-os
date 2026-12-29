@@ -26,6 +26,16 @@ def load(path):
 
 
 class Programs(unittest.TestCase):
+    def test_the_login_screen_never_runs_with_its_input_closed(self):
+        """labwc closes it for the program it's for (-S). A login screen like that hands what was typed to nobody: the pipe it opens is number 0."""
+        with tempfile.TemporaryDirectory() as d:
+            wm = pathlib.Path(d) / 'labwc'
+            wm.write_text('#!/usr/bin/env python3\nimport os, shlex, sys\na = shlex.split(sys.argv[sys.argv.index("-S") + 1])\nos.close(0)\nos.execvp(a[0], a)\n')
+            wm.chmod(0o755)
+            p = subprocess.run(['sh', str(ROOT / 'os-bases/scratch/session/hearth-stage'), '-s', '-d', '--', 'readlink', '/proc/self/fd/0'], capture_output=True, text=True,
+                               stdin=subprocess.PIPE, env=dict(os.environ, PATH=d + ':' + os.environ['PATH']))
+            self.assertEqual(p.stdout.strip(), '/dev/null', p.stderr)
+
     def test_every_program_is_there_or_explained(self):
         p = subprocess.run([sys.executable, str(ROOT / 'os-bases/scratch/qt/programs.py'), str(ROOT), 'check'], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)

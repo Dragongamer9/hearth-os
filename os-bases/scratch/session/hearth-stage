@@ -8,5 +8,8 @@ wm=labwc; command -v labwc >/dev/null 2>&1 || wm=/usr/libexec/hearth/firebox
 # Before the program opens: off a cooler's little screen, and kept off it (hearth-stage-screens). It can't hold the program up.
 s=/usr/libexec/hearth/hearth-stage-screens
 [ -x $s ] && line="timeout 8 $s once; $s & s=\$!; $line; kill \$s"
+# labwc starts it with its input closed, not empty. The first thing the login screen opens for a program of its own then gets that number, and
+# is closed again on the way: about one time in ten what was typed on the first start's page never reached hearth-people (Dec 27, 2026).
+line="exec </dev/null; $line"
 line="/bin/sh -c '$(printf %s "$line" | sed "s/'/'\\\\''/g")'"
 exec "$wm" -C "${HEARTH_STAGE_CONFIG:-/usr/share/hearth/stage}" -S "$line"

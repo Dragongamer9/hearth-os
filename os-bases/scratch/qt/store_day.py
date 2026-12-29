@@ -13,6 +13,7 @@ import base64
 import io
 import json
 import os
+import re
 import subprocess
 import tarfile
 import time
@@ -420,6 +421,33 @@ def store_parts(d):
 
 
 # ================================================================ store-claude
+def claudes_page(pc):
+    """Whether the last picture has Claude's own first page on it: its sign-in words, or its welcome page's name and line (both: the
+    cookie question may cover the button's words, and neither alone is only on that page)."""
+    said = ' '.join(pc.words.lower().split())
+    return pc.shows('sign in', 'log in', 'get started', 'continue with') or ('for linux' in said and 'way to talk with claude' in said)
+
+
+def its_button(pc):
+    """The free left part of the welcome page's white button, under the line "The fastest way to talk with Claude", when its words can't be
+    read. The cookie question is at the right of the page, so this never lands on it."""
+    p = pc.where('way to talk with claude')
+    if not p:
+        return None
+    b = subprocess.run(['pngtopnm', pc.last + '.png'], capture_output=True).stdout
+    m = re.match(rb'P6\s+(\d+)\s+(\d+)\s+\d+\s', b)
+    if not m:
+        return None
+    w, h, at = int(m[1]), int(m[2]), m.end()
+    x, light = int(p[0]) - 150, 0
+    for y in range(int(p[1]) + 20, h - 90):      # (the bar at the bottom isn't the page)
+        i = at + (y * w + x) * 3
+        light = light + 1 if min(b[i:i + 3]) > 215 else 0
+        if light == 12:
+            return x, y
+    return None
+
+
 def store_claude(d):
     """Claude, the way the owner gets it: Get Claude (Settings › Claude) runs hearth-claude, which takes Anthropic's own package."""
     pc = d.pc
@@ -461,15 +489,18 @@ def store_claude(d):
     for _ in range(12):
         time.sleep(6)
         pc.see('pages/claude')
-        seen = pc.shows('sign in', 'log in', 'get started', 'continue with')
+        seen = claudes_page(pc)
         if seen:
             break
     d.shot('claude-sign-in')
+    # Claude's own cookie question can lie over a part of the page. What to answer it is the person's: nothing here presses any of its buttons.
+    if pc.shows('Cookie settings', 'all cookies'):
+        d.say("Claude asks about its cookies: that's left to the person")
     d.check('its window shows the sign-in page', seen, pc.words[:500])
     t = root(d, 'for p in $(pgrep -u chris -f "claude-desktop.*type=renderer"); do grep -E "^(Seccomp|NSpid):" /proc/$p/status | tr "\\n\\t" "  "; readlink /proc/$p/ns/user; done; readlink /proc/$(pgrep -u chris -x quickshell | head -1)/ns/user; pgrep -a -u chris -f no-sandbox')[0]
     d.check('its pages are in Chromium\'s sandbox', 'Seccomp: 2' in t and '--no-sandbox' not in t and len(set(x for x in t.split() if x.startswith('user:'))) > 1, t)
     # its welcome page's one button: the sign-in itself (nobody signs in)
-    p = pc.find('Get started')
+    p = pc.find('Get started') or its_button(pc)
     if p:
         pc.click(*p)
         time.sleep(12)
