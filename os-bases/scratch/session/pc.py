@@ -61,6 +61,7 @@ class Pc:
         what it plays goes ("wav,id=snd,path=FILE": into a file)."""
         self.tag = tag
         self.inside = False
+        self.heard = b''
         self.told = False      # (that the card broke)
         self.red = 0
         self.words = ''
@@ -262,16 +263,58 @@ class Pc:
     def listen(self):
         """The shell answers (again): after a start or a restart."""
         ok = self.answers()
+        if not ok:
+            self.silent()
         if os.path.exists('console-%s.log' % self.tag) and 'Initramfs unpacking failed' in self.console():
             check('the whole system fits in the virtual PC\'s memory', False, 'the kernel: Initramfs unpacking failed. The end of the system is missing, so nothing after this means anything')
             return False
         return ok
 
+    def silent(self):
+        """It never answered: what can only be known now, in short lines the run's notes keep (run 52609970211 said "it starts" was wrong and nothing
+        else). Did QEMU end or pause, how far had the system come, is its processor at work or standing still, had this machine run out of something."""
+        def note(what, get):
+            try:
+                t = ' | '.join(x.strip() for x in str(get()).replace('\r', '').split('\n') if x.strip())
+            except Exception as e:      # (whatever can't be told mustn't hide the rest)
+                t = 'not known: %r' % e
+            say('WRONG start, %s: %s' % (what, t))
+
+        def tail(path, n):
+            with open(path, errors='replace') as f:
+                return re.sub(r'\x1b\[[0-9;=?]*[A-Za-z]', '', f.read())[-n:]
+
+        def at():
+            size = os.path.getsize('console-%s.log' % self.tag)
+            t = self.monitor('info registers', 1)
+            return 'RIP %s, HLT %s, %d bytes of console' % (', '.join(re.findall(r'RIP=([0-9a-f]+)', t)) or '?', ''.join(re.findall(r'HLT=(\d)', t)) or '?', size)
+        code = self.p.poll()
+        note('QEMU', lambda: 'ended with %s' % code if code is not None else self.monitor('info status', 1).split('info status')[-1])
+        note("QEMU's last words", lambda: tail('qemu-%s.log' % self.tag, 300) or 'none')
+        note("the system's last words", lambda: tail('console-%s.log' % self.tag, 380) or 'none')
+        note("the shell's line", lambda: repr(self.heard[-200:]) if self.heard else 'nothing was ever heard on it')
+        if code is None:
+            note('its processor', at)
+            time.sleep(5)
+            note('its processor 5 s later', at)
+        note('this machine', lambda: 'load %s; %s; %d MB of disk free' % (tail('/proc/loadavg', 40).strip(), ', '.join(re.findall(r'(?:MemAvailable|SwapFree): +\d+ kB', tail('/proc/meminfo', 9999))), shutil.disk_usage('.').free >> 20))
+        if code is None:
+            # (QEMU's own picture only: picture() would go on to ask the system inside, which doesn't answer, for minutes)
+            def shown():
+                name = os.path.abspath('hearth-scratch-no-start-' + self.tag)
+                self.monitor('screendump %s.ppm' % name, 3)
+                straight(name + '.ppm')
+                with open(name + '.png', 'wb') as f:
+                    subprocess.run(['pnmtopng', name + '.ppm'], stdout=f, stderr=subprocess.DEVNULL)
+                os.remove(name + '.ppm')
+                return 'in ' + os.path.basename(name) + '.png'
+            note('its screen', shown)
+
     def answers(self):
         if self.idle:
             self.idle = False
             self.idler.join()
-        self.buf = b''
+        self.buf = self.heard = b''
         end = time.time() + 240
         while time.time() < end:
             if self.p.poll() is not None:
@@ -296,6 +339,7 @@ class Pc:
                     pass
                 return True
             except socket.timeout:
+                self.heard = (self.heard + self.buf)[-2000:]
                 self.buf = b''
         return False
 

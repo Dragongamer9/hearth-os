@@ -63,6 +63,24 @@ class Programs(unittest.TestCase):
         p = subprocess.run(['node', '-e', js], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr[-400:])
 
+    def test_a_virtual_pc_that_never_answers_says_what_can_be_known(self):
+        sys.path.insert(0, str(ROOT / 'os-bases/scratch/session'))
+        import pc
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d), mock.patch.object(pc, 'say') as say, mock.patch.object(pc.time, 'sleep'):
+            it = mock.Mock(tag='x', heard=b'')
+            it.p.poll.return_value = None
+            it.answers.return_value = False
+            it.silent = lambda: pc.Pc.silent(it)
+            it.monitor.side_effect = lambda w, *_: {'info status': 'info status\r\nVM status: paused (io-error)\r\n', 'info registers': 'RIP=ffffffff81000000 RFL=0 II=0 A20=1 SMM=0 HLT=1'}.get(w, '')
+            pathlib.Path('console-x.log').write_text('the last thing the kernel said\n')      # (and no qemu-x.log: the rest is still told)
+            it.console.return_value = ''
+            self.assertFalse(pc.Pc.listen(it))
+            t = [c.args[0] for c in say.call_args_list]
+            self.assertTrue(all(x.startswith('WRONG start, ') and len(x) < 460 for x in t), t)
+            for w in ('paused (io-error)', 'the last thing the kernel said', 'nothing was ever heard', 'RIP ffffffff81000000, HLT 1', 'MB of disk free', 'not known'):
+                self.assertIn(w, ' '.join(t))
+            it.picture.assert_not_called()      # (it asks the system inside, for minutes)
+
     def test_every_program_is_there_or_explained(self):
         p = subprocess.run([sys.executable, str(ROOT / 'os-bases/scratch/qt/programs.py'), str(ROOT), 'check'], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
