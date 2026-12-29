@@ -1,8 +1,8 @@
 """The screen games open on, as Xwayland's primary under labwc (hearth-screens xprimary and xwatch; docs/SCREENS.md).
 
 The owner's PC, Dec 29, 2026: Xwayland had no primary, so Steam opened at 640x480 and The First Descendant at 646x512, the
-size of his cooler's LCD. `xrandr --output X --primary` also asks for a new screen size, which Xwayland refuses (BadMatch,
-RRSetScreenSize), so nothing was ever set. Here only RandR's SetOutputPrimary is sent (python-xlib), and the primary is read
+size of his cooler's LCD. `xrandr --output X --primary` also moves the screens so that they begin at 0,0 and asks for a new
+screen size, which Xwayland refuses (BadMatch, RRSetScreenSize) whenever they begin elsewhere, so nothing was ever set. Here only RandR's SetOutputPrimary is sent (python-xlib), and the primary is read
 back afterwards: what this says is what Xwayland has.
 
 labwc starts Xwayland when the first X11 program opens and lets it end 10 s after the last one closed; each new one has no
