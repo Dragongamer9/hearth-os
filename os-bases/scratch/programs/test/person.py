@@ -50,6 +50,10 @@ def finish():
         print(pc.run('tail -20 /home/chris/.local/share/nimbus/session.log')[0][-4000:])
         pc.p.kill()
     print('person: %s' % ('everything worked' if not fails else '%d wrong: %s' % (len(fails), '; '.join(fails))))
+    print('the virtual card: ' + (pc.card_broke() or 'drew to the end'))
+    if fails and pc.card_broke():
+        print("THE CARD BROKE: the build machine's virtual graphics card stopped drawing, so the screen says nothing about Hearth here: %s" % pc.card_broke(), flush=True)
+        sys.exit(75)
     sys.exit(1 if fails else 0)
 
 

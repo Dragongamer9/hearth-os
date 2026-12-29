@@ -1,5 +1,6 @@
 """Hearth from scratch's own small programs (os-bases/scratch/programs/handy) say things in the words Hearth's helpers read, every program a
 control starts is there or the control says it isn't (qt/programs.list), and hibernating isn't offered where it can't be brought back."""
+import contextlib
 import importlib.machinery
 import importlib.util
 import json
@@ -35,6 +36,18 @@ class Programs(unittest.TestCase):
             p = subprocess.run(['sh', str(ROOT / 'os-bases/scratch/session/hearth-stage'), '-s', '-d', '--', 'readlink', '/proc/self/fd/0'], capture_output=True, text=True,
                                stdin=subprocess.PIPE, env=dict(os.environ, PATH=d + ':' + os.environ['PATH']))
             self.assertEqual(p.stdout.strip(), '/dev/null', p.stderr)
+
+    def test_a_broken_virtual_card_is_known_by_qemus_own_words_only(self):
+        sys.path.insert(0, str(ROOT / 'os-bases/scratch/session'))
+        import pc
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            it = mock.Mock(tag='x')
+            self.assertEqual(pc.Pc.card_broke(it), '')
+            pathlib.Path('qemu-x.log').write_text('MESA-LOADER: failed to retrieve device information\nvirtio_input_hid_handle_status: unknown type 20\n')
+            self.assertEqual(pc.Pc.card_broke(it), '')
+            with open('qemu-x.log', 'a') as f:
+                f.write('qemu-system-x86_64: egl: eglMakeCurrent failed: EGL_BAD_ACCESS\n')
+            self.assertIn('EGL_BAD_ACCESS', pc.Pc.card_broke(it))
 
     def test_every_program_is_there_or_explained(self):
         p = subprocess.run([sys.executable, str(ROOT / 'os-bases/scratch/qt/programs.py'), str(ROOT), 'check'], capture_output=True, text=True)

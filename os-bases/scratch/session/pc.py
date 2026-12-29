@@ -242,6 +242,15 @@ class Pc:
                 time.sleep(2)
             time.sleep(4)
 
+    def card_broke(self):
+        """QEMU's own words when the build machine's drawing broke, or ''. From then on the virtual card shows an old picture, or a black one,
+        or one with parts missing, whatever the PC inside does (Dec 29, 2026: on Firebox and on stock labwc alike, never on a card without 3D)."""
+        try:
+            with open('qemu-%s.log' % self.tag, errors='replace') as f:
+                return next((x.strip() for x in f if x.startswith('qemu-system') and 'eglMakeCurrent failed' in x), '')
+        except OSError:
+            return ''
+
     def shows(self, *words):
         """Whether the last picture has one of these words on it."""
         return not shutil.which('tesseract') or any(w.lower() in self.words.lower() for w in words)

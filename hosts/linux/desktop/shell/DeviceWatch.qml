@@ -53,6 +53,10 @@ Scope {
     function handle(e) {
         // (the question about a blocked device goes away by itself when the device is allowed somewhere else, or pulled out)
         if (dw.asking && e.SUBSYSTEM === "usb" && ((e.ACTION === "remove" && e.DEVPATH === dw.asking) || (e.ACTION === "add" && (e.DEVPATH || "").startsWith(dw.asking + "/")))) stillBlocked.look(false);
+        if (dw.askingDrive && e.SUBSYSTEM === "block" && e.ACTION === "remove" && e.DEVPATH === dw.askingDrive) {
+            dw.askingDrive = "";            // pulled out before you answered: nothing left to open
+            if (dw.dialog && dw.dialog.shown && dw.dialog.done === dw.openIt) dw.dialog.cancel();
+        }
         if (!started || e.ACTION !== "add") return;
         if (e.SUBSYSTEM === "block") drive(e);
         else if (e.SUBSYSTEM === "usb" && e.DEVTYPE === "usb_device") usb(e);
@@ -66,8 +70,13 @@ Scope {
         if (what === "nothing") return;
         const name = e.ID_FS_LABEL || e.ID_MODEL || "USB drive";
         if (what === "open") { mount(e.DEVNAME, true); return; }
-        if (dialog) dialog.confirm(null, name + " is plugged in", "Open it in Files? (Settings › Removable drives says what happens next time.)", "Open", () => dw.mount(e.DEVNAME, true));
+        if (!dialog) return;
+        askingDrive = e.DEVPATH || ""; askingDev = e.DEVNAME;
+        dialog.confirm(null, name + " is plugged in", "Open it in Files? (Settings › Removable drives says what happens next time.)", "Open", dw.openIt);
     }
+    property string askingDrive: ""       // the drive the question on the screen is about: its place under /sys, and its name in /dev
+    property string askingDev: ""
+    readonly property var openIt: () => dw.mount(dw.askingDev, true)
     function mount(dev, open) {
         mounter.command = ["python3", dw.files, "mount", dev];
         mounter.open = open;
