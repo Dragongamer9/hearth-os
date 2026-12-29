@@ -70,7 +70,8 @@ while read -r l; do   # xrandr moves the screens so that they begin at 0,0 and a
   layout $l; none; sleep 1; echo "without a primary: $(mons); a game: $(game)"; e=$(xrandr --output $TV --primary 2>&1 | tr '\n' ' ' | tr -s ' ' | cut -c1-130)
   echo "xrandr --primary, cooler and TV $l: $(mons) ${e:-no error}; $(xrandr 2>/dev/null | head -1)"
   [ -n "$e" ] && [ -z "$FAULT" ] && FAULT=$l
-done <<'L'3688,0 2560x1440@119.998Hz 1.5 640,0
+done <<'L'
+3688,0 2560x1440@119.998Hz 1.5 640,0
 3688,0 2560x1440@119.998Hz 1.25 640,0
 0,0 2560x1440@119.998Hz 1.25 640,0
 2048,0 2560x1440@119.998Hz 1.25 0,0
@@ -118,3 +119,4 @@ grep 'Games screen' ~/.local/state/nimbus/settings-events.log | tail -30 | cut -
 end; is "no watcher after signing out" "$(pgrep -fc 'hearth-screens xwatch')" 0
 try "signed in again, settings not put back" false
 end; is "no watcher after signing out again" "$(pgrep -fc 'hearth-screens xwatch')" 0
+echo "EVERYTHING-TRIED"

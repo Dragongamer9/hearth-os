@@ -37,5 +37,5 @@ done
 kill $h 2>/dev/null
 tr -d '\r' < "$S" | sed -n 's/^.*HCI| //p' > "$OUT/result.txt"; cat "$OUT/result.txt"
 split -C 3300 "$OUT/result.txt" "$W/part."; for f in "$W"/part.*; do ann notice "$(sed 's/$/%0A/' "$f" | tr -d '\n' | sed 's/%0A/ ; /g')"; done
-grep -q '^ALL-DONE' "$OUT/result.txt" || { ann error "it didn't get to the end: $(tr -d '\r' < "$S" | tail -25 | tr '\n' '|') $(tail -3 "$OUT/qemu.log")"; exit 1; }
+grep -q '^EVERYTHING-TRIED' "$OUT/result.txt" || { ann error "it didn't get to the end: $(tr -d '\r' < "$S" | tail -25 | tr '\n' '|') $(tail -3 "$OUT/qemu.log")"; exit 1; }
 b=$(grep '^BAD' "$OUT/result.txt"); [ -z "$b" ] || { ann error "$(echo "$b" | tr '\n' ';')"; exit 1; }
