@@ -1,7 +1,7 @@
 #!/bin/bash
 # What the virtual PC shows about the screen games open on (games-screen-vm.yml). ok/BAD lines are the results.
 R=$XDG_RUNTIME_DIR; C=$(ls -d /sys/class/drm/card*-Virtual-1 | head -1); CARD=$(basename "$C" -Virtual-1)
-LCD=Virtual-1; TV=Virtual-2        # (the cooler's is the first screen, as on his PC)
+TV=Virtual-1; LCD=Virtual-2
 ok() { echo "ok $*"; }; bad() { echo "BAD $*"; }
 is() { if [ "$2" = "$3" ]; then ok "$1: $2"; else bad "$1: '$2', should be '$3'"; fi; }
 poke() { udevadm trigger --action=change "/sys/class/drm/$CARD"; }
@@ -25,7 +25,7 @@ saved() {   # his screens: the cooler's at 0,0, the TV beside it. $1: "Put my sc
   echo '{"version":1,"reconnectRestore":'$1',"outputs":{"'$TV'":{"enabled":true,"mode":{"w":2560,"h":1440,"r":119.998},"scale":1.5,"pos":{"x":640,"y":0},"rotation":"normal"},"'$LCD'":{"enabled":true,"scale":1,"pos":{"x":0,"y":0},"rotation":"normal"}}}' > ~/.config/nimbus/screens.json; }
 layout() {   # layout COOLER-POS TV-MODE TV-SCALE TV-POS
   wlr-randr --output $TV --on --mode $2 --scale $3 --pos $4 || echo "note: the TV didn't take $*"
-  wlr-randr --output $LCD --on --mode 640x480 --pos $1 || wlr-randr --output $LCD --on || echo "note: the cooler's screen didn't go on: $(grep -aiE 'error|fail' /tmp/labwc.log | tail -3 | cut -c1-200 | tr '\n' '|')"
+  wlr-randr --output $LCD --on --pos $1 || wlr-randr --output $LCD --on || echo "note: the cooler's screen didn't go on: $(grep -aiE 'error|fail' /tmp/labwc.log | tail -3 | cut -c1-200 | tr '\n' '|')"
   sleep 1; }
 start() {   # start COPY true|false: signing in, up to Mantel being there
   saved $2; unset WAYLAND_DISPLAY DISPLAY
@@ -35,7 +35,9 @@ start() {   # start COPY true|false: signing in, up to Mantel being there
   [ -n "$W" ] && break; echo "note: labwc try $t: $(tail -5 /tmp/labwc.log | cut -c1-160 | tr '\n' '|')"; sleep 5; done
   export WAYLAND_DISPLAY=$W DISPLAY=:0 LABWC_PID=$LAB HEARTH_DESKTOP_PID=$LAB; sleep 2
   [ -n "$W" ] || { bad "labwc didn't start"; return 1; }
+  unplug $TV; sleep 2; plug $TV; sleep 2      # (the TV comes on after the cooler's screen, so X11 lists the cooler's first, as on his PC)
   layout 0,0 2560x1440@119.998Hz 1.5 640,0
+  is "both screens are on" "$(wlr-randr --json | python3 -c 'import json,sys;print(*sorted(o["name"] for o in json.load(sys.stdin) if o["enabled"]))')" "$TV $LCD"
   quickshell -p "$1/hosts/linux/desktop/shell" > /tmp/qs.log 2>&1 & QS=$!
   for i in $(seq 90); do grep -q 'Mantel: loaded in' /tmp/qs.log && break; kill -0 $QS 2>/dev/null || break; sleep 1; done
   grep -o 'Mantel: loaded in.*' /tmp/qs.log | head -1; sleep 8; }
@@ -72,16 +74,16 @@ done <<'L'
 0,0 2560x1440@119.998Hz 1.5 640,0
 0,0 2560x1440@119.998Hz 1.25 640,0
 0,0 2560x1440@119.998Hz 1 640,0
-0,0 3840x2160@60Hz 1 640,0
-0,0 3840x2160@60Hz 1.5 640,0
-0,0 3840x2160@60Hz 2 640,0
+0,0 3840x2160 1 640,0
+0,0 3840x2160 1.5 640,0
+0,0 3840x2160 2 640,0
 2048,0 2560x1440@119.998Hz 1.25 0,0
 0,600 2560x1440@119.998Hz 1.25 640,0
 L
 [ -n "$FAULT" ] && { layout $FAULT; none; sleep 1; }
 echo "before: $(python3 /repo-old/hosts/linux/desktop/shell/hearth-screens xprimary 2>&1 | tail -1 | cut -c1-400)"
 B=$(game); echo "RESULT before, $FAULT: a game opens at $B; primary $(star)"
-case "$B" in 640x480*) ok "the fault shows as the owner had it: $B" ;; *) echo "note: the fault didn't show: $B" ;; esac
+case "$B" in 640x480*) ok "the fault shows as the owner had it: $B" ;; *) bad "the fault didn't show: $B" ;; esac
 if [ -n "$FAULT" ]; then
   python3 /repo/hosts/linux/desktop/shell/hearth-screens xprimary 2>/dev/null | cut -c1-300; fits "the same Xwayland, the new way: a game"; fi
 shut; crash before /repo-old; end
