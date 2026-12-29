@@ -15,10 +15,11 @@ for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-syste
   sudo apt-get install -y -qq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
 sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle 2>/dev/null || true; sudo chmod 666 /dev/dri/* 2>/dev/null
 [ -e /dev/dri/renderD128 ] || { echo "WRONG: no render node on this machine: the desktop couldn't be tried"; exit 1; }
-# (75: QEMU itself says its card stopped drawing. Everything once more on a fresh virtual PC then, and only then; a second time is red.)
-for try in 1 2; do
+# (75: QEMU itself says its card stopped drawing. Everything again on a fresh virtual PC then, and only then: about one
+# in three does. What passes is always one whole try with nothing wrong; a card that breaks four times is red.)
+for try in 1 2 3 4; do
   drives; timeout 1500 python3 "$here/programs/test/person.py" "$out" programs-disk.img programs-stick.img; c=$?
   [ $c = 75 ] || break; echo "the virtual card broke (try $try)"
 done
-[ $c != 75 ] || echo "WRONG: the build machine's virtual card broke twice: the programs weren't tried"
+[ $c != 75 ] || echo "WRONG: the build machine's virtual card broke four times: the programs weren't tried"
 rm -f programs-*.img; exit $c

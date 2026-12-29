@@ -1,6 +1,5 @@
-# Hours less than the whole run: some tests on a system an earlier run built (os-bases/scratch/ci-system.sh), with this branch's own programs
-# and files put in (install/todays-programs.sh). Only on this branch.
-name: Hearth from scratch, tests on a built system
+# The system a whole run built, as it is, started over and over: does it ever hang while starting? Only on this branch.
+name: Hearth from scratch, started over and over
 on:
   push:
     branches: ['hearth/stick-try']
@@ -8,49 +7,31 @@ on:
 permissions: { contents: write, actions: read }
 concurrency: { group: stick-try-parts, cancel-in-progress: true }
 jobs:
-  part:
+  starts:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       matrix:
-        test:
-          - 58-programs a
-          - 58-programs b
-          - 58-programs c
-          - 68-screen-back
-          - 68-screen-back - b
-          - 34-qt-day files
-          - 24-services-person
-    name: "${{ matrix.test }}"
+        how: [kernel, stick]
+        machine: [1, 2, 3, 4]
+    name: "${{ matrix.how }} ${{ matrix.machine }}"
     steps:
       - uses: actions/checkout@v4
-      - name: The system of run 52184885596 with today's programs in it
-        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52184885596" }
+      - name: The system of run 52609970211, as it was built
+        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52609970211" }
+        run: os-bases/scratch/ci-system.sh out
+      - name: Started over and over for an hour
+        env: { MACHINE: "${{ matrix.machine }}", HOW: "${{ matrix.how }}" }
         run: |
-          s=os-bases/scratch; 
-          $s/ci-system.sh out; was="$(stat -c %s out/initramfs.cpio.gz)"
-          bash $s/install/todays-programs.sh out
-          cargo build -q --release --manifest-path $s/services/hearth-sys/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target
-          sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys
-          root="$PWD/out/root"; eval "$(grep "^printf 'NAME=" $s/build.sh | sed 's/ > .*$//')" | sudo tee "$root/etc/os-release"
-          sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-memory "$root/usr/libexec/nimbus/hearth-memory"; sudo install -m644 $s/parity/test/services_check.py "$root/usr/share/hearth/checks/services_check.py"
-          sudo install -m755 os/system_files/usr/libexec/nimbus/hearth-flatpak-setup "$root/usr/libexec/nimbus/hearth-flatpak-setup"; f=$(sudo find "$root" -name apps_check.py | head -1); echo "$f"; sudo install -m644 $s/apps/checks/apps_check.py "$f"
-          n=0; for f in $(sudo find "$root" -name nimbus-session -type f); do sudo install -m755 hosts/linux/session/nimbus-session "$f"; n=$((n+1)); done; [ $n -gt 0 ]
-          for f in $(sudo find "$root" -name hearth-stage -type f); do sudo install -m755 $s/session/hearth-stage "$f"; grep -c 'exec </dev/null' "$f"; done; sudo cp $s/session/first-start/*.qml "$root/usr/share/hearth/first-start/"
-          sudo rm -f out/system*.sqfs
-          (cd out/root && sudo find . \( -path "./usr/share/hearth/proton/GE-*" -o -path "./usr/share/hearth/layers/*" \) -prune -o -print | sudo cpio -o -H newc --quiet -R 0:0 | gzip -6) > initramfs.new
-          mv initramfs.new out/initramfs.cpio.gz; echo "::notice title=The system::start-up file $was bytes before, $(stat -c %s out/initramfs.cpio.gz) now"; df -h / | tail -1; rm -rf target
-      - name: The test, again and again
-        env: { WHAT: "${{ matrix.test }}" }
-        run: |
-          f=0; say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; rm -f "$p"; done; }
-          read -r t part _ <<< "$WHAT"; m=1; case "$t" in first*) part="$part 40" ;; 52*) m=2 ;; 68*) part="" ;; 58*) m=3; part="" ;; esac
-          for i in $(seq $m); do c=0; timeout 6000 bash os-bases/scratch/tests.d/$t.sh out $part > "test-$t-$i.log" 2>&1 || { c=1; f=1; }
-            { echo "$WHAT $i: $([ $c = 0 ] && echo right || echo WRONG)"; tr '\r' '\n' < "test-$t-$i.log" | grep -aE 'WRONG|the virtual card|THE CARD|NOT RIGHT|FAILED|Traceback|FORMAT-LOOP|LOST|FIRST-PAGE|WHO-ASKS|every time|BUSIEST|BUSY|USED|IN-BRUSH|password|came and went|FLATPAK-MADE|Flathub|KEPT at step' | cut -c1-2900 | head -60; } | say "$t $i" notice; done; exit $f
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "part-${{ strategy.job-index }}", retention-days: 7, path: "test-*.log\nhearth-scratch-*.png", if-no-files-found: ignore }
+          c=0; bash os-bases/scratch/tests.d/start-again.sh out "$HOW" 60 > starts.log 2>&1 || c=$?
+          one() { awk 'BEGIN{ORS="%0A"} {print}' "$1" | sed "s/^/::$2 title=$HOW $MACHINE::/"; echo; }
+          { grep -a '^STARTS\|Traceback' starts.log || { echo "it never came to its count: $(grep -a '^SO-FAR' starts.log | tail -1)"; tail -15 starts.log | cut -c1-300; }; } > said; one said notice
+          grep -a 'WRONG' starts.log | cut -c1-3200 > wrong; split -C 3700 wrong wrong.; for f in $(ls wrong.* 2>/dev/null | head -9); do one "$f" error; done
+          exit $c
       - if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: for f in x-*.png; do [ -e "$f" ] || exit 0; mv "$f" "hearth-try-p${{ strategy.job-index }}-$f"; done; gh release upload hearth-scratch-pictures hearth-try-*.png --clobber
+        run: ls hearth-scratch-no-start-*.png 2>/dev/null || exit 0; gh release upload hearth-scratch-pictures hearth-scratch-no-start-*.png --clobber
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "starts-${{ matrix.how }}-${{ matrix.machine }}", retention-days: 7, path: "starts.log\nconsole-*.log\nqemu-*.log\nhearth-scratch-no-start-*.png", if-no-files-found: ignore }
