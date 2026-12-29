@@ -44,7 +44,9 @@ Scope {
     }
     Timer { id: restart; interval: 30000; onTriggered: mon.running = true }
 
+    Component.onCompleted: console.warn('DWATCH here')
     function handle(e) {
+        console.warn('DWATCH', started, e.ACTION, e.SUBSYSTEM, e.DEVTYPE, e.DEVPATH);
         // (the question about a blocked device goes away by itself when the device is allowed somewhere else, or pulled out)
         if (dw.asking && e.SUBSYSTEM === "usb" && ((e.ACTION === "remove" && e.DEVPATH === dw.asking) || (e.ACTION === "add" && (e.DEVPATH || "").startsWith(dw.asking + "/")))) stillBlocked.look(false);
         if (!started || e.ACTION !== "add") return;
@@ -84,27 +86,33 @@ Scope {
         const name = (e.ID_MODEL_FROM_DATABASE || e.ID_MODEL || "USB device").replace(/_/g, " ");
         const kind = /:0301/.test(e.ID_USB_INTERFACES || "") ? "keyboard" : /:0302/.test(e.ID_USB_INTERFACES || "") ? "mouse" : /:03/.test(e.ID_USB_INTERFACES || "") ? "input device"
             : /:08/.test(e.ID_USB_INTERFACES || "") ? "drive" : /:0e/.test(e.ID_USB_INTERFACES || "") ? "webcam" : /:01/.test(e.ID_USB_INTERFACES || "") ? "sound device" : /:06/.test(e.ID_USB_INTERFACES || "") ? "camera or phone" : "device";
-        // USBGuard blocked it (the kernel's authorized flag is 0): ask, whatever the notice switch says.
-        guardCheck.name = name; guardCheck.vp = vp; guardCheck.dev = e.DEVPATH || "/nonexistent";
-        guardCheck.command = ["sh", "-c", 'cat "/sys$1/authorized" 2>/dev/null', "sh", e.DEVPATH || "/nonexistent"];
-        if (!guardCheck.running) guardCheck.running = true;
+        // It's blocked (the kernel's authorized flag is 0): ask, whatever the notice switch says. Whoever blocks it (USBGuard, hearth-sys) does
+        // so a moment after udev has told of it, so this looks a moment later still: looked at straight away, it hardly ever asked.
+        if (e.DEVPATH) { guardCheck.fresh = guardCheck.fresh.concat([{ dev: e.DEVPATH, name: name, vp: vp }]); guardLater.restart(); }
         if (!Settings.usbNotify || dw.seen[vp]) return;
         const ch = {}; ch[vp] = name; writer.merge(ch); dw.seen = Object.assign({}, dw.seen, ch);
         tell.command = ["notify-send", "-a", "Hearth", "-i", "drive-removable-media", "-A", "open=USB devices", "New USB " + kind + ": " + name, "Plugged in for the first time on this PC."];
         if (!tell.running) tell.running = true;
     }
     Process { id: tell; stdout: SplitParser { onRead: l => { if (l.trim() === "open" && dw.settings) dw.settings.open("usb-devices"); } } }
+    Timer { id: guardLater; interval: 1500; onTriggered: guardCheck.look() }
     Process {
         id: guardCheck
-        property string name: ""
-        property string vp: ""
-        property string dev: ""
+        property var fresh: []        // plugged in just now, not looked at yet
+        property var looking: []
+        function look() {
+            if (running) { guardLater.restart(); return; }
+            looking = fresh; fresh = [];
+            command = ["sh", "-c", 'for d; do cat "/sys$d/authorized" 2>/dev/null || echo gone; done', "sh"].concat(looking.map(x => x.dev));
+            running = true;
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (text.trim() !== "0" || !dw.dialog) return;
-                const nm = guardCheck.name;
-                allow.vp = guardCheck.vp; dw.asking = guardCheck.dev;
-                dw.dialog.confirm(null, "Allow " + nm + "?", "This USB device is blocked. Allow it if you plugged it in yourself; it can be allowed for good in Settings › USB devices.",
+                console.warn('DWATCH says', JSON.stringify(text), !!dw.dialog);
+                const says = text.split("\n"), d = guardCheck.looking.find((x, i) => says[i] === "0");
+                if (!d || !dw.dialog) return;
+                allow.vp = d.vp; dw.asking = d.dev;
+                dw.dialog.confirm(null, "Allow " + d.name + "?", "This USB device is blocked. Allow it if you plugged it in yourself; it can be allowed for good in Settings › USB devices.",
                     "Allow", dw.allowIt);
             }
         }

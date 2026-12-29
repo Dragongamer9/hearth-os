@@ -17,6 +17,8 @@ jobs:
         test:
           - 58-programs a
           - 58-programs b
+          - 58-programs c
+          - 58-programs d
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4

@@ -29,7 +29,6 @@ Item {
         return /^[a-z]/.test(n) ? n : "";
     }
     function problem() {
-        console.warn('PAGE', Date.now(), 'asked', full.text.length, name.text, pass.text.length, again.text.length);
         if (full.text.trim() === "") return [full, "Type your name first."];
         if (/[:,]/.test(full.text)) return [full, "Your name can't have a colon or a comma in it."];
         if (!/^[a-z][a-z0-9_-]{0,30}$/.test(name.text)) return [name, "The account name can have small letters, numbers, - and _, and starts with a letter."];
@@ -53,14 +52,12 @@ Item {
         command: ["/bin/hearth-people", "first"]
         stdinEnabled: true
         onStarted: {
-            console.warn('PAGE', Date.now(), 'started', processId, full.text.length, name.text.length, pass.text.length);
             write(JSON.stringify({ full: full.text.trim(), name: name.text, password: pass.text, mode: root.mode }) + "\n");
             // (left open: hearth-people reads one line. Once, on a slow PC, what was sent hadn't arrived, and nobody knows where it went:
             // then it's sent once more by itself, and the log says so.)
         }
         stdout: StdioCollector { id: out }
         onExited: code => {
-            console.warn('PAGE', Date.now(), 'ended', code, out.text);
             stdinEnabled = true;
             let a = {};
             try { a = JSON.parse(out.text); } catch (e) {}
