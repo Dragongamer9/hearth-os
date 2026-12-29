@@ -34,17 +34,25 @@ Scope {
         running: true
         command: ["udevadm", "monitor", "--udev", "--property", "--subsystem-match=block", "--subsystem-match=usb"]
         stdout: SplitParser {
+            // An event ends with an empty line, but SplitParser gives none when two line ends come at once (it steps over the
+            // second, or puts it before the next line): the next event's first line, or a moment without a word, ends it too.
             onRead: l => {
-                if (l.trim() === "") { const e = dw.ev; dw.ev = {}; if (e.ACTION) dw.handle(e); return; }
-                const i = l.indexOf("=");
-                if (i > 0 && !l.startsWith("UDEV ")) { const e = dw.ev; e[l.slice(0, i)] = l.slice(i + 1); dw.ev = e; }
+                const t = l.trim();
+                if (t === "" || l.startsWith("\n") || t.startsWith("UDEV ")) dw.eventEnds();
+                if (t === "") return;
+                const i = t.indexOf("=");
+                if (i > 0 && !t.startsWith("UDEV ")) { const e = dw.ev; e[t.slice(0, i)] = t.slice(i + 1); dw.ev = e; quiet.restart(); }
             }
         }
         onExited: code => { if (code !== 0 && code !== 15) restart.start(); }
     }
+    Timer { id: quiet; interval: 120; onTriggered: dw.eventEnds() }
+    function eventEnds() { const e = dw.ev; dw.ev = {}; quiet.stop(); if (e.ACTION) dw.handle(e); }
     Timer { id: restart; interval: 30000; onTriggered: mon.running = true }
 
+    Component.onCompleted: console.warn('DWATCH here')
     function handle(e) {
+        console.warn('DWATCH', started, e.ACTION, e.SUBSYSTEM, e.DEVTYPE, e.DEVPATH);
         // (the question about a blocked device goes away by itself when the device is allowed somewhere else, or pulled out)
         if (dw.asking && e.SUBSYSTEM === "usb" && ((e.ACTION === "remove" && e.DEVPATH === dw.asking) || (e.ACTION === "add" && (e.DEVPATH || "").startsWith(dw.asking + "/")))) stillBlocked.look(false);
         if (!started || e.ACTION !== "add") return;
@@ -106,6 +114,7 @@ Scope {
         }
         stdout: StdioCollector {
             onStreamFinished: {
+                console.warn('DWATCH says', JSON.stringify(text), !!dw.dialog);
                 const says = text.split("\n"), d = guardCheck.looking.find((x, i) => says[i] === "0");
                 if (!d || !dw.dialog) return;
                 allow.vp = d.vp; dw.asking = d.dev;

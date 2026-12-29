@@ -20,7 +20,7 @@ PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(9)) + st
 SHELL = '/usr/share/nimbus/desktop/shell/'
 PLUG = 'usb-storage,id=stick,drive=st,removable=on,bus=x.0,serial=HEARTHSTICK'
 pc = Pc('programs', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1',
-                     '-device', 'qemu-xhci,id=x', '-blockdev', 'driver=raw,node-name=st,file.driver=file,file.filename=' + STICK, '-device', PLUG, '-device', 'usb-kbd,bus=x.0'], [DISK])
+                     '-device', 'qemu-xhci,id=x', '-blockdev', 'driver=raw,node-name=st,file.driver=file,file.filename=' + STICK, '-device', PLUG, '-device', 'usb-kbd,bus=x.0'], [DISK], gl='plain' not in os.environ.get('WHAT', ''))
 n = 0
 
 
@@ -66,6 +66,8 @@ pc.run('(until [ -d /home/chris ]; do sleep 0.1; done; sleep 0.2; for d in .loca
 # Who asks for GVfs is what's looked at, one and all: it doesn't start while that's looked at (started once, only the first one shows).
 VFS = '/usr/share/dbus-1/services/org.gtk.vfs.Daemon.service'
 pc.run('cp %s /run/vfs; sed -i "s#^Exec=.*#Exec=/bin/false#" %s; grep -c "^Exec=/bin/false" %s' % (VFS, VFS, VFS))
+if 'labwc' in os.environ.get('WHAT', ''):
+    pc.run('(until [ -d /home/chris ]; do sleep 0.1; done; install -d -o 1000 -g 1000 /home/chris/.config /home/chris/.config/nimbus; echo export HEARTH_FIREBOX=off > /home/chris/.config/nimbus/session.conf; chown 1000 /home/chris/.config/nimbus/session.conf) >/dev/null 2>&1 &')
 pc.type('Chris Test')
 pc.key('ret', 'ret')
 pc.type(PASSWORD)
@@ -128,6 +130,8 @@ time.sleep(6)
 pc.picture('hearth-scratch-programs-blocked')
 r = said(me(found)[0])
 stick = next((d for d in r.get('devices', []) if (d.get('guard') or {}).get('target') == 'block'), {})
+if 'whole' not in os.environ.get('WHAT', ''):
+  exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hunt.py')).read())
 check('Settings says so', bool(stick), r)
 # The desktop's own question about it is on the screen. Allowed somewhere else, it isn't a question any more: it goes by itself, and nothing
 # may be left on the screen that asks for a password later.

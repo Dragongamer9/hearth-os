@@ -15,10 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         test:
-          - 58-programs a
-          - 58-programs b
-          - 58-programs c
-          - 58-programs d
+          - 58-programs fire1
+          - 58-programs fire2
+          - 58-programs labwc
+          - 58-programs plain
+          - 58-programs whole
+          - 58-programs whole2
     name: "${{ matrix.test }}"
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +42,7 @@ jobs:
         env: { WHAT: "${{ matrix.test }}" }
         run: |
           f=0; say() { split -C 3700 - "/tmp/$1."; for p in "/tmp/$1".*; do [ -s "$p" ] && { awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::$2 title=$1::/"; echo; }; rm -f "$p"; done; }
-          read -r t part _ <<< "$WHAT"; m=1; case "$t" in first*) part="$part 40" ;; 58*) m=5; part="" ;; esac
+          read -r t part _ <<< "$WHAT"; m=1; case "$t" in first*) part="$part 40" ;; 58*) m=3; part="" ;; esac
           for i in $(seq $m); do c=0; timeout 6000 bash os-bases/scratch/tests.d/$t.sh out $part > "test-$t-$i.log" 2>&1 || { c=1; f=1; }
             { echo "$WHAT $i: $([ $c = 0 ] && echo right || echo WRONG)"; tr '\r' '\n' < "test-$t-$i.log" | grep -aE 'WRONG|NOT RIGHT|FAILED|Traceback|FORMAT-LOOP|LOST|FIRST-PAGE|WHO-ASKS|every time|BUSIEST|BUSY|USED|IN-BRUSH|password|came and went|FLATPAK-MADE|Flathub|KEPT at step' | cut -c1-2900 | head -60; } | say "$t $i" notice; done; exit $f
       - uses: actions/upload-artifact@v4
