@@ -3,7 +3,7 @@
 name: Hearth from scratch, licenses and sources
 on:
   push:
-    branches: ['hearth/scratch-out']
+    branches: ['hearth/scratch-out', 'hearth/licenses-try']
     paths: ['.github/workflows/scratch-sources.yml']
 permissions: { contents: write, actions: read }
 concurrency: { group: scratch-sources, cancel-in-progress: true }
@@ -32,4 +32,4 @@ jobs:
           rm "$(ls bundle/crates/*.crate | head -1)"; echo x >> "$(ls bundle/*-zlib-*.tar.* | head -1)"; if python3 -B os-bases/scratch/sources/sources.py check bundle > b2.log 2>&1; then echo "::error::a broken bundle passed"; exit 1; fi; grep -v '^::' b2.log | head -5
       - uses: actions/upload-artifact@v4
         with: { name: licenses-built, path: "built.tar.zst", retention-days: 30, compression-level: 0 }
-# (try 7)
+# (try 8)
