@@ -159,6 +159,11 @@
       "channel": "announcements",
       "pin": false,
       "text": "# The Hearth Discord is open\n\nThis is the new home for Hearth OS and everything Hearth Organization makes. Releases are posted here, and every Hearth Store update shows up in #store-updates by itself.\n\nSay hi in #general, and tell us what you'd like Hearth to do next in #ideas."
+    },
+    {
+      "channel": "announcements",
+      "pin": false,
+      "text": "# Hearth OS is now Brackhorn\n\nSorry for the sudden change. We've been building our own Linux from scratch, and it deserved a name of its own.\n\n• Same team, same server. You don't have to do anything.\n• If you're on Hearth OS, it keeps working.\n• The new system and its new desktop are being made right now. Pictures soon.\n\nThe new site: https://brackhorn.github.io/Website/\nFollow along: <https://github.com/Brackhorn>"
     }
   ],
   "server": {
