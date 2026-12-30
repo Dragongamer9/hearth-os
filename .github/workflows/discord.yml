@@ -1,4 +1,4 @@
-# The Hearth Organization Discord server: a push to the `discord` branch that changes .github/discord or this setup
+# The Brackhorn Discord server: a push to the `discord` branch that changes .github/discord or this setup
 # builds what's missing (.github/scripts/discord-setup.py). With "apply": false it only says what it would do. The
 # bot's token is the DISCORD_BOT_TOKEN secret, read only by that step.
 name: Discord server

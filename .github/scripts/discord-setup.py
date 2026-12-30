@@ -1,12 +1,14 @@
 #!/usr/bin/python3
-"""Builds the Hearth Organization Discord server from .github/discord/server.json (discord.yml runs it).
+"""Builds the Brackhorn Discord server from .github/discord/server.json (discord.yml runs it).
 
 Only adds what's missing (found by name): roles, categories, channels in them, and the first messages (posted once,
-when the bot hasn't posted that message there yet). It never deletes, renames or edits anything already there, so
-running it again is safe. With "apply": false in server.json it only says what it would do (a trial).
+when the bot hasn't posted that message there yet). It renames what has a "was" in server.json, changes a topic only
+while it's still the one written before ("topic_was"), and edits only the bot's own messages. It never deletes
+anything, so running it again is safe. With "apply": false in server.json it only says what it would do (a trial).
 
 The bot's token comes from the DISCORD_BOT_TOKEN secret, read only here, from the environment; it's never printed.
 """
+import base64
 import json
 import os
 import sys
@@ -24,7 +26,8 @@ def note(kind, msg):
     print(f"::{kind} title=Discord::{msg}")
 
 
-def call(method, path, body=None):
+def call(method, path, body=None, soft=False):
+    """soft: what Discord refuses is said, and the rest goes on (None comes back as False)."""
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
     req = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
     req.add_header("Authorization", "Bot " + token)
@@ -42,6 +45,9 @@ def call(method, path, body=None):
                 wait = float(json.loads(e.read() or b"{}").get("retry_after", 2))
                 time.sleep(wait + 0.5)
                 continue
+            if soft:
+                note("warning", f"{method} {path.split('?')[0]} was refused ({e.code}): {e.read()[:200].decode(errors='replace')}")
+                return False
             raise SystemExit(f"::error title=Discord::{method} {path.split('?')[0]} answered {e.code}: {e.read()[:300].decode(errors='replace')}")
     raise SystemExit("::error title=Discord::Discord kept saying slow down")
 
@@ -90,7 +96,39 @@ def main():
         elif not r:
             did.append(f"the {role} role for {'the server owner' if role == 'Owner' else 'the bot'}")
 
+    # the names from before become the new ones (the trial goes on as if they had)
+    srv = plan.get("server") or {}
+    folder = os.path.join(os.path.dirname(__file__), "..", "discord")
+    if srv and srv["was"].lower() in full["name"].lower():
+        did.append(f"the server's name and picture ({full['name']} to {srv['name']})")
+        if apply:
+            pic = "data:image/png;base64," + base64.b64encode(open(os.path.join(folder, srv["icon"]), "rb").read()).decode()
+            if call("PATCH", f"/guilds/{gid}", {"name": srv["name"], "icon": pic}, soft=True) is False:
+                did[-1] = "NOT the server's name and picture (the bot needs Manage Server)"
+    if srv and me["username"] != srv["bot"]:
+        did.append(f"the bot's name ({me['username']} to {srv['bot']})")
+        if apply:
+            pic = "data:image/png;base64," + base64.b64encode(open(os.path.join(folder, srv["icon"]), "rb").read()).decode()
+            if call("PATCH", "/users/@me", {"username": srv["bot"], "avatar": pic}, soft=True) is False:
+                did[-1] = "NOT the bot's name"
     chans = call("GET", f"/guilds/{gid}/channels")
+    for want, kinds in [(c, (CATEGORY,)) for c in plan["categories"]] + [(ch, (TEXT, NEWS)) for c in plan["categories"] for ch in c["channels"]]:
+        for c in chans:
+            if c["type"] not in kinds:
+                continue
+            body = {}
+            if want.get("was") and c["name"].lower() == want["was"].lower() and not any(x["name"].lower() == want["name"].lower() for x in chans if x["type"] in kinds):
+                body["name"] = want["name"]
+            if want.get("topic_was") and c["name"] in (want["name"], want.get("was")) and (c.get("topic") or "") == want["topic_was"]:
+                body["topic"] = want["topic"]
+            if body:
+                did.append(f"{c['name']}: " + ", ".join(f"{k} “{v}”" for k, v in body.items()))
+                if not apply or call("PATCH", f"/channels/{c['id']}", body, soft=True) is not False:
+                    c.update(body)
+    left = [x["name"] + (f" ({x['topic']})" if x.get("topic") else "") for x in chans if "hearth" in (x["name"] + (x.get("topic") or "")).lower()]
+    left += ["role " + n for n in roles if "hearth" in n.lower()]
+    if left:
+        note("notice", "Still says Hearth: " + " · ".join(left))
     cats = {c["name"].lower(): c for c in chans if c["type"] == CATEGORY}
     by_name = {c["name"]: c for c in chans if c["type"] in (TEXT, NEWS)}
     owner = roles.get("Owner")
@@ -118,14 +156,14 @@ def main():
     for m in plan["messages"]:
         ch = by_name.get(m["channel"])
         first = m["text"].splitlines()[0]
-        if ch and apply:
-            old = call("GET", f"/channels/{ch['id']}/messages?limit=50")
-            if any(x["author"]["id"] == me["id"] and x["content"].splitlines()[:1] == [first] for x in old):
-                continue
-        elif ch:
-            # not applying: say it would post, unless it already did
-            old = call("GET", f"/channels/{ch['id']}/messages?limit=50")
-            if any(x["author"]["id"] == me["id"] and x["content"].splitlines()[:1] == [first] for x in old):
+        if ch:
+            old = [x for x in call("GET", f"/channels/{ch['id']}/messages?limit=50") if x["author"]["id"] == me["id"]]
+            mine = next((x for x in old if x["content"].splitlines()[:1] in ([first], [m.get("was")])), None)
+            if mine:
+                if m.get("was") and mine["content"] != m["text"]:
+                    did.append(f"the bot's own message in #{m['channel']}, with the new name")
+                    if apply:
+                        call("PATCH", f"/channels/{ch['id']}/messages/{mine['id']}", {"content": m["text"]}, soft=True)
                 continue
         did.append(f"message “{first.lstrip('# ')}” in #{m['channel']}" + (" (pinned)" if m.get("pin") else ""))
         if apply and ch:
@@ -136,7 +174,7 @@ def main():
     if not did:
         note("notice", "Everything in server.json is already there: nothing to do")
     for i in range(0, len(did), 10):
-        note("notice", ("Made: " if apply else "Would make: ") + " · ".join(did[i:i + 10]))
+        note("notice", ("Done: " if apply else "Would do: ") + " · ".join(did[i:i + 10]))
     if not community:
         note("notice", "Community isn't on yet, so #announcements is a normal channel (turn on Server Settings › Enable Community first if you want people to follow it)")
     return 0

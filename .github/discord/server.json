@@ -1,45 +1,170 @@
 {
-  "about": "The Hearth Organization Discord server, built by .github/scripts/discord-setup.py (discord.yml). Only adds what's missing; never deletes or renames anything. apply false: it only says what it would do.",
-  "apply": true,
+  "about": "The Brackhorn Discord server, built by .github/scripts/discord-setup.py (discord.yml). Adds what's missing and renames what \"was\" says; never deletes anything. apply false: it only says what it would do.",
+  "apply": false,
   "roles": [
-    {"name": "Owner", "color": "#ff8a3d", "hoist": true},
-    {"name": "Tester", "color": "#3fd1c6", "hoist": true},
-    {"name": "Member", "color": "#b4a596", "hoist": false},
-    {"name": "Bot", "color": "#7d7268", "hoist": false}
+    {
+      "name": "Owner",
+      "color": "#ff8a3d",
+      "hoist": true
+    },
+    {
+      "name": "Tester",
+      "color": "#3fd1c6",
+      "hoist": true
+    },
+    {
+      "name": "Member",
+      "color": "#b4a596",
+      "hoist": false
+    },
+    {
+      "name": "Bot",
+      "color": "#7d7268",
+      "hoist": false
+    }
   ],
   "categories": [
-    {"name": "Start here", "channels": [
-      {"name": "welcome", "topic": "Start here: what Hearth is and where everything is", "readonly": true},
-      {"name": "rules", "topic": "Be kind, stay on topic, no piracy", "readonly": true},
-      {"name": "announcements", "topic": "Hearth OS releases and big news", "readonly": true},
-      {"name": "store-updates", "topic": "Every Hearth Store update, posted by itself", "readonly": true}
-    ]},
-    {"name": "Hearth OS", "channels": [
-      {"name": "general", "topic": "Anything Hearth"},
-      {"name": "help", "topic": "Something not working? Ask here. Settings › Help › Send logs gives a code to paste."},
-      {"name": "bug-reports", "topic": "What happened, what you expected, your device and your Hearth OS version"},
-      {"name": "ideas", "topic": "What should Hearth do next?"},
-      {"name": "screenshots", "topic": "Show off your desktop, your setup and your games"}
-    ]},
-    {"name": "Store and apps", "channels": [
-      {"name": "hearth-store", "topic": "The Hearth Store and its apps"},
-      {"name": "mod-manager", "topic": "Mod Manager: modlists, Wabbajack, Nexus"},
-      {"name": "hearth-forge", "topic": "Hearth Forge: 3D models from a picture"},
-      {"name": "hearth-memory", "topic": "Hearth Memory: RAM and graphics memory"}
-    ]},
-    {"name": "Games", "channels": [
-      {"name": "noclip-protocol", "topic": "Noclip Protocol: SCP and the Backrooms"},
-      {"name": "iron-horizon", "topic": "Iron Horizon: American railroads"},
-      {"name": "gravesleep", "topic": "Gravesleep: knights and the Black Death"}
-    ]},
-    {"name": "Dev", "channels": [
-      {"name": "hearth-engine", "topic": "Hearth Engine, the game engine behind our games"},
-      {"name": "dev-log", "topic": "What's being built, as it's built", "readonly": true}
-    ]}
+    {
+      "name": "Start here",
+      "channels": [
+        {
+          "name": "welcome",
+          "topic": "Start here: what Brackhorn is and where everything is",
+          "readonly": true,
+          "topic_was": "Start here: what Hearth is and where everything is"
+        },
+        {
+          "name": "rules",
+          "topic": "Be kind, stay on topic, no piracy",
+          "readonly": true
+        },
+        {
+          "name": "announcements",
+          "topic": "Brackhorn OS releases and big news",
+          "readonly": true,
+          "topic_was": "Hearth OS releases and big news"
+        },
+        {
+          "name": "store-updates",
+          "topic": "Every Store update, posted by itself",
+          "readonly": true,
+          "topic_was": "Every Hearth Store update, posted by itself"
+        }
+      ]
+    },
+    {
+      "name": "Brackhorn OS",
+      "channels": [
+        {
+          "name": "general",
+          "topic": "Anything Brackhorn",
+          "topic_was": "Anything Hearth"
+        },
+        {
+          "name": "help",
+          "topic": "Something not working? Ask here. Settings › Help › Send logs gives a code to paste."
+        },
+        {
+          "name": "bug-reports",
+          "topic": "What happened, what you expected, your device and your version",
+          "topic_was": "What happened, what you expected, your device and your Hearth OS version"
+        },
+        {
+          "name": "ideas",
+          "topic": "What should Brackhorn do next?",
+          "topic_was": "What should Hearth do next?"
+        },
+        {
+          "name": "screenshots",
+          "topic": "Show off your desktop, your setup and your games"
+        }
+      ],
+      "was": "Hearth OS"
+    },
+    {
+      "name": "Store and apps",
+      "channels": [
+        {
+          "name": "brackhorn-store",
+          "topic": "The Brackhorn Store and its apps",
+          "topic_was": "The Hearth Store and its apps",
+          "was": "hearth-store"
+        },
+        {
+          "name": "mod-manager",
+          "topic": "Mod Manager: modlists, Wabbajack, Nexus"
+        },
+        {
+          "name": "brackhorn-forge",
+          "topic": "Brackhorn Forge: 3D models from a picture",
+          "topic_was": "Hearth Forge: 3D models from a picture",
+          "was": "hearth-forge"
+        },
+        {
+          "name": "brackhorn-memory",
+          "topic": "Brackhorn Memory: RAM and graphics memory",
+          "topic_was": "Hearth Memory: RAM and graphics memory",
+          "was": "hearth-memory"
+        }
+      ]
+    },
+    {
+      "name": "Games",
+      "channels": [
+        {
+          "name": "noclip-protocol",
+          "topic": "Noclip Protocol: SCP and the Backrooms"
+        },
+        {
+          "name": "iron-horizon",
+          "topic": "Iron Horizon: American railroads"
+        },
+        {
+          "name": "gravesleep",
+          "topic": "Gravesleep: knights and the Black Death"
+        }
+      ]
+    },
+    {
+      "name": "Dev",
+      "channels": [
+        {
+          "name": "brackhorn-engine",
+          "topic": "Brackhorn Engine, the game engine behind our games",
+          "topic_was": "Hearth Engine, the game engine behind our games",
+          "was": "hearth-engine"
+        },
+        {
+          "name": "dev-log",
+          "topic": "What's being built, as it's built",
+          "readonly": true
+        }
+      ]
+    }
   ],
   "messages": [
-    {"channel": "welcome", "pin": true, "text": "# Welcome to Hearth 🔥\n\n**Hearth OS** is a free, SteamOS-style operating system for PCs, handhelds and TVs: Steam's Game Mode for playing, and a full desktop for everything else. Everything updates through the **Hearth Store**, and nothing restarts your PC by itself.\n\nHearth Organization also makes **Hearth Engine** and our games: **Noclip Protocol**, **Iron Horizon** and **Gravesleep**.\n\n**Get started**\n• Download: https://hearthos.fun\n• Read the rules in #rules\n• Need help? Ask in #help\n• Found a bug? Tell us in #bug-reports\n• New releases land in #announcements, app updates in #store-updates\n\nGlad you're here."},
-    {"channel": "rules", "pin": true, "text": "# Rules\n\n1. **Be kind.** No harassment, hate or personal attacks.\n2. **Stay on topic** in each channel. #general is for everything else.\n3. **No piracy.** No cracked games, keys or links to them.\n4. **No spam or ads**, and no DMing people to sell things.\n5. **Keep it safe for work.** No NSFW pictures or links.\n6. **Never share passwords, tokens or keys**, yours or anyone's. Hearth will never ask for them.\n7. **Bug reports:** say what happened, what you expected, your device and your Hearth OS version. A Send logs code helps a lot.\n\nBreaking the rules can get your messages removed or you removed from the server."},
-    {"channel": "announcements", "pin": false, "text": "# The Hearth Discord is open\n\nThis is the new home for Hearth OS and everything Hearth Organization makes. Releases are posted here, and every Hearth Store update shows up in #store-updates by itself.\n\nSay hi in #general, and tell us what you'd like Hearth to do next in #ideas."}
-  ]
+    {
+      "channel": "welcome",
+      "pin": true,
+      "text": "# Welcome to Brackhorn\n\n**Brackhorn OS** is a free Linux made from scratch for gaming PCs and handhelds: Steam's Game Mode for playing, and a desktop of its own for everything else. It used to be called **Hearth OS**. The first Brackhorn version is being made right now.\n\nWe also make **Brackhorn Engine** and our games: **Noclip Protocol**, **Iron Horizon** and **Gravesleep**.\n\n**Get started**\n• Follow along: <https://github.com/Brackhorn>\n• Already on Hearth OS? It keeps working, and its downloads are still at <https://hearthos.fun>\n• Read the rules in #rules\n• Need help? Ask in #help\n• Found a bug? Tell us in #bug-reports\n• News lands in #announcements, app updates in #store-updates\n\nGlad you're here.",
+      "was": "# Welcome to Hearth 🔥"
+    },
+    {
+      "channel": "rules",
+      "pin": true,
+      "text": "# Rules\n\n1. **Be kind.** No harassment, hate or personal attacks.\n2. **Stay on topic** in each channel. #general is for everything else.\n3. **No piracy.** No cracked games, keys or links to them.\n4. **No spam or ads**, and no DMing people to sell things.\n5. **Keep it safe for work.** No NSFW pictures or links.\n6. **Never share passwords, tokens or keys**, yours or anyone's. Brackhorn will never ask for them.\n7. **Bug reports:** say what happened, what you expected, your device and your version. A Send logs code helps a lot.\n\nBreaking the rules can get your messages removed or you removed from the server.",
+      "was": "# Rules"
+    },
+    {
+      "channel": "announcements",
+      "pin": false,
+      "text": "# The Hearth Discord is open\n\nThis is the new home for Hearth OS and everything Hearth Organization makes. Releases are posted here, and every Hearth Store update shows up in #store-updates by itself.\n\nSay hi in #general, and tell us what you'd like Hearth to do next in #ideas."
+    }
+  ],
+  "server": {
+    "was": "Hearth",
+    "name": "Brackhorn",
+    "icon": "icon.png",
+    "bot": "Brackhorn BOT"
+  }
 }
