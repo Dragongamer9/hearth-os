@@ -1,0 +1,14 @@
+has libgbm.so.1
+has libseat.so.1
+has libudev.so.1
+has libinput.so.10
+has libxkbcommon.so.0
+has libgcc_s.so.1
+has libm.so.6
+has libc.so.6
+has ld-linux-x86-64.so.2
+has libxkbcommon.so.0
+has libgcc_s.so.1
+has libm.so.6
+has libc.so.6
+has ld-linux-x86-64.so.2

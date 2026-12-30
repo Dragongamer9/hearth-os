@@ -1,0 +1,157 @@
+[  28 s] ok    it starts
+[  31 s] ok    the first start's page
+[  44 s] ok    Brackhorn Desktop runs after signing in
+[  59 s] ok    and keeps running
+[  63 s] QEMU has no picture of this card (mp /home/runner/work/hearth-os/hearth-os/desk-card-1-desktop.ppscreendump /home/runner/work/hearth-os/hearth-os/desk-card-1-desktop.ppm Error: no surface (qemu)): taken inside from here on
+[  87 s] picture desk-card-1-desktop.png (451 different colours looked at, 18978 dots of red); on it: ey POX mar s — aie 7 -: o.606Ud 3 & / TTT ) yp N eR sae \' a / 4 Wo 8 yoe here to search oo % & 2/30/2026 /
+[  87 s] ok    the desktop is on the screen
+[  88 s] the mouse: iininfinfoinfo info minfo miinfo micinfo mice Mouse #2: QEMU PS/2 Mouse * Mouse #4: QEMU Virtio Tablet (absolute) (qemu)
+hearth-capture-app hearth-controller-lab hearth-file-chooser hearth-files-app hearth-gamestore hearth-gamma hearth-ideas-app hearth-layout hearth-mods hearth-notes-app hearth-pad-host hearth-reliability-history hearth-resmon-app hearth-saves hearth-server-app hearth-settings-app hearth-store-app hearth-system-restore hearth-task-manager 64
+/usr/share/applications/hearth-settings.desktop
+/usr/share/applications/hearth-store.desktop
+Exec=brackhorn-settings %u
+Exec=/usr/bin/hearth-filemanager %U
+Exec=/usr/bin/hearth-settings
+Exec=/usr/bin/hearth-store-app
+Exec=/usr/bin/hearth-store-app --page updates
+Usage: grim [options...] [output-file]
+compositor doesn't support wlr-output-management-unstable-v1
+[  88 s] ok    a program can picture the screen
+[  88 s] ok    and a part of it
+[  88 s] ok    it says it is up
+[ 113 s] picture desk-card-2-menu.png (365 different colours looked at, 20518 dots of red); on it: ———_— =~ al Sy _ _ _ \T 11 Pinned CT ( Accessibility >- = Archives Files Brackhorn Termi... Settings Bluetooth oon a on . > Brackhorn Terminal Photos Videos Calculator Tay, ya Cadence w Calculator Archives Calendar Camera Clock Contacts Controller Lab © Disk Usage 12:03 PM Type here to search ao $a 0 12/30/2026 / - . -_ al Ga= Pinned Qo . O Accessibility = > 5d Archives Files Brackhorn Termi... Settings . . Bluetooth = a . > Brackhorn Terminal Photos Videos Calculator lhe Cadence w Calculator Archives Calendar Camera Clock Contacts Controller Lab &} D © ¢ Disk Usage . 12:03 PM 8% Sy’ Qs Type here to search 12/30/2026 /
+[ 125 s] ok    files opens a window
+[ 137 s] ok    settings opens a window
+[ 155 s] picture desk-card-3-windows.png (236 different colours looked at, 9964 dots of red); on it: x Hearth Settings Qo x Chris Test Home © Administrator - hearth This PC o hearth hearth Red Hat, Inc. Virtio 1.0 GPU (rev 01) - AMD EPYC 9V74 80-Core Processor Q Finda setting About this PC | a Home o System = = Wi-Fi Updates Bluetooth 3 Bluetooth & devices Wired - connected & Up to date 3 None on this PC — — Network & internet Personalization Recommended settings a = Apps Night light Accounts iS Warmer colours from sunset to sunrise of @ Time & language Light mode while you play Gaming & Game Mode oye) Big home server jobs wait until your game ends Accessibility Privacy & security Start in 10) Desktop Mode ~ What this PC opens when it turns on Updates Hearth 2 Your devirec (@) Select Back @
+[ 158 s] ok    the Windows key and L lock the screen
+[ 178 s] picture desk-card-4-locked.png (363 different colours looked at, 16561 dots of red); on it: >, Y SS AZ i 12:04 Wednesday, December 30 / <7 “Bi | Pa 12:04 Wednesday, December 30 /
+[ 183 s] ok    a wrong password keeps it locked
+[ 202 s] picture desk-card-5-wrong.png (363 different colours looked at, 15310 dots of red); on it: >, Y ~~ ~ Q | 12:04 Wednesday, December 30 / <7 “Bi 12:04 Wednesday, December 30 /
+[ 211 s] ok    the right one opens it
+[ 229 s] picture desk-card-6-open.png (236 different colours looked at, 9964 dots of red); on it: x Hearth Settings Qo x Chris Test Home © Administrator - hearth This PC o hearth hearth Red Hat, Inc. Virtio 1.0 GPU (rev 01) - AMD EPYC 9V74 80-Core Processor Q Finda setting About this PC | a Home o System = = Wi-Fi Updates Bluetooth 3 Bluetooth & devices Wired - connected & Up to date 3 None on this PC — — Network & internet Personalization Recommended settings a = Apps Night light Accounts iS Warmer colours from sunset to sunrise of @ Time & language Light mode while you play Gaming & Game Mode oye) Big home server jobs wait until your game ends Accessibility Privacy & security Start in 10) Desktop Mode ~ What this PC opens when it turns on Updates Hearth 2 Your devirec (@) Select Back @
+[ 229 s] ok    and nothing was opened from behind the lock
+[ 239 s] ok    the new Settings opens
+[ 258 s] picture desk-card-8-settings.png (205 different colours looked at, 11932 dots of red); on it: . @ Settings o x Q. Find a setting Display G1 system Main screen . . TJ Move screens around 22-inch, 1920 = 1080 at 75 Hz. Only one screen is plugged in. oe Sound Size of everything 125% 150% 175% 200% Network Bigger text, windows and buttons Bluetooth Resolution 1920x1080 ~ Printers Mouse and keyboard Refresh rate 75 Hz Ww Personalization Apps HDR This screen can't show HDR. Accounts Time and language Normal brightness while HDR is on 203 Turn HDR on te change this. Accessibility Smooth refresh (VRR) Privacy and security This screen can't do it. CG Updates Brackhorn From Brackhorn & Game Mode Night light 54 Remote play This graphics card can't change a screen's colors. > A Your devices Turn
+the desktop says: Virtual-1 1920x1080@74.998 x1.0 [0, 0, 1920, 1080] 27 modes: 5120x2160@50.000 4096x2160@50.000 3840x2160@60.000 3840x2160@59.940 3840x2160@50.000 2560x1080@50.000 kept
+[ 262 s] ok    Settings makes everything bigger
+[ 274 s] picture desk-card-9-bigger.png (68 different colours looked at, 4964 dots of red); on it: c:3 Settings 0 x Q. Find a setting Display GI System ade Main screen Move screens around -O- Ts. Display os 22-inch, 1920 x 1080 at 75 Hz. Only one screen is plugged in. Sound cq) Size of everything oe Network Bigger text, windows and buttons 100% 125% 175% 200% Bluetooth Resolution 1920x1080 wv Printers Mouse and keyboard Refresh rate 75 Hz Mw Personalization oo oo oo Apps HDR This screen can't show HDR. Accounts Normal brightness while HDR is on Time and language 203 Turn HDR on to change this. Accessibility Smooth refresh (VRR) Privacy and security This screen can't do it. C Updates Brackhorn From Brackhorn &) Game Mode Night liaht _ 12:05 PM ws WW’ Q_ Type here to search om & 12/30/2026 
+[ 278 s] ok    and back
+[ 281 s] ok    what the screen can't do is said
+[ 285 s] ok    another resolution is tried
+[ 386 s] picture desk-card-10-keep.png (2201 different colours looked at, 144881 dots of red); on it: @ Settings o x ™ Q Find a sett [a] Display tI System Main screen 1 TJ “o- 7 Display 22-inch, 5120 « 2160 at 50 Hz. Only one screen is plugged in. Sound eh = Size of everything 125% 150% 75% 200% Network Bigger text, windows and buttons a ¥ Bluetooth Resolution 5120 x 2160 ~~ Printers Keep it like this? Mouse and keyboard Refresh ra The screen goes back to how it was in 8 seconds. i This screen ; Personalization = oo Go back oo Apps HDR This screen Accounts 7, ane, Time and language Normal brightness while HDR is on Turn HDR on to change this. - Accessibility aa Privacy and security Smooth refresh (VRR) a This screen can't do it. CG Updates { ” 6 Brackhom From Brackhorn _ ei me \ fo) oo @ & G
+[ 402 s] ok    and goes back by itself when nobody keeps it
+[ 410 s] ok    or stays when it is kept
+[display.Virtual-1]
+mode = "1920x1080@74.998"
+scale = 1.0
+vrr = "auto"
+hdr = false
+sdr_white_nits = 203.0
+enabled = true
+config.toml  config.toml.bak
+[ 421 s] ok    Game Mode without Steam: the desktop comes back
+[ 422 s] ok    and the reason is told once
+[ 451 s] picture desk-card-11-needs-steam.png (453 different colours looked at, 20078 dots of red); on it: a Z | o~ | ie TA 7 aa S ———e — aie ee ys : Game Mode needs Steam Click here to get it. Steam isn't on this PC yet. Get it in the Hearth Store, open it and sign in once, then switch to Game Mode. 12:08 PM Sy’ Qs Type here to search o.606Ud $a 0 12/30/2026 / = 7 SE — sae au oy ee Game Mode needs Steam Click here to get it. Steam isn't on this PC yet. Get it in the Hearth Stere, open it and sign in once, then switch to Game Mode. . 12:08 PM = 4 W Q. Type here to search 12/30/2026 /
+[ 451 s] ok    in words on the screen
+[ 452 s] ok    a click on it opens Steam's page in the Store
+[ 476 s] picture desk-card-12-steam-page.png (274 different colours looked at, 17745 dots of red); on it: Ht o Oo x S| Hearth Store | Everything e Hearth e Flatpak © Appimage | @ Search every store at once = Library © . . © Steam Valve Description Additional information Steam itself, straight from Valve: Hearth downloads Valve's launcher, checks it and sets Steam Made by Released up in your home folder. The first time you open it, it downloads the rest of itself and shows its Valve — own sign-in; Hearth never signs in for you and never sees your password. Sign in once here on the desktop and Game Mode is ready too. Windows games run with Proton, Steam's own or the Installs as Needs one that comes with Hearth. Steam updates itself. Uninstalling it leaves your games and saves Valve's own files in 
+[ 476 s] at rest:
+Brackhorn Desktop used 0% of one processor in 20 s at rest
+VmRSS:	  115680 kB
+cat: /tmp/files.log: No such file or directory
+$ tail -40 /home/*/.local/share/nimbus/session.log
+2026-12-30 12:02:14 desktop mode
+2026-12-30 12:02:15 desktop mode: Brackhorn Desktop
+2026-12-30 12:02:15 desktop mode: running after 1s
+2026-12-30 12:02:15 brackhorn: up after 0s
+steam warm: no Steam here
+2026-12-30 12:08:31 brackhorn ended (code 0)
+2026-12-30 12:08:31 switching to steam
+2026-12-30 12:08:31 starting steam mode
+2026-12-30 12:08:31 steam game mode
+2026-12-30 12:08:31 steam game mode: Steam isn't on this PC yet. Get it in the Hearth Store, open it and sign in once, then switch to Game Mode; Desktop Mode instead
+2026-12-30 12:08:31 switching to desktop
+2026-12-30 12:08:32 starting desktop mode
+2026-12-30 12:08:32 desktop mode
+2026-12-30 12:08:32 desktop mode: Brackhorn Desktop
+2026-12-30 12:08:32 desktop mode: running after 0s
+2026-12-30 12:08:32 brackhorn: up after 0s
+$ tail -c 6000 /home/*/.local/share/nimbus/brackhorn.log
+--- 2026-12-30 12:02:15 Desktop Mode (Brackhorn Desktop)
+--- 2026-12-30 12:08:32 Desktop Mode (Brackhorn Desktop)
+$ cat /home/*/.local/state/brackhorn/*.log | tail -c 6000
+2026-12-30T12:08:32.483581Z  INFO brackhorn: starting Brackhorn version="0.1.0" nested=false
+2026-12-30T12:08:32.483819Z  INFO brackhorn::config: loaded config file="/home/chris/.config/brackhorn/config.toml"
+2026-12-30T12:08:32.486415Z  INFO brackhorn::backend::udev: using GPU primary=card0
+2026-12-30T12:08:32.486851Z  WARN smithay::backend::drm::device::fd: Unable to become drm master, assuming unprivileged mode
+2026-12-30T12:08:32.522306Z  INFO brackhorn::state: listening on wayland socket socket="wayland-1"
+2026-12-30T12:08:32.749434Z  INFO brackhorn::theme: generated palette seed="#3c1c1b" primary="#f7630c"
+2026-12-30T12:08:32.750904Z  INFO brackhorn::backend::udev: explicit sync enabled
+2026-12-30T12:08:32.751849Z  INFO brackhorn::backend::udev: connecting output name="Virtual-1" make="RHT" model="QEMU Monitor" mode=(1920, 1080) refresh=74.998
+2026-12-30T12:08:32.753912Z  INFO brackhorn::backend::udev: output ready name="Virtual-1" format=DrmFourcc(XR24) hdr=false scale=1.0
+2026-12-30T12:08:32.756277Z  INFO brackhorn::session: exported session environment vars=["WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "XDG_SESSION_TYPE", "XDG_DATA_DIRS", "PATH", "GTK_USE_PORTAL", "XCURSOR_THEME"]
+2026-12-30T12:08:32.757864Z  WARN brackhorn::session: could not start desktop portal frontend helper error=No such file or directory (os error 2)
+2026-12-30T12:08:32.761280Z  INFO brackhorn::polkit_agent: polkit authentication agent registered session="1"
+2026-12-30T12:08:32.763625Z  INFO brackhorn::ui::notify: notification server running
+2026-12-30T12:08:32.768528Z  WARN smithay::backend::drm::surface::atomic: Failed to destroy old mode property blob: No such file or directory (os error 2)
+2026-12-30T12:08:32.803928Z  WARN usvg::text: No match for '"Inter", sans-serif' font-family.
+2026-12-30T12:08:32.804082Z  WARN usvg::text: No match for '"Inter", sans-serif' font-family.
+2026-12-30T12:08:32.804309Z  WARN usvg::text: No match for '"Inter", sans-serif' font-family.
+2026-12-30T12:08:32.897384Z  INFO brackhorn::state: Wayland client disconnected client_id=InnerClientId { id: 1, serial: 2 } reason=ConnectionClosed
+2026-12-30T12:08:32.943012Z  INFO brackhorn::session: exported session environment vars=["DISPLAY"]
+2026-12-30T12:08:32.943040Z  INFO brackhorn::handlers::xwayland: Xwayland ready display=":0"
+2026-12-30T12:08:32.946052Z  INFO brackhorn::session: exported session environment vars=["STEAM_FORCE_DESKTOPUI_SCALING", "QT_ENABLE_HIGHDPI_SCALING"]
+2026-12-30T12:08:32.946071Z  INFO brackhorn::handlers::xwayland: Xwayland scaling applied scale=1.0 dpi=96
+2026-12-30T12:08:34.190184Z  INFO brackhorn::backend::udev: animation pacing frames=10 late=3 worst_gap=24.327186ms slowest_render=6.826623ms vrr=false
+2026-12-30T12:08:38.488344Z  INFO brackhorn::state: Wayland client disconnected client_id=InnerClientId { id: 1, serial: 3 } reason=ConnectionClosed
+2026-12-30T12:09:03.685891Z  INFO brackhorn::state: Wayland client disconnected client_id=InnerClientId { id: 1, serial: 4 } reason=ConnectionClosed
+2026-12-30T12:09:03.833064Z  INFO brackhorn::shell: window mapped title="Hearth Store" frame=Some(Rectangle<smithay::utils::geometry::Logical> { x: 320, y: 118, width: 1280, height: 800 }) geometry=Rectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1280, height: 800 } ssd=false
+2026-12-30T12:09:04.018180Z  INFO brackhorn::backend::udev: animation pacing frames=5 late=4 worst_gap=47.242546ms slowest_render=11.163688ms vrr=false
+2026-12-30T12:09:15.803849Z  INFO brackhorn::state: Wayland client disconnected client_id=InnerClientId { id: 3, serial: 7 } reason=ConnectionClosed
+$ tail -20 /run/log/login.log /run/log/logind.log
+[1m[31merror:[0m unexpected argument '[33m-2[0m' found
+
+  [32mtip:[0m to pass '[33m-2[0m' as a value, use '[32m-- -2[0m'
+
+[1m[4mUsage:[0m tail [OPTION]... [FILE]...
+
+For more information, try '[1m--help[0m'.
+$ ps -eo pid,user,rss,pcpu,args --sort=-rss | cut -c1-140 | head -24
+PID USER       RSS %CPU COMMAND
+ 5232 chris    115680 1.5 /usr/lib/brackhorn/brackhorn --tty
+ 5759 chris    79916  1.1 /usr/libexec/hearth/apps/hearth-store-app --app steam
+ 5249 chris    37256  0.0 Xwayland :0 -verbose -rootless -terminate -wm 31 -displayfd 39 -listenfd 35 -listenfd 37
+  544 chris    36640  0.0 /usr/bin/hearth-time --service
+  634 chris    33176  0.0 python3 /usr/share/nimbus/desktop/shell/hearth-portal filemanager1 --replace
+  542 chris    32164  0.1 /usr/bin/hearth-link serve
+  541 chris    28752  0.0 /usr/bin/python3 /usr/libexec/nimbus/hearth-disc-notify
+  143 root     23280  0.2 /usr/bin/python3 /usr/libexec/nimbus/hearth-memory guard
+ 5801 chris    22604  0.0 /usr/libexec/xdg-desktop-portal-gtk
+  305 root     22236  0.0 /usr/bin/python3 /usr/libexec/nimbus/hearth-greeter-pad
+  632 chris    19500  0.0 python3 /usr/share/nimbus/desktop/shell/hearth-controller watch
+  569 chris    18384  0.1 /bin/wireplumber
+  342 root     16740  0.0 /bin/NetworkManager --no-daemon
+  553 chris    12520  0.1 /bin/pipewire
+ 1910 chris    12516  0.2 /usr/libexec/xdg-desktop-portal
+  304 polkitd   9380  0.0 /usr/lib/polkit-1/polkitd --no-debug
+  534 chris     8636  0.0 /usr/bin/gnome-keyring-daemon --daemonize --login
+  568 chris     7436  0.0 /bin/pipewire-pulse
+  148 ntp       7404  0.0 /bin/ntp-daemon --config /etc/ntpd-rs/ntp.toml
+ 1941 chris     6972  0.0 /usr/libexec/gvfsd-fuse /run/user/1000/gvfs -f
+ 1916 chris     6848  0.0 /usr/libexec/gvfsd
+ 2055 chris     6588  0.0 /usr/libexec/at-spi-bus-launcher
+  567 chris     6564  0.0 /bin/sh /usr/bin/nimbus-session
+$ dmesg | tail -12
+[  431.797272] RAX: ffff8a146a940000 RBX: 0000000000000000 RCX: 0000000000000000
+[  431.797273] RDX: 0000000000000000 RSI: ffffffff8b527201 RDI: 00000000000efa44
+[  431.797274] RBP: ffff8a12402c17c0 R08: 00000000000efa44 R09: 0000000000000001
+[  431.797275] R10: 0000000000000001 R11: ffffffff8b85baa0 R12: 0000000000000000
+[  431.797276] R13: 0000000000000000 R14: 0000000000000000 R15: 0000000000000000
+[  431.797280]  default_idle+0x9/0x10
+[  431.797283]  default_idle_call+0x32/0xe0
+[  431.797286]  do_idle+0x20e/0x2b0
+[  431.797291]  cpu_startup_entry+0x24/0x30
+[  431.797293]  start_secondary+0xf3/0x100
+[  431.797296]  common_startup_64+0x13e/0x158
+[  431.797302]  </TASK>
+desk card: everything worked

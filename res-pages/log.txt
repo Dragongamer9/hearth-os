@@ -1,0 +1,56 @@
+   Compiling bitflags v2.13.2
+   Compiling rustix v1.1.5
+   Compiling syn v3.0.9
+   Compiling linux-raw-sys v0.12.1
+   Compiling wayland-sys v0.31.11
+   Compiling wayland-backend v0.3.17
+   Compiling serde_core v1.0.229
+   Compiling log v0.4.34
+   Compiling syn v2.0.119
+   Compiling bytemuck_derive v1.12.1
+   Compiling tracing-core v0.1.36
+   Compiling bytemuck v1.25.2
+   Compiling flate2 v1.1.10
+   Compiling font-types v0.12.7
+   Compiling strict-num v0.1.1
+   Compiling tiny-skia-path v0.12.0
+   Compiling read-fonts v0.41.0
+   Compiling tracing-attributes v0.1.31
+   Compiling png v0.18.1
+   Compiling wayland-client v0.31.15
+   Compiling tracing v0.1.44
+   Compiling polling v3.11.0
+   Compiling calloop v0.14.5
+   Compiling xkeysym v0.2.1
+   Compiling wayland-protocols v0.32.13
+   Compiling thiserror-impl v2.0.21
+   Compiling memchr v2.8.3
+   Compiling winnow v1.0.4
+   Compiling wayland-cursor v0.31.14
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling skrifa v0.44.0
+   Compiling wayland-csd-frame v0.3.0
+   Compiling serde_json v1.0.154
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling wayland-protocols-misc v0.3.12
+   Compiling wayland-protocols-experimental v20251230.0.3
+   Compiling tiny-skia v0.12.0
+   Compiling fontdb v0.24.0
+   Compiling thiserror v2.0.21
+   Compiling calloop-wayland-source v0.4.1
+   Compiling xkbcommon v0.8.0
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling serde_spanned v1.1.2
+   Compiling smithay-client-toolkit v0.21.1
+   Compiling toml v1.1.8+spec-1.1.0
+   Compiling brackhorn-ui v0.1.0 (/home/runner/work/hearth-os/hearth-os/l/crates/brackhorn-ui)
+   Compiling brackhorn-app v0.1.0 (/home/runner/work/hearth-os/hearth-os/l/crates/brackhorn-app)
+   Compiling brackhorn-settings v0.1.0 (/home/runner/work/hearth-os/hearth-os/l/apps/settings)
+    Finished `release` profile [optimized] target(s) in 23.44s
+     Running unittests src/main.rs (target/release/build/brackhorn-settings/89d969235f1b0fa0/out/brackhorn_settings-89d969235f1b0fa0)
+
+running 1 test
+test tests::pictures ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.10s
+
