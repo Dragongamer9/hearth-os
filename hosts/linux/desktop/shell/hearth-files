@@ -4075,6 +4075,23 @@ def system_drive():
             'removable': False, 'mounted': True, 'system': True}
 
 
+def tell_copies_apart(drives):
+    """A copy of a drive has the number (UUID) of the one it was made from, and letters go by that number: both had D:. The one the letter was
+    given to keeps it; the other goes by its number and its place, and keeps that when it's alone the next time."""
+    had = hdl.load() if hdl else {}
+    place = lambda x: x.get('path') or x.get('device') or ''
+    for x in drives:
+        if x['key'] + '@' + place(x) in had:
+            x['key'] += '@' + place(x)
+    for key in {x['key'] for x in drives}:
+        same = [x for x in drives if x['key'] == key]
+        if len(same) > 1:
+            first = next((x for x in same if place(x) == had.get(key, {}).get('path')), same[0])
+            for x in same:
+                if x is not first:
+                    x['key'] += '@' + place(x)
+
+
 def pc_drives(flat=None, letters=True):
     """Hearth (C:) is separate (system_drive). Every other drive: internal data drives, Hearth Disks' games drives
     (/var/mnt/games-*), drives with a Steam library, USB drives and SD cards (mounted ones, and plugged-in ones that
@@ -4142,6 +4159,7 @@ def pc_drives(flat=None, letters=True):
         cat = 'sd' if 'mmcblk' in (u.get('device') or '') else 'optical' if (u.get('device') or '').startswith('/dev/sr') else 'usb'
         out.append(dict(u, key=('uuid:' + d['uuid']) if d.get('uuid') else 'dev:' + u.get('device', ''), name=u['label'],
                         cat=cat))
+    tell_copies_apart(out)
     out.sort(key=lambda x: (DRIVE_RANK.get(x['cat'], 9), not x.get('mounted', True)))
     if letters and hdl:
         got = hdl.assign([{'key': x['key'], 'name': x['name'], 'path': x['path'] if x.get('mounted', True) else '',

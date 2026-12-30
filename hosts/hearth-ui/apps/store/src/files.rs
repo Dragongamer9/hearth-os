@@ -709,7 +709,7 @@ mod tests {
         assert!(!data.exists());
         assert_eq!(std::fs::read(moved[0].join("memories.db")).unwrap(), b"her memories", "in the Trash, not deleted");
         let info = std::fs::read_to_string(paths::trash().join("info/Hearth AI.trashinfo")).unwrap();
-        assert!(info.contains("Path=") && info.contains("Hearth%20AI"), "{info}");
+        assert!(info.contains("Path=") && info.contains("/Hearth%20AI"), "{info}");
     }
 
     #[test]

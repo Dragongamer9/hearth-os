@@ -234,6 +234,21 @@ class ThisPcDrives(Base):
         self.assertEqual([d['letter'] for d in m.pc_drives()], ['D', 'E', 'F'])
         self.assertEqual(m.system_drive()['label'], 'Hearth (C:)')
 
+    def test_a_drive_and_its_copy_never_share_a_letter(self):
+        # (a picture of Files on Dec 30, 2026: "Windows (D:)" and "Dee (D:)", the second a copy with the same number)
+        m = load_files(self.home)
+        mounts = {'/': 'composefs', '/mnt/old': '/dev/sda1', '/mnt/copy': '/dev/sdb1'}
+        flat = [{'path': '/dev/sda1', 'uuid': 'SAME', 'label': 'Old'}, {'path': '/dev/sdb1', 'uuid': 'SAME', 'label': 'Copy'}]
+        letters = lambda: {d['name']: d['letter'] for d in m.pc_drives()}
+        self.fake(m, {k: v for k, v in mounts.items() if k != '/mnt/copy'}, flat)
+        self.assertEqual(letters(), {'Old': 'D'})
+        self.fake(m, mounts, flat)
+        self.assertEqual(letters(), {'Old': 'D', 'Copy': 'E'}, 'the one that had D: keeps it')
+        self.fake(m, {k: v for k, v in mounts.items() if k != '/mnt/old'}, flat)
+        self.assertEqual(letters(), {'Copy': 'E'}, 'the copy alone keeps its own')
+        self.fake(m, mounts, flat)
+        self.assertEqual(letters(), {'Old': 'D', 'Copy': 'E'})
+
     def test_no_drives_no_file(self):
         m = load_files(self.home)
         self.fake(m, {'/': 'composefs', '/sysroot': '/dev/nvme0n1p3'}, [])

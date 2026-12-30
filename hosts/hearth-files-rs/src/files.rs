@@ -715,7 +715,7 @@ fn pc_drives() -> Vec<Value> {
             found.push((mp.clone(), dev, ms.iter().find(|m| m.0 == mp).map(|m| m.2.clone()).unwrap_or_default()));
         }
     }
-    let mut out = Vec::new();
+    let mut out: Vec<Value> = Vec::new();
     for (mp, dev, fs) in found {
         let d = dev_info(&dev, &known);
         let removable = bases.iter().any(|b| under(&mp, &realpath(b)) || under(&mp, b));
@@ -1320,22 +1320,5 @@ pub fn run(args: &[String]) -> R {
         ("prefs", _) => Ok(settings_file::read_json(&prefs_file())),
         ("prefs-set", 1) => prefs_set(&rest[0]),
         _ => Err(Fail::Usage),
-    }
-}
-
-#[cfg(test)]
-mod letters_tests {
-    use super::drive_key;
-
-    // (two of the test's drives had D: both, as a drive and a copy of it have in a real PC: run 52829659926's picture of Files)
-    #[test]
-    fn a_drive_and_its_copy_never_share_a_letter() {
-        let mut have: Vec<String> = Vec::new();
-        for (uuid, place) in [("AB12", "/run/media/sam/Windows"), ("AB12", "/run/media/sam/Dee"), ("", "/mnt/x"), ("CD34", "/mnt/y")] {
-            let k = drive_key(uuid, place, |k| have.iter().any(|h| h == k));
-            assert!(!have.contains(&k), "{k} twice");
-            have.push(k);
-        }
-        assert_eq!(have, ["uuid:AB12", "uuid:AB12@/run/media/sam/Dee", "mount:/mnt/x", "uuid:CD34"]);
     }
 }

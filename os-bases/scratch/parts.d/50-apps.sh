@@ -99,6 +99,9 @@ while read -r b dir p k start; do
   fi
   ap_in+=("$b"); echo "$b $k" >> "$root/usr/share/hearth/checks/apps.txt"
 done < <(ap_list)
+# Every app in the list is in, or there's no system: one that didn't build was only a warning, and the one from before went in without a word
+# (run 52851222891, hearth-files-rs).
+[ ${#ap_out[@]} = 0 ] || { echo "::error title=Apps::not in the system: ${ap_out[*]} (why: the warnings above)"; exit 1; }
 # The terminal speaks C:\\ (dir, copy, cd C:\\...): the Windows commands, with hearth-win for the paths.
 if [ -x "$root/bin/hearth-win" ]; then
   install -Dm644 "$ap_repo/os/system_files/usr/share/hearth/shell/windows-commands.bash" "$root/usr/share/hearth/shell/windows-commands.bash"

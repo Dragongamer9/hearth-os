@@ -34,6 +34,7 @@ ap_list() { grep -vE '^\s*(#|$)' "$here/apps/apps.list"; }
 ap_ui=(); while read -r b _ p k _; do [ "$k" = ui ] && ! ap_have "$b" && ap_ui+=("$b:$p"); done < <(ap_list)
 if [ ${#ap_ui[@]} -gt 0 ]; then
   ap_p=(); for x in $(printf '%s\n' "${ap_ui[@]#*:}" | sort -u); do ap_p+=(-p "$x"); done
+  for x in "${ap_ui[@]}"; do rm -f "$out/target-c/$CT/release/${x%%:*}"; done     # (what's there after is what was built now: one that didn't build is missing, not old)
   cbuild "$ap_repo/hosts/hearth-ui/Cargo.toml" "${ap_p[@]}" > "$out/apps-ui.log" 2>&1 || {
     ap_say "$out/apps-ui.log" "Hearth's Rust apps together"
     for x in $(printf '%s\n' "${ap_ui[@]#*:}" | sort -u); do cbuild "$ap_repo/hosts/hearth-ui/Cargo.toml" -p "$x" > "$out/apps-$x.log" 2>&1 || ap_say "$out/apps-$x.log" "$x"; done; }
@@ -45,6 +46,7 @@ while read -r b dir p k _; do
   ap_have "$b" && continue
   if [ "$(cat "$out/.apps-$dir" 2>/dev/null)" != "$ap_key" ]; then
     # (its own target folder isn't needed: the same one keeps what the apps share)
+    while read -r x xd _; do [ "$xd" != "$dir" ] || ap_have "$x" || rm -f "$out/target-c/$CT/release/$x"; done < <(ap_list)
     cbuild "$ap_repo/hosts/$dir/Cargo.toml" > "$out/apps-$dir.log" 2>&1 || ap_say "$out/apps-$dir.log" "$dir"
     echo "$ap_key" > "$out/.apps-$dir"
   fi
