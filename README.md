@@ -1,4 +1,20 @@
 <p align="center">
+  <a href="https://brackhorn.github.io/Website/"><img src="site/img/brackhorn.webp" width="220" alt="The Brackhorn emblem: a horned iron beast with glowing eyes"></a>
+</p>
+
+<h1 align="center">Hearth OS is now Brackhorn</h1>
+
+Sorry for the sudden change. We've been building our own Linux from scratch, and it deserved a name of its own.
+
+- **If you're on Hearth OS, it keeps working.** Your files and updates too. You don't have to do anything.
+- The new system and its new desktop are being made right now, at **[github.com/Brackhorn](https://github.com/Brackhorn)**.
+- The new site: **[Brackhorn OS](https://brackhorn.github.io/Website/)**. Talk to us on [Discord](https://discord.gg/9yw4fz28Sy).
+
+Everything below is about Hearth OS, the system from before.
+
+---
+
+<p align="center">
   <img src="site/img/logo.svg" width="88" alt="Hearth OS logo">
 </p>
 
@@ -10,8 +26,6 @@
 </p>
 
 <p align="center">
-  <a href="https://hearthos.fun"><b>Website</b></a> ·
-  <a href="https://hearthos.fun/#download"><b>Download</b></a> ·
   <a href="https://hearthos.fun/docs/"><b>Docs</b></a> ·
   <a href="https://hearthos.fun/docs/releases.html"><b>Release notes</b></a> ·
   <a href="docs/ROADMAP.md"><b>Roadmap</b></a> ·
