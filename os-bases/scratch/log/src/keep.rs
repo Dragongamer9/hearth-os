@@ -78,12 +78,13 @@ fn pack(p: &Path) -> std::io::Result<()> {
 }
 
 /// Finished pieces packed, off to the side (it takes a moment and nobody waits for it).
-fn pack_later(dir: &Path, now: Option<PathBuf>) {
+fn pack_later(dir: &Path, now: (u32, u32)) {
     let dir = dir.to_path_buf();
     let _ = std::thread::Builder::new().name("pack".into()).stack_size(2 << 20).spawn(move || {
         unsafe { libc::setpriority(libc::PRIO_PROCESS as _, libc::syscall(libc::SYS_gettid) as libc::id_t, 19) };
-        for (_, _, p) in pieces(&dir) {
-            if p.extension().is_some_and(|x| x == "log") && Some(&p) != now.as_ref() {
+        for (a, b, p) in pieces(&dir) {
+            // (only what's older than the one being written when this began: by now a newer one may be)
+            if p.extension().is_some_and(|x| x == "log") && (a, b) < now {
                 let _ = pack(&p);
             }
         }
@@ -178,7 +179,7 @@ impl Pieces {
                 n += 1;
             }
             self.now = Some((f, p.clone(), n));
-            pack_later(&self.dir, Some(p));
+            pack_later(&self.dir, p.file_name().and_then(|n| number(&n.to_string_lossy())).unwrap_or((0, 0)));
         }
         let (f, _, n) = self.now.as_mut().unwrap();
         let r = f.write_all(format!("{line}\n").as_bytes());
@@ -832,7 +833,7 @@ mod tests {
     }
 
     fn all(base: &Path) -> String {
-        pieces(base).iter().map(|x| crate::read::text(&x.2)).collect()
+        crate::read::newest(base, usize::MAX).into_iter().map(|x| x.1).collect()
     }
 
     fn until(what: &str, base: &Path) -> String {
