@@ -1,8 +1,0 @@
-#!/bin/bash
-# The person's desktop for this test: Brackhorn Desktop, straight on the graphics card.
-export PATH=/usr/lib/brackhorn:$PATH XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Brackhorn RUST_BACKTRACE=1
-mkdir -p "$HOME/.local/state/brackhorn" "$HOME"/{Documents,Music,Pictures,Downloads,Games}
-{ id; env | sort; ls -la /dev/dri; } > /tmp/desk-env.txt 2>&1
-# (the start picture goes once the desktop is there)
-( for i in $(seq 1 200); do ls "$XDG_RUNTIME_DIR" | grep -qxE "wayland-[0-9]+" && { sleep 1; : > "$XDG_RUNTIME_DIR/hearth-shell-up"; break; }; sleep 0.1; done ) &
-n=0; while [ $n -lt 3 ]; do n=$((n + 1)); echo "== start $n" >> /tmp/desk.log; brackhorn --tty >> /tmp/desk.log 2>&1; echo "== ended with $?" >> /tmp/desk.log; sleep 2; done

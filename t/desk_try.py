@@ -1,5 +1,5 @@
 """Signs in on the from-scratch system in a virtual PC, with Brackhorn Desktop as the desktop, and uses it with keys and a mouse.   desk_try.py SCRATCH OUT MORE soft|card"""
-import os, socket, struct, subprocess, sys, time
+import json, os, socket, struct, subprocess, sys, time
 S, OUT, MORE, HOW = sys.argv[1:5]
 sys.path.insert(0, S + '/qt')
 from hand import Hand, check, fails, say
@@ -24,7 +24,7 @@ subprocess.run('rm -f d.img; truncate -s 20G d.img; printf \'label: gpt\\nstart=
 pc = Hand('desk-' + HOW, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', 'first.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], ['d.img'], gl=HOW == 'card')
 def end():
     try:
-        for c in ('cat /tmp/desk-env.txt', 'tail -c 9000 /tmp/desk.log', 'cat /home/*/.local/state/brackhorn/*.log | tail -c 6000', 'tail -20 /run/log/login.log /run/log/logind.log', 'ps -eo pid,user,rss,pcpu,args --sort=-rss | cut -c1-140 | head -24', 'dmesg | tail -12'):
+        for c in ('tail -40 /home/*/.local/share/nimbus/session.log', 'tail -c 6000 /home/*/.local/share/nimbus/brackhorn.log', 'cat /home/*/.local/state/brackhorn/*.log | tail -c 6000', 'tail -20 /run/log/login.log /run/log/logind.log', 'ps -eo pid,user,rss,pcpu,args --sort=-rss | cut -c1-140 | head -24', 'dmesg | tail -12'):
             print('$ ' + c); print(pc.run(c, 40)[0], flush=True)
     finally: pc.p.kill(); print('desk %s: %s' % (HOW, 'everything worked' if not fails else '; '.join(fails)))
     sys.exit(bool(fails))
@@ -34,7 +34,7 @@ time.sleep(5)
 pc.type('Chris Test'); pc.key('ret', 'ret'); time.sleep(1); pc.type('correcthorse'); pc.key('ret'); pc.type('correcthorse'); pc.key('ret')
 if not check('Brackhorn Desktop runs after signing in', pc.until('pgrep -x brackhorn', 120)): pc.see('desk-%s-0-nothing' % HOW); end()
 time.sleep(15)
-check('and keeps running', pc.run('grep -c "== start" /tmp/desk.log')[0].strip() == '1')
+check('and keeps running', pc.run('cat /home/*/.local/share/nimbus/session.log | grep -c "desktop mode: Brackhorn"')[0].strip() == '1')
 n = pc.see('desk-%s-1-desktop' % HOW); check('the desktop is on the screen', n > 3)
 pc.take_mouse()
 def app(cmd):
@@ -48,6 +48,7 @@ def me(cmd, t=40): return pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/
 print(me('grim -h 2>&1 | head -1; wlr-randr 2>&1 | head -12'))
 got = me('timeout 20 grim /tmp/g.png 2>&1; head -c 24 /tmp/g.png | od -An -tu1 | tr -d "\\n"'); check('a program can picture the screen', '137  80  78  71' in got, got)
 got = me('timeout 20 grim -g "10,10 300x200" -t ppm /tmp/g.ppm 2>&1; head -c 11 /tmp/g.ppm | tr "\\n" " "'); check('and a part of it', 'P6 300 200' in got, got)
+check('it says it is up', 'up after' in pc.run('grep "brackhorn: up after" /home/*/.local/share/nimbus/session.log')[0])
 pc.key('meta_l'); shot('2-menu'); pc.key('esc')
 for name, cmd in (('files', 'brackhorn-files'), ('settings', '/usr/libexec/hearth/apps/hearth-settings-app')):
     n = windows(); app(cmd); time.sleep(12); check(name + ' opens a window', windows() != n, pc.run('tail -4 /tmp/apps.log')[0])
@@ -58,6 +59,19 @@ pc.type('wrongone'); pc.key('ret'); time.sleep(4); check('a wrong password keeps
 pc.key('meta_l-e'); pc.key('alt-f4'); time.sleep(2); n = windows()
 pc.key('esc'); pc.type('correcthorse'); pc.key('ret'); time.sleep(4)
 check('the right one opens it', said('screen unlocked') == '1'); shot('6-open'); check('and nothing was opened from behind the lock', windows() == n)
+pc.key('alt-f4'); time.sleep(1); pc.key('alt-f4'); time.sleep(1); n = windows(); app('brackhorn-settings display'); time.sleep(8); check('the new Settings opens', windows() != n, pc.run('tail -6 /tmp/apps.log')[0]); shot('8-settings')
+def ask(o=''): return pc.run("su -s /bin/sh -c 'python3 /usr/lib/brackhorn/ask.py %s' chris 2>&1" % (o and json.dumps(o).replace('"', '\\"').join(['"', '"'])), 30)[0].strip()
+first = ask(); print('the desktop says: ' + first)
+one = first.split()[0]; now = first.split()[1]; other = next((m for m in first.split('modes: ')[-1].split()[:6] if '@' in m and m.split('@')[0] != now.split('@')[0]), '')
+got = ask({'set': 'scale', 'screen': one, 'value': 1.5}); check('Settings makes everything bigger', 'x1.5' in got, got); shot('9-bigger')
+got = ask({'set': 'scale', 'screen': one, 'value': 1.0}); check('and back', 'x1.0' in got or 'x1 ' in got, got)
+got = ask({'set': 'hdr', 'screen': one, 'value': True}); check("what the screen can't do is said", "can't show HDR" in got, got)
+if other:
+    got = ask({'set': 'mode', 'screen': one, 'value': other}); check('another resolution is tried', other.split('@')[0] in got and 'trial' in got, got); shot('10-keep')
+    time.sleep(16); got = ask(); check('and goes back by itself when nobody keeps it', now in got and 'kept' in got, got)
+    ask({'set': 'mode', 'screen': one, 'value': other}); got = ask({'set': 'mode-keep', 'value': True}); check('or stays when it is kept', other in got and 'kept' in got, got)
+    ask({'set': 'mode', 'screen': one, 'value': now}); ask({'set': 'mode-keep', 'value': True})
+print(pc.run('cat /home/*/.config/brackhorn/config.toml | grep -A12 "display"; ls /home/*/.config/brackhorn')[0])
 if HOW == 'soft':
     try:
         two = Second(); two.size(1280, 1024); time.sleep(6)
@@ -67,7 +81,7 @@ if HOW == 'soft':
         me('grim -s 0.6 /tmp/two.png'); pc.run('cp /tmp/two.png /tmp/t2.png')
         inside, pc.inside = pc.inside, True; pc.see('desk-soft-7-two-screens'); pc.inside = inside
         two.size(0, 0); time.sleep(6); print('taken out again: ' + pc.run('cat /sys/class/drm/card*-*/status; pgrep -x brackhorn')[0])
-        check('and it still runs', pc.run('grep -c "== start" /tmp/desk.log')[0].strip() == '1')
+        check('and it still runs', pc.run('cat /home/*/.local/share/nimbus/session.log | grep -c "desktop mode: Brackhorn"')[0].strip() == '1')
     except Exception as e: check('a second screen', False, repr(e))
 say('at rest:'); time.sleep(20)
 print(pc.run('a=$(awk \'{print $14+$15}\' /proc/$(pgrep -x brackhorn | head -1)/stat); sleep 20; b=$(awk \'{print $14+$15}\' /proc/$(pgrep -x brackhorn | head -1)/stat); echo "Brackhorn Desktop used $(( (b-a) * 100 / 2000 ))% of one processor in 20 s at rest"; grep VmRSS /proc/$(pgrep -x brackhorn | head -1)/status; cat /tmp/files.log', 60)[0])

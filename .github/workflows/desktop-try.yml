@@ -3,7 +3,7 @@
 name: desktop-try
 on: { push: { branches: ['hearth/desktop-try'] } }
 permissions: { contents: read, actions: read }
-env: { SYSTEM_RUN: '52609970211', DESK: 3cff04cce30aea414897976bcb788554786f4998 }
+env: { SYSTEM_RUN: '52609970211', DESK: 4e3a8e84da38d3f9fd4390d785b03341ea768769 }
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -20,19 +20,25 @@ jobs:
           export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_DEBUG=0
           cargo build --release --workspace --exclude brackhorn-videos --bins > ../build.txt 2>&1 || { grep -E -A12 '^error' ../build.txt | head -60; tail -20 ../build.txt; exit 1; }
           mkdir ../desk-bin; for b in $(find target/release -maxdepth 1 -type f -perm -u+x); do strip -o ../desk-bin/$(basename $b) $b; done
+          mkdir ../pages; sudo apt-get install -yqq fonts-inter fonts-noto-core >/dev/null; BRACKHORN_SETTINGS_PAGES=$PWD/../pages cargo test --release -p brackhorn-settings pictures > ../pages/log.txt 2>&1 || tail -20 ../pages/log.txt
           mkdir ../desk-bin/desktop; find apps -name 'brackhorn-*.desktop' -exec cp {} ../desk-bin/desktop/ \; ; cp assets/wallpaper.jpg ../desk-bin/desktop/; ls -la ../desk-bin
       - uses: actions/upload-artifact@v4
         with: { name: desk-bin, path: desk-bin }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: res-pages, path: pages, if-no-files-found: ignore }
   try:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { how: [soft, card] } }
+    strategy: { fail-fast: false, matrix: { how: [soft, card, game] } }
     steps:
       - uses: actions/checkout@v4
         with: { ref: 64c5b3db09355b06adfda2152c8adcead811079a, persist-credentials: false }
       - uses: actions/checkout@v4
         with: { path: try, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: 75db6482e8ca723cea280dff0208f550a43ccba5, path: now, persist-credentials: false }
       - uses: actions/download-artifact@v4
         with: { name: desk-bin, path: desk-bin }
       - name: The system
@@ -42,10 +48,13 @@ jobs:
         run: |
           for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr netpbm; do sudo apt-get install -yqq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
           sudo modprobe vgem || true; sudo udevadm settle; sudo chmod 666 /dev/dri/* || true
-          mkdir -p over/bin over/usr/lib/brackhorn over/usr/share/applications over/usr/share/brackhorn res; mv desk-bin/desktop/wallpaper.jpg over/usr/share/brackhorn/; install -m755 try/t/nimbus-session over/bin/nimbus-session
-          mv desk-bin/desktop/* over/usr/share/applications/ 2>/dev/null; rm -rf desk-bin/desktop; install -m755 desk-bin/* over/usr/lib/brackhorn/
+          mkdir -p over/bin over/usr/lib/brackhorn over/usr/share/applications over/usr/share/brackhorn res; mv desk-bin/desktop/wallpaper.jpg over/usr/share/brackhorn/; mkdir -p over/usr/bin; for f in nimbus-session nimbus-mode; do at=$(cd out/root && sudo find usr bin -name $f \( -type f -o -type l \) | head -3); echo "$f was: $at"; for a in $at; do install -Dm755 now/hosts/linux/session/$f over/$a; done; done
+          mv desk-bin/desktop/* over/usr/share/applications/ 2>/dev/null; rm -rf desk-bin/desktop; install -m755 desk-bin/* over/usr/lib/brackhorn/ try/t/ask.py
           for b in over/usr/lib/brackhorn/brackhorn over/usr/lib/brackhorn/brackhorn-files; do for l in $(readelf -d $b | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'); do sudo find out/root -name "$l" 2>/dev/null | grep -q . && echo "has $l" || echo "MISSING $l ($b)"; done; done | tee res/libraries.txt
           (cd over && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz
+          if [ ${{ matrix.how }} = game ]; then
+            sudo chown $USER out/initramfs.cpio.gz; cat over.gz >> out/initramfs.cpio.gz; bash os-bases/scratch/tests.d/41-games-mode.sh out > res/used.txt 2>&1 || echo "something was wrong"; tail -c 6000 res/used.txt; for f in *.png; do cp $f res/game-$f; done; exit 0
+          fi
           timeout 2000 python3 try/t/desk_try.py os-bases/scratch out over.gz ${{ matrix.how }} > res/used.txt 2>&1 || echo "something was wrong"; tail -c 6000 res/used.txt; cp desk-*.png res/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
