@@ -9,6 +9,9 @@ use std::path::Path;
 /// A piece's text, packed or not. One that's damaged gives what can be read of it.
 pub fn text(p: &Path) -> String {
     let mut b = Vec::new();
+    let packed = std::path::PathBuf::from(format!("{}.gz", p.display()));
+    // (packed just now, between looking and reading)
+    let p = if p.exists() { p } else { packed.as_path() };
     if let Ok(f) = std::fs::File::open(p) {
         // (a packed one that says it's enormous isn't believed)
         let _ = if p.extension().is_some_and(|x| x == "gz") { flate2::read::GzDecoder::new(f).take(64 << 20).read_to_end(&mut b) } else { f.take(64 << 20).read_to_end(&mut b) };
@@ -33,7 +36,10 @@ pub fn moment(when: &str) -> Option<u64> {
 /// The newest lines, oldest first, up to about `most` bytes, and what start each piece belongs to.
 pub fn newest(base: &Path, most: usize) -> Vec<(u32, String)> {
     let (mut out, mut sum) = (Vec::new(), 0);
-    for (start, _, p) in pieces(base).into_iter().rev() {
+    let mut all = pieces(base);
+    // (one that's being packed is there twice for a moment: once is enough)
+    all.dedup_by_key(|x| (x.0, x.1));
+    for (start, _, p) in all.into_iter().rev() {
         let t = text(&p);
         sum += t.len();
         out.push((start, t));

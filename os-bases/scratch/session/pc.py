@@ -321,7 +321,9 @@ class Pc:
                 return False
             # (A shell that starts while this is on its way hears only the end of the line. One piece, so that end is no command: it said READY with
             # what's typed still shown once, and every answer after it had the question in it: run 51962992625.)
-            self.sh.sendall(b"{ stty -echo 2>/dev/null && bind 'set enable-bracketed-paste off' 2>/dev/null; stty -echo && PS1= PS2= && echo '@@''READY'; }\n")
+            # (Ctrl+C first: once the end that was heard had an odd quote in it, and the shell waited for the rest of it for ever, with every later
+            # line inside it. The PC was up all along: run 52609970211's "it starts", found again as start 15 of 267 in run 52638539782.)
+            self.sh.sendall(b"\x03{ stty -echo 2>/dev/null && bind 'set enable-bracketed-paste off' 2>/dev/null; stty -echo && PS1= PS2= && echo '@@''READY'; }\n")
             self.sh.settimeout(3)
             try:
                 while b'@@READY' not in self.buf:
