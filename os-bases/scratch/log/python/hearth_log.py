@@ -25,10 +25,8 @@ def script():
 
 def start(path, args):
     import atexit
-    import json
     import os
     import re
-    import socket
     import time
     run_dir = os.environ.get('HEARTH_LOG_RUN') or '/run/hearth/log'
     if not os.path.isdir(run_dir):
@@ -42,6 +40,8 @@ def start(path, args):
 
     def say(level, what, ended='', ms=None, of=part):
         try:
+            import json     # (only once there's something to say: most helpers have nothing)
+            import socket
             with open('/proc/uptime') as f:
                 up = int(float(f.read().split()[0]) * 1000)
             line = json.dumps({'t': int(time.time() * 1000), 'b': up, 'l': level, 'p': of, 'n': os.getpid(), 'u': os.getuid(),

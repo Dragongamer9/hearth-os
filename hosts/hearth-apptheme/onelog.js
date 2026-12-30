@@ -36,13 +36,15 @@
       try {
         const good = (r.headers.get('Tauri-Response') || 'ok') === 'ok' && r.ok, o = { k: 'ask', t: decodeURIComponent(m[1]), d: Date.now() - t };
         if (!good) r.clone().text().then(x => { o.e = cut(x) || 'it failed'; tell(o); }, () => {});
-        else if (mine) tell(o);
+        else if (mine && !/^plugin:/.test(o.t)) tell(o);     // (the window's own errands: its title, its size)
       } catch (e) { /* as above */ }
       return r;
     });
   };
   // Messages: read a moment after the page changed, only where apps put them.
-  const SAYS = '[role=alert],[role=status],[aria-live],.toast,.error,.err,.snack,.notice,#toast,#error,#status,#msg';
+  const SAYS = '[role=alert],.toast,.error,.err,.snack,.notice,#toast,#error,#msg,[role=status],[aria-live],#status';
+  // (a line that's always there says where the cursor is and such: only what went wrong is a message)
+  const LINE = '[role=status],[aria-live],#status', WRONG = /can.t|couldn.t|didn.t|isn.t|fail|error|wrong|not /i;
   let due = 0; const last = new WeakMap();
   const look = () => {
     due = 0;
@@ -50,7 +52,7 @@
       const t = e.offsetParent === null && getComputedStyle(e).position !== 'fixed' ? '' : cut(e.innerText);
       if (last.get(e) === t) continue;
       last.set(e, t);
-      if (t) tell({ k: 'says', t });
+      if (t && (WRONG.test(t) || !e.matches(LINE) || e.matches('.toast,#toast'))) tell({ k: 'says', t });
     }
   };
   const watch = () => { if (doc.body) { new MutationObserver(() => { if (!due) due = setTimeout(look, 400); }).observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] }); look(); } };
