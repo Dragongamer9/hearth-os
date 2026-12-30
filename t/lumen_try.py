@@ -23,10 +23,16 @@ time.sleep(15)
 check('and keeps running', pc.run('grep -c "== start" /tmp/lumen.log')[0].strip() == '1')
 n = pc.see('lumen-%s-1-desktop' % HOW); check('the desktop is on the screen', n > 3)
 pc.take_mouse()
-steps = [('menu', lambda: pc.key('meta_l')), ('menu-closed', lambda: pc.key('esc')), ('files', lambda: pc.run("su -s /bin/sh -c 'XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1) PATH=/usr/lib/lumen:$PATH setsid lumen-files >/tmp/files.log 2>&1 &' chris")),
-         ('start-button', lambda: pc.click(24, 1056)), ('right-click', lambda: (pc.key('esc'), time.sleep(1), pc.click(1500, 300, 'right')))]
-for i, (name, do) in enumerate(steps):
-    do(); time.sleep(5); pc.see('lumen-%s-%d-%s' % (HOW, i + 2, name))
+def app(cmd):
+    pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1) DISPLAY=:0 PATH=/usr/lib/lumen:$PATH; setsid %s >>/tmp/apps.log 2>&1 &' chris" % cmd)
+print(pc.run('ls /usr/libexec/hearth/apps | tr "\\n" " "; ls /usr/share/applications | wc -l; grep -lE "Hearth (Store|Settings|Forge|Files)" /usr/share/applications/*.desktop | head; grep -h ^Exec $(grep -lE "^Name=(Hearth )?(Store|Settings|Forge|Files|Firefox)" /usr/share/applications/*.desktop)')[0])
+for i, (name, cmd) in enumerate([('settings', '/usr/libexec/hearth/apps/hearth-settings-app'), ('store', '/usr/libexec/hearth/apps/hearth-store-app'), ('files', '/usr/libexec/hearth/apps/hearth-files-app'), ('xclock', 'hearth-calculator'), ('lumen-settings', 'lumen-network'), ('bluetooth', 'lumen-bluetooth')]):
+    n0 = pc.run('grep -c "window mapped" /home/*/.local/state/lumen/lumen.log')[0]
+    app(cmd); time.sleep(14); pc.see('lumen-%s-%02d-%s' % (HOW, i + 2, name))
+    n1 = pc.run('grep -c "window mapped" /home/*/.local/state/lumen/lumen.log')[0]; check(name + ' opens a window', n1 != n0, pc.run('tail -4 /tmp/apps.log')[0])
+pc.key('alt-tab'); time.sleep(3); pc.see('lumen-%s-20-alt-tab' % HOW)
+pc.key('meta_l-l'); time.sleep(6); pc.see('lumen-%s-21-win-l' % HOW); pc.key('esc')
+print(pc.run('XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 wayland-info 2>&1 | grep -o "interface: .*" | cut -c1-90; tail -c 3000 /tmp/apps.log', 30)[0])
 say('at rest:'); time.sleep(20)
 print(pc.run('a=$(awk \'{print $14+$15}\' /proc/$(pgrep -x lumen)/stat); sleep 20; b=$(awk \'{print $14+$15}\' /proc/$(pgrep -x lumen)/stat); echo "Lumen used $(( (b-a) * 100 / 2000 ))% of one processor in 20 s at rest"; grep VmRSS /proc/$(pgrep -x lumen)/status; cat /tmp/files.log', 60)[0])
 end()

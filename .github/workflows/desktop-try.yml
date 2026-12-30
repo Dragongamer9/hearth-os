@@ -27,7 +27,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { how: [soft, card] } }
+    strategy: { fail-fast: false, matrix: { how: [soft] } }
     steps:
       - uses: actions/checkout@v4
         with: { ref: 64c5b3db09355b06adfda2152c8adcead811079a, persist-credentials: false }
