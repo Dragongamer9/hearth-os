@@ -372,8 +372,13 @@ def windows(wm):
     rows = [picked()]
     while rows[-1] != 'Log out' and len(rows) < 12:
         pc.key('down')
-        time.sleep(0.4)
-        rows.append(picked())
+        # (no second key before the first one's row is known: on a slow machine two went by between looks, and Log out unseen, run 52774517319)
+        for _ in range(12):
+            time.sleep(0.4)
+            now = picked()
+            if now != rows[-1]:
+                break
+        rows.append(now)
     if check('%s: keys alone reach Log out' % wm, rows[-1] == 'Log out', ' > '.join(rows)):
         pc.key('ret')
         time.sleep(1.5)
