@@ -459,8 +459,9 @@ fn colourless(l: &str) -> String {
     out
 }
 
+// (the cleaner's rules need more than a small stack while they are read)
 fn thread(name: &str, f: impl FnOnce() + Send + 'static) {
-    if let Err(e) = std::thread::Builder::new().name(name.into()).stack_size(256 << 10).spawn(f) {
+    if let Err(e) = std::thread::Builder::new().name(name.into()).stack_size(1 << 20).spawn(f) {
         println!("{name}: {e}");
     }
 }

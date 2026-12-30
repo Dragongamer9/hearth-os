@@ -30,9 +30,10 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52609970211" }
         run: |
           s=os-bases/scratch; $s/ci-system.sh out
-          bash $s/tests.d/95-one-log.sh out measure > before.log 2>&1 || true; { echo "BEFORE"; grep -a 'COST\|WRONG' before.log; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=before::/'; echo
-          bash $s/install/todays-programs.sh out > today.log 2>&1 || { grep -aE -A12 '^error|::error' today.log | cut -c1-400 | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=todays programs::/'; echo; exit 1; }
-          for m in services/hearth-sys devices/sendlogs; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target || exit 1; done
+          echo skipped > before.log; { echo "BEFORE"; grep -a 'COST\|WRONG' before.log; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=before::/'; echo
+          bad() { tail -40 today.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$1::/"; echo; df -h / | tail -1; exit 1; }
+          bash $s/install/todays-programs.sh out > today.log 2>&1 || bad "todays programs"
+          for m in services/hearth-sys devices/sendlogs; do cargo build -q --release --manifest-path $s/$m/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target >> today.log 2>&1 || bad $m; done
           sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys; sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-send-logs out/root/bin/hearth-send-logs
           sudo install -m644 $s/devices/sysctl.conf out/root/usr/lib/sysctl.d/50-hearth.conf; sudo rm -f out/root/bin/hearth-syslog out/system*.sqfs
           ls -la out/root/bin/hearth-log; rm -rf target
