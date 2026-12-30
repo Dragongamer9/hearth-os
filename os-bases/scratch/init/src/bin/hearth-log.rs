@@ -80,6 +80,10 @@ fn main() {
             // (what's still in memory, when the drive can't be written, goes along)
             let held = Path::new(hearth_log::RUN).join("held");
             let most = after("--most").and_then(|n| n.parse().ok()).unwrap_or(300_000);
+            if std::fs::read_dir(base).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
+                println!("\n===== Hearth log: the system's part is missing =====\nThis account isn't an administrator's, and only this PC's administrators can read what the system wrote. What's below is this account's own.\nAn administrator can send the system's part too: signed in with their account, in Settings › Help & logs › Send logs.");
+                return;
+            }
             let mut r = read::report(base, at, most);
             r.extend(read::report(&held, None, most).into_iter().next_back().map(|(_, t)| ("Hearth log: what couldn't be written to the drive".to_string(), t)));
             for (title, body) in r {

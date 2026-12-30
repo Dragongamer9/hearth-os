@@ -137,6 +137,16 @@ pc.p.wait()
 pc = start(2)
 found(pc, 'after a power cut: the error of its last second', 'ERROR | last-breath', 'just before the power went')
 found(pc, 'and that it ended without turning off', 'last start: it stopped without turning off')
+t = pc.run('journalctl -b -1 -p err -o json --no-pager')[0]
+check('journalctl has the start before, by how serious', 'just before the power went' in t and '"PRIORITY":"3"' in t.replace(' ', '') and '__REALTIME_TIMESTAMP' in t, t[-400:])
+t = pc.run('journalctl --list-boots -o json --no-pager')[0]
+check('and every start that is kept', t.count('"index"') == 2 and '"index":-1' in t.replace(' ', ''), t)
+t = pc.run('journalctl -b -1 -u log-breaks -o short-iso --no-pager')[0]
+check('and a service of it, with times', 'exit status: 3' in t and 'psk=[removed]' in t and t.lstrip()[:2] == '20', t[-400:])
+t = pc.run('su -s /bin/sh nobody -c "journalctl -b -n 3; journalctl -b -1; hearth-log report" 2>&1')[0]
+check("who isn't an administrator is told so, and gets nothing of it", 'not seeing messages from other users' in t and 'only this PC\'s administrators can read earlier starts' in t and "the system's part is missing" in t and 'log-breaks' not in t, t[-500:])
+t = pc.run('logger -t smbd_audit "Films|unlinkat|ok|her diary.txt"; sleep 1; journalctl -q -o cat -t smbd_audit --since "5 min ago"; hearth-log show -n 50 | grep -c diary.txt')[0]
+check("what changes on the shares is there for the guard, and not in the log", 'unlinkat' in t and t.strip().endswith('0'), t)
 r = pc.run('hearth-log report')[0].split('=====')
 check('it is told apart from this start', '(1 start ago)' in r[2], r[2][:300])
 # ---- turned off properly

@@ -35,7 +35,9 @@ fn folder(dir: &Path, crash_only: bool) -> String {
     names.sort_by_key(|n| (rank(n), n.clone()));
     let mut out = String::new();
     for n in names {
-        let t = read(&dir.join(&n));
+        let mut t = read(&dir.join(&n));
+        // Samba's list of what changed on the shares is people's own files, by name.
+        if t.contains("smbd_audit") { t = t.lines().filter(|l| !l.contains("smbd_audit")).map(|l| format!("{l}\n")).collect(); }
         if t.trim().is_empty() { continue; }
         out.push_str(&format!("--- {n}\n{}\n\n", end(&t, if crash_only { 40_000 } else if rank(&n) < 9 { 24_000 } else { 6_000 })));
     }

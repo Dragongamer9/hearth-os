@@ -359,7 +359,14 @@ impl Extras {
         if unsafe { libc::geteuid() } == 0 {
             c.uid(65534).gid(65534);
         }
-        let mut p = c.spawn().map_err(|e| format!("{} doesn't start here ({e}), so nothing changed", x.name))?;
+        // ("Text file busy": something else that was starting a program just then still had this one's file open, for a moment)
+        let mut p = (0..40).find_map(|_| match c.spawn() {
+            Err(e) if e.raw_os_error() == Some(libc::ETXTBSY) => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                None
+            }
+            r => Some(r),
+        }).unwrap_or_else(|| c.spawn()).map_err(|e| format!("{} doesn't start here ({e}), so nothing changed", x.name))?;
         for _ in 0..300 {
             if let Some(s) = p.try_wait().map_err(e2s)? {
                 if s.success() {

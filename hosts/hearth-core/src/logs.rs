@@ -754,6 +754,9 @@ pub fn fit(text: &str, max: usize) -> String {
     }
     let own = |t: &str| t.starts_with("About this device") || t.starts_with("Hearth log") || t.starts_with("What went wrong") || t.starts_with("The last minutes") || t.starts_with("The minutes around") || t.starts_with("Session log") || t.starts_with("OS ")
         || t.starts_with("How the last start ended") || t.starts_with("The kernel's last words");
+    // (what was left out is said at the top: 100 letters for each part it was taken from)
+    let max = max.saturating_sub(1500);
+    let before: Vec<usize> = parts.iter().map(|p| p.1.len()).collect();
     let total = |p: &[(String, String)]| head.len() + p.iter().map(|(t, b)| t.len() + b.len() + 8).sum::<usize>();
     for round in 0..40 {
         let size = total(&parts);
@@ -765,7 +768,14 @@ pub fn fit(text: &str, max: usize) -> String {
         let keep = body.len().saturating_sub(over.max(body.len() / 4)).max(2000.min(body.len()));
         parts[i].1 = cap(body, keep);
     }
-    let mut out = head;
+    let mut cut: Vec<(usize, &str)> = parts.iter().zip(&before).map(|(p, n)| (n.saturating_sub(p.1.len()) / 1024, p.0.trim_end_matches(['=', ' ']))).filter(|c| c.0 > 0).collect();
+    cut.sort_by_key(|c| std::cmp::Reverse(c.0));
+    let mut out = head.clone();
+    if !cut.is_empty() {
+        let all: usize = cut.iter().map(|c| c.0).sum();
+        let list: Vec<String> = cut.iter().take(10).map(|(n, t)| format!("{n} KB of \"{}\"", t.chars().take(80).collect::<String>())).collect();
+        out.push_str(&format!("\nLeft out, because no more can be sent at once ({all} KB, always the oldest lines): {}{}. The file in the home folder has all of it.\n", list.join(", "), if cut.len() > 10 { ", and a little of others" } else { "" }));
+    }
     for (t, b) in parts { out.push_str("\n===== "); out.push_str(&t); out.push('\n'); out.push_str(&b); }
     out
 }
@@ -936,6 +946,7 @@ mod tests {
         let text = format!("Hearth logs\n\n===== About this device =====\n{{}}\n\n===== Hearth log =====\nnewest hearth line\n\n===== System journal: errors (this boot) =====\n{big}\n===== Your session's journal (this boot) =====\n{big}");
         let out = fit(&text, 100_000);
         assert!(out.len() <= 100_000 + 200, "{}", out.len());
+        assert!(out.lines().take(4).any(|l| l.starts_with("Left out, because no more can be sent at once") && l.contains("KB of \"System journal: errors (this boot)\"")), "{}", &out[..400]);
         assert!(out.contains("newest hearth line") && out.contains("===== System journal: errors") && out.contains("===== Your session's journal"));
     }
 

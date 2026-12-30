@@ -976,11 +976,13 @@ pub fn fit(text: &str, most: usize) -> String {
         }
         i
     };
-    let (head, mut from) = (cut(2000), text.len() - (most - 2100));
+    // The beginning has what went wrong and the one log, the end the newest of the other files: what's between them goes.
+    let head = cut(most / 3 * 2);
+    let mut from = text.len() - (most - head - 100);
     while !text.is_char_boundary(from) {
         from += 1;
     }
-    format!("{}\n[older lines left out to fit]\n{}", &text[..head], text[from..].split_once('\n').map_or("", |x| x.1))
+    format!("{}\n[{} KB left out here, to fit what can be sent]\n{}", &text[..head], (from - head) / 1024, text[from..].split_once('\n').map_or("", |x| x.1))
 }
 
 pub fn send_logs(id: &str, note: &str) -> R<Value> {

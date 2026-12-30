@@ -4,9 +4,10 @@
 //!   say, event       from any program of Hearth: never waits, never fails (send.rs)
 //!   clean            takes out what may never be written (clean.rs)
 //!   keep             the one program that writes it: `hearth-log keep`, a program of ../init (keep.rs)
-//!   read             finds things in it again, for Send logs and Logs (read.rs)
+//!   read, journal    find things in it again, for Send logs and Logs, and as journalctl asks (read.rs, journal.rs)
 
 pub mod clean;
+pub mod journal;
 pub mod keep;
 pub mod line;
 pub mod read;

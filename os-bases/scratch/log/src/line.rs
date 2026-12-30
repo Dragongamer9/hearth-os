@@ -138,7 +138,8 @@ impl Event {
     /// The line in the log, cleaned.
     pub fn line(&self) -> String {
         let who = match (self.pid, self.uid) {
-            (0, _) => String::new(),
+            (0, 0) => String::new(),
+            (0, u) => format!("[/{u}]"),
             (p, 0) => format!("[{p}]"),
             (p, u) => format!("[{p}/{u}]"),
         };
@@ -166,8 +167,27 @@ pub struct Line<'a> {
     pub level: Level,
     /// Without its process.
     pub part: &'a str,
+    pub pid: u32,
+    /// Whose it was (0: the system's).
+    pub uid: u32,
     pub what: &'a str,
     pub ended: &'a str,
+    /// "120 ms", or nothing.
+    pub took: &'a str,
+}
+
+impl Line<'_> {
+    /// What happened, how it ended and how long it took, in one.
+    pub fn words(&self) -> String {
+        let mut t = self.what.to_string();
+        if !self.ended.is_empty() {
+            t += &format!(" — {}", self.ended);
+        }
+        if !self.took.is_empty() {
+            t += &format!(" ({})", self.took);
+        }
+        t
+    }
 }
 
 pub fn read(line: &str) -> Option<Line<'_>> {
@@ -176,13 +196,19 @@ pub fn read(line: &str) -> Option<Line<'_>> {
         return None;
     }
     let (s, ms) = w[1].split_once('.')?;
+    let inside = w[3].split_once('[').map_or("", |x| x.1.trim_end().trim_end_matches(']'));
+    let (p, u) = inside.split_once('/').unwrap_or((inside, "0"));
+    let who = (p.parse().unwrap_or(0), u.parse().unwrap_or(0));
     Some(Line {
         when: w[0],
         up: s.trim().parse::<u64>().ok()? * 1000 + ms.trim().parse::<u64>().ok()?,
         level: Level::read(w[2])?,
         part: w[3].split('[').next().unwrap_or("").trim(),
+        pid: who.0,
+        uid: who.1,
         what: w[4].trim(),
         ended: w[5].trim().trim_end_matches(" |"),
+        took: w.get(6).map_or("", |t| t.trim()),
     })
 }
 
@@ -216,7 +242,13 @@ mod tests {
         assert_eq!((r.up, r.level, r.part, r.what, r.ended), (12_345, Level::Error, "hearth-sys", "block a ⏎ USB device ¦ now", "wrong: the PC didn't do it"));
         assert_eq!(Event::from_wire(&e.wire()).unwrap(), e);
         e.uid = 1000;
-        assert!(e.line().contains("hearth-sys[150/1000]"));
+        let l = e.line();
+        assert!(l.contains("hearth-sys[150/1000]"));
+        let r = read(&l).unwrap();
+        assert_eq!((r.pid, r.uid, r.took), (150, 1000, "120 ms"));
+        assert_eq!(r.words(), "block a ⏎ USB device ¦ now — wrong: the PC didn't do it (120 ms)");
+        e.pid = 0;
+        assert_eq!((read(&e.line()).unwrap().pid, read(&e.line()).unwrap().uid), (0, 1000));
         // nothing to say about how it ended or how long: still a line that can be read
         let l = Event::new("init", Level::Info, "up").line();
         assert_eq!(read(&l).unwrap().ended, "", "{l}");

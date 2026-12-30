@@ -703,6 +703,10 @@ pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> boo
                         // (its own output is syslog.log, which journalctl -t reads: the same line as ever, cleaned)
                         println!("{} {who}{}: {}", as_before(e.at / 1000), if own > 0 { format!("[{own}]") } else { String::new() }, crate::clean(&words));
                         let _ = std::io::stdout().flush();
+                        // (what changed on the shares, file by file: people's own, and the ransomware guard's to count there)
+                        if who == "smbd_audit" {
+                            continue;
+                        }
                         if !by.give(e) {
                             return;
                         }
