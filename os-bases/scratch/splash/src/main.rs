@@ -1,5 +1,5 @@
-//! hearth-splash: Hearth's start-up screen, drawn straight onto the graphics card with KMS (the `drm` crate: Rust
-//! talking to the kernel, no C graphics libraries). The first picture Hearth from scratch puts on a screen.
+//! hearth-splash: Brackhorn's start-up screen, drawn straight onto the graphics card with KMS (the `drm` crate: Rust
+//! talking to the kernel, no C graphics libraries). The first picture on the screen.
 //!
 //!   hearth-splash [SECONDS] [LINE...]   shows it for SECONDS (default 5), with the lines under the name
 //!   hearth-splash until                 the start: on the screen the PC's firmware set up at first, then on the graphics
@@ -121,43 +121,50 @@ fn mix(a: [u8; 3], b: [u8; 3], t: f32) -> [u8; 3] {
     [0, 1, 2].map(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t) as u8)
 }
 
-/// The flame: a teardrop in Hearth's orange with a warm yellow heart.
-fn inside_flame(x: f32, y: f32) -> f32 {
-    // x, y around the flame's middle, height about 1. A circle at the bottom drawn up to a point.
-    let yy = y + 0.25;
-    let r = if yy > 0.0 { 0.38 * (1.0 - (yy / 0.95)).max(0.0).powf(0.8) } else { 0.38 * (1.0 - (yy / 0.38).powi(2)).max(0.0).sqrt() };
-    if r > 1e-3 && x.abs() <= r { 1.0 - x.abs() / r } else { 0.0 }
+/// Brackhorn's beast (320 x 320, red, green, blue already times how solid it is) and its name (720 x 96, how solid).
+const BEAST: &[u8] = include_bytes!("../assets/beast-320.rgba");
+const NAME: &[u8] = include_bytes!("../assets/name-720x96.a8");
+
+/// One value of a picture `w` x `h` with `n` values a dot, at a place between its dots; nothing outside it.
+fn at(px: &[u8], (w, h, n): (usize, usize, usize), x: f32, y: f32, k: usize) -> f32 {
+    let one = |x: i32, y: i32| if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 { 0.0 } else { px[(y as usize * w + x as usize) * n + k] as f32 };
+    let (x0, y0) = (x.floor(), y.floor());
+    let (fx, fy) = (x - x0, y - y0);
+    let (x0, y0) = (x0 as i32, y0 as i32);
+    (one(x0, y0) * (1.0 - fx) + one(x0 + 1, y0) * fx) * (1.0 - fy) + (one(x0, y0 + 1) * (1.0 - fx) + one(x0 + 1, y0 + 1) * fx) * fy
 }
 
 fn draw(p: &mut Picture, lines: &[String]) {
     let (w, h) = (p.w, p.h);
-    let (top, bottom) = ([0x10, 0x0F, 0x0E], [0x2A, 0x18, 0x0C]);
-    let (flame, heart) = ([0xF0, 0x8C, 0x3C], [0xFF, 0xD0, 0x80]);
-    let cx = w as f32 / 2.0;
-    let fy = h as f32 * 0.36;
-    let fs = h as f32 * 0.22;
+    let (top, bottom) = ([0x0C, 0x09, 0x0B], [0x24, 0x13, 0x0C]);
+    let (cx, short) = (w as f32 / 2.0, w.min(h) as f32);
+    // the beast, a little over the middle, and the name under it
+    let size = short * 0.42;
+    let (bx, by) = (cx - size / 2.0, h as f32 * 0.42 - size / 2.0);
+    let nw = short * 0.62;
+    let nh = nw * 96.0 / 720.0;
+    let (nx, ny) = (cx - nw / 2.0, by + size + short * 0.045);
     for y in 0..h {
         let bg = mix(top, bottom, y as f32 / h as f32);
         for x in 0..w {
-            // A soft glow round the flame.
-            let d = (((x as f32 - cx) / fs).powi(2) + ((y as f32 - fy) / fs).powi(2)).sqrt();
-            let mut c = mix(bg, [0x5A, 0x30, 0x14], (1.0 - d / 2.2).max(0.0).powi(2));
-            let f = inside_flame((x as f32 - cx) / fs, (fy - y as f32) / fs);
-            if f > 0.0 {
-                let inner = inside_flame((x as f32 - cx) / (fs * 0.55), (fy - y as f32 - fs * 0.18) / (fs * 0.55));
-                c = if inner > 0.0 { mix(flame, heart, inner * 1.4) } else { flame };
+            let (fx, fy) = (x as f32, y as f32);
+            // a soft light behind it
+            let d = (((fx - cx) / (size * 1.1)).powi(2) + ((fy - by - size * 0.55) / (size * 0.95)).powi(2)).sqrt();
+            let mut c = mix(bg, [0x6A, 0x30, 0x12], (1.0 - d).max(0.0).powi(2) * 0.9);
+            if fx >= bx && fx < bx + size && fy >= by && fy < by + size {
+                let (u, v) = ((fx - bx) * 320.0 / size - 0.5, (fy - by) * 320.0 / size - 0.5);
+                let a = at(BEAST, (320, 320, 4), u, v, 3) / 255.0;
+                c = [0, 1, 2].map(|i| (at(BEAST, (320, 320, 4), u, v, i) + c[i] as f32 * (1.0 - a)).min(255.0) as u8);
+            } else if fx >= nx && fx < nx + nw && fy >= ny && fy < ny + nh {
+                c = mix(c, [0xF4, 0xEB, 0xE3], at(NAME, (720, 96, 1), (fx - nx) * 720.0 / nw - 0.5, (fy - ny) * 720.0 / nw - 0.5, 0) / 255.0);
             }
             p.set(x, y, c);
         }
     }
-    let scale = (h / 80).max(4);
-    let name = "HEARTH";
-    let ty = (fy + fs * 0.75) as usize;
-    p.text(name, (w - Picture::text_width(name, scale)) / 2, ty, scale, [0xEC, 0xE6, 0xDE]);
-    let small = (scale / 3).max(2);
-    let mut y = ty + 9 * scale;
+    let small = (h / 240).max(2);
+    let mut y = (ny + nh) as usize + 6 * small;
     for l in lines {
-        p.text(l, (w.saturating_sub(Picture::text_width(l, small))) / 2, y, small, [0x9C, 0x93, 0x88]);
+        p.text(l, (w.saturating_sub(Picture::text_width(l, small))) / 2, y, small, [0xAB, 0x9F, 0x9B]);
         y += 10 * small;
     }
 }
@@ -304,10 +311,7 @@ fn main() {
         return;
     }
     let secs: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(5);
-    let mut lines: Vec<String> = args.iter().skip(1).cloned().collect();
-    if lines.is_empty() {
-        lines.push("FROM SCRATCH".into());
-    }
+    let lines: Vec<String> = args.iter().skip(1).cloned().collect();
     let Some(card) = cards().into_iter().next() else {
         eprintln!("[hearth-splash] no graphics card to draw on");
         std::process::exit(1);

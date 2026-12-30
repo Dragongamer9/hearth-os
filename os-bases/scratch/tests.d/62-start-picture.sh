@@ -45,7 +45,7 @@ def look(path):
         n += 1; orange += r > 210 and 100 < g < 215 and b < 140 and r - b > 90; lit += r + g + b > 24
     if not n or lit < n * 0.02:
         return 'dark'
-    if orange <= n * 0.008:
+    if orange <= n * 0.0006:   # (the beast's horns)
         return 'other'
     # The sign-in and first start's pages have a flame of their own: the start-up picture is the first one seen, at any size.
     cells = [sum(px[(y * h // 36 * w + x * w // 64) * 3:][:3]) for y in range(1, 36) for x in range(64)]

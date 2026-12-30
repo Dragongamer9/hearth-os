@@ -1,10 +1,10 @@
-//! A PC moves here from Hearth OS on Debian (../../MOVE-FROM-DEBIAN.md): this Hearth goes beside it on the same drive, both use the same
+//! A PC moves here from Hearth OS on Debian (../../MOVE-FROM-DEBIAN.md): Brackhorn goes beside it on the same drive, both use the same
 //! home folders where they lie, and Debian goes on being what starts until the person says otherwise. hearth-move's commands:
 //!
 //!   look   what's there, what comes along, what doesn't, and what's in the way. Changes nothing.
-//!   run    makes room at the end of Debian's btrfs, puts this Hearth there, and has the PC start it once (from the USB stick)
-//!   keep   this Hearth starts first from now on;  back: Debian does again (from this Hearth)
-//!   undo   takes this Hearth out again and gives Debian its room back (from the stick, or from Debian)
+//!   run    makes room at the end of Debian's btrfs, puts Brackhorn there, and has the PC start it once (from the USB stick)
+//!   keep   Brackhorn starts first from now on;  back: Debian does again (from Brackhorn)
+//!   undo   takes Brackhorn out again and gives Debian its room back (from the stick, or from Debian)
 //!
 //! How far a move got is never written down and believed: it's read from the drive each time (is the snapshot there, how big are the
 //! file system and its partition, are Hearth's partitions finished). So `run` after a power cut goes on, and `undo` works from anywhere.
@@ -28,7 +28,7 @@ const GIB: u64 = 1 << 30;
 const MIB: u64 = 1 << 20;
 /// Room for what isn't in the home folders: programs from the Store, updates, logs.
 pub const FILES: u64 = 8 * GIB;
-/// The room this Hearth is given beside the other, and the least it can do with.
+/// The room Brackhorn is given beside the other, and the least it can do with.
 const ROOM: u64 = 34 * GIB;
 const LEAST: u64 = 18 * GIB;
 /// What the start-up partition and the two systems take of it, at least.
@@ -159,7 +159,7 @@ pub struct Brought {
     /// Apps that keep their version until the person has chosen.
     held: Vec<String>,
     keyboard: Option<String>,
-    /// Files for this Hearth's /etc and /var/lib (from the data partition's top), with their permissions and group.
+    /// Files for Brackhorn's /etc and /var/lib (from the data partition's top), with their permissions and group.
     files: Vec<(PathBuf, Vec<u8>, u32, &'static str)>,
     home: Option<Elsewhere>,
     /// A home server's own things, and the partition they're on.
@@ -191,7 +191,7 @@ fn people(etc: &Path) -> R<Vec<Account>> {
         }
         let name = l[0].clone();
         if name == crate::accounts::STAND_IN {
-            return Err("somebody's account here is called \"hearth\", which this Hearth uses itself".into());
+            return Err("somebody's account here is called \"hearth\", which Brackhorn uses itself".into());
         }
         if l[5] != format!("/var/home/{name}") && l[5] != format!("/home/{name}") {
             return Err(format!("{name}'s folder isn't in the usual place ({})", l[5]));
@@ -332,7 +332,7 @@ pub fn server_name(key: &str) -> String {
     }
 }
 
-/// What's on a page as staying behind: "mid" something to do again, "no" it isn't in this Hearth.
+/// What's on a page as staying behind: "mid" something to do again, "no" it isn't in Brackhorn.
 fn stay(kind: &str, title: impl Into<String>, text: impl Into<String>) -> Value {
     json!({"kind": kind, "title": title.into(), "text": text.into()})
 }
@@ -369,7 +369,7 @@ fn server_apps(home: &Path) -> Vec<String> {
 pub fn server_words(parts: &[&str], apps: &[String], can: bool) -> Vec<Value> {
     let word = |key: &str, can: bool| {
         let ok = can && SERVER_TRIED.contains(&key);
-        let why = if ok { "" } else if can { "Not tried on the new Hearth yet" } else { "Nothing on the new Hearth runs containers yet" };
+        let why = if ok { "" } else if can { "Not tried on Brackhorn yet" } else { "Nothing on Brackhorn runs containers yet" };
         json!({"id": key, "name": server_name(key), "starts": ok, "why": why})
     };
     parts.iter().map(|p| word(p, true)).chain(apps.iter().map(|a| word(a, can))).collect()
@@ -430,7 +430,7 @@ fn has(sys: &Path, places: &[&str]) -> bool {
     places.iter().any(|p| sys.join(p).exists())
 }
 
-/// The Hearth Store's apps in somebody's folder (`.local/share/hearth/parts`), as (how many are in this Hearth too, the names of those to get
+/// The Hearth Store's apps in somebody's folder (`.local/share/hearth/parts`), as (how many are in Brackhorn too, the names of those to get
 /// again). Each system has its own copies of them (home.rs, `OWN`). A copy that's a folder is a piece of Hearth itself, not an app.
 fn store_apps(home: &Path, sys: &Path) -> (usize, Vec<String>) {
     let (mut here, mut again) = (0, Vec::new());
@@ -462,7 +462,7 @@ fn plugins(home: &Path) -> usize {
 
 const DECKY: &str = "usr/lib/hearth-decky/PluginLoader";
 
-/// Things on it that this Hearth has nothing for yet, as (what's in the way, what only doesn't come along, the server apps).
+/// Things on it that Brackhorn has nothing for yet, as (what's in the way, what only doesn't come along, the server apps).
 fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, Vec<Value>) {
     let sys = Path::new("/");
     let (mut stops, mut stays) = (Vec::new(), Vec::new());
@@ -487,14 +487,14 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, 
         server.push("the home server (shared folders, backups, its apps)".into());
     }
     if !server.is_empty() {
-        stops.push(format!("{IS_SERVER}: {}. Not all of that is known to work on this Hearth yet, so it could stop while this Hearth is on.", server.join(", ")));
+        stops.push(format!("{IS_SERVER}: {}. Not all of that is known to work on Brackhorn yet, so it could stop while Brackhorn is on.", server.join(", ")));
     }
     if some(var.join("lib/fprint")) {
-        stays.push(if has(sys, &["usr/libexec/fprintd"]) { stay("mid", "Your fingerprints", "Put your finger in again on the new Hearth") } else { stay("no", "Your fingerprints", "The new Hearth can't use the reader yet") });
+        stays.push(if has(sys, &["usr/libexec/fprintd"]) { stay("mid", "Your fingerprints", "Put your finger in again on Brackhorn") } else { stay("no", "Your fingerprints", "Brackhorn can't use the reader yet") });
     }
     let homes = || b.people.iter().map(|p| top.join("home").join(&p.name));
     if !has(sys, &[DECKY]) && homes().any(|h| h.join("homebrew/plugins").is_dir()) {
-        stays.push(stay("no", "Decky and its plugins", "Not in the new Hearth yet"));
+        stays.push(stay("no", "Decky and its plugins", "Not in Brackhorn yet"));
     }
     stays.extend(added_packages(std::fs::read(var.join("lib/hearth/unlock/record.json"))));
     let mut again: Vec<String> = homes().flat_map(|h| store_apps(&h, sys).1).collect();
@@ -502,13 +502,13 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, 
     again.dedup();
     if !again.is_empty() {
         let (n, one) = (again.len(), again.len() == 1);
-        stays.push(stay("mid", if one { "1 app from the Hearth Store".into() } else { format!("{n} apps from the Hearth Store") }, format!("Get {} again: {}. {} settings are there.", if one { "it" } else { "them" }, again.join(", "), if one { "Its" } else { "Their" })));
+        stays.push(stay("mid", if one { "1 app from the Store".into() } else { format!("{n} apps from the Store") }, format!("Get {} again: {}. {} settings are there.", if one { "it" } else { "them" }, again.join(", "), if one { "Its" } else { "Their" })));
     }
     let parts: Vec<&str> = ["Shared folders", "Backups", "Jellyfin", "AI models", "The home's DNS and game cache"].into_iter().filter(|p| b.server.has(p)).collect();
     let mut words = if server.is_empty() { Vec::new() } else { server_words(&parts, &apps, podman(sys)) };
     let ups = std::fs::read(b.etc.join("hearth/home-server.json")).ok().and_then(|t| serde_json::from_slice::<Value>(&t).ok()).is_some_and(|v| v["power"]["ups"] == true);
     if ups && !has(sys, &["usr/sbin/upsd", "usr/bin/upsd", "bin/upsd"]) {
-        words.push(json!({"id": "ups", "name": "Your UPS", "starts": false, "why": "Not in the new Hearth yet: only the one you have now turns off in time"}));
+        words.push(json!({"id": "ups", "name": "Your UPS", "starts": false, "why": "Not in Brackhorn yet: only the one you have now turns off in time"}));
     }
     (stops, stays, words)
 }
@@ -558,9 +558,9 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
         stops.push("The partition with Debian's kernels isn't on the same drive.".into());
     }
     if !Path::new("/sys/firmware/efi").is_dir() {
-        stops.push("This PC started in legacy (BIOS) mode: this Hearth needs UEFI.".into());
+        stops.push("This PC started in legacy (BIOS) mode: Brackhorn needs UEFI.".into());
     } else if install::secure_boot() {
-        stops.push("Secure Boot is on: this Hearth can't start with it yet. It can be turned off in the PC's own settings (BIOS).".into());
+        stops.push("Secure Boot is on: Brackhorn can't start with it yet. It can be turned off in the PC's own settings (BIOS).".into());
     }
     match Open::top(&o.dev, false) {
         Err(e) => stops.push(format!("{}{}.", e[..1].to_uppercase(), &e[1..])),
@@ -601,7 +601,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 b.dev = o.dev.clone();
                 b.etc = dep.join("etc");
                 v["server"] = b.server.names().into_iter().map(|(n, bytes)| json!({"name": n, "bytes": bytes})).collect();
-                // (what this Hearth itself has under those numbers is said before anything is changed)
+                // (what Brackhorn itself has under those numbers is said before anything is changed)
                 let mut own = ["passwd", "group", "shadow"].map(|f| std::fs::read_to_string(Path::new("/etc").join(f)).unwrap_or_default());
                 let [p, g, s] = &mut own;
                 if let Err(e) = b.server.accounts(p, g, s) {
@@ -609,7 +609,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 }
                 let room = v["take"].as_u64().unwrap_or(0).max(there).saturating_sub(SYSTEMS + FILES / 2);
                 if b.server.bytes() > room {
-                    stops.push(format!("The home server's own files ({} GB, outside your folders) don't fit in the room this Hearth would get.", b.server.bytes().div_ceil(1_000_000_000)));
+                    stops.push(format!("The home server's own files ({} GB, outside your folders) don't fit in the room Brackhorn would get.", b.server.bytes().div_ceil(1_000_000_000)));
                 }
                 let (st, sy, apps) = what_stays(at, &var, &b);
                 let mut sy_more = Vec::new();
@@ -734,7 +734,7 @@ fn hold(installation: &Path, apps: &[String], on: bool) -> R<()> {
     Ok(())
 }
 
-/// Which apps are held in this Hearth (kept on its data partition, so "keep" lets go of exactly these).
+/// Which apps are held in Brackhorn (kept on its data partition, so "keep" lets go of exactly these).
 const HELD: &str = "/data/system/apps-held.json";
 
 fn held() -> Vec<String> {
@@ -748,7 +748,7 @@ fn really_held(installation: &Path, apps: Vec<String>) -> Vec<String> {
     apps.into_iter().filter(|a| masked.contains(&a.as_str())).collect()
 }
 
-/// What only has to be there: the picture of the home folders, how the drive was, and this Hearth's copy of the apps from Flathub.
+/// What only has to be there: the picture of the home folders, how the drive was, and Brackhorn's copy of the apps from Flathub.
 /// The answer: what the person should know that didn't stop it. `server`: the people whose server apps' data gets a copy.
 fn put_aside(o: &Old, top: &Path, flatpak: bool, server: &[String]) -> R<Option<String>> {
     let ours = top.join(OURS);
@@ -889,7 +889,7 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
     let plan = json!({"mode": "beside", "disk": disk, "id": v["id"], "user": {"name": first.name, "full": first.full, "nopassword": true}, "hostname": b.host, "timezone": b.timezone, "kargs": v["kargs"]});
     let mut p = install::check_plan(&plan)?;
     if !Path::new("/usr/share/zoneinfo").join(&p.timezone).is_file() {
-        return Err(format!("this Hearth doesn't know the time zone {}. Nothing was changed", p.timezone));
+        return Err(format!("Brackhorn doesn't know the time zone {}. Nothing was changed", p.timezone));
     }
     install::divide(LEAST, src.size, FILES)?;
     let note = {
@@ -909,9 +909,9 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
     Ok(done)
 }
 
-/// It's all there already (the power went at the very end, or the person wants to try it again): the next start is this Hearth's.
+/// It's all there already (the power went at the very end, or the person wants to try it again): the next start is Brackhorn's.
 fn once_more(o: &Old) -> R<Value> {
-    let esp = o.table.parts().into_iter().find(|p| p.name == "HEARTH-ESP").ok_or("this Hearth's start-up partition can't be found")?;
+    let esp = o.table.parts().into_iter().find(|p| p.name == "HEARTH-ESP").ok_or("Brackhorn's start-up partition can't be found")?;
     let id = gpt::guid(&esp.id).ok_or("its number can't be read")?;
     let entry = match install::entries_on(&id).first() {
         None => install::boot_entry(&esp, &id, o.table.sector, true),
@@ -969,8 +969,8 @@ fn starts(option: &[u8]) -> Starts {
 }
 
 /// Where the line of the Hearth from before goes when the list has none for it: behind the installed systems and the USB sticks that go before it now, and before
-/// everything else the firmware made up by itself. `n` is its number, `ours` this Hearth's, `before` says what stays in front of it. `kept`: the person said "keep
-/// using this one", so it goes right behind this Hearth.
+/// everything else the firmware made up by itself. `n` is its number, `ours` Brackhorn's, `before` says what stays in front of it. `kept`: the person said "keep
+/// using this one", so it goes right behind Brackhorn.
 fn with_the_old(order: &[u16], n: u16, ours: &[u16], kept: bool, before: impl Fn(u16) -> bool) -> Vec<u16> {
     let mut v: Vec<u16> = order.iter().copied().filter(|x| *x != n).collect();
     let at = match v.iter().position(|x| ours.contains(x)).filter(|_| kept) {
@@ -982,8 +982,8 @@ fn with_the_old(order: &[u16], n: u16, ours: &[u16], kept: bool, before: impl Fn
 }
 
 /// The Hearth from before has a line of its own in the PC's list, that's in its order. Debian's installer makes one; but some firmware forgets those (a battery, an
-/// update of its own) and starts a drive by a line it made up, which it may throw away and put behind the network's at any time. Then this Hearth's own
-/// line would be the only one that counts. So before this Hearth can be started even once, the other one's is made sure of. A line that's there is never touched.
+/// update of its own) and starts a drive by a line it made up, which it may throw away and put behind the network's at any time. Then Brackhorn's own
+/// line would be the only one that counts. So before Brackhorn can be started even once, the other one's is made sure of. A line that's there is never touched.
 /// true: something had to be done.
 fn make_sure_of(o: &Old) -> R<bool> {
     let esp = o.table.parts().into_iter().find(|p| p.kind == gpt::ESP && !p.name.starts_with("HEARTH-")).ok_or("the start-up partition of Hearth OS on Debian can't be found")?;
@@ -1017,7 +1017,7 @@ fn make_sure_of(o: &Old) -> R<bool> {
 /// There while the person has said "keep using this one". What the PC's list says can be the firmware's doing.
 const KEPT: &str = "/data/system/move-kept";
 
-/// At each start of this Hearth (services/move-list.service): a firmware that forgot the line of the Hearth from before, and has this one's, would never start
+/// At each start of Brackhorn (services/move-list.service): a firmware that forgot the line of the Hearth from before, and has this one's, would never start
 /// that one again by itself. It's put in again; with everything there, nothing is touched.
 pub fn sure() -> R<()> {
     if keep::from_stick() || !matches!(home::read(Path::new(home::FILE)), Ok(Some(_)) | Err(_)) {
@@ -1038,11 +1038,11 @@ fn old_goes_on(o: &Old) {
     }
 }
 
-/// The number (GUID) of this Hearth's start-up partition.
+/// The number (GUID) of Brackhorn's start-up partition.
 fn our_esp() -> R<[u8; 16]> {
-    let disk = slots::our_disk().ok_or("this Hearth didn't start from a drive")?;
+    let disk = slots::our_disk().ok_or("Brackhorn didn't start from a drive")?;
     let g = File::open(format!("/dev/{disk}")).and_then(|f| Gpt::read(&f)).map_err(e2s)?;
-    let p = g.parts().into_iter().find(|p| p.name == "HEARTH-ESP").ok_or("this Hearth's start-up partition can't be found")?;
+    let p = g.parts().into_iter().find(|p| p.name == "HEARTH-ESP").ok_or("Brackhorn's start-up partition can't be found")?;
     gpt::guid(&p.id).ok_or("its number can't be read".into())
 }
 
@@ -1072,9 +1072,9 @@ pub fn status() -> Value {
     json!({"beside": both && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists(), "heldApps": if first == Some(true) { Vec::new() } else { really_held(Path::new("/var/lib/flatpak"), held()) }})
 }
 
-/// `first`: this Hearth starts from now on. Otherwise the one from before does again.
+/// `first`: Brackhorn starts from now on. Otherwise the one from before does again.
 /// Going back says what happens to what was done here: how many files both use were changed (`hearth-move changed` names them, `restore`
-/// puts one back as it was), and what stays in this Hearth only.
+/// puts one back as it was), and what stays in Brackhorn only.
 pub fn put_first(first: bool) -> R<Value> {
     if keep::from_stick() {
         return Err("this is for the Hearth on the PC, not the USB stick".into());
@@ -1083,7 +1083,7 @@ pub fn put_first(first: bool) -> R<Value> {
         return Err("there's no other Hearth beside this one".into());
     }
     if first && Path::new(home::MISSING).exists() {
-        return Err("your files can't be opened from this Hearth right now, so the one from before stays first".into());
+        return Err("your files can't be opened from Brackhorn right now, so the one from before stays first".into());
     }
     install::firmware_open()?;
     // (some firmware forgets the lines of its list: the two are put in again)
@@ -1095,14 +1095,14 @@ pub fn put_first(first: bool) -> R<Value> {
     }
     if install::entries_on(&mine).is_empty() {
         if let Some((o, esp)) = old.and_then(|o| Some((o, o.table.parts().into_iter().find(|p| gpt::guid(&p.id) == Some(mine))?))) {
-            let n = install::add_option("Hearth OS", &esp, &mine, "\\EFI\\Hearth\\hearth-boot.efi")?;
+            let n = install::add_option("Brackhorn", &esp, &mine, "\\EFI\\Hearth\\hearth-boot.efi")?;
             install::set_boot_order(&install::boot_order().into_iter().filter(|x| *x != n).chain([n]).collect::<Vec<_>>())?;
-            println!("log: this Hearth is in the PC's start-up list again (it was on {})", o.disk);
+            println!("log: Brackhorn is in the PC's start-up list again (it was on {})", o.disk);
         }
     }
     let ours = install::entries_on(&mine);
     if ours.is_empty() {
-        return Err("this Hearth isn't in the PC's own start-up list. Pick what starts first in the PC's own settings (BIOS)".into());
+        return Err("Brackhorn isn't in the PC's own start-up list. Pick what starts first in the PC's own settings (BIOS)".into());
     }
     let order = install::boot_order();
     let want = ordered(&order, &ours, first);
@@ -1139,7 +1139,7 @@ pub fn put_first(first: bool) -> R<Value> {
             return json!({"first": true});
         }
         let n = changed().ok().and_then(|v| v["changed"].as_array().map(Vec::len));
-        let mut stays = vec!["the browser's own: pages, bookmarks and passwords from here", "apps got from the Hearth Store or Flathub here", "the system's settings made here (networks, printers, accounts)"];
+        let mut stays = vec!["the browser's own: pages, bookmarks and passwords from here", "apps got from the Store or Flathub here", "the system's settings made here (networks, printers, accounts)"];
         if matches!(home::read(Path::new(home::FILE)), Ok(Some(e)) if e.server.is_some()) {
             stays.push("what the server apps saved here: vaults, photos, worlds and the like");
         }
@@ -1240,7 +1240,7 @@ fn put_back(was: &Path, now: &Path, rel: &str) -> R<Value> {
 pub fn undo(v: &Value) -> R<Value> {
     let o = the_one(v)?;
     if slots::our_disk().as_deref() == Some(o.disk.as_str()) {
-        return Err("this Hearth can't take itself out while it's running: start the one from before, or the USB stick".into());
+        return Err("Brackhorn can't take itself out while it's running: start the one from before, or the USB stick".into());
     }
     let _ = std::fs::write(install::BUSY, &o.disk);
     let r = keep::Unlocked::new(&o.disk).map_err(|e| format!("that drive can't be unlocked ({e}). Nothing was changed")).and_then(|_open| {
@@ -1275,7 +1275,7 @@ fn take_back(o: &Old) -> R<Value> {
     if let Some(p) = out.iter().find(|p| opened(&gpt::part_dev(&disk, p.number)).is_some()) {
         return Err(format!("{} is in use: close what's open from it and try again. Nothing was changed", p.name));
     }
-    stage("undo", 10.0, "Taking this Hearth out");
+    stage("undo", 10.0, "Taking Brackhorn out");
     // The PC's own list first: nothing may be started from partitions that are about to go.
     let list = install::firmware_open().and_then(|()| {
         let gone: Vec<u16> = out.iter().filter(|p| p.kind == gpt::ESP).filter_map(|p| gpt::guid(&p.id)).flat_map(|id| install::entries_on(&id)).collect();
@@ -1530,7 +1530,7 @@ mod tests {
 
     #[test]
     fn the_hearth_from_before_goes_before_what_the_firmware_made_up() {
-        // 1, 2: installed systems; 7: this Hearth; 5, 6: a stick and the network
+        // 1, 2: installed systems; 7: Brackhorn; 5, 6: a stick and the network
         let sys = |n: u16| [1, 2, 7].contains(&n);
         assert_eq!(with_the_old(&[5, 6, 7], 9, &[7], false, sys), [9, 5, 6, 7]);
         assert_eq!(with_the_old(&[1, 5, 7], 9, &[7], false, sys), [1, 9, 5, 7], "Windows went first, and still does");

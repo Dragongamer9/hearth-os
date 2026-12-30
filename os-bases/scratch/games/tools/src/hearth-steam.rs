@@ -195,7 +195,7 @@ fn get() -> Result<(), String> {
     let e = |e: std::io::Error| format!("Steam couldn't be set up in your folder: {e}");
     link(&dir, &dot.join("steam")).map_err(e)?;
     link(&dir, &dot.join("root")).map_err(e)?;
-    // The Hearth built-in Proton in Steam's list too, as on Hearth OS (/usr/share/steam/compatibilitytools.d is Steam's own
+    // The Hearth built-in Proton in Steam's list too, as on Brackhorn (/usr/share/steam/compatibilitytools.d is Steam's own
     // place for the system's; nothing in Steam's settings is changed).
     link(Path::new(ME), &home().join(".local/bin/steam")).map_err(e)?;
     // (the launcher has its picture in several sizes, all of one name)

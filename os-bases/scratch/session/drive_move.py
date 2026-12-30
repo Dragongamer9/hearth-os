@@ -73,8 +73,8 @@ check('it knows how big the screen is', app.size == SIZE, app.size)
 time.sleep(1.5)
 pc.picture('hearth-scratch-look-' + HOW)
 if HOW == 'pad':
-    check('this PC is ready, with sam and the PC\'s own drive on the page', pc.shows('ready for the new Hearth') and pc.shows('Sam', 'sam'), pc.words[:400])
-    check('Put the new Hearth beside it is marked', app.focus == 'beside', app.focus)
+    check('this PC is ready, with sam and the PC\'s own drive on the page', pc.shows('ready for Brackhorn') and pc.shows('Sam', 'sam'), pc.words[:400])
+    check('Put Brackhorn beside it is marked', app.focus == 'beside', app.focus)
     app.everything('the look')
     app.do('notnow')
     check('Not now goes on to the ordinary install', app.wait('wifi'), app.at)
@@ -92,7 +92,7 @@ if HOW == 'pad':
     app.wait('look+box', 8)
     app.do('m-ok')
 else:
-    check('the new Hearth is there already, says the page', 'takeout' in app.here and pc.shows('already'), ' '.join(app.here))
+    check('Brackhorn is there already, says the page', 'takeout' in app.here and pc.shows('already'), ' '.join(app.here))
     app.do('takeout')
     must(pc, 'taking it out asks first', app.wait('look+box', 8), app.at)
     app.do('m-cancel')
@@ -110,17 +110,17 @@ app.do('restart')
 off(pc, 'Restart now restarts')
 firmware('after it')
 if HOW == 'pad':
-    # the stick is out: the new Hearth once, as the page said, then Debian again
+    # the stick is out: Brackhorn once, as the page said, then Debian again
     pc = Pc('look-new', FIRMWARE, [], gl=False, memory=6144)     # (a card QEMU itself has a picture of: nothing in there answers a test)
     time.sleep(60)
     for _ in range(12):
         time.sleep(8)
         if pc.picture('hearth-scratch-look-new') > 8 and pc.shows('Password'):
             break
-    check('the new Hearth starts once, up to its sign-in, with Sam on it', pc.shows('Sam Smith', 'Sam'), pc.words[:300])
+    check('Brackhorn starts once, up to its sign-in, with Sam on it', pc.shows('Sam Smith', 'Sam'), pc.words[:300])
     pc.p.kill()
     pc.p.wait()
-    firmware('after the new Hearth')
+    firmware('after Brackhorn')
 pc = Pc('look-debian', FIRMWARE, [], gl=False, memory=2048)
 check('Hearth OS on Debian starts by itself after that, every file as it was' if HOW == 'pad' else 'Hearth OS on Debian is what starts, every file as it was', pc.said('DEBIAN-STARTED', 200), ' / '.join(l.strip() for l in pc.console().split('\n') if 'Bds' in l or 'debian' in l)[:900])
 end(pc)

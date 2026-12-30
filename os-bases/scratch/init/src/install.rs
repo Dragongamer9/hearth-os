@@ -148,7 +148,7 @@ pub fn disks() -> Value {
             systems.push(json!({"kind": "windows", "name": "Windows", "part": p["dev"]}));
         }
         if let Some(p) = parts.iter().find(|p| p["partlabel"] == "HEARTH-DATA") {
-            systems.push(json!({"kind": "linux", "name": "Hearth OS", "part": p["dev"]}));
+            systems.push(json!({"kind": "linux", "name": "Brackhorn", "part": p["dev"]}));
         } else if let Some(p) = parts.iter().filter(|p| (p["fs"] == "ext4" || p["fs"] == "btrfs") && !p["partlabel"].as_str().unwrap_or("").starts_with(UNFINISHED)).max_by_key(|p| p["size"].as_u64()) {
             systems.push(json!({"kind": "linux", "name": "Linux", "part": p["dev"]}));
         }
@@ -404,7 +404,7 @@ fn make_partitions(p: &Plan, system: u64) -> R<(Places, u64)> {
         f.write_all_at(&zero, 0).map_err(|e| format!("the drive can't be written to: {e}"))?;
         f.write_all_at(&zero, bytes / MIB * MIB - MIB).map_err(e2s)?;
     } else {
-        stage("disk", 1.0, "Making Hearth's partitions in the free space");
+        stage("disk", 1.0, "Making Brackhorn's partitions in the free space");
     }
     // Old marks where the new partitions start (that space is Hearth's now).
     for q in &parts {
@@ -679,10 +679,10 @@ pub fn run(v: &Value) -> R<Value> {
     let p = check_plan(v)?;
     let name = p.disk.trim_start_matches("/dev/").to_string();
     if !Path::new("/sys/firmware/efi").is_dir() {
-        return Err("this PC started in legacy (BIOS) mode: Hearth needs UEFI. Pick the USB stick's UEFI entry in the PC's boot menu".into());
+        return Err("this PC started in legacy (BIOS) mode: Brackhorn needs UEFI. Pick the USB stick's UEFI entry in the PC's boot menu".into());
     }
     if slots::our_disk().is_none() || slots::our_disk().as_deref() == Some(name.as_str()) {
-        return Err("Hearth can't be installed on the drive it's running from".into());
+        return Err("Brackhorn can't be installed on the drive it's running from".into());
     }
     if !Path::new(&format!("/sys/block/{name}")).is_dir() || p.id.is_empty() || p.id != id_of(&name) {
         return Err("that drive isn't the one you picked any more (was something plugged in or taken out?). Nothing was changed: pick it again".into());
@@ -758,11 +758,11 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
             let pct = 8.0 + 38.0 * (i as f64 + done as f64 / src.size as f64);
             if pct as u32 != told {
                 told = pct as u32;
-                stage("download", pct, if slot == "a" { "Copying Hearth OS" } else { "Copying the spare Hearth OS" });
+                stage("download", pct, if slot == "a" { "Copying Brackhorn" } else { "Copying the spare Brackhorn" });
             }
         })?;
     }
-    stage("boot", 84.0, "Setting up starting up");
+    stage("boot", 84.0, "Setting up start-up");
     let esp = open_at(&dev(&at.esp), "esp", "vfat", "umask=0077")?;
     for d in ["EFI/BOOT", "EFI/Hearth", "hearth/a", "hearth/b"] {
         std::fs::create_dir_all(esp.join(d)).map_err(e2s)?;
@@ -790,7 +790,7 @@ fn fill(p: &Plan, src: &Source, at: &Places, sector: u64) -> R<Value> {
     // The PC still starts from the drive without its own entry (EFI/BOOT/BOOTX64.EFI is where firmware looks by itself).
     let entry = if p.firmware { boot_entry(&at.esp, &at.ids[0], sector, p.from.is_some()).map_err(|e| println!("log: the PC's start-up list wasn't changed: {e}")).is_ok() } else { false };
     unsafe { libc::sync() };
-    stage("done", 100.0, "Hearth OS is installed");
+    stage("done", 100.0, "Brackhorn is installed");
     Ok(json!({"disk": p.disk, "user": p.name, "hostname": p.host, "entry": entry}))
 }
 
@@ -899,13 +899,13 @@ pub(crate) fn add_option(title: &str, esp: &Part, id: &[u8; 16], file: &str) -> 
     Ok(n)
 }
 
-/// Adds "Hearth OS" to the firmware's list and puts it first; the other entries stay, in their order. `once`: it goes last, and only the
+/// Adds "Brackhorn" to the firmware's list and puts it first; the other entries stay, in their order. `once`: it goes last, and only the
 /// next start is Hearth's: what started first until now goes on doing so.
 pub(crate) fn boot_entry(esp: &Part, id: &[u8; 16], sector: u64, once: bool) -> R<()> {
     firmware_open()?;
     let order = boot_order();
     let _ = sector;
-    let n = add_option("Hearth OS", esp, id, "\\EFI\\Hearth\\hearth-boot.efi")?;
+    let n = add_option("Brackhorn", esp, id, "\\EFI\\Hearth\\hearth-boot.efi")?;
     let rest = order.into_iter().filter(|o| *o != n);
     if once {
         set_boot_order(&rest.chain([n]).collect::<Vec<_>>())?;
@@ -987,7 +987,7 @@ mod tests {
     #[test]
     fn the_firmware_entry_names_the_partition_and_the_file() {
         let part = Part { number: 5, kind: String::new(), id: String::new(), first: 2048, last: 4095, name: String::new() };
-        let b = load_option("Hearth OS", &part, &[9; 16], 512, "\\EFI\\x.efi");
+        let b = load_option("Brackhorn", &part, &[9; 16], 512, "\\EFI\\x.efi");
         assert_eq!(b[0], 1);
         let path_len = u16::from_le_bytes([b[4], b[5]]) as usize;
         let path = &b[b.len() - path_len..];

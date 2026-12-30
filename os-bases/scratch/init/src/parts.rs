@@ -3,7 +3,7 @@
 //! Store, Mantel and the apps use it unchanged. Starting an app through it doesn't have to start Python first.
 //!
 //! A newer copy of an app is in ~/.local/share/hearth/parts/<id>/<version>/, named by part.json next to it. It's used
-//! only when it was made for this Hearth OS, hasn't failed in this sign-in, and hasn't failed twice in a row;
+//! only when it was made for this Brackhorn, hasn't failed in this sign-in, and hasn't failed twice in a row;
 //! anything wrong means the copy built into Hearth. Never used by root: your home folder is yours to change.
 //!
 //! Hearth from scratch takes the copies made for Hearth OS on Debian too (`also-for.json`, made with the system), but only ones
@@ -151,9 +151,9 @@ impl Parts {
         let fails = self.fails(id, v) + 1;
         let _ = write(&state, &json!({"version": v, "fails": fails, "at": now()}));
         let said = if fails >= 2 {
-            format!("The update to {name} ({v}) didn't start twice, so the {name} built into Hearth OS is used until the next update. Hearth Store \u{203a} Updates can remove it.")
+            format!("The update to {name} ({v}) didn't start twice, so the {name} built into Brackhorn is used until the next update. Hearth Store \u{203a} Updates can remove it.")
         } else {
-            format!("The update to {name} ({v}) didn't start, so the {name} built into Hearth OS is used until you sign in again.")
+            format!("The update to {name} ({v}) didn't start, so the {name} built into Brackhorn is used until you sign in again.")
         };
         hearth_log::say("store-part", hearth_log::Level::Error, &said);
         Some(said)
@@ -302,7 +302,7 @@ mod tests {
         assert_eq!(p.chosen("notes", b), b);
         p.install("notes", "1.18.1", &one, "https://x", &sha1, "1.18", "app").unwrap();
         assert_eq!(p.chosen("notes", b), d.join("parts/notes/1.18.1/app").to_str().unwrap());
-        // made for another Hearth OS, or asked for by root: the built-in one
+        // made for another Brackhorn, or asked for by root: the built-in one
         assert_eq!(Parts { os: "2.0".into(), ..Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: String::new(), is_root: false, also: Value::Null, system: "/".into() } }.chosen("notes", b), b);
         assert_eq!(Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "1.18".into(), is_root: true, also: Value::Null, system: "/".into() }.chosen("notes", b), b);
         let (two, sha2) = tgz(&d, "2", "two");

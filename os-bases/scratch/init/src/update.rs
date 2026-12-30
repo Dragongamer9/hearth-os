@@ -11,7 +11,7 @@
 //! release's files can't be over 2 GB:
 //!
 //! ```json
-//! "systems": [{"name": "Hearth OS", "version": "...", "os": "scratch", "notes": ["..."], "files": {
+//! "systems": [{"name": "Brackhorn", "version": "...", "os": "scratch", "notes": ["..."], "files": {
 //!     "system.sqfs": {"size": 123, "sha256": "...", "pieces": [{"url": "https://...", "size": 100, "sha256": "..."}]},
 //!     "linux.efi": {...}, "ucode.img": {...}}}]
 //! ```
@@ -35,7 +35,7 @@ use crate::slots::{self, State};
 
 pub const ESP: &str = "/boot/efi/hearth";
 pub const KEY: &str = "/usr/share/hearth/store/catalog-key.pub";
-/// Which Hearth OS the system is: a list's "os" has to fit it.
+/// Which Brackhorn the system is: a list's "os" has to fit it.
 pub const OS: &str = "/usr/share/nimbus/version";
 
 type R<T> = Result<T, String>;
@@ -157,7 +157,7 @@ impl System {
             files.push(Whole { name, size, sha256, pieces });
         }
         let version = v["version"].as_str().filter(|x| layers::safe(x))?.to_string();
-        Some(System { name: v["name"].as_str().unwrap_or("Hearth OS").into(), version, notes: strings(&v["notes"]), files })
+        Some(System { name: v["name"].as_str().unwrap_or("Brackhorn").into(), version, notes: strings(&v["notes"]), files })
     }
 
     pub fn size(&self) -> u64 {
@@ -177,13 +177,13 @@ pub fn read_list(text: &[u8], sig: &str, key: &[u8; 32]) -> R<Value> {
     serde_json::from_slice(text).map_err(|e| format!("the list of updates can't be read: {e}"))
 }
 
-/// The newest whole system in the list that's for this Hearth OS.
+/// The newest whole system in the list that's for this Brackhorn.
 pub fn newest_system(list: &Value, os: &str) -> Option<System> {
     let all = list["systems"].as_array().into_iter().flatten().filter(|s| fits(&s["os"], os)).filter_map(System::from_json);
     all.reduce(|a, b| if layers::newer(&b.version, &a.version) { b } else { a })
 }
 
-/// The system parts in the list that are for this Hearth OS.
+/// The system parts in the list that are for this Brackhorn.
 pub fn offers(v: &Value, os: &str) -> Vec<Offer> {
     v["layers"]
         .as_array()
@@ -211,7 +211,7 @@ pub fn with_needs(want: &[String], offers: &[Offer], have: &BTreeMap<String, Str
         if out.iter().any(|o| o.layer.id == id) {
             continue;
         }
-        let o = offers.iter().find(|o| o.layer.id == id).ok_or_else(|| format!("the Hearth Store has no \"{id}\" for this Hearth OS"))?;
+        let o = offers.iter().find(|o| o.layer.id == id).ok_or_else(|| format!("the Hearth Store has no \"{id}\" for this Brackhorn"))?;
         for (n, v) in &o.needs {
             let enough = |x: &str| !layers::newer(v, x);
             if have.get(n).is_some_and(|x| enough(x)) {
@@ -701,7 +701,7 @@ mod tests {
             {"id": "mantel", "version": "1.18.36", "os": "1.18", "url": "https://x/m.sqfs", "sha256": "b".repeat(64), "size": 5}]}).to_string();
         let sig = layers::hex(&sk.sign(text.as_bytes()).to_bytes());
         let o = offers(&read_list(text.as_bytes(), &sig, &key).unwrap(), "scratch");
-        assert_eq!(o.len(), 1, "a bad name, and one for another Hearth OS, are left out");
+        assert_eq!(o.len(), 1, "a bad name, and one for another Brackhorn, are left out");
         assert!(read_list(text.replace("m.sqfs", "n.sqfs").as_bytes(), &sig, &key).is_err());
         assert!(read_list(text.as_bytes(), "", &key).is_err());
         assert_eq!(read_key(&format!("# the key\n{}\n", layers::hex(&key))), Some(key));

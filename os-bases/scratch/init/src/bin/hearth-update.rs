@@ -36,7 +36,7 @@ fn os() -> String {
     std::fs::read_to_string(update::OS).unwrap_or_default().trim().to_string()
 }
 
-/// What's in the Store's list for this Hearth OS, the list checked first.
+/// What's in the Store's list for this Brackhorn, the list checked first.
 struct List {
     parts: Vec<Offer>,
     system: Option<System>,
@@ -104,7 +104,7 @@ fn install(mut args: Vec<String>) -> Result<(), String> {
     keep_downloads_of(&h.system, &get, system.as_ref().filter(|_| whole));
     let ends = if get.is_empty() { 80.0 } else { 60.0 };
     if whole {
-        let s = system.ok_or("the Hearth Store has no whole system for this Hearth OS")?;
+        let s = system.ok_or("the Hearth Store has no whole system for this Brackhorn")?;
         get_system(&mut h, &s, &from, ends)?;
     }
     let begins = if whole { ends } else { 0.0 };

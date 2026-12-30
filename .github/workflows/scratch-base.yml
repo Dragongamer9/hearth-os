@@ -31,6 +31,7 @@ jobs:
     outputs: { groups: "${{ steps.groups.outputs.groups }}" }
     steps:
       - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py     # the name people read, in what's built and in its tests alike
 
       - name: Room on the disk
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1
@@ -152,6 +153,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py     # the name people read, in what's built and in its tests alike
       - name: Tools, and the system as it was built
         env: { GH_TOKEN: "${{ github.token }}" }
         run: os-bases/scratch/ci-system.sh out
@@ -296,6 +298,7 @@ jobs:
     name: "tests: ${{ matrix.group.name }}"
     steps:
       - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py     # the name people read, in what's built and in its tests alike
       - name: Tools, and the system as it was built
         env: { GH_TOKEN: "${{ github.token }}" }
         run: os-bases/scratch/ci-system.sh out
@@ -324,6 +327,7 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py     # the name people read, in what's built and in its tests alike
       - name: Tools, and the system as it was built
         env: { GH_TOKEN: "${{ github.token }}" }
         run: os-bases/scratch/ci-system.sh out

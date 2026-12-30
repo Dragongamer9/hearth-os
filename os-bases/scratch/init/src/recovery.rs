@@ -20,7 +20,7 @@ use crate::update::{self, copy_onto, stage, write_file};
 use crate::{accounts, drives, keep, layout, slots};
 
 const AT: &str = "/run/hearth/recovery";
-const REINSTALL: &str = "Puts the Hearth OS on this USB stick on the drive, and checks and repairs the part with your files. Your files, games, accounts and settings stay. No internet is needed; it takes a few minutes.";
+const REINSTALL: &str = "Puts the Brackhorn on this USB stick on the drive, and checks and repairs the part with your files. Your files, games, accounts and settings stay. No internet is needed; it takes a few minutes.";
 const GIB: u64 = 1 << 30;
 const LOGS_URL: &str = "https://hearth-counter.game305-cl.workers.dev/v1/logs";
 /// At most this much is sent.
@@ -97,7 +97,7 @@ fn systems() -> Vec<Sys> {
 }
 
 fn system(id: &str) -> R<Sys> {
-    systems().into_iter().find(|s| s.id() == id).ok_or("that Hearth OS isn't there any more: go back and look again".into())
+    systems().into_iter().find(|s| s.id() == id).ok_or("that Brackhorn isn't there any more: go back and look again".into())
 }
 
 /// Runs something that writes to that drive: unlocked for as long, with everything else keeping off it.
@@ -167,11 +167,11 @@ fn versions(esp: Option<&Path>, data: Option<&Path>) -> Vec<(String, Value)> {
             None if n.len() == 1 => "without updates from the Hearth Store".into(),
             None => "an update".into(),
         };
-        out.push((n.clone(), json!({"index": out.len(), "hearthVersion": version, "osName": "Hearth OS", "osVersion": title, "title": title, "deployedText": when(made, false), "builtText": "", "checksum": n, "serial": 0, "edition": "scratch"})));
+        out.push((n.clone(), json!({"index": out.len(), "hearthVersion": version, "osName": "Brackhorn", "osVersion": title, "title": title, "deployedText": when(made, false), "builtText": "", "checksum": n, "serial": 0, "edition": "scratch"})));
     }
     if out.is_empty() {
         // Its start-up files can't be read. It's still there to be put right.
-        out.push((String::new(), json!({"index": 0, "hearthVersion": "", "osName": "Hearth OS", "osVersion": "", "title": "its start-up files can't be read", "deployedText": "", "builtText": "", "checksum": "", "serial": 0, "edition": "scratch"})));
+        out.push((String::new(), json!({"index": 0, "hearthVersion": "", "osName": "Brackhorn", "osVersion": "", "title": "its start-up files can't be read", "deployedText": "", "builtText": "", "checksum": "", "serial": 0, "edition": "scratch"})));
     }
     out
 }
@@ -190,7 +190,7 @@ fn summary(s: &Sys) -> Value {
     let users: Vec<Value> = d.map(people).unwrap_or_default().iter().map(|p| json!({"name": p.name, "full": p.full, "home": p.home})).collect();
     let host = d.and_then(|d| std::fs::read_to_string(d.join("system/etc/upper/hostname")).ok()).unwrap_or_default();
     json!({"id": s.id(), "device": s.id(), "disk": format!("/dev/{}", s.disk), "model": model(&s.disk), "size": s.table.total * s.table.sector, "fstype": "ext4", "edition": "scratch",
-        "editionLabel": "Hearth OS", "offline": true, "users": users, "deployments": versions(e, d).into_iter().map(|v| v.1).collect::<Vec<_>>(), "hostname": host.trim()})
+        "editionLabel": "Brackhorn", "offline": true, "users": users, "deployments": versions(e, d).into_iter().map(|v| v.1).collect::<Vec<_>>(), "hostname": host.trim()})
 }
 
 pub fn scan() -> Value {
@@ -233,7 +233,7 @@ fn gb(n: u64) -> String {
 
 /// The checks and the likeliest fix, as the recovery screen shows them.
 pub fn in_words(f: &Found) -> Value {
-    let name = |i: usize| f.versions.get(i).map(|v| if v.1.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", v.1) }).unwrap_or("Hearth OS".into());
+    let name = |i: usize| f.versions.get(i).map(|v| if v.1.is_empty() { "Brackhorn".to_string() } else { format!("Brackhorn {}", v.1) }).unwrap_or("Brackhorn".into());
     let check = |id: &str, state: &str, title: String, detail: String| json!({"id": id, "state": state, "title": title, "detail": detail});
     let mut checks = vec![check("drive", "unknown", "The drive".into(), format!("{} · It couldn't be asked how it's doing", f.model))];
     let failing = f.starts.iter().take_while(|s| !s.up).count();
@@ -245,14 +245,14 @@ pub fn in_words(f: &Found) -> Value {
     }
     let low = f.free.filter(|n| *n < 2 * GIB);
     match f.free {
-        Some(n) if low.is_some() => checks.push(check("space", "bad", "The drive is almost full".into(), format!("Only {} free: Hearth OS needs about 2 GB to start properly", gb(n)))),
+        Some(n) if low.is_some() => checks.push(check("space", "bad", "The drive is almost full".into(), format!("Only {} free: Brackhorn needs about 2 GB to start properly", gb(n)))),
         Some(n) => checks.push(check("space", "ok", "There is room on the drive".into(), format!("{} free", gb(n)))),
         None => {}
     }
     if f.broken.is_empty() {
         checks.push(check("system", "ok", format!("{} is there", name(0)), if f.versions.len() > 1 { format!("{} other version{} on the drive to go back to", f.versions.len() - 1, if f.versions.len() == 2 { "" } else { "s" }) } else { "no previous version on the drive".into() }));
     } else {
-        checks.push(check("system", "bad", "Hearth OS is damaged".into(), f.broken.join("; ").chars().enumerate().map(|(i, c)| if i == 0 { c.to_ascii_uppercase() } else { c }).collect()));
+        checks.push(check("system", "bad", "Brackhorn is damaged".into(), f.broken.join("; ").chars().enumerate().map(|(i, c)| if i == 0 { c.to_ascii_uppercase() } else { c }).collect()));
     }
     if f.starts.is_empty() {
         checks.push(check("starts", "unknown", "Its last starts".into(), "There are no logs of them on the drive".into()));
@@ -271,7 +271,7 @@ pub fn in_words(f: &Found) -> Value {
     let good = |e: &str| f.starts.iter().filter(|s| s.up && s.entry == e).count();
     let fix = |act: &str, title: &str, body: String, button: &str| json!({"act": act, "title": title, "body": body, "button": button});
     let fix = if !f.broken.is_empty() || f.files.is_some() {
-        fix("update", "Reinstall Hearth OS, keeping your files", REINSTALL.into(), "Reinstall, keeping my files")
+        fix("update", "Reinstall Brackhorn, keeping your files", REINSTALL.into(), "Reinstall, keeping my files")
     } else if let Some(n) = low {
         fix("desktop", "Start in Desktop Mode and free up space", format!("With only {} free, Hearth can't work properly. Uninstall a game or delete big files in Desktop Mode, then switch back.", gb(n)), "Start in Desktop Mode")
     } else if failing > 0 && f.versions.len() > 1 && good(main) == 0 {
@@ -279,7 +279,7 @@ pub fn in_words(f: &Found) -> Value {
     } else if failing > 0 && !f.trial.is_empty() {
         fix("resetdisplay", "Reset Game Mode's display settings", "Game Mode was trying a new display setting when it stopped starting. This puts the renderer, resolution and refresh rate back to automatic.".into(), "Reset display settings")
     } else if failing > 0 {
-        fix("update", "Reinstall Hearth OS, keeping your files", REINSTALL.into(), "Reinstall, keeping my files")
+        fix("update", "Reinstall Brackhorn, keeping your files", REINSTALL.into(), "Reinstall, keeping my files")
     } else {
         Value::Null
     };
@@ -498,7 +498,7 @@ pub fn reset_display(id: &str, desktop: bool, user: Option<&str>) -> R<Value> {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let who: Vec<_> = people(&data.0).into_iter().filter(|p| user.is_none_or(|u| u == p.name)).collect();
         if who.is_empty() {
-            return Err("no user account found on that Hearth OS".into());
+            return Err("no user account found on that Brackhorn".into());
         }
         let out: R<Vec<Value>> = who.iter().map(|p| {
             let h = homes.join(&p.name);
@@ -613,7 +613,7 @@ pub fn update(id: &str) -> R<Value> {
                 let pct = 6.0 + 84.0 * (k as f64 + done as f64 / src.size as f64) / n;
                 if pct as u32 != told {
                     told = pct as u32;
-                    stage("copy", pct, "Putting Hearth OS on the drive");
+                    stage("copy", pct, "Putting Brackhorn on the drive");
                 }
             })?;
             let to = dir.join(["a", "b"][*i]);
@@ -642,8 +642,8 @@ pub fn update(id: &str) -> R<Value> {
             println!("log: the PC's start-up list wasn't changed: {e}");
         }
         let after = versions(Some(&esp.0), None);
-        stage("done", 100.0, "Hearth OS is on the drive again");
-        Ok(json!({"ok": true, "same": false, "image": "Hearth OS", "new": after[0].1, "kept": now.is_some() as u8, "lost": 0, "repaired": mended}))
+        stage("done", 100.0, "Brackhorn is on the drive again");
+        Ok(json!({"ok": true, "same": false, "image": "Brackhorn", "new": after[0].1, "kept": now.is_some() as u8, "lost": 0, "repaired": mended}))
     })
 }
 
@@ -662,13 +662,13 @@ fn factory(s: &Sys) -> R<Value> {
     let user = s.data(false).ok().and_then(|d| people(&d.0).into_iter().next()).map(|p| p.name).unwrap_or("player".into());
     let room: u64 = mine.iter().map(|p| p.sectors() * s.table.sector).sum();
     let (mode, why) = match () {
-        _ if moved => (Value::Null, "your files are in the Hearth OS that was on this PC before, and both use them. Take this Hearth out from that one instead"),
-        _ if room < install::MIN => (Value::Null, "Hearth OS's place on this drive is smaller than a new install needs"),
+        _ if moved => (Value::Null, "your files are in the Brackhorn that was on this PC before, and both use them. Take this Hearth out from that one instead"),
+        _ if room < install::MIN => (Value::Null, "Brackhorn's place on this drive is smaller than a new install needs"),
         _ if others.is_empty() => ("whole".into(), ""),
         _ => ("hearth".into(), ""),
     };
     Ok(json!({"mode": mode, "reason": why, "erase": mine.iter().map(text).collect::<Vec<_>>(), "others": others.iter().map(text).collect::<Vec<_>>(),
-        "disk": format!("/dev/{}", s.disk), "model": model(&s.disk), "edition": "scratch", "editionLabel": "Hearth OS", "user": user}))
+        "disk": format!("/dev/{}", s.disk), "model": model(&s.disk), "edition": "scratch", "editionLabel": "Brackhorn", "user": user}))
 }
 
 pub fn factory_check(id: &str) -> R<Value> {
@@ -819,7 +819,7 @@ pub fn copy_home(id: &str, user: &str, part: &str) -> R<Value> {
     let s = system(id)?;
     let to = copy_targets(Some(id))?["drives"].as_array().into_iter().flatten().find(|d| d["part"] == part).cloned().ok_or("that drive is gone or can't be used: plug it in again and pick it")?;
     let data = s.data(false)?;
-    let p = people(&data.0).into_iter().find(|p| p.name == user).ok_or("no such user on that Hearth OS")?;
+    let p = people(&data.0).into_iter().find(|p| p.name == user).ok_or("no such user on that Brackhorn")?;
     let (homes, _m) = s.homes(&data.0, false)?;
     let from = homes.join(user);
     if !from.is_dir() {

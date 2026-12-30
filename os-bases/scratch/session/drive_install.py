@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Installs Hearth from its USB stick in a virtual PC the way a person does (tests.d/72-install-screens.sh), with one thing in their
+"""Installs Brackhorn from its USB stick in a virtual PC the way a person does (tests.d/72-install-screens.sh), with one thing in their
 hands and nothing else: a keyboard, a controller, a mouse, or a finger on the screen. The stick starts, the installer is on the screen,
-every screen is used, Hearth is really installed on the drive; with the keyboard, the PC then starts from it to the sign-in. (With the mouse it stops before the install: that's the same for all.)
+every screen is used, it's really installed on the drive; with the keyboard, the PC then starts from it to the sign-in. (With the mouse it stops before the install: that's the same for all.)
 
   drive_install.py keys|pad|touch|mouse STICK DRIVE FIRMWARE_SETTINGS HANDS
 
@@ -43,14 +43,14 @@ def every_notch(app):
     time.sleep(2)
     for turn, n in enumerate((-4, 4, -4, 4, -4, 4)):
         app.settle()
-        was, before = app.stops['tzmore'][1], int(pc.run("grep -c '^wheel' /run/log/installer.log")[0] or 0)
+        was, before = app.stops['rg-Europe'][1], int(pc.run("grep -c '^wheel' /run/log/installer.log")[0] or 0)
         pc.run('python3 /run/count.py 4 > /run/count.out 2>&1 & sleep 1')
         app.hand(*app.unit(x + 45, y + h / 2), 0, n, ms=100)
         time.sleep(4)
         app.settle()
         lines = pc.run("grep '^wheel' /run/log/installer.log | tail -n +%d" % (before + 1))[0].split('\n')
         heard = sum(abs(float(v)) for l in lines for v in re.findall(r'y: (-?[\d.]+)', l))
-        said.append('%+d: kernel %s, installer %g in %d (%s), page %+d' % (n, ' '.join(re.findall(r'kernel (\d+)', pc.run('cat /run/count.out')[0])), heard, len(lines), lines[-1][:70], app.stops['tzmore'][1] - was))
+        said.append('%+d: kernel %s, installer %g in %d (%s), page %+d' % (n, ' '.join(re.findall(r'kernel (\d+)', pc.run('cat /run/count.out')[0])), heard, len(lines), lines[-1][:70], app.stops['rg-Europe'][1] - was))
     say('the wheel, notch by notch: ' + ' | '.join(said))
     check('every notch of the wheel moves the page', all(abs(int(s.rsplit(' ', 1)[1])) == 240 for s in said), ' | '.join(said))
 
@@ -129,31 +129,30 @@ must(pc, 'the installer starts on Welcome', app.wait('welcome', 30), app.at)
 app.settle(4)
 check('it fills the screen', app.size == SIZE or (HOW == 'mouse' and app.size == (1360, 768)), app.size)     # (a width in eights, on some)
 check('it has something on it', shot('1-welcome') > 8)
-if HOW == 'pad':
-    check('the controller that was plugged in is there by itself', pc.shows('X-Box 360', 'connected'))
 app.everything('Welcome')
-app.do('lang')
-shot('1-language')
-check('the language button says what there is', pc.shows('language'))
-app.do('look')
-if check('the looks open', app.wait('welcome+looks', 5), app.at):
-    app.everything('the looks')
-    shot('1-looks')
-    app.do('lk-gaming')
-    check('picking one puts it on', app.wait('welcome', 5), app.at)
-    shot('1-gaming')
-    app.do('look')
-    app.do('lk-hearth')
-app.do('mode')
-shot('1-light')
-app.do('mode')
-app.do('off')
-if check('Turn off asks first', app.wait('welcome+box', 8), app.at):
-    app.everything('Turn off')
+check('it says what it can do', pc.shows('Install') and pc.shows('Try it first') and pc.shows('Repair'), pc.words[:300])
+app.do('keys')
+if check('the keyboards open', app.wait('welcome+box', 8), app.at):
+    app.everything('the keyboards')
+    app.do('kb-' + LAYOUT)
+    time.sleep(1)
+    shot('1-keyboard')
     app.do('m-cancel')
-check('and Cancel stays', app.wait('welcome', 5), app.at)
+    app.wait('welcome', 5)
+    check('the window manager types with it too', 'XKB_DEFAULT_LAYOUT=%s' % LAYOUT in pc.run('cat /run/user/*/stage/environment')[0], pc.run('cat /run/user/*/stage/environment')[0])
+for name in ('access', 'c-vol', 'off'):
+    app.do(name)
+    if check('%s opens' % name, app.wait('welcome+box', 8), app.at):
+        app.everything(name)
+        shot('1-' + name)
+        if name == 'c-vol':
+            app.do('vol-up')
+        app.do('m-cancel')
+        check('and closes', app.wait('welcome', 5), app.at)
 if HOW == 'keys':
     turned = []
+    app.do('access')
+    app.wait('welcome+box', 8)
     for i in range(4):
         app.do('rot')
         time.sleep(2)
@@ -161,8 +160,10 @@ if HOW == 'keys':
         turned.append(app.size)
         if i == 0:
             shot('1-turned')
+    app.do('m-cancel')
+    app.wait('welcome', 5)
     w, h = SIZE
-    check('the turn button turns the picture, all the way round', turned == [(h, w), (w, h), (h, w), (w, h)], turned)
+    check('the picture turns, all the way round', turned == [(h, w), (w, h), (h, w), (w, h)], turned)
 
 # ---------------------------------------------------------------- Internet (this PC has no Wi-Fi), and back
 app.do('next')
@@ -187,13 +188,15 @@ for _ in range(30):
 must(pc, 'the drive is offered, the stick isn\'t', 'disk-0' in app.here and 'disk-1' not in app.here, ' '.join(app.here))
 shot('3-drive')
 app.everything('Drive')
-app.do('use')
-check('Use this drive asks', app.wait('confirm'), app.at)
+app.do('disk-0')
+check('picking a drive doesn\'t go on by itself', app.at == 'drive', app.at)
+app.do('next')
+must(pc, 'the whole of it asks', app.wait('confirm'), app.at)
 app.everything('Erase')
 app.back()
-check('Choose another goes back', app.wait('drive'), app.at)
-app.do('disk-0')
-must(pc, 'so does picking the drive itself', app.wait('confirm'), app.at)
+check('and back', app.wait('drive'), app.at)
+app.do('next')
+must(pc, 'it asks again', app.wait('confirm'), app.at)
 app.do('erase', ms=300)
 time.sleep(1.5)
 app.settle()
@@ -209,46 +212,53 @@ app.write('in-full', 'Sam Smith' if HOW == 'keys' else 'sam')
 app.write('in-pw', password)
 app.write('in-pw2', password)
 app.settle()
+app.do('more')
 app.everything('You')
 app.do('sw-nopass')
 app.do('sw-nopass')
-app.do('sw-ask')
-if app.points:
-    app.do('sw-ask')
+app.do('eye')
+app.do('eye')
+app.do('more')
 shot('5-you')
 app.do('next')
-must(pc, 'what was typed is taken', app.wait('time'), app.at)
+must(pc, 'what was typed is taken', app.wait('make'), app.at)
 
-# ---------------------------------------------------------------- time zone and keyboard
-app.everything('Time zone')
+# ---------------------------------------------------------------- how it looks, what it opens with, the time zone
+app.everything('Make it yours')
+app.do('md-light')
+shot('6-light')
+app.do('md-dark')
+app.do('st-game')
+app.do('st-desktop')
 app.do('tzmore')
+must(pc, 'the time zones come', app.wait('time'), app.at)
 for _ in range(12):
     if len(app.here) > 40:
         break
     time.sleep(0.5)
     app.settle()
-check('all the time zones come', sum(n.startswith('tz-') for n in app.here) > 40, len(app.here))
+check('all of them', sum(n.startswith('tz-') for n in app.here) > 40, len(app.here))
 if HOW == 'mouse':
     every_notch(app)
 if app.points:       # the list opens at the zone that's picked: from far down it, all the way up to the regions again
     app.do('rg-America')
     app.do('tz-America/Winnipeg')
+    app.do('next')
+    app.wait('make')
     app.do('tzmore')
-    app.do('tzmore')
+    app.wait('time')
     app.settle()
-    check('the list opens far down, at the zone that was picked', app.stops['rg-Europe'][1] < -3500, app.stops['rg-Europe'])
-app.do('rg-Europe')
-app.do('tz-Europe/Andorra')
-shot('6-time-all')
+    check('the list opens far down, at the zone that was picked', app.stops['rg-Europe'][1] < -3000, app.stops['rg-Europe'])
+if HOW != 'keys':
+    app.do('rg-Europe')
+    app.do('tz-Europe/Andorra')
+    shot('6-time')
 if app.points:       # far down the list: slid there, and that very row is picked
     app.do('tz-Europe/Vienna')
     shot('6-time-slid')
-app.do('tzmore')
-if HOW == 'keys':
-    app.do('q-' + ZONE)
-app.do('kb-' + LAYOUT)
-time.sleep(1)
-shot('6-time')
+app.do('next')
+must(pc, 'and back to the page before', app.wait('make'), app.at)
+shot('6-make')
 app.do('next')
 must(pc, 'the last look comes', app.wait('review'), app.at)
 shot('7-review')
@@ -256,8 +266,8 @@ app.everything('The last look')
 check('nothing was written to the drive so far', subprocess.run(['cmp', '-n', '67108864', DRIVE, '/dev/zero']).returncode == 0)
 if HOW == 'mouse':
     finish(pc)
-app.back()
-check('and it can still be changed', app.wait('time'), app.at)
+app.do('ch-make')
+check('and it can still be changed', app.wait('make'), app.at)
 app.do('next')
 app.wait('review')
 
@@ -272,6 +282,8 @@ app.everything('Done')
 say('its log was put aside and begun again %d times while it was read' % app.emptied)
 if HOW == 'touch':
     say('the installer answered every finger within %.1f s (1920x1080, drawn by the processor)' % app.slowest)
+opens = pc.run('mkdir -p /run/look; for p in /dev/vdb?*; do mount -o ro $p /run/look 2>/dev/null || continue; cat /run/look/home/sam/.config/nimbus/session.conf 2>/dev/null; umount /run/look; done')[0]
+check('it opens the desktop, as was picked', 'NIMBUS_START_MODE=desktop' in opens, opens)
 t = pc.run('mkdir -p /run/look; for p in /dev/vdb?*; do mount -o ro $p /run/look 2>/dev/null || continue; grep -rhoa "^sam:.6.[^:]*" /run/look --include=shadow; find /run/look -name timezone -path "*etc*" -exec cat {} +; grep -rl %s /run/look --include="*.json" --include="*.log" --include="*.txt"; umount /run/look; done' % password, 200)[0]
 m = re.search(r'sam:(\$6\$([^$\s]+)\$\S+)', t)
 hashed = m and subprocess.run(['openssl', 'passwd', '-6', '-salt', m[2], password], capture_output=True, text=True).stdout.strip()

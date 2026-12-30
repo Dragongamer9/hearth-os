@@ -92,7 +92,7 @@ fn panic(p: &core::panic::PanicInfo) -> ! {
         if counted {
             println!("[hearth-boot] starting again: what doesn't work gives way to the one before it");
         } else {
-            println!("[hearth-boot] nothing else is left to try: turning this PC off. Start from the Hearth USB stick to put Hearth back (your files are kept on the disk).");
+            println!("[hearth-boot] nothing else is left to try: turning this PC off. Start from the Brackhorn USB stick to put Brackhorn back (your files are kept on the disk).");
         }
         boot::stall(Duration::from_secs(if counted { 5 } else { 30 }));
     }
@@ -455,20 +455,20 @@ const SAFE: &str = " nomodeset hearth.safe=1";
 fn choices(root: &mut Directory, s: &State, installer: bool) -> Vec<(String, Act)> {
     let mut v: Vec<(String, Act)> = Vec::new();
     if installer {
-        v.push(("Install Hearth OS".into(), Act::Start(s.good.clone(), INSTALLER)));
-        v.push(("Try Hearth OS from this USB stick (nothing is installed)".into(), Act::Start(s.good.clone(), "")));
-        v.push(("Repair the Hearth OS on this PC (your files stay)".into(), Act::Start(s.good.clone(), REPAIR)));
+        v.push(("Install Brackhorn".into(), Act::Start(s.good.clone(), INSTALLER)));
+        v.push(("Try Brackhorn from this USB stick (nothing is installed)".into(), Act::Start(s.good.clone(), "")));
+        v.push(("Repair the Brackhorn on this PC (your files stay)".into(), Act::Start(s.good.clone(), REPAIR)));
         v.push(("Try it with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), SAFE)));
         v.push(("Install with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), " hearth.installer=1 nomodeset hearth.safe=1")));
     } else {
-        v.push(("Hearth OS".into(), Act::Start(s.good.clone(), "")));
+        v.push(("Brackhorn".into(), Act::Start(s.good.clone(), "")));
         if let Some(b) = s.before.clone().filter(|b| *b != s.good) {
-            v.push(("Hearth OS as it was before the last update".into(), Act::Start(b, "")));
+            v.push(("Brackhorn as it was before the last update".into(), Act::Start(b, "")));
         }
-        v.push(("Hearth OS with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), SAFE)));
+        v.push(("Brackhorn with safe graphics (if the screen stays black)".into(), Act::Start(s.good.clone(), SAFE)));
         for slot in ["a", "b"] {
             if s.good != slot && s.before.as_deref() != Some(slot) && there(root, &format!("\\hearth\\{slot}\\linux.efi")) {
-                v.push((format!("Hearth OS, system {slot} without Store updates"), Act::Start(slot.into(), "")));
+                v.push((format!("Brackhorn, system {slot} without Store updates"), Act::Start(slot.into(), "")));
             }
         }
     }
@@ -495,7 +495,7 @@ fn menu(items: &[(String, Act)], why: &str, seconds: u32) -> usize {
                     let _ = o.set_color(Color::LightGray, Color::Black);
                     let _ = o.clear();
                 });
-                println!("\n  Hearth OS: what should start?\n");
+                println!("\n  Brackhorn: what should start?\n");
                 if !why.is_empty() {
                     println!("  {why}\n");
                 }
@@ -549,7 +549,7 @@ fn menu(items: &[(String, Act)], why: &str, seconds: u32) -> usize {
 }
 
 const INSTALLER: &str = " hearth.installer=1";
-/// Hearth Recovery's screen, for the Hearth OS on one of the PC's own drives.
+/// Hearth Recovery's screen, for the Brackhorn on one of the PC's own drives.
 const REPAIR: &str = " hearth.recovery=1";
 
 #[entry]
@@ -598,15 +598,15 @@ fn main() -> Status {
         Why::Try(left) => println!("[hearth-boot] trying the update in {} ({left} tries left after this one)", words(&pick)),
         Why::FellBack(t) => {
             println!("[hearth-boot] the update in {} didn't start: back to {}", words(t), words(&pick));
-            told = "The last update didn't start, so Hearth OS goes back to the one before it.".into();
+            told = "The last update didn't start, so Brackhorn goes back to the one before it.".into();
         }
         Why::OneBefore(bad) => {
             println!("[hearth-boot] {} didn't start twice: back to {}", words(bad), words(&pick));
-            told = "Hearth OS didn't start twice, so it goes back to the one before the last update.".into();
+            told = "Brackhorn didn't start twice, so it goes back to the one before the last update.".into();
         }
         Why::KeepsFailing => {
             println!("[hearth-boot] {} didn't get to the screen the last times", words(&pick));
-            told = "Hearth OS didn't get to the screen the last times. Safe graphics may help.".into();
+            told = "Brackhorn didn't get to the screen the last times. Safe graphics may help.".into();
         }
     }
     // A slot whose kernel isn't even there counts as a failed update straight away.
@@ -695,7 +695,7 @@ fn main() -> Status {
         };
         done.push((name.clone(), tried));
     }
-    println!("[hearth-boot] nothing on this disk can start. Start from the Hearth USB stick to put Hearth back (your files are kept on the disk).");
+    println!("[hearth-boot] nothing on this disk can start. Start from the Brackhorn USB stick to put Brackhorn back (your files are kept on the disk).");
     boot::stall(Duration::from_secs(30));
     Status::LOAD_ERROR
 }

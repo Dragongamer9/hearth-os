@@ -257,7 +257,7 @@ pub struct App {
 
 pub fn gb(v: &Value) -> String {
     let b = v.as_f64().unwrap_or(0.0) / 1e9;
-    if b >= 1000.0 { format!("{:.1} TB", b / 1000.0) } else { format!("{b:.0} GB") }
+    if b >= 999.5 { format!("{:.1} TB", b / 1000.0).replace(".0 TB", " TB") } else { format!("{b:.0} GB") }
 }
 
 fn user_from(full: &str) -> String {

@@ -230,8 +230,8 @@ fn show<'a>(a: &'a App, p: Page<'a>) -> E<'a> {
 /// The pictures in the corners: turning off, and what helps with seeing, typing, the network and the sound.
 fn corners<'a>(a: &'a App) -> E<'a> {
     let (v, k) = (&a.v, scale(a));
-    // (over the picture behind the window they're light in both)
-    let c = if v.light { Color::from_rgb8(0x3a, 0x1a, 0x10) } else { v.text };
+    // (the picture behind them is dark down there in both)
+    let c = if v.light { Color::from_rgb8(0xff, 0xf0, 0xe4) } else { v.text };
     let bars = match &a.wifi {
         Some(crate::Wifi::Nets(l)) => l.iter().find(|n| n.here).map_or(0, |n| bars(n.signal)),
         _ => 0,
@@ -355,7 +355,7 @@ fn drive_line<'a>(a: &App, d: &Value, i: usize) -> E<'a> {
     let model = hearth_ui::ui::fit(d["model"].as_str().unwrap_or("Drive"), 40);
     let words = column![
         row![container(txt(model, 20.0 * k, Weight::Semibold, alpha(v.text, dim)).wrapping(text::Wrapping::None)).clip(true).width(Fill), txt(format!("{}{}", gb(&d["size"]), if d["tran"] == "usb" { ", USB" } else { "" }), 18.0 * k, Weight::Normal, alpha(v.muted, dim))].spacing(12.0 * k),
-        gap(1.0, 11.0 * k), container(bar).width(Fill).clip(true).style(style(alpha(v.text, 0.09), 6.0 * k, None, Shadow::default())), gap(1.0, 8.0 * k),
+        gap(1.0, 11.0 * k), container(bar).height(12.0 * k).width(Fill).clip(true).style(style(alpha(v.text, 0.09), 6.0 * k, None, Shadow::default())), gap(1.0, 8.0 * k),
         txt(if small { "Too small: Brackhorn needs at least 31 GB".to_string() } else { told(d) }, 17.0 * k, Weight::Normal, if small { v.danger } else { v.muted }),
     ];
     let end: E = if small { gap(24.0 * k, 1.0).into() } else { dot(v, k, on) };

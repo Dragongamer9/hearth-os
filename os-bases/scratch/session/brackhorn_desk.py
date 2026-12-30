@@ -1,0 +1,92 @@
+"""Brackhorn Desktop in the finished system, in a virtual PC: signed in to, and used with keys and a mouse (tests.d/31-brackhorn-desktop.sh): the menu,
+files, settings, locking, pictures of the screen, another size and resolution (going back by itself), a second screen, and how busy it is at rest.
+   brackhorn_desk.py OUT soft|card"""
+import json, os, socket, struct, subprocess, sys, time
+OUT, HOW = sys.argv[1:3]
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE + '/../qt')
+os.environ['PC_DESKTOP'] = 'brackhorn'
+from hand import Hand, check, fails, say
+os.environ['PC_SIZE'] = '1920x1080'
+# The graphics card without 3D has a second plug; what's in it is told through QEMU's VNC server for it.
+real = subprocess.Popen
+class Popen(real):
+    def __init__(self, a, *k, **kw):
+        if a and a[0] == 'qemu-system-x86_64' and HOW == 'soft':
+            a = [w + ',id=gpu0,max_outputs=2' if w.startswith('virtio-gpu-pci') else w for w in a] + ['-vnc', '127.0.0.1:7,display=gpu0,head=1']
+        super().__init__(a, *k, **kw)
+subprocess.Popen = Popen
+class Second:
+    def __init__(self):
+        s = self.s = socket.create_connection(('127.0.0.1', 5907), 10)
+        s.recv(12); s.sendall(b'RFB 003.008\n'); n = s.recv(1)[0]; s.recv(n); s.sendall(b'\1'); s.recv(4); s.sendall(b'\1')
+        time.sleep(0.5); s.recv(4096); s.sendall(struct.pack('>BBHii', 2, 0, 2, 0, -308)); time.sleep(1)
+    def size(self, w, h): self.s.sendall(struct.pack('>BBHHBBIHHHHI', 251, 0, w, h, 1, 0, 0, 0, 0, w, h, 0))
+subprocess.run('rm -f d.img; truncate -s 20G d.img; printf \'label: gpt\\nstart=2048, size=41938944, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"\\n\' | sfdisk -q d.img; mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 d.img 20969472k', shell=True, check=True)
+pc = Hand('desk-' + HOW, ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'], ['d.img'], gl=HOW == 'card')
+def end():
+    try:
+        for c in ('tail -40 /home/*/.local/share/nimbus/session.log', 'tail -c 6000 /home/*/.local/share/nimbus/brackhorn.log', 'cat /home/*/.local/state/brackhorn/*.log | tail -c 6000', 'tail -20 /run/log/login.log /run/log/logind.log', 'ps -eo pid,user,rss,pcpu,args --sort=-rss | cut -c1-140 | head -24', 'dmesg | tail -12'):
+            print('$ ' + c); print(pc.run(c, 40)[0], flush=True)
+    finally: pc.p.kill(); print('desk %s: %s' % (HOW, 'everything worked' if not fails else '; '.join(fails)))
+    sys.exit(bool(fails))
+pc.lost = end
+if not check('it starts', pc.listen()) or not check("the first start's page", pc.until('ls /run/user/*/hearth-greeter-ready', 200)): end()
+time.sleep(5)
+pc.type('Chris Test'); pc.key('ret', 'ret'); time.sleep(1); pc.type('correcthorse'); pc.key('ret'); pc.type('correcthorse'); pc.key('ret')
+if not check('Brackhorn Desktop runs after signing in', pc.until('pgrep -x brackhorn', 120)): pc.see('hearth-scratch-desk-%s-0-nothing' % HOW); end()
+time.sleep(15)
+check('and keeps running', pc.run('cat /home/*/.local/share/nimbus/session.log | grep -c "desktop mode: Brackhorn"')[0].strip() == '1')
+n = pc.see('hearth-scratch-desk-%s-1-desktop' % HOW); check('the desktop is on the screen', n > 3)
+pc.take_mouse()
+def app(cmd):
+    pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1) DISPLAY=:0 PATH=/usr/lib/brackhorn:$PATH; setsid %s >>/tmp/apps.log 2>&1 &' chris" % cmd)
+print(pc.run('ls /usr/libexec/hearth/apps | tr "\\n" " "; ls /usr/share/applications | wc -l; grep -lE "Hearth (Store|Settings|Forge|Files)" /usr/share/applications/*.desktop | head; grep -h ^Exec $(grep -lE "^Name=(Hearth )?(Store|Settings|Forge|Files|Firefox)" /usr/share/applications/*.desktop)')[0])
+def shot(n):
+    time.sleep(3); pc.see('hearth-scratch-desk-%s-%s' % (HOW, n))
+def windows(): return pc.run('grep -c "window mapped" /home/*/.local/state/brackhorn/brackhorn.log')[0]
+def said(w): return pc.run('grep -c "%s" /home/*/.local/state/brackhorn/brackhorn.log' % w)[0].strip()
+def me(cmd, t=40): return pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1); %s' chris" % cmd, t)[0].strip()
+print(me('grim -h 2>&1 | head -1; wlr-randr 2>&1 | head -12'))
+got = me('timeout 20 grim /tmp/g.png 2>&1; head -c 24 /tmp/g.png | od -An -tu1 | tr -d "\\n"'); check('a program can picture the screen', '137  80  78  71' in got, got)
+got = me('timeout 20 grim -g "10,10 300x200" -t ppm /tmp/g.ppm 2>&1; head -c 11 /tmp/g.ppm | tr "\\n" " "'); check('and a part of it', 'P6 300 200' in got, got)
+check('it says it is up', 'up after' in pc.run('grep "brackhorn: up after" /home/*/.local/share/nimbus/session.log')[0])
+pc.key('meta_l'); shot('2-menu'); pc.key('esc')
+for name, cmd in (('files', 'brackhorn-files'), ('settings', '/usr/libexec/hearth/apps/hearth-settings-app')):
+    n = windows(); app(cmd); time.sleep(12); check(name + ' opens a window', windows() != n, pc.run('tail -4 /tmp/apps.log')[0])
+shot('3-windows')
+pc.key('meta_l-l'); time.sleep(3)
+check('the Windows key and L lock the screen', said('screen locked') == '1'); shot('4-locked')
+pc.type('wrongone'); pc.key('ret'); time.sleep(4); check('a wrong password keeps it locked', said('screen unlocked') == '0'); shot('5-wrong')
+pc.key('meta_l-e'); pc.key('alt-f4'); time.sleep(2); n = windows()
+pc.key('esc'); pc.type('correcthorse'); pc.key('ret'); time.sleep(4)
+check('the right one opens it', said('screen unlocked') == '1'); shot('6-open'); check('and nothing was opened from behind the lock', windows() == n)
+pc.key('alt-f4'); time.sleep(1); pc.key('alt-f4'); time.sleep(1); n = windows(); app('brackhorn-settings display'); time.sleep(8); check('the new Settings opens', windows() != n, pc.run('tail -6 /tmp/apps.log')[0]); shot('8-settings')
+def ask(o=''): return pc.run("su -s /bin/sh -c 'python3 /run/ask.py %s' chris 2>&1" % (o and json.dumps(o).replace('"', '\\"').join(['"', '"'])), 30)[0].strip()
+import base64
+pc.run('echo %s | base64 -d > /run/ask.py; chmod 644 /run/ask.py' % base64.b64encode(open(HERE + '/brackhorn_ask.py', 'rb').read()).decode())
+first = ask(); print('the desktop says: ' + first)
+one = first.split()[0]; now = first.split()[1]; other = next((m for m in first.split('modes: ')[-1].split()[:6] if '@' in m and m.split('@')[0] != now.split('@')[0]), '')
+got = ask({'set': 'scale', 'screen': one, 'value': 1.5}); check('Settings makes everything bigger', 'x1.5' in got, got); shot('9-bigger')
+got = ask({'set': 'scale', 'screen': one, 'value': 1.0}); check('and back', 'x1.0' in got or 'x1 ' in got, got)
+got = ask({'set': 'hdr', 'screen': one, 'value': True}); check("what the screen can't do is said", "can't show HDR" in got, got)
+if other:
+    got = ask({'set': 'mode', 'screen': one, 'value': other}); check('another resolution is tried', other.split('@')[0] in got and 'trial' in got, got); shot('10-keep')
+    time.sleep(16); got = ask(); check('and goes back by itself when nobody keeps it', now in got and 'kept' in got, got)
+    ask({'set': 'mode', 'screen': one, 'value': other}); got = ask({'set': 'mode-keep', 'value': True}); check('or stays when it is kept', other in got and 'kept' in got, got)
+    ask({'set': 'mode', 'screen': one, 'value': now}); ask({'set': 'mode-keep', 'value': True})
+print(pc.run('cat /home/*/.config/brackhorn/config.toml | grep -A12 "display"; ls /home/*/.config/brackhorn')[0])
+if HOW == 'soft':
+    try:
+        two = Second(); two.size(1280, 1024); time.sleep(6)
+        got = pc.run('grep -hiE "output (connected|disconnected)|new output" /home/*/.local/state/brackhorn/brackhorn.log | tail -5; cat /sys/class/drm/card*-*/status')[0]
+        check('a second screen is found', got.count('\nconnected') >= 2 or got.startswith('connected\nconnected'), got)
+        got = me('grim -t ppm /tmp/g.ppm 2>&1; head -c 12 /tmp/g.ppm | tr "\\n" " "; ls /tmp/g.ppm'); check('the desktop is on both, side by side', 'P6 3200 1080' in got, got)
+        me('grim -s 0.6 /tmp/two.png'); pc.run('cp /tmp/two.png /tmp/t2.png')
+        inside, pc.inside = pc.inside, True; pc.see('hearth-scratch-desk-soft-7-two-screens'); pc.inside = inside
+        two.size(0, 0); time.sleep(6); print('taken out again: ' + pc.run('cat /sys/class/drm/card*-*/status; pgrep -x brackhorn')[0])
+        check('and it still runs', pc.run('cat /home/*/.local/share/nimbus/session.log | grep -c "desktop mode: Brackhorn"')[0].strip() == '1')
+    except Exception as e: check('a second screen', False, repr(e))
+say('at rest:'); time.sleep(20)
+print(pc.run('a=$(awk \'{print $14+$15}\' /proc/$(pgrep -x brackhorn | head -1)/stat); sleep 20; b=$(awk \'{print $14+$15}\' /proc/$(pgrep -x brackhorn | head -1)/stat); echo "Brackhorn Desktop used $(( (b-a) * 100 / 2000 ))% of one processor in 20 s at rest"; grep VmRSS /proc/$(pgrep -x brackhorn | head -1)/status; cat /tmp/files.log', 60)[0])
+end()

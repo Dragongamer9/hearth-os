@@ -166,7 +166,7 @@ class Installer:
         # for as long as it still comes closer: the time zone that was found can be thousands of dots down the list
         while len(self.tries) < 80 and not (len(self.tries) > 13 and len(set(self.tries[-8:])) == 1):
             self.settle(1.5)
-            self.tries.append('%s/%s' % (self.stops.get(name, ['?', '?'])[1], self.stops.get('tzmore', ['?', '?'])[1]))
+            self.tries.append('%s/%s' % (self.stops.get(name, ['?', '?'])[1], self.stops.get('rg-Europe', ['?', '?'])[1]))
             if name not in self.stops or name not in self.here:
                 time.sleep(0.4)
                 continue
@@ -199,7 +199,7 @@ class Installer:
             if good:
                 self.press('ok', ms)
         if not good:
-            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:60]) + (' · each try, where it and tzmore were: %s · it is at %s, the screen %s, fingers: %s' % (' '.join(self.tries[-20:]), self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
+            check('%s can be reached with the %s on "%s"' % (name, self.how, self.at), False, 'focus %s, here %s' % (self.focus, ' '.join(self.here)[:60]) + (' · each try, where it and the regions were: %s · it is at %s, the screen %s, fingers: %s' % (' '.join(self.tries[-20:]), self.stops.get(name), self.size, self.pc.run("grep -E '^(finger|wheel|mouse)' /run/log/installer.log | tail -6")[0]) if self.points else ''))
         self.settle(2)
         return good
 
