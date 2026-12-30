@@ -169,14 +169,18 @@ time.sleep(12)
 mantel('settings', 'page', 'datetime')
 found('one of its helpers was asked, and how that ended', '| mantel[', '| hearth-', ('| done |', 'ERROR'), limit=25)
 time.sleep(3)
-pc.key('tab', 'ret', wait=0.6)
+for k in ('tab', 'ret', 'down', 'ret', 'tab', 'ret'):       # (until something was: the next one could be the way into Game Mode)
+    pc.key(k, wait=0.8)
+    if k == 'ret' and re.search(r'[|] (changed: |pressed)', pc.run('hearth-log show mantel -n 40')[0]):
+        break
 say(found('what was pressed or changed on it', '| mantel[', ('| changed: ', '| pressed'), limit=20))
 
 # ---- signing out, and a wrong password at the sign-in page
 # (From a plain shell, which doesn't know the desktop, and just after a switch: nothing was on the screen yet that could be ended, so signing out was
 # forgotten and the desktop came up again, Dec 30.)
+was = pc.run('pgrep -u chris -x "firebox|labwc"')[0].split()[0]
 me('nimbus-mode desktop')
-check('switching ends the desktop that was there', pc.until('! pgrep -u chris -x "firebox|labwc"', 20))
+check('switching ends the desktop that was there', pc.until('[ ! -e /proc/%s ]' % was, 20))
 me('nimbus-mode logout')
 found('signing out, and how long it was', '| session[', 'signing out: the desktop has ended', ' ms', limit=60)
 found('signed out', '| session[', '| signed out', limit=40)
