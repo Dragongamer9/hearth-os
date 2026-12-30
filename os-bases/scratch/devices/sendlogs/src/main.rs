@@ -117,6 +117,7 @@ fn stick() -> i32 {
             sections.insert(0, ("Hearth's one log", one));
         }
         let text = stick_text(up, &pc, &sections, &read("/run/log/hearth-init.log"));
+        let text = hearth_core::lastlogs::cleaned(&text).map_or(text, |t| t.lines().map(|l| l.trim_end_matches('\r').to_string() + "\r\n").collect());
         // Written over in place, never moved into place: on a stick's file system (FAT) a file that was just moved has no size until later,
         // and a power cut then leaves it empty (the test's find).
         let write = || -> std::io::Result<()> {

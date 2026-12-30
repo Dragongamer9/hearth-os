@@ -202,14 +202,22 @@ impl Pieces {
 const AT_ONCE: f64 = 300.0;
 const A_SECOND: f64 = 10.0;
 
+/// What another program says over and over is counted, and the count written this often at most: one that can't reach the internet says the
+/// same few lines every few seconds for as long as it can't.
+const AGAIN: Duration = Duration::from_secs(600);
+
 struct Voice {
     left: f64,
     /// Errors have a measure of their own: a part that shouts can't drown them.
     bad: f64,
     at: Instant,
     kept_back: u64,
-    last: (String, String),
+    /// Its last few different lines.
+    said: std::collections::VecDeque<(String, String)>,
     again: u64,
+    since: Option<Instant>,
+    /// What was said again was another program's: its count can wait.
+    other: bool,
 }
 
 #[derive(Default)]
@@ -225,26 +233,31 @@ impl Voices {
         if self.0.len() > 400 {
             self.0.retain(|_, v| v.kept_back + v.again > 0 || now.duration_since(v.at) < Duration::from_secs(60));
         }
-        let v = self.0.entry(e.part.clone()).or_insert_with(|| Voice { left: AT_ONCE, bad: AT_ONCE / 3.0, at: now, kept_back: 0, last: Default::default(), again: 0 });
-        let s = now.duration_since(v.at).as_secs_f64();
+        let v = self.0.entry(e.part.clone()).or_insert_with(|| Voice { left: AT_ONCE, bad: AT_ONCE / 3.0, at: now, kept_back: 0, said: Default::default(), again: 0, since: None, other: false });
+        let gap = now.duration_since(v.at);
         v.at = now;
-        v.left = (v.left + s * A_SECOND).min(AT_ONCE);
-        v.bad = (v.bad + s * A_SECOND / 3.0).min(AT_ONCE / 3.0);
-        // The very same again: counted.
+        v.left = (v.left + gap.as_secs_f64() * A_SECOND).min(AT_ONCE);
+        v.bad = (v.bad + gap.as_secs_f64() * A_SECOND / 3.0).min(AT_ONCE / 3.0);
+        // The same again. One of Hearth's own is only left out in the same moment (a slider being moved): what somebody did twice is two lines.
         let words = (e.what.clone(), e.ended.clone());
-        if v.last == words {
+        let again = if e.other { v.said.contains(&words) } else { v.said.back() == Some(&words) && gap < Duration::from_secs(2) };
+        if again {
             v.again += 1;
-            return Vec::new();
+            v.other = e.other;
+            let since = *v.since.get_or_insert(now);
+            return if now.duration_since(since) >= AGAIN { v.owed(&e) } else { Vec::new() };
         }
-        let mut out = Vec::new();
         let purse = if e.level >= Level::Error { &mut v.bad } else { &mut v.left };
         if *purse < 1.0 {
             v.kept_back += 1;
-            return out;
+            return Vec::new();
         }
         *purse -= 1.0;
-        out.extend(v.owed(&e));
-        v.last = words;
+        let mut out = v.owed(&e);
+        if v.said.len() == 8 {
+            v.said.pop_front();
+        }
+        v.said.push_back(words);
         out.push(e);
         out
     }
@@ -252,28 +265,32 @@ impl Voices {
     /// Counts that nobody has heard of yet, when it has been quiet for a while.
     pub fn owed(&mut self) -> Vec<Event> {
         let mut out = Vec::new();
-        for (part, v) in self.0.iter_mut() {
+        for (part, v) in self.0.iter_mut().filter(|(_, v)| v.owes()) {
             out.extend(v.owed(&Event { pid: 0, uid: 0, ..Event::new(part, Level::Info, "") }));
         }
         out
     }
 
     pub fn owes(&self) -> bool {
-        self.0.values().any(|v| v.kept_back + v.again > 0)
+        self.0.values().any(Voice::owes)
     }
 }
 
 impl Voice {
+    fn owes(&self) -> bool {
+        self.kept_back > 0 || (self.again > 0 && !self.other)
+    }
+
     fn owed(&mut self, like: &Event) -> Vec<Event> {
         let mut out = Vec::new();
         let mut one = |what: String, level| out.push(Event { level, what, ended: String::new(), took: None, ..like.clone() });
         if self.again > 0 {
-            one(format!("(the same {} more time{})", self.again, if self.again == 1 { "" } else { "s" }), Level::Info);
+            one(format!("({} more line{}, the same as before)", self.again, if self.again == 1 { "" } else { "s" }), Level::Info);
         }
         if self.kept_back > 0 {
             one(format!("({} lines left out: it said too much at once)", self.kept_back), Level::Warn);
         }
-        (self.again, self.kept_back) = (0, 0);
+        (self.again, self.kept_back, self.since) = (0, 0, None);
         out
     }
 }
@@ -423,7 +440,7 @@ impl Files {
     }
 
     fn said(&self, part: &str, l: &str) -> Event {
-        let mut e = Event { pid: 0, uid: 0, ..Event::new(part, level_of(l), l) };
+        let mut e = Event { pid: 0, uid: 0, other: true, ..Event::new(part, level_of(l), without_time(l)) };
         if let Some((up, words)) = (part == "kernel").then(|| kernels(l)).flatten() {
             e.what = words.into();
             // The kernel's clock stands still while the PC sleeps: only what it said before anybody was here goes by it.
@@ -441,6 +458,20 @@ impl Files {
         self.first = false;
         v
     }
+}
+
+/// Without the time a program puts before its own words ("2026-12-30T00:38:38.784619Z  WARN …"): the line has one, and the same words said
+/// again are known again.
+fn without_time(l: &str) -> &str {
+    let b = l.as_bytes();
+    let form = |f: &str, at: usize| b.len() >= at + f.len() && f.bytes().zip(&b[at..]).all(|(f, c)| if f == b'0' { c.is_ascii_digit() } else { f == *c });
+    if !(form("0000-00-00", 0) || form("0000/00/00", 0)) || !(form("T00:00:00", 10) || form(" 00:00:00", 10)) {
+        return l;
+    }
+    let rest = &l[19..];
+    let end = rest.find(|c: char| !(c.is_ascii_digit() || ".,Z+:".contains(c))).unwrap_or(rest.len());
+    let words = rest[end..].trim_start();
+    if words.is_empty() { l } else { words }
 }
 
 /// Without a terminal's colours.
@@ -603,7 +634,12 @@ struct Keeper {
 impl Keeper {
     fn write(&mut self, e: Event) {
         let bad = e.level >= Level::Error;
-        for e in self.voices.hear(e) {
+        let out = self.voices.hear(e);
+        // (nothing written and nothing owed: nothing is due, so a line that comes over and over costs the drive nothing)
+        if out.is_empty() && !self.voices.owes() {
+            return;
+        }
+        for e in out {
             self.w.put(&e.line());
         }
         if bad && self.synced.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
@@ -662,7 +698,7 @@ pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> boo
                         let Ok((n, pid, uid)) = hear(&s, &mut b) else { std::thread::sleep(Duration::from_millis(200)); continue };
                         let t = String::from_utf8_lossy(&b[..n]).replace('\n', " ");
                         let (level, who, own, words) = told(&t);
-                        let e = Event { pid: if own > 0 { own } else { pid }, uid, ..Event::new(&who, level, &words) };
+                        let e = Event { pid: if own > 0 { own } else { pid }, uid, other: true, ..Event::new(&who, level, &words) };
                         // (its own output is syslog.log, which journalctl -t reads: the same line as ever, cleaned)
                         println!("{} {who}{}: {}", as_before(e.at / 1000), if own > 0 { format!("[{own}]") } else { String::new() }, crate::clean(&words));
                         let _ = std::io::stdout().flush();
@@ -857,8 +893,19 @@ mod tests {
             assert!(v.hear_at(Event::new("quiet", Level::Info, "hello"), now).is_empty());
         }
         assert!(v.owes());
-        assert!(v.owed().iter().any(|e| e.part == "quiet" && e.what == "(the same 9 more times)"));
+        assert!(v.owed().iter().any(|e| e.part == "quiet" && e.what == "(9 more lines, the same as before)"));
         assert!(!v.owes());
+        // what somebody did again a little later is a line again
+        let sec = Duration::from_secs(1);
+        assert_eq!(v.hear_at(Event::new("quiet", Level::Info, "hello"), now + 5 * sec).len(), 1);
+        // another program's few lines, over and over: once, and a count every ten minutes, with nothing due in between
+        let mut n = 0;
+        for i in 0..1200 {
+            let e = Event { other: true, ..Event::new("offline", Level::Warn, ["no a", "no b", "no c"][i % 3]) };
+            n += v.hear_at(e, now + sec * i as u32).len();
+            assert!(!v.owes());
+        }
+        assert!((4..=5).contains(&n), "{n}");
     }
 
     #[test]
@@ -938,6 +985,16 @@ mod tests {
         assert!(all(&p.base).contains("turning off"));
         assert!(waited(&p.run).is_empty());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_programs_own_time_is_left_out() {
+        assert_eq!(without_time("2026-12-30T00:38:38.784619Z  WARN ntpd: x"), "WARN ntpd: x");
+        assert_eq!(without_time("2026/12/29 17:38:35 [ERROR] - y"), "[ERROR] - y");
+        assert_eq!(without_time("2026-12-29 17:38:35"), "2026-12-29 17:38:35");
+        for l in ["2026-12-29 is a day", "é026-12-29T", "plain"] {
+            assert_eq!(without_time(l), l);
+        }
     }
 
     #[test]

@@ -21,8 +21,8 @@ root), what, how it ended, how long it took. `log/` is the shared part (Rust); `
 - **After a crash or a power cut**: an error is put on the drive at once (once a second at most), everything else within five seconds.
   hearth-init puts in the last lines itself while turning off.
 - **A full or read-only drive**: the newest lines (1 MB) wait in memory and are put in when it can be written again.
-- **Who shouts** is held back: 300 lines at once, ten a second after that; errors have a measure of their own; the same line again is counted.
-  What was left out is said with its number.
+- **Who shouts** is held back: 300 lines at once, ten a second after that; errors have a measure of their own. What another program says over
+  and over is written once, and counted every ten minutes. What was left out is said with its number.
 - **At rest** the keeper does nothing: no timer, no write.
 
 ## What's never written
@@ -32,7 +32,7 @@ numbers, names of networks and Bluetooth things, hardware and internet addresses
 (`~/Documents/….odt`). Its test is a list of such things: add to it whatever turns up. Hearth's own programs never hand in what was
 typed, the clipboard, what's in files or messages in the first place.
 
-The services' own output files (`/run/log/*.log`) are kept as the programs wrote them, as before this log; Send logs cleans them on their way out.
+The services' own output files (`/run/log/*.log`) are kept as the programs wrote them, as before this log; Send logs cleans everything it sends once more with this cleaner.
 
 ## Finding it
 

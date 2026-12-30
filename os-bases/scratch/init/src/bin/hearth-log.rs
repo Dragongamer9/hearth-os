@@ -3,6 +3,7 @@
 //!   hearth-log keep                          the service that writes it
 //!   hearth-log say PART info|warn|error WHAT [HOW IT ENDED]     a line, from a script
 //!   hearth-log show [PART] [--wrong] [-n LINES]                 the newest lines
+//!   hearth-log clean                         what comes in, line by line, without what may never be written or sent
 //!   hearth-log report [--note WORDS] [--most BYTES]             what Send logs puts first (hosts/hearth-core/src/lastlogs.rs)
 
 use hearth_log::{keep, line, read, Event, Level};
@@ -65,6 +66,14 @@ fn main() {
                 println!("{l}");
             }
         }
+        ["clean"] => {
+            use std::io::{Read, Write};
+            // (all of it first: whoever asks may only listen once it has said everything)
+            let mut all = Vec::new();
+            let _ = std::io::stdin().lock().read_to_end(&mut all);
+            let done: String = String::from_utf8_lossy(&all).lines().map(|l| hearth_log::clean(l) + "\n").collect();
+            let _ = std::io::stdout().lock().write_all(done.as_bytes());
+        }
         ["report", ..] => {
             let (now, clock) = read::now_here();
             let at = after("--note").and_then(|n| read::when(&n, now, clock));
@@ -78,7 +87,7 @@ fn main() {
             }
         }
         _ => {
-            eprintln!("usage: hearth-log keep | say PART info|warn|error WHAT [HOW IT ENDED] | show [PART] [--wrong] [-n LINES] | report [--note WORDS] [--most BYTES]");
+            eprintln!("usage: hearth-log keep | say PART info|warn|error WHAT [HOW IT ENDED] | show [PART] [--wrong] [-n LINES] | clean | report [--note WORDS] [--most BYTES]");
             std::process::exit(2);
         }
     }

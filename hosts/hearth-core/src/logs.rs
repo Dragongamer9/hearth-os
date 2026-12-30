@@ -700,7 +700,8 @@ pub fn report_about(version: &str, note: &str) -> String {
     section("System journal: controllers, power, display (this boot)", cap(&sh("journalctl -b --no-pager -n 400 -u inputplumber -u hhd -u steamos-manager -u powerstation -u bluetooth -u tuned -u tuned-ppd"), 80_000));
     section("System journal: errors (this boot)", cap(&without_dump_details(&sh("journalctl -b --no-pager -p err -n 400")), 80_000));
     section("Your session's journal (this boot)", cap(&without_dump_details(&sh("journalctl --user -b --no-pager -n 800")), 150_000));
-    redact(&out, &user, &crate::paths::home().to_string_lossy())
+    let out = redact(&out, &user, &crate::paths::home().to_string_lossy());
+    crate::lastlogs::cleaned(&out).unwrap_or(out)
 }
 
 /// The account's full name from /etc/passwd (the comment field before the first comma), if it has one.
