@@ -46,6 +46,7 @@ PanelWindow {
         function demo(): void { root.can = { switchUser: true, otherAccounts: 1, hibernate: true, firmware: true }; root.sel = 0; root.shown = true; }
     }
     function pick(i) {
+        HearthLog.say("picked in the power menu: " + (items[i] ? items[i].label : "nothing"));
         shown = false;
         // Log out from here always asks first (LeaveConfirm.qml): logging out ends every app within seconds, and a
         // D-pad press one row too far mustn't lose work. Without the question (it didn't load), as Leave.qml does.

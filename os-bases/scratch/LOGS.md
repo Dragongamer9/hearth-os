@@ -21,6 +21,15 @@ root), what, how it ended, how long it took. `log/` is the shared part (Rust); `
 - **After a crash or a power cut**: an error is put on the drive at once (once a second at most), everything else within five seconds.
   hearth-init puts in the last lines itself while turning off.
 - **A full or read-only drive**: the newest lines (1 MB) wait in memory and are put in when it can be written again.
+- **While somebody is signed in** hearth-session, which is theirs, follows what their own services, their session and Mantel print
+  (`log/src/follow.rs`: `~/.local/state/hearth/log`, `~/.local/share/nimbus`, `/run/user/N/nimbus-shell.log`) and hands it in, held back where it
+  shouts. Nothing of the system's reads in anybody's folder.
+- **Mantel and the sign-in page** can't hand in by themselves (QML): they print `HEARTH-LOG {"w": what, "e": how it ended, "l": "warn", "d": ms}`,
+  and whoever follows their output makes it a line like any other. In Mantel that's `HearthLog.qml` (what to say: `hearth-log.js`): notices word for word,
+  rows, buttons, switches and choices of Hearth's pages, settings old and new, helpers by their word with how they ended, the app menu, the power menu,
+  the lock, permissions; `LogWatch.qml`: screens, sound, network, Bluetooth as they change. A row on a page about networks, devices or people is "a row".
+- **Hardware as found** (`init/src/found.rs`) 15 seconds after the start: the PC, processor, memory, graphics, sound, network, drives, battery; a part no
+  driver looks after is a warning. What comes is the kernel's own line; an input device that goes is hearth-devices'.
 - **Who shouts** is held back: 300 lines at once, ten a second after that; errors have a measure of their own. What another program says over
   and over is written once, and counted every ten minutes. What was left out is said with its number.
 - **At rest** the keeper does nothing: no timer, no write.
@@ -28,9 +37,9 @@ root), what, how it ended, how long it took. `log/` is the shared part (Rust); `
 ## What's never written
 
 `log/src/clean.rs` is the one cleaner, and every line goes through it: passwords, codes, keys, tokens, web addresses, e-mail addresses, Steam
-numbers, names of networks and Bluetooth things, hardware and internet addresses. Your own files only as folder and kind
+numbers, names of networks and Bluetooth things, whose phone or headset it is, hardware and internet addresses. Your own files only as folder and kind
 (`~/Documents/….odt`). Its test is a list of such things: add to it whatever turns up. Hearth's own programs never hand in what was
-typed, the clipboard, what's in files or messages in the first place.
+typed, the clipboard, what's in files or messages in the first place. Of another app's notification only whose it was is written.
 
 The services' own output files (`/run/log/*.log`) are kept as the programs wrote them, as before this log; Send logs cleans everything it sends once more with this cleaner.
 
@@ -46,7 +55,7 @@ The services' own output files (`/run/log/*.log`) are kept as the programs wrote
 - [x] 1. The shared log, hearth-init and the services, hearth-sys (what was asked, by which program, how it ended, settings old and new),
   crashes, Send logs, the stick and Recovery's Send logs.
 - [x] 2. `journalctl` (hearth-ctl) reads this log with times and starts, so the Logs app does without a new look.
-- [ ] 3. Sign-in, the session and Mantel; what the person's own services print; sleep and waking; hardware as found and as it comes, goes or fails.
+- [x] 3. Sign-in, the session and Mantel; what the person's own services print; sleep and waking; hardware as found and as it comes, goes or fails.
 - [ ] 4. The Rust apps through hosts/hearth-ui, Hearth's Python helpers through one shared module: start, end, crash, each action by its name, each
   error shown word for word, each setting old and new.
 - [ ] 5. The Store, installs and updates, the installer, moving, Recovery, the home server, games started and ended.

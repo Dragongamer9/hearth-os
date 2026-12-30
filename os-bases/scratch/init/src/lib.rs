@@ -11,6 +11,7 @@ pub mod etc;
 pub mod extras;
 pub mod fetch;
 pub mod finish;
+pub mod found;
 pub mod files;
 pub mod gpt;
 pub mod gpu;

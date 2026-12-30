@@ -107,7 +107,8 @@ Scope {
         target: pk.flow
         ignoreUnknownSignals: true
         function onIsResponseRequiredChanged() { if (pk.flow && pk.flow.isResponseRequired) { pk.busy = false; pk.clearField(); } }
-        function onAuthenticationFailed() { pk.busy = false; pk.wrong = "That password isn't right. Try again."; pk.shakes++; pk.clearField(); }
+        function onAuthenticationSucceeded() { HearthLog.say("permission for " + pk.actionId, "given"); }
+        function onAuthenticationFailed() { pk.busy = false; pk.wrong = "That password isn't right. Try again."; pk.shakes++; pk.clearField(); HearthLog.say("permission for " + pk.actionId, "the password wasn't right", "warn"); }
     }
 
     // The field lives in the prompt's window: it's emptied (and focused) from there when this asks.
@@ -124,6 +125,7 @@ Scope {
     function cancel() {
         clearField();
         if (demo) { demo = false; return; }
+        HearthLog.say("permission for " + actionId, "cancelled");
         if (flow) flow.cancelAuthenticationRequest();
     }
     function choose(i) {

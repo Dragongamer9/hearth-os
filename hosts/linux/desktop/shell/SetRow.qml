@@ -20,6 +20,8 @@ SetBase {
     property string chevronIcon: "chev"   // SetExpander: "chevd" / "chevu"
     property bool danger: false
     property int trailing: 0          // room kept on the right for a control drawn over the row (SetSwitch's toggle)
+    property bool told: true           // pressing it is a line in the log (HearthLog.qml); SetSwitch says what it changed instead
+    onActivated: if (told) HearthLog.pressed(title)
     Layout.fillWidth: true
     implicitHeight: Math.max(SetStyle.cardHeight - (inset ? 10 : 0), col.implicitHeight + (inset ? 16 : 24))
     // For the screen reader (Orca, Settings › Accessibility): what this row is.

@@ -45,6 +45,7 @@ PanelWindow {
         keys.forceActiveFocus();
     }
     function accept() {
+        if (mode !== "info") HearthLog.answered(title, okLabel);
         if (mode === "confirm") {
             const cb = done;
             shown = false;
@@ -57,7 +58,7 @@ PanelWindow {
             if (cb) cb(v);
         } else shown = false;
     }
-    function cancel() { shown = false; }
+    function cancel() { if (shown && mode !== "info") HearthLog.answered(title, "Cancel"); shown = false; }
 
     // For the screen reader: the question, then which button is picked.
     Teller { id: teller }
@@ -65,7 +66,7 @@ PanelWindow {
     function picked() { return mode === "info" ? "" : focusIndex === 1 ? okLabel + ", button" : focusIndex === 2 ? "Cancel, button" : ""; }
     function tell() { teller.say([title, mode === "confirm" ? message : mode === "info" ? rows.map(r => r.join(" ")).join(", ") : "", picked()].filter(x => x).join(". ")); }
     Timer { id: justOpened; interval: 400 }
-    onShownChanged: if (shown) { justOpened.restart(); tell(); }
+    onShownChanged: if (shown) { justOpened.restart(); tell(); HearthLog.asks(title, mode === "confirm" ? message : ""); }
     onFocusIndexChanged: if (shown && mode !== "info") { if (justOpened.running) tell(); else teller.say(picked() || title); }
     visible: ScreenBack.here && shown
     WlrLayershell.layer: WlrLayer.Overlay

@@ -79,6 +79,7 @@ Scope {
         onCompleted: result => {
             if (result === PamResult.Success) { root.locked = false; root.typed = ""; root.fpInfo = ""; return; }
             root.fpTries++;
+            HearthLog.say("unlocking with a finger", "it wasn't recognised", "warn");
             root.fpInfo = root.fpTries < 3 ? "That finger wasn't recognised. Try again, or type your password" : "Type your password (the reader rests until the next lock)";
             if (root.fpTries < 3 && root.locked) fpRetry.start();
         }
@@ -225,6 +226,7 @@ Scope {
 
     // Not let in: what was typed meanwhile stays (never cleared here), and is checked when its Enter came already.
     function refused(why) {
+        HearthLog.say("unlocking", why, "warn");
         message = why;
         if (again) { again = false; Qt.callLater(tryUnlock); }
     }

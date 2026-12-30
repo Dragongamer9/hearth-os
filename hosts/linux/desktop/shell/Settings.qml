@@ -289,6 +289,7 @@ Singleton {
             const a = roomAskHook(k);
             if (a) { roomAsk = Object.assign({ before: before, value: root[k] }, a); if (a.auto && roomAskAuto) { roomAskAuto(); return; } }
         }
+        if (JSON.stringify(before) !== JSON.stringify(root[k])) HearthLog.saved(k, before, root[k]);
         const sv = Object.assign({}, saved); sv[k] = root[k]; saved = sv;
         writer.merge(o);
     }

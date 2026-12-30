@@ -24,13 +24,17 @@ import "activities.js" as A
 
 Scope {
     id: root
+    // For the one log (HearthLog.qml): Hearth's own word for word, another app's only that it came.
+    function logged(n, how) {
+        HearthLog.notice(n.appName, n.summary, n.body, n.urgency === NotificationUrgency.Critical, how);
+    }
     function decide(n) {
         // Each app's settings (1.14, NotifyRules.qml): not allowed = not kept or shown at all (urgent ones too);
         // low priority = only the list; high = pops up even with Do Not Disturb; a sound when it pops up.
         const rule = NotifyRules.rule(n.appName);
         const critical = n.urgency === NotificationUrgency.Critical;
         const warn = NotifyRules.isHearthWarning(n);
-        if (!rule.allow && !warn) { n.dismiss(); return; }
+        if (!rule.allow && !warn) { root.logged(n, "not shown: this app isn't allowed to"); n.dismiss(); return; }
         n.tracked = true;      // kept alive while it's in the history, so its buttons still work from there
         const item = DeskState.remember(n, rule.lockScreen);
         if (!item) { n.dismiss(); return; }
@@ -45,6 +49,7 @@ Scope {
         else if (NotifyHub.autoReason === "room" && SettingsNav.roomReach === "family" && (rule.priority === "high"
                  || A.lets(SettingsNav.roomThrough, n.appName, n.summary, n.body, [Quickshell.env("USER") || ""]))) pop = true;
         else if (NotifyHub.autoReason !== "" && !critical) { pop = false; NotifyHub.noteMissed(); }
+        root.logged(n, pop ? "" : "only in the list");
         if (!pop) { DeskState.markHeld(item.key, SettingsNav.activityName || "Desk"); return; }   // desk-07: "While you were in …, N waited"
         DeskState.popup(item.key);
         if (warn) Sounds.play(/battery/i.test(n.appIcon + " " + n.summary) ? "battery-low" : critical ? "dialog-error" : "dialog-warning");
@@ -74,6 +79,7 @@ Scope {
             if (j.state === "cancelled") return;
             const ok = j.state === "done";
             const e = j.entry ? AppEntries.byId(j.entry) : null;
+            HearthLog.say("a copy or download " + (ok ? "finished" : "didn't finish"), ok ? "" : (j.error || "it stopped with an error"), ok ? "" : "error");
             const key = DeskState.rememberOwn({ app: e ? e.name : (j.app || "Files"), icon: j.icon || (e ? e.icon : ""), entry: e ? j.entry : "",
                 summary: ok ? (j.title || "Done") + " finished" : (j.title || "A job") + " didn't finish",
                 body: ok ? (j.detail || j.dest || "") : (j.error || "It stopped with an error"), urgency: ok ? "normal" : "critical" });

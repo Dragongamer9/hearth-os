@@ -9,6 +9,7 @@
 //! newest lines wait in memory (RUN/held) until it can. An error is put on the drive at once, everything else within five
 //! seconds. With nothing to write nothing runs: no timer, no write.
 
+use crate::follow::{follow, Files, Following, Taker};
 use crate::line::{level_of, Event, Level};
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -18,7 +19,7 @@ use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TrySendError};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// All of the log's pieces together, on a drive with room.
@@ -378,121 +379,8 @@ fn as_before(t: u64) -> String {
     String::from_utf8_lossy(&b[..n]).into_owned()
 }
 
-/// Output files that come here another way already.
-const NOT: [&str; 3] = ["syslog", "hearth-init", "heartbeat"];
-/// Read at once from one file; further behind than that, the older part is left out and counted.
-const BEHIND: u64 = 1 << 20;
-
-/// The services' own output, as it grows.
-pub struct Files {
-    dir: PathBuf,
-    at: BTreeMap<String, u64>,
-    half: BTreeMap<String, String>,
-    first: bool,
-}
-
-/// "[    5.140900] NET: Registered": the kernel's own time, in ms since the start.
-fn kernels(l: &str) -> Option<(u64, &str)> {
-    let (t, words) = l.strip_prefix('[')?.split_once("] ")?;
-    let (s, us) = t.trim().split_once('.')?;
-    Some((s.parse::<u64>().ok()? * 1000 + us.parse::<u64>().ok()? / 1000, words))
-}
-
-impl Files {
-    /// `at`: how far each was read before the keeper was started again.
-    pub fn new(dir: &Path, at: BTreeMap<String, u64>) -> Files {
-        Files { dir: dir.into(), first: at.is_empty(), at, half: BTreeMap::new() }
-    }
-
-    /// What a file got since the last time.
-    pub fn more(&mut self, name: &str) -> Vec<Event> {
-        let Some(part) = name.strip_suffix(".log").filter(|n| !NOT.contains(n)) else { return Vec::new() };
-        let mut out = Vec::new();
-        let Ok(mut f) = std::fs::File::open(self.dir.join(name)) else { return out };
-        let Ok(len) = f.metadata().map(|m| m.len()) else { return out };
-        let from = self.at.entry(name.to_string()).or_insert(0);
-        if len < *from {
-            *from = 0; // (put aside by the service manager, and gone on empty)
-        }
-        if len == *from {
-            return out;
-        }
-        if len - *from > BEHIND {
-            out.push(Event { pid: 0, ..Event::new(part, Level::Warn, &format!("({} KB of its output left out: it said too much at once)", (len - *from - BEHIND) >> 10)) });
-            *from = len - BEHIND;
-            self.half.remove(name);
-        }
-        let mut b = Vec::new();
-        if f.seek(SeekFrom::Start(*from)).is_err() || f.take(len - *from).read_to_end(&mut b).is_err() {
-            return out;
-        }
-        *from += b.len() as u64;
-        let text = self.half.remove(name).unwrap_or_default() + &String::from_utf8_lossy(&b);
-        let (whole, rest) = text.rsplit_once('\n').map_or(("", text.as_str()), |x| x);
-        if !rest.is_empty() {
-            // (a line nobody finishes isn't waited for for ever)
-            let n = rest.len();
-            if n > 8192 { out.push(self.said(part, rest)) } else { self.half.insert(name.to_string(), rest.to_string()); }
-        }
-        for l in whole.lines().map(colourless).filter(|l| !l.trim().is_empty()) {
-            out.push(self.said(part, &l));
-        }
-        out
-    }
-
-    fn said(&self, part: &str, l: &str) -> Event {
-        let mut e = Event { pid: 0, uid: 0, other: true, ..Event::new(part, level_of(l), without_time(l)) };
-        if let Some((up, words)) = (part == "kernel").then(|| kernels(l)).flatten() {
-            e.what = words.into();
-            // The kernel's clock stands still while the PC sleeps: only what it said before anybody was here goes by it.
-            if self.first && up < e.up {
-                (e.at, e.up) = (e.at - (e.up - up), up);
-            }
-        }
-        e
-    }
-
-    pub fn all(&mut self) -> Vec<Event> {
-        let mut names: Vec<String> = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-        names.sort();
-        let v = names.iter().flat_map(|n| self.more(n)).collect();
-        self.first = false;
-        v
-    }
-}
-
-/// Without the time a program puts before its own words ("2026-12-30T00:38:38.784619Z  WARN …"): the line has one, and the same words said
-/// again are known again.
-fn without_time(l: &str) -> &str {
-    let b = l.as_bytes();
-    let form = |f: &str, at: usize| b.len() >= at + f.len() && f.bytes().zip(&b[at..]).all(|(f, c)| if f == b'0' { c.is_ascii_digit() } else { f == *c });
-    if !(form("0000-00-00", 0) || form("0000/00/00", 0)) || !(form("T00:00:00", 10) || form(" 00:00:00", 10)) {
-        return l;
-    }
-    let rest = &l[19..];
-    let end = rest.find(|c: char| !(c.is_ascii_digit() || ".,Z+:".contains(c))).unwrap_or(rest.len());
-    let words = rest[end..].trim_start();
-    if words.is_empty() { l } else { words }
-}
-
-/// Without a terminal's colours.
-fn colourless(l: &str) -> String {
-    let mut out = String::with_capacity(l.len());
-    let mut c = l.trim_end_matches('\r').chars().peekable();
-    while let Some(x) = c.next() {
-        if x == '\x1b' && c.peek() == Some(&'[') {
-            c.next();
-            while c.next_if(|y| !y.is_ascii_alphabetic()).is_some() {}
-            c.next();
-        } else {
-            out.push(x);
-        }
-    }
-    out
-}
-
 // (the cleaner's rules need more than a small stack while they are read)
-fn thread(name: &str, f: impl FnOnce() + Send + 'static) {
+pub(crate) fn thread(name: &str, f: impl FnOnce() + Send + 'static) {
     if let Err(e) = std::thread::Builder::new().name(name.into()).stack_size(1 << 20).spawn(f) {
         println!("{name}: {e}");
     }
@@ -717,7 +605,12 @@ pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> boo
     }
     if let Some(d) = p.files.clone() {
         let (by, run) = (way.clone(), p.run.clone());
-        thread("files", move || follow(&d, &run, &by));
+        thread("files", move || {
+            let files = Files::new(&d, read_at(&run));
+            if let Err(e) = follow(&Mutex::new(Following { files: vec![files], to: Services(by, run, 0) })) {
+                println!("the services' own words can't be followed: {e}");
+            }
+        });
     }
     drop(way);
     let mut clock: Option<i64> = None;
@@ -757,54 +650,20 @@ pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> boo
     }
 }
 
-fn follow(dir: &Path, run: &Path, by: &Way) {
-    use std::os::unix::ffi::OsStrExt;
-    let mut files = Files::new(dir, read_at(run));
-    let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
-    let c = std::ffi::CString::new(dir.as_os_str().as_bytes()).unwrap_or_default();
-    if fd < 0 || unsafe { libc::inotify_add_watch(fd, c.as_ptr(), libc::IN_MODIFY | libc::IN_CREATE | libc::IN_MOVED_TO) } < 0 {
-        println!("the services' own words can't be followed: {}", std::io::Error::last_os_error());
-        return;
-    }
-    let mut n = 0u32;
-    for e in files.all() {
+/// The services' output, for the keeper.
+struct Services(Way, PathBuf, u32);
+impl Taker for Services {
+    fn take(&mut self, e: Event) -> bool {
         // (a whole start's worth at once: the writer is given time)
-        n += 1;
-        if n % 1000 == 0 {
+        self.2 += 1;
+        if self.2 % 1000 == 0 {
             std::thread::sleep(Duration::from_millis(50));
         }
-        if !by.give(e) {
-            return;
-        }
+        self.0.give(e)
     }
-    let mut b = [0u64; 512];
-    loop {
-        let n = unsafe { libc::read(fd, b.as_mut_ptr() as *mut libc::c_void, std::mem::size_of_val(&b)) };
-        if n <= 0 {
-            std::thread::sleep(Duration::from_millis(200));
-            continue;
-        }
-        let bytes = unsafe { std::slice::from_raw_parts(b.as_ptr() as *const u8, n as usize) };
-        let mut names = std::collections::BTreeSet::new();
-        let (mut i, mut over) = (0, false);
-        while i + 16 <= bytes.len() {
-            let four = |a: usize| u32::from_ne_bytes([bytes[a], bytes[a + 1], bytes[a + 2], bytes[a + 3]]);
-            over |= four(i + 4) & libc::IN_Q_OVERFLOW != 0;
-            let len = four(i + 12) as usize;
-            let name = bytes.get(i + 16..i + 16 + len).unwrap_or(&[]);
-            names.insert(String::from_utf8_lossy(name.split(|c| *c == 0).next().unwrap_or(&[])).into_owned());
-            i += 16 + len;
-        }
-        let got = if over { files.all() } else { names.iter().flat_map(|n| files.more(n)).collect() };
-        for e in got {
-            if !by.give(e) {
-                return;
-            }
-        }
+    fn read(&mut self, files: &[Files]) {
         // (in memory: a keeper that's started again goes on from here)
-        let _ = std::fs::write(run.join("read"), files.at.iter().map(|(n, a)| format!("{n} {a}\n")).collect::<String>());
-        // A service that says a lot is read a few times a second, not at every word.
-        std::thread::sleep(Duration::from_millis(100));
+        let _ = std::fs::write(self.1.join("read"), files[0].at.iter().map(|(n, a)| format!("{n} {a}\n")).collect::<String>());
     }
 }
 
@@ -990,16 +849,6 @@ mod tests {
         assert!(all(&p.base).contains("turning off"));
         assert!(waited(&p.run).is_empty());
         std::fs::remove_dir_all(&d).unwrap();
-    }
-
-    #[test]
-    fn a_programs_own_time_is_left_out() {
-        assert_eq!(without_time("2026-12-30T00:38:38.784619Z  WARN ntpd: x"), "WARN ntpd: x");
-        assert_eq!(without_time("2026/12/29 17:38:35 [ERROR] - y"), "[ERROR] - y");
-        assert_eq!(without_time("2026-12-29 17:38:35"), "2026-12-29 17:38:35");
-        for l in ["2026-12-29 is a day", "é026-12-29T", "plain"] {
-            assert_eq!(without_time(l), l);
-        }
     }
 
     #[test]

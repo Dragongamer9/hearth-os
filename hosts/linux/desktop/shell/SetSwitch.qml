@@ -9,6 +9,8 @@ SetRow {
     signal toggled(bool on)
     chevron: false
     trailing: showState ? 88 : 54     // the switch's room: a long explanation wraps before it instead of under it
+    told: false
+    onToggled: on => HearthLog.picked(title, on ? "On" : "Off")
     onActivated: toggled(!checked)
     Accessible.role: Accessible.CheckBox   // for the screen reader
     Accessible.checkable: true
