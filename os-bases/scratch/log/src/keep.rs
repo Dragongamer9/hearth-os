@@ -717,7 +717,8 @@ mod tests {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        panic!("{what:?} never came: {}", all(base));
+        let t = all(base);
+        panic!("{what:?} never came: {}", &t[t.len().saturating_sub(3000)..]);
     }
 
     #[test]
@@ -763,14 +764,14 @@ mod tests {
         std::thread::spawn(move || keep(p, &|_| Vec::new(), &|| false));
         until("| part", &base);
         for n in 0..500 {
-            event_to(&run, &Event::new("beside", Level::Info, &format!("mine {n}")));
+            event_to(&run, &Event::new(&format!("beside{}", n % 5), Level::Info, &format!("mine {n}")));
             std::thread::sleep(Duration::from_millis(1));
         }
         until("mine 499 |", &base);
         until("| part99 | line 99 |", &base);
         let t = all(&base);
         assert!(!t.contains("could be written"), "nothing was left out for want of room");
-        assert_eq!((0..250).filter(|n| !t.contains(&format!("| mine {n} |"))).count(), 0);
+        assert_eq!((0..500).filter(|n| !t.contains(&format!("| mine {n} |"))).count(), 0);
         assert_eq!(t.lines().filter(|l| l.contains("| part")).count(), 30000);
         std::fs::remove_dir_all(&d).unwrap();
     }
