@@ -42,3 +42,4 @@ jobs:
           c=0; bash os-bases/scratch/tests.d/95-one-log.sh out > one.log 2>&1 || c=1
           grep -aE '^\[ *[0-9]+ s\] (ok|WRONG)|COST|after 200000|^the one log|Traceback|Error' one.log | cut -c1-900 > said; [ $c = 0 ] || { echo ----; tail -90 one.log | cut -c1-260; } >> said
           split -C 3700 said said.; for p in $(ls said.* | head -10); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::notice title=the log::/"; echo; done; exit $c
+# 5d8e217fe
