@@ -107,6 +107,8 @@ pub enum Box_ {
     TurnOff,
     /// A home server stays as it is: this PC restarts into the Hearth it has.
     Leave,
+    /// The new Hearth goes beside the one on this PC (or on with it, or starts once more): nothing on a drive changes before this is answered.
+    Beside,
     /// The new Hearth is taken out again.
     TakeOut,
     Password(Net),
@@ -300,7 +302,7 @@ impl App {
         }
         let at = match s {
             "splash" => At::Splash,
-            "look" | "look-server" | "look-leave" | "look-there" => At::Look,
+            "look" | "look-server" | "look-leave" | "look-there" | "look-sure" => At::Look,
             "beside" => At::Install,
             "beside-done" => At::Done,
             "wifi" | "wifi-password" => At::Wifi,
@@ -325,6 +327,7 @@ impl App {
         self.go(at);
         match s {
             "look-leave" => self.open_modal(Box_::Leave),
+            "look-sure" => self.open_modal(Box_::Beside),
             "beside" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Hearth OS".into()),
             "looks" => self.open_picker(),
             "pairing" => self.devs.push(("8BitDo Pro 2".into(), PadState::Pairing)),
@@ -488,6 +491,10 @@ impl App {
     /// The Hearth OS on Debian that's shown.
     pub fn old(&self) -> Option<&Value> {
         self.found_old.as_ref()?.get(self.nth)
+    }
+    /// Only a PC that's ready for it, or has it already.
+    fn can_go_beside(&self) -> bool {
+        self.at == At::Look && self.old().is_some_and(|o| matches!(look::page(o).can, look::Can::Move | look::Can::GoOn | look::Can::There))
     }
     /// The marked button of the look: never one that changes anything on a home server.
     pub fn look_main(&self) -> &'static str {
@@ -1053,6 +1060,7 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         "m-cancel" => a.modal = None,
         "m-ok" => match a.modal.take() {
             Some(Box_::Leave) => return Task::perform(pc::beside(|| pc::restart(false)), |_| Msg::Nothing),
+            Some(Box_::Beside) => return go_beside(a, false),
             Some(Box_::TakeOut) => return go_beside(a, true),
             Some(Box_::TurnOff) => return Task::perform(pc::beside(|| pc::restart(true)), |_| Msg::Nothing),
             Some(Box_::Password(net)) => {
@@ -1094,7 +1102,8 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         }
         "leave" => a.open_modal(Box_::Leave),
         "takeout" => a.open_modal(Box_::TakeOut),
-        "beside" => return go_beside(a, false),
+        // (asked once more, "Cancel" marked: Enter on Welcome and Enter here would have changed the drive)
+        "beside" if a.can_go_beside() => a.open_modal(Box_::Beside),
         "lookagain" => return look_again(a),
         "nextold" => {
             a.nth = (a.nth + 1) % a.found_old.as_ref().map_or(1, |v| v.len().max(1));
@@ -1371,6 +1380,32 @@ mod tests {
                 assert_eq!(a.modal, Some(Box_::Leave));
                 a.modal = None;
             }
+        }
+        // whatever the look says, and however often Enter is pressed: nothing on a drive is begun without picking it in the question
+        for state in ["new", "stopped", "beside"] {
+            let mut old = look::example(false);
+            old["state"] = state.into();
+            a.found_old = Some(vec![old]);
+            a.skip = false;
+            a.go(At::Welcome);
+            for n in 0..9 {
+                see(&a);
+                key(&mut a, Named::Enter, true);
+                key(&mut a, Named::Enter, false);
+                assert!(a.at == At::Look, "{state}: Enter number {} went to {:?}", n + 1, a.at);
+                assert_eq!(a.modal, (n % 2 == 1).then_some(Box_::Beside), "{state}: Enter number {}", n + 1);
+                if a.modal.is_some() {
+                    see(&a);
+                    assert!(a.over == "m-cancel" && ["m-cancel", "m-ok"].iter().all(|b| stops::names().iter().any(|n| n == b)), "{state}: {} of {:?}", a.over, stops::names());
+                }
+            }
+            assert!(a.pct == 0.0 && a.stage.is_empty());
+            // picked in the question it begins
+            a.modal = None;
+            let _ = act(&mut a, "beside");
+            let _ = act(&mut a, "m-ok");
+            assert_eq!((a.at, a.job), (At::Install, Job::Beside), "{state}");
+            (a.pct, a.text) = (0.0, String::new());
         }
         // "Not now", and back: the look is there again
         a.found_old = Some(vec![look::example(false)]);
