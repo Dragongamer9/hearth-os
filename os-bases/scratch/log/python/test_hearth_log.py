@@ -79,7 +79,7 @@ class Helpers(unittest.TestCase):
 
     def test_somebody_elses_program_is_left_alone_and_costs_nothing(self):
         t = time.perf_counter()
-        r = subprocess.run([sys.executable, '-B', '-c', 'import sys; sys.path.insert(0, %r); n = set(sys.modules); import hearth_log; print(sorted(set(sys.modules) - n), sys.excepthook is sys.__excepthook__)' % HERE], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, '-B', '-c', 'import sys; sys.path.insert(0, %r); n = set(sys.modules); h = sys.excepthook; import hearth_log; print(sorted(set(sys.modules) - n), sys.excepthook is h)' % HERE], capture_output=True, text=True)
         self.assertEqual(r.stdout.strip(), "['hearth_log'] True")
         self.assertLess(time.perf_counter() - t, 5)
 
