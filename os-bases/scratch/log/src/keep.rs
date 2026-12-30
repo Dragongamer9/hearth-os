@@ -80,7 +80,7 @@ fn pack(p: &Path) -> std::io::Result<()> {
 /// Finished pieces packed, off to the side (it takes a moment and nobody waits for it).
 fn pack_later(dir: &Path, now: Option<PathBuf>) {
     let dir = dir.to_path_buf();
-    let _ = std::thread::Builder::new().name("pack".into()).stack_size(256 << 10).spawn(move || {
+    let _ = std::thread::Builder::new().name("pack".into()).stack_size(2 << 20).spawn(move || {
         unsafe { libc::setpriority(libc::PRIO_PROCESS as _, libc::syscall(libc::SYS_gettid) as libc::id_t, 19) };
         for (_, _, p) in pieces(&dir) {
             if p.extension().is_some_and(|x| x == "log") && Some(&p) != now.as_ref() {
