@@ -8,7 +8,7 @@
 //!
 //! One JSON line per change, for Hearth Link and Settings' bars:
 //!   {"app": ID, "name": NAME, "from": V, "to": V, "state": "waiting|downloading|installing|done|error|skipped", "pct": N, "note": TEXT}
-//! and last {"done": true, "updated": N, "failed": N}, with "error": TEXT when the list couldn't be looked at and nothing was updated.
+//! and last {"done": true, "updated": N, "failed": N}, with "restorePoint": whether one could be made first, and "error": TEXT when the list couldn't be looked at and nothing was updated.
 
 use crate::{catalog, check, parts, App};
 use serde_json::json;
@@ -18,6 +18,66 @@ fn say(v: serde_json::Value) {
     let mut o = std::io::stdout().lock();
     let _ = writeln!(o, "{v}");
     let _ = o.flush();
+}
+
+/// `hearth-store-app --updates-list [--ask]`: what's ready to update and how updates are set, as one JSON line, for Settings › Updates. --ask looks
+/// for the newest signed list first (else what's here is what was seen last).
+///   {"updates": [{"id", "name", "from", "to", "note", "system"}], "auto": BOOL, "restorePoint": BOOL, "checked": SECONDS, "error": TEXT}
+pub fn list() -> i32 {
+    let (mut a, _) = App::new();
+    let mut error = String::new();
+    if hearth_ui::app::flag("--ask") {
+        match check::ask_catalog(&a.cat) {
+            Ok(true) => a.cat = catalog::load(),
+            Ok(false) => {}
+            Err(why) => error = why.into(),
+        }
+    }
+    a.read_installed();
+    let mut offers = a.part_offers();
+    offers.sort_by_key(|(e, _)| order(&e.id));
+    let updates: Vec<_> = offers.iter().map(|(e, p)| {
+        let from = a.parts.get(&e.id).filter(|h| !h.missing).map(|h| h.version.clone()).unwrap_or_default();
+        json!({"id": e.id, "name": e.name, "from": from, "to": p.version, "note": p.notes.first().cloned().unwrap_or_default(), "system": p.system})
+    }).collect();
+    let prefs = crate::prefs::load();
+    let mut v = json!({"updates": updates, "auto": prefs.auto, "restorePoint": prefs.restore});
+    if !error.is_empty() {
+        v["error"] = error.into();
+    }
+    say(v);
+    0
+}
+
+/// `hearth-store-app --set-updates auto|restore on|off`: the two switches of Settings › Updates, the Store's own settings.
+pub fn set() -> i32 {
+    let args: Vec<String> = std::env::args().collect();
+    let at = args.iter().position(|a| a == "--set-updates").unwrap_or(0);
+    let (key, on) = (args.get(at + 1).map(String::as_str).unwrap_or(""), args.get(at + 2).map(String::as_str).unwrap_or(""));
+    if !matches!(key, "auto" | "restore") || !matches!(on, "on" | "off") {
+        say(json!({"error": "nothing changed"}));
+        return 2;
+    }
+    match crate::prefs::set(key, on == "on") {
+        Ok(p) => {
+            say(json!({"auto": p.auto, "restorePoint": p.restore}));
+            0
+        }
+        Err(why) => {
+            say(json!({"error": why}));
+            1
+        }
+    }
+}
+
+/// A restore point before anything is installed ("Save a restore point first"). One that can't be made is said, and stops nothing.
+fn restore_point() -> Option<bool> {
+    if crate::paths::fixture().is_some() || !crate::prefs::load().restore {
+        return None;
+    }
+    let made = std::process::Command::new("timeout").args(["60", "python3"]).arg(hearth_ui::run::shell_helper("hearth_restore.py")).args(["snapshot", "--kind", "update"])
+        .stdin(std::process::Stdio::null()).output();
+    Some(made.is_ok_and(|o| o.status.success()))
 }
 
 /// Hearth Link last (it's what carries this report), Mantel and the Store just before it.
@@ -50,6 +110,11 @@ pub fn run() -> i32 {
     a.read_installed();
     let mut offers = a.part_offers();
     offers.sort_by_key(|(e, _)| order(&e.id));
+    // (--only ID: that one alone, for its own Update button in Settings)
+    if let Some(id) = hearth_ui::app::arg("--only") {
+        offers.retain(|(e, _)| e.id == id);
+    }
+    let point = if offers.iter().any(|(_, p)| !p.system) { restore_point() } else { None };
     for (e, p) in &offers {
         let from = a.parts.get(&e.id).filter(|h| !h.missing).map(|h| h.version.clone()).unwrap_or_else(|| "built in".into());
         say(json!({"app": e.id, "name": e.name, "from": from, "to": p.version, "state": "waiting", "pct": 0}));
@@ -97,7 +162,10 @@ pub fn run() -> i32 {
             }
         }
     }
-    let last = last(updated, failed, unasked);
+    let mut last = last(updated, failed, unasked);
+    if let Some(made) = point {
+        last["restorePoint"] = made.into();
+    }
     say(last.clone());
     if failed > 0 || last.get("error").is_some() { 1 } else { 0 }
 }

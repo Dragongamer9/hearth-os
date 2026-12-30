@@ -2564,9 +2564,15 @@ fn subscription(_a: &App) -> Subscription<Msg> {
 fn main() -> iced::Result {
     if app::handle_cli(
         "hearth-store-app",
-        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --finish-setup          what a PC still needs after an update, asked for once with the password window (Mantel runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
+        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it); --only ID: that app alone\n  --updates-list [--ask]  what's ready to update, one JSON line (Settings reads it)\n  --set-updates auto|restore on|off   the switches of Settings, Updates\n  --finish-setup          what a PC still needs after an update, asked for once with the password window (Mantel runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
     ) {
         return Ok(());
+    }
+    if app::flag("--updates-list") {
+        std::process::exit(update_all::list());
+    }
+    if app::flag("--set-updates") {
+        std::process::exit(update_all::set());
     }
     // Archived apps' copies (Mantel in Rust) out of the way, whatever started the Store (its window, the daily check,
     // Hearth Link's Update all): Desktop Mode then never starts them again.

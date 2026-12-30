@@ -18,13 +18,15 @@ pub struct Prefs {
     /// "Install updates by themselves" (store-w11-6): off unless the person turns it on; only Hearth parts (apps that
     /// update themselves do it anyway), never while a game runs.
     pub auto: bool,
+    /// "Save a restore point first" (on): made before updates are installed.
+    pub restore: bool,
     /// The file couldn't be read (and its .bak neither): nothing is written over it.
     pub unreadable: bool,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { daily: true, notify: true, metered: false, test: false, auto: false, unreadable: false }
+        Prefs { daily: true, notify: true, metered: false, test: false, auto: false, restore: true, unreadable: false }
     }
 }
 
@@ -41,7 +43,7 @@ pub fn load() -> Prefs {
             // Where apps go (Settings › Where apps go › Change…): only a folder in the home folder that's there.
             let at = m.get("appsDir").and_then(Value::as_str).map(std::path::PathBuf::from).filter(|p| p.is_absolute() && p.starts_with(hearth_ui::paths::home()) && p.is_dir());
             crate::paths::set_apps(at);
-            Prefs { daily: b(&m, "daily", d.daily), notify: b(&m, "notify", d.notify), metered: b(&m, "metered", d.metered), test: b(&m, "testVersions", d.test), auto: b(&m, "autoInstall", d.auto), unreadable: false }
+            Prefs { daily: b(&m, "daily", d.daily), notify: b(&m, "notify", d.notify), metered: b(&m, "metered", d.metered), test: b(&m, "testVersions", d.test), auto: b(&m, "autoInstall", d.auto), restore: b(&m, "restorePoint", d.restore), unreadable: false }
         }
     }
 }
@@ -55,6 +57,7 @@ pub fn set(key: &str, on: bool) -> Result<Prefs, String> {
     let k = match key {
         "test" => "testVersions",
         "auto" => "autoInstall",
+        "restore" => "restorePoint",
         k => k,
     };
     let mut m = Map::new();
