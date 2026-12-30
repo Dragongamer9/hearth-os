@@ -27,6 +27,27 @@ def stat_line(pid, comm, policy):
     return '%d (%s) %s' % (pid, comm, ' '.join(rest))
 
 
+class UsedToday(unittest.TestCase):
+    def test_counted_every_minute_written_every_quarter_of_an_hour(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'XDG_RUNTIME_DIR': os.path.join(d, 'run')}), \
+                mock.patch.object(ni, 'STATE', d), mock.patch.object(ni, 'TODAY', os.path.join(d, 'net-today.json')):
+            os.mkdir(os.path.join(d, 'run'))
+            kept = lambda: json.load(open(ni.TODAY))['bytes']  # noqa: E731
+            for minute in range(31):
+                st = ni.today_add(ni.load_today(), 1000 * minute, 'boot', '2026-12-30')
+                ni.save_today(st, 1_000_000 + 60 * minute)
+                self.assertEqual(ni.load_today()['bytes'], 1000 * minute, 'what is shown is never behind')
+                self.assertEqual(kept(), 1000 * (minute // 15 * 15), minute)
+            # a new day is on the drive at once
+            ni.save_today(ni.today_add(ni.load_today(), 31000, 'boot', '2026-12-31'), 1_000_000 + 60 * 31)
+            self.assertEqual(kept(), 1000)
+            # turned off and on: what's on the drive goes on being counted from
+            os.unlink(ni.memory_copy())
+            self.assertEqual(ni.today_add(ni.load_today(), 500, 'another', '2026-12-31')['bytes'], 1000)
+
+
 class Details(unittest.TestCase):
     def test_cores_label(self):
         self.assertEqual(ht.cores_label('0-7', 8), 'All')

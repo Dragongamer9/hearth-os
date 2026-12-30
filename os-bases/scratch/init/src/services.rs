@@ -19,7 +19,7 @@
 //! systemd's unit files (a `[Service]` part) are read too (units.rs), because Hearth's helpers and other projects
 //! write those; `systemctl` here is hearth-ctl, which talks to this manager (control.rs).
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
@@ -471,6 +471,8 @@ pub struct Manager {
     timers: BTreeMap<String, Timer>,
     /// systemd-run --on-active: services that start once, at that moment.
     later: BTreeMap<String, (Instant, Service)>,
+    /// Timers that come round all the time, and went well the last time: said once, until something is wrong.
+    round: BTreeSet<String>,
     pub env: BTreeMap<String, String>,
     pub log: Vec<String>,
     last_rotate: Instant,
@@ -510,6 +512,7 @@ impl Manager {
             running: BTreeMap::new(),
             timers: BTreeMap::new(),
             later: BTreeMap::new(),
+            round: BTreeSet::new(),
             env: BTreeMap::new(),
             log: Vec::new(),
             last_rotate: Instant::now(),
@@ -1103,11 +1106,21 @@ impl Manager {
                 }
                 continue;
             }
-            self.log.push(format!("{name}: time for {unit}"));
+            let (often, persistent) = self.timers.get(&name).map_or((false, true), |t| (t.often(), t.persistent));
+            if !self.round.contains(&Self::short(&unit)) {
+                self.log.push(format!("{name}: time for {unit}{}", if often { " (it comes round often: said again only when something is wrong)" } else { "" }));
+            }
+            if often {
+                self.round.insert(Self::short(&unit));
+            }
             if let Err(e) = self.start_unit(&unit) {
                 self.log.push(format!("{unit}: {e}"));
+                self.round.remove(&Self::short(&unit));
             }
-            self.stamp(&name, now);
+            // (only what's made up for after the PC was off needs it kept, as in systemd: a write a minute otherwise)
+            if persistent {
+                self.stamp(&name, now);
+            }
             let up = self.started.elapsed().as_secs();
             if let Some(t) = self.timers.get_mut(&name) {
                 t.last = now;
@@ -1278,7 +1291,9 @@ impl Manager {
                 if s.kind == Kind::Oneshot && r.child.is_none() && r.state == State::Starting {
                     r.wait = Duration::from_millis(250);
                     r.set(if s.remain { State::Done } else { State::Off });
-                    self.log.push(format!("{name}: done"));
+                    if !self.round.contains(name) {
+                        self.log.push(format!("{name}: done"));
+                    }
                     self.after(name, &s);
                 }
                 return;
@@ -1360,9 +1375,11 @@ impl Manager {
             r.next_start = Some(Instant::now() + wait);
             r.wait = (wait * 2).min(Duration::from_secs(30));
             r.set(State::Again);
+            self.round.remove(name);
             self.log.push(format!("{name} stopped ({why}); starting it again in {} ms", wait.as_millis()));
         } else {
             r.set(if good { State::Off } else { State::Failed });
+            self.round.remove(name);
             self.log.push(format!("{name} stopped ({why})"));
         }
         for e in &s.after_stop {

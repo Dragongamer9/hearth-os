@@ -89,18 +89,38 @@ def today_add(st, total, bid, day):
     return st
 
 
+# It's counted every minute and written on the drive every quarter of an hour (and as a new day begins): in between it's kept in memory, where it's
+# there until the PC is turned off. Before, a PC nobody touched wrote four files a minute, day and night.
+KEPT_S = 900
+
+
+def memory_copy():
+    run_dir = os.environ.get('XDG_RUNTIME_DIR') or ''
+    return os.path.join(run_dir, 'hearth-net-today.json') if os.path.isdir(run_dir) else ''
+
+
 def load_today():
-    try:
-        with open(TODAY) as f:
-            d = json.load(f)
-            return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    for p in (memory_copy(), TODAY):
+        try:
+            with open(p) as f:
+                d = json.load(f)
+            if isinstance(d, dict):
+                return d
+        except (OSError, ValueError):
+            pass
+    return {}
 
 
-def save_today(st):
-    os.makedirs(STATE, exist_ok=True)
-    _sio().write_json(TODAY, st)
+def save_today(st, now=None):
+    now, kept, mem = time.time() if now is None else now, st.get('kept') or {}, memory_copy()
+    if not mem or kept.get('day') != st.get('day') or not 0 <= now - kept.get('at', 0) < KEPT_S:
+        st['kept'] = {'day': st.get('day'), 'at': int(now)}
+        os.makedirs(STATE, exist_ok=True)
+        _sio().write_json(TODAY, st)
+    if mem:
+        with open(mem + '.tmp', 'w') as f:
+            json.dump(st, f)
+        os.replace(mem + '.tmp', mem)
 
 
 def _resmon():
@@ -344,6 +364,8 @@ def main(a):
             out = apps()
         elif a == ['tick']:
             st = tick()
+            if not sys.stdout.isatty():
+                return 0            # (the timer's: every minute a line in its log would be all there is to say)
             out = {'ok': True, 'today': st.get('bytes', 0)}
         elif len(a) == 2 and a[0] == 'dns':
             out = set_dns(a[1])

@@ -149,9 +149,23 @@ def roots(pr=None):
     return [r for r in rs if not any(o != r and (r + os.sep).startswith(o + os.sep) for o in rs)]
 
 
+def in_sight():
+    """Where the hidden folders really are when they lead somewhere that isn't hidden. On Hearth from scratch ~/.local/share is
+    ~/AppData/Local, hidden there by its name only: every app's own files were in the index, and this index too. It saw itself change,
+    was written again, saw that..., day and night (Dec 30, 2026: 1.2 MB a minute on a PC nobody touched)."""
+    found = set()
+    for d in (CONFIG, DATA, CACHE, os.environ.get('XDG_STATE_HOME') or os.path.join(HOME, '.local', 'state')):
+        real, home = os.path.realpath(d), os.path.realpath(HOME)
+        rel = os.path.relpath(real, home).split(os.sep)
+        if rel[0] in ('.', '..') or rel[0].startswith('.'):
+            continue
+        found.add(os.path.join(HOME, 'AppData') if rel[0] == 'AppData' else os.path.join(HOME, *rel))
+    return found
+
+
 def excluded(pr=None):
     pr = pr or prefs()
-    return {expand(x) for x in pr.get('exclude') or []} | {os.path.normpath(CACHE), os.path.normpath(DB_DIR)}
+    return {expand(x) for x in pr.get('exclude') or []} | {os.path.normpath(CACHE), os.path.normpath(DB_DIR)} | in_sight()
 
 
 # ------------------------------------------------------------------ power

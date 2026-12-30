@@ -179,6 +179,11 @@ pub fn parse(name: &str, text: &str) -> Result<Timer, String> {
 }
 
 impl Timer {
+    /// Whether it comes round more than once an hour: then that it did is nothing to write down each time.
+    pub fn often(&self) -> bool {
+        self.after_run.iter().any(|s| *s < 3600)
+    }
+
     /// Works out when it's next. `up`: seconds since this manager started.
     pub fn plan(&mut self, now: u64, up: u64, local: &dyn Fn(u64) -> Local) {
         let begun = now.saturating_sub(up);
