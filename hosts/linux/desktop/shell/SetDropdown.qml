@@ -18,6 +18,7 @@ ColumnLayout {
     // Inside a card with others (Desktop layout's cards), like SetChoice and SetSwitch: no card of its own.
     property bool inset: false
     signal chosen(var value)
+    onChosen: v => HearthLog.picked(title, (options.find(o => o.value === v) || {}).label || "")
     readonly property alias head: head
     readonly property int idx: Math.max(0, options.findIndex(o => o.value === current))
     readonly property var cur: options[idx] || ({})

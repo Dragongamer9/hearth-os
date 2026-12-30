@@ -37,6 +37,7 @@ Item {
         const j = queue[0];
         queue = queue.slice(1);
         proc.job = j;
+        proc.since = Date.now();
         proc.result = null; proc.err = ""; proc.tail = "";
         what = j.label; progress = -1; line = "";
         // Text for the helper goes on stdin (written once the process has started, then stdin closes). It used to go
@@ -59,6 +60,7 @@ Item {
     Process {
         id: proc
         property var job: null
+        property real since: 0
         property string input: ""
         stdinEnabled: proc.input !== ""
         onStarted: { if (proc.input !== "") { proc.write(proc.input); proc.input = ""; } }   // sent; stdin then closes
@@ -84,6 +86,7 @@ Item {
             if (!err && code !== 0 && proc.result === null) err = proc.tail || "That didn't work";
             job.progress = -1;
             if (j) {
+                HearthLog.did(job.helper, j.args, err, Date.now() - proc.since);
                 if (err) { if (j.failed) j.failed(err); }
                 else if (j.done) j.done(proc.result || {});
             }

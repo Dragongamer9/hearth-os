@@ -10,7 +10,7 @@ PanelWindow {
     property bool shown: false
     property string message: ""
     function toggle() { shown = !shown; }
-    function toast(text) { message = text; toastTimer.restart(); }
+    function toast(text) { HearthLog.toast(text); message = text; toastTimer.restart(); }
 
     visible: ScreenBack.here && (shown || message !== "")
     WlrLayershell.layer: WlrLayer.Overlay

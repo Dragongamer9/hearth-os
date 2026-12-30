@@ -8,6 +8,7 @@ SetBase {
     property string icon
     property bool primary: false
     property bool ghost: false
+    onActivated: HearthLog.button(text)
     Layout.fillWidth: false
     implicitWidth: row.implicitWidth + 32
     implicitHeight: 34

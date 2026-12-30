@@ -49,7 +49,11 @@ Item {
     readonly property var user: users.length ? users[Math.min(userIndex, users.length - 1)] : null
     readonly property var session: sessions.find(s => s.id === sessionId) || sessions[0] || null
 
-    function say(text, kind) { message = text; messageKind = kind || "info"; }
+    // (HEARTH-LOG: a line of Hearth's one log, os-bases/scratch/LOGS.md)
+    function say(text, kind) {
+        if (text) console.info("HEARTH-LOG " + JSON.stringify({ w: "the page says: " + text, l: kind === "wrong" || kind === "locked" ? "warn" : kind === "error" ? "error" : "info" }));
+        message = text; messageKind = kind || "info";
+    }
 
     // ---------------------------------------------------------------- read: accounts, sessions, layouts, battery, Wi-Fi
     Process {
@@ -212,6 +216,7 @@ Item {
     Process { id: powerProc }
     Process { id: okMark; command: ["sh", "-c", ": > \"$0/hearth-greeter-ok\"", root.runDir] }
     function power(what) {
+        console.info("HEARTH-LOG " + JSON.stringify({ w: "picked in the sign-in page's power menu: " + what }));
         menu = ""; Nav.setLayer("main", root);
         if (preview && !testMode) { say("This is a preview: " + what + " is off here.", "info"); return; }
         lastPower = what;

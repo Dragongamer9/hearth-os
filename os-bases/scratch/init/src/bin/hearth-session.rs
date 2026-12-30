@@ -16,8 +16,15 @@ use std::time::{Duration, Instant};
 use hearth_init::control::{self, Server, Waiter};
 use hearth_init::serve;
 use hearth_init::services::{self, Manager, Scope, State};
+use hearth_log::{Event, Level};
 
 fn say(text: &str) {
+    tell(Level::Warn, text);
+}
+
+/// On the console it was started from, and in the one log.
+fn tell(level: Level, text: &str) {
+    hearth_log::say("session", level, text);
     eprintln!("[hearth-session] {text}");
 }
 
@@ -95,7 +102,7 @@ fn main() {
         say("your servers ran while you were away: they start again here in a minute");
     }
     if control::ask(&sock, &serde_json::json!({"do": "state"})).is_ok() {
-        say("your services are running already (another sign-in of yours): using those");
+        tell(Level::Info, "signed in again: the services of the first sign-in are running already, and are used");
         use std::os::unix::process::CommandExt;
         let e = Command::new(&argv[0]).args(&argv[1..]).exec();
         say(&format!("couldn't start {}: {e}", argv[0]));
@@ -104,6 +111,9 @@ fn main() {
     // Programs your services leave behind come to us, not to PID 1, so signing out ends them.
     unsafe { libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1) };
     listen_for_the_end();
+    let since = Instant::now();
+    hearth_log::say("session", Level::Info, &format!("signed in: {} starts", argv[0].rsplit('/').next().unwrap_or("")));
+    let words = hearth_log::follow::person(Path::new(&home), Path::new(&runtime), uid);
     let waiter = Waiter::new();
     let scope = Scope::user(&home, &name, uid, &runtime);
     let (list, problems) = services::load(&scope.own);
@@ -131,8 +141,9 @@ fn main() {
     let mut desktop = match Command::new(&argv[0]).args(&argv[1..]).spawn() {
         Ok(c) => c,
         Err(e) => {
-            say(&format!("couldn't start {}: {e}", argv[0]));
+            tell(Level::Error, &format!("couldn't start {}: {e}", argv[0]));
             m.stop_all(Duration::from_secs(5));
+            words.last();
             exit(127);
         }
     };
@@ -144,7 +155,11 @@ fn main() {
         m.tick();
         log.all(&mut m);
         match desktop.try_wait() {
-            Ok(Some(st)) => break st.code().unwrap_or(1),
+            Ok(Some(st)) => {
+                let good = told || st.success();
+                hearth_log::event(Event::new("session", if good { Level::Info } else { Level::Error }, "signing out: the desktop has ended").ended(&st.to_string()).took(since.elapsed().as_millis() as u64));
+                break st.code().unwrap_or(1);
+            }
             Ok(None) => {}
             Err(_) => break 1,
         }
@@ -160,6 +175,8 @@ fn main() {
     let _ = std::fs::remove_file(&sock);
     end_children();
     serve::tidy(Path::new(&runtime));
+    words.last();
+    hearth_log::say("session", Level::Info, "signed out");
     exit(code);
 }
 
@@ -225,6 +242,7 @@ fn servers(home: &str, name: &str, uid: u32, runtime: &str, sock: &Path) {
         let _ = std::fs::remove_file(sock);
         return say(&format!("{name}'s servers: {} can't be written", mark.display()));
     }
+    let words = hearth_log::follow::person(Path::new(home), Path::new(runtime), uid);
     let mut log = Log::new(logs.join("servers.log"));
     let on: Vec<String> = m.wanted_by("timers.target").into_iter().filter(|t| serve::is_server(t)).collect();
     m.log.push(format!("nobody is signed in: {} of {name}'s servers start in a minute", on.len()));
@@ -247,6 +265,7 @@ fn servers(home: &str, name: &str, uid: u32, runtime: &str, sock: &Path) {
     m.stop_all(Duration::from_secs(40));
     log.all(&mut m);
     end_children();
+    words.last();
 }
 
 /// As root: while a person on the list isn't signed in, their servers run (serve.rs).
@@ -346,6 +365,9 @@ impl Log {
         use std::io::Write;
         if m.log.is_empty() {
             return;
+        }
+        for l in &m.log {
+            hearth_log::say("services", services::how_serious(l), l);
         }
         let f = std::fs::OpenOptions::new().create(true).append(true).open(&self.0);
         if let Ok(mut f) = f {

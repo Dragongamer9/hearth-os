@@ -11,6 +11,7 @@ SetBase {
     property var options: []        // [{value, label, disabled}] (a disabled one is shown greyed and can't be picked)
     property var current
     signal chosen(var value)
+    onChosen: v => HearthLog.picked(title, (options.find(o => o.value === v) || {}).label || "")
     usesLeftRight: true
     Layout.fillWidth: true
     readonly property int textLeft: (inset ? 56 : SetStyle.pad) + (icon !== "" && !inset ? 38 : 0)

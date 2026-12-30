@@ -12,6 +12,9 @@ SetBase {
     property real step: 0.05
     property string valueText: Math.round(value * 100) + "%"
     signal moved(real v)
+    // (once it stands still, for the log)
+    onMoved: settled.restart()
+    Timer { id: settled; interval: 800; onTriggered: HearthLog.picked(sl.title, sl.valueText) }
     usesLeftRight: true
     Layout.fillWidth: true
     readonly property bool wide: width >= 640

@@ -67,6 +67,7 @@ Scope {
         rustSettings.running = true;
     }
     function open(p) {
+        HearthLog.opened(p);
         if (rustHere && !rustFailed) {
             // (Home server's pages are a window of their own beside it: hearth-settings-app does that)
             const e = Reg.page(Reg.resolve(String(p || "home").split(":")[0]));

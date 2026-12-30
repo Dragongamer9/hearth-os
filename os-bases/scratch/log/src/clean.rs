@@ -133,6 +133,10 @@ fn rules() -> &'static [Rule] {
         add(&["7656119"], r"\b7656119\d{10}\b", |_| "[steam-id]".into());
         add(&["ssid"], r#"(?i)(ssid[\s:=]+)("[^"]*"|'[^']*'|[^\s"'\[]\S*)"#, |c| format!("{}[name]", g(c, 1)));
         add(&["'", "\"", "“"], r#"(?i)\b(access point|network|wi-?fi|connection|hotspot|added|device)(\s*[:=]?\s*)(?:'[^'\n]*'|"[^"\n]*"|“[^”\n]*”)"#, |c| format!("{}{}[name]", g(c, 1), g(c, 2)));
+        // (a headset or a phone is called after somebody as it comes: "input: Chris's AirPods (AVRCP) as …")
+        add(&["'s ", "’s "], r"\b([A-Z][A-Za-z-]*)(['’]s\s+(?i:airpods|iphone|ipad|galaxy|pixel|phone|tablet|watch|buds|earbuds|headphones|headset|speaker|macbook|laptop|computer|pc)\b)", |c| {
+            if g(c, 1) == "Hearth" { g(c, 0).into() } else { format!("[name]{}", g(c, 2)) }
+        });
         add(&[":"], r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b", |_| "[hardware address]".into());
         add(&["."], r"\b\d{1,3}(?:\.\d{1,3}){3}\b", address);
         add(&["/home/"], r#"(?:/var|/data)?/home/[^/\s"'|:;,<>()]+"#, |_| "~".into());
@@ -204,6 +208,8 @@ mod tests {
         ("SSID: SmithFamily5G", "SmithFamily"),
         ("Activation: (wifi) connection 'Smith Home' started", "Smith"),
         ("device “Chris's AirPods” connected", "AirPods"),
+        ("input: Chris's AirPods (AVRCP) as /devices/virtual/input/input21", "Chris"),
+        ("Mary’s iPhone is gone", "Mary"),
         ("wlan0: associated with 3c:28:6d:aa:bb:cc", "aa:bb"),
         ("answered from 93.184.216.34", "93.184"),
         ("/home/chris/Documents/Divorce/letter to lawyer.odt: no room", "lawyer"),
@@ -243,6 +249,8 @@ mod tests {
             "~/Documents is full",
             "steam://rungameid/1086940",
             "keyboard layout: us to de",
+            "input: Xbox Wireless Controller as /devices/virtual/input/input22",
+            "it's the PC's own speaker",
         ] {
             assert_eq!(clean(said), said);
         }

@@ -112,7 +112,7 @@ impl Event {
     /// As it's handed to the keeper.
     pub fn wire(&self) -> String {
         json!({"t": self.at, "b": self.up, "l": self.level.word(), "p": short(&self.part, 60), "n": self.pid, "u": self.uid,
-               "w": short(&self.what, LONG), "e": short(&self.ended, LONG), "d": self.took})
+               "w": short(&self.what, LONG), "e": short(&self.ended, LONG), "d": self.took, "o": self.other})
         .to_string()
     }
 
@@ -130,9 +130,17 @@ impl Event {
             what: s("w"),
             ended: s("e"),
             took: v["d"].as_u64(),
-            other: false,
+            other: v["o"].as_bool().unwrap_or(false),
         };
         (!e.part.is_empty() && !(e.what.is_empty() && e.ended.is_empty())).then_some(e)
+    }
+
+    /// What one of Hearth's own programs says in its output, because it can't hand it in (follow.rs: HEARTH-LOG).
+    pub fn said_in_its_output(part: &str, text: &str) -> Option<Event> {
+        let v: Value = serde_json::from_str(text.trim()).ok()?;
+        let s = |k: &str| v[k].as_str().unwrap_or("");
+        let e = Event { pid: 0, took: v["d"].as_u64(), ..Event::new(part, Level::read(s("l")).unwrap_or(Level::Info), s("w")).ended(s("e")) };
+        (!e.what.is_empty()).then_some(e)
     }
 
     /// The line in the log, cleaned.

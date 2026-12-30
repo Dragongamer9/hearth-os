@@ -42,4 +42,26 @@ jobs:
           c=0; bash os-bases/scratch/tests.d/95-one-log.sh out > one.log 2>&1 || c=1
           grep -aE '^\[ *[0-9]+ s\] (ok|WRONG)|COST|after 200000|^the one log|Traceback|Error' one.log | cut -c1-900 > said; [ $c = 0 ] || { echo ----; tail -90 one.log | cut -c1-260; } >> said
           split -C 3700 said said.; for p in $(ls said.* | head -10); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::notice title=the log::/"; echo; done; exit $c
-# ce9b568fc
+  person:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - name: What a signed-in PC costs without it, then today's programs in it
+        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52609970211" }
+        run: |
+          s=os-bases/scratch; $s/ci-system.sh out
+          bash $s/tests.d/96-one-log-person.sh out measure > before.log 2>&1 || true; { echo "BEFORE"; grep -a 'COST\|WRONG' before.log; } | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=before::/'; echo
+          bad() { tail -40 today.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$1::/"; echo; df -h / | tail -1; exit 1; }
+          bash $s/install/todays-programs.sh out > today.log 2>&1 || bad "todays programs"
+          sudo cp os/system_files/usr/share/hearth/greeter/*.qml out/root/usr/share/hearth/greeter/; sudo cp $s/session/first-start/*.qml out/root/usr/share/hearth/first-start/
+          sudo rm -f out/root/bin/hearth-syslog out/system*.sqfs; rm -rf target
+      - name: A person, and the log
+        run: |
+          c=0; bash os-bases/scratch/tests.d/96-one-log-person.sh out > one.log 2>&1 || c=1
+          grep -aE '^\[ *[0-9]+ s\] (ok|WRONG)|COST|lines by part|^the log and|Traceback|Error' one.log | cut -c1-900 > said; [ $c = 0 ] || { echo ----; tail -230 one.log | cut -c1-230; } >> said
+          split -C 3700 said said.; for p in $(ls said.* | head -10); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::notice title=the log::/"; echo; done; exit $c
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: person-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
+# 841d5b61b

@@ -188,6 +188,14 @@ fn run() {
             state.follow_radios();
         });
     }
+    // What this PC is made of, in the log, once every driver has had its time (a big graphics driver takes seconds). This program started
+    // again says it once more, which is no harm.
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(15));
+        for (amiss, l) in hearth_init::found::found(std::path::Path::new("/")) {
+            hearth_log::say("hardware", if amiss { hearth_log::Level::Warn } else { hearth_log::Level::Info }, &l);
+        }
+    });
     if let Some(ix) = ix {
         let ix = Arc::new(ix);
         // Two at a time: a slow driver (a dock's) doesn't hold up a pad's.
@@ -268,6 +276,12 @@ fn listen(rx: Option<i32>, queue: &modules::Queue, state: &State, udev: &mut Opt
                 let name = get("DEVPATH").and_then(|p| p.rsplit('/').next()).unwrap_or("");
                 for l in state.put_back_lights(name) {
                     println!("[hearth-devices] as before: {l}");
+                }
+            }
+            // (as one comes, the kernel says its name itself: "input: …")
+            (Some("remove"), Some("input")) => {
+                if let Some(name) = get("NAME").map(|n| n.trim_matches('"')).filter(|n| !n.is_empty()) {
+                    println!("[hearth-devices] input: {name} is gone");
                 }
             }
             _ => {}

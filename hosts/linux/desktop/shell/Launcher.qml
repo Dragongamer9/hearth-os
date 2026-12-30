@@ -150,6 +150,8 @@ PanelWindow {
     }
     function launch(entry) {
         if (!entry) return;
+        // (an app by its id: what's on the menu is no secret, a page by its own; a game by its number)
+        if (!entry.folder) HearthLog.say("opened from the app menu: " + (entry.page !== undefined ? "Settings, " + entry.page : entry.title !== undefined ? "game " + entry.id : entry.id));
         if (entry.folder) { folderOpen = true; grid.currentIndex = 0; search.forceActiveFocus(); return; }
         if (entry.page !== undefined) { DeskState.noteLaunch("page:" + entry.page); root.pageRequested(entry.page); }
         else if (entry.title !== undefined) { DeskState.noteLaunch("game:" + entry.id); Quickshell.execDetached(["python3", gamesHelper, "play", entry.id]); }

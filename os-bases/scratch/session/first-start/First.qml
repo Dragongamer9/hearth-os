@@ -23,7 +23,11 @@ Item {
     property var fieldList: [full, name, pass, again]
     property Item last: full          // the field the on-screen keyboard types into
 
-    function say(t, bad) { message = t; wrong = !!bad; }
+    // (HEARTH-LOG: a line of the one log, ../../LOGS.md)
+    function say(t, bad) {
+        if (t) console.info("HEARTH-LOG " + JSON.stringify({ w: "the page says: " + t, l: bad ? "warn" : "info" }));
+        message = t; wrong = !!bad;
+    }
     function nameFrom(t) {
         const n = t.trim().split(/\s+/)[0].toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 31);
         return /^[a-z]/.test(n) ? n : "";
