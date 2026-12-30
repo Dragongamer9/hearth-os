@@ -1,6 +1,6 @@
 # (a run a line; the name of its files when it is not scratch-built)
 # (what is kept goes by its recipe and by cbase.sh itself: a change there, even one word, has everything built again, for hours)
-# (one whole run is enough: the newest that built what is needed)
+# (one whole run is enough: the newest that built everything)
 # (the licenses are collected anew when a part is added: sources/sources.py stamp says whether they still fit)
 52774517319
 51927781140 qt-built
