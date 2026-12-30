@@ -94,7 +94,8 @@ fn main() {
     }
     // From the USB stick this PC's own drives are locked first (keep.rs). While the installer is up nothing is opened at all.
     if cmdline_has("hearth.installer=1") || cmdline_has("hearth.recovery=1") {
-        loop {
+        // ("Try it first" picked in the installer: on as from the stick's start menu)
+        while !std::path::Path::new("/run/hearth/trying").exists() {
             for l in keep::lock_others() {
                 println!("[hearth-drives] {l}");
             }

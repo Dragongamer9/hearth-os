@@ -186,6 +186,8 @@ pub struct Plan {
     pub layout: String,
     pub variant: String,
     pub signin: String,
+    /// What the PC opens when it starts: "desktop" or "game" (empty: nobody was asked).
+    pub start: String,
     pub look: Value,
     pub firmware: bool,
     pub kargs: Vec<String>,
@@ -253,6 +255,7 @@ pub fn check_plan(v: &Value) -> R<Plan> {
         layout,
         variant,
         signin,
+        start: Some(s(&v["start"])).filter(|x| ["desktop", "game"].contains(&x.as_str())).unwrap_or_default(),
         look: v["look"].clone(),
         firmware: v["firmware"].as_bool().unwrap_or(true),
         kargs,
@@ -640,6 +643,14 @@ fn set_up(p: &Plan, src: &Source, data: &Path) -> R<()> {
     if look.as_object().is_some_and(|m| !m.is_empty()) {
         write(&home.join(".local/share/nimbus/desktop.json"), &(serde_json::to_string_pretty(&look).unwrap_or_default() + "\n"), 0o644)?;
     }
+    // What it opens with (nimbus-session reads it; Settings writes the same line), and Brackhorn Desktop in light, when that was picked:
+    // the rest of its settings are its own (src/config.rs there fills in what a file doesn't say).
+    if !p.start.is_empty() {
+        write(&home.join(".config/nimbus/session.conf"), &format!("NIMBUS_START_MODE={}\n", p.start), 0o644)?;
+    }
+    if p.look["mode"] == "light" {
+        write(&home.join(".config/brackhorn/config.toml"), "[appearance]\ndark = false\n", 0o644)?;
+    }
     layout::own_all(&home, 1000, 1000);
     let _ = std::fs::set_permissions(&home, std::fs::Permissions::from_mode(0o700));
     write(&data.join("system/install.json"), &(json!({"mode": if p.whole { "whole" } else { "beside" }, "edition": "scratch", "disk": p.disk, "days": days}).to_string() + "\n"), 0o644)
@@ -932,6 +943,11 @@ mod tests {
         x["kargs"] = json!(["console=ttyS0", "init=/bin/sh"]);
         let p = check_plan(&x).unwrap();
         assert_eq!((p.signin.as_str(), p.kargs.len()), ("auto", 1));
+        assert_eq!(p.start, "", "nobody was asked what it opens with");
+        x["start"] = "game".into();
+        assert_eq!(check_plan(&x).unwrap().start, "game");
+        x["start"] = "$(reboot)".into();
+        assert_eq!(check_plan(&x).unwrap().start, "");
     }
 
     #[test]

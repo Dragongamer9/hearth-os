@@ -364,7 +364,7 @@ fn look_at(ppm: &[u8]) -> Look {
 /// The installer (hearth-install-app) on its empty screen. It writes disks, so it's root's; the window manager stays the
 /// greeter's account, and root's program is let onto its screen because root may open that account's socket. Only started
 /// from the USB stick's start line (hearth.installer=1).
-fn installer_app(env: &str) -> Option<Child> {
+fn installer_app(env: &str, repair: bool) -> Option<Child> {
     let begun = Instant::now();
     let (runtime, display) = loop {
         let found = std::fs::read_dir("/run/user").into_iter().flatten().flatten().find_map(|e| {
@@ -381,12 +381,12 @@ fn installer_app(env: &str) -> Option<Child> {
     let _ = std::fs::create_dir_all(own);
     let _ = std::fs::set_permissions(own, std::os::unix::fs::PermissionsExt::from_mode(0o700));
     // Hearth Recovery's screen (os/recovery/src/ui) in its place, with this Hearth's own engine (hearth-recovery).
-    let recovery = std::fs::read_to_string("/proc/cmdline").unwrap_or_default().split_whitespace().any(|w| w == "hearth.recovery=1");
+    let recovery = repair || std::fs::read_to_string("/proc/cmdline").unwrap_or_default().split_whitespace().any(|w| w == "hearth.recovery=1");
     let mut c = Command::new(if recovery { "/bin/quickshell" } else { "/bin/hearth-install-app" });
     if recovery {
         c.args(["-p", "/usr/share/hearth-recovery/ui"]);
     }
-    c.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").env("HOME", own).env("LANG", "en_US.UTF-8").env("XDG_RUNTIME_DIR", own).env("WAYLAND_DISPLAY", runtime.join(display)).env("XDG_SESSION_TYPE", "wayland").env("HEARTH_SOUND", &runtime).stdin(Stdio::null());
+    c.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").env("HOME", own).env("LANG", "en_US.UTF-8").env("XDG_RUNTIME_DIR", own).env("WAYLAND_DISPLAY", runtime.join(display)).env("XDG_SESSION_TYPE", "wayland").env("HEARTH_SOUND", &runtime).env("HEARTH_KEYS", runtime.join("stage/environment")).stdin(Stdio::null());
     if recovery {
         c.env("HEARTH_RECOVERY_BIN", "/bin/hearth-recovery").env("QT_QPA_PLATFORM", "wayland").env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1").env("QT_QUICK_BACKEND", "software");
     }
@@ -413,6 +413,14 @@ fn installer_app(env: &str) -> Option<Child> {
             None
         }
     }
+}
+
+/// What the installer's first page was asked for when it closed: "try" (this stick's own desktop) or "repair". Asked once.
+fn handed_over() -> Option<String> {
+    let f = "/run/hearth/installer/next";
+    let t = std::fs::read_to_string(f).ok()?;
+    let _ = std::fs::remove_file(f);
+    Some(t.trim().to_string()).filter(|t| t == "try" || t == "repair")
 }
 
 /// The start-up picture behind each window manager that starts (hearth-splash desktop), so the screen isn't black while the login
@@ -538,6 +546,9 @@ fn sockets(users: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// There while the stick's own desktop is up after "Try it first" in the installer: hearth-drives goes by it too.
+const TRYING: &str = "/run/hearth/trying";
+
 /// Marks left by the try before don't count.
 fn forget() {
     for e in std::fs::read_dir("/run/user").into_iter().flatten().flatten() {
@@ -638,7 +649,8 @@ fn main() {
         return;
     };
     let _ = std::fs::create_dir_all("/run/hearth");
-    let installer = has("hearth.installer=1") || has("hearth.recovery=1");
+    let mut installer = has("hearth.installer=1") || has("hearth.recovery=1");
+    let mut repair = false;
     let card = card();
     let driver = card.as_ref().map(|c| c.1.clone()).unwrap_or_default();
     let mut way = match &card {
@@ -698,10 +710,11 @@ fn main() {
                 continue;
             }
         };
-        let mut app = if installer && way != Way::Text { installer_app(&env) } else { None };
+        let mut app = if installer && way != Way::Text { installer_app(&env, repair) } else { None };
         // up: there, and nothing says otherwise. looked: the screen itself has been seen to have something on it.
         let (mut up, mut looked, mut empty_since) = (false, Path::new(OK).exists(), None::<Instant>);
         let mut standing = Standing::default();
+        let mut tried = false;
         let mut there = begun; // the last time something said it's on the screen
         let why = loop {
             if let Ok(Some(st)) = child.try_wait() {
@@ -709,9 +722,29 @@ fn main() {
             }
             if let Some(a) = &mut app {
                 if let Ok(Some(st)) = a.try_wait() {
-                    say(&format!("the installer closed ({st}): opening it again"));
-                    std::thread::sleep(Duration::from_secs(1));
-                    app = installer_app(&env);
+                    match handed_over().as_deref() {
+                        Some("try") => {
+                            // The stick's own desktop, as from its start menu. The PC's own drives stay locked (keep.rs).
+                            let _ = std::fs::write(TRYING, "");
+                            installer = false;
+                            app = None;
+                            first_start();
+                            stop(child);
+                            tried = true;
+                            break "Try was picked".into();
+                        }
+                        next => {
+                            if next == Some("repair") {
+                                say("Repair was picked");
+                            } else {
+                                say(&format!("the installer closed ({st}): opening it again"));
+                            }
+                            // (closed while repairing: the installer's first page is there again)
+                            repair = next == Some("repair");
+                            std::thread::sleep(Duration::from_secs(1));
+                            app = installer_app(&env, repair);
+                        }
+                    }
                 }
             }
             if way != Way::Text && (!up || !looked) {
@@ -776,6 +809,11 @@ fn main() {
         }
         if PathBuf::from("/run/hearth/stopping").exists() {
             return;
+        }
+        if tried {
+            say(&why);
+            quick = 0;
+            continue;
         }
         if !up || begun.elapsed() < Duration::from_secs(20) {
             quick += 1;

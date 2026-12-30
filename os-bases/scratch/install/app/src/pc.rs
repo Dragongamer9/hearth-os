@@ -219,7 +219,10 @@ pub fn louder(how: &str) -> Option<(u32, bool)> {
 /// The keys type these letters from now on (hearth-login's window manager reads them again). False: they stay as they are.
 pub fn keys(layout: &str) -> bool {
     let Some(p) = std::env::var_os("HEARTH_KEYS") else { return layout == "us" };
-    std::fs::write(p, format!("XKB_DEFAULT_LAYOUT={layout}\n")).is_ok() && Command::new("pkill").args(["-HUP", "-x", "labwc|firebox"]).status().is_ok_and(|s| s.success())
+    // (the file's other lines, the pointer's, stay; hearth-greeter-start made this copy of it for the installer)
+    let Ok(was) = std::fs::read_to_string(&p) else { return layout == "us" };
+    let other: String = was.lines().filter(|l| !l.starts_with("XKB_DEFAULT_LAYOUT=")).map(|l| format!("{l}\n")).collect();
+    std::fs::write(&p, format!("{other}XKB_DEFAULT_LAYOUT={layout}\n")).is_ok() && Command::new("pkill").args(["-HUP", "-x", "labwc|firebox"]).status().is_ok_and(|s| s.success())
 }
 
 /// Leaves the screen to something else on the stick: "try" or "repair" (hearth-login reads it when this ends).

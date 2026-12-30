@@ -274,26 +274,30 @@ fn welcome<'a>(a: &'a App) -> E<'a> {
 fn internet<'a>(a: &'a App) -> E<'a> {
     let (v, k) = (&a.v, scale(a));
     let mut online = a.wired_net;
-    let mut c = Column::new().spacing(10.0 * k);
+    let mut first: Vec<E> = Vec::new();
     if a.wired_net {
-        c = c.push(line(a, "", Some(draw::WIRED), "Network cable", "Connected", draw::icon(draw::CHECK, v.accent, 28.0 * k), true));
+        first.push(line(a, "", Some(draw::WIRED), "Network cable", "Connected", draw::icon(draw::CHECK, v.accent, 28.0 * k), true));
     }
     let again = |t: &str| line(a, "rescan", Some(draw::REFRESH), t, "", nothing(), false);
-    let body = stops::inside("page", || match &a.wifi {
+    let body = stops::inside("page", || {
+        let c = Column::with_children(first).spacing(10.0 * k);
+        match &a.wifi {
         None => c.push(line(a, "", None, "Looking for Wi-Fi…", "", nothing(), false)),
         Some(crate::Wifi::None) => c.push(line(a, "", Some(draw::WIRED), "No Wi-Fi on this PC", "A network cable works too, if you want the internet.", nothing(), false)).push(again(if a.scanning { "Looking…" } else { "Look again" })),
         Some(crate::Wifi::Off) => c.push(line(a, "wifion", Some(draw::wifi(0)), if a.scanning { "Turning Wi-Fi on…" } else { "Wi-Fi is off: turn it on" }, "Nothing happens? Use the switch or key for it on your PC.", nothing(), false)),
         Some(crate::Wifi::Nets(l)) => {
+            let mut c = c;
             for n in l.iter().filter(|n| n.here) {
                 online = true;
-                c = std::mem::take(&mut c).push(line(a, "", Some(draw::wifi(bars(n.signal))), n.name.clone(), "Connected", draw::icon(draw::CHECK, v.accent, 28.0 * k), true));
+                c = c.push(line(a, "", Some(draw::wifi(bars(n.signal))), n.name.clone(), "Connected", draw::icon(draw::CHECK, v.accent, 28.0 * k), true));
             }
             for (i, n) in l.iter().filter(|n| !n.here).enumerate() {
                 let sub = if a.joining.as_ref() == Some(&n.name) { "Connecting…" } else if n.locked { "Needs a password" } else { "Open" };
                 let lock = if n.locked { draw::icon(draw::LOCK, v.text, 24.0 * k) } else { nothing() };
-                c = std::mem::take(&mut c).push(line(a, &format!("net-{i}"), Some(draw::wifi(bars(n.signal))), n.name.clone(), sub, lock, false));
+                c = c.push(line(a, &format!("net-{i}"), Some(draw::wifi(bars(n.signal))), n.name.clone(), sub, lock, false));
             }
-            std::mem::take(&mut c).push(again(if a.scanning { "Looking for networks…" } else { "Look again" }))
+            c.push(again(if a.scanning { "Looking for networks…" } else { "Look again" }))
+        }
         }
     });
     let foot = if online { vec![btn(a, k, "skip", "Skip", B::Plain, false), btn(a, k, "next", "Next", B::Main, false)] } else { vec![btn(a, k, "next", "Skip", B::Main, false)] };
