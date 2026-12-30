@@ -28,6 +28,15 @@ root), what, how it ended, how long it took. `log/` is the shared part (Rust); `
   and whoever follows their output makes it a line like any other. In Mantel that's `HearthLog.qml` (what to say: `hearth-log.js`): notices word for word,
   rows, buttons, switches and choices of Hearth's pages, settings old and new, helpers by their word with how they ended, the app menu, the power menu,
   the lock, permissions; `LogWatch.qml`: screens, sound, network, Bluetooth as they change. A row on a page about networks, devices or people is "a row".
+- **Hearth's apps** (`hosts/hearth-apptheme/onelog.rs`, in both families through what they share): started, ended, broke and where; what was pressed,
+  by the words on it; what the app asked a helper or its own back and how that ended; messages in the color for what's wrong; settings saved,
+  old and new. The Rust ones do it through hosts/hearth-ui (`said.rs` round each window, `run.rs`, `settings_file.rs`), the web ones through
+  `apptheme.rs` and `onelog.js`. Hearth's own Game Mode (hosts/hearth-rs) and Trivet don't have it yet: only what they print.
+- **The Python helpers** (`log/python/hearth_log.py`): Python loads it at every start and it leaves at once unless the program is Hearth's. What
+  broke one and where, how it ended when that wasn't well, those that stay starting and ending, those that took over 8 seconds, settings saved. One that
+  went well says nothing: Mantel and the apps say what they asked for.
+- **Whose words**: apps and helpers keep a text only as far as it stands in the app or the helper itself, or is one of the system's error words.
+  The rest is "[…]": `The printer […] is out of paper`. A button whose words aren't Hearth's is "something".
 - **Hardware as found** (`init/src/found.rs`) 15 seconds after the start: the PC, processor, memory, graphics, sound, network, drives, battery; a part no
   driver looks after is a warning. What comes is the kernel's own line; an input device that goes is hearth-devices'.
 - **Who shouts** is held back: 300 lines at once, ten a second after that; errors have a measure of their own. What another program says over
@@ -43,6 +52,11 @@ typed, the clipboard, what's in files or messages in the first place. Of another
 
 The services' own output files (`/run/log/*.log`) are kept as the programs wrote them, as before this log; Send logs cleans everything it sends once more with this cleaner.
 
+## Nothing is written while nothing changes
+
+A signed-in PC nobody touches writes about 6 KB a minute (it was 2,500: the file index was in its own index and wrote itself again for ever, and small
+files were written every minute). `tests.d/33-session-at-rest.sh` measures it, program by program and file by file, and fails over 100 KB.
+
 ## Finding it
 
 - `hearth-log show [PART] [--wrong] [-n LINES]`
@@ -56,8 +70,8 @@ The services' own output files (`/run/log/*.log`) are kept as the programs wrote
   crashes, Send logs, the stick and Recovery's Send logs.
 - [x] 2. `journalctl` (hearth-ctl) reads this log with times and starts, so the Logs app does without a new look.
 - [x] 3. Sign-in, the session and Mantel; what the person's own services print; sleep and waking; hardware as found and as it comes, goes or fails.
-- [ ] 4. The Rust apps through hosts/hearth-ui, Hearth's Python helpers through one shared module: start, end, crash, each action by its name, each
-  error shown word for word, each setting old and new.
+- [x] 4. The Rust apps through hosts/hearth-ui, the web apps through hosts/hearth-apptheme, Hearth's Python helpers through one shared module: start,
+  end, crash, each action by its name, each error shown, each setting old and new.
 - [ ] 5. The Store, installs and updates, the installer, moving, Recovery, the home server, games started and ended.
 - [ ] 6. Slow things and missed answers.
 
