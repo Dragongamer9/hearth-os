@@ -3,7 +3,7 @@
 name: desktop-try
 on: { push: { branches: ['hearth/desktop-try'] } }
 permissions: { contents: read, actions: read }
-env: { SYSTEM_RUN: '52609970211', DESK: e17c1aac14e19ad2177ae3850674c4a51658d889 }
+env: { SYSTEM_RUN: '52609970211', DESK: f5859305975b0bb2817955c5d61fdaa4851e562c }
 jobs:
   build:
     runs-on: ubuntu-24.04
