@@ -146,6 +146,11 @@ fn without_name(l: &str) -> &str {
 /// again are known again.
 fn without_time(l: &str) -> &str {
     let b = l.as_bytes();
+    // (the window manager's: since its own start; and milliseconds since 1970)
+    let own = |n: usize, f: &dyn Fn(usize, u8) -> bool| (b.len() > n + 1 && b[n] == b' ' && b[..n].iter().enumerate().all(|(i, c)| f(i, *c))).then(|| l[n + 1..].trim_start());
+    if let Some(words) = own(12, &|i, c| if i == 2 || i == 5 { c == b':' } else if i == 8 { c == b'.' } else { c.is_ascii_digit() }).or_else(|| own(13, &|_, c| c.is_ascii_digit())) {
+        return words;
+    }
     let form = |f: &str, at: usize| b.len() >= at + f.len() && f.bytes().zip(&b[at..]).all(|(f, c)| if f == b'0' { c.is_ascii_digit() } else { f == *c });
     if !(form("0000-00-00", 0) || form("0000/00/00", 0)) || !(form("T00:00:00", 10) || form(" 00:00:00", 10)) {
         return l;
@@ -345,6 +350,9 @@ mod tests {
         assert_eq!(without_time("2026-12-30T00:38:38.784619Z  WARN ntpd: x"), "WARN ntpd: x");
         assert_eq!(without_time("2026/12/29 17:38:35 [ERROR] - y"), "[ERROR] - y");
         assert_eq!(without_time("2026-12-29 17:38:35"), "2026-12-29 17:38:35");
+        assert_eq!(without_time("00:07:01.603 [ERROR] [x.c:1] y"), "[ERROR] [x.c:1] y");
+        assert_eq!(without_time("1798598510983 [rust] z"), "[rust] z");
+        assert_eq!(without_time("179859851098 is a number"), "179859851098 is a number");
         for l in ["2026-12-29 is a day", "é026-12-29T", "plain"] {
             assert_eq!(without_time(l), l);
         }
