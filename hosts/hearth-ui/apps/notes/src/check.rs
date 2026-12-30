@@ -1,4 +1,4 @@
-//! The workspace's own check (`python3 tools/check.py`, its CLAUDE.md red flag 2): run before every push. While it
+//! The workspace's own check (`python3 tools/check.py`, its red flag 2): run before every push. While it
 //! finds problems nothing is pushed (your changes stay saved on this PC), and each problem is shown exactly as the
 //! check says it, with a fix for the ones Hearth Notes can make (a README from the template, the INDEX line).
 

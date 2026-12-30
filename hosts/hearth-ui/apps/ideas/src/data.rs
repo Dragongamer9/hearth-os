@@ -493,7 +493,7 @@ pub fn brief(i: &Idea, asks: &[Ask], branch: &str, lead: &str, checks: &str, moc
         b.push_str(&format!("Describe it made \"{}\" instead; {kept} of them kept it.\n", i.closest));
     }
     b.push_str(&format!(
-        "\nThe idea is issue #{} in {LOGS}. Put CI's pictures of it on the branch {} (jpg or png, named after what they show), next to its mockup and how it looks now. Follow the repo's CLAUDE.md.",
+        "\nThe idea is issue #{} in {LOGS}. Put CI's pictures of it on the branch {} (jpg or png, named after what they show), next to its mockup and how it looks now. Follow the repo's rules, kept in hearth-workspace (hearth/notes/repo-rules).",
         i.number,
         shots_branch(branch)
     ));

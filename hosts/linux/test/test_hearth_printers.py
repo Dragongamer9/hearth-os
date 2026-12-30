@@ -430,7 +430,7 @@ class Printers(unittest.TestCase):
 
 
 class Parts(unittest.TestCase):
-    """The pieces where parts meet: units and names (CLAUDE.md quality rules)."""
+    """The pieces where parts meet: units and names (the quality rules)."""
 
     def setUp(self):
         sys.path.insert(0, SHELL)
