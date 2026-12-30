@@ -21,20 +21,21 @@ Scope {
         had = now;
     }
     Timer { id: soon; interval: 700; running: true; onTriggered: lw.look() }
-    Instantiator {
+    Connections { target: Quickshell; function onScreensChanged() { soon.restart(); } }
+    Variants {
         model: Quickshell.screens
-        delegate: Connections {
-            required property var modelData
-            target: modelData
-            ignoreUnknownSignals: true
-            function onWidthChanged() { soon.restart(); }
-            function onHeightChanged() { soon.restart(); }
-            function onXChanged() { soon.restart(); }
-            function onYChanged() { soon.restart(); }
-            function onDevicePixelRatioChanged() { soon.restart(); }
+        delegate: Component {
+            Connections {
+                required property var modelData
+                target: modelData
+                ignoreUnknownSignals: true
+                function onWidthChanged() { soon.restart(); }
+                function onHeightChanged() { soon.restart(); }
+                function onXChanged() { soon.restart(); }
+                function onYChanged() { soon.restart(); }
+                function onDevicePixelRatioChanged() { soon.restart(); }
+            }
         }
-        onObjectAdded: soon.restart()
-        onObjectRemoved: soon.restart()
     }
 
     // ---- sound: a moment after the change, since sound goes from one to the other while a screen or a headset comes
