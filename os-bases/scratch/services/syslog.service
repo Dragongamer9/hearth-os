@@ -1,3 +1,6 @@
-# Messages programs send to the system's log (/dev/log: signing in, sudo, the network): /run/log/syslog.log, with the time.
-run = /bin/hearth-syslog
+# The one log everything goes into (LOGS.md): what Hearth's programs hand in, what every service says, and what other programs send to the
+# system's log (/dev/log: signing in, sudo, the network). Its own output is those last ones, with the time (/run/log/syslog.log).
+run = /bin/hearth-log keep
+ready = path /run/hearth/log/in
 restart = always
+stop-wait = 5

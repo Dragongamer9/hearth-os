@@ -10,6 +10,8 @@ sudo cp $t/hearth-init "$r/init"
 if [ -n "${INSTALLER:-}" ]; then
   sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config >/dev/null; cargo build -q --release --manifest-path "$s/install/app/Cargo.toml" --target-dir target-app; sudo cp target-app/release/hearth-install-app "$r/bin/hearth-install-app"
 fi
+# (the log's keeper took hearth-syslog's place: a system built before that has neither its program nor its service)
+sudo install -m755 $t/hearth-log "$r/bin/hearth-log"; sudo install -m644 "$s/services/syslog.service" "$r/etc/hearth/services/syslog.service"
 for b in "$t"/hearth-*; do n=$(basename "$b"); if [ -x "$b" ] && [ -f "$b" ] && { [ -e "$r/bin/$n" ] || [[ " hearth-move hearth-recovery " = *" $n "* ]]; }; then sudo cp "$b" "$r/bin/$n"; echo "today's $n"; fi; done
 cargo build -q --release --manifest-path "$s/games/tools/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir target; sudo cp $t/hearth-steam "$r/bin/hearth-steam"; sudo install -m644 "$s/services/user/steam.service" "$r/etc/hearth/user-services/steam.service"
 sudo mkdir -p "$r/usr/games"; sudo ln -sfn /bin/hearth-steam "$r/usr/games/steam"

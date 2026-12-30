@@ -357,7 +357,10 @@ for f in /var/lib/hearth/boot-fallback.json /var/lib/hearth/boot-good.json; do e
 ls /etc/hearth/no-boot-guard /etc/hearth/no-auto-update /run/ostree/staged-deployment 2>/dev/null; \
 for b in -1 0; do echo \"--- start $b\"; journalctl -b \"$b\" --no-pager -o short-iso -n 60 -u hearth-boot-guard -u hearth-boot-good -u ostree-finalize-staged -u hearth-bls-grub -u bootc-fetch-apply-updates -t hearth-boot-guard 2>&1 | tail -60; done";
 
-pub fn report(version: &str) -> String {
+pub fn report(version: &str) -> String { report_about(version, "") }
+
+/// The same, with what the person said happened: a time in it ("froze at 9:30 pm") puts those minutes first (Hearth from scratch).
+pub fn report_about(version: &str, note: &str) -> String {
     let data = crate::paths::data_dir();
     let run = PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into()));
     let mut info = crate::sysinfo::info(Path::new("/")); info["version"] = json!(version); info["host"] = json!("rust");
@@ -366,6 +369,8 @@ pub fn report(version: &str) -> String {
     info["user"] = json!(user);
     if let Some(full) = full_name(&user) { info["userFullName"] = json!(full); }
     let mut out = format!("Hearth logs · {} · Hearth {version}\n\n", chrono::Local::now().format("%Y-%m-%d %H:%M"));
+    // Hearth from scratch: the one log everything goes into, what went wrong and the last minutes first (none elsewhere).
+    out.push_str(&crate::lastlogs::one_log(note));
     let mut section = |title: &str, body: String| { out.push_str(&format!("\n===== {title} =====\n{}\n", body.trim_end())); };
     section("About this device", serde_json::to_string_pretty(&info).unwrap_or_default());
     section("OS", std::fs::read_to_string("/etc/os-release").unwrap_or_default());
@@ -695,7 +700,8 @@ pub fn report(version: &str) -> String {
     section("System journal: controllers, power, display (this boot)", cap(&sh("journalctl -b --no-pager -n 400 -u inputplumber -u hhd -u steamos-manager -u powerstation -u bluetooth -u tuned -u tuned-ppd"), 80_000));
     section("System journal: errors (this boot)", cap(&without_dump_details(&sh("journalctl -b --no-pager -p err -n 400")), 80_000));
     section("Your session's journal (this boot)", cap(&without_dump_details(&sh("journalctl --user -b --no-pager -n 800")), 150_000));
-    redact(&out, &user, &crate::paths::home().to_string_lossy())
+    let out = redact(&out, &user, &crate::paths::home().to_string_lossy());
+    crate::lastlogs::cleaned(&out).unwrap_or(out)
 }
 
 /// The account's full name from /etc/passwd (the comment field before the first comma), if it has one.
@@ -708,16 +714,20 @@ fn full_name(user: &str) -> Option<String> {
 }
 
 /// Saves the report in the home folder: Hearth-logs-<date>.txt
-pub fn save(version: &str) -> Result<(PathBuf, String), String> {
-    let text = report(version);
+pub fn save(version: &str) -> Result<(PathBuf, String), String> { save_about(version, "") }
+
+fn save_about(version: &str, note: &str) -> Result<(PathBuf, String), String> {
+    let text = report_about(version, note);
     let file = crate::paths::home().join(format!("Hearth-logs-{}.txt", chrono::Local::now().format("%Y-%m-%d-%H-%M")));
     std::fs::write(&file, &text).map_err(|e| format!("Couldn't save the logs: {e}"))?;
     Ok((file, text))
 }
 
 /// Saves it in the home folder, and a copy on each USB drive or SD card plugged in: {path, copies: [...]}.
-pub fn send(version: &str) -> Result<Value, String> {
-    let (file, _) = save(version)?;
+pub fn send(version: &str) -> Result<Value, String> { send_about(version, "") }
+
+fn send_about(version: &str, note: &str) -> Result<Value, String> {
+    let (file, _) = save_about(version, note)?;
     let name = file.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     let user = std::env::var("USER").unwrap_or_default();
     let mut copies = vec![];
@@ -742,8 +752,11 @@ pub fn fit(text: &str, max: usize) -> String {
         let (title, body) = chunk.split_once('\n').unwrap_or((chunk, ""));
         parts.push((title.to_string(), body.to_string()));
     }
-    let own = |t: &str| t.starts_with("About this device") || t.starts_with("Hearth log") || t.starts_with("Session log") || t.starts_with("OS ")
+    let own = |t: &str| t.starts_with("About this device") || t.starts_with("Hearth log") || t.starts_with("What went wrong") || t.starts_with("The last minutes") || t.starts_with("The minutes around") || t.starts_with("Session log") || t.starts_with("OS ")
         || t.starts_with("How the last start ended") || t.starts_with("The kernel's last words");
+    // (what was left out is said at the top: 100 letters for each part it was taken from)
+    let max = max.saturating_sub(1500);
+    let before: Vec<usize> = parts.iter().map(|p| p.1.len()).collect();
     let total = |p: &[(String, String)]| head.len() + p.iter().map(|(t, b)| t.len() + b.len() + 8).sum::<usize>();
     for round in 0..40 {
         let size = total(&parts);
@@ -755,7 +768,14 @@ pub fn fit(text: &str, max: usize) -> String {
         let keep = body.len().saturating_sub(over.max(body.len() / 4)).max(2000.min(body.len()));
         parts[i].1 = cap(body, keep);
     }
-    let mut out = head;
+    let mut cut: Vec<(usize, &str)> = parts.iter().zip(&before).map(|(p, n)| (n.saturating_sub(p.1.len()) / 1024, p.0.trim_end_matches(['=', ' ']))).filter(|c| c.0 > 0).collect();
+    cut.sort_by_key(|c| std::cmp::Reverse(c.0));
+    let mut out = head.clone();
+    if !cut.is_empty() {
+        let all: usize = cut.iter().map(|c| c.0).sum();
+        let list: Vec<String> = cut.iter().take(10).map(|(n, t)| format!("{n} KB of \"{}\"", t.chars().take(80).collect::<String>())).collect();
+        out.push_str(&format!("\nLeft out, because no more can be sent at once ({all} KB, always the oldest lines): {}{}. The file in the home folder has all of it.\n", list.join(", "), if cut.len() > 10 { ", and a little of others" } else { "" }));
+    }
     for (t, b) in parts { out.push_str("\n===== "); out.push_str(&t); out.push('\n'); out.push_str(&b); }
     out
 }
@@ -785,7 +805,7 @@ pub fn send_to_developer_note(version: &str, kind: &str, note: &str) -> Result<V
 }
 /// The same, from the fail-safe's own thread (which mustn't mark the stuck request as slow on purpose).
 pub fn send_report(version: &str, kind: &str, note: &str) -> Result<Value, String> {
-    let mut out = send(version)?;
+    let mut out = send_about(version, note)?;
     let path = out["path"].as_str().unwrap_or("").to_string();
     let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let text = fit(&text, MAX_SEND);
@@ -926,6 +946,7 @@ mod tests {
         let text = format!("Hearth logs\n\n===== About this device =====\n{{}}\n\n===== Hearth log =====\nnewest hearth line\n\n===== System journal: errors (this boot) =====\n{big}\n===== Your session's journal (this boot) =====\n{big}");
         let out = fit(&text, 100_000);
         assert!(out.len() <= 100_000 + 200, "{}", out.len());
+        assert!(out.lines().take(4).any(|l| l.starts_with("Left out, because no more can be sent at once") && l.contains("KB of \"System journal: errors (this boot)\"")), "{}", &out[..400]);
         assert!(out.contains("newest hearth line") && out.contains("===== System journal: errors") && out.contains("===== Your session's journal"));
     }
 

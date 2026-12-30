@@ -76,35 +76,47 @@ impl Locale {
     }
 
     async fn set_locale(&self, locale: Vec<String>, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>, #[zbus(signal_emitter)] em: SignalEmitter<'_>) -> fdo::Result<()> {
-        auth::check(conn, &hdr, "org.freedesktop.locale1.set-locale", interactive, false).await?;
-        let text = check(&locale).map_err(fdo::Error::InvalidArgs)?;
-        store::write(&store::file("locale.conf"), &text).map_err(fdo::Error::Failed)?;
-        let _ = self.locale_changed(&em).await;
-        Ok(())
+        let what = format!("the language: {}", locale.join(" "));
+        crate::told::told(conn, &hdr, what, async {
+            auth::check(conn, &hdr, "org.freedesktop.locale1.set-locale", interactive, false).await?;
+            let text = check(&locale).map_err(fdo::Error::InvalidArgs)?;
+            store::write(&store::file("locale.conf"), &text).map_err(fdo::Error::Failed)?;
+            let _ = self.locale_changed(&em).await;
+            Ok(())
+        })
+        .await
     }
 
     #[zbus(name = "SetX11Keyboard")]
     #[allow(clippy::too_many_arguments)]
     async fn set_x11_keyboard(&self, layout: String, model: String, variant: String, options: String, _convert: bool, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>, #[zbus(signal_emitter)] em: SignalEmitter<'_>) -> fdo::Result<()> {
-        auth::check(conn, &hdr, "org.freedesktop.locale1.set-keyboard", interactive, false).await?;
-        if ![&layout, &model, &variant, &options].iter().all(|s| plain(s)) {
-            return Err(fdo::Error::InvalidArgs("that isn't a keyboard layout".into()));
-        }
-        let f = store::file("vconsole.conf");
-        let text = store::with(&store::read(&f), &[("XKBLAYOUT", &layout), ("XKBMODEL", &model), ("XKBVARIANT", &variant), ("XKBOPTIONS", &options)]);
-        store::write(&f, &text).map_err(fdo::Error::Failed)?;
-        let _ = self.x11_layout_changed(&em).await;
-        Ok(())
+        let what = format!("the keyboard: {layout} {variant} {options}");
+        crate::told::told(conn, &hdr, what, async {
+            auth::check(conn, &hdr, "org.freedesktop.locale1.set-keyboard", interactive, false).await?;
+            if ![&layout, &model, &variant, &options].iter().all(|s| plain(s)) {
+                return Err(fdo::Error::InvalidArgs("that isn't a keyboard layout".into()));
+            }
+            let f = store::file("vconsole.conf");
+            let text = store::with(&store::read(&f), &[("XKBLAYOUT", &layout), ("XKBMODEL", &model), ("XKBVARIANT", &variant), ("XKBOPTIONS", &options)]);
+            store::write(&f, &text).map_err(fdo::Error::Failed)?;
+            let _ = self.x11_layout_changed(&em).await;
+            Ok(())
+        })
+        .await
     }
 
     #[zbus(name = "SetVConsoleKeyboard")]
     async fn set_vconsole_keyboard(&self, keymap: String, toggle: String, _convert: bool, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        auth::check(conn, &hdr, "org.freedesktop.locale1.set-keyboard", interactive, false).await?;
-        if !plain(&keymap) || !plain(&toggle) {
-            return Err(fdo::Error::InvalidArgs("that isn't a keyboard layout".into()));
-        }
-        let f = store::file("vconsole.conf");
-        store::write(&f, &store::with(&store::read(&f), &[("KEYMAP", &keymap), ("KEYMAP_TOGGLE", &toggle)])).map_err(fdo::Error::Failed)
+        let what = format!("the text screens' keyboard: {keymap}");
+        crate::told::told(conn, &hdr, what, async {
+            auth::check(conn, &hdr, "org.freedesktop.locale1.set-keyboard", interactive, false).await?;
+            if !plain(&keymap) || !plain(&toggle) {
+                return Err(fdo::Error::InvalidArgs("that isn't a keyboard layout".into()));
+            }
+            let f = store::file("vconsole.conf");
+            store::write(&f, &store::with(&store::read(&f), &[("KEYMAP", &keymap), ("KEYMAP_TOGGLE", &toggle)])).map_err(fdo::Error::Failed)
+        })
+        .await
     }
 }
 

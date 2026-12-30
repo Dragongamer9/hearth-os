@@ -45,7 +45,7 @@ The services' own output files (`/run/log/*.log`) are kept as the programs wrote
 
 - [x] 1. The shared log, hearth-init and the services, hearth-sys (what was asked, by which program, how it ended, settings old and new),
   crashes, Send logs, the stick and Recovery's Send logs.
-- [ ] 2. `journalctl` (hearth-ctl) reads this log with times and starts, so the Logs app does without a new look.
+- [x] 2. `journalctl` (hearth-ctl) reads this log with times and starts, so the Logs app does without a new look.
 - [ ] 3. Sign-in, the session and Mantel; what the person's own services print; sleep and waking; hardware as found and as it comes, goes or fails.
 - [ ] 4. The Rust apps through hosts/hearth-ui, Hearth's Python helpers through one shared module: start, end, crash, each action by its name, each
   error shown word for word, each setting old and new.

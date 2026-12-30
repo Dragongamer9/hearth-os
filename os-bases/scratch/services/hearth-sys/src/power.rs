@@ -260,8 +260,13 @@ macro_rules! profiles {
             #[zbus(property)]
             async fn set_active_profile(&self, mode: String, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Option<Header<'_>>) -> zbus::Result<()> {
                 let hdr = hdr.ok_or_else(|| fdo::Error::AccessDenied("nobody asked".into()))?;
-                auth::check(conn, &hdr, "org.freedesktop.UPower.PowerProfiles.switch-profile", false, true).await?;
-                self.0.set(&mode).map_err(|e| zbus::Error::from(fdo::Error::InvalidArgs(e)))
+                let what = format!("the power mode: {} to {mode}", self.0.active());
+                crate::told::told(conn, &hdr, what, async {
+                    auth::check(conn, &hdr, "org.freedesktop.UPower.PowerProfiles.switch-profile", false, true).await?;
+                    self.0.set(&mode).map_err(fdo::Error::InvalidArgs)
+                })
+                .await
+                .map_err(zbus::Error::from)
             }
             #[zbus(property)]
             fn performance_inhibited(&self) -> &str {

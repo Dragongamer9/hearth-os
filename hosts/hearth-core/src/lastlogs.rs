@@ -35,7 +35,9 @@ fn folder(dir: &Path, crash_only: bool) -> String {
     names.sort_by_key(|n| (rank(n), n.clone()));
     let mut out = String::new();
     for n in names {
-        let t = read(&dir.join(&n));
+        let mut t = read(&dir.join(&n));
+        // Samba's list of what changed on the shares is people's own files, by name.
+        if t.contains("smbd_audit") { t = t.lines().filter(|l| !l.contains("smbd_audit")).map(|l| format!("{l}\n")).collect(); }
         if t.trim().is_empty() { continue; }
         out.push_str(&format!("--- {n}\n{}\n\n", end(&t, if crash_only { 40_000 } else if rank(&n) < 9 { 24_000 } else { 6_000 })));
     }
@@ -57,6 +59,23 @@ fn how(last: &Value) -> &'static str {
         Some("stopped") => "The last start stopped without turning off: a hang, a power cut, or the power button held.",
         _ => "How the last start ended isn't known (the first start, or nothing is kept on this disk).",
     }
+}
+
+/// The one log of Hearth from scratch, ready to put in a report ("" on every other edition): what went wrong, the last minutes or the ones around
+/// the time in `note`, and everything. hearth-log (os-bases/scratch/log) finds them, and has cleaned them.
+pub fn one_log(note: &str) -> String {
+    if !Path::new("/bin/hearth-log").exists() { return String::new(); }
+    match crate::system::run_timeout("/bin/hearth-log", &["report", "--note", note], std::time::Duration::from_secs(20)) {
+        Ok(t) => t,
+        Err(e) => format!("\n===== Hearth log =====\n(it couldn't be read: {e})\n"),
+    }
+}
+
+/// A report as it may be sent from Hearth from scratch: through the one log's own cleaner too, which knows more than logs.rs's (web addresses, your own
+/// files' names). None on every other edition, or when it couldn't be cleaned.
+pub fn cleaned(report: &str) -> Option<String> {
+    if !Path::new("/bin/hearth-log").exists() { return None; }
+    crate::system::run_input("/bin/hearth-log", &["clean"], Some(report), std::time::Duration::from_secs(60)).ok()
 }
 
 /// The sections, in order; none on an edition without hearth-init. `run`: /run/hearth. `logs`: /data/system/log.

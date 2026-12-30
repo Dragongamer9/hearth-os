@@ -233,7 +233,13 @@ fn since_when(w: &str, now: u64) -> u64 {
         return t;
     }
     let mut p = w.split_whitespace();
-    let (Some(n), Some(unit), Some("ago")) = (p.next().and_then(|n| n.parse::<u64>().ok()), p.next(), p.next()) else { return 0 };
+    // ("-60min" is the same as "60 min ago")
+    let short = w.strip_prefix('-').map(|r| r.split_at(r.find(|c: char| !c.is_ascii_digit()).unwrap_or(r.len())));
+    let words = match short {
+        Some((n, unit)) => (n.parse::<u64>().ok(), Some(unit.trim()), Some("ago")),
+        None => (p.next().and_then(|n| n.parse::<u64>().ok()), p.next(), p.next()),
+    };
+    let (Some(n), Some(unit), Some("ago")) = words else { return 0 };
     let each = match unit.trim_end_matches('s') {
         "" | "sec" | "second" => 1,
         "m" | "min" | "minute" => 60,
@@ -714,8 +720,50 @@ fn crashed(kept: &str, id: &str, since: u64) -> Vec<Value> {
     kept.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter(|v| v["MESSAGE_ID"] == id && at(v) >= since).collect()
 }
 
-/// journalctl: a service's log, or the kernel's messages. Hearth's logs are plain files, one a service, without a time
-/// on each line, so --since and the boot numbers can't be told apart: the newest lines are what's shown.
+/// How journalctl writes one line, for each -o that's asked for.
+fn as_journalctl(how: &str, r: &hearth_log::journal::Rec) -> String {
+    let who = if r.pid > 0 { format!("{}[{}]", r.part, r.pid) } else { r.part.clone() };
+    #[allow(deprecated)]
+    let local = |f: &std::ffi::CStr| {
+        let mut b = [0u8; 48];
+        let n = unsafe {
+            let mut tm: libc::tm = std::mem::zeroed();
+            libc::localtime_r(&((r.at / 1000) as libc::time_t), &mut tm);
+            libc::strftime(b.as_mut_ptr() as *mut libc::c_char, 48, f.as_ptr(), &tm)
+        };
+        String::from_utf8_lossy(&b[..n]).into_owned()
+    };
+    let zone = || { let z = local(c"%z"); if z.len() == 5 { format!("{}:{}", &z[..3], &z[3..]) } else { z } };
+    let ms = r.at % 1000;
+    let when = match how {
+        "cat" => return r.words.clone(),
+        "short-unix" => format!("{}.{ms:03}000", r.at / 1000),
+        "short-iso" => format!("{}{}", local(c"%Y-%m-%dT%H:%M:%S"), zone()),
+        "short-iso-precise" => format!("{}.{ms:03}000{}", local(c"%Y-%m-%dT%H:%M:%S"), zone()),
+        "short-precise" => format!("{}.{ms:03}000", local(c"%b %d %H:%M:%S")),
+        "short-full" | "with-unit" => local(c"%a %Y-%m-%d %H:%M:%S %Z"),
+        h if h.starts_with("json") => {
+            return json!({"MESSAGE": r.words, "__REALTIME_TIMESTAMP": (r.at * 1000).to_string(), "PRIORITY": hearth_log::journal::priority(r.level).to_string(), "SYSLOG_IDENTIFIER": r.part,
+                "_PID": r.pid.to_string(), "_UID": r.uid.to_string(), "_SYSTEMD_UNIT": format!("{}.service", r.part), "_TRANSPORT": if r.part == "kernel" { "kernel" } else { "syslog" }}).to_string();
+        }
+        _ => local(c"%b %d %H:%M:%S"),
+    };
+    let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+    format!("{when} {} {who}: {}", host.trim(), r.words)
+}
+
+/// "err", "3", "warning..err": the least serious that's asked for, as a number.
+fn priority_of(w: &str) -> Option<u8> {
+    let n = |w: &str| ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"].iter().position(|x| *x == w || (*x == "err" && w == "error") || (*x == "warning" && w == "warn")).map(|n| n as u8).or_else(|| w.parse().ok().filter(|n| *n < 8));
+    match w.split_once("..") {
+        Some((a, b)) => Some(n(a)?.max(n(b)?)),
+        None => n(w),
+    }
+}
+
+/// journalctl: the one log (LOGS.md) for whoever may read it: the PC's administrators. What a service printed at this start is also in a plain
+/// file of its own (without a time on each line), which everybody may read and which nothing was taken out of: that's what a program
+/// asks for that wants its very words (-o cat), and what's left for who can't read the log.
 fn journalctl(args: &[String]) -> ! {
     let mut user = false;
     let mut units: Vec<String> = Vec::new();
@@ -723,16 +771,34 @@ fn journalctl(args: &[String]) -> ! {
     let (mut message, mut since) = (None::<String>, 0u64);
     let (mut only, mut field) = (None::<String>, None::<String>);
     let (mut words_only, mut quiet) = (false, false);
-    let mut it = args.iter();
+    let (mut how, mut start, mut most, mut until) = (String::new(), None::<i64>, None::<u8>, 0u64);
+    let base = std::path::Path::new(hearth_log::BASE);
+    let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let mut it = args.iter().peekable();
     while let Some(a) = it.next() {
         let (k, v) = match a.split_once('=') {
             Some((k, v)) if k.starts_with("--") => (k, Some(v.to_string())),
             _ => (a.as_str(), None),
         };
+        if matches!(k, "-b" | "--boot") {
+            // ("-b", "-b -1", "--boot=-1": the number may be left out)
+            let n = v.clone().or_else(|| it.next_if(|n| n.parse::<i64>().is_ok()).cloned());
+            start = Some(n.and_then(|n| n.parse().ok()).unwrap_or(0));
+            continue;
+        }
         let mut value = || v.clone().or_else(|| it.next().cloned()).unwrap_or_default();
         match k {
             "--list-boots" => {
-                // Only this start is known: the logs aren't kept apart by start.
+                let s = hearth_log::journal::starts(base, 50);
+                if !s.is_empty() {
+                    println!("{}", if args.iter().any(|a| a.ends_with("json")) {
+                        Value::Array(s.iter().map(|x| json!({"index": x.index, "boot_id": x.id, "first_entry": x.first * 1000, "last_entry": x.last * 1000})).collect()).to_string()
+                    } else {
+                        s.iter().map(|x| format!("{:3} {} {}—{}", x.index, x.id, as_the_log_writes(x.first / 1000), as_the_log_writes(x.last / 1000))).collect::<Vec<_>>().join("\n")
+                    });
+                    exit(0);
+                }
+                // (who can't read the log knows of this start only)
                 let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
                 let stat = std::fs::read_to_string("/proc/stat").unwrap_or_default();
                 let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_micros() as u64);
@@ -754,11 +820,18 @@ fn journalctl(args: &[String]) -> ! {
             "-o" | "--output" => {
                 let v = value();
                 (json_out, words_only) = (v.starts_with("json"), v == "cat");
+                how = v;
             }
             "-q" | "--quiet" => quiet = true,
             "-f" | "--follow" => follow = true,
             "-g" | "--grep" => grep = Some(value().to_lowercase()),
-            "--until" | "-U" | "-p" | "--priority" | "--vacuum-size" | "--vacuum-time" => {
+            "-p" | "--priority" => most = priority_of(&value()),
+            "--until" | "-U" => until = since_when(&value(), now()),
+            "--disk-usage" => {
+                println!("Archived and active journals take up {:.1}M in the file system.", hearth_log::keep::pieces(base).iter().filter_map(|x| x.2.metadata().ok()).map(|m| m.len()).sum::<u64>() as f64 / 1048576.0);
+                exit(0);
+            }
+            "--vacuum-size" | "--vacuum-time" => {
                 value();
                 if k.starts_with("--vacuum") {
                     exit(0);
@@ -766,6 +839,7 @@ fn journalctl(args: &[String]) -> ! {
             }
             _ if a.starts_with("-u") => units.push(a[2..].into()),
             _ if a.starts_with("-n") => n = a[2..].parse().ok(),
+            _ if a.starts_with("-b") => start = a[2..].parse().ok(),
             _ => {}
         }
     }
@@ -777,11 +851,50 @@ fn journalctl(args: &[String]) -> ! {
         }
         exit(0);
     }
+    // Samba's list of what changed on the shares isn't in the log (it's people's files, by name): who watches it asks the old way, below.
+    let watched = only.as_deref() == Some("smbd_audit");
+    let may = std::fs::read_dir(base).is_ok() && !watched && !follow;
+    // Very words of this start, asked for by a service's name or of the kernel: from its own file.
+    let very = words_only && start.unwrap_or(0) == 0 && since == 0 && most.is_none() && field.is_none() && (kernel || (!units.is_empty() && units.iter().all(|u| log_of(user, u).exists())));
+    if may && !very {
+        let mut parts: Vec<String> = only.iter().cloned().collect();
+        if kernel {
+            parts = vec!["kernel".into()];
+        }
+        let asked = hearth_log::journal::Asked { start, since, until, most, parts, units: units.clone(), uid: user.then(|| unsafe { libc::getuid() }), grep: grep.clone().unwrap_or_default(), lines: n.unwrap_or(200_000) };
+        if field.is_some() {
+            for p in hearth_log::journal::parts(base, &asked) {
+                println!("{p}");
+            }
+            exit(0);
+        }
+        let Some(found) = hearth_log::journal::find(base, &asked) else { fail("Data from the specified boot is not available: nothing was kept of that start", 1) };
+        if found.is_empty() && !json_out && !quiet {
+            println!("-- No entries --");
+        }
+        let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+        for r in &found {
+            use std::io::Write;
+            if writeln!(out, "{}", as_journalctl(&how, r)).is_err() {
+                break;
+            }
+        }
+        drop(out);
+        exit(0);
+    }
+    if !may && !watched && !follow && !user && !quiet {
+        eprintln!("Hint: You are currently not seeing messages from other users and the system. This PC's administrators can.");
+    }
+    if start.unwrap_or(0) != 0 {
+        fail("Data from the specified boot is not available: only this PC's administrators can read earlier starts", 1);
+    }
     let mut files: Vec<(String, PathBuf)> = Vec::new();
     if kernel {
         let out = Command::new("dmesg").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
         let l: Vec<&str> = out.lines().filter(|l| grep.as_ref().is_none_or(|g| l.to_lowercase().contains(g))).collect();
         for l in &l[l.len().saturating_sub(n.unwrap_or(usize::MAX))..] {
+            // ("[    5.140900] words": the very words are what comes after)
+            let l = if words_only { l.strip_prefix('[').and_then(|r| r.split_once("] ")).map_or(*l, |x| x.1) } else { l };
             if json_out { println!("{}", json!({"MESSAGE": l, "_TRANSPORT": "kernel", "SYSLOG_IDENTIFIER": "kernel"})) } else { println!("{l}") }
         }
         exit(0);
@@ -1001,6 +1114,18 @@ mod tests {
     fn crashed_programs_are_found_by_their_number() {
         let kept = "{\"MESSAGE_ID\":\"aa\",\"__REALTIME_TIMESTAMP\":\"5000000\"}\nbroken\n{\"MESSAGE_ID\":\"aa\",\"__REALTIME_TIMESTAMP\":\"9000000\"}\n";
         assert_eq!((crashed(kept, "aa", 0).len(), crashed(kept, "aa", 6).len(), crashed(kept, "bb", 0).len()), (2, 1, 0));
+    }
+
+    #[test]
+    fn the_log_is_written_as_journalctl_writes() {
+        let r = hearth_log::journal::Rec { at: 1_798_000_000_123, level: hearth_log::Level::Error, part: "wifi".into(), pid: 7, uid: 0, words: "no answer".into() };
+        assert_eq!(as_journalctl("cat", &r), "no answer");
+        assert!(as_journalctl("short-unix", &r).starts_with("1798000000.123000 ") && as_journalctl("short-unix", &r).ends_with(" wifi[7]: no answer"));
+        let v: Value = serde_json::from_str(&as_journalctl("json", &r)).unwrap();
+        assert_eq!((v["__REALTIME_TIMESTAMP"].as_str(), v["PRIORITY"].as_str(), v["SYSLOG_IDENTIFIER"].as_str()), (Some("1798000000123000"), Some("3"), Some("wifi")));
+        assert!(as_journalctl("short-iso", &r).starts_with("20") && as_journalctl("", &r).contains(" wifi[7]: "));
+        assert_eq!((priority_of("err"), priority_of("4"), priority_of("info..warning"), priority_of("x")), (Some(3), Some(4), Some(6), None));
+        assert_eq!((since_when("-60min", 10_000), since_when("60 min ago", 10_000), since_when("@77", 9)), (6400, 6400, 77));
     }
 
     #[test]
