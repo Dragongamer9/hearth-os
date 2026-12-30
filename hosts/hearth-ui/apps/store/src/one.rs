@@ -56,7 +56,7 @@ impl Src {
     pub fn word(self) -> &'static str {
         match self {
             Src::All => "Everything",
-            Src::Hearth => "Hearth",
+            Src::Hearth => hearth_store::called::name(),
             Src::Flat => "Flatpak",
             Src::Image => "AppImage",
         }
@@ -1672,7 +1672,7 @@ pub fn find<'a>(a: &'a App, word: &'a str) -> E<'a, Msg> {
     let f_ = a.one.find_filter.as_str();
     let filters = row![
         pill(&p, "All", Some(total), f_.is_empty(), Msg::One(M::FindFilter(String::new()))),
-        pill(&p, "Hearth", Some(hearth.len()), f_ == "hearth", Msg::One(M::FindFilter("hearth".into()))),
+        pill(&p, hearth_store::called::name(), Some(hearth.len()), f_ == "hearth", Msg::One(M::FindFilter("hearth".into()))),
         pill(&p, "Flatpak", Some(flat.len()), f_ == "flat", Msg::One(M::FindFilter("flat".into()))),
         pill(&p, "AppImage", Some(hubs.len()), f_ == "hub", Msg::One(M::FindFilter("hub".into()))),
     ]
@@ -1755,7 +1755,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let filters = row![
         pill(&p, "Updates", Some(n_up), lf.is_empty(), Msg::One(M::LibFilter(String::new()))),
         pill(&p, "Everything", Some(n_apps), lf == "all", Msg::One(M::LibFilter("all".into()))),
-        pill(&p, "Hearth", Some(mine.len()), lf == "hearth", Msg::One(M::LibFilter("hearth".into()))),
+        pill(&p, hearth_store::called::name(), Some(mine.len()), lf == "hearth", Msg::One(M::LibFilter("hearth".into()))),
         pill(&p, "Flatpak", Some(a.one.flat_have.len()), lf == "flat", Msg::One(M::LibFilter("flat".into()))),
         pill(&p, "AppImage", Some(a.one.hub_have.len()), lf == "hub", Msg::One(M::LibFilter("hub".into()))),
     ]
@@ -1947,7 +1947,7 @@ pub fn settings(a: &App) -> E<'_, Msg> {
     let tn = tone(&p);
     let s = &a.one.prefs;
     let sources = set_group(a, "Where apps come from", vec![
-        set_row(a, G::Store, "Hearth", "Hearth itself updates from here, so it's always on".into(), look::chip(&p, "Always on", Chip::Ok), false),
+        set_row(a, G::Store, hearth_store::called::name(), "Hearth itself updates from here, so it's always on".into(), look::chip(&p, "Always on", Chip::Ok), false),
         set_row(a, G::Store, "Flathub", if a.one.flat_pop.is_empty() { "Over 3,000 Flatpaks".into() } else { "Over 3,000 Flatpaks".into() }, sw(a, s.flathub, COBALT, "flathub"), false),
         set_row(a, G::Store, "Flathub test versions", "An app's next version, when you pick it on its page".into(), sw(a, s.flathub_test, COBALT, "flathubTest"), false),
         set_row(a, G::Search, "AppImageHub", "Searched online when you look for an AppImage".into(), sw(a, s.appimagehub, JADE, "appimagehub"), false),

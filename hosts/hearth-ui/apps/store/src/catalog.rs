@@ -195,6 +195,10 @@ pub struct Pin {
     pub size: u64,
 }
 
+/// A text people read, with the system's name in it.
+fn w(v: &Value, k: &str) -> String {
+    crate::called::said(s(v, k))
+}
 fn s(v: &Value, k: &str) -> String {
     v.get(k).and_then(Value::as_str).unwrap_or("").to_string()
 }
@@ -245,7 +249,7 @@ impl Entry {
                 && !path.is_empty() && !path.split('/').any(|x| x == ".." || x.is_empty()))
             .then(|| Part { id: pid, version, os: crate::parts::made_for(os, p.get("runsOn"), crate::parts::also()), path, url, sha256: sha, size: p.get("size").and_then(Value::as_u64).unwrap_or(0), notes: list(p, "notes"), missing: list(p, "missing"), system: p.get("system").and_then(Value::as_bool).unwrap_or(false) })
         });
-        let short = s(v, "short");
+        let short = w(v, "short");
         let part_id = {
             let p = v.get("part").and_then(|p| p.get("id")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| s(v, "partId"));
             if p.len() <= 64 && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { p } else { String::new() }
@@ -268,10 +272,10 @@ impl Entry {
             tag: { let t = s(v, "tag"); if t.is_empty() && v.get("part").and_then(|p| p.get("id")).and_then(Value::as_str) == Some("mantel-rust") { "rust".into() } else { t } },
             test: v.get("test").and_then(Value::as_bool).unwrap_or(false) || v.get("part").and_then(|x| x.get("test")).and_then(Value::as_bool).unwrap_or(false),
             part,
-            short: if short.is_empty() { name.clone() } else { short },
-            tagline: s(v, "tagline"),
-            card: s(v, "card"),
-            about: s(v, "about"),
+            short: if short.is_empty() { crate::called::said(name.clone()) } else { short },
+            tagline: w(v, "tagline"),
+            card: w(v, "card"),
+            about: w(v, "about"),
             author: { let a = s(v, "author"); if a.is_empty() { "Dragongamer9".into() } else { a } },
             icon: s(v, "icon"),
             from: s(v, "from"),
@@ -285,14 +289,14 @@ impl Entry {
             self_updates: v.get("selfUpdates").and_then(Value::as_bool).unwrap_or(false),
             old_numbers_up_to: { let o = s(v, "oldNumbersUpTo"); if o.len() <= 20 && o.chars().all(|c| c.is_ascii_digit() || c == '.') { o } else { String::new() } },
             data: list(v, "data"),
-            keep_note: s(v, "keepNote"),
-            data_note: s(v, "dataNote"),
-            reopen_title: s(v, "reopenTitle"),
-            close_note: s(v, "closeNote"),
-            reopen_note: s(v, "reopenNote"),
-            update_note: s(v, "updateNote"),
-            hero: s(v, "hero"),
-            hero_short: s(v, "heroShort"),
+            keep_note: w(v, "keepNote"),
+            data_note: w(v, "dataNote"),
+            reopen_title: w(v, "reopenTitle"),
+            close_note: w(v, "closeNote"),
+            reopen_note: w(v, "reopenNote"),
+            update_note: w(v, "updateNote"),
+            hero: w(v, "hero"),
+            hero_short: w(v, "heroShort"),
             // Session is what signing in starts, never an app: "Open" started a second desktop inside this one (an HP
             // Chromebook, Dec 24, 2026: "labwc - WL-1"), whatever the list says.
             open: if session { String::new() } else { s(v, "open") },
@@ -300,7 +304,7 @@ impl Entry {
             private,
             pin,
             id,
-            name,
+            name: crate::called::said(name),
         })
     }
 }

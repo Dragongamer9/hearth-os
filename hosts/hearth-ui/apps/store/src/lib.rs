@@ -15,6 +15,7 @@
 //! * [`prefs`]: the Store's own settings (settings_file.rs: atomic, .bak, merged, never written by opening it).
 
 pub mod appimagehub;
+pub mod called;
 pub mod catalog;
 pub mod check;
 pub mod deb;
