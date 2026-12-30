@@ -6,12 +6,15 @@ use iced::advanced::widget::operation::{Operation, Scrollable};
 use iced::advanced::widget::{tree, Id, Tree};
 use iced::advanced::{layout, overlay, renderer, Clipboard, Layout, Shell, Widget};
 use iced::{mouse, touch, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
 use crate::onelog;
 
 static PRESSED: Mutex<Option<Instant>> = Mutex::new(None);
+/// The press that's on now did its thing already.
+static DONE: AtomicBool = AtomicBool::new(false);
 static PAGE: Mutex<String> = Mutex::new(String::new());
 
 /// The page that's open, by its own id (never a name of somebody's): said with what's pressed on it.
@@ -30,6 +33,9 @@ pub fn just_pressed() -> bool {
 /// Pressed with the keys or the controller: `texts` stand on the control that had the focus.
 pub fn pressed(texts: Vec<String>) {
     *PRESSED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    if texts.is_empty() {
+        return;
+    }
     onelog::pressed(texts, &PAGE.lock().unwrap_or_else(|e| e.into_inner()));
 }
 
@@ -127,13 +133,22 @@ impl<'a, M: 'a> Widget<M, Theme, Renderer> for Watch<'a, M> {
         self.content.as_widget_mut().operate(&mut tree.children[0], layout, renderer, operation)
     }
     fn update(&mut self, tree: &mut Tree, event: &Event, layout: Layout<'_>, cursor: mouse::Cursor, renderer: &Renderer, clipboard: &mut dyn Clipboard, shell: &mut Shell<'_, M>, viewport: &Rectangle) {
+        // (a button does what it does when it's let go, a row of a list as it's pressed: whichever it is, it's one line)
+        let down = matches!(event, Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) | Event::Touch(touch::Event::FingerPressed { .. }));
         let up = matches!(event, Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) | Event::Touch(touch::Event::FingerLifted { .. }));
-        if up {
+        if up || down {
             // (before it's passed on: what the press starts asks whether somebody pressed)
             *PRESSED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
         }
         self.content.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
-        if up && shell.is_event_captured() {
+        let did = !shell.is_empty();
+        let now = if down {
+            DONE.store(did, Ordering::Relaxed);
+            did
+        } else {
+            up && !DONE.swap(false, Ordering::Relaxed) && (did || shell.is_event_captured())
+        };
+        if now {
             if let Some(at) = cursor.position() {
                 let mut u = Under { at: Some(at), next: None, open: Vec::new(), spots: Vec::new() };
                 self.content.as_widget_mut().operate(&mut tree.children[0], layout, renderer, &mut u);

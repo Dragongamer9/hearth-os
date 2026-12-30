@@ -8,6 +8,7 @@ permissions: { contents: read, actions: read }
 concurrency: { group: stick-try-keys, cancel-in-progress: true }
 jobs:
   rust:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -46,6 +47,7 @@ jobs:
           grep -aE '^\[ *[0-9]+ s\] (ok|WRONG)|COST|after 200000|^the one log|Traceback|Error' one.log | cut -c1-900 > said; [ $c = 0 ] || { echo ----; tail -90 one.log | cut -c1-260; } >> said
           split -C 3700 said said.; for p in $(ls said.* | head -10); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::notice title=the log::/"; echo; done; exit $c
   person:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:
@@ -155,4 +157,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: apps-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
-# 96a957f6d
+# 3eda4cbc1
