@@ -1,0 +1,253 @@
+::notice title=Desktop editor::unit tests pass: Ran 14 tests in 1.267s  OK 
++ pkill -f labwc/autostart
++ true
++ pkill -x labwc
++ pkill -f quickshell
++ sleep 2
++ export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home PATH=/tmp/fakebin:/usr/local/bin:/usr/bin
++ XDG_RUNTIME_DIR=/tmp/xdg
++ HOME=/tmp/home
++ PATH=/tmp/fakebin:/usr/local/bin:/usr/bin
++ export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
++ WLR_BACKENDS=headless
++ WLR_RENDERER=pixman
++ WLR_LIBINPUT_NO_DEVICES=1
++ WLR_HEADLESS_OUTPUTS=1
++ export QT_QUICK_BACKEND=software NIMBUS_SHARE=/__w/hearth-os/hearth-os/hosts/linux
++ QT_QUICK_BACKEND=software
++ NIMBUS_SHARE=/__w/hearth-os/hearth-os/hosts/linux
++ '[' -S /tmp/xdg/bus ']'
++ export DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/xdg/bus
++ DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/xdg/bus
++ unset XDG_DATA_DIRS
+++ sed -n '/^# >>> data dirs/,/^# <<< data dirs/p' hosts/linux/session/nimbus-session
++ eval $'# >>> data dirs\ndata_dirs="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"\nfor d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"; do\n  case ":$data_dirs:" in *":$d:"*|*":$d/:"*) ;; *) data_dirs="$d:$data_dirs" ;; esac\ndone\ncase ":$data_dirs:" in *":/usr/share:"*|*":/usr/share/:"*) ;; *) data_dirs="$data_dirs:/usr/local/share:/usr/share" ;; esac\n# One app of each kind per desktop (docs/APP-KINDS.md): hearth-app-kinds\' copies of the menu entries, with the\n# OnlyShowIn/NotShowIn that say which desktop shows them, come before the packages\' own (same ids).\nif [ -d /usr/share/hearth/app-kinds/applications ]; then\n  case ":$data_dirs:" in *":/usr/share/hearth/app-kinds:"*) ;; *) data_dirs="/usr/share/hearth/app-kinds:$data_dirs" ;; esac\nfi\n# Apps for hardware this PC doesn\'t have (NVIDIA Settings without an Nvidia card) are hidden from every menu: NoDisplay\n# copies in this sign-in\'s runtime folder, worked out again at every sign-in (a new card shows them at once). Never\n# holds the session up: 5 seconds at most, and nothing changes when it fails.\nhw_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hearth-hw-apps"\nif [ -x /usr/libexec/hearth-app-kinds ] && XDG_DATA_DIRS="$data_dirs" timeout 5 python3 /usr/libexec/hearth-app-kinds hardware --out "$hw_dir" >/dev/null 2>&1 && [ -d "$hw_dir/applications" ]; then\n  case ":$data_dirs:" in *":$hw_dir:"*) ;; *) data_dirs="$hw_dir:$data_dirs" ;; esac\nfi\nexport XDG_DATA_DIRS="$data_dirs"\nunset data_dirs d hw_dir\n# <<< data dirs'
+++ data_dirs=/usr/local/share:/usr/share
+++ for d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+++ case ":$data_dirs:" in
+++ data_dirs=/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ for d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+++ case ":$data_dirs:" in
+++ data_dirs=/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ for d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+++ case ":$data_dirs:" in
+++ data_dirs=/tmp/home/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ case ":$data_dirs:" in
+++ '[' -d /usr/share/hearth/app-kinds/applications ']'
+++ hw_dir=/tmp/xdg/hearth-hw-apps
+++ '[' -x /usr/libexec/hearth-app-kinds ']'
+++ export XDG_DATA_DIRS=/tmp/home/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ XDG_DATA_DIRS=/tmp/home/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ unset data_dirs d hw_dir
++ SH=/__w/hearth-os/hearth-os/hosts/linux/desktop/shell
++ rm -f '/tmp/xdg/wayland-*'
+++ python3 /__w/hearth-os/hearth-os/hosts/linux/desktop/shell/hearth-system labwc-config
++ CONF=/tmp/xdg/hearth-labwc
++ labwc -C /tmp/xdg/hearth-labwc
+++ seq 1 30
++ for i in $(seq 1 30)
++ ls '/tmp/xdg/wayland-?'
++ sleep 1
++ for i in $(seq 1 30)
++ ls /tmp/xdg/wayland-0
++ break
++++ ls /tmp/xdg/wayland-0
++++ head -1
+++ basename /tmp/xdg/wayland-0
++ export WAYLAND_DISPLAY=wayland-0
++ WAYLAND_DISPLAY=wayland-0
++ wlr-randr --output HEADLESS-1 --custom-mode 1920x1080
++ sleep 15
++ LOG=/tmp/xdg/nimbus-shell.log
++ B=/tmp/home/.config/nimbus/bar.json
+++ cat /tmp/home/.config/nimbus/bar.json
+++ md5sum
+++ true
++ before='d41d8cd98f00b204e9800998ecf8427e  -'
++ ipc bardock items
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock items
+for more information.
++ sleep 5
++ case "$(ipc bardock state)" in
+++ ipc bardock state
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock state
+++ tail -n1
++ say $'How its items look\342\200\246 opens the bar editor\'s items'
++ echo $'::notice title=Desktop editor::How its items look\342\200\246 opens the bar editor\'s items'
+::notice title=Desktop editor::How its items look… opens the bar editor's items
++ grim shots/desktop-editor/baredit-1-open.png
+++ cat /tmp/home/.config/nimbus/bar.json
+++ md5sum
+++ true
++ '[' 'd41d8cd98f00b204e9800998ecf8427e  -' = 'd41d8cd98f00b204e9800998ecf8427e  -' ']'
++ say 'opening it writes nothing'
++ echo '::notice title=Desktop editor::opening it writes nothing'
+::notice title=Desktop editor::opening it writes nothing
++ ipc bardock add clock
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock add clock
++ tail -n1
+for more information.
++ sleep 1
+++ ipc bardock addPanel
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock addPanel
+++ tail -n1
++ np=my9gdzz6
++ sleep 2
++ '[' -n my9gdzz6 ']'
++ grep -q '"p:my9gdzz6"' /tmp/home/.config/nimbus/bar.json
++ say '+ Add a panel'
++ echo '::notice title=Desktop editor::+ Add a panel'
+::notice title=Desktop editor::+ Add a panel
++ ipc bardock pickBar my9gdzz6
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock pickBar my9gdzz6
+for more information.
++ ipc bardock barSet '{"edge":"free"}'
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock barSet '{"edge":"free"}'
++ tail -n1
++ sleep 2
++ grim shots/desktop-editor/baredit-2-panel-anywhere.png
++ grep -q '"place": *"free"' /tmp/home/.config/nimbus/bar.json
++ say 'a panel anywhere (not on an edge)'
++ echo '::notice title=Desktop editor::a panel anywhere (not on an edge)'
+::notice title=Desktop editor::a panel anywhere (not on an edge)
++ ipc bardock barSet '{"edge":"left"}'
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock barSet '{"edge":"left"}'
++ tail -n1
++ sleep 1
+++ ipc bardock pick jobs
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock pick jobs
+++ tail -n1
++ r=true
++ sleep 1
++ '[' true = true ']'
++ say 'an item picked (Copies and downloads)'
++ echo '::notice title=Desktop editor::an item picked (Copies and downloads)'
+::notice title=Desktop editor::an item picked (Copies and downloads)
+++ ipc bardock look jobs $'{"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","edgeW":1,"icon":"sync","iconSize":16,"words":"Downloads \302\267 {count}","fontSize":14,"show":"both","hover":"lighter","pressed":"darker"}'
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock look jobs $'{"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","edgeW":1,"icon":"sync","iconSize":16,"words":"Downloads \302\267 {count}","fontSize":14,"show":"both","hover":"lighter","pressed":"darker"}'
+++ tail -n1
++ l=$'{"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","icon":"sync","iconSize":16,"words":"Downloads \302\267 {count}","fontSize":14,"hover":"lighter","pressed":"darker"}'
++ case "$l" in
+++ echo $'{"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","icon":"sync","iconSize":16,"words":"Downloads \302\267 {count}","fontSize":14,"hover":"lighter","pressed":"darker"}'
+++ cut -c1-200
++ say $'a look set: {"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","icon":"sync","iconSize":16,"words":"Downloads \302\267 {count}","fontSize":14,"hover"'
++ echo $'::notice title=Desktop editor::a look set: {"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","icon":"sync","iconSize":16,"words":"Downloads \302\267 {count}","fontSize":14,"hover"'
+::notice title=Desktop editor::a look set: {"w":"fixed","wpx":158,"h":30,"mt":7,"mr":6,"mb":7,"ml":6,"pad":12,"fill":"#3b2a1d","see":15,"corners":99,"edge":"line","icon":"sync","iconSize":16,"words":"Downloads · {count}","fontSize":14,"hover"
++ for t in look shows does place when motion
++ ipc bardock tab look
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock tab look
++ tail -n1
+for more information.
++ sleep 1
++ grim shots/desktop-editor/baredit-3-tab-look.png
++ for t in look shows does place when motion
++ ipc bardock tab shows
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock tab shows
+for more information.
++ sleep 1
++ grim shots/desktop-editor/baredit-3-tab-shows.png
++ for t in look shows does place when motion
++ ipc bardock tab does
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock tab does
+for more information.
++ sleep 1
++ grim shots/desktop-editor/baredit-3-tab-does.png
++ for t in look shows does place when motion
++ ipc bardock tab place
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock tab place
+for more information.
++ sleep 1
++ grim shots/desktop-editor/baredit-3-tab-place.png
++ for t in look shows does place when motion
++ ipc bardock tab when
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock tab when
+for more information.
++ sleep 1
++ grim shots/desktop-editor/baredit-3-tab-when.png
++ for t in look shows does place when motion
++ ipc bardock tab motion
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock tab motion
+for more information.
++ sleep 1
++ grim shots/desktop-editor/baredit-3-tab-motion.png
++ ipc bardock pickBar main
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock pickBar main
+for more information.
++ sleep 1
++ grim shots/desktop-editor/baredit-4-the-bar-picked.png
+++ ipc bardock state
+++ python3 -c 'import json,sys; p=json.load(sys.stdin)["panels"]; print(p[0] if p else "")'
+++ tail -n1
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock state
++ pid=my9gdzz6
++ '[' -n my9gdzz6 ']'
++ ipc bardock pickBar my9gdzz6
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock pickBar my9gdzz6
++ tail -n1
+for more information.
++ sleep 1
+++ ipc bardock barSet '{"lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock barSet '{"lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'
+++ tail -n1
++ b='{"screen":"","edge":"left","items":["menu","windows","spacer","clock","spacer","status","notifications"],"size":44,"place":"","lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'
++ sleep 1
++ grim shots/desktop-editor/baredit-5-a-panel-picked.png
++ case "$b" in
+++ echo '{"screen":"","edge":"left","items":["menu","windows","spacer","clock","spacer","status","notifications"],"size":44,"place":"","lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'
+++ cut -c1-200
++ say 'a panel'\''s own settings: {"screen":"","edge":"left","items":["menu","windows","spacer","clock","spacer","status","notifications"],"size":44,"place":"","lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'
++ echo '::notice title=Desktop editor::a panel'\''s own settings: {"screen":"","edge":"left","items":["menu","windows","spacer","clock","spacer","status","notifications"],"size":44,"place":"","lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}'
+::notice title=Desktop editor::a panel's own settings: {"screen":"","edge":"left","items":["menu","windows","spacer","clock","spacer","status","notifications"],"size":44,"place":"","lineup":"centre","corners":99,"fill":"#2a2d36","gap":10}
++ ipc bardock look notifications '{"fill":"#3b5ba5","corners":8,"words":"{count} new","show":"both","w":"fixed","wpx":110,"doMiddle":"panel","argMiddle":"quick"}'
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock look notifications '{"fill":"#3b5ba5","corners":8,"words":"{count} new","show":"both","w":"fixed","wpx":110,"doMiddle":"panel","argMiddle":"quick"}'
++ tail -n1
++ sleep 3
++ grep -q '"s:jobs"' /tmp/home/.config/nimbus/bar.json
++ grep -q '"s:notifications"' /tmp/home/.config/nimbus/bar.json
++ say 'one key per item: s:jobs, s:notifications'
++ echo '::notice title=Desktop editor::one key per item: s:jobs, s:notifications'
+::notice title=Desktop editor::one key per item: s:jobs, s:notifications
++ ipc bardock putBack
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock putBack
++ tail -n1
+for more information.
++ sleep 3
++ grep -q '"s:jobs": *{' /tmp/home/.config/nimbus/bar.json
++ say 'Put it all back'
++ echo '::notice title=Desktop editor::Put it all back'
+::notice title=Desktop editor::Put it all back
++ ipc bardock redo
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock redo
++ tail -n1
+for more information.
++ sleep 2
++ ipc bardock close
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call bardock close
++ tail -n1
+for more information.
++ sleep 3
++ grim shots/desktop-editor/baredit-6-the-real-desktop.png
++ cp /tmp/xdg/nimbus-shell.log shots/desktop-editor/nimbus-shell.log
++ grep -q 'using the classic taskbar' /tmp/xdg/nimbus-shell.log
++ say 'the main bar came up with the looks'
++ echo '::notice title=Desktop editor::the main bar came up with the looks'
+::notice title=Desktop editor::the main bar came up with the looks
+++ grep -E '(BarDockEdit|BarItemsEdit|BarDraft|desktop-edit|block-look|BlockLook|NestedPanel|PanelBlocks|DeskNow|OwnBarBlock|ExtraPanels|Islands|widget-tools)\.(qml|js)' /tmp/xdg/nimbus-shell.log
+++ grep -i -E 'error|warning|unavailable|not a type|cannot|undefined|loop'
+++ head -8
++ xbad=
++ true
++ '[' -z '' ']'
++ say 'no QML errors from the editor, the bars or the panels'
++ echo '::notice title=Desktop editor::no QML errors from the editor, the bars or the panels'
+::notice title=Desktop editor::no QML errors from the editor, the bars or the panels
++ pkill -x labwc
++ pkill -f quickshell
