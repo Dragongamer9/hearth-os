@@ -19,7 +19,7 @@ function words(t) {
 
 // Whose notifications are Hearth's own words. An app of Hearth's that brings somebody's messages (mail, chat, the phone) isn't among them.
 function own(app) {
-    return /^(hearth|hearth os|hearth settings|hearth system|hearth updates|hearth security|hearth restore|hearth (app )?store|nimbus|mantel|task manager|timer|printers|bluetooth|screenshot|recorder|capture)$/i.test(String(app || ""));
+    return /^((hearth|brackhorn)( os| settings| system| updates| security| restore|( app)? store)?|nimbus|mantel|task manager|timer|printers|bluetooth|screenshot|recorder|capture)$/i.test(String(app || ""));
 }
 
 // Pages where a row can carry somebody's name, a network's or a device's.

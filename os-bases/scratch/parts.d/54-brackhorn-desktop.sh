@@ -18,6 +18,7 @@ if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
   done
   for b in brackhorn brackhorn-files brackhorn-settings brackhorn-terminal; do [ -x "$bd_bin/$b" ] || { echo "error: Brackhorn Desktop came without $b"; exit 1; }; done
   find "$bd/apps" -name 'brackhorn-*.desktop' ! -name '*videos*' -exec cp {} "$bd_bin/applications/" \;
+  cp "$bd"/apps/*/*.svg "$bd_bin/applications/"
   cp "$bd/assets/wallpaper.jpg" "$bd/LICENSE" "$bd/CREDITS.md" "$bd_bin/"
   echo "$bd_want" > "$bd_bin/built-from"
 fi
@@ -26,6 +27,8 @@ find "$bd_bin" -maxdepth 1 -type f -perm -u+x -exec install -m755 {} "$root/usr/
 install -m644 "$bd_bin"/applications/*.desktop "$root/usr/share/applications/"
 # (the desktop finds its own apps beside itself; everybody else needs where they are)
 sed -i -E 's#^Exec=(brackhorn-)#Exec=/usr/lib/brackhorn/\1#; s#^TryExec=(brackhorn-)#TryExec=/usr/lib/brackhorn/\1#' "$root"/usr/share/applications/brackhorn-*.desktop
+# (their pictures, for every other program's menus: the desktop draws its own)
+mkdir -p "$root/usr/share/icons/hicolor/scalable/apps"; install -m644 "$bd_bin"/applications/*.svg "$here"/session/icons/*.svg "$root/usr/share/icons/hicolor/scalable/apps/"
 install -m644 "$bd_bin/wallpaper.jpg" "$root/usr/share/brackhorn/"
 install -m644 "$bd_bin/LICENSE" "$bd_bin/CREDITS.md" "$root/usr/share/licenses/brackhorn-desktop/"
 bd_here="$(grep -aoE "$sys/usr/[[:print:]]*" "$root"/usr/lib/brackhorn/* | cut -c1-300 | sort -u | head -8 || true)"
