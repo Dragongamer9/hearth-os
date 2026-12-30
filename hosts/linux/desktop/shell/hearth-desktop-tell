@@ -1,0 +1,44 @@
+#!/bin/sh
+# Why Game Mode didn't open, as a notice on Brackhorn Desktop: the session's note $XDG_RUNTIME_DIR/hearth-steam-mode-failed, once each time
+# it's written (hearth-steam-notice-shown, as in SteamFallback.qml, which does this on the desktop from before). A click on the notice does
+# the next step: Steam's page in the Store when Steam isn't here, Steam when it only needs signing in, else Game Mode again.
+# Run by nimbus-session when Brackhorn Desktop is up.   hearth-desktop-tell [--say: only print the title, words and command]
+run="${XDG_RUNTIME_DIR:-/tmp}"; note="$run/hearth-steam-mode-failed"; shown="$run/hearth-steam-notice-shown"
+[ -s "$note" ] || exit 0
+[ -e "$shown" ] && [ ! "$note" -nt "$shown" ] && exit 0
+why="$(head -c 400 "$note" | tr '\n' ' ' | sed 's/ *$//')"
+case "$why" in
+  "Steam isn't on this PC yet"*) title="Game Mode needs Steam"; next="Click here to get it."; do_it="hearth-store-app --app steam" ;;
+  "Nobody is signed in to Steam"*|"Steam isn't set up"*) title="Sign in to Steam first"; next="Click here to open Steam."; do_it="steam" ;;
+  *) title="Game Mode didn't start"; next="Click here to try again."; do_it="nimbus-mode steam" ;;
+esac
+case "$why" in *.|*!|*\?) ;; *) why="$why." ;; esac
+[ "$1" = --say ] && { printf '%s\n%s %s\n%s\n' "$title" "$next" "$why" "$do_it"; exit 0; }
+
+to="--session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications"
+heard="$(mktemp "$run/hearth-tell.XXXXXX")" || exit 1
+gdbus monitor $to >"$heard" 2>/dev/null & ear=$!
+trap 'kill "$ear" 2>/dev/null; rm -f "$heard"' EXIT
+trap 'exit 0' TERM INT HUP
+quoted() { printf "'%s'" "$(printf '%s' "$1" | sed "s/[\\\\']/\\\\&/g")"; }
+id=""; n=0
+while [ -z "$id" ] && [ "$n" -lt 20 ]; do
+  n=$((n + 1)); sleep 1
+  id=$(gdbus call $to --method org.freedesktop.Notifications.Notify "'Game Mode'" 0 "'applications-games'" "$(quoted "$title")" \
+    "$(quoted "$next $why")" "['default', 'Open']" "{}" 0 2>/dev/null | sed -n 's/^(uint32 \([0-9]*\),*)$/\1/p')
+done
+[ -n "$id" ] || exit 1
+: >"$shown"
+# Until it's clicked or gone (or the desktop is, which takes the bus's other end with it)
+while kill -0 "$ear" 2>/dev/null && pgrep -u "$(id -u)" -x brackhorn >/dev/null; do
+  if grep -q "ActionInvoked (uint32 $id, 'default')" "$heard"; then
+    WAYLAND_DISPLAY=$(ls -t "$run" | grep -xE 'wayland-[0-9]+' | head -1); export WAYLAND_DISPLAY
+    x=$(ps -u "$(id -u)" -o args= | sed -n 's/^[^ ]*Xwayland \(:[0-9]*\).*/\1/p' | head -1); [ -n "$x" ] && { DISPLAY="$x"; export DISPLAY; }
+    PATH="$HOME/.local/bin:$PATH"; export PATH
+    setsid $do_it >/dev/null 2>&1 &
+    exit 0
+  fi
+  grep -q "NotificationClosed (uint32 $id," "$heard" && exit 0
+  sleep 1
+done
+exit 0

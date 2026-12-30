@@ -75,6 +75,15 @@ if other:
     ask({'set': 'mode', 'screen': one, 'value': other}); got = ask({'set': 'mode-keep', 'value': True}); check('or stays when it is kept', other in got and 'kept' in got, got)
     ask({'set': 'mode', 'screen': one, 'value': now}); ask({'set': 'mode-keep', 'value': True})
 print(pc.run('cat /home/*/.config/brackhorn/config.toml | grep -A12 "display"; ls /home/*/.config/brackhorn')[0])
+# Game Mode without Steam on the PC: the desktop comes back and says why in a notice, and a click on it opens Steam's page in the Store.
+if HOW == 'card':
+    pc.key('alt-f4'); time.sleep(1); up = pc.run('stat -c %Y.%i /run/user/1000/hearth-shell-up')[0]
+    app('nimbus-mode steam')
+    check('Game Mode without Steam: the desktop comes back', pc.until('test -e /run/user/1000/hearth-shell-up && [ "$(stat -c %%Y.%%i /run/user/1000/hearth-shell-up)" != "%s" ]' % up.strip(), 90))
+    check('and the reason is told once', pc.until('test -e /run/user/1000/hearth-steam-notice-shown', 40), pc.run('tail -8 /home/*/.local/share/nimbus/session.log; cat /run/user/1000/hearth-steam-mode-failed')[0])
+    shot('11-needs-steam'); check('in words on the screen', pc.shows('Game Mode needs Steam', 'Click here to get it'), pc.words)
+    pc.click(1700, 980); check("a click on it opens Steam's page in the Store", pc.until('pgrep -u 1000 -f "hearth-store-app.*--app steam"', 30), pc.run('ps -u 1000 -o args= | tail -12')[0])
+    time.sleep(8); shot('12-steam-page')
 if HOW == 'soft':
     try:
         two = Second(); two.size(1280, 1024); time.sleep(6)
