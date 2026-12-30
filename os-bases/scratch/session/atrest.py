@@ -13,9 +13,11 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pc import Pc, check, fails, say  # noqa: E402
 from atrest_look import LOOK  # noqa: E402
+from atrest_writes import WRITES  # noqa: E402
 
 DISK, VARS = sys.argv[1:3]
 MOST_MB = 1000      # everything together, with the graphics' own
+MOST_KB = 100       # a minute, written to the drive while nothing changes
 MOST_CPU = 3.0      # % of one processor, everything together
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(12))
 
@@ -78,4 +80,9 @@ check('nothing runs of what this person has never used (Steam, sharing, remote p
 busiest = ' '.join(l for l in t.split('\n') if l.startswith('BUSIEST') or l.startswith('BUSY-BY'))
 check('and under %.0f %% of one processor' % MOST_CPU, num.get('BUSY', 100) < MOST_CPU, '%s %s' % (num, busiest))
 check('printing sleeps: nothing asked for a printer', pc.run('pgrep -x cupsd')[1] != 0, pc.run('tail -5 /run/log/printing.log; tail -5 /var/log/cups/access_log')[0])
+pc.run("cat > /tmp/writes.py <<'HEARTH-END'\n%s\nHEARTH-END" % WRITES)
+t = pc.run('python3 /tmp/writes.py', 200)[0]
+say('what was written while nobody did anything:\n' + t)
+m = re.search(r'DRIVE (\d+) KB', t)
+check('at most %d KB a minute reach the drive while nothing changes' % MOST_KB, m and int(m[1]) <= MOST_KB, t[:900])
 finish()

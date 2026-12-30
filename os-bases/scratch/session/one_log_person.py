@@ -173,9 +173,11 @@ pc.key('tab', 'ret', 'down', 'ret', 'down', 'ret', wait=0.6)
 say(found('what was pressed or changed on it', '| mantel[', ('| changed: ', '| pressed'), limit=20))
 
 # ---- signing out, and a wrong password at the sign-in page
-mantel('settings', 'close')
-time.sleep(1)
-mantel('leave', 'logout')      # (as Mantel's own menus do it, with what only the desktop knows)
+# (from a plain shell, which doesn't know the desktop: a remote sign-in, a service. Once that didn't sign out, Dec 30.)
+was = pc.run('pgrep -u chris -a "firebox|labwc|quickshell|gamescope"')[0]
+said = me('nimbus-mode logout; echo "it ended with $?"')[0]
+if not check('signing out from a plain shell ends the desktop', pc.until('! pgrep -u chris -x "firebox|labwc"', 15), said):
+    print(was, pc.run('cat /run/user/1000/nimbus-next; tail -n 25 /home/chris/.local/share/nimbus/session.log; tail -n 15 /home/chris/.local/share/nimbus/firebox.log; for p in $(pgrep -u chris -x "firebox|labwc"); do grep -E "State|Sig" /proc/$p/status; cat /proc/$p/wchan /proc/$p/stack; ls /proc/$p/task | wc -l; done; ps -u chris -o pid,ppid,stat,args | cut -c1-150')[0], flush=True)
 found('signing out, and how long it was', '| session[', 'signing out: the desktop has ended', ' ms', limit=60)
 found('signed out', '| session[', '| signed out', limit=40)
 check('the sign-in page is back', pc.until('[ $(find /run/user -name hearth-greeter-ready -mmin -1 | wc -l) != 0 ]', 60))
