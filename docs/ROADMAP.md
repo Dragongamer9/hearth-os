@@ -284,7 +284,7 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     Codex Hearth Helper, Claude's other connectors on this PC (o3de-bridge, Hearth Engine; never one with a key),
     internet for Codex's own commands (its sandbox kept, so admin work still asks) and Let the helper change this PC;
     each part read live, Test starts the connector as ChatGPT does and asks pc_facts, Remove takes out only what Hearth
-    added. AGENTS.md made from CLAUDE.md (`tools/agents-md.py`, `test_agents_md.py`). Tests: chatgpt_control.rs,
+    added. Tests: chatgpt_control.rs,
     cats/apps/chatgpt.rs, test_chatgpt_control.py. Ships as Store updates of Hearth Helper, Settings and Mantel (needs
     testing on a device)
 - [x] PC Remote Play reaches a PC again after Mantel updates (the owner, Dec 7, log AW43-ANUP-G8: "couldn't reach

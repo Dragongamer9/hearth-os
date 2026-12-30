@@ -1,4 +1,4 @@
-//! New item (page 7): the workspace's rules from its CLAUDE.md. An item is `<project>/<kind>/<item>/`, its name is
+//! New item (page 7): the workspace's own rules. An item is `<project>/<kind>/<item>/`, its name is
 //! lowercase words with dashes (a version or date leads when it matters: `1.13-features`, `2026-11-15-recap`), it has a
 //! README.md (what it is, its status, which release, how to rebuild it), a line in INDEX.md, and a line in the day's log.
 

@@ -1,4 +1,4 @@
-//! Dates in US Central time, as the workspace's daily logs are named (log/YYYY-MM-DD.md, CLAUDE.md), worked out here
+//! Dates in US Central time, as the workspace's daily logs are named (log/YYYY-MM-DD.md), worked out here
 //! (the US daylight-saving rules: from the second Sunday in March, 2 AM, to the first Sunday in November, 2 AM), so
 //! it doesn't matter which time zone the PC is set to.
 //!

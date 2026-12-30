@@ -1,4 +1,4 @@
-//! New item (page 7): the wizard that follows the workspace's CLAUDE.md: project and kind, the name check
+//! New item (page 7): the wizard that follows the workspace's rules: project and kind, the name check
 //! (lowercase-with-dashes, a suggestion, not taken), status and release, and a preview of exactly what it will make:
 //! the README from its template, the INDEX line and the day's log line.
 

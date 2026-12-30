@@ -10,7 +10,7 @@
 //! * [`check`]: the workspace's own `tools/check.py`, which blocks a push until it's tidy, and its fixes;
 //! * [`secrets`]: what looks like a token, password or key, found before anything is committed;
 //! * [`conflict`]: one note changed on two PCs: keep mine, keep theirs, or merge both, with copies always kept;
-//! * [`newitem`]: the New item wizard's rules (the workspace's CLAUDE.md layout and names);
+//! * [`newitem`]: the New item wizard's rules (the workspace's layout and names);
 //! * [`board`]: the kanban made from checklists and "Waiting:" lines, and moving a card;
 //! * [`search`]: full-text search with filters, and the quick switcher's fuzzy match;
 //! * [`graph`]: the notes and links as a graph (layout, clusters, most linked, orphans, a note's neighbourhood).

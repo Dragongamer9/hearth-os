@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every commit is the owner's (CLAUDE.md rule 3): fails when a commit in BASE..HEAD (default origin/main..HEAD) was
+"""Every commit is the owner's (rule 3): fails when a commit in BASE..HEAD (default origin/main..HEAD) was
 authored or committed as noreply@anthropic.com, or its message carries Co-authored-by, Claude-Session or
 "Generated with" lines. Reads git only; changes nothing. Run by tidy.yml.
   attribution-check.py [BASE] [HEAD]"""
@@ -49,7 +49,7 @@ def main(argv):
     for sha, subj, why in known:
         print('::notice title=attribution::%s "%s" (%s): known, waiting for the owner' % (sha, subj, ', '.join(why)))
     for sha, subj, why in bad:
-        print('::error title=attribution::%s "%s": %s (CLAUDE.md rule 3: commits only as Dragongamer9, no attribution lines)'
+        print('::error title=attribution::%s "%s": %s (rule 3: commits only as Dragongamer9, no attribution lines)'
               % (sha, subj, ', '.join(why)))
     print('attribution: %d commit(s) not the owner\'s, %d known' % (len(bad), len(known)))
     return 1 if bad else 0

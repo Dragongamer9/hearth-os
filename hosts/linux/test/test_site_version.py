@@ -1,4 +1,4 @@
-"""RED FLAG (CLAUDE.md rule 10): every release updates the version on the website. The hearthos.fun "Out now" line in
+"""RED FLAG (rule 10): every release updates the version on the website. The hearthos.fun "Out now" line in
 site/index.html must name the newest released version in docs/ROADMAP.md, so the site never lags a release."""
 import os
 import re
