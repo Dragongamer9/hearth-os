@@ -3,7 +3,7 @@
 name: desktop-try
 on: { push: { branches: ['hearth/desktop-try'] } }
 permissions: { contents: read, actions: read }
-env: { SYSTEM_RUN: '52609970211', DESK: 4e3a8e84da38d3f9fd4390d785b03341ea768769 }
+env: { SYSTEM_RUN: '52609970211', DESK: 8541827460d57b9e43f6037ec4df32591fcc2e00 }
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -48,7 +48,7 @@ jobs:
         run: |
           for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr netpbm; do sudo apt-get install -yqq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
           sudo modprobe vgem || true; sudo udevadm settle; sudo chmod 666 /dev/dri/* || true
-          mkdir -p over/bin over/usr/lib/brackhorn over/usr/share/applications over/usr/share/brackhorn res; mv desk-bin/desktop/wallpaper.jpg over/usr/share/brackhorn/; mkdir -p over/usr/bin; for f in nimbus-session nimbus-mode; do at=$(cd out/root && sudo find usr bin -name $f \( -type f -o -type l \) | head -3); echo "$f was: $at"; for a in $at; do install -Dm755 now/hosts/linux/session/$f over/$a; done; done
+          mkdir -p over/bin over/usr/lib/brackhorn over/usr/share/applications over/usr/share/brackhorn res; mv desk-bin/desktop/wallpaper.jpg over/usr/share/brackhorn/; for f in nimbus-session nimbus-mode; do install -m755 now/hosts/linux/session/$f over/bin/$f; done
           mv desk-bin/desktop/* over/usr/share/applications/ 2>/dev/null; rm -rf desk-bin/desktop; install -m755 desk-bin/* over/usr/lib/brackhorn/ try/t/ask.py
           for b in over/usr/lib/brackhorn/brackhorn over/usr/lib/brackhorn/brackhorn-files; do for l in $(readelf -d $b | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'); do sudo find out/root -name "$l" 2>/dev/null | grep -q . && echo "has $l" || echo "MISSING $l ($b)"; done; done | tee res/libraries.txt
           (cd over && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz
