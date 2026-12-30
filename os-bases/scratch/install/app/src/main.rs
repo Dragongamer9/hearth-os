@@ -1,8 +1,6 @@
-//! Install Hearth OS: the approved installer page (ui/installer.html) as an app of its own for the from-scratch system's
-//! USB stick, where there's no web page engine. The same screens, words, looks, pictures and ways of using it:
-//! Welcome (controllers, the look, language, screen rotation) > Internet > the drive > hold to erase > you > time zone >
-//! a last look > installing > done. Two things are added, for this system: a drive's free space can be used, next to
-//! what's on it, and the keyboard is picked with the time zone.
+//! Install Brackhorn: what the USB stick opens with. One window in the middle, one question a page (the owner's boards 29 to 36, Dec 30,
+//! 2026): Welcome (install, try, repair; the keyboard) > the internet > the drive (and hold to erase, for a whole one) > you > how it
+//! looks and what it opens with > a last look > installing > done.
 //!
 //! Every control has the page's own name (stops.rs) and does the same whether it's a key, a controller, the mouse or a
 //! finger (`act`). Where the focus is goes to the app's output, one line each time it changes ("at drive focus disk-0"),
@@ -36,12 +34,13 @@ use stops::{Dir, Kind, Touch};
 pub enum At {
     Splash,
     Welcome,
-    /// Hearth OS on Debian is on this PC: the new Hearth can go beside it.
+    /// Hearth OS on Debian is on this PC: Brackhorn can go beside it.
     Look,
     Wifi,
     Drive,
     Confirm,
     You,
+    Make,
     Time,
     Review,
     Install,
@@ -59,6 +58,7 @@ impl At {
             At::Drive => "drive",
             At::Confirm => "confirm",
             At::You => "you",
+            At::Make => "make",
             At::Time => "time",
             At::Review => "review",
             At::Install => "install",
@@ -71,8 +71,8 @@ impl At {
             At::Wifi | At::Look => At::Welcome,
             At::Drive => At::Wifi,
             At::Confirm | At::You => At::Drive,
-            At::Time => At::You,
-            At::Review => At::Time,
+            At::Make => At::You,
+            At::Time | At::Review => At::Make,
             _ => return None,
         })
     }
@@ -101,17 +101,36 @@ pub enum Using {
     Finger,
 }
 
+/// What Welcome is asked for: put it on this PC, only try it, or mend what's there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum What {
+    Install,
+    Try,
+    Repair,
+}
+
+/// What the PC opens when it starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Start {
+    Desktop,
+    Game,
+}
+
 /// What's on top of the page.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Box_ {
     TurnOff,
-    /// A home server stays as it is: this PC restarts into the Hearth it has.
+    /// A home server stays as it is: this PC restarts into Hearth OS.
     Leave,
-    /// The new Hearth goes beside the one on this PC (or on with it, or starts once more): nothing on a drive changes before this is answered.
+    /// Brackhorn goes beside Hearth OS on this PC (or on with it, or starts once more): nothing on a drive changes before this is answered.
     Beside,
-    /// The new Hearth is taken out again.
+    /// Brackhorn is taken out again.
     TakeOut,
     Password(Net),
+    /// Which letters are on the keys; what makes it easier to see and use; how loud it is.
+    Keys,
+    Access,
+    Sound,
 }
 
 /// What's being done, for the steps, the end and what to say when it stops.
@@ -148,6 +167,10 @@ pub enum Msg {
     Joined(Option<Result<(), String>>),
     Guess(Option<Option<String>>),
     Turned(Option<Result<(), String>>),
+    Volume(Option<(u32, bool)>),
+    /// Whether the picked letters are the ones the keys type now.
+    Keys(bool),
+    Cable(bool),
     Step(Step),
     Nothing,
 }
@@ -161,18 +184,14 @@ const HOLD: f32 = 1.5;
 
 pub struct App {
     pub v: looks::Vars,
-    pub looks: Vec<looks::Look>,
-    pub look: String,
-    pub mode: &'static str,
-    pub look_picked: bool,
-    pub mode_picked: bool,
+    pub what: What,
+    pub start: Start,
     pub at: At,
     /// Where the focus is: on the page, and on what's on top of it.
     pub focus: String,
     pub over: String,
     pub using: Using,
     pub size: Size,
-    pub picker: bool,
     pub modal: Option<Box_>,
     pub osk: Option<F>,
     pub shift: bool,
@@ -184,6 +203,18 @@ pub struct App {
     pad_since: Option<(Instant, Dir)>,
     pub bt: Option<News>,
     pub wired: Vec<String>,
+    /// How loud it is and whether it's switched off (None: no sound here), and whether a network cable is in and works.
+    pub vol: Option<(u32, bool)>,
+    pub wired_net: bool,
+    /// Bigger words and buttons, the password shown, and the choices few people need.
+    pub big: bool,
+    pub peek: bool,
+    pub more: bool,
+    /// The whole of the drive, though there's room beside what's on it.
+    pub whole: bool,
+    /// Where to go back to from the internet page, when its picture in the corner was pressed.
+    from: Option<At>,
+    pub began: Option<Instant>,
     pub devs: Vec<(String, PadState)>,
     pub drives: Option<Result<Value, String>>,
     /// What's on this PC to go beside (None: still looking), which one is shown, and whether the person said "not now".
@@ -214,7 +245,6 @@ pub struct App {
     pub zone: String,
     pub found: bool,
     zone_picked: bool,
-    pub all: bool,
     pub region: String,
     pub layout: &'static str,
     pub pct: f32,
@@ -240,25 +270,17 @@ fn user_from(full: &str) -> String {
     if RESERVED.contains(&format!(" {u} ")) && !u.is_empty() { u + "1" } else { u }
 }
 
-/// Light by day (7:00 AM to 7:30 PM), dark at night: what "Auto" shows here.
-fn daytime() -> bool {
-    let (mut tm, now): (libc::tm, _) = unsafe { (std::mem::zeroed(), libc::time(std::ptr::null_mut())) };
-    unsafe { libc::localtime_r(&now, &mut tm) };
-    (420..1170).contains(&(tm.tm_hour * 60 + tm.tm_min))
-}
-
 fn after(ms: u64, m: Msg) -> Task<Msg> {
     Task::perform(hearth_ui::run::after(ms), move |_| m.clone())
 }
 
 impl App {
     fn new() -> (App, Task<Msg>) {
-        let v = looks::plain();
         let mut a = App {
-            v, looks: looks::all(), look: "hearth".into(), mode: "dark", look_picked: false, mode_picked: false, at: At::Splash, focus: String::new(), over: String::new(), using: Using::Keys, size: Size::new(1280.0, 800.0),
-            picker: false, modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), found_old: None, nth: 0, skip: false, job: Job::Install, drives: None, cur: 0, pick: None, picked: String::new(),
+            v: looks::vars(false), what: What::Install, start: Start::Desktop, vol: None, wired_net: false, big: false, peek: false, more: false, whole: false, from: None, began: None, at: At::Splash, focus: String::new(), over: String::new(), using: Using::Keys, size: Size::new(1280.0, 800.0),
+            modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), found_old: None, nth: 0, skip: false, job: Job::Install, drives: None, cur: 0, pick: None, picked: String::new(),
             wifi: None, scanning: false, joining: None, full: String::new(), user: String::new(), host: String::new(), pw: String::new(), pw2: String::new(), wifi_pw: String::new(), user_own: false, host_own: false,
-            touched: Vec::new(), none: false, ask: false, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, all: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
+            touched: Vec::new(), none: false, ask: true, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
             text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
         };
         let mut first = vec![Task::perform(pc::beside(pc::drives), Msg::Drives)];
@@ -266,7 +288,7 @@ impl App {
         if app::arg("--show").is_none() {
             first.push(Task::perform(pc::beside(pc::look), Msg::Looked));
         }
-        if app::arg("--show").as_deref() == Some("time-all") {
+        if app::arg("--show").as_deref() == Some("time") {
             first.push(after(900, Msg::ToZone));
         }
         // Pictures (CI): --show SCREEN with something filled in, held still.
@@ -285,20 +307,19 @@ impl App {
             Some("finger") => Using::Finger,
             _ => Using::Keys,
         };
-        (self.full, self.user, self.host, self.pw, self.pw2) = ("Sam Smith".into(), "sam".into(), "sam-hearth".into(), "correct".into(), "correct".into());
-        self.pick = Some((0, s == "erase-free"));
+        (self.full, self.user, self.host, self.pw, self.pw2) = ("Sam Smith".into(), "sam".into(), "sam-brackhorn".into(), "correct".into(), "correct".into());
+        self.pick = Some((0, false));
         self.wifi = Some(Wifi::Nets(vec![
             Net { name: "Casa Wifi 5G".into(), signal: 90, locked: true, here: s == "review" },
-            Net { name: "Hearth Lab".into(), signal: 62, locked: true, here: false },
+            Net { name: "Workshop".into(), signal: 62, locked: true, here: false },
             Net { name: "Coffee Shop Guest".into(), signal: 40, locked: false, here: false },
         ]));
         self.bt = Some(News::Looking);
         self.devs = vec![("Xbox Wireless Controller".into(), PadState::Paired)];
-        if let Some(l) = app::arg("--look") {
-            self.wear(Some(&l), None);
-        }
+        self.vol = Some((60, false));
+        self.big = app::flag("--big");
         if app::flag("--light") {
-            self.wear(None, Some("light"));
+            self.v = looks::vars(true);
         }
         let at = match s {
             "splash" => At::Splash,
@@ -307,9 +328,10 @@ impl App {
             "beside-done" => At::Done,
             "wifi" | "wifi-password" => At::Wifi,
             "drive" => At::Drive,
-            "erase" | "erase-free" | "erase-hold" => At::Confirm,
-            "you" | "keyboard" => At::You,
-            "time" | "time-all" => At::Time,
+            "erase" | "erase-hold" => At::Confirm,
+            "you" | "you-more" | "keyboard" => At::You,
+            "make" => At::Make,
+            "time" => At::Time,
             "review" | "review-free" => At::Review,
             "install" => At::Install,
             "done" => At::Done,
@@ -328,8 +350,11 @@ impl App {
         match s {
             "look-leave" => self.open_modal(Box_::Leave),
             "look-sure" => self.open_modal(Box_::Beside),
-            "beside" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Hearth OS".into()),
-            "looks" => self.open_picker(),
+            "beside" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Brackhorn".into()),
+            "keys" => self.open_modal(Box_::Keys),
+            "access" => self.open_modal(Box_::Access),
+            "sound" => self.open_modal(Box_::Sound),
+            "you-more" => self.more = true,
             "pairing" => self.devs.push(("8BitDo Pro 2".into(), PadState::Pairing)),
             "pad-failed" => self.devs = vec![("Xbox Wireless Controller".into(), PadState::Failed)],
             "no-bluetooth" => (self.bt, self.devs) = (Some(News::Off(bt::NONE)), Vec::new()),
@@ -341,15 +366,14 @@ impl App {
             "review-free" => self.pick = Some((0, true)),
             "erase-hold" => self.hold = Some((Instant::now() - Duration::from_millis(900), self.using)),
             "keyboard" => self.open_osk(F::Full),
-            "time-all" => self.all = true,
-            "install" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Hearth OS".into()),
+            "install" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Brackhorn".into()),
             "failed" => self.error = "That drive isn't the one you picked any more (was something plugged in or taken out?). Nothing was changed: pick it again.".into(),
             _ => {}
         }
     }
 
     pub fn list(&self) -> Vec<Value> {
-        // The stick Hearth is running from is never offered.
+        // The stick this is running from is never offered.
         self.drives.as_ref().and_then(|d| d.as_ref().ok()).and_then(|d| d["disks"].as_array()).map(|v| v.iter().filter(|d| d["live"] != true).cloned().collect()).unwrap_or_default()
     }
     pub fn drive(&self) -> Option<(Value, bool)> {
@@ -382,7 +406,7 @@ impl App {
             F::User if self.user.len() > 32 || !word(&self.user, "_-") || !self.user.starts_with(|c: char| c.is_ascii_lowercase() || c == '_') => Some("Small letters, numbers, - and _, starting with a letter".into()),
             F::User if RESERVED.contains(&format!(" {} ", self.user)) => Some(format!("\"{}\" is used by the system: pick another", self.user)),
             F::Host if self.host.is_empty() || self.host.len() > 63 || !word(&self.host, "-") || self.host.starts_with('-') || self.host.ends_with('-') => Some("Letters, numbers and -".into()),
-            F::Pw if !self.none && self.pw.is_empty() => Some("Choose a password (or No password below)".into()),
+            F::Pw if !self.none && self.pw.is_empty() => Some("Choose a password (or No password, in More choices)".into()),
             F::Pw2 if !self.none && self.pw != self.pw2 => Some("The passwords don't match".into()),
             _ => None,
         }
@@ -413,8 +437,8 @@ impl App {
             F::Wifi => self.wifi_pw = v,
         }
         if !self.host_own {
-            let u = if self.user.is_empty() { "hearth" } else { &self.user };
-            self.host = format!("{}-hearth", u.replace('_', "-").trim_matches('-')).trim_matches('-').to_string();
+            let u = if self.user.is_empty() { "my" } else { &self.user };
+            self.host = format!("{}-brackhorn", u.replace('_', "-").trim_matches('-')).trim_matches('-').to_string();
         }
     }
 
@@ -429,34 +453,12 @@ impl App {
         } else {
             user["password"] = self.pw.clone().into();
         }
-        // Only what was picked goes along; else the installed Hearth keeps its own.
-        let mut look = json!({});
-        if self.look_picked {
-            look["name"] = self.look.clone().into();
-        }
-        if self.mode_picked {
-            look["mode"] = self.mode.into();
-        }
-        Some(json!({"mode": if free { "beside" } else { "whole" }, "disk": d["dev"], "id": d["id"], "user": user, "hostname": self.host, "timezone": self.zone, "keyboard": {"layout": self.layout}, "signin": if self.ask && !self.none { "start" } else { "auto" }, "look": look}))
+        let look = json!({"mode": if self.light() { "light" } else { "dark" }});
+        Some(json!({"mode": if free { "beside" } else { "whole" }, "disk": d["dev"], "id": d["id"], "user": user, "hostname": self.host, "timezone": self.zone, "keyboard": {"layout": self.layout}, "signin": if self.ask && !self.none { "start" } else { "auto" }, "start": if self.start == Start::Game { "game" } else { "desktop" }, "look": look}))
     }
 
     pub fn light(&self) -> bool {
-        self.mode == "light" || (self.mode == "auto" && daytime())
-    }
-
-    /// Puts a look or a mode on. One that can't be used changes nothing.
-    fn wear(&mut self, look: Option<&str>, mode: Option<&'static str>) -> bool {
-        let id = look.unwrap_or(&self.look).to_string();
-        let was = self.mode;
-        self.mode = mode.unwrap_or(self.mode);
-        let Some(v) = self.looks.iter().find(|l| l.id == id).and_then(|l| looks::vars(l, self.light())) else {
-            self.mode = was;
-            return false;
-        };
-        (self.v, self.look) = (v, id);
-        self.look_picked |= look.is_some();
-        self.mode_picked |= mode.is_some();
-        true
+        self.v.light
     }
 
     /// The focus where it counts now.
@@ -464,18 +466,15 @@ impl App {
         if self.on_top() { &self.over } else { &self.focus }
     }
     pub fn on_top(&self) -> bool {
-        self.picker || self.modal.is_some() || self.osk.is_some()
+        self.modal.is_some() || self.osk.is_some()
     }
 
     fn go(&mut self, at: At) {
-        (self.at, self.picker, self.modal, self.osk, self.hold) = (at, false, None, None, None);
+        (self.at, self.modal, self.osk, self.hold) = (at, None, None, None);
         self.focus = match at {
             At::Splash | At::Install => "",
-            At::Welcome | At::Wifi | At::Time => "next",
+            At::Welcome | At::Wifi | At::Make | At::Time | At::Drive => "next",
             At::Look => self.look_main(),
-            At::Drive => "",
-            // (only the free space: nothing is erased, and that button has a name of its own)
-            At::Confirm if self.pick.is_some_and(|p| p.1) => "use-free",
             At::Confirm => "erase",
             At::You => "in-full",
             At::Review => "install",
@@ -484,7 +483,16 @@ impl App {
         }
         .into();
         if at == At::Drive {
-            self.focus = self.looked_at().map(|i| format!("disk-{i}")).unwrap_or("back".into());
+            self.focus = self.drive_main().into();
+        }
+    }
+
+    /// The drives' own marked button: on, looking again, or back while they're looked for.
+    fn drive_main(&self) -> &'static str {
+        match &self.drives {
+            None => "back",
+            Some(Ok(d)) if d["efi"] != false && self.looked_at().is_some() => "next",
+            _ => "redisks",
         }
     }
 
@@ -506,13 +514,14 @@ impl App {
         }
     }
 
-    fn open_picker(&mut self) {
-        if !self.looks.is_empty() && self.at == At::Welcome && !self.on_top() {
-            (self.picker, self.over) = (true, format!("lk-{}", self.look));
-        }
-    }
     fn open_modal(&mut self, b: Box_) {
-        self.over = if matches!(b, Box_::Password(_)) { "in-wifipw" } else { "m-cancel" }.into();
+        self.over = match &b {
+            Box_::Password(_) => "in-wifipw".into(),
+            Box_::Keys => format!("kb-{}", self.layout),
+            Box_::Access => "ac-big".into(),
+            Box_::Sound if self.vol.is_some() => "vol-up".into(),
+            _ => "m-cancel".to_string(),
+        };
         self.modal = Some(b);
     }
     fn open_osk(&mut self, f: F) {
@@ -536,7 +545,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
     let t = handle(a, m);
     let now = a.now().to_string();
     // Where the focus is, for tests (and Send logs): no names of networks or what was typed.
-    let line = format!("at {}{} focus {}", a.at.name(), if a.osk.is_some() { "+keyboard" } else if a.picker { "+looks" } else if a.modal.is_some() { "+box" } else { "" }, if now.is_empty() { "-" } else { &now });
+    let line = format!("at {}{} focus {}", a.at.name(), if a.osk.is_some() { "+keyboard" } else if a.modal.is_some() { "+box" } else { "" }, if now.is_empty() { "-" } else { &now });
     if a.told != line {
         println!("{line}");
         a.told = line;
@@ -598,7 +607,8 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         // The full list opens at the zone that's picked.
         Msg::ToZone => {
             if let Some(i) = a.zones.iter().filter(|z| z.split('/').next() == Some(&a.region)).position(|z| *z == a.zone) {
-                let y = (190.0 + i as f32 * 58.0 - (a.size.height - 360.0) / 2.0).max(0.0);
+                let k = pages::scale(a);
+                let y = (100.0 * k + i as f32 * (pages::ZONE_ROW + 6.0) * k - 200.0 * k).max(0.0);
                 return operation::scroll_to("page", iced::widget::scrollable::AbsoluteOffset { x: 0.0, y });
             }
         }
@@ -698,17 +708,21 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
                     Some(n) => (a.pick, a.cur) = (Some((n, free)), n),
                     None => {
                         (a.pick, a.picked) = (None, String::new());
-                        if matches!(a.at, At::Confirm | At::You | At::Time | At::Review) {
+                        if matches!(a.at, At::Confirm | At::You | At::Make | At::Time | At::Review) {
                             a.go(At::Drive);
                             return toast(a, "The drives in this PC changed: pick one again");
                         }
                     }
                 }
             }
-            if a.at == At::Drive && !a.on_top() && !a.focus.starts_with("disk-") {
-                a.focus = a.looked_at().map(|i| format!("disk-{i}")).unwrap_or("back".into());
+            if a.at == At::Drive && !a.on_top() && !a.focus.starts_with("disk-") && !a.focus.starts_with("how-") {
+                a.focus = a.drive_main().into();
             }
         }
+        Msg::Volume(v) => a.vol = v,
+        Msg::Keys(true) => {}
+        Msg::Keys(false) => return toast(a, "The keys stay US while installing. Brackhorn itself uses the ones you picked."),
+        Msg::Cable(on) => a.wired_net = on,
         Msg::Nets(w) => (a.wifi, a.scanning) = (Some(w.unwrap_or(Wifi::None)), false),
         Msg::Joined(r) => {
             let name = a.joining.take().unwrap_or_default();
@@ -723,7 +737,7 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Guess(z) => {
             if let (Some(Some(z)), false) = (z, a.zone_picked) {
                 // (Somebody already looking through the whole list stays where they are in it.)
-                if !a.all {
+                if a.at != At::Time {
                     a.region = z.split('/').next().unwrap_or("").into();
                 }
                 (a.zone, a.found) = (z, true);
@@ -751,7 +765,7 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
 
 /// The Welcome screen looks for controllers for as long as it shows.
 fn welcome(_: &mut App) -> Task<Msg> {
-    Task::batch([Task::run(bt::start(), Msg::Bt), Task::perform(pc::beside(pc::pads), |p| Msg::Pads(p.unwrap_or_default()))])
+    Task::batch([Task::run(bt::start(), Msg::Bt), Task::perform(pc::beside(pc::pads), |p| Msg::Pads(p.unwrap_or_default())), Task::perform(pc::beside(pc::volume), |v| Msg::Volume(v.flatten())), Task::perform(pc::beside(pc::cable), |c| Msg::Cable(c.unwrap_or(false)))])
 }
 
 fn scan(a: &mut App) -> Task<Msg> {
@@ -843,16 +857,13 @@ fn pad(a: &mut App, b: Pad) -> Task<Msg> {
         Pad::A => return press(a),
         Pad::B => return back(a),
         Pad::X if a.osk.is_some() => rub(a),
-        Pad::X if a.picker => a.picker = false,
-        Pad::X if page => a.open_picker(),
         Pad::Y if a.osk.is_some() => a.shift = !a.shift,
         Pad::Y => match field_of(a.now()) {
             Some(f) => a.open_osk(f),
-            None if page && a.at == At::Welcome => return act(a, "lang"),
             None => {}
         },
         Pad::Menu if a.osk.is_some() => finish_typing(a),
-        Pad::Menu if page && a.at == At::Welcome => return act(a, "off"),
+        Pad::Menu if page && !matches!(a.at, At::Install | At::Look) => return act(a, "off"),
         _ => {}
     }
     Task::none()
@@ -916,9 +927,10 @@ fn close_osk(a: &mut App) {
 fn finish_typing(a: &mut App) {
     let f = a.osk;
     close_osk(a);
-    let order = [F::Full, F::User, F::Host, F::Pw, F::Pw2];
+    let order = [F::Full, F::Pw, F::Pw2, F::User, F::Host];
     if let Some(i) = f.and_then(|f| order.iter().position(|o| *o == f)) {
-        let next = order.get(i + 1).filter(|n| !(a.none && matches!(n, F::Pw | F::Pw2)));
+        // (the next one that's on the page)
+        let next = order[i + 1..].iter().find(|n| if matches!(n, F::Pw | F::Pw2) { !a.none } else { a.more });
         a.focus = next.and_then(|n| FIELDS.iter().find(|x| x.0 == *n)).map(|x| x.1).unwrap_or("next").into();
     } else if a.modal.is_some() {
         a.over = "m-ok".into();
@@ -933,7 +945,9 @@ fn back(a: &mut App) -> Task<Msg> {
     }
     if a.osk.is_some() {
         close_osk(a);
-    } else if a.modal.take().is_some() || std::mem::take(&mut a.picker) {
+    } else if a.modal.take().is_some() {
+    } else if let Some(b) = a.from.take().filter(|_| a.at == At::Wifi) {
+        return to(a, b);
     } else if let Some(b) = a.at.before() {
         return to(a, b);
     }
@@ -952,6 +966,10 @@ fn to(a: &mut App, at: At) -> Task<Msg> {
             // ("Not now" isn't for good: from Welcome on it's asked again)
             a.skip = false;
             welcome(a)
+        }
+        At::Time => {
+            a.region = a.zone.split('/').next().unwrap_or("").into();
+            after(80, Msg::ToZone)
         }
         At::Drive => Task::perform(pc::beside(pc::drives), Msg::Drives),
         _ => Task::none(),
@@ -977,16 +995,6 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         }
         return Task::none();
     }
-    if let Some(l) = n.strip_prefix("lk-") {
-        let ok = a.wear(Some(l), None);
-        a.picker = false;
-        a.focus = "look".into();
-        return if ok { Task::none() } else { toast(a, "That look couldn't be used: Hearth's own look stays") };
-    }
-    if let Some(m) = n.strip_prefix("pm-") {
-        a.wear(None, ["dark", "light", "auto"].into_iter().find(|x| *x == m));
-        return Task::none();
-    }
     if let Some(i) = n.strip_prefix("net-").and_then(|i| i.parse::<usize>().ok()) {
         let Some(Wifi::Nets(v)) = &a.wifi else { return Task::none() };
         let Some(net) = v.iter().filter(|x| !x.here).nth(i).cloned() else { return Task::none() };
@@ -1002,16 +1010,11 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
     }
     if let Some(i) = n.strip_prefix("disk-").and_then(|i| i.parse::<usize>().ok()) {
         if a.list().get(i).is_some_and(|d| d["tooSmall"] != true) {
-            return choose(a, i, false);
+            (a.cur, a.whole) = (i, false);
         }
         return Task::none();
     }
-    if n.starts_with("pad-retry") {
-        a.devs.retain(|d| d.1 != PadState::Failed);
-        a.focus = "next".into();
-        return welcome(a);
-    }
-    if let Some(z) = n.strip_prefix("q-").or_else(|| n.strip_prefix("tz-")) {
+    if let Some(z) = n.strip_prefix("tz-") {
         (a.zone, a.zone_picked, a.found) = (z.into(), true, false);
         a.region = z.split('/').next().unwrap_or("").into();
         a.focus = "next".into();
@@ -1023,28 +1026,82 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
     }
     if let Some(k) = n.strip_prefix("kb-") {
         a.layout = LAYOUTS.iter().map(|l| l.0).find(|l| *l == k).unwrap_or("us");
-        return Task::none();
+        let l = a.layout;
+        // (what's typed here, a password first of all, comes from the same keys as later)
+        return Task::perform(pc::beside(move || pc::keys(l)), |r| Msg::Keys(r.unwrap_or(false)));
     }
     match n {
         "next" => match a.at {
+            At::Welcome if a.what != What::Install => {
+                bt::stop();
+                if pc::hand_over(if a.what == What::Try { "try" } else { "repair" }) {
+                    return iced::exit();
+                }
+                return toast(a, "That's in the list when the PC starts: restart, and pick it there.");
+            }
             At::Welcome if !a.skip && a.found_old.as_ref().is_none_or(|v| !v.is_empty()) => return to(a, At::Look),
             At::Welcome => return internet(a),
-            At::Wifi => return to(a, At::Drive),
+            At::Wifi => {
+                let on = a.from.take().unwrap_or(At::Drive);
+                return to(a, on);
+            }
+            At::Drive => {
+                if let Some(i) = a.looked_at() {
+                    let free = !a.whole && a.list().get(i).is_some_and(|d| d["beside"] == true);
+                    return choose(a, i, free);
+                }
+            }
             At::You => {
                 if !a.you_ok() {
                     a.touched = FIELDS.iter().map(|f| f.0).collect();
                     if let Some(f) = FIELDS.iter().find(|f| f.0 != F::Wifi && a.wrong(f.0).is_some()) {
+                        a.more |= matches!(f.0, F::User | F::Host);
                         a.focus = f.1.into();
                     }
                     return Task::none();
                 }
-                return to(a, At::Time);
+                return to(a, At::Make);
             }
-            At::Time => return to(a, At::Review),
+            At::Make => return to(a, At::Review),
+            At::Time => return to(a, At::Make),
             _ => {}
         },
         "back" => return back(a),
-        "lang" => return toast(a, "English is the language for now. More languages come with a later Hearth OS."),
+        "skip" => return act(a, "next"),
+        "w-install" => a.what = What::Install,
+        "w-try" => a.what = What::Try,
+        "w-repair" => a.what = What::Repair,
+        "keys" => a.open_modal(Box_::Keys),
+        "access" => a.open_modal(Box_::Access),
+        "ac-big" => a.big = !a.big,
+        "board" if a.at == At::You => return update(a, Msg::Board),
+        "board" => a.open_modal(Box_::Keys),
+        "c-wifi" if a.at == At::Wifi => return scan(a),
+        "c-wifi" => {
+            let from = a.at;
+            let t = internet(a);
+            a.from = Some(from);
+            return t;
+        }
+        "c-vol" => {
+            a.open_modal(Box_::Sound);
+            return Task::perform(pc::beside(pc::volume), |v| Msg::Volume(v.flatten()));
+        }
+        "vol-up" | "vol-down" | "vol-off" => {
+            let how = ["vol-up", "vol-down", "vol-off"].iter().position(|x| *x == n).and_then(|i| ["5%+", "5%-", "toggle"].get(i)).copied().unwrap_or("toggle");
+            return Task::perform(pc::beside(move || pc::louder(how)), |v| Msg::Volume(v.flatten()));
+        }
+        "how-keep" => a.whole = false,
+        "how-whole" => a.whole = true,
+        "eye" => a.peek = !a.peek,
+        "more" => a.more = !a.more,
+        "md-dark" | "md-light" => a.v = looks::vars(n == "md-light"),
+        "st-desktop" => a.start = Start::Desktop,
+        "st-game" => a.start = Start::Game,
+        "ch-drive" => return to(a, At::Drive),
+        "ch-you" => return to(a, At::You),
+        "ch-wifi" => return act(a, "c-wifi"),
+        "ch-make" => return to(a, At::Make),
         "rot" => {
             a.turn = (a.turn + 1) % 4;
             let t = a.turn;
@@ -1052,11 +1109,6 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         }
         "off" => a.open_modal(Box_::TurnOff),
         "m-osk" => a.open_osk(F::Wifi),
-        "look" => a.open_picker(),
-        "mode" => {
-            let m = if a.mode == "light" { "dark" } else { "light" };
-            a.wear(None, Some(m));
-        }
         "m-cancel" => a.modal = None,
         "m-ok" => match a.modal.take() {
             Some(Box_::Leave) => return Task::perform(pc::beside(|| pc::restart(false)), |_| Msg::Nothing),
@@ -1067,7 +1119,7 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
                 let pw = std::mem::take(&mut a.wifi_pw);
                 return join(a, net, Some(pw));
             }
-            None => {}
+            Some(Box_::Keys | Box_::Access | Box_::Sound) | None => {}
         },
         "rescan" => return scan(a),
         "wifion" => {
@@ -1078,24 +1130,13 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
             a.drives = None;
             return to(a, At::Drive);
         }
-        "use" | "free" => {
-            if let Some(i) = a.looked_at() {
-                return choose(a, i, n == "free");
-            }
-        }
-        "erase" | "use-free" => return to(a, At::You),
+        "erase" => return to(a, At::You),
         "sw-nopass" => {
             a.none = !a.none;
             a.ask &= !a.none;
         }
         "sw-ask" => a.ask = !a.ask,
-        "tzmore" => {
-            a.all = !a.all;
-            if a.all {
-                a.region = a.zone.split('/').next().unwrap_or("").into();
-                return after(80, Msg::ToZone);
-            }
-        }
+        "tzmore" => return to(a, At::Time),
         "notnow" => {
             a.skip = true;
             return internet(a);
@@ -1128,7 +1169,8 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
 fn choose(a: &mut App, i: usize, free: bool) -> Task<Msg> {
     let Some(id) = a.list().get(i).map(|d| d["id"].as_str().unwrap_or("").to_string()) else { return Task::none() };
     (a.pick, a.picked) = (Some((i, free)), id);
-    to(a, At::Confirm)
+    // Only the free space: nothing is erased, so there's nothing to ask twice.
+    to(a, if free { At::You } else { At::Confirm })
 }
 
 fn join(a: &mut App, net: Net, pw: Option<String>) -> Task<Msg> {
@@ -1138,9 +1180,9 @@ fn join(a: &mut App, net: Net, pw: Option<String>) -> Task<Msg> {
 
 /// On to the ordinary install.
 fn internet(a: &mut App) -> Task<Msg> {
-    a.job = Job::Install;
+    (a.job, a.from) = (Job::Install, None);
     let t = to(a, At::Wifi);
-    Task::batch([t, scan(a), Task::perform(pc::beside(pc::where_am_i), Msg::Guess)])
+    Task::batch([t, scan(a), Task::perform(pc::beside(pc::cable), |c| Msg::Cable(c.unwrap_or(false))), Task::perform(pc::beside(pc::where_am_i), Msg::Guess)])
 }
 
 fn look_again(a: &mut App) -> Task<Msg> {
@@ -1149,7 +1191,7 @@ fn look_again(a: &mut App) -> Task<Msg> {
     Task::batch([t, Task::perform(pc::beside(pc::look), Msg::Looked)])
 }
 
-/// The new Hearth beside the one that was looked at, or out again: exactly that one, by its drive's and its own number.
+/// Brackhorn beside the Hearth OS that was looked at, or out again: exactly that one, by its drive's and its own number.
 fn go_beside(a: &mut App, out: bool) -> Task<Msg> {
     let Some(o) = a.old().filter(|_| a.at == At::Look) else { return Task::none() };
     let can = look::page(o).can;
@@ -1159,7 +1201,7 @@ fn go_beside(a: &mut App, out: bool) -> Task<Msg> {
     let plan = json!({"disk": o["disk"], "id": o["id"], "uuid": o["uuid"]});
     a.job = if out { Job::TakeOut } else { Job::Beside };
     a.go(At::Install);
-    (a.pct, a.stage, a.text) = (0.0, String::new(), "Starting".into());
+    (a.pct, a.stage, a.text, a.began) = (0.0, String::new(), "Starting".into(), Some(Instant::now()));
     Task::run(pc::beside_it(plan, out), Msg::Step)
 }
 
@@ -1171,7 +1213,7 @@ fn begin_install(a: &mut App) -> Task<Msg> {
     let Some(plan) = a.plan() else { return to(a, At::Drive) };
     a.go(At::Install);
     a.job = Job::Install;
-    (a.pct, a.stage, a.text) = (0.0, "disk".into(), "Starting".into());
+    (a.pct, a.stage, a.text, a.began) = (0.0, "disk".into(), "Starting".into(), Some(Instant::now()));
     Task::run(pc::install(plan), Msg::Step)
 }
 
@@ -1197,10 +1239,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
             _ => None,
         }),
     ];
-    // Frames only while something moves: looking for controllers, and installing.
-    let looking = a.at == At::Welcome && matches!(a.bt, Some(News::Looking));
-    if !a.still && !hearth_ui::motion::reduced() && (looking || a.at == At::Install) {
-        v.push(every(100).map(|_| Msg::Anim));
+    // (the time that's left goes down between the engine's own words)
+    if !a.still && a.at == At::Install {
+        v.push(every(5000).map(|_| Msg::Anim));
     }
     if a.hold.is_some() && !a.still {
         v.push(every(30).map(|_| Msg::HoldOn));
@@ -1216,11 +1257,11 @@ fn subscription(a: &App) -> Subscription<Msg> {
 
 fn theme(a: &App) -> iced::Theme {
     let v = &a.v;
-    iced::Theme::custom("Hearth", iced::theme::Palette { background: v.bg, text: v.text, primary: v.accent, success: v.ok, warning: v.warm, danger: v.danger })
+    iced::Theme::custom("Brackhorn", iced::theme::Palette { background: v.bg, text: v.text, primary: v.accent, success: v.ok, warning: v.warm, danger: v.danger })
 }
 
 fn main() -> iced::Result {
-    if app::handle_cli("hearth-install-app", "Install Hearth OS (from the Hearth USB stick).\n  --show SCREEN  open on a screen (pictures); --look NAME, --light, --using pad|mouse|finger with it") {
+    if app::handle_cli("hearth-install-app", "Install Brackhorn (from its USB stick).\n  --show SCREEN  open on a screen (pictures); --light, --big, --using pad|mouse|finger with it") {
         return Ok(());
     }
     let mut w = app::window("hearth-install", (1280.0, 800.0), (640.0, 480.0));
@@ -1228,7 +1269,7 @@ fn main() -> iced::Result {
     // asked for it itself before was switched back to a small one. So it's asked for once it's up (Msg::Begin), which can only
     // turn it on. Pictures ask at once.
     w.fullscreen = app::arg("--show").is_some() && !app::flag("--window");
-    iced::application(App::new, update, pages::view).title("Install Hearth OS").subscription(subscription).theme(theme).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, pages::view).title("Install Brackhorn").subscription(subscription).theme(theme).window(w).font(&include_bytes!("../assets/barlow-400.ttf")[..]).font(&include_bytes!("../assets/barlow-500.ttf")[..]).font(&include_bytes!("../assets/barlow-600.ttf")[..]).default_font(app::INTER).run()
 }
 
 #[cfg(test)]
@@ -1258,10 +1299,10 @@ mod tests {
     #[test]
     fn a_late_answer_doesnt_turn_the_time_zones_page() {
         let (mut a, _) = App::new();
-        (a.all, a.region) = (true, "Europe".into());
+        (a.at, a.region) = (At::Time, "Europe".into());
         let _ = update(&mut a, Msg::Guess(Some(Some("America/Chicago".into()))));
         assert_eq!((a.region.as_str(), a.zone.as_str(), a.found), ("Europe", "America/Chicago", true));
-        a.all = false;
+        a.at = At::Make;
         let _ = update(&mut a, Msg::Guess(Some(Some("Asia/Tokyo".into()))));
         assert_eq!(a.region, "Asia");
     }
@@ -1280,11 +1321,13 @@ mod tests {
         let mut a = app();
         let p = a.plan().unwrap();
         assert_eq!((p["disk"].as_str(), p["id"].as_str(), p["mode"].as_str()), (Some("/dev/nvme0n1"), Some("M|S|9"), Some("whole")));
-        assert_eq!((p["user"]["password"].as_str(), p["look"].clone(), p["signin"].as_str()), (Some("correct"), json!({}), Some("auto")));
-        a.wear(Some("glass"), Some("light"));
-        a.none = true;
+        assert_eq!((p["user"]["password"].as_str(), p["look"].clone(), p["signin"].as_str()), (Some("correct"), json!({"mode": "dark"}), Some("start")));
+        assert_eq!(p["start"], "desktop");
+        let _ = act(&mut a, "md-light");
+        let _ = act(&mut a, "st-game");
+        (a.none, a.ask) = (true, false);
         let p = a.plan().unwrap();
-        assert_eq!((p["user"].clone(), p["look"].clone()), (json!({"name": "sam", "full": "Sam Smith", "nopassword": true}), json!({"name": "glass", "mode": "light"})));
+        assert_eq!((p["user"].clone(), p["look"].clone()), (json!({"name": "sam", "full": "Sam Smith", "nopassword": true}), json!({"mode": "light"})));
         a.pick = Some((7, false));
         assert!(a.plan().is_none());
     }
@@ -1297,6 +1340,8 @@ mod tests {
         a.go(At::Drive);
         let _ = update(&mut a, list(&["sda", "sdb"]));
         let _ = act(&mut a, "disk-1");
+        assert_eq!(a.at, At::Drive, "looking at one doesn't pick it yet");
+        let _ = act(&mut a, "next");
         assert_eq!((a.at, a.drive().unwrap().0["id"].as_str()), (At::Confirm, Some("sdb")));
         // the list is looked at again and there's a new one before it (a stick was plugged in): it used to be the other drive now
         let _ = update(&mut a, list(&["nvme0n1", "sda", "sdb"]));
@@ -1304,6 +1349,75 @@ mod tests {
         // it's taken out: nothing is picked any more
         let _ = update(&mut a, list(&["nvme0n1", "sda"]));
         assert!(a.at == At::Drive && a.pick.is_none() && a.plan().is_none() && a.toast.is_some());
+    }
+
+    #[test]
+    fn what_is_on_a_drive_stays_unless_the_whole_of_it_is_asked_for() {
+        let mut a = app();
+        a.go(At::Drive);
+        let _ = act(&mut a, "next");
+        assert_eq!((a.at, a.plan().unwrap()["mode"].as_str()), (At::You, Some("beside")), "only the free space: nothing to ask twice");
+        a.go(At::Drive);
+        let _ = act(&mut a, "how-whole");
+        let _ = act(&mut a, "next");
+        assert_eq!((a.at, a.plan().unwrap()["mode"].as_str()), (At::Confirm, Some("whole")));
+        // looked at again: what's on it stays, as on any drive
+        a.go(At::Drive);
+        let _ = act(&mut a, "disk-0");
+        assert!(!a.whole);
+        // no room beside what's on it: the whole of it, and that's asked
+        a.drives = Some(Ok(json!({"efi": true, "disks": [{"dev": "/dev/sda", "id": "full", "size": 5e11, "model": "Full", "beside": false}]})));
+        a.cur = 0;
+        let _ = act(&mut a, "next");
+        assert_eq!((a.at, a.plan().unwrap()["mode"].as_str()), (At::Confirm, Some("whole")));
+    }
+
+    #[test]
+    fn how_long_it_still_takes() {
+        assert_eq!(pages::left(3.0, 60.0), None, "too early to say");
+        assert_eq!(pages::left(50.0, 5.0), None);
+        assert_eq!(pages::left(42.0, 250.0).as_deref(), Some("About 6 minutes left"));
+        assert_eq!(pages::left(95.0, 300.0).as_deref(), Some("About a minute left"));
+        assert_eq!(pages::left(100.0, 300.0), None);
+    }
+
+    #[test]
+    fn the_corners_come_back_to_where_you_were() {
+        let mut a = app();
+        a.go(At::Make);
+        let _ = act(&mut a, "c-wifi");
+        assert_eq!(a.at, At::Wifi);
+        let _ = act(&mut a, "next");
+        assert_eq!(a.at, At::Make);
+        let _ = act(&mut a, "c-wifi");
+        let _ = back(&mut a);
+        assert_eq!(a.at, At::Make);
+        for (n, b) in [("access", Box_::Access), ("board", Box_::Keys), ("c-vol", Box_::Sound), ("off", Box_::TurnOff)] {
+            let _ = act(&mut a, n);
+            assert_eq!(a.modal, Some(b), "{n}");
+            see(&a);
+            assert!(stops::names().contains(&a.over), "{n}: {} isn't in {:?}", a.over, stops::names());
+            let _ = act(&mut a, "m-cancel");
+            assert!(a.modal.is_none());
+        }
+        let _ = act(&mut a, "ac-big");
+        assert!(a.big);
+    }
+
+    #[test]
+    fn trying_and_repairing_install_nothing() {
+        let mut a = app();
+        a.found_old = Some(Vec::new());
+        for w in ["w-try", "w-repair"] {
+            a.go(At::Welcome);
+            let _ = act(&mut a, w);
+            let _ = act(&mut a, "next");
+            // (not on the stick here: it says where else to find it, and stays)
+            assert!(a.at == At::Welcome && a.toast.is_some() && a.pct == 0.0, "{w}");
+        }
+        let _ = act(&mut a, "w-install");
+        let _ = act(&mut a, "next");
+        assert_eq!(a.at, At::Wifi);
     }
 
     #[test]
@@ -1339,8 +1453,13 @@ mod tests {
         let _ = act(&mut a, "next");
         assert_eq!((a.at, a.focus.as_str(), a.complaint(F::Pw2).as_deref()), (At::You, "in-pw2", Some("The passwords don't match")));
         a.pw2 = a.pw.clone();
+        // one of the few-need-it ones is wrong: it comes into sight
+        (a.host, a.host_own) = ("-".into(), true);
         let _ = act(&mut a, "next");
-        assert_eq!(a.at, At::Time);
+        assert!(a.more && a.focus == "in-host");
+        a.host = "sams-pc".into();
+        let _ = act(&mut a, "next");
+        assert_eq!(a.at, At::Make);
     }
 
     #[test]
@@ -1352,20 +1471,20 @@ mod tests {
         for k in ["osk-2-1", "osk-2-0", "osk-3-7"] {
             let _ = act(&mut a, k);
         }
-        assert_eq!((a.full.as_str(), a.user.as_str(), a.host.as_str()), ("Sam", "sam", "sam-hearth"), "a big first letter, then small ones");
+        assert_eq!((a.full.as_str(), a.user.as_str(), a.host.as_str()), ("Sam", "sam", "sam-brackhorn"), "a big first letter, then small ones");
         let _ = act(&mut a, "osk-4-3");
-        assert_eq!((a.osk, a.focus.as_str()), (None, "in-user"));
+        assert_eq!((a.osk, a.focus.as_str()), (None, "in-pw"));
     }
 
     #[test]
     fn every_screen_has_something_with_the_focus() {
         let mut a = app();
-        for at in [At::Welcome, At::Wifi, At::Drive, At::Confirm, At::You, At::Time, At::Review, At::Done, At::Failed] {
+        for at in [At::Welcome, At::Wifi, At::Drive, At::Confirm, At::You, At::Make, At::Time, At::Review, At::Done, At::Failed] {
             a.go(at);
             see(&a);
             assert!(stops::names().contains(&a.focus), "{at:?}: {} isn't in {:?}", a.focus, stops::names());
         }
-        // the look: a home server's marked button leaves it as it is, and nothing puts the new Hearth beside it
+        // the look: a home server's marked button leaves it as it is, and nothing puts Brackhorn beside it
         for (server, main) in [(false, "beside"), (true, "leave")] {
             a.found_old = Some(vec![look::example(server)]);
             a.go(At::Look);
@@ -1417,17 +1536,6 @@ mod tests {
         let _ = act(&mut a, "next");
         assert_eq!(a.at, At::Look);
         a.found_old = Some(Vec::new());
-        // only the free space: Enter goes on, it doesn't go back
-        a.pick = Some((0, true));
-        a.go(At::Confirm);
-        see(&a);
-        assert!(a.focus == "use-free" && stops::names().contains(&a.focus), "{:?}", stops::names());
-        key(&mut a, Named::Enter, true);
-        assert_eq!(a.at, At::You);
-        a.go(At::Welcome);
-        a.open_picker();
-        see(&a);
-        assert!(stops::names().contains(&a.over) && !stops::names().contains(&"next".to_string()));
     }
 
     // ---- the real page, laid out and used without a screen
@@ -1497,7 +1605,7 @@ mod tests {
     fn every_region_and_city_is_reached_by_a_finger_on_a_slow_screen() {
         let mut h = Hand::new(At::Time, 1366.0, 768.0);
         h.a.zones = ["America", "Europe", "Pacific"].iter().flat_map(|r| (0..60).map(move |i| format!("{r}/City_{i}"))).chain(["UTC".to_string()]).collect();
-        (h.a.zone, h.a.region, h.a.all) = ("America/City_30".into(), "America".into(), true);
+        (h.a.zone, h.a.region) = ("America/City_30".into(), "America".into());
         h.look();
         for z in ["Europe/City_0", "Europe/City_31", "Europe/City_59", "Pacific/City_59", "America/City_45", "UTC"] {
             let r = z.split('/').next().unwrap();
@@ -1506,13 +1614,13 @@ mod tests {
             assert!(h.finger(&format!("tz-{z}")), "{z}");
             assert_eq!((h.a.zone.as_str(), h.a.focus.as_str()), (z, "next"));
         }
-        assert!(h.finger("kb-jp") && h.a.layout == "jp", "the keyboards under the list");
-        assert!(h.finger("tzmore") && !h.a.all);
     }
 
     #[test]
     fn a_click_counts_where_it_was_not_where_the_mouse_is_by_now() {
-        let mut h = Hand::new(At::Time, 1366.0, 768.0);
+        let mut h = Hand::new(At::Welcome, 1366.0, 768.0);
+        h.a.open_modal(Box_::Keys);
+        h.look();
         let p = stops::place("kb-de").unwrap().0.center();
         let far = Point::new(5.0, 5.0);
         let button = |e| Event::Mouse(e);
@@ -1522,16 +1630,20 @@ mod tests {
 
     #[test]
     fn everything_fits_or_slides_into_sight() {
-        for (w, ht) in [(1366.0, 768.0), (1280.0, 800.0), (1280.0, 720.0), (1920.0, 1080.0), (800.0, 1280.0)] {
+        for (w, ht) in [(1366.0, 768.0), (1280.0, 800.0), (1280.0, 720.0), (1920.0, 1080.0), (800.0, 1280.0), (960.0, 540.0), (3840.0, 2160.0)] {
             let all = Rectangle::with_size(Size::new(w, ht));
-            for at in [At::Welcome, At::Look, At::Wifi, At::Drive, At::Confirm, At::You, At::Time, At::Review, At::Done, At::Failed] {
+            for at in [At::Welcome, At::Look, At::Wifi, At::Drive, At::Confirm, At::You, At::Make, At::Time, At::Review, At::Done, At::Failed] {
                 let mut h = Hand::new(at, w, ht);
                 h.a.found_old = Some(vec![look::example(w > 1300.0), look::example(false)]);
-                for over in ["", "box", "keyboard", "looks"] {
+                for over in ["", "big", "box", "keys", "access", "sound", "more", "keyboard"] {
                     match over {
                         "box" => h.a.open_modal(if at == At::Wifi { Box_::Password(Net { name: "Casa".into(), signal: 90, locked: true, here: false }) } else { Box_::TurnOff }),
                         "keyboard" if at == At::You => h.a.open_osk(F::Pw),
-                        "looks" if at == At::Welcome => h.a.open_picker(),
+                        "big" => h.a.big = true,
+                        "keys" if at == At::Welcome => h.a.open_modal(Box_::Keys),
+                        "access" if at == At::Welcome => h.a.open_modal(Box_::Access),
+                        "sound" if at == At::Welcome => h.a.open_modal(Box_::Sound),
+                        "more" if at == At::You => h.a.more = true,
                         "" => {}
                         _ => continue,
                     }
@@ -1541,13 +1653,11 @@ mod tests {
                         let inside = |b: &Rectangle, tall: bool| s.x >= b.x - 1.0 && s.x + s.width <= b.x + b.width + 1.0 && (!tall || (s.y >= b.y - 1.0 && s.y + s.height <= b.y + b.height + 1.0));
                         assert!(s.width > 1.0 && s.height > 1.0, "{at:?} {over} at {w}x{ht}: {n} has no size: {s:?}");
                         match b {
-                            // (the drives slide across, everything else up and down)
-                            Some(b) if n.starts_with("disk-") => assert!(s.y >= b.y - 1.0 && s.y + s.height <= b.y + b.height + 1.0, "{at:?} at {w}x{ht}: {n} {s:?} in {b:?}"),
                             Some(b) => assert!(b.height > 60.0 && inside(&b, false), "{at:?} {over} at {w}x{ht}: {n} {s:?} in {b:?}"),
                             None => assert!(inside(&all, true), "{at:?} {over} at {w}x{ht}: {n} is cut off: {s:?}"),
                         }
                     }
-                    (h.a.modal, h.a.osk, h.a.picker) = (None, None, false);
+                    (h.a.modal, h.a.osk, h.a.big, h.a.more) = (None, None, false, false);
                 }
             }
         }
@@ -1578,27 +1688,12 @@ mod tests {
     fn the_wheel_goes_through_the_page() {
         let mut h = Hand::new(At::Time, 1366.0, 768.0);
         h.a.zones = (0..60).map(|i| format!("Europe/City_{i:02}")).collect();
-        (h.a.region, h.a.all) = ("Europe".into(), true);
+        h.a.region = "Europe".into();
         h.look();
         let (was, b) = stops::place("tz-Europe/City_40").map(|p| (p.0, p.1.unwrap())).unwrap();
         let p = b.center();
         h.came(&[Event::Mouse(mouse::Event::CursorMoved { position: p }), Event::Mouse(mouse::Event::WheelScrolled { delta: mouse::ScrollDelta::Lines { x: 0.0, y: -4.0 } })], p);
         h.look();
         assert!((was.y - stops::place("tz-Europe/City_40").unwrap().0.y - 240.0).abs() < 2.0);
-    }
-
-    #[test]
-    fn an_ordinary_wheel_goes_through_the_drives() {
-        let mut h = Hand::new(At::Drive, 1366.0, 768.0);
-        let d: Vec<Value> = (0..5).map(|i| json!({"dev": format!("/dev/sd{i}"), "id": "x", "size": 1e12, "model": "Drive", "tran": "sata"})).collect();
-        h.a.drives = Some(Ok(json!({"efi": true, "disks": d})));
-        h.look();
-        let (was, b) = stops::place("disk-4").map(|p| (p.0, p.1.unwrap())).unwrap();
-        assert!(was.x > b.x + b.width, "the last one is out of sight");
-        let p = b.center();
-        h.came(&[Event::Mouse(mouse::Event::CursorMoved { position: p }), Event::Mouse(mouse::Event::WheelScrolled { delta: mouse::ScrollDelta::Lines { x: 0.0, y: -20.0 } })], p);
-        h.look();
-        let now = stops::place("disk-4").unwrap().0;
-        assert!(now.x + now.width <= b.x + b.width + 1.0, "{now:?} in {b:?}");
     }
 }

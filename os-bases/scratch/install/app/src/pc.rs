@@ -20,7 +20,7 @@ pub async fn beside<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -
 }
 
 pub fn drives() -> Result<Value, String> {
-    let o = Command::new(engine()).arg("disks").output().map_err(|e| format!("Hearth's installer couldn't be started: {e}"))?;
+    let o = Command::new(engine()).arg("disks").output().map_err(|e| format!("The installer's own engine couldn't be started: {e}"))?;
     serde_json::from_slice(&o.stdout).map_err(|_| "The drives in this PC couldn't be read.".to_string())
 }
 
@@ -35,7 +35,7 @@ fn mover() -> String {
     std::env::var("HEARTH_MOVE").unwrap_or_else(|_| "/bin/hearth-move".into())
 }
 
-/// Hearth OS on Debian on this PC, and what putting the new Hearth beside it would be (init/src/moving.rs). Changes nothing.
+/// Hearth OS on Debian on this PC, and what putting Brackhorn beside it would be (init/src/moving.rs). Changes nothing.
 pub fn look() -> Result<Value, String> {
     let o = Command::new(mover()).arg("look").output().map_err(|e| e.to_string())?;
     serde_json::from_slice(&o.stdout).map_err(|_| "This PC couldn't be looked at".to_string())
@@ -46,7 +46,7 @@ pub fn install(plan: Value) -> UnboundedReceiver<Step> {
     engine_run(engine(), "run", plan)
 }
 
-/// The new Hearth beside the one that's there, or (`out`) taken out again.
+/// Brackhorn beside the one that's there, or (`out`) taken out again.
 pub fn beside_it(plan: Value, out: bool) -> UnboundedReceiver<Step> {
     engine_run(mover(), if out { "undo" } else { "run" }, plan)
 }
@@ -57,7 +57,7 @@ fn engine_run(program: String, verb: &'static str, plan: Value) -> UnboundedRece
         let fail = |e: String| drop(tx.unbounded_send(Step::Failed(e)));
         let mut child = match Command::new(&program).arg(verb).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() {
             Ok(c) => c,
-            Err(e) => return fail(format!("Hearth's installer couldn't be started: {e}")),
+            Err(e) => return fail(format!("The installer's own engine couldn't be started: {e}")),
         };
         if let Some(mut i) = child.stdin.take() {
             let _ = i.write_all(plan.to_string().as_bytes());
@@ -187,6 +187,46 @@ pub fn where_am_i() -> Option<String> {
     (o.status.success() && zones().contains(&z)).then_some(z)
 }
 
+/// A network cable that's in and works.
+pub fn cable() -> bool {
+    Command::new("nmcli").args(["-t", "-f", "TYPE,STATE", "device"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l == "ethernet:connected"))
+}
+
+/// The stick's own sound (hearth-login says where it is).
+fn sound(args: &[&str]) -> Option<String> {
+    let at = std::env::var_os("HEARTH_SOUND").filter(|p| std::path::Path::new(p).join("pipewire-0").exists())?;
+    let o = Command::new("wpctl").args(args).env("XDG_RUNTIME_DIR", &at).env("PIPEWIRE_RUNTIME_DIR", &at).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).to_string())
+}
+/// How loud it is (0 to 100), and whether it's switched off. None: there's no sound here.
+pub fn volume() -> Option<(u32, bool)> {
+    loud(&sound(&["get-volume", "@DEFAULT_AUDIO_SINK@"])?)
+}
+fn loud(t: &str) -> Option<(u32, bool)> {
+    let n: f32 = t.trim().strip_prefix("Volume:")?.split_whitespace().next()?.parse().ok()?;
+    Some(((n * 100.0).round() as u32, t.contains("[MUTED]")))
+}
+/// "5%+", "5%-", or "toggle": off and on again.
+pub fn louder(how: &str) -> Option<(u32, bool)> {
+    if how == "toggle" {
+        sound(&["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])?;
+    } else {
+        sound(&["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", how])?;
+    }
+    volume()
+}
+
+/// The keys type these letters from now on (hearth-login's window manager reads them again). False: they stay as they are.
+pub fn keys(layout: &str) -> bool {
+    let Some(p) = std::env::var_os("HEARTH_KEYS") else { return layout == "us" };
+    std::fs::write(p, format!("XKB_DEFAULT_LAYOUT={layout}\n")).is_ok() && Command::new("pkill").args(["-HUP", "-x", "labwc|firebox"]).status().is_ok_and(|s| s.success())
+}
+
+/// Leaves the screen to something else on the stick: "try" or "repair" (hearth-login reads it when this ends).
+pub fn hand_over(what: &str) -> bool {
+    std::env::var_os("HEARTH_SOUND").is_some() && std::fs::write("/run/hearth/installer/next", what).is_ok()
+}
+
 /// Game controllers that are connected.
 pub fn pads() -> Vec<String> {
     pads_in(&std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default())
@@ -225,6 +265,13 @@ mod tests {
         let v = nets("*:Casa\\: 5G:60:WPA2\n:Shop:40:\n:Casa\\: 5G:80:WPA2\n:Big:90:WPA2\n::99:WPA2\n");
         assert_eq!(v.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Casa: 5G", "Big", "Shop"]);
         assert!(v[0].here && v[0].signal == 80 && v[0].locked && !v[2].locked);
+    }
+
+    #[test]
+    fn how_loud_it_is_is_read() {
+        assert_eq!(loud("Volume: 0.40\n"), Some((40, false)));
+        assert_eq!(loud("Volume: 0.65 [MUTED]\n"), Some((65, true)));
+        assert_eq!(loud("nothing"), None);
     }
 
     #[test]

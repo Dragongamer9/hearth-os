@@ -1,12 +1,11 @@
-# Hearth from scratch: the installer's screens built on their own, and a picture of each beside the approved page
-# (ui/installer.html), at 1280x800, 1366x768, 1920x1080 and 1920x1080 at 150 % (a pretend PC's drives: nothing is installed).
-name: Hearth from scratch, the installer's screens
+# The installer of the from-scratch system, built on its own: its tests, and a picture of every screen at the sizes and scales people have
+# (a pretend PC's drives: nothing is installed). The pictures go to the branch hearth/installer-out.
+name: From scratch, the installer's screens
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/scratch-install', 'hearth/scratch-boot-update']
+    branches: ['hearth/installer-try']
     paths: ['os-bases/scratch/install/app/**', '.github/workflows/scratch-install-app.yml']
-# write: the pictures go to the draft release hearth-scratch-pictures, as scratch-base.yml's do (never a release)
 permissions: { contents: write }
 concurrency: { group: "scratch-install-app-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -18,17 +17,19 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
       - uses: actions/cache@v4
         with: { path: os-bases/scratch/install/app/target, key: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-${{ github.sha }}", restore-keys: "install-app-${{ hashFiles('os-bases/scratch/install/app/Cargo.toml', 'hosts/hearth-ui/Cargo.toml') }}-" }
-      - run: set -o pipefail; cargo test --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -300
+      - name: Tests and build
         shell: bash
-      - run: set -o pipefail; cargo build --release --manifest-path os-bases/scratch/install/app/Cargo.toml 2>&1 | tail -20
-        shell: bash
-      - name: Pictures, beside the approved page
         run: |
-          pip install --break-system-packages -q playwright && python3 -m playwright install chromium >/dev/null
-          python3 os-bases/scratch/install/app/pictures.py os-bases/scratch/install/app/target/release/hearth-install-app shots || { tail -20 shots/app.log; exit 1; }
-      - name: On the draft release hearth-scratch-pictures
+          say() { grep -v '^ *Compiling\|^ *Downloaded' "$1" | grep -A14 '^error\|panicked at\|^test result\|FAILED\|^warning: unused' | head -c 30000 | split -C 3500 -d - /tmp/p.; for p in $(ls /tmp/p.* 2>/dev/null | head -9); do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' "$p" | sed 's/^/::error title=The installer::/'; echo; done; }
+          cd os-bases/scratch/install/app
+          cargo build --release > /tmp/b.log 2>&1 || { say /tmp/b.log; exit 1; }
+          cargo test --release --no-fail-fast > /tmp/t.log 2>&1 || { say /tmp/t.log; echo failed > /tmp/failed; }
+          grep -h '^test result' /tmp/t.log | sed 's/^/::notice title=Tests::/'
+      - name: Pictures
+        run: |
+          c=0; python3 os-bases/scratch/install/app/pictures.py os-bases/scratch/install/app/target/release/hearth-install-app shots > p.log 2>&1 || c=1
+          echo "::notice title=Pictures::$(tail -1 p.log) $(tail -3 shots/app.log | tr '\n' ' ' | cut -c1-600)"
+          mkdir out; mv shots/*.png out/; cd out; git init -q; git config user.name Dragongamer9; git config user.email Dragongamer9@users.noreply.github.com
+          git add -A; git commit -qm "The installer's screens"; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/installer-out
+          [ $c = 0 ] && [ ! -e /tmp/failed ]
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          cd shots; for f in *.png; do mv "$f" "hearth-scratch-installer-$f"; done
-          gh release upload hearth-scratch-pictures hearth-scratch-installer-*.png --clobber
-# 5

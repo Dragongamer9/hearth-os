@@ -1,10 +1,9 @@
-# Hearth's installer screens for the from-scratch system (the approved ones, ui/installer.html, drawn by hosts/hearth-ui:
-# there's no web page engine on the USB stick). The install itself is hearth-install (init/src/install.rs).
+# The installer: what the USB stick opens with. The install itself is hearth-install (init/src/install.rs).
 [package]
 name = "hearth-install-app"
 version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
 edition = "2021"
-description = "Install Hearth OS"
+description = "Install Brackhorn"
 license = "GPL-3.0-or-later"
 publish = false
 

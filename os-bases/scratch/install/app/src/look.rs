@@ -1,4 +1,4 @@
-//! The look before the new Hearth goes beside Hearth OS on Debian (docs/mockups/move-from-debian/2-the-look.png, 2b): what `hearth-move look` really
+//! The look before Brackhorn goes beside Hearth OS on Debian (docs/mockups/move-from-debian/2-the-look.png, 2b): what `hearth-move look` really
 //! found, in the page's words. Nothing here is guessed: a line is there when what it says was found, with its real number.
 
 use crate::gb;
@@ -24,11 +24,11 @@ fn line(sign: Sign, title: impl Into<String>, text: impl Into<String>) -> Line {
 /// What can be done with it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Can {
-    /// The new Hearth can go beside it.
+    /// Brackhorn can go beside it.
     Move,
     /// It stopped partway (a power cut): it can go on, or be taken out.
     GoOn,
-    /// The new Hearth is there already: it can be started once more, or taken out.
+    /// Brackhorn is there already: it can be started once more, or taken out.
     There,
     /// A home server: not yet (the owner decides about "anyway").
     Server,
@@ -45,7 +45,7 @@ pub struct Page {
     pub side_title: &'static str,
     pub side: Vec<Line>,
     pub model: String,
-    /// Bytes: what's used now, what's free after, and what the new Hearth gets.
+    /// Bytes: what's used now, what's free after, and what Brackhorn gets.
     pub used: u64,
     pub left: u64,
     pub takes: u64,
@@ -85,10 +85,10 @@ pub fn page(s: &Value) -> Page {
         let things: Vec<String> = [count(n(&c["networks"]), "Wi-Fi network", "Wi-Fi networks"), count(n(&c["bluetooth"]), "Bluetooth device", "Bluetooth devices"), count(n(&c["printers"]), "printer", "printers")].into_iter().flatten().collect();
         comes.push(if things.is_empty() { line(Sign::Yes, "The PC's name and time zone", format!("{} · {}", c["name"].as_str().unwrap_or(""), c["timezone"].as_str().unwrap_or(""))) } else { line(Sign::Yes, things.join(", "), "Also the PC's name and time zone") });
         if c["browser"] == true {
-            comes.push(line(Sign::Yes, "Your browser, as a copy", "What you add in it stays in the new Hearth if you go back"));
+            comes.push(line(Sign::Yes, "Your browser, as a copy", "What you add in it stays in Brackhorn if you go back"));
         }
         if let Some(t) = count(n(&c["flathubApps"]), "app from Flathub, in the version you have", "apps from Flathub, in the version you have") {
-            comes.push(line(Sign::Yes, t, if n(&c["flathubApps"]) == 1 { "Its updates wait until you've chosen which Hearth to keep" } else { "Their updates wait until you've chosen which Hearth to keep" }));
+            comes.push(line(Sign::Yes, t, if n(&c["flathubApps"]) == 1 { "Its updates wait until you've chosen which one to keep" } else { "Their updates wait until you've chosen which one to keep" }));
         }
         if let Some(t) = list("server").iter().find(|x| x["name"].as_str().is_some_and(|n| n.starts_with("What the server apps keep"))) {
             comes.push(line(Sign::Yes, "What your server apps keep, as a copy", format!("Hardly any room now, up to {} more as it changes. New things stay here if you go back.", small(n(&t["bytes"])))));
@@ -117,7 +117,7 @@ pub fn page(s: &Value) -> Page {
                     None => why.push((w, vec![name])),
                 }
             }
-            v.extend(why.into_iter().map(|(w, n)| line(Sign::No, n.join(", "), if w.contains(':') { w } else { format!("{w}. {} on the Hearth you have now.", if n.len() == 1 { "It stays" } else { "They stay" }) })));
+            v.extend(why.into_iter().map(|(w, n)| line(Sign::No, n.join(", "), if w.contains(':') { w } else { format!("{w}. {} on Hearth OS.", if n.len() == 1 { "It stays" } else { "They stay" }) })));
             v.extend(stays);
             ("Your home server", v)
         }
@@ -126,18 +126,18 @@ pub fn page(s: &Value) -> Page {
     };
     let cant = list("serverApps").iter().filter(|p| p["starts"] != true).count();
     let (title, lead) = match can {
-        Can::Move => ("This PC is ready for the new Hearth".to_string(), "It goes beside the Hearth OS you have now. That one keeps starting until you say “Keep using this one”.".to_string()),
-        Can::GoOn => ("The new Hearth isn't all there yet".into(), "It stopped partway, maybe when the power went. Your files are as they were. It can go on from where it was, or be taken out again.".into()),
-        Can::There => ("The new Hearth is on this PC already".into(), "It's beside the Hearth OS you had. It can be started once more, or taken out again.".into()),
+        Can::Move => ("This PC is ready for Brackhorn".to_string(), "It goes beside the Hearth OS you have now. That one keeps starting until you say “Keep using this one”.".to_string()),
+        Can::GoOn => ("Brackhorn isn't all there yet".into(), "It stopped partway, maybe when the power went. Your files are as they were. It can go on from where it was, or be taken out again.".into()),
+        Can::There => ("Brackhorn is on this PC already".into(), "It's beside the Hearth OS you had. It can be started once more, or taken out again.".into()),
         Can::Server => (
             "This PC is a home server".into(),
             match cant {
-                0 => "Not all of it was tried on the new Hearth yet, so we'd leave this PC as it is for now.".into(),
-                1 => "One part of it can't run on the new Hearth yet, so we'd leave this PC as it is for now.".into(),
-                n => format!("{} parts of it can't run on the new Hearth yet, so we'd leave this PC as it is for now.", ["Two", "Three", "Four", "Five", "Six"].get(n - 2).map_or(n.to_string(), |w| w.to_string())),
+                0 => "Not all of it was tried on Brackhorn yet, so we'd leave this PC as it is for now.".into(),
+                1 => "One part of it can't run on Brackhorn yet, so we'd leave this PC as it is for now.".into(),
+                n => format!("{} parts of it can't run on Brackhorn yet, so we'd leave this PC as it is for now.", ["Two", "Three", "Four", "Five", "Six"].get(n - 2).map_or(n.to_string(), |w| w.to_string())),
             },
         ),
-        Can::Not => ("This PC isn't ready for the new Hearth".into(), "Nothing was changed. When what's below is out of the way, look again.".into()),
+        Can::Not => ("This PC isn't ready for Brackhorn".into(), "Nothing was changed. When what's below is out of the way, look again.".into()),
     };
     let (size, free, takes) = (n(&s["size"]), n(&s["free"]), n(&s["take"]));
     Page { can, title, lead, comes, side_title, side, model: s["model"].as_str().filter(|m| !m.is_empty()).unwrap_or("this drive").into(), used: size.saturating_sub(free), left: free.saturating_sub(takes), takes, free }
@@ -150,14 +150,14 @@ fn small(b: u64) -> String {
 
 impl Page {
     pub fn room(&self) -> String {
-        // (in whole GB what's free now, less the new Hearth's part, has to be what's free after)
+        // (in whole GB what's free now, less Brackhorn's part, has to be what's free after)
         const G: u64 = 1_000_000_000;
         let whole = |b: u64| (b + G / 2) / G;
         let after = if self.free >= 10 * G { whole(self.free).saturating_sub(whole(self.takes)) * G } else { self.left };
         if self.takes > 0 { format!("{} free now, {} after", gb(&json!(self.free)), gb(&json!(after))) } else { format!("{} free, and it stays so", gb(&json!(self.free))) }
     }
     pub fn new_room(&self) -> String {
-        if self.takes > 0 { format!("The new Hearth, {}", gb(&json!(self.takes))) } else { "The new Hearth, in room that nothing uses".into() }
+        if self.takes > 0 { format!("Brackhorn, {}", gb(&json!(self.takes))) } else { "Brackhorn, in room that nothing uses".into() }
     }
 }
 
@@ -167,7 +167,7 @@ pub fn example(server: bool) -> Value {
     let mut v = json!({"model": "Samsung SSD 980 PRO 1TB", "disk": "/dev/nvme0n1", "id": "a", "uuid": "u", "state": "new", "size": 958 * g, "free": 412 * g, "take": 37 * g,
         "people": [{"name": "chris", "full": "Chris", "admin": true}], "stops": [],
         "comes": {"networks": 3, "bluetooth": 4, "printers": 1, "browser": true, "flathubApps": 12, "deckyPlugins": 4, "name": "tower", "timezone": "America/Chicago"},
-        "stays": [{"kind": "mid", "title": "2 apps from the Hearth Store", "text": "Get them again: Bottles, OBS. Their settings are there."}, {"kind": "no", "title": "1 package you added (.deb)", "text": "htop"}]});
+        "stays": [{"kind": "mid", "title": "2 apps from the Store", "text": "Get them again: Bottles, OBS. Their settings are there."}, {"kind": "no", "title": "1 package you added (.deb)", "text": "htop"}]});
     if server {
         v["stays"] = json!([]);
         v["comes"]["deckyPlugins"] = 0.into();
@@ -175,7 +175,7 @@ pub fn example(server: bool) -> Value {
         v["serverStarts"] = "Your home server starts here too, with the same settings. Nothing is open to your network that isn't open now.".into();
         v["server"] = json!([{"name": "What the server apps keep, as a copy", "bytes": 84 * g}]);
         let part = |n: &str, why: &str| json!({"name": n, "starts": why.is_empty(), "why": why});
-        v["serverApps"] = json!([part("Shared folders", ""), part("Vaultwarden", ""), part("Jellyfin", ""), part("Nextcloud", ""), part("Immich", "Didn't start when it was tried"), part("Your UPS", "Not in the new Hearth yet: only the one you have now turns off in time")]);
+        v["serverApps"] = json!([part("Shared folders", ""), part("Vaultwarden", ""), part("Jellyfin", ""), part("Nextcloud", ""), part("Immich", "Didn't start when it was tried"), part("Your UPS", "Not in Brackhorn yet: only Hearth OS turns off in time")]);
     }
     v
 }
@@ -187,20 +187,20 @@ mod tests {
     #[test]
     fn the_page_says_what_the_board_says_for_the_boards_pc() {
         let p = page(&example(false));
-        assert_eq!((p.can, p.title.as_str(), p.lead.as_str()), (Can::Move, "This PC is ready for the new Hearth", "It goes beside the Hearth OS you have now. That one keeps starting until you say “Keep using this one”."));
+        assert_eq!((p.can, p.title.as_str(), p.lead.as_str()), (Can::Move, "This PC is ready for Brackhorn", "It goes beside the Hearth OS you have now. That one keeps starting until you say “Keep using this one”."));
         let t: Vec<&str> = p.comes.iter().map(|l| l.title.as_str()).collect();
         assert_eq!(t, ["Your files and games, where they are", "You and your password", "Your settings, looks and saved passwords", "3 Wi-Fi networks, 4 Bluetooth devices, 1 printer", "Your browser, as a copy", "12 apps from Flathub, in the version you have", "Decky and its 4 plugins"]);
         assert_eq!(p.comes[1].text, "Chris · the way you sign in stays");
         assert_eq!((p.side_title, p.side[0].sign, p.side[1].sign, p.side[1].text.as_str()), ("What doesn't come along", Sign::Mind, Sign::No, "htop"));
-        assert_eq!((p.room().as_str(), p.new_room().as_str()), ("412 GB free now, 375 GB after", "The new Hearth, 37 GB"));
+        assert_eq!((p.room().as_str(), p.new_room().as_str()), ("412 GB free now, 375 GB after", "Brackhorn, 37 GB"));
         let mut v = example(false);
         (v["free"], v["take"]) = (64_400_000_000u64.into(), 36_600_000_000u64.into());
-        assert_eq!((page(&v).room().as_str(), page(&v).new_room().as_str()), ("64 GB free now, 27 GB after", "The new Hearth, 37 GB"));
+        assert_eq!((page(&v).room().as_str(), page(&v).new_room().as_str()), ("64 GB free now, 27 GB after", "Brackhorn, 37 GB"));
         let p = page(&example(true));
-        assert_eq!((p.can, p.title.as_str(), p.lead.as_str()), (Can::Server, "This PC is a home server", "Two parts of it can't run on the new Hearth yet, so we'd leave this PC as it is for now."));
+        assert_eq!((p.can, p.title.as_str(), p.lead.as_str()), (Can::Server, "This PC is a home server", "Two parts of it can't run on Brackhorn yet, so we'd leave this PC as it is for now."));
         let t: Vec<(&str, &str)> = p.side.iter().map(|l| (l.title.as_str(), l.text.as_str())).collect();
         assert_eq!(t, [("Your home server starts here too, with the same settings", "Nothing is open to your network that isn't open now"), ("Shared folders, Vaultwarden, Jellyfin, Nextcloud", "With their data, people and passwords"),
-            ("Immich", "Didn't start when it was tried. It stays on the Hearth you have now."), ("Your UPS", "Not in the new Hearth yet: only the one you have now turns off in time")]);
+            ("Immich", "Didn't start when it was tried. It stays on Hearth OS."), ("Your UPS", "Not in Brackhorn yet: only Hearth OS turns off in time")]);
         assert_eq!(p.comes.last().unwrap().text, "Hardly any room now, up to 84 GB more as it changes. New things stay here if you go back.");
     }
 
