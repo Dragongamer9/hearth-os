@@ -1,7 +1,7 @@
 //! The vault: any folder of Markdown notes (by default the clone of hearth-workspace). Read once when it opens and
 //! again only when something changed (a save, a sync); nothing watches it in the background.
 //!
-//! The workspace's layout (its CLAUDE.md) is understood: `<project>/<kind>/<item>/`, the daily logs in `log/`, and the
+//! The workspace's layout (its rules) is understood: `<project>/<kind>/<item>/`, the daily logs in `log/`, and the
 //! top files (INDEX.md is Home). Links are `[[links]]` and, since the workspace's own notes name items by their path
 //! (`hearth/mockups/hearth-store`), a note that mentions an item's path links to it too ("log mentions").
 

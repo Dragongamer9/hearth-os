@@ -100,9 +100,6 @@ through hearth-admin with the admin password, once per job.
      checked to mean the same apart from Hearth's part, and is atomic with a .bak (red flag 9). Test starts the
      connector exactly as ChatGPT's settings say, introduces itself the way Codex does, and asks for the tools and
      `pc_facts` (red flag 18).
-   - **The rules**: Codex reads `AGENTS.md`, Claude reads `CLAUDE.md`. `AGENTS.md` is made from `CLAUDE.md` by
-     `tools/agents-md.py` (a short note for the other AIs, then CLAUDE.md word for word) and `test_agents_md.py` fails
-     when they differ; hearth-workspace, hearth-engine and the AI Command Center do the same.
 
 5. **Using the PC** (`screen.rs`): seeing the screen and using the mouse and keyboard for what has no setting. On
    labwc: screen pictures through the portal Mantel already answers, input through a uinput device Hearth makes (the
