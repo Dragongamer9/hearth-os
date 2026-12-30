@@ -88,6 +88,8 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let p = Parts::here();
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
+    // (path and run come before every start of an app: only what goes wrong with those is a line)
+    let did = hearth_init::did::begin("store-part", &args, &["path", "run", "status", "ok", ""], &["path", "run", "failed", "install", "remove", "previous", "retry"]);
     let r: Result<(), String> = match a.as_slice() {
         ["path", id, builtin] => {
             println!("{}", p.chosen(id, builtin));
@@ -124,6 +126,7 @@ fn main() {
             exit(2)
         }
     };
+    did.end(&r);
     if let Err(e) = r {
         eprintln!("hearth-part: {e}");
         exit(1);

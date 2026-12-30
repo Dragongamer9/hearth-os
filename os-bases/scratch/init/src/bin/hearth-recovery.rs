@@ -49,7 +49,10 @@ fn out(r: Result<(), &str>) -> Result<(), String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args.iter().map(String::as_str).collect::<Vec<_>>()) {
+    let did = hearth_init::did::begin("recovery", &args, &["scan", "health", "factory-check", "copy-targets", "wifi-list", "net-status"], &["set-default", "update"]);
+    let r = run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    did.end(&r);
+    match r {
         Ok((long, v)) => println!("{}{v}", if long { "result: " } else { "" }),
         Err(e) => {
             println!("error: {e}");

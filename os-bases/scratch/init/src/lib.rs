@@ -4,6 +4,7 @@ pub mod btrfs;
 pub mod cgroup;
 pub mod control;
 pub mod crash;
+pub mod did;
 pub mod drives;
 pub mod early;
 pub mod elf;

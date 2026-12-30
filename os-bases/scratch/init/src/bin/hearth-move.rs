@@ -28,6 +28,7 @@ fn told(args: &[String]) -> Result<Value, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let did = hearth_init::did::begin("move", &args, &["look", "status", "changed", "list", "sure"], &[]);
     let r = match args.first().map(String::as_str) {
         Some("look") => {
             println!("{}", moving::look(args.iter().any(|a| a == "--read-all")));
@@ -55,6 +56,7 @@ fn main() {
         Some("back") => moving::put_first(false).map(|r| println!("result: {r}")),
         _ => Err("hearth-move look [--read-all] | run | undo | keep | back | status | changed | restore PERSON/FILE".into()),
     };
+    did.end(&r);
     if let Err(e) = r {
         println!("error: {e}");
         std::process::exit(1);

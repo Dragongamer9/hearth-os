@@ -8,7 +8,6 @@ permissions: { contents: read, actions: read }
 concurrency: { group: stick-try-keys, cancel-in-progress: true }
 jobs:
   rust:
-    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -157,4 +156,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: apps-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
-# 3eda4cbc1
+# 4e5748548
