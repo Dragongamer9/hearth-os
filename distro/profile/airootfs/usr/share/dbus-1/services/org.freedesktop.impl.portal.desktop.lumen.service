@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.lumen
+Exec=/usr/bin/lumen-portal

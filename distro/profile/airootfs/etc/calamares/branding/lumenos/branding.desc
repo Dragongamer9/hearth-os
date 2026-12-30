@@ -1,0 +1,37 @@
+---
+componentName: lumenos
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName: lumenOS
+    shortProductName: lumenOS
+    version: "2026.10"
+    shortVersion: "2026.10"
+    versionedName: lumenOS 2026.10
+    shortVersionedName: lumenOS 2026.10
+    bootloaderEntryName: lumenOS
+    productUrl: https://gitea.com/slycat555/lumen
+    supportUrl: https://gitea.com/slycat555/lumen/issues
+    knownIssuesUrl: https://gitea.com/slycat555/lumen/issues
+    releaseNotesUrl: https://gitea.com/slycat555/lumen
+
+images:
+    productIcon: "lumenos-sidebar.svg"
+    productLogo: "lumenos-sidebar.svg"
+    productWelcome: "lumenos-wordmark.svg"
+
+# Windows 10 dark sidebar with the default Lumen accent.
+style:
+    SidebarBackground: "#1E1E1E"
+    SidebarText: "#FFFFFF"
+    SidebarTextCurrent: "#FFFFFF"
+    SidebarBackgroundCurrent: "#0078D7"
+
+slideshow: "show.qml"
+slideshowAPI: 2

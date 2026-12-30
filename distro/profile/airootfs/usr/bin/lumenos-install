@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the installer as root on the live user's Wayland display.
+# Live image only: the installer removes this file from the installed system.
+exec sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,XDG_CURRENT_DESKTOP,LANG \
+    QT_QPA_PLATFORM=wayland calamares "$@"

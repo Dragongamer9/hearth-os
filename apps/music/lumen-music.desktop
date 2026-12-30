@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Music
+Comment=Play music files
+Exec=lumen-music %f
+Icon=lumen-music
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=Music;Songs;Player;Audio;
+MimeType=audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/opus;audio/mp4;audio/x-wav;audio/wav;audio/aac;

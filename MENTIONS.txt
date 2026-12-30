@@ -1,0 +1,3 @@
+./src/ui/default_apps.rs:219:        let before = "\n[Added Associations]\nvideo/mp4=other.desktop;\n\n[Default Applications]\nx-scheme-handler/claude-cli=claude.desktop\nvideo/mp4=old.desktop\n# note
+./src/ui/default_apps.rs:223:        assert_eq!(listed_defaults(&after, "x-scheme-handler/claude-cli"), ["claude.desktop"]);
+./apps/terminal/src/render.rs:363:    /// The Claude Code logo: solid cells must touch with no seam between them.

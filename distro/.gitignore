@@ -1,0 +1,9 @@
+out/
+localrepo/
+prebuilt/
+# Staged by build-iso.sh
+profile/airootfs/usr/bin/lumen
+profile/airootfs/usr/bin/lumen-*
+!profile/airootfs/usr/bin/lumen-session
+profile/airootfs/usr/share/icons/Lumen/
+profile/airootfs/etc/skel/.config/lumen/config.toml

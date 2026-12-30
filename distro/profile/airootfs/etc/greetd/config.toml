@@ -1,0 +1,11 @@
+# Live image: sign straight into Lumen; logging out shows the login screen.
+[terminal]
+vt = 1
+
+[initial_session]
+command = "/usr/bin/lumen-session"
+user = "liveuser"
+
+[default_session]
+command = "/usr/bin/lumen --greeter"
+user = "greeter"

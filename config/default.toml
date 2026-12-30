@@ -1,0 +1,49 @@
+# Lumen configuration. Changes apply on next login (or restart of the nested window).
+
+workspaces = 4
+
+# Render X11 apps (Steam, older Qt/GTK apps) at native resolution instead of upscaling them.
+xwayland_native_scaling = true
+
+# Apps pinned as tiles in the start menu (desktop file ids or name fragments).
+# pinned = ["org.mozilla.firefox", "com.valvesoftware.Steam", "org.kde.dolphin"]
+
+# Commands started with the session.
+# autostart = ["nm-applet"]
+
+[appearance]
+# The Material You palette is generated from the wallpaper unless `accent` is set.
+# wallpaper = "~/Pictures/wallpaper.jpg"
+accent = "#FFB900"
+scheme = "tonal-spot"   # tonal-spot, vibrant, expressive, neutral, fidelity, content, monochrome
+dark = false
+animations = true       # window, menu and workspace animations
+corner_radius = 12
+cursor_theme = "Adwaita" # GNOME's default; other installed XCursor themes also work
+cursor_size = 24
+# font = "Noto Sans"
+# icon_theme = "breeze-dark"
+
+[input]
+# keyboard_layout = "us"
+repeat_delay = 300
+repeat_rate = 30
+natural_scroll = false
+tap_to_click = true
+# Neutral speed with adaptive acceleration, similar to Windows pointer precision.
+pointer_accel = 0.0
+accel_profile = "adaptive"
+
+[apps]
+# terminal = "konsole"
+# browser = "firefox"
+# files = "dolphin"
+
+# Per-display settings, keyed by connector name.
+[display.DP-1]
+scale = 2.0
+vrr = "auto"            # auto (fullscreen only), on, off
+hdr = false             # toggle live with Super+Shift+H or the HDR chip on the taskbar
+sdr_white_nits = 250    # brightness of normal (SDR) content while HDR is on
+# peak_nits = 1000      # override the panel peak from EDID
+# mode = "3840x2160@240"

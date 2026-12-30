@@ -1,0 +1,7 @@
+# Lumen's login screen.
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/bin/lumen --greeter"
+user = "greeter"

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=lumenOS
+Comment=lumenOS desktop session
+Exec=/usr/bin/lumen-session
+Type=Application
+DesktopNames=Lumen

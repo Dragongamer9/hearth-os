@@ -1,0 +1,15 @@
+[package]
+name = "lumen-videos"
+version = "0.1.0"
+edition = "2024"
+description = "Lumen Videos: a video player built on ffmpeg"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+lumen-app = { path = "../../crates/lumen-app" }
+tiny-skia = "0.12"
+serde_json = "1"
+
+[build-dependencies]
+cc = "1"
+pkg-config = "0.3"

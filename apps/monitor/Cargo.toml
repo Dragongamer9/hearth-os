@@ -1,0 +1,11 @@
+[package]
+name = "lumen-monitor"
+version = "0.1.0"
+edition = "2024"
+description = "Native Windows 10-style Lumen Task Manager"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+lumen-app = { path = "../../crates/lumen-app" }
+libc = "0.2"
+tiny-skia = "0.12"

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Network Manager
+Comment=Manage Wi-Fi connections
+Exec=lumen-network
+Icon=network-wireless
+Terminal=false
+Categories=Settings;Network;
+Keywords=Wi-Fi;Wireless;Network;Internet;

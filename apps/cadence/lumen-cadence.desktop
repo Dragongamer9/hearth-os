@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Cadence
+GenericName=Music Streaming
+Comment=Stream any song, album or playlist from YouTube Music
+Exec=lumen-cadence %u
+Icon=lumen-cadence
+Terminal=false
+Categories=AudioVideo;Audio;Music;Player;
+Keywords=music;spotify;youtube;stream;playlist;album;artist;
+StartupWMClass=lumen-cadence

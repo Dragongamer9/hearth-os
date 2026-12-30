@@ -1,0 +1,12 @@
+#!/bin/sh
+# Calamares runs this in the target after creating the user account.
+set -e
+# The desktop leaves its theme in /var/lib/lumen for the login screen.
+user=$(awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }' /etc/passwd)
+[ -n "$user" ] && chown "$user" /var/lib/lumen
+chmod 755 /var/lib/lumen
+pacman-key --init
+pacman-key --populate archlinux
+# The installer and its KDE libraries belong to the live image only.
+pacman -Rns --noconfirm calamares || true
+rm -rf /etc/calamares /usr/lib/lumenos

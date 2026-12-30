@@ -1,0 +1,55 @@
+[workspace]
+members = [".", "apps/terminal", "apps/files", "apps/calculator", "apps/notepad", "apps/viewer", "apps/archives", "apps/videos", "apps/music", "apps/cadence", "apps/screenshot", "apps/picker", "apps/portal", "apps/bluetooth", "apps/network", "apps/monitor", "apps/recorder", "apps/update", "apps/gtk-theme", "apps/installer", "crates/lumen-ui", "crates/lumen-app"]
+
+[package]
+name = "lumen"
+version = "0.1.0"
+edition = "2024"
+description = "A minimal Wayland desktop with Material You theming, VRR and HDR"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+serde_json = "1"
+smithay = { git = "https://github.com/Smithay/smithay.git", rev = "24647fc8d00131eb7f388efed26e35ea316b0018", default-features = false, features = [
+    "backend_drm",
+    "backend_gbm",
+    "backend_libinput",
+    "backend_udev",
+    "backend_session_libseat",
+    "backend_winit",
+    "backend_egl",
+    "desktop",
+    "renderer_gl",
+    "wayland_frontend",
+    "xwayland",
+] }
+smithay-drm-extras = { git = "https://github.com/Smithay/smithay.git", rev = "24647fc8d00131eb7f388efed26e35ea316b0018", default-features = false }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+material-colors = { version = "0.5", features = ["quantize"] }
+resvg = "0.49"
+ab_glyph = "0.2"
+fontdb = "0.24"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+xcursor = "0.3"
+chrono = "0.4"
+async-channel = "2"
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+thiserror = "2"
+lumen-ui = { path = "crates/lumen-ui" }
+
+[dev-dependencies]
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+
+[profile.release]
+lto = "thin"
+debug = "line-tables-only"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

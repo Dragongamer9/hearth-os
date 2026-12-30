@@ -1,0 +1,10 @@
+[package]
+name = "lumenos-install"
+version = "0.1.0"
+edition = "2024"
+description = "Graphical installer for lumenOS"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+lumen-app = { path = "../../crates/lumen-app" }
+serde_json = "1"

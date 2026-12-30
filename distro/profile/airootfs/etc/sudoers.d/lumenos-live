@@ -1,0 +1,2 @@
+# Live image only: the installer removes this file.
+liveuser ALL=(ALL:ALL) NOPASSWD: ALL

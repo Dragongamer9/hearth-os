@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Comment=View images and PDF documents
+Exec=lumen-viewer %f
+Icon=image-viewer
+Terminal=false
+Categories=Graphics;Viewer;
+Keywords=Photos;Images;Pictures;PDF;Viewer;
+MimeType=image/jpeg;image/png;image/webp;image/gif;image/bmp;image/tiff;image/svg+xml;image/avif;image/heif;image/jxl;application/pdf;

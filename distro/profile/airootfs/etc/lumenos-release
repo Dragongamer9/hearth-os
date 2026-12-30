@@ -1,0 +1,9 @@
+NAME="lumenOS"
+PRETTY_NAME="lumenOS"
+ID=lumenos
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="0;34"
+HOME_URL="https://gitea.com/slycat555/lumen"
+SUPPORT_URL="https://gitea.com/slycat555/lumen/issues"
+LOGO=lumenos

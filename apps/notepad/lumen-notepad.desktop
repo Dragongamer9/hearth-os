@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Notepad
+Comment=Edit plain text files
+Exec=lumen-notepad %f
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=Text;Editor;Notes;Write;
+MimeType=text/plain;text/markdown;text/x-log;text/csv;application/json;

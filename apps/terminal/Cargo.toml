@@ -1,0 +1,15 @@
+[package]
+name = "lumen-terminal"
+version = "0.1.0"
+edition = "2024"
+description = "Lumen's terminal emulator"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+alacritty_terminal = "0.26"
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
+ab_glyph = "0.2"
+tiny-skia = "0.11"
+serde_json = "1"
+lumen-ui = { path = "../../crates/lumen-ui" }
+lumen-app = { path = "../../crates/lumen-app" }

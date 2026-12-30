@@ -1,0 +1,9 @@
+[package]
+name = "lumen-calculator"
+version = "0.1.0"
+edition = "2024"
+description = "Lumen Calculator, a Rust port of GNOME Calculator's design"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+lumen-app = { path = "../../crates/lumen-app" }

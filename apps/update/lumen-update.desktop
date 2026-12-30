@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lumen Update
+Comment=Update lumenOS and your apps
+Exec=lumen-update
+Icon=lumen-update
+Terminal=false
+Categories=System;Settings;
+Keywords=Update;Upgrade;System;Software;
+StartupWMClass=lumen-update

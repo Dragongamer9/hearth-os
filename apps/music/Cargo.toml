@@ -1,0 +1,11 @@
+[package]
+name = "lumen-music"
+version = "0.1.0"
+edition = "2024"
+description = "Lumen Music: a simple music player built on ffmpeg"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+lumen-app = { path = "../../crates/lumen-app" }
+serde_json = "1"
+tiny-skia = "0.12"

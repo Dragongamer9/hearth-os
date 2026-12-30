@@ -1,0 +1,42 @@
+pkgname=localsend
+pkgver=1.18.2
+pkgrel=2
+pkgdesc='Share files with nearby devices over the local network'
+arch=('x86_64')
+url='https://localsend.org'
+license=('Apache-2.0')
+depends=('gtk3' 'libdbusmenu-gtk3' 'libstdc++' 'glibc')
+source=("https://github.com/localsend/localsend/releases/download/v${pkgver}/LocalSend-${pkgver}-linux-x86-64.tar.gz"
+        "https://github.com/localsend/localsend/releases/download/v${pkgver}/LocalSend-${pkgver}-linux-x86-64.AppImage")
+sha256sums=('287690a9a8eb6da9c83cc97b3e3030ac67daf32a7331fcf307d0939300658d16'
+            '19f21613d1834f6caa69517113670461a3f10b80a2a315f86548c0663d9c0aaf')
+noextract=("LocalSend-${pkgver}-linux-x86-64.AppImage")
+options=(!strip !debug)
+prepare() {
+    chmod +x "LocalSend-${pkgver}-linux-x86-64.AppImage"
+    "./LocalSend-${pkgver}-linux-x86-64.AppImage" --appimage-extract >/dev/null
+}
+package() {
+    install -d "$pkgdir/opt/localsend" "$pkgdir/usr/bin"
+    cp -a data lib localsend_app "$pkgdir/opt/localsend/"
+    # Upstream Flutter plugins target the Ayatana ABI bundled by its AppImage.
+    # Keep those three libraries private instead of replacing system libraries.
+    cp -a squashfs-root/usr/lib/x86_64-linux-gnu/libayatana-*.so* "$pkgdir/opt/localsend/lib/"
+    install -m755 /dev/stdin "$pkgdir/usr/bin/localsend" <<'WRAPPER'
+#!/bin/sh
+export LD_LIBRARY_PATH="/opt/localsend/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /opt/localsend/localsend_app "$@"
+WRAPPER
+    install -Dm644 data/flutter_assets/assets/img/logo-256.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/localsend.png"
+    install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/localsend.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=LocalSend
+Comment=Share files with nearby devices
+Exec=localsend
+Icon=localsend
+Terminal=false
+Categories=Network;FileTransfer;
+StartupWMClass=localsend_app
+DESKTOP
+}

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Calamares runs this in the target after unpacking the live root and removing
+# liveuser, before the initramfs is generated: it turns the copy of the live
+# image into an ordinary installed system.
+set -e
+# mkarchiso empties /boot; the kernel package keeps its image with the modules.
+kernel=$(ls -d /usr/lib/modules/*/vmlinuz | head -n1)
+cp "$kernel" /boot/vmlinuz-linux
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+# Live-session conveniences.
+rm -f /etc/sudoers.d/lumenos-live /etc/polkit-1/rules.d/49-lumenos-live.rules \
+      /usr/share/applications/lumenos-install.desktop /usr/bin/lumenos-install
+mv -f /etc/greetd/lumenos-installed.toml /etc/greetd/config.toml

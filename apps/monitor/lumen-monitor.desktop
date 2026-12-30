@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Comment=Monitor processes and system performance
+Exec=lumen-monitor
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=Task;Manager;Processes;CPU;Memory;Performance;Monitor;

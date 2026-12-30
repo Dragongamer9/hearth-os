@@ -1,0 +1,4 @@
+/target
+/shots
+__pycache__/
+*.pyc

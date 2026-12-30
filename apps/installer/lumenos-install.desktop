@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install lumenOS
+Comment=Install lumenOS on this computer
+Exec=lumenos-install
+Icon=lumenos
+Terminal=false
+Categories=System;
+StartupWMClass=lumenos-install

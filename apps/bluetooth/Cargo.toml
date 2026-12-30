@@ -1,0 +1,11 @@
+[package]
+name = "lumen-bluetooth"
+version = "0.1.0"
+edition = "2024"
+description = "Native Lumen Bluetooth manager"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+lumen-app = { path = "../../crates/lumen-app" }
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+async-channel = "2"

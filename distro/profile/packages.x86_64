@@ -1,0 +1,73 @@
+# Live boot
+base
+linux
+linux-firmware
+sof-firmware
+amd-ucode
+intel-ucode
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+# Installer (live image only; removed from the installed system)
+calamares
+grub
+efibootmgr
+os-prober
+dosfstools
+e2fsprogs
+btrfs-progs
+ntfs-3g
+# Session
+greetd
+seatd
+sudo
+polkit
+networkmanager
+mesa
+vulkan-radeon
+vulkan-intel
+libinput
+libxkbcommon
+xorg-xwayland
+xorg-xrdb
+xsettingsd
+xdg-desktop-portal
+xdg-utils
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+# Used by Lumen's apps: Videos (ffmpeg/ffprobe), Photos and Files (PDF pages)
+ffmpeg
+poppler
+# Fonts for third-party apps (Lumen embeds its own)
+noto-fonts
+noto-fonts-emoji
+# Everyday tools
+firefox
+nano
+less
+man-db
+
+# Current native Lumen desktop, built from the tested source commit
+lumen-desktop
+# App store, local sharing and distribution identity
+bazaar
+localsend
+flatpak
+fastfetch
+# Connectivity and practical installed-system tools
+bluez
+bluez-utils
+pipewire-audio
+xdg-desktop-portal-gtk
+adwaita-cursors
+network-manager-applet
+cryptsetup
+lvm2
+xfsprogs
+zram-generator
+
+# Calamares offline image extraction
+squashfs-tools
+rsync

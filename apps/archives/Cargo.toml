@@ -1,0 +1,16 @@
+[package]
+name = "lumen-archives"
+version = "0.1.0"
+edition = "2024"
+description = "Lumen Archives: open, extract and create archives"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+lumen-app = { path = "../../crates/lumen-app" }
+zip = { version = "6", default-features = false, features = ["deflate"] }
+tar = "0.4"
+flate2 = "1"
+lzma-rs = "0.3"
+bzip2 = "0.6"
+ruzstd = "0.9"
+sevenz-rust2 = "0.24"
