@@ -29,6 +29,11 @@ Mantel runs on labwc or, from 1.14, on KWin. Everything about screens goes throu
 - **Night light** is Settings' own (`desktop.json`: `nightLight`, `nightTemp`, `nightMode`, `nightFrom`, `nightTo`);
   under KWin the shell copies it into KWin's Night Light whenever it changes.
 - **Tearing** is in `screens.json` (`tearing`) and copied into kwinrc.
+- **Games open on** (labwc): `screens.json` `gamesScreen`, else the main screen, as Xwayland's primary
+  (`hearth_xprimary.py`: RandR's SetOutputPrimary, never a resize, and read back). Mantel's watcher (`hearth-screens
+  xwatch`) sets it on every new Xwayland and when a screen comes or goes; it waits for events and doesn't keep Xwayland
+  open. Never a cooler's screen: with nothing else on, there is no primary. A primary you set yourself stays until the
+  games screen changes. Tried in a virtual PC: `.github/workflows/games-screen-vm.yml`.
 
 ## Keep or go back
 

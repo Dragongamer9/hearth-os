@@ -3,6 +3,7 @@ the saved settings (screens.json + display.sh: never lost, never written by read
 with defaults), restore at start (no unlisted mode, never every screen off), KWin's Night Light / tearing in kwinrc,
 screenshots' pictures, and the pages and helpers that use it."""
 import contextlib
+import fcntl
 import importlib.machinery
 import io
 import importlib.util
@@ -10,7 +11,11 @@ import json
 import os
 import pathlib
 import struct
+import subprocess
+import sys
 import tempfile
+import time
+import types
 import unittest
 import zlib
 from unittest import mock
@@ -879,6 +884,49 @@ class Wiring(unittest.TestCase):
             hs.KWIN_CAST = old
 
 
+class PretendX:
+    """python-xlib's Display, as far as hearth_xprimary uses it: an Xwayland with these outputs and no primary."""
+    def __init__(self, outs):
+        self.outs, self.primary, self.asked, self.opened, self.closed = dict(outs), 0, [], 0, False
+        self.up, self.refuses, self.hangs = True, False, False
+
+    def modules(self):
+        lib, disp = types.ModuleType('Xlib'), types.ModuleType('Xlib.display')
+        disp.Display, lib.display = self.display, disp
+        return {'Xlib': lib, 'Xlib.display': disp}
+
+    def display(self, name):
+        self.opened += 1
+        if self.hangs:
+            time.sleep(30)
+        return self
+
+    def set_primary(self, i):
+        self.asked.append(i)
+        if not self.refuses:
+            self.primary = i
+
+    def has_extension(self, name):
+        return name in ('RANDR', 'XFIXES')
+
+    def screen(self):
+        ns = types.SimpleNamespace
+        return ns(root=ns(xrandr_get_screen_resources_current=lambda: ns(outputs=list(self.outs.values()), config_timestamp=1),
+                          xrandr_get_output_primary=lambda: ns(output=self.primary), xrandr_set_output_primary=self.set_primary))
+
+    def xrandr_get_output_info(self, i, stamp):
+        return types.SimpleNamespace(connection=0, crtc=i + 100, name=next(n for n, k in self.outs.items() if k == i))
+
+    def sync(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+
+REAL_RUNNING = hs.xp.running
+
+
 class GamesScreen(Base):
     """The owner's PC, Dec 11, 2026: Xwayland had no primary, so Wine/Proton games opened on the cooler's 640x480 LCD
     at 0,0 (DP-3) and Skyrim kept drawing at 640 px on the TV. Hearth makes the games screen X's primary."""
@@ -888,21 +936,118 @@ class GamesScreen(Base):
         {'name': 'DP-1', 'description': 'LG', 'model': 'LG 27GP850', 'serial': '', 'enabled': True, 'cooler': False, 'main': False},
     ]
 
-    def xr(self, rc=0):
-        calls = []
-        def run(cmd, timeout=10, env=None):
-            calls.append((list(cmd), (env or {}).get('DISPLAY')))
-            return (rc, '', 'no' if rc else '') if cmd[0] == 'xrandr' else (127, '', '')
-        return run, calls
+    def setUp(self):
+        super().setUp()
+        self.x = PretendX({'DP-3': 66, 'HDMI-A-1': 64, 'DP-1': 65})
+        for p in (mock.patch.dict(sys.modules, self.x.modules()), mock.patch.dict(os.environ, {'DISPLAY': ':0', 'XDG_RUNTIME_DIR': self.d.name}),
+                  mock.patch.object(hs.xp, 'running', lambda d: 42 if self.x.up else 0)):
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_the_main_screen_not_the_cooler_is_x_primary(self):
-        run, calls = self.xr()
+        r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertEqual((r['screen'], r['done'], self.x.primary), ('HDMI-A-1', True, 64))
+        self.assertEqual(self.x.asked, [64], 'only SetOutputPrimary, once')
+        self.assertTrue(self.x.closed)
+
+    def test_no_xrandr_and_no_resize(self):
+        """The owner's PC, Dec 29, 2026: `xrandr --output HDMI-A-1 --primary` fails under Xwayland (BadMatch, RRSetScreenSize)."""
+        run = FakeRun()
         with mock.patch.object(hs, 'RUN', run):
+            hs.xprimary('labwc', live=self.LIVE)
+        self.assertEqual(run.calls, [])
+        for f in ('hearth-screens', 'hearth_xprimary.py'):
+            self.assertNotRegex((SHELL / f).read_text(), r"'xrandr'|\.xrandr_set_screen_(size|config)")
+
+    def test_it_says_what_xwayland_has_and_not_what_was_asked(self):
+        self.x.refuses = True
+        r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertFalse(r['done'])
+        self.assertIn('kept none', r['problem'])
+
+    def test_a_screen_xwayland_doesnt_have(self):
+        del self.x.outs['HDMI-A-1']
+        r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertFalse(r['done'])
+        self.assertIn('HDMI-A-1', r['problem'])
+
+    def test_only_the_coolers_screen_on_nothing_is_primary(self):
+        only = [dict(self.LIVE[0])]
+        self.x.primary = 66
+        r = hs.xprimary('labwc', live=only)
+        self.assertEqual((r['screen'], r['done'], self.x.primary), ('', False, 0))
+        hs.xprimary('labwc', live=only)
+        self.assertEqual(self.x.asked, [0], 'left at none')
+        self.assertTrue(hs.xprimary('labwc', live=self.LIVE)['done'], 'and the TV gets it when it is back')
+
+    def test_no_xwayland_isnt_started_for_it(self):
+        self.x.up = False
+        r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertFalse(r['done'])
+        self.assertIn('no X11 program', r['problem'])
+        self.assertEqual(self.x.opened, 0)
+        with open(hs.xp.lock_file(':0'), 'w') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
             r = hs.xprimary('labwc', live=self.LIVE)
-        self.assertEqual(r['screen'], 'HDMI-A-1')
-        self.assertTrue(r['done'])
-        self.assertEqual(calls[0][0], ['xrandr', '--output', 'HDMI-A-1', '--primary'])
-        self.assertTrue(calls[0][1], 'a DISPLAY is always given')
+        self.assertTrue(r['waiting'])
+        self.assertNotIn('problem', r)
+
+    def test_no_python_xlib_says_so(self):
+        with mock.patch.dict(sys.modules, {'Xlib': None, 'Xlib.display': None}):
+            r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertFalse(r['done'])
+        self.assertIn('python3-xlib', r['problem'])
+
+    def test_an_xwayland_that_doesnt_answer_never_hangs_it(self):
+        self.x.hangs = True
+        t = time.monotonic()
+        with mock.patch.object(hs.xp, 'limit', lambda s=0, f=hs.xp.limit: f(0.3)):
+            r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertLess(time.monotonic() - t, 3)
+        self.assertIn("didn't answer", r['problem'])
+
+    def test_your_own_xrandr_stays_until_the_games_screen_changes(self):
+        d = hs.xp.decide
+        self.assertIsNone(d('DP-1', 'HDMI-A-1', {'DP-3'}, 'HDMI-A-1'))
+        self.assertEqual(d('DP-1', 'HDMI-A-1', {'DP-3'}, 'DP-1'), 'HDMI-A-1', 'the TV is back')
+        self.assertEqual(d('DP-1', 'HDMI-A-1', {'DP-3'}, 'HDMI-A-1', force=True), 'HDMI-A-1', 'chosen in Settings')
+        self.assertEqual(d('DP-3', 'HDMI-A-1', {'DP-3'}, 'HDMI-A-1'), 'HDMI-A-1', 'never the cooler, whoever set it')
+        self.assertEqual(d('', 'HDMI-A-1', {'DP-3'}, 'HDMI-A-1'), 'HDMI-A-1', 'a new Xwayland')
+        self.assertIsNone(d('HDMI-A-1', 'HDMI-A-1', {'DP-3'}, ''))
+        self.assertIsNone(d('', '', {'DP-3'}, 'HDMI-A-1'))
+        self.assertEqual(d('DP-3', '', {'DP-3'}, 'HDMI-A-1'), '')
+
+    def test_a_new_xwayland_is_noticed_and_an_update_of_it_too(self):
+        prog = os.path.join(self.d.name, 'Xwayland')
+        for n in range(2):
+            with open(prog + '.new', 'w') as f:
+                f.write('#!/bin/sh\n')
+            os.chmod(prog + '.new', 0o755)
+            os.replace(prog + '.new', prog)          # (as an update does)
+            if not n:
+                s = hs.xp.Starts(prog)
+                self.addCleanup(os.close, s.fd)
+                self.assertFalse(s.read())
+            else:
+                self.assertTrue(s.read())
+                s.read()
+            self.assertFalse(s.read())
+            subprocess.run([prog], check=True)
+            self.assertTrue(s.read())
+
+    def test_found_by_its_display_without_connecting(self):
+        for pid, cmd in ((10, ['/usr/bin/Xwayland', ':1', '-rootless']), (11, ['/usr/bin/Xwayland', ':0', '-rootless']), (12, ['grep', 'Xwayland', ':2'])):
+            os.makedirs(os.path.join(self.d.name, 'proc', str(pid)))
+            pathlib.Path(self.d.name, 'proc', str(pid), 'cmdline').write_bytes('\0'.join(cmd).encode() + b'\0')
+        with mock.patch.object(hs.xp, 'PROC', os.path.join(self.d.name, 'proc')):
+            self.assertEqual([REAL_RUNNING(d) for d in (':0', ':1', ':2')], [11, 10, 0])
+
+    def test_mantel_runs_the_watcher_whatever_the_reconnect_switch_says(self):
+        qml = (SHELL / 'shell.qml').read_text()
+        self.assertEqual(qml.count('"/hearth-screens", "xwatch"]'), 1)
+        at = qml.index('id: gamesScreen')
+        self.assertLess(at, qml.index('id: reconnect\n'), 'outside the reconnect part')
+        self.assertIn('running: (Quickshell.env("HEARTH_WM") || "labwc") === "labwc"', qml[at:at + 300])
 
     def test_your_pick_wins_and_a_cooler_is_never_used(self):
         self.assertEqual(hs.games_screen(self.LIVE, {'gamesScreen': {'name': 'DP-1', 'model': 'LG 27GP850', 'serial': ''}})[0], 'DP-1')
@@ -916,23 +1061,14 @@ class GamesScreen(Base):
         self.assertEqual(hs.games_screen(moved, {'gamesScreen': {'name': 'DP-1', 'model': 'LG 27GP850', 'serial': ''}})[0], 'DP-2')
 
     def test_kwin_is_left_to_its_main_screen(self):
-        run, calls = self.xr()
-        with mock.patch.object(hs, 'RUN', run):
-            self.assertTrue(hs.xprimary('kwin', live=self.LIVE)['done'])
-        self.assertEqual(calls, [])
-
-    def test_no_xrandr_says_so_and_never_hangs(self):
-        run, calls = self.xr(rc=127)
-        with mock.patch.object(hs, 'RUN', run):
-            r = hs.xprimary('labwc', live=self.LIVE)
-        self.assertFalse(r['done'])
-        self.assertEqual(len(calls), 1)
+        self.assertTrue(hs.xprimary('kwin', live=self.LIVE)['done'])
+        self.assertEqual(self.x.opened, 0)
 
     def test_the_pick_is_saved_and_auto_clears_it(self):
-        run, _ = self.xr()
-        with mock.patch.object(hs, 'RUN', run), mock.patch.object(hs, 'read', return_value=self.LIVE), \
-                mock.patch.object(hs, 'info', return_value={}):
-            hs.set_games('DP-1', 'labwc')
+        with mock.patch.object(hs, 'read', return_value=self.LIVE), \
+                mock.patch.object(hs, 'info', side_effect=lambda *a: {'games': {'pick': 'DP-1'}}):
+            r = hs.set_games('DP-1', 'labwc')
+            self.assertEqual((r['games']['pick'], r['games']['done'], self.x.primary), ('DP-1', True, 65))
             self.assertEqual(hs.saved()['gamesScreen']['name'], 'DP-1')
             with self.assertRaises(hs.Refused):
                 hs.set_games('DP-3', 'labwc')
@@ -940,12 +1076,11 @@ class GamesScreen(Base):
             self.assertIsNone(hs.saved()['gamesScreen'])
 
     def test_desktop_modes_start_sets_it(self):
-        run, calls = self.xr()
-        with mock.patch.object(hs, 'RUN', run), mock.patch.object(hs, 'read', return_value=self.LIVE), \
+        with mock.patch.object(hs, 'read', return_value=self.LIVE), \
                 mock.patch.object(hs, 'restore_plan', return_value=({}, [])):
             r = hs.restore()
         self.assertEqual(r['games']['screen'], 'HDMI-A-1')
-        self.assertIn(['xrandr', '--output', 'HDMI-A-1', '--primary'], [c[0] for c in calls])
+        self.assertEqual(self.x.primary, 64)
 
 
 class CoolerStaysOn(Base):
