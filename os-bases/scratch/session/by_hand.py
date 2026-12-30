@@ -138,8 +138,12 @@ class Installer:
 
     def go(self, name):
         """The focus onto `name`, with arrows (keyboard) or the cross (controller) alone."""
-        for _ in range(60):
+        # (from Phoenix, far down America's time zones, Europe was one press further than the 60 this once had: run 52829650595)
+        begun = self.focus
+        for n in range(400):
             if self.focus == name:
+                if n > 40:
+                    say('%d presses from %s to %s' % (n, begun, name))
                 return True
             d = self.way(name)
             for _ in range(5):          # (a screen that just changed says what's on it when it's drawn)
