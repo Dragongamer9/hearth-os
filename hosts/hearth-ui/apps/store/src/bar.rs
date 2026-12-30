@@ -285,7 +285,7 @@ mod tests {
     fn the_texts_are_measured() {
         let n = need(0, false, 1.0);
         assert!(n.title > 40.0 && n.library > 20.0 && n.hint > 100.0, "{n:?}");
-        assert!(n.tab[3] > n.tab[1], "AppImage is longer than Hearth: {n:?}");
+        assert!(n.tab[3] > n.tab[2], "AppImage is longer than Flatpak: {n:?}");
         assert!(need(0, false, 1.5).title > n.title * 1.3);
     }
 
