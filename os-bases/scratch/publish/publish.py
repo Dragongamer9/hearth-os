@@ -20,7 +20,7 @@ import shutil
 import sys
 
 PIECE = int(os.environ.get('PIECE_MB', '1900')) << 20
-NAMES = {'kernel': 'Linux, the kernel', 'mesa': 'Graphics drivers (Mesa)', 'glibc': 'The C library', 'hearth-boot': "Hearth's start program", 'firmware': 'Firmware for this PC\'s parts', 'mantel': 'Mantel', 'firebox': 'Firebox'}
+NAMES = {'kernel': 'Linux, the kernel', 'mesa': 'Graphics drivers (Mesa)', 'glibc': 'The C library', 'hearth-boot': "Brackhorn's start program", 'firmware': 'Firmware for this PC\'s parts', 'mantel': 'Mantel', 'firebox': 'Firebox'}
 
 
 def stop(why):
@@ -63,7 +63,7 @@ def system(version, image, kernel, ucode, url, out, *notes):
     files = {'system.sqfs': pieces(image, 'system.sqfs', url, out), 'linux.efi': pieces(kernel, 'linux.efi', url, out)}
     if ucode != '-':
         files['ucode.img'] = pieces(ucode, 'ucode.img', url, out)
-    return {'systems': [{'name': 'Hearth OS', 'version': version, 'os': 'scratch', 'notes': list(notes), 'files': files}]}
+    return {'systems': [{'name': 'Brackhorn', 'version': version, 'os': 'scratch', 'notes': list(notes), 'files': files}]}
 
 
 def part(id_, version, file, url, out, *notes, name=None, needs=()):
