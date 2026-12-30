@@ -118,7 +118,14 @@ pub fn inside<T>(id: &'static str, f: impl FnOnce() -> T) -> T {
 
 /// The names that can be reached now, in the order they're read.
 pub fn names() -> Vec<String> {
-    R.with_borrow(|r| r.list.iter().filter(|s| s.layer == r.layer).map(|s| s.name.clone()).collect())
+    let mut v: Vec<String> = R.with_borrow(|r| r.list.iter().filter(|s| s.layer == r.layer).map(|s| s.name.clone()).collect());
+    // Name, Tab, password, Tab, again: the eye comes after what's typed.
+    if let (Some(e), Some(_)) = (v.iter().position(|n| n == "eye"), v.iter().position(|n| n == "in-pw2")) {
+        let eye = v.remove(e);
+        let i = v.iter().position(|n| n == "in-pw2").map_or(v.len(), |i| i + 1);
+        v.insert(i, eye);
+    }
+    v
 }
 
 pub fn kind(name: &str) -> Option<Kind> {

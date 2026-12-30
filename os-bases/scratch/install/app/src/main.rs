@@ -1142,7 +1142,6 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         "erase" => return to(a, At::You),
         "sw-nopass" => {
             a.none = !a.none;
-            a.ask &= !a.none;
         }
         "sw-ask" => a.ask = !a.ask,
         "tzmore" => return to(a, At::Time),
@@ -1641,6 +1640,24 @@ mod tests {
                 assert_eq!((h.a.peek, h.a.osk, h.a.focus.as_str()), (shown, None, "eye"), "finger: {finger}");
             }
         }
+    }
+
+    /// Dec 30, 2026: Tab after the name went to the eye, so the password was typed into nothing.
+    #[test]
+    fn tab_goes_from_the_name_to_the_password_and_no_password_changes_nothing_else() {
+        let mut h = Hand::new(At::You, 1366.0, 768.0);
+        h.a.focus = "in-full".into();
+        let mut went = Vec::new();
+        for _ in 0..4 {
+            along(&mut h.a, 1);
+            went.push(h.a.focus.clone());
+        }
+        assert_eq!(went, ["in-pw", "in-pw2", "eye", "sw-ask"]);
+        assert!(h.a.ask);
+        for _ in 0..2 {
+            let _ = act(&mut h.a, "sw-nopass");
+        }
+        assert!(h.a.ask && !h.a.none);
     }
 
     /// Dec 30, 2026: the keyboard's own button always typed into the name.

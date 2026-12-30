@@ -27,6 +27,8 @@ find "$bd_bin" -maxdepth 1 -type f -perm -u+x -exec install -m755 {} "$root/usr/
 install -m644 "$bd_bin"/applications/*.desktop "$root/usr/share/applications/"
 # (the desktop finds its own apps beside itself; everybody else needs where they are)
 sed -i -E 's#^Exec=(brackhorn-)#Exec=/usr/lib/brackhorn/\1#; s#^TryExec=(brackhorn-)#TryExec=/usr/lib/brackhorn/\1#' "$root"/usr/share/applications/brackhorn-*.desktop
+# (the desktop from before has its own Settings, Files and the rest: these show on Brackhorn Desktop alone)
+sed -i '/^\[Desktop Entry\]/a OnlyShowIn=Brackhorn;' "$root"/usr/share/applications/brackhorn-*.desktop
 # (their pictures, for every other program's menus: the desktop draws its own)
 mkdir -p "$root/usr/share/icons/hicolor/scalable/apps"; install -m644 "$bd_bin"/applications/*.svg "$here"/session/icons/*.svg "$root/usr/share/icons/hicolor/scalable/apps/"
 install -m644 "$bd_bin/wallpaper.jpg" "$root/usr/share/brackhorn/"

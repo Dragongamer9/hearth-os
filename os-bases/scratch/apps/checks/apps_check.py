@@ -147,8 +147,8 @@ def menu():
     for did, f in es.items():
         code, text = run(['desktop-file-validate', '/usr/share/applications/' + did], 20)
         for l in text.splitlines():
-            # ("Nimbus" is Hearth's desktop, as on Debian; freedesktop.org's list of desktops doesn't have it.)
-            if 'error:' in l and 'unregistered value "Nimbus"' not in l:
+            # ("Nimbus" and "Brackhorn" are Hearth's desktops; freedesktop.org's list of desktops doesn't have it.)
+            if 'error:' in l and 'unregistered value "Nimbus"' not in l and 'unregistered value "Brackhorn"' not in l:
                 wrong.append('%s: %s' % (did, l.split('error:')[1].strip()[:140]))
         prog = [w for w in f.get('Exec', '').split() if '=' not in w and w != 'env'][:1]
         if not prog or not shutil.which(prog[0], path='/usr/bin:/bin'):

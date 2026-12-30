@@ -337,9 +337,9 @@ if check('Settings has a title bar', a is not None, pc.words[:200]):
     check('dragging the title bar moves the window', b is not None and 40 <= b[0] - a[0] <= 80 and 40 <= b[1] - a[1] <= 80, (a, b))
     b = b or a
     n = pc.where('Find a setting') or (0, 0)
-    # (its left edge is 92 dots left of the middle of its title)
-    for inside in (1, 2, 3, 5, 0):
-        edge = b[0] - 92 + inside
+    # (its left edge is 92 dots left of the middle of "Hearth Settings", more with a longer name: brand.py)
+    for inside in (1, 2, 3, 5, 0, -2, -4, 7, 9, -6):
+        edge = b[0] - 92 - round((len('Hearth Settings') - 15) * 3.2) + inside
         pc.drag(edge, pc.h * 0.5, edge + 120, pc.h * 0.5)
         pc.see('hearth-scratch-use-18-resized')
         m = pc.where('Find a setting') or (0, 0)

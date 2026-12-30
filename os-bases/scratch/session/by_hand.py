@@ -148,6 +148,8 @@ class Installer:
                 time.sleep(0.5)
                 self.settle()
                 d = self.way(name)
+            if not d and self.how == 'keys' and name in self.here:
+                d = 'tab'           # (the arrows stay in a field's text: from there it's Tab, as everywhere)
             if not d:
                 return self.focus == name
             was = self.focus
