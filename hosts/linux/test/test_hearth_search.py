@@ -63,6 +63,29 @@ class Index(unittest.TestCase):
     def names(self, hits):
         return sorted(x['name'] for x in hits)
 
+    def test_hidden_folders_that_are_really_in_sight_stay_out(self):
+        """Hearth from scratch: ~/.local/share is ~/AppData/Local. The index was in its own index and wrote itself again for ever."""
+        import shutil
+        for name, real in (('.local/share', 'AppData/Local'), ('.config', 'AppData/Roaming')):
+            shutil.rmtree(self.home / name, ignore_errors=True)
+            (self.home / real).mkdir(parents=True)
+            (self.home / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.home / name).symlink_to(self.home / real)
+        (self.home / 'AppData/Roaming/budget-app.json').write_text('x')
+        self.run_h('index')
+        import sqlite3
+        db = sqlite3.connect(self.home / 'AppData/Local/hearth/search/index.db')
+        paths = [r[0] for r in db.execute('SELECT path FROM files')]
+        db.close()
+        self.assertTrue(any(p.endswith('Documents/report.txt') for p in paths))
+        self.assertFalse([p for p in paths if 'AppData' in p])
+        # somebody's own folder with that name, which nothing hidden leads to, is theirs
+        spec = "import importlib.machinery as m,importlib.util as u;l=m.SourceFileLoader('s',%r);x=u.module_from_spec(u.spec_from_loader('s',l));l.exec_module(x);print(sorted(x.in_sight()))" % str(HELPER)
+        for name in ('.local/share', '.config'):
+            (self.home / name).unlink()
+            (self.home / name).mkdir()
+        self.assertEqual(subprocess.run([sys.executable, '-c', spec], capture_output=True, text=True, env=self.env).stdout.strip(), '[]')
+
     def test_no_index_yet_says_so(self):
         self.assertEqual(self.run_h('query', 'budget'), (0, None))
 

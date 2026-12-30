@@ -19,6 +19,7 @@ jobs:
           one init cargo test --manifest-path $s/init/Cargo.toml --target-dir target
           one hearth-sys cargo test --manifest-path $s/services/hearth-sys/Cargo.toml --target-dir target -- --test-threads=1
           one send-logs cargo test --manifest-path $s/devices/sendlogs/Cargo.toml --target-dir target
+          one link cargo test --manifest-path hosts/hearth-link/Cargo.toml --target-dir target sync
           one core cargo test --manifest-path hosts/hearth-core/Cargo.toml --target-dir target logs
           exit $f
   vm:
@@ -54,6 +55,11 @@ jobs:
           true || bash $s/tests.d/96-one-log-person.sh out measure > before.log 2>&1 || true; { echo "BEFORE"; grep -a 'COST\|WRONG' before.log; } | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=before::/'; echo
           bad() { tail -40 today.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$1::/"; echo; df -h / | tail -1; exit 1; }
           bash $s/install/todays-programs.sh out > today.log 2>&1 || bad "todays programs"
+          sudo install -m755 hosts/linux/session/nimbus-session out/root/bin/nimbus-session
+          cargo build -q --release --manifest-path $s/services/hearth-sys/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target >> today.log 2>&1 || bad hearth-sys
+          sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys
+          cargo build -q --release --manifest-path hosts/hearth-link/Cargo.toml --target-dir target-link >> today.log 2>&1 && sudo install -m755 target-link/release/hearth-link out/root/bin/hearth-link || echo "::warning title=link::not today's"
+          rm -rf target-link
           sudo cp os/system_files/usr/share/hearth/greeter/*.qml out/root/usr/share/hearth/greeter/; sudo cp $s/session/first-start/*.qml out/root/usr/share/hearth/first-start/
           sudo rm -f out/root/bin/hearth-syslog out/system*.sqfs; rm -rf target
       - name: A person, and the log
@@ -76,6 +82,11 @@ jobs:
           true || bash $s/tests.d/33-session-at-rest.sh out measure > before.log 2>&1 || true; { echo "BEFORE"; grep -a 'COST\|WRONG' before.log; } | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=before::/'; echo
           bad() { tail -40 today.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$1::/"; echo; df -h / | tail -1; exit 1; }
           bash $s/install/todays-programs.sh out > today.log 2>&1 || bad "todays programs"
+          sudo install -m755 hosts/linux/session/nimbus-session out/root/bin/nimbus-session
+          cargo build -q --release --manifest-path $s/services/hearth-sys/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target >> today.log 2>&1 || bad hearth-sys
+          sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys
+          cargo build -q --release --manifest-path hosts/hearth-link/Cargo.toml --target-dir target-link >> today.log 2>&1 && sudo install -m755 target-link/release/hearth-link out/root/bin/hearth-link || echo "::warning title=link::not today's"
+          rm -rf target-link
           sudo cp os/system_files/usr/share/hearth/greeter/*.qml out/root/usr/share/hearth/greeter/; sudo cp $s/session/first-start/*.qml out/root/usr/share/hearth/first-start/
           sudo rm -f out/root/bin/hearth-syslog out/system*.sqfs; rm -rf target
       - name: A person, and the log
@@ -86,4 +97,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: writes-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
-# 8a4d48d24
+# 54262fd75

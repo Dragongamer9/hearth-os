@@ -143,12 +143,47 @@ pub fn tick() {
         return;
     }
     let me = std::env::current_exe().unwrap_or_else(|_| "/bin/hearth-sys".into());
-    match std::process::Command::new(me).args(["run", "ntp", "sys_time", "--", NTP, "--config", "/etc/ntpd-rs/ntp.toml"]).stdin(std::process::Stdio::null()).spawn() {
-        Ok(c) => d.child = Some(c),
+    match std::process::Command::new(me).args(["run", "ntp", "sys_time", "--", NTP, "--config", "/etc/ntpd-rs/ntp.toml"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::inherit()).spawn() {
+        Ok(mut c) => {
+            if let Some(out) = c.stdout.take() {
+                std::thread::spawn(move || say_once(out));
+            }
+            d.child = Some(c);
+        }
         Err(e) => {
             eprintln!("couldn't start ntp-daemon: {e}");
             d.next = Instant::now() + d.wait;
         }
+    }
+}
+
+/// What it says, each thing once an hour: without the internet it says the same two every few seconds, on the drive, for as long as that lasts.
+fn say_once(out: impl std::io::Read) {
+    use std::io::BufRead;
+    let mut said = Said::default();
+    for l in std::io::BufReader::new(out).split(b'\n').map_while(Result::ok) {
+        let l = String::from_utf8_lossy(&l).into_owned();
+        if said.new(&l, Instant::now()) {
+            println!("{l}");
+        }
+    }
+}
+
+#[derive(Default)]
+struct Said(std::collections::HashMap<String, Instant>);
+
+impl Said {
+    fn new(&mut self, line: &str, now: Instant) -> bool {
+        // (its own time comes first: "2026-12-30T00:38:38.784619Z  WARN …")
+        let words = line.split_once("Z ").filter(|(t, _)| t.starts_with("20")).map_or(line, |x| x.1).trim();
+        if self.0.get(words).is_some_and(|t| now.duration_since(*t) < Duration::from_secs(3600)) {
+            return false;
+        }
+        if self.0.len() > 200 {
+            self.0.clear();
+        }
+        self.0.insert(words.into(), now);
+        true
     }
 }
 
@@ -443,6 +478,15 @@ impl Timedate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_time_service_says_a_thing_once_an_hour() {
+        let (mut s, t) = (Said::default(), Instant::now());
+        assert!(s.new("2026-12-30T00:38:38.784619Z  WARN ntpd: no address", t));
+        assert!(!s.new("2026-12-30T00:38:42.184619Z  WARN ntpd: no address", t + Duration::from_secs(4)));
+        assert!(s.new("2026-12-30T00:38:42.184619Z  WARN ntpd: something else", t + Duration::from_secs(4)));
+        assert!(s.new("2026-12-30T01:40:42.184619Z  WARN ntpd: no address", t + Duration::from_secs(3700)));
+    }
 
     #[test]
     fn the_time_by_the_internet_is_read_right() {

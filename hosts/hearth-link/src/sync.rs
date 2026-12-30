@@ -265,7 +265,12 @@ pub fn library_only(msg: &mut Value) {
 
 impl SyncState {
     pub fn load(link: &Path) -> SyncState { std::fs::read(link.join("sync.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
-    pub fn save(&self, link: &Path) -> Result<(), String> { crate::write_atomic(&link.join("sync.json"), serde_json::to_string(self).unwrap().as_bytes()) }
+    /// (the same as what's there: nothing is written, or a PC nobody touches writes it again every minute)
+    pub fn save(&self, link: &Path) -> Result<(), String> {
+        let (p, t) = (link.join("sync.json"), serde_json::to_string(self).unwrap());
+        if std::fs::read(&p).is_ok_and(|b| b == t.as_bytes()) { return Ok(()); }
+        crate::write_atomic(&p, t.as_bytes())
+    }
 
     fn stamp(&mut self, k: &str, v: Value, me: &str) { self.stamp_at(k, v, me, crate::now_ms()); }
     fn stamp_at(&mut self, k: &str, v: Value, me: &str, t: u64) {
@@ -442,6 +447,23 @@ mod tests {
         s
     }
     fn write(p: &Path, v: Value) { std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, v.to_string()).unwrap(); }
+
+    #[test]
+    fn the_same_again_isnt_written() {
+        let d = std::env::temp_dir().join(format!("hearth-link-same-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let mut s = SyncState::default();
+        s.save(&d).unwrap();
+        let ino = |p: &Path| std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(p.join("sync.json")).unwrap());
+        // (written again means a new file put in the old one's place)
+        let was = ino(&d);
+        s.save(&d).unwrap();
+        assert_eq!(ino(&d), was);
+        s.rev = 7;
+        s.save(&d).unwrap();
+        assert_eq!(SyncState::load(&d).rev, 7);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     /// What hearth-core's link.rs does with the inbox (a copy of its rules, for these tests).
     fn hearth_applies(s: &Sources) {

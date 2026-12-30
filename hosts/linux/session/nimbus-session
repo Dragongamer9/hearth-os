@@ -1506,6 +1506,8 @@ fi
 # in particular then hangs, and Game Mode's Hearth (which starts Steam in the background) hangs with it.
 # Give Steam a moment to close by itself (a couple of seconds, not its whole shutdown), then make sure it
 # and the old compositor are gone.
+# Ends the desktop, whichever window manager has it (switch_watch: asked for, and nobody could).
+end_desktop() { for w in firebox labwc kwin_wayland firehold-comp; do pkill "-$1" -u "$(id -u)" -x "$w" 2>/dev/null; done; return 0; }
 # 1.14: how long switching takes, in the session log (the owner: switching between the modes NEEDS to be faster).
 # Each mode gets "<mode> mode: running after Ns" once its program is up, and "switch asked for: <next>" the moment
 # Game Mode asks for another mode, so a log shows every step of a switch. Only watches: in the background, gives up
@@ -1521,7 +1523,7 @@ switch_watch() {
   (
     # The Store's session is only called working once the mode has stayed up for 20 s (bug hunt #100: a mode that
     # appeared for a moment and crashed counted as working, and a broken session kept being used).
-    t0=$(date +%s); i=0; up=0; asked=0; okd=0; upat=-1
+    t0=$(date +%s); i=0; up=0; asked=0; ended=0; okd=0; upat=-1
     while [ $i -lt 7200 ]; do
       if [ "$up" = 0 ] && pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then
         up=1; upat=$i; log "$1 mode: running after $(( $(date +%s) - t0 ))s"
@@ -1530,7 +1532,14 @@ switch_watch() {
         okd=1
         if pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then session_part_ok; else log "$1 mode: ended within 20 s of starting"; fi
       fi
-      if [ "$asked" = 0 ] && [ -s "$NEXT" ]; then asked=1; log "switch asked for: $(head -c 20 "$NEXT")"; fi
+      if [ "$asked" = 0 ] && [ -s "$NEXT" ]; then asked=1; askedat=$(date +%s); log "switch asked for: $(head -c 20 "$NEXT")"; fi
+      # Desktop Mode still here well after that: whoever asked found nothing to end yet (the desktop was only starting), or it doesn't close.
+      if [ "$1" = desktop ] && [ "$asked" = 1 ]; then
+        if [ ! -s "$NEXT" ]; then asked=0; ended=0
+        elif [ "$ended" = 0 ] && [ $(( $(date +%s) - askedat )) -ge 8 ]; then ended=1; log "desktop mode: still here 8 s after that; ending it"; end_desktop TERM
+        elif [ "$ended" = 1 ] && [ $(( $(date +%s) - askedat )) -ge 14 ]; then ended=2; log "desktop mode: it doesn't close; ended by force"; end_desktop KILL; fi
+        sleep 1; i=$((i+2)); continue
+      fi
       [ "$up" = 1 ] && [ "$asked" = 1 ] && { [ "$okd" = 1 ] || [ "$upat" -lt 0 ]; } && exit 0
       [ "$up" = 0 ] && [ $i -ge 180 ] && { up=1; log "$1 mode: not running after 90s (only noted)"; }
       # (up and called working: what's left is the note that a switch was asked for, which needs no look twice a second for an hour)
@@ -2693,6 +2702,9 @@ if [ -n "$HEARTH_SEAT" ]; then mode=game; else mode="$(resolve_mode "$mode")"; f
 [ "$mode" = steam ] && mode="$(steam_start_mode)"
 rm -f "$NEXT"
 while :; do
+  # Asked for while nothing was on the screen (between one mode and the next, which takes some seconds): there was nothing to end then, so it was
+  # forgotten as soon as the next mode was up. Signing out right after a switch came back to the desktop (Dec 30, 2026).
+  if [ -s "$NEXT" ] && [ "$(head -c 20 "$NEXT")" = logout ]; then log "signing out: asked for between two modes"; rm -f "$NEXT" "$RUN/nimbus-mode-now"; console_clear; exit 0; fi
   # Fall back to whichever mode can run: the device always ends up somewhere usable.
   # Desktop Mode's autostart reads the note: if its taskbar can't start either, it stays put instead of asking for
   # Game Mode again (that restarted Desktop Mode about once a minute, forever).
