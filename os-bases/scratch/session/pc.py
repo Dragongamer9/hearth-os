@@ -310,33 +310,36 @@ class Pc:
                 return 'in ' + os.path.basename(name) + '.png'
             note('its screen', shown)
 
+    def hear(self, word):
+        """Reads the shell's line until the word is there."""
+        while word not in self.buf:
+            d = self.sh.recv(65536)
+            if not d:
+                raise ConnectionError('the line is closed')
+            self.buf += d
+
     def answers(self):
         if self.idle:
             self.idle = False
             self.idler.join()
         self.buf = self.heard = b''
-        tries = 0
         end = time.time() + 240
         while time.time() < end:
             if self.p.poll() is not None:
                 return False
-            # (A shell that starts while this is on its way hears only the end of the line. One piece, so that end is no command: it said READY with
-            # what's typed still shown once, and every answer after it had the question in it: run 51962992625.)
-            # (Ctrl+C first: once the end that was heard had an odd quote in it, and the shell waited for the rest of it for ever, with every later
-            # line inside it. The PC was up all along: run 52609970211's "it starts", found again as start 15 of 267 in run 52638539782.)
-            # (And when it still says it waits for the rest of a line, what may be open is closed, one kind at a time, twice (one that wasn't open is opened by it): Ctrl+C alone didn't always end
-            # it, runs 52755315226 and 52774517319. Only then: in a shell that's fine this would open a quote.)
-            if self.heard.endswith(b'> '):
-                self.sh.sendall((b"'\n", b"'\n", b'"\n', b'"\n', b'}\n')[tries % 5])
-                tries += 1
-            self.sh.sendall(b"\x03{ stty -echo 2>/dev/null && bind 'set enable-bracketed-paste off' 2>/dev/null; stty -echo && PS1= PS2= && echo '@@''READY'; }\n")
+            # (A shell that starts while this is on its way hears only a piece of it. So no quotes and no brackets: whatever piece is heard, the next line
+            # is a line again. With them it could wait for ever for the rest of one: runs 52609970211, 52774517319, 52799901510. And no Ctrl+C first: the
+            # shell throws away some of what's typed right after it, the opening bracket too. session/test_answers.py cuts the line everywhere.)
+            self.sh.sendall(b"\nstty -echo;PS1=;PS2=;bind set\\ enable-bracketed-paste\\ off;echo @@RE\\ADY\n")
             self.sh.settimeout(3)
             try:
-                while b'@@READY' not in self.buf:
-                    d = self.sh.recv(65536)
-                    if not d:
-                        return False
-                    self.buf += d
+                self.hear(b'@@READY')
+                # (every line before this one is through then, and if this one is shown as typed, only an end was heard: once more)
+                self.sh.sendall(b'echo @@SU\\RE\n')
+                self.buf = b''
+                self.hear(b'@@SURE')
+                if b'SU\\RE' in self.buf:
+                    continue
                 self.buf = b''
                 time.sleep(0.5)
                 self.sh.setblocking(False)
@@ -346,6 +349,8 @@ class Pc:
                 except OSError:
                     pass
                 return True
+            except ConnectionError:
+                return False
             except socket.timeout:
                 self.heard = (self.heard + self.buf)[-2000:]
                 self.buf = b''

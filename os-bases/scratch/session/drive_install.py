@@ -98,7 +98,8 @@ def must(pc, what, good, more=''):
 
 HOW, STICK, DRIVE, VARS, HANDS = sys.argv[1:6]
 password = ''.join(random.choice(string.ascii_lowercase) for _ in range(9 if HOW == 'keys' else 6)) + str(random.randint(10, 99))
-ZONE = {'keys': 'America/Chicago', 'pad': 'Europe/Andorra', 'touch': 'Europe/Vienna', 'mouse': 'Europe/Vienna'}[HOW]
+# (Every way picks one: the zone found from the internet is wherever this machine is. Run 52799901510's was in Arizona.)
+ZONE = {'keys': 'Europe/Andorra', 'pad': 'Europe/Andorra', 'touch': 'Europe/Vienna', 'mouse': 'Europe/Vienna'}[HOW]
 LAYOUT = {'keys': 'us', 'pad': 'de', 'touch': 'gb', 'mouse': 'fr'}[HOW]
 SIZE = {'keys': (1280, 800), 'pad': (1280, 720), 'touch': (1920, 1080), 'mouse': (1366, 768)}[HOW]
 FIRMWARE = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + VARS]
@@ -249,10 +250,9 @@ if app.points:       # the list opens at the zone that's picked: from far down i
     app.wait('time')
     app.settle()
     check('the list opens far down, at the zone that was picked', app.stops['rg-Europe'][1] < -3000, app.stops['rg-Europe'])
-if HOW != 'keys':
-    app.do('rg-Europe')
-    app.do('tz-Europe/Andorra')
-    shot('6-time')
+app.do('rg-Europe')
+app.do('tz-Europe/Andorra')
+shot('6-time')
 if app.points:       # far down the list: slid there, and that very row is picked
     app.do('tz-Europe/Vienna')
     shot('6-time-slid')
