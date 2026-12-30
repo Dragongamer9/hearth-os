@@ -1,0 +1,13 @@
+name: desktop-src
+on: { push: { branches: ['hearth/desktop-src'] } }
+permissions: { contents: write }
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { T: '${{ github.token }}', LUMEN: aec87d8e589746c367214c1c3d858971ed5a3746 }
+        run: |
+          git clone -q https://gitea.com/slycat555/lumen.git l; cd l; git checkout -q $LUMEN; git log --format='%an' | sort | uniq -c > ../who.txt; git log --reverse --format='%ad' | head -1 >> ../who.txt; grep -rniE 'claude|anthropic|copilot|codex|chatgpt|gemini' --exclude-dir=.git . | cut -c1-200 > ../mentions.txt || true
+          rm -rf .git; mv ../who.txt WHO.txt; mv ../mentions.txt MENTIONS.txt; git init -q -b out; git add -Af
+          git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Lumen's source at $LUMEN [skip ci]"
+          git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" out:refs/heads/hearth/desktop-src-out
