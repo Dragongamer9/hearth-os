@@ -304,13 +304,21 @@ impl Voice {
 struct Way {
     to: SyncSender<Event>,
     lost: Arc<AtomicU64>,
+    /// How many are on their way.
+    on: Arc<AtomicU64>,
 }
+
+/// So many fit. What's in files can wait there, so half of it is always free for what's handed in, which can't.
+const FIT: usize = 2048;
 
 impl Way {
     fn give(&self, e: Event) -> bool {
+        // (counted before it goes: it may be taken at once, and a count that only grew would hold the files up for ever)
+        self.on.fetch_add(1, Ordering::SeqCst);
         match self.to.try_send(e) {
             Ok(()) => true,
             Err(TrySendError::Full(_)) => {
+                self.on.fetch_sub(1, Ordering::SeqCst);
                 self.lost.fetch_add(1, Ordering::Relaxed);
                 true
             }
@@ -555,8 +563,9 @@ impl Keeper {
 /// Keeps the log until `stop` says so (never, for the real one). `first`: its first lines; whether this is a new start of the PC.
 pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> bool) -> Result<(), String> {
     places(&p.run);
-    let (to, from): (SyncSender<Event>, Receiver<Event>) = sync_channel(2048);
-    let way = Way { to, lost: Arc::new(AtomicU64::new(0)) };
+    let (to, from): (SyncSender<Event>, Receiver<Event>) = sync_channel(FIT);
+    let way = Way { to, lost: Default::default(), on: Default::default() };
+    let on = way.on.clone();
     let mut k = Keeper { w: Writer::new(&p), voices: Voices::default(), lost: way.lost.clone(), sync: None, synced: None };
     for e in first(k.w.fresh) {
         k.write(e);
@@ -607,7 +616,7 @@ pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> boo
         let (by, run) = (way.clone(), p.run.clone());
         thread("files", move || {
             let files = Files::new(&d, read_at(&run));
-            if let Err(e) = follow(&Mutex::new(Following { files: vec![files], to: Services(by, run, 0) })) {
+            if let Err(e) = follow(&Mutex::new(Following { files: vec![files], to: Services(by, run) })) {
                 println!("the services' own words can't be followed: {e}");
             }
         });
@@ -630,6 +639,7 @@ pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> boo
         };
         match got {
             Ok(e) => {
+                on.fetch_sub(1, Ordering::SeqCst);
                 // The clock put right (from the internet, or by hand) is a line: times before and after don't go together.
                 let now = e.at as i64 - e.up as i64;
                 if let Some(by) = clock.map(|c| now - c).filter(|by| by.abs() > 2000) {
@@ -651,13 +661,13 @@ pub fn keep(p: Place, first: &dyn Fn(bool) -> Vec<Event>, stop: &dyn Fn() -> boo
 }
 
 /// The services' output, for the keeper.
-struct Services(Way, PathBuf, u32);
+struct Services(Way, PathBuf);
 impl Taker for Services {
     fn take(&mut self, e: Event) -> bool {
-        // (a whole start's worth at once: the writer is given time)
-        self.2 += 1;
-        if self.2 % 1000 == 0 {
-            std::thread::sleep(Duration::from_millis(50));
+        // A whole start's worth at once, or a service that shouts: it's in its file, so the writer is given the time it needs, and what others
+        // hand in meanwhile has room.
+        while self.0.on.load(Ordering::SeqCst) as usize > FIT / 2 {
+            std::thread::sleep(Duration::from_millis(5));
         }
         self.0.give(e)
     }
@@ -738,6 +748,30 @@ mod tests {
         f.write_all(b"after it\n").unwrap();
         let t = until("after it", &base);
         assert_eq!(t.matches("half and whole").count(), 1);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn what_is_handed_in_while_a_file_is_read_isnt_lost() {
+        let (d, p) = place("beside");
+        let (base, run, files) = (p.base.clone(), p.run.clone(), d.join("files"));
+        // (each with a part of its own, so none is held back and every one is written)
+        for n in 0..300 {
+            std::fs::write(files.join(format!("part{n}.log")), (0..100).map(|i| format!("line {i}\n")).collect::<String>()).unwrap();
+        }
+        places(&run);
+        std::thread::spawn(move || keep(p, &|_| Vec::new(), &|| false));
+        until("| part", &base);
+        for n in 0..500 {
+            event_to(&run, &Event::new("beside", Level::Info, &format!("mine {n}")));
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        until("mine 499 |", &base);
+        until("| part99 | line 99 |", &base);
+        let t = all(&base);
+        assert!(!t.contains("could be written"), "nothing was left out for want of room");
+        assert_eq!((0..250).filter(|n| !t.contains(&format!("| mine {n} |"))).count(), 0);
+        assert_eq!(t.lines().filter(|l| l.contains("| part")).count(), 30000);
         std::fs::remove_dir_all(&d).unwrap();
     }
 

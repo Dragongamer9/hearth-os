@@ -227,7 +227,8 @@ pub fn level_of(text: &str) -> Level {
     if has(&["kernel panic", "out of memory", "i/o error", "blocked for more than", "soft lockup", "gpu hang", "nvrm: xid", "bug: ", "oops:", "ext4-fs error"]) {
         return Level::Error;
     }
-    if has(&["no error", "0 error", "without error"]) {
+    // (Mantel looks for each of its settings files, and most people have few of them)
+    if has(&["no error", "0 error", "without error", "failed: file does not exist"]) {
         return Level::Info;
     }
     if has(&["error", "failed", "failure", "couldn't", "could not", "cannot ", "can't ", "denied", "traceback", "panicked", "fatal", "segfault", "timed out", "didn't"]) {

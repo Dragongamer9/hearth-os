@@ -115,7 +115,7 @@ found('a setting changed: from what to what', '| mantel[', 'a setting is saved: 
 mantel('settings', 'page', 'about')
 found('a page of Settings', '| mantel[', 'Settings opened: about')
 pc.run('pkill -u chris -f hearth-settings-app')
-mantel('icons', 'powermenu')
+mantel('leave', 'powermenu')
 time.sleep(1.5)
 pc.key('ret')
 found('what was picked in the power menu', '| mantel[', 'picked in the power menu: Lock')
@@ -170,7 +170,6 @@ mantel('settings', 'page', 'datetime')
 found('one of its helpers was asked, and how that ended', '| mantel[', '| hearth-', ('| done |', 'ERROR'), limit=25)
 time.sleep(3)
 pc.key('tab', 'ret', 'down', 'ret', 'down', 'ret', wait=0.6)
-pc.picture('settings-pressed')
 found('what was pressed or changed on it', '| mantel[', ('| changed: ', '| pressed'), limit=20)
 
 # ---- signing out, and a wrong password at the sign-in page
