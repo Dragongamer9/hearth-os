@@ -47,6 +47,8 @@ pub struct Event {
     pub what: String,
     pub ended: String,
     pub took: Option<u64>,
+    /// In another program's own words (its output, the system's log), not handed in by one of Hearth's.
+    pub other: bool,
 }
 
 /// The longest a line's words may be.
@@ -96,7 +98,7 @@ fn local(ms: u64) -> String {
 impl Event {
     pub fn new(part: &str, level: Level, what: &str) -> Event {
         let (at, up) = crate::now();
-        Event { at, up, level, part: part.into(), pid: std::process::id(), uid: unsafe { libc::getuid() }, what: what.into(), ended: String::new(), took: None }
+        Event { at, up, level, part: part.into(), pid: std::process::id(), uid: unsafe { libc::getuid() }, what: what.into(), ended: String::new(), took: None, other: false }
     }
     pub fn ended(mut self, how: &str) -> Event {
         self.ended = how.into();
@@ -128,6 +130,7 @@ impl Event {
             what: s("w"),
             ended: s("e"),
             took: v["d"].as_u64(),
+            other: false,
         };
         (!e.part.is_empty() && !(e.what.is_empty() && e.ended.is_empty())).then_some(e)
     }
