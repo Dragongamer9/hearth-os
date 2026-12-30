@@ -293,11 +293,13 @@ mod on {
         fn onelog_only_hearths_own_words_are_kept() {
             let o = own();
             // (the first words are in this program, as an app's are in the app; the name is made here, so it isn't)
-            let name = ["zel", "da's wi", "ll.od", "t"].concat();
+            // (written backwards: pieces of it would lie side by side in the program, and so be whole there)
+            let back = |s: &str| s.chars().rev().collect::<String>();
+            let name = back("tdo.lliw s'adlez");
             let made = format!("Couldn't open {name}: {}", std::io::Error::from_raw_os_error(28));
             assert_eq!(o.keep(&made, &[]), "Couldn't open […] No space left on device (os error 28)", "{made}");
             let helper = b"raise Fail('The printer %s is out of paper today' % n)".to_vec();
-            let said: String = ["The pri", "nter Grand", "maQ is ou", "t of paper to", "day"].concat();
+            let said = back("yadot repap fo tuo si Qamdnarg retnirp ehT");
             assert_eq!(o.keep(&said, &[helper]), "The printer […] is out of paper today");
         }
 

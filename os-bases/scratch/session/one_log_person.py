@@ -178,7 +178,11 @@ say(found('what was pressed or changed on it', '| mantel[', ('| changed: ', '| p
 # ---- signing out, and a wrong password at the sign-in page
 # (From a plain shell, which doesn't know the desktop, and just after a switch: nothing was on the screen yet that could be ended, so signing out was
 # forgotten and the desktop came up again, Dec 30.)
-was = pc.run('pgrep -u chris -x "firebox|labwc"')[0].split()[0]
+# (what was pressed can have been the way into Game Mode, which this PC can't show: the desktop comes back by itself)
+time.sleep(5)
+check('the desktop is there', pc.until('pgrep -u chris -x "firebox|labwc" && [ -e /run/user/1000/hearth-shell-up ]', 90))
+time.sleep(5)
+was = (pc.run('pgrep -u chris -x "firebox|labwc"')[0].split() + ['0'])[0]
 me('nimbus-mode desktop')
 check('switching ends the desktop that was there', pc.until('[ ! -e /proc/%s ]' % was, 20))
 me('nimbus-mode logout')
