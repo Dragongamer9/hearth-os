@@ -39,6 +39,8 @@ done
 # --- Python: its library without tests, the parts for building and drawing windows, and compiled ahead (/usr can't be written later)
 rm -rf "$root/usr/lib/python3.13"; cp -a "$sys/usr/lib/python3.13" "$root/usr/lib/"
 (cd "$root/usr/lib/python3.13" && rm -rf test idlelib tkinter turtledemo turtle.py lib2to3 pydoc_data config-3.13* && find . -name __pycache__ -prune -exec rm -rf {} + && find . -name '*.a' -delete)
+# What Hearth's own helpers tell the one log (../LOGS.md): loaded at each start, and gone at once from every other program.
+mkdir -p "$root/usr/lib/python3.13/site-packages"; install -m644 "$here"/log/python/hearth_log.py "$here"/log/python/hearth_log.pth "$root/usr/lib/python3.13/site-packages/"
 cp -a "$sys/usr/bin/python3.13" "$root/bin/"; ln -sf python3.13 "$root/bin/python3"; ln -sf python3.13 "$root/bin/python"
 "$out/host/python/bin/python3" -m compileall -q -j"$jobs" --invalidation-mode unchecked-hash -s "$root" "$root/usr/lib/python3.13" >/dev/null || echo "::warning title=The qt part::some of Python's library didn't compile ahead"
 chmod -R a+rX "$root/usr/lib/python3.13"

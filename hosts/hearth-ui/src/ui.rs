@@ -107,18 +107,27 @@ pub fn label<'a>(s: impl text::IntoFragment<'a>, size: f32, w: font::Weight) -> 
     text(s).size(scaled(size)).font(weight(w))
 }
 
+/// Words in the look's color for what's wrong are a message for the person, and a line in the one log (onelog::shown: once, not at every drawing).
+fn told<'a>(s: impl text::IntoFragment<'a>, c: Color) -> text::Fragment<'a> {
+    let s = s.into_fragment();
+    if s.len() > 14 && crate::theme::says_wrong(c) {
+        crate::onelog::shown(&s, true);
+    }
+    s
+}
+
 /// Text in Inter at this size and colour.
 pub fn t<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color) -> Text<'a> {
-    text(s).size(scaled(size)).color(c).font(weight(font::Weight::Normal))
+    text(told(s, c)).size(scaled(size)).color(c).font(weight(font::Weight::Normal))
 }
 pub fn tm<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color) -> Text<'a> {
-    text(s).size(scaled(size)).color(c).font(weight(font::Weight::Medium))
+    text(told(s, c)).size(scaled(size)).color(c).font(weight(font::Weight::Medium))
 }
 pub fn ts<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color) -> Text<'a> {
-    text(s).size(scaled(size)).color(c).font(weight(font::Weight::Semibold))
+    text(told(s, c)).size(scaled(size)).color(c).font(weight(font::Weight::Semibold))
 }
 pub fn tb<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color) -> Text<'a> {
-    text(s).size(scaled(size)).color(c).font(weight(font::Weight::Bold))
+    text(told(s, c)).size(scaled(size)).color(c).font(weight(font::Weight::Bold))
 }
 /// One line, never wrapped (cells, titles): the cell clips what doesn't fit.
 pub fn t1<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color) -> Text<'a> {
@@ -649,7 +658,7 @@ pub fn edges<'a, M: Clone + 'a>(inner: Element<'a, M>, on: impl Fn(iced::window:
         strip(Length::Fixed(e), Length::Fill, D::East, mouse::Interaction::ResizingHorizontally),
     ];
     let frame = column![top, middle, bottom].width(Length::Fill).height(Length::Fill);
-    stack![inner, frame].into()
+    crate::said::watch(stack![inner, frame])
 }
 
 // ------------------------------------------------------------------ glyphs

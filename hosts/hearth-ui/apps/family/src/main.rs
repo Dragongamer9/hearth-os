@@ -661,6 +661,11 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 /// The app with Describe it's box under it when it's open (every Hearth app has it).
+/// What it shows, with what's pressed in it told to the one log.
+fn told(a: &App) -> Element<'_, Msg> {
+    hearth_ui::said::watch(shown(a))
+}
+
 fn shown(a: &App) -> Element<'_, Msg> {
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
@@ -691,7 +696,7 @@ fn main() -> iced::Result {
         w.level = iced::window::Level::AlwaysOnTop;
         w.resizable = false;
     }
-    iced::application(App::new, update, shown)
+    iced::application(App::new, update, told)
         .title(move |_: &App| title.clone())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))

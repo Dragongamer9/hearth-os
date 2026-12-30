@@ -572,6 +572,11 @@ fn subscription(_a: &App) -> Subscription<Msg> {
     ])
 }
 
+/// What it shows, with what's pressed in it told to the one log.
+fn told(a: &App) -> Element<'_, Msg> {
+    hearth_ui::said::watch(shown(a))
+}
+
 fn shown(a: &App) -> Element<'_, Msg> {
     view::view(a)
 }
@@ -584,7 +589,7 @@ fn main() -> iced::Result {
     if app::handle_cli("hearth-memory-app", "Hearth Memory: the RAM and the graphics memory lending each other what they aren't using.\n  --page this|devices|settings\n  --controller / --mouse   the item a controller is on ringed, or not\n  --apply                  the saved settings put in place (Settings' pages); one JSON line") {
         return Ok(());
     }
-    iced::application(App::new, update, shown)
+    iced::application(App::new, update, told)
         .title(|_: &App| "Hearth Memory".to_string())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))

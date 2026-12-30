@@ -361,6 +361,7 @@ impl App {
             run::detached(&["python3", helper.as_str(), "opened", id]);
         }
         self.page = id;
+        hearth_ui::said::page(id);
         self.cat = registry::cat_of(id);
         self.query.clear();
         self.finding = false;
@@ -819,6 +820,9 @@ fn do_action(a: &mut App, act: Action) -> Task<Msg> {
             Task::none()
         }
         Select => {
+            if let Some(f) = nav::focused() {
+                hearth_ui::said::pressed(vec![f.title]);
+            }
             let (acts, field) = nav::take(nav::Which::A);
             if let Some(id) = field {
                 return iced::widget::operation::focus(id);

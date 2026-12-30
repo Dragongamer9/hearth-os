@@ -870,6 +870,11 @@ fn subscription(a: &App) -> Subscription<Msg> {
     Subscription::batch(s)
 }
 
+/// What it shows, with what's pressed in it told to the one log.
+fn told(a: &App) -> Element<'_, Msg> {
+    hearth_ui::said::watch(shown(a))
+}
+
 fn shown(a: &App) -> Element<'_, Msg> {
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
@@ -879,7 +884,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-home", (1920.0, 1080.0), (1100.0, 640.0));
-    iced::application(App::new, update, shown).title(|_: &App| "Hearth Home".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, told).title(|_: &App| "Hearth Home".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }
 
 #[test]

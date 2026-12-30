@@ -423,9 +423,20 @@ fn with_see_through(mut p: Pal, a: f32) -> Pal {
     p
 }
 
+static WRONG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+fn packed(c: Color) -> u32 {
+    let [r, g, b, _] = c.into_rgba8();
+    u32::from_be_bytes([1, r, g, b])
+}
+/// Whether it's the look's color for what's wrong.
+pub fn says_wrong(c: Color) -> bool {
+    packed(c) == WRONG.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The look as it is now.
 pub fn load() -> Pal {
     let p = load_solid();
+    WRONG.store(packed(p.danger), std::sync::atomic::Ordering::Relaxed);
     if SEE_THROUGH_WINDOW.load(std::sync::atomic::Ordering::Relaxed) {
         if let Some(a) = see_through_alpha(&read_obj(&desktop_json()).unwrap_or_default()) {
             return with_see_through(p, a);

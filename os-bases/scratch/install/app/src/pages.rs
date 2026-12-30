@@ -979,7 +979,12 @@ fn splash<'a>() -> E<'a> {
     container(column![draw::mark(170.0), gap(1.0, 22.0), txt("H E A R T H   O S", 26.0, Weight::Semibold, v.text)].align_x(Center)).center(Fill).into()
 }
 
+/// What's on the screen, with what's pressed on it told to the one log.
 pub fn view(a: &App) -> E<'_> {
+    hearth_ui::said::watch(whole(a))
+}
+
+fn whole(a: &App) -> E<'_> {
     let v = &a.v;
     stops::begin();
     let page = match a.at {

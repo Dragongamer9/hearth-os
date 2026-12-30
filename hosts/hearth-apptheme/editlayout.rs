@@ -15,7 +15,7 @@ mod appfile;
 
 const JS: &str = include_str!("edit.js");
 
-fn app_id() -> String {
+pub fn app_id() -> String {
     let n = std::env::current_exe().ok().and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string())).unwrap_or_default();
     let n: String = n.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).take(60).collect();
     if n.is_empty() { "app".into() } else { n }
@@ -139,9 +139,14 @@ fn say(q: &Value) -> Value {
     }
 }
 
+/// What a page sent along (q=…).
+pub fn asked(query: &str) -> Value {
+    query.split('&').find_map(|p| p.strip_prefix("q=")).map(decoded).and_then(|s| serde_json::from_str::<Value>(&s).ok()).unwrap_or(Value::Null)
+}
+
 /// An answer to edit.js: `path` is /get, /keep or /say; `query` q=….
 pub fn answer(path: &str, query: &str) -> Value {
-    let q = query.split('&').find_map(|p| p.strip_prefix("q=")).map(decoded).and_then(|s| serde_json::from_str::<Value>(&s).ok()).unwrap_or(Value::Null);
+    let q = asked(query);
     match path.trim_matches('/') {
         "get" => kept(),
         "keep" => match file().ok_or_else(|| "there's no home folder".to_string()).and_then(|f| keep_in(&f, &q)) {

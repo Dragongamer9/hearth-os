@@ -27,11 +27,16 @@ pub mod pick;
 pub mod printers;
 pub mod describe;
 pub mod run;
+pub mod said;
 pub mod studio;
 pub mod studio_model;
 pub mod theme;
 pub mod time;
 pub mod ui;
+
+/// What an app tells the one log (os-bases/scratch/LOGS.md); shared with the web apps.
+#[path = "../../hearth-apptheme/onelog.rs"]
+pub mod onelog;
 
 #[path = "../../hearth-core/src/settings_file.rs"]
 #[allow(dead_code)]

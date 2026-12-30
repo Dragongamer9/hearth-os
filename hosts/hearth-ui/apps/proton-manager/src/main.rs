@@ -1205,6 +1205,11 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
     })
 }
 
+/// What it shows, with what's pressed in it told to the one log.
+fn told(a: &App) -> Element<'_, Msg> {
+    hearth_ui::said::watch(view(a))
+}
+
 fn view(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     studio_values(a);
@@ -1312,7 +1317,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-proton-manager", (1280.0, 800.0), (960.0, 600.0));
-    iced::application(App::new, update, view).title(|_: &App| "Proton and Wine · Settings".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, told).title(|_: &App| "Proton and Wine · Settings".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }
 
 #[cfg(test)]

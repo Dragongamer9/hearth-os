@@ -627,6 +627,11 @@ fn face_png(f: &str, out: &str) -> i32 {
     }
 }
 
+/// What it shows, with what's pressed in it told to the one log.
+fn told(a: &App) -> Element<'_, Msg> {
+    hearth_ui::said::watch(shown(a))
+}
+
 fn shown(a: &App) -> Element<'_, Msg> {
     view::view(a)
 }
@@ -657,7 +662,7 @@ fn main() -> iced::Result {
     if app::handle_cli("hearth-cooler-screen-app", "Hearth Cooler Screen: temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen.\n  --page faces|temps|picture|ithil|playing|warnings|screen|about\n  --show   the faces on the cooler's screen (the user service hearth-cooler-screen.service)\n  --on / --off   turn it on or off (Settings › Hearth › Cooler screen)") {
         return Ok(());
     }
-    iced::application(App::new, update, shown)
+    iced::application(App::new, update, told)
         .title(|_: &App| "Hearth Cooler Screen".to_string())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))

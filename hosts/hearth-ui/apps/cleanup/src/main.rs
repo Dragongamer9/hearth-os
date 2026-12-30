@@ -652,6 +652,11 @@ fn subscription(_a: &App) -> Subscription<Msg> {
     ])
 }
 
+/// What it shows, with what's pressed in it told to the one log.
+fn told(a: &App) -> Element<'_, Msg> {
+    hearth_ui::said::watch(shown(a))
+}
+
 fn shown(a: &App) -> Element<'_, Msg> {
     view::view(a)
 }
@@ -663,7 +668,7 @@ fn main() -> iced::Result {
     if app::flag("--auto") {
         std::process::exit(auto());
     }
-    iced::application(App::new, update, shown)
+    iced::application(App::new, update, told)
         .title(|_: &App| "Hearth Cleanup".to_string())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))

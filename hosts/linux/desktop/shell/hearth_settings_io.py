@@ -275,6 +275,10 @@ def update_json(path, change, indent=2):
             data = r
         if raw is None or json.dumps(data, sort_keys=True) != before:
             write_json(path, data, indent)
+            # (the one log of Hearth from scratch, when it's kept here: which key, from what, to what)
+            told = getattr(sys.modules.get('hearth_log'), 'setting', None)
+            if told:
+                told(path, json.loads(before), data)
         return data
 
 
