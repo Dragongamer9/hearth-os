@@ -105,6 +105,14 @@ def main():
             pic = "data:image/png;base64," + base64.b64encode(open(os.path.join(folder, srv["icon"]), "rb").read()).decode()
             if call("PATCH", f"/guilds/{gid}", {"name": srv["name"], "icon": pic}, soft=True) is False:
                 did[-1] = "NOT the server's name and picture (the bot needs Manage Server)"
+    note("notice", "The server's picture: " + ("there is one" if full.get("icon") else "none yet"))
+    old_role = roles.get("Hearth BOT")
+    if srv and old_role:
+        did.append(f"role Hearth BOT to {srv['bot']}")
+        if apply and call("PATCH", f"/guilds/{gid}/roles/{old_role['id']}", {"name": srv["bot"]}, soft=True) is False:
+            did[-1] = "NOT the role Hearth BOT (only by hand: Server Settings › Roles)"
+        elif apply:
+            roles[srv["bot"]] = roles.pop("Hearth BOT")
     if srv and me["username"] != srv["bot"]:
         did.append(f"the bot's name ({me['username']} to {srv['bot']})")
         if apply:

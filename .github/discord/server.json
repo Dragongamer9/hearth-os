@@ -1,6 +1,6 @@
 {
   "about": "The Brackhorn Discord server, built by .github/scripts/discord-setup.py (discord.yml). Adds what's missing and renames what \"was\" says; never deletes anything. apply false: it only says what it would do.",
-  "apply": false,
+  "apply": true,
   "roles": [
     {
       "name": "Owner",
@@ -163,7 +163,7 @@
   ],
   "server": {
     "was": "Hearth",
-    "name": "Brackhorn",
+    "name": "Brackhorn Organization",
     "icon": "icon.png",
     "bot": "Brackhorn BOT"
   }
