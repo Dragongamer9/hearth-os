@@ -846,6 +846,17 @@ fn modal<'a>(a: &'a App, b: &'a Box_) -> E<'a> {
             h2("Restart into the Hearth you have?".into()), gap(1.0, 6.0), txt("Nothing was changed on this PC. Take out the USB stick when the screen goes dark.", 15.0, Weight::Normal, v.muted),
             acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Restart", None, B::Main, false, false)]),
         ],
+        Box_::Beside => {
+            let (asks, says, does) = match a.old().map(|o| look::page(o).can) {
+                Some(Can::GoOn) => ("Go on putting the new Hearth in?", "It goes on from where it stopped. The Hearth OS you have and your files stay as they are.", "Go on"),
+                Some(Can::There) => ("Start the new Hearth once more?", "This PC starts it the next time. The Hearth OS you have and your files stay as they are.", "Start it once more"),
+                _ => ("Put the new Hearth beside the one you have?", "Room is made for it on this PC's drive. The Hearth OS you have and your files stay as they are, and it can be taken out again.", "Put it beside"),
+            };
+            column![
+                h2(asks.into()), gap(1.0, 6.0), txt(says, 15.0, Weight::Normal, v.muted).line_height(1.4),
+                acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", does, None, B::Main, false, false)]),
+            ]
+        }
         Box_::TakeOut => column![
             h2("Take the new Hearth out?".into()), gap(1.0, 6.0), txt("The Hearth OS you had gets its room back. Your files stay; what's only in the new Hearth goes: apps you got there, its browser's pages and passwords, and system settings made there.", 15.0, Weight::Normal, v.muted).line_height(1.4),
             acts(vec![btn(a, "m-cancel", "Cancel", None, B::Ghost, false, false), btn(a, "m-ok", "Take it out", None, B::Main, false, false)]),

@@ -11,7 +11,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..'))
 BOARDS = os.path.join(ROOT, 'docs/mockups/move-from-debian')
 run = os.path.join(OUT, 'run')
 os.makedirs(run, exist_ok=True)
-SCREENS = [('look', '2-the-look'), ('look-server', '2b-the-look-home-server'), ('look-leave', None), ('look-there', None), ('beside', None), ('beside-done', None)]
+SCREENS = [('look', '2-the-look'), ('look-server', '2b-the-look-home-server'), ('look-leave', None), ('look-there', None), ('look-sure', None), ('beside', None), ('beside-done', None)]
 SIZES = [('100', 1920, 1080, 1.0), ('150', 1920, 1080, 1.5), ('200', 1920, 1080, 2.0), ('1280x800', 1280, 800, 1.0)]
 bad = []
 for size, w, h, scale in SIZES:
