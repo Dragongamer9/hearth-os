@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://brackhorn.github.io/Website/"><img src="site/img/brackhorn.webp" width="220" alt="The Brackhorn emblem: a horned iron beast with glowing eyes"></a>
+  <a href="https://brackhorn.com/"><img src="site/img/brackhorn.webp" width="220" alt="The Brackhorn emblem: a horned iron beast with glowing eyes"></a>
 </p>
 
 <h1 align="center">Hearth OS is now Brackhorn</h1>
@@ -8,7 +8,7 @@ Sorry for the sudden change. We've been building our own Linux from scratch, and
 
 - **If you're on Hearth OS, it keeps working.** Your files and updates too. You don't have to do anything.
 - The new system and its new desktop are being made right now, at **[github.com/Brackhorn](https://github.com/Brackhorn)**.
-- The new site: **[Brackhorn OS](https://brackhorn.github.io/Website/)**. Talk to us on [Discord](https://discord.gg/9yw4fz28Sy).
+- The new site: **[Brackhorn OS](https://brackhorn.com/)**. Talk to us on [Discord](https://discord.gg/9yw4fz28Sy).
 
 Everything below is about Hearth OS, the system from before.
 
