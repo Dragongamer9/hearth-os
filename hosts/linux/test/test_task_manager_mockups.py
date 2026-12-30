@@ -1,6 +1,8 @@
 """Task Manager built completely to its approved mockups (1.12, red flag 11; docs/mockups/checklists/task-manager.md)."""
 import importlib.machinery
 import importlib.util
+import json
+import os
 import pathlib
 import unittest
 
