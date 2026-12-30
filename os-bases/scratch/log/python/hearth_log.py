@@ -8,6 +8,9 @@ import sys
 OURS = ('/usr/share/nimbus/', '/usr/libexec/nimbus/', '/usr/libexec/hearth/', '/usr/libexec/hearth-recovery/', '/usr/share/hearth-recovery/', '/usr/share/hearth/')
 STAY = {'serve', 'watch', 'guard', 'daemon', 'monitor', 'listen', 'run', 'loop'}
 SLOW_S = 8
+# Those that change the PC for everybody (root's, and the Store's): what they did is a line when it went well too. Not what comes round every minute.
+ACTS = {'hearth-home-server-helper', 'hearth-admin', 'hearth-server-rules', 'hearth-server-dns', 'hearth-store', 'hearth-storage-helper'}
+LOOKS = ('status', 'get', 'list', 'check', 'info', 'tick', 'services', 'power', 'drives', 'updates', 'read', 'fans', 'search', 'details', 'catalog', 'show', 'restore-points', 'app', 'category', 'sources', 'pics')
 
 
 def script():
@@ -118,10 +121,14 @@ def start(path, args):
             say('error', name, 'it ended with %s' % (code if isinstance(code, int) else keep(code)), ms)
         elif stays:
             say('info', '%s ends' % name, '', ms)
+        elif acts:
+            say('info', name, 'done', ms)
         elif ms > SLOW_S * 1000:
             say('warn', '%s took long' % name, 'done', ms)
 
-    stays = verb in STAY
+    acts = os.path.basename(path) in ACTS and verb not in LOOKS and not verb.endswith(('-status', '-list', '-info'))
+    # (for these, `run` is doing it once: "backup run")
+    stays = verb in STAY and not acts
     if stays:
         say('info', '%s starts' % name)
     sys.excepthook, sys.exit = broke, leave

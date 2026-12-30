@@ -226,7 +226,18 @@ pub fn alive(pid: u32) -> bool {
 /// stays behind as a zombie (which looked like a game that wouldn't close). Returns its process id.
 pub fn detach(mut child: std::process::Child) -> u32 {
     let pid = child.id();
-    std::thread::spawn(move || { let _ = child.wait(); });
+    let name = std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|n| n.trim().to_string()).unwrap_or_default();
+    let since = std::time::Instant::now();
+    std::thread::spawn(move || {
+        let r = child.wait();
+        // (how it ended: bridge.log, which Send logs has, and on Hearth from scratch the one log)
+        let after = since.elapsed().as_secs();
+        crate::bridge::log(&match r {
+            Ok(s) if s.success() => format!("{name} (process {pid}) ended well after {after} s"),
+            Ok(s) => format!("{name} (process {pid}) failed after {after} s: {s}"),
+            Err(e) => format!("{name} (process {pid}): how it ended isn't known: {e}"),
+        });
+    });
     pid
 }
 
