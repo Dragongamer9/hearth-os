@@ -3,7 +3,7 @@
 name: desktop-try
 on: { push: { branches: ['hearth/desktop-try'] } }
 permissions: { contents: read, actions: read }
-env: { SYSTEM_RUN: '52609970211', DESK: f5859305975b0bb2817955c5d61fdaa4851e562c }
+env: { SYSTEM_RUN: '52609970211', DESK: 3cff04cce30aea414897976bcb788554786f4998 }
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -27,7 +27,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { how: [soft] } }
+    strategy: { fail-fast: false, matrix: { how: [soft, card] } }
     steps:
       - uses: actions/checkout@v4
         with: { ref: 64c5b3db09355b06adfda2152c8adcead811079a, persist-credentials: false }

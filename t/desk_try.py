@@ -1,9 +1,23 @@
 """Signs in on the from-scratch system in a virtual PC, with Brackhorn Desktop as the desktop, and uses it with keys and a mouse.   desk_try.py SCRATCH OUT MORE soft|card"""
-import os, subprocess, sys, time
+import os, socket, struct, subprocess, sys, time
 S, OUT, MORE, HOW = sys.argv[1:5]
 sys.path.insert(0, S + '/qt')
 from hand import Hand, check, fails, say
 os.environ['PC_SIZE'] = '1920x1080'
+# The graphics card without 3D has a second plug; what's in it is told through QEMU's VNC server for it.
+real = subprocess.Popen
+class Popen(real):
+    def __init__(self, a, *k, **kw):
+        if a and a[0] == 'qemu-system-x86_64' and HOW == 'soft':
+            a = [w + ',id=gpu0,max_outputs=2' if w.startswith('virtio-gpu-pci') else w for w in a] + ['-vnc', '127.0.0.1:7,display=gpu0,head=1']
+        super().__init__(a, *k, **kw)
+subprocess.Popen = Popen
+class Second:
+    def __init__(self):
+        s = self.s = socket.create_connection(('127.0.0.1', 5907), 10)
+        s.recv(12); s.sendall(b'RFB 003.008\n'); n = s.recv(1)[0]; s.recv(n); s.sendall(b'\1'); s.recv(4); s.sendall(b'\1')
+        time.sleep(0.5); s.recv(4096); s.sendall(struct.pack('>BBHii', 2, 0, 2, 0, -308)); time.sleep(1)
+    def size(self, w, h): self.s.sendall(struct.pack('>BBHHBBIHHHHI', 251, 0, w, h, 1, 0, 0, 0, 0, w, h, 0))
 with open('first.gz', 'wb') as f:
     for p in (OUT + '/initramfs.cpio.gz', MORE): f.write(open(p, 'rb').read())
 subprocess.run('rm -f d.img; truncate -s 20G d.img; printf \'label: gpt\\nstart=2048, size=41938944, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="HEARTH-DATA"\\n\' | sfdisk -q d.img; mkfs.ext4 -q -F -L HEARTH-DATA -E offset=1048576 d.img 20969472k', shell=True, check=True)
@@ -30,6 +44,10 @@ def shot(n):
     time.sleep(3); pc.see('desk-%s-%s' % (HOW, n))
 def windows(): return pc.run('grep -c "window mapped" /home/*/.local/state/brackhorn/brackhorn.log')[0]
 def said(w): return pc.run('grep -c "%s" /home/*/.local/state/brackhorn/brackhorn.log' % w)[0].strip()
+def me(cmd, t=40): return pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1); %s' chris" % cmd, t)[0].strip()
+print(me('grim -h 2>&1 | head -1; wlr-randr 2>&1 | head -12'))
+got = me('timeout 20 grim /tmp/g.png 2>&1; head -c 24 /tmp/g.png | od -An -tu1 | tr -d "\\n"'); check('a program can picture the screen', '137  80  78  71' in got, got)
+got = me('timeout 20 grim -g "10,10 300x200" -t ppm /tmp/g.ppm 2>&1; head -c 11 /tmp/g.ppm | tr "\\n" " "'); check('and a part of it', 'P6 300 200' in got, got)
 pc.key('meta_l'); shot('2-menu'); pc.key('esc')
 for name, cmd in (('files', 'brackhorn-files'), ('settings', '/usr/libexec/hearth/apps/hearth-settings-app')):
     n = windows(); app(cmd); time.sleep(12); check(name + ' opens a window', windows() != n, pc.run('tail -4 /tmp/apps.log')[0])
@@ -40,6 +58,17 @@ pc.type('wrongone'); pc.key('ret'); time.sleep(4); check('a wrong password keeps
 pc.key('meta_l-e'); pc.key('alt-f4'); time.sleep(2); n = windows()
 pc.key('esc'); pc.type('correcthorse'); pc.key('ret'); time.sleep(4)
 check('the right one opens it', said('screen unlocked') == '1'); shot('6-open'); check('and nothing was opened from behind the lock', windows() == n)
+if HOW == 'soft':
+    try:
+        two = Second(); two.size(1280, 1024); time.sleep(6)
+        got = pc.run('grep -hiE "output (connected|disconnected)|new output" /home/*/.local/state/brackhorn/brackhorn.log | tail -5; cat /sys/class/drm/card*-*/status')[0]
+        check('a second screen is found', got.count('\nconnected') >= 2 or got.startswith('connected\nconnected'), got)
+        got = me('grim -t ppm /tmp/g.ppm 2>&1; head -c 12 /tmp/g.ppm | tr "\\n" " "; ls /tmp/g.ppm'); check('the desktop is on both, side by side', 'P6 3200 1080' in got, got)
+        me('grim -s 0.6 /tmp/two.png'); pc.run('cp /tmp/two.png /tmp/t2.png')
+        inside, pc.inside = pc.inside, True; pc.see('desk-soft-7-two-screens'); pc.inside = inside
+        two.size(0, 0); time.sleep(6); print('taken out again: ' + pc.run('cat /sys/class/drm/card*-*/status; pgrep -x brackhorn')[0])
+        check('and it still runs', pc.run('grep -c "== start" /tmp/desk.log')[0].strip() == '1')
+    except Exception as e: check('a second screen', False, repr(e))
 say('at rest:'); time.sleep(20)
 print(pc.run('a=$(awk \'{print $14+$15}\' /proc/$(pgrep -x brackhorn | head -1)/stat); sleep 20; b=$(awk \'{print $14+$15}\' /proc/$(pgrep -x brackhorn | head -1)/stat); echo "Brackhorn Desktop used $(( (b-a) * 100 / 2000 ))% of one processor in 20 s at rest"; grep VmRSS /proc/$(pgrep -x brackhorn | head -1)/status; cat /tmp/files.log', 60)[0])
 end()
