@@ -1,0 +1,86 @@
+# Builds two open-source desktops (Vela and Lumen, both GPL-3.0-or-later) and pictures what starts. Their code runs only in
+# jobs with no write access; the save job runs none of it.
+name: desktop-try
+on: { push: { branches: ['hearth/desktop-try'] } }
+permissions: { contents: read }
+jobs:
+  lumen:
+    runs-on: ubuntu-latest
+    container: { image: 'archlinux:latest', options: '--privileged' }
+    timeout-minutes: 90
+    steps:
+      - name: Parts
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git rust clang pkgconf wayland wayland-protocols libxkbcommon libinput seatd systemd-libs mesa libglvnd pixman libdrm vulkan-swrast fontconfig freetype2 dbus xorg-server-xvfb xorg-xwayland imagemagick grim labwc pipewire libpipewire alsa-lib openssl ttf-dejavu xdotool >/dev/null 2>/tmp/pac || { tail -5 /tmp/pac; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/out"
+      - name: Read it
+        run: |
+          O="$GITHUB_WORKSPACE/out"; git clone -q --depth 1 https://gitea.com/slycat555/lumen.git /tmp/lumen; cd /tmp/lumen
+          git log -1 --format='%H %ad' > $O/commit.txt; cp README.md $O/README.md; find . -name '*.md' -not -path './.git/*' > $O/docs.txt; cat Cargo.toml > $O/Cargo.toml.txt
+          for f in $(git ls-files '*Cargo.toml'); do echo "== $f"; cat $f; done > $O/crates.txt
+          git ls-files > $O/files.txt; git ls-files '*.rs' | tr '\n' '\0' | xargs -0 wc -l | sort -n | tail -60 > $O/lines.txt
+          grep -rnE 'env::(var|args)|var_os|"--[a-z]' --include=*.rs . | cut -c1-220 | head -150 > $O/args.txt
+          grep -rnE 'Command::new|TcpStream|UdpSocket|reqwest|ureq|https?://|unsafe|sudo|pkexec|LD_PRELOAD' --include=*.rs --include=*.sh . | cut -c1-220 | head -400 > $O/reach.txt
+          cp assets/lumen-desktop.png $O/lumen-its-own-picture.png || true
+      - name: Build
+        run: |
+          cd /tmp/lumen; (time cargo build --release --workspace) > "$GITHUB_WORKSPACE/out/build.txt" 2>&1 || { tail -40 "$GITHUB_WORKSPACE/out/build.txt"; exit 1; }
+          find target/release -maxdepth 1 -type f -perm -u+x -printf '%s %f\n' | sort -n > "$GITHUB_WORKSPACE/out/programs.txt"
+      - name: Start it
+        if: always()
+        run: |
+          O="$GITHUB_WORKSPACE/out"; cd /tmp/lumen; export XDG_RUNTIME_DIR=/tmp/rt HOME=/tmp/home LIBGL_ALWAYS_SOFTWARE=1 RUST_BACKTRACE=1; mkdir -p $XDG_RUNTIME_DIR $HOME; chmod 700 $XDG_RUNTIME_DIR
+          export PATH=/tmp/lumen/target/release:$PATH
+          Xvfb :9 -screen 0 1920x1080x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:9
+          B=$(ls target/release | grep -vE '\.(d|rlib|so)$' | grep -E '^lumen(-compositor|-comp|-session|-wm)?$|compositor' | head -3); echo "tries: $B" | tee $O/start.txt
+          for b in $B; do for a in "" "--winit"; do
+            echo "== $b $a" >> $O/start.txt; dbus-run-session timeout 25 target/release/$b $a >> $O/start.txt 2>&1 & sleep 16
+            import -window root $O/lumen-$b$a.png || true; ps aux | grep lumen | grep -v grep | cut -c1-160 >> $O/start.txt || true; wait $! || true
+          done; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: lumen, path: out }
+  vela:
+    runs-on: ubuntu-latest
+    container: { image: 'archlinux:latest', options: '--privileged' }
+    timeout-minutes: 90
+    steps:
+      - name: Parts
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git cmake ninja pkgconf wlroots0.20 wayland wayland-protocols libxkbcommon pixman libinput qt6-base qt6-declarative qt6-svg qt6-wayland qt6-tools qt6-multimedia layer-shell-qt vulkan-headers vulkan-icd-loader vulkan-tools shaderc mesa vulkan-swrast libdrm freetype2 harfbuzz fontconfig cairo pam polkit librsvg zlib gtest python python-numpy python-pillow hicolor-icon-theme breeze-icons shared-mime-info xorg-xwayland pipewire wireplumber systemd-libs xdg-utils dbus labwc grim ttf-dejavu >/dev/null 2>/tmp/pac || { tail -5 /tmp/pac; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/out"
+      - name: Build
+        run: |
+          O="$GITHUB_WORKSPACE/out"; git clone -q --depth 1 https://github.com/vela-desktop/vela.git /tmp/vela; cd /tmp/vela; git log -1 --format='%H %ad' > $O/commit.txt
+          git ls-files '*.qml' | tr '\n' '\0' | xargs -0 cat | wc -l > $O/lines-qml.txt; git ls-files '*.c' '*.h' '*.cpp' | tr '\n' '\0' | xargs -0 cat | wc -l > $O/lines-c.txt
+          (cmake -B build -G Ninja && cmake --build build) > $O/build.txt 2>&1 || { tail -40 $O/build.txt; exit 1; }
+          find build -type f -perm -u+x -name 'vela-*' > $O/programs.txt
+      - name: Start it
+        if: always()
+        run: |
+          O="$GITHUB_WORKSPACE/out"; cd /tmp/vela; export XDG_RUNTIME_DIR=/tmp/rt HOME=/tmp/home; mkdir -p $XDG_RUNTIME_DIR $HOME; chmod 700 $XDG_RUNTIME_DIR
+          vulkaninfo --summary > $O/vulkan.txt 2>&1 || true
+          echo "== its own compositor" > $O/start.txt; timeout 25 sh scripts/run-headless.sh build >> $O/start.txt 2>&1 || true
+          echo "== its shell on another compositor" >> $O/start.txt
+          export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1
+          cat > /tmp/in.sh <<'S'
+          sleep 2; (QT_QPA_PLATFORM=wayland /tmp/vela/build/shell/vela-shell 2>&1 | head -80) & sleep 14; grim "$O/vela-shell-on-labwc.png"
+          F=$(find /tmp/vela/build -type f -perm -u+x -name vela-files | head -1); (QT_QPA_PLATFORM=wayland $F 2>&1 | head -40) & sleep 8; grim "$O/vela-files.png"; pkill -x labwc
+          S
+          export O; timeout 60 dbus-run-session labwc -s "sh /tmp/in.sh" >> $O/start.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vela, path: out }
+  save:
+    needs: [lumen, vela]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: got }
+      - env: { T: '${{ github.token }}' }
+        run: |
+          find got -type f -size +8M -delete; cd got; git init -q -b out; git add -A
+          git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "What started [skip ci]"
+          git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" out:refs/heads/hearth/desktop-try-out
