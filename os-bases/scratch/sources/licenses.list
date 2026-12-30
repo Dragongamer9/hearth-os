@@ -11,6 +11,7 @@ attr GPL-2.0-or-later AND LGPL-2.1-or-later | doc/COPYING,doc/COPYING.LGPL
 bash GPL-3.0-or-later
 basu LGPL-2.1-or-later
 bluez GPL-2.0-or-later AND LGPL-2.1-or-later
+brackhorn-desktop GPL-3.0-or-later
 breeze-cursors GPL-2.0-or-later
 breeze-icons LGPL-3.0-or-later
 brightnessctl MIT

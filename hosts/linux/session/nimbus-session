@@ -731,6 +731,8 @@ brackhorn_bin() { b="${BRACKHORN_BIN:-/usr/lib/brackhorn/brackhorn}"; [ -x "$b" 
 brackhorn_ok() {
   [ -z "$HEARTH_SEAT" ] && brackhorn_bin >/dev/null || return 1
   if [ -f "${HEARTH_SAFE_FLAG:-/run/hearth/safe-graphics}" ]; then log "desktop: safe graphics this time; the desktop from before"; return 1; fi
+  # (hearth.desktop=before on the start line: the way back when Brackhorn Desktop starts but can't be used)
+  if grep -qw 'hearth.desktop=before' "${HEARTH_CMDLINE:-/proc/cmdline}" 2>/dev/null; then log "desktop: the start line asks for the desktop from before"; return 1; fi
   if [ -e "$RUN/brackhorn-failed" ]; then log "desktop: Brackhorn Desktop didn't start earlier this sign-in; the desktop from before"; return 1; fi
   if [ "$(desk_fails brackhorn)" -ge 2 ]; then log "desktop: Brackhorn Desktop didn't start twice in a row; the desktop from before"; return 1; fi
   return 0

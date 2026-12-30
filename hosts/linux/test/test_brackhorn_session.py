@@ -30,6 +30,15 @@ class Brackhorn(Base):
         self.assertEqual(words['game'], '', 'no Game Mode on this PC: nothing to offer')
         self.assertFalse(self.lines('labwc-ran'))
 
+    def test_the_start_line_can_ask_for_the_desktop_from_before(self):
+        self.write_bin('brackhorn', UP)
+        line = os.path.join(self.tmp, 'cmdline')
+        with open(line, 'w') as f:
+            f.write('quiet hearth.desktop=before\n')
+        _, log = self.session(HEARTH_CMDLINE=line)
+        self.assertFalse(self.lines('b-ran'), log)
+        self.assertTrue(self.lines('labwc-ran'))
+
     def test_nothing_changes_without_it(self):
         _, log = self.session()
         self.assertNotIn('Brackhorn', log)

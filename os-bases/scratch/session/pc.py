@@ -68,6 +68,10 @@ class Pc:
         for f in ('mon.sock', 'sh.sock', 'con.sock'):
             if os.path.exists(f):
                 os.remove(f)
+        # These tests know Mantel's desktop. Brackhorn Desktop has its own (tests.d/31-brackhorn-desktop.sh sets PC_DESKTOP=brackhorn).
+        if '-append' in boot and os.environ.get('PC_DESKTOP') != 'brackhorn':
+            i = boot.index('-append') + 1
+            boot = boot[:i] + [boot[i] + ' hearth.desktop=before'] + boot[i + 1:]
         memory = room(boot, memory)
         if os.path.exists('/dev/kvm') and not os.access('/dev/kvm', os.W_OK):     # (putting a tool in gives it its old rights back: then it's many times slower)
             subprocess.run(['sudo', 'chmod', '666', '/dev/kvm'])

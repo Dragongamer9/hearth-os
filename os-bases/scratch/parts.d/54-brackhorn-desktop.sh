@@ -1,0 +1,26 @@
+# Brackhorn Desktop (github.com/Brackhorn/Desktop, GPL-3.0-or-later, all Rust, based on Lumen by slycat555): the desktop and its own apps.
+# nimbus-session starts it wherever it's installed. Its commit is in session/sources.list. Sourced by build.sh with $root, $sys, $out, $here and
+# cbuild, after 30-session.sh (ses_get). Without the video player: that one wants FFmpeg's headers read by bindgen, and Player is in.
+bd_bin="$out/ses-bin/brackhorn-desktop"
+bd_want="$(grep '^brackhorn-desktop ' "$here/session/sources.list" | sha1sum | cut -c1-16)"
+if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
+  bd="$(ses_get brackhorn-desktop)"; rm -rf "$bd_bin"; mkdir -p "$bd_bin/applications"
+  CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_LTO=off cbuild "$bd/Cargo.toml" --workspace --exclude brackhorn-videos --bins > "$out/brackhorn-desktop.log" 2>&1 \
+    || { echo "error: Brackhorn Desktop didn't build:"; { grep -A14 -E '^error' "$out/brackhorn-desktop.log" || tail -30 "$out/brackhorn-desktop.log"; } | head -60; exit 1; }
+  for b in $(cd "$bd" && sed -n 's/^name = "\(brackhorn[a-z-]*\)"/\1/p' Cargo.toml apps/*/Cargo.toml | sort -u); do
+    [ -x "$out/target-c/$CT/release/$b" ] && install -m755 "$out/target-c/$CT/release/$b" "$bd_bin/$b" && "$sstrip" "$bd_bin/$b"
+  done
+  for b in brackhorn brackhorn-files brackhorn-settings brackhorn-terminal; do [ -x "$bd_bin/$b" ] || { echo "error: Brackhorn Desktop came without $b"; exit 1; }; done
+  find "$bd/apps" -name 'brackhorn-*.desktop' ! -name '*videos*' -exec cp {} "$bd_bin/applications/" \;
+  cp "$bd/assets/wallpaper.jpg" "$bd/LICENSE" "$bd/CREDITS.md" "$bd_bin/"
+  echo "$bd_want" > "$bd_bin/built-from"
+fi
+mkdir -p "$root/usr/lib/brackhorn" "$root/usr/share/brackhorn" "$root/usr/share/applications" "$root/usr/share/licenses/brackhorn-desktop"
+find "$bd_bin" -maxdepth 1 -type f -perm -u+x -exec install -m755 {} "$root/usr/lib/brackhorn/" \;
+install -m644 "$bd_bin"/applications/*.desktop "$root/usr/share/applications/"
+# (the desktop finds its own apps beside itself; everybody else needs where they are)
+sed -i -E 's#^Exec=(brackhorn-)#Exec=/usr/lib/brackhorn/\1#; s#^TryExec=(brackhorn-)#TryExec=/usr/lib/brackhorn/\1#' "$root"/usr/share/applications/brackhorn-*.desktop
+install -m644 "$bd_bin/wallpaper.jpg" "$root/usr/share/brackhorn/"
+install -m644 "$bd_bin/LICENSE" "$bd_bin/CREDITS.md" "$root/usr/share/licenses/brackhorn-desktop/"
+if grep -aloE "$sys/usr/[[:print:]]*" "$root"/usr/lib/brackhorn/*; then echo "error: Brackhorn Desktop looks for things in the build machine's folders"; exit 1; fi
+echo "::notice title=Brackhorn Desktop::$(ls "$root/usr/lib/brackhorn" | wc -l) programs, $(du -sh "$root/usr/lib/brackhorn" | cut -f1)"
