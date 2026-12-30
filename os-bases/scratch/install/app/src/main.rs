@@ -190,6 +190,8 @@ pub struct App {
     /// Where the focus is: on the page, and on what's on top of it.
     pub focus: String,
     pub over: String,
+    /// The field that was typed in last: what the keyboard on the screen is for when it's asked for by its button.
+    pub field: F,
     pub using: Using,
     pub size: Size,
     pub modal: Option<Box_>,
@@ -277,7 +279,7 @@ fn after(ms: u64, m: Msg) -> Task<Msg> {
 impl App {
     fn new() -> (App, Task<Msg>) {
         let mut a = App {
-            v: looks::vars(false), what: What::Install, start: Start::Desktop, vol: None, wired_net: false, big: false, peek: false, more: false, whole: false, from: None, began: None, at: At::Splash, focus: String::new(), over: String::new(), using: Using::Keys, size: Size::new(1280.0, 800.0),
+            v: looks::vars(false), what: What::Install, start: Start::Desktop, vol: None, wired_net: false, big: false, peek: false, more: false, whole: false, from: None, began: None, at: At::Splash, focus: String::new(), over: String::new(), field: F::Full, using: Using::Keys, size: Size::new(1280.0, 800.0),
             modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), found_old: None, nth: 0, skip: false, job: Job::Install, drives: None, cur: 0, pick: None, picked: String::new(),
             wifi: None, scanning: false, joining: None, full: String::new(), user: String::new(), host: String::new(), pw: String::new(), pw2: String::new(), wifi_pw: String::new(), user_own: false, host_own: false,
             touched: Vec::new(), none: false, ask: true, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
@@ -544,6 +546,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
     let was = a.now().to_string();
     let t = handle(a, m);
     let now = a.now().to_string();
+    if let Some(f) = field_of(&a.focus) {
+        a.field = f;
+    }
     // Where the focus is, for tests (and Send logs): no names of networks or what was typed.
     let line = format!("at {}{} focus {}", a.at.name(), if a.osk.is_some() { "+keyboard" } else if a.modal.is_some() { "+box" } else { "" }, if now.is_empty() { "-" } else { &now });
     if a.told != line {
@@ -622,7 +627,11 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Enter => return press(a),
         Msg::Board => {
             if a.osk.is_none() && a.at == At::You && a.modal.is_none() {
-                a.open_osk(field_of(&a.focus).unwrap_or(F::Full));
+                a.open_osk(match a.field {
+                    F::User | F::Host if a.more => a.field,
+                    F::Pw | F::Pw2 if !a.none => a.field,
+                    _ => F::Full,
+                });
             }
         }
         Msg::Touch(Touch::Down(n, finger)) => {
@@ -1613,6 +1622,39 @@ mod tests {
             assert_eq!(h.a.region, r);
             assert!(h.finger(&format!("tz-{z}")), "{z}");
             assert_eq!((h.a.zone.as_str(), h.a.focus.as_str()), (z, "next"));
+        }
+    }
+
+    /// Dec 30, 2026: the eye in the password's field was pressed together with the field, and a finger got the keyboard instead.
+    #[test]
+    fn the_eye_is_pressed_alone_by_mouse_and_finger() {
+        for finger in [false, true] {
+            let mut h = Hand::new(At::You, 1366.0, 768.0);
+            for shown in [true, false, true] {
+                let p = stops::place("eye").unwrap().0.center();
+                if finger {
+                    h.tap(p);
+                } else {
+                    h.came(&[Event::Mouse(mouse::Event::CursorMoved { position: p }), Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)), Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))], p);
+                    h.look();
+                }
+                assert_eq!((h.a.peek, h.a.osk, h.a.focus.as_str()), (shown, None, "eye"), "finger: {finger}");
+            }
+        }
+    }
+
+    /// Dec 30, 2026: the keyboard's own button always typed into the name.
+    #[test]
+    fn the_keyboards_button_types_where_somebody_was() {
+        let mut h = Hand::new(At::You, 1366.0, 768.0);
+        for (field, f) in [("in-pw", F::Pw), ("in-pw2", F::Pw2), ("in-full", F::Full)] {
+            let _ = update(&mut h.a, Msg::Touch(Touch::Down(field.into(), false)));
+            let _ = update(&mut h.a, Msg::Touch(Touch::Click(field.into(), false)));
+            let _ = update(&mut h.a, Msg::Touch(Touch::Down("board".into(), false)));
+            let _ = update(&mut h.a, Msg::Touch(Touch::Click("board".into(), false)));
+            assert_eq!(h.a.osk, Some(f), "{field}");
+            h.a.osk = None;
+            h.look();
         }
     }
 

@@ -56,6 +56,11 @@ pub fn telling() -> bool {
     *T.get_or_init(|| std::fs::read_to_string("/proc/cmdline").is_ok_and(|c| c.contains("hearth.test.shell=")))
 }
 
+thread_local! {
+    /// A control inside this one has taken the press (the eye in the password's field): it's that one's alone.
+    static TAKEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// The view is made: which stops there are (told when it's another list than before).
 pub fn made() {
     thread_local!(static TOLD: RefCell<String> = const { RefCell::new(String::new()) });
@@ -355,7 +360,9 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
         }
         .map(|delta| Event::Mouse(mouse::Event::WheelScrolled { delta }));
         let event = across.as_ref().unwrap_or(event);
+        let before = TAKEN.replace(false);
         self.inner.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
+        let inside = TAKEN.replace(before || TAKEN.get());
         if let (Some((on, _)), Event::Window(iced::window::Event::RedrawRequested(now))) = (self.grows, event) {
             if tree.state.downcast_mut::<Held>().grow(on, *now, hearth_ui::motion::reduced()) {
                 shell.request_redraw();
@@ -370,13 +377,15 @@ impl Widget<Msg, Theme, Renderer> for Mark<'_> {
         let over = |p: &Point| layout.bounds().contains(*p) && viewport.contains(*p);
         let touched = |p: &Point| over(&(*p + moved));
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if !inside => {
                 if let Some(p) = cursor.position().filter(over) {
+                    TAKEN.set(true);
                     held.0 = Some((p, false));
                     shell.publish(Msg::Touch(Touch::Down(self.name.clone(), false)));
                 }
             }
-            Event::Touch(touch::Event::FingerPressed { position, .. }) if touched(position) => {
+            Event::Touch(touch::Event::FingerPressed { position, .. }) if !inside && touched(position) => {
+                TAKEN.set(true);
                 held.0 = Some((*position, true));
                 shell.publish(Msg::Touch(Touch::Down(self.name.clone(), true)));
             }
