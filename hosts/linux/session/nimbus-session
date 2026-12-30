@@ -258,6 +258,7 @@ rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/game-mode" "${XDG_STATE_HOME:-$H
 
 can_game() { have gamescope && [ -n "$NIMBUS_APP" ] && [ -x "$NIMBUS_APP" ]; }
 can_desktop() {   # Mantel: on KWin (1.14), labwc the fallback (run_classic); or the 2.0 preview, when it's turned on
+  [ -x "${BRACKHORN_BIN:-/usr/lib/brackhorn/brackhorn}" ] && return 0
   have labwc || have "${HEARTH_KWIN_BIN:-kwin_wayland}" || { [ "$(desktop_wm_choice)" = firehold ] && firehold_bin >/dev/null; }
 }
 
@@ -710,7 +711,78 @@ run_desktop() {
     log "$d: KDE Plasma and GNOME were retired in 1.14; Mantel instead (the notice says so once)"
     desk_notice "$d" retired
   fi
+  while brackhorn_ok; do
+    run_brackhorn; brc=$?
+    [ "$brc" = 202 ] && { settle_brackhorn; continue; }
+    [ "$brc" -ne 200 ] && return "$brc"
+    settle_brackhorn
+    have labwc || return 1
+    break
+  done
   run_classic
+}
+
+# ---- Brackhorn Desktop (github.com/Brackhorn/Desktop, all Rust; the owner, Dec 30, 2026: "Let's use it"): Desktop Mode wherever it's installed
+# (Brackhorn OS from scratch; nowhere else yet). It is the window manager and the desktop in one, and says it's up through BRACKHORN_READY. The
+# safe start (red flag 2) is the desktop from before, for this sign-in, when Brackhorn Desktop ends before it's up, isn't up within
+# BRACKHORN_UP_SECS, or crashes twice within five minutes (one crash starts it again); not up twice in a row: until it has been up again.
+BRACKHORN_UP_SECS="${BRACKHORN_UP_SECS:-45}"
+brackhorn_bin() { b="${BRACKHORN_BIN:-/usr/lib/brackhorn/brackhorn}"; [ -x "$b" ] && echo "$b"; }
+brackhorn_ok() {
+  [ -z "$HEARTH_SEAT" ] && brackhorn_bin >/dev/null || return 1
+  if [ -f "${HEARTH_SAFE_FLAG:-/run/hearth/safe-graphics}" ]; then log "desktop: safe graphics this time; the desktop from before"; return 1; fi
+  if [ -e "$RUN/brackhorn-failed" ]; then log "desktop: Brackhorn Desktop didn't start earlier this sign-in; the desktop from before"; return 1; fi
+  if [ "$(desk_fails brackhorn)" -ge 2 ]; then log "desktop: Brackhorn Desktop didn't start twice in a row; the desktop from before"; return 1; fi
+  return 0
+}
+run_brackhorn() {
+  log "desktop mode: Brackhorn Desktop"
+  bin=$(brackhorn_bin)
+  blog="$(dirname "$LOG")/brackhorn.log"
+  [ -f "$blog" ] && [ "$(wc -c <"$blog")" -gt 1000000 ] && mv -f "$blog" "$blog.old"
+  echo "--- $(date '+%F %T') Desktop Mode (Brackhorn Desktop)" >>"$blog"
+  rm -f "$RUN/hearth-shell-up"
+  game=""; ! game_modes_off && { can_steam_mode || can_game; } && game="${HEARTH_NIMBUS_MODE:-nimbus-mode} game"
+  HEARTH_WM=brackhorn BRACKHORN_READY="$RUN/hearth-shell-up" BRACKHORN_GAME_MODE="$game" \
+    sh -c 'HEARTH_DESKTOP_PID=$$; export HEARTH_DESKTOP_PID HEARTH_WM BRACKHORN_READY BRACKHORN_GAME_MODE; exec "$1" --tty' sh "$bin" >>"$blog" 2>&1 &
+  bpid=$!
+  started=$(date +%s); up=0
+  while kill -0 "$bpid" 2>/dev/null; do
+    [ -e "$RUN/hearth-shell-up" ] && { up=1; break; }
+    [ $(( $(date +%s) - started )) -ge "$BRACKHORN_UP_SECS" ] && break
+    sleep 0.5
+  done
+  if [ "$up" = 1 ]; then
+    log "brackhorn: up after $(( $(date +%s) - started ))s"
+    desk_fails_reset brackhorn
+  elif kill -0 "$bpid" 2>/dev/null && [ ! -s "$NEXT" ]; then
+    log "brackhorn: not up after ${BRACKHORN_UP_SECS}s; ending it"
+    kill -TERM "$bpid" 2>/dev/null; sleep 3; kill -KILL "$bpid" 2>/dev/null
+  fi
+  wait "$bpid"; rc=$?
+  log "brackhorn ended (code $rc)"
+  { [ -s "$NEXT" ] || { [ "$up" = 1 ] && [ "$rc" = 0 ]; }; } && return "$rc"
+  tail -n 12 "$blog" | cut -c1-240 | sed 's/^/    /' >>"$LOG"
+  if [ "$up" = 0 ]; then
+    : >"$RUN/brackhorn-failed"; desk_fails_add brackhorn
+    log "desktop: Brackhorn Desktop didn't start; the desktop from before for this sign-in"
+    return 200
+  fi
+  now=$(date +%s); prev=$(cat "$RUN/brackhorn-crashed" 2>/dev/null); echo "$now" >"$RUN/brackhorn-crashed"
+  if [ -n "$prev" ] && [ $(( now - prev )) -lt 300 ]; then
+    : >"$RUN/brackhorn-failed"
+    log "desktop: Brackhorn Desktop stopped twice within five minutes; the desktop from before for this sign-in"
+    return 200
+  fi
+  log "desktop: Brackhorn Desktop stopped by itself; starting it again"
+  return 202
+}
+settle_brackhorn() {
+  [ -n "$bpid" ] && kill -KILL "$bpid" 2>/dev/null
+  pkill -KILL -u "$(id -u)" -x brackhorn 2>/dev/null
+  rm -f "$RUN/hearth-shell-up"
+  sleep 1
+  return 0
 }
 
 # ---- Desktop Mode's notices: why Mantel started the way it did. Lines "<what> <why> <when>" in
@@ -1507,14 +1579,14 @@ fi
 # Give Steam a moment to close by itself (a couple of seconds, not its whole shutdown), then make sure it
 # and the old compositor are gone.
 # Ends the desktop, whichever window manager has it (switch_watch: asked for, and nobody could).
-end_desktop() { for w in firebox labwc kwin_wayland firehold-comp; do pkill "-$1" -u "$(id -u)" -x "$w" 2>/dev/null; done; return 0; }
+end_desktop() { for w in brackhorn firebox labwc kwin_wayland firehold-comp; do pkill "-$1" -u "$(id -u)" -x "$w" 2>/dev/null; done; return 0; }
 # 1.14: how long switching takes, in the session log (the owner: switching between the modes NEEDS to be faster).
 # Each mode gets "<mode> mode: running after Ns" once its program is up, and "switch asked for: <next>" the moment
 # Game Mode asks for another mode, so a log shows every step of a switch. Only watches: in the background, gives up
 # after 90 s, and is stopped when the mode ends, so it can never hold a mode up.
 switch_watch() {
   case "$1" in
-    desktop) want='quickshell|hearth-mantel' ;;   # Mantel, or Mantel in Rust
+    desktop) want='quickshell|hearth-mantel|brackhorn' ;;   # Mantel, or Brackhorn Desktop
     game|setup) want="$(basename "${NIMBUS_APP:-nimbus}" | cut -c1-15)" ;;
     steam) want=steamwebhelper ;;
     server) want=labwc ;;
@@ -1580,7 +1652,7 @@ settle() {
     esac
   fi
   pkill -KILL -u "$(id -u)" -x gamescope 2>/dev/null; pkill -KILL -u "$(id -u)" -x gamescope-wl 2>/dev/null
-  pkill -KILL -u "$(id -u)" -x labwc 2>/dev/null
+  pkill -KILL -u "$(id -u)" -x labwc 2>/dev/null; pkill -KILL -u "$(id -u)" -x brackhorn 2>/dev/null
   # 1.14: Mantel on KWin (run_kwin): KWin too, and its marks.
   pkill -KILL -u "$(id -u)" -x kwin_wayland 2>/dev/null; pkill -KILL -u "$(id -u)" -f 'kwin_wayland_wrapper' 2>/dev/null
   rm -f "$RUN/hearth-kwin.pid" "$RUN/hearth-shell-up"
