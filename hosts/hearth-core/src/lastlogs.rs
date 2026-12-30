@@ -59,23 +59,6 @@ fn how(last: &Value) -> &'static str {
     }
 }
 
-/// The one log of Hearth from scratch, ready to put in a report ("" on every other edition): what went wrong, the last minutes or the ones around
-/// the time in `note`, and everything. hearth-log (os-bases/scratch/log) finds them, and has cleaned them.
-pub fn one_log(note: &str) -> String {
-    if !Path::new("/bin/hearth-log").exists() { return String::new(); }
-    match crate::system::run_timeout("/bin/hearth-log", &["report", "--note", note], std::time::Duration::from_secs(20)) {
-        Ok(t) => t,
-        Err(e) => format!("\n===== Hearth log =====\n(it couldn't be read: {e})\n"),
-    }
-}
-
-/// A report as it may be sent from Hearth from scratch: through the one log's own cleaner too, which knows more than logs.rs's (web addresses, your own
-/// files' names). None on every other edition, or when it couldn't be cleaned.
-pub fn cleaned(report: &str) -> Option<String> {
-    if !Path::new("/bin/hearth-log").exists() { return None; }
-    crate::system::run_input("/bin/hearth-log", &["clean"], Some(report), std::time::Duration::from_secs(60)).ok()
-}
-
 /// The sections, in order; none on an edition without hearth-init. `run`: /run/hearth. `logs`: /data/system/log.
 pub fn sections(run: &Path, logs: &Path) -> Vec<(&'static str, String)> {
     if !run.join("drivers-loaded").exists() && !run.join("last-start.json").exists() { return Vec::new(); }

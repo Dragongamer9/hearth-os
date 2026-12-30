@@ -26,7 +26,6 @@ pub fn write(path: &Path, text: &str) -> Result<(), String> {
     let dir = path.parent().ok_or("no folder")?;
     let say = |e: std::io::Error| format!("couldn't save {}: {e}", path.display());
     std::fs::create_dir_all(dir).map_err(say)?;
-    let was = std::fs::read_to_string(path).unwrap_or_default();
     let tmp = path.with_extension("hearth-new");
     {
         let mut f = std::fs::File::create(&tmp).map_err(say)?;
@@ -43,33 +42,7 @@ pub fn write(path: &Path, text: &str) -> Result<(), String> {
     if let Ok(d) = std::fs::File::open(dir) {
         let _ = d.sync_all();
     }
-    if let Some(how) = changed(&was, text) {
-        hearth_log::event(hearth_log::Event::new("hearth-sys", hearth_log::Level::Info, &format!("a setting is saved: {}", path.display())).ended(&how));
-    }
     Ok(())
-}
-
-/// What's different, for the log: the lines that went and the ones that came, a few of each. None: nothing is.
-fn changed(was: &str, now: &str) -> Option<String> {
-    let only = |a: &str, b: &str| {
-        let v: Vec<&str> = a.lines().map(str::trim).filter(|l| l.len() > 1 && !b.lines().any(|x| x.trim() == *l)).collect();
-        match v.len() {
-            0 => "nothing".to_string(),
-            1..=4 => v.join(", "),
-            n => format!("{} and {} more", v[..4].join(", "), n - 4),
-        }
-    };
-    (was != now).then(|| format!("was {}, now {}", only(was, now), only(now, was)))
-}
-
-#[cfg(test)]
-mod changes {
-    #[test]
-    fn a_change_is_said_with_what_it_was() {
-        assert_eq!(super::changed("LANG=a\nLC_TIME=b\n", "LANG=c\nLC_TIME=b\n").unwrap(), "was LANG=a, now LANG=c");
-        assert_eq!(super::changed("", "balanced\n").unwrap(), "was nothing, now balanced");
-        assert_eq!(super::changed("x", "x"), None);
-    }
 }
 
 /// A file's text: from its .bak when it's gone or `good` says it's damaged. Ok(None): there's none at all, so defaults

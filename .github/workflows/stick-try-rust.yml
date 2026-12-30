@@ -1,32 +1,22 @@
-# The merged Rust programs' own tests, minutes instead of a whole build. Only on this branch.
-name: Hearth from scratch, the joined programs' tests
+name: Hearth from scratch, the installer's question
 on:
   push:
     branches: ['hearth/stick-try']
     paths: ['.github/workflows/stick-try-rust.yml']
-permissions: { contents: read }
+permissions: { contents: write }
 concurrency: { group: stick-try-rust, cancel-in-progress: true }
 jobs:
-  units:
+  app:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox imagemagick libxkbcommon-x11-0 libwayland-dev libxkbcommon-dev pkg-config fonts-inter fonts-noto-core tzdata >/dev/null
       - run: |
-          sudo apt-get update -qq; sudo apt-get install -yqq libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config libarchive-tools >/dev/null; c=0
-          one() { cargo test "${@:2}" -- --test-threads=1 > t.log 2>&1 || { c=1; grep -aB2 -A14 -E '^error|panicked' t.log | head -110 | split -C 3500 - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s#^#::error title=$1::#"; echo; done; rm -f e-*; }; echo "::notice title=$1::$(grep -a 'test result' t.log | grep -oE '[0-9]+ (passed|failed)' | sort | uniq -c | tr '\n' ' ')"; }
-          one init --manifest-path os-bases/scratch/init/Cargo.toml
-          exit $c
-# (962d9509c)
-# (next-4)
-# (again)
-# (next-4 as it is)
-# (next-4, firmware in)
-# (next-4, pages in)
-# (home, everyday, no mirror from the stick)
-# (the fourth round's reds, Steam's fix)
-# (Update all says when it couldn't look)
-# (the clock from the stick)
-# (packed memory, the logs)
-# (the list and its signature)
-# (the screen watch)
+          m=os-bases/scratch/install/app; c=0; cargo test --release --manifest-path $m/Cargo.toml > t.log 2>&1 || c=1
+          { grep '^test result' t.log; grep -aE -A14 '^(error|warning: unused)|panicked|^failures' t.log | cut -c1-400 | head -60; } | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=tests::/'; echo; [ $c = 0 ] || exit 1
+          cargo build --release --manifest-path $m/Cargo.toml > b.log 2>&1
+          sed -i "s/^SCREENS = .*/SCREENS = [('look-sure', None)]/" $m/pictures-look.py; python3 $m/pictures-look.py $m/target/release/hearth-install-app shots
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: cd shots; for f in app-look-sure-*.png; do mv "$f" "hearth-try-$f"; done; gh release upload hearth-scratch-pictures hearth-try-app-*.png --clobber
+# 81f9c76d7 1798594722

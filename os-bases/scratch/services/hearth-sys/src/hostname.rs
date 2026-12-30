@@ -190,50 +190,38 @@ impl Hostname {
     }
 
     async fn set_hostname(&self, hostname: String, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>, #[zbus(signal_emitter)] em: SignalEmitter<'_>) -> fdo::Result<()> {
-        let what = "this PC's name".to_string();
-        crate::told::told(conn, &hdr, what, async {
-            auth::check(conn, &hdr, "org.freedesktop.hostname1.set-hostname", interactive, false).await?;
-            let n = if hostname.is_empty() { self.static_hostname() } else { hostname };
-            if !valid(&n) {
-                return Err(fdo::Error::InvalidArgs(format!("Invalid hostname '{n}'")));
-            }
-            use_name(&n).map_err(fdo::Error::Failed)?;
-            let _ = self.hostname_changed(&em).await;
-            Ok(())
-        })
-        .await
+        auth::check(conn, &hdr, "org.freedesktop.hostname1.set-hostname", interactive, false).await?;
+        let n = if hostname.is_empty() { self.static_hostname() } else { hostname };
+        if !valid(&n) {
+            return Err(fdo::Error::InvalidArgs(format!("Invalid hostname '{n}'")));
+        }
+        use_name(&n).map_err(fdo::Error::Failed)?;
+        let _ = self.hostname_changed(&em).await;
+        Ok(())
     }
 
     async fn set_static_hostname(&self, hostname: String, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>, #[zbus(signal_emitter)] em: SignalEmitter<'_>) -> fdo::Result<()> {
-        let what = "this PC's name".to_string();
-        crate::told::told(conn, &hdr, what, async {
-            auth::check(conn, &hdr, "org.freedesktop.hostname1.set-static-hostname", interactive, false).await?;
-            let n = if hostname.is_empty() { DEFAULT.to_string() } else { hostname };
-            if !valid(&n) {
-                return Err(fdo::Error::InvalidArgs(format!("Invalid static hostname '{n}'")));
-            }
-            store::write(&store::file("hostname"), &format!("{n}\n")).map_err(fdo::Error::Failed)?;
-            use_name(&n).map_err(fdo::Error::Failed)?;
-            let _ = self.static_hostname_changed(&em).await;
-            let _ = self.hostname_changed(&em).await;
-            Ok(())
-        })
-        .await
+        auth::check(conn, &hdr, "org.freedesktop.hostname1.set-static-hostname", interactive, false).await?;
+        let n = if hostname.is_empty() { DEFAULT.to_string() } else { hostname };
+        if !valid(&n) {
+            return Err(fdo::Error::InvalidArgs(format!("Invalid static hostname '{n}'")));
+        }
+        store::write(&store::file("hostname"), &format!("{n}\n")).map_err(fdo::Error::Failed)?;
+        use_name(&n).map_err(fdo::Error::Failed)?;
+        let _ = self.static_hostname_changed(&em).await;
+        let _ = self.hostname_changed(&em).await;
+        Ok(())
     }
 
     async fn set_pretty_hostname(&self, hostname: String, interactive: bool, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>, #[zbus(signal_emitter)] em: SignalEmitter<'_>) -> fdo::Result<()> {
-        let what = "this PC's name".to_string();
-        crate::told::told(conn, &hdr, what, async {
-            auth::check(conn, &hdr, "org.freedesktop.hostname1.set-machine-info", interactive, false).await?;
-            if hostname.len() > 200 || hostname.chars().any(|c| c.is_control() || c == '"' || c == '\'') {
-                return Err(fdo::Error::InvalidArgs("that name can't be used".into()));
-            }
-            let f = store::file("machine-info");
-            store::write(&f, &store::with(&store::read(&f), &[("PRETTY_HOSTNAME", &hostname)])).map_err(fdo::Error::Failed)?;
-            let _ = self.pretty_hostname_changed(&em).await;
-            Ok(())
-        })
-        .await
+        auth::check(conn, &hdr, "org.freedesktop.hostname1.set-machine-info", interactive, false).await?;
+        if hostname.len() > 200 || hostname.chars().any(|c| c.is_control() || c == '"' || c == '\'') {
+            return Err(fdo::Error::InvalidArgs("that name can't be used".into()));
+        }
+        let f = store::file("machine-info");
+        store::write(&f, &store::with(&store::read(&f), &[("PRETTY_HOSTNAME", &hostname)])).map_err(fdo::Error::Failed)?;
+        let _ = self.pretty_hostname_changed(&em).await;
+        Ok(())
     }
 }
 

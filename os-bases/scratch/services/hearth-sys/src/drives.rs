@@ -344,17 +344,13 @@ impl Manager {
         (matches!(kind.as_str(), "vfat" | "exfat" | "ntfs" | "ext4"), String::new())
     }
     async fn loop_setup(&self, fd: OwnedFd, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<OwnedObjectPath> {
-        let what = "open a disk image".to_string();
-        crate::told::told(conn, &hdr, what, async {
-            auth::check(conn, &hdr, "org.freedesktop.udisks2.loop-setup", ask(&options), true).await?;
-            let uid = auth::sender_uid(conn, &hdr).await?;
-            let ro = matches!(options.get("read-only").map(|v| bool::try_from(v)), Some(Ok(true)));
-            let name = show_image(&fd, ro)?;
-            LOOPS.lock().unwrap_or_else(|e| e.into_inner()).insert(name.clone(), uid);
-            update(conn).await;
-            Ok(object(&block_path(&name)))
-        })
-        .await
+        auth::check(conn, &hdr, "org.freedesktop.udisks2.loop-setup", ask(&options), true).await?;
+        let uid = auth::sender_uid(conn, &hdr).await?;
+        let ro = matches!(options.get("read-only").map(|v| bool::try_from(v)), Some(Ok(true)));
+        let name = show_image(&fd, ro)?;
+        LOOPS.lock().unwrap_or_else(|e| e.into_inner()).insert(name.clone(), uid);
+        update(conn).await;
+        Ok(object(&block_path(&name)))
     }
 }
 
@@ -505,12 +501,8 @@ impl Block {
         self.0.part.as_ref().map(|p| p.name.clone()).unwrap_or_default()
     }
     async fn format(&self, kind: String, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("format {} as {kind}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            may_change(&self.0.name, &options, conn, &hdr).await?;
-            make(self.0.name.clone(), kind, options, conn, &hdr).await
-        })
-        .await
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        make(self.0.name.clone(), kind, options, conn, &hdr).await
     }
     /// "Open by itself at every start" is what hearth-drives does with every drive already, at its letter.
     fn add_configuration_item(&self, item: (String, HashMap<String, OwnedValue>), _options: Options) -> fdo::Result<()> {
@@ -534,54 +526,34 @@ impl Filesystem {
         self.0.size
     }
     async fn mount(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<String> {
-        let what = format!("open the drive {} ({})", self.0.name, self.0.kind);
-        crate::told::told(conn, &hdr, what, async {
-            let inside = letters::kind_of(&self.0.dev()) == "drive" && self.0.loop_file.is_empty();
-            auth::check(conn, &hdr, if inside { "org.freedesktop.udisks2.filesystem-mount-system" } else { "org.freedesktop.udisks2.filesystem-mount" }, ask(&options), true).await?;
-            let ro = options.get("options").and_then(|v| <&str>::try_from(v).ok()).is_some_and(|o| o.split(',').any(|x| x == "ro"));
-            open_drive(&self.0, auth::sender_uid(conn, &hdr).await?, ro)
-        })
-        .await
+        let inside = letters::kind_of(&self.0.dev()) == "drive" && self.0.loop_file.is_empty();
+        auth::check(conn, &hdr, if inside { "org.freedesktop.udisks2.filesystem-mount-system" } else { "org.freedesktop.udisks2.filesystem-mount" }, ask(&options), true).await?;
+        let ro = options.get("options").and_then(|v| <&str>::try_from(v).ok()).is_some_and(|o| o.split(',').any(|x| x == "ro"));
+        open_drive(&self.0, auth::sender_uid(conn, &hdr).await?, ro)
     }
     async fn unmount(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("close the drive {}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            auth::check(conn, &hdr, "org.freedesktop.udisks2.filesystem-mount", ask(&options), true).await?;
-            close_drive(&self.0, matches!(options.get("force").map(|v| bool::try_from(v)), Some(Ok(true))))
-        })
-        .await
+        auth::check(conn, &hdr, "org.freedesktop.udisks2.filesystem-mount", ask(&options), true).await?;
+        close_drive(&self.0, matches!(options.get("force").map(|v| bool::try_from(v)), Some(Ok(true))))
     }
     async fn set_label(&self, label: String, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("name the drive {}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            may_change(&self.0.name, &options, conn, &hdr).await?;
-            let (n, fs, at) = (self.0.name.clone(), self.0.kind.clone(), mounts_of(&self.0.name).first().cloned());
-            let r = work(move || format::rename(&n, &fs, &label, at.as_deref())).await;
-            look_again(&self.0.name, conn).await;
-            r
-        })
-        .await
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (n, fs, at) = (self.0.name.clone(), self.0.kind.clone(), mounts_of(&self.0.name).first().cloned());
+        let r = work(move || format::rename(&n, &fs, &label, at.as_deref())).await;
+        look_again(&self.0.name, conn).await;
+        r
     }
     fn resize(&self, _size: u64, _options: Options) -> fdo::Result<()> {
         Err(no())
     }
     async fn check(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<bool> {
-        let what = format!("check the drive {}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            may_change(&self.0.name, &options, conn, &hdr).await?;
-            let (n, fs) = (self.0.name.clone(), self.0.kind.clone());
-            work(move || format::check(&n, &fs, false)).await
-        })
-        .await
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (n, fs) = (self.0.name.clone(), self.0.kind.clone());
+        work(move || format::check(&n, &fs, false)).await
     }
     async fn repair(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<bool> {
-        let what = format!("repair the drive {}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            may_change(&self.0.name, &options, conn, &hdr).await?;
-            let (n, fs) = (self.0.name.clone(), self.0.kind.clone());
-            work(move || format::check(&n, &fs, true)).await
-        })
-        .await
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (n, fs) = (self.0.name.clone(), self.0.kind.clone());
+        work(move || format::check(&n, &fs, true)).await
     }
 }
 
@@ -629,15 +601,11 @@ impl Partition {
         false
     }
     async fn delete(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("delete the partition {}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            may_change(&self.0.name, &options, conn, &hdr).await?;
-            let n = self.0.name.clone();
-            let r = work(move || format::delete(&n)).await;
-            look_again(&self.0.disk, conn).await;
-            r
-        })
-        .await
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let n = self.0.name.clone();
+        let r = work(move || format::delete(&n)).await;
+        look_again(&self.0.disk, conn).await;
+        r
     }
     fn resize(&self, _size: u64, _options: Options) -> fdo::Result<()> {
         Err(no())
@@ -656,29 +624,21 @@ impl PartitionTable {
         present().keys().filter(|n| **n != self.0.name && sys(&self.0.name).join(n).exists()).map(|n| object(&block_path(n))).collect()
     }
     async fn create_partition(&self, offset: u64, size: u64, _kind: String, _name: String, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<OwnedObjectPath> {
-        let what = format!("make a partition on {}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            may_change(&self.0.name, &options, conn, &hdr).await?;
-            let (disk, table) = (self.0.name.clone(), self.0.table.clone());
-            let n = work(move || format::create(&disk, &table, offset, size, "exfat")).await?;
-            look_again(&self.0.name, conn).await;
-            Ok(object(&block_path(&n)))
-        })
-        .await
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        let (disk, table) = (self.0.name.clone(), self.0.table.clone());
+        let n = work(move || format::create(&disk, &table, offset, size, "exfat")).await?;
+        look_again(&self.0.name, conn).await;
+        Ok(object(&block_path(&n)))
     }
     #[allow(clippy::too_many_arguments)]
     async fn create_partition_and_format(&self, offset: u64, size: u64, _kind: String, _name: String, options: Options, format: String, format_options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<OwnedObjectPath> {
-        let what = format!("make a partition on {}, {format}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            may_change(&self.0.name, &options, conn, &hdr).await?;
-            // Wrong words are said before anything is made.
-            format::label(&format, &text(&format_options, "label")).map_err(fdo::Error::InvalidArgs)?;
-            let (disk, table, fs) = (self.0.name.clone(), self.0.table.clone(), format.clone());
-            let n = work(move || format::create(&disk, &table, offset, size, &fs)).await?;
-            make(n.clone(), format, format_options, conn, &hdr).await?;
-            Ok(object(&block_path(&n)))
-        })
-        .await
+        may_change(&self.0.name, &options, conn, &hdr).await?;
+        // Wrong words are said before anything is made.
+        format::label(&format, &text(&format_options, "label")).map_err(fdo::Error::InvalidArgs)?;
+        let (disk, table, fs) = (self.0.name.clone(), self.0.table.clone(), format.clone());
+        let n = work(move || format::create(&disk, &table, offset, size, &fs)).await?;
+        make(n.clone(), format, format_options, conn, &hdr).await?;
+        Ok(object(&block_path(&n)))
     }
 }
 
@@ -698,24 +658,20 @@ impl Loop {
         LOOPS.lock().unwrap_or_else(|e| e.into_inner()).get(&self.0.name).copied().unwrap_or(0)
     }
     async fn delete(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("close the disk image {}", self.0.name);
-        crate::told::told(conn, &hdr, what, async {
-            use std::os::fd::AsRawFd;
-            // Yours to close without a question; somebody else's isn't.
-            if auth::sender_uid(conn, &hdr).await? != self.setup_by_uid() {
-                auth::check(conn, &hdr, "org.freedesktop.udisks2.loop-delete-others", ask(&options), false).await?;
-            }
-            if !mounts_of(&self.0.name).is_empty() {
-                close_drive(&self.0, false)?;
-            }
-            let d = std::fs::File::open(self.0.dev()).map_err(failed)?;
-            if unsafe { libc::ioctl(d.as_raw_fd(), LOOP_CLR_FD as _, 0) } != 0 {
-                return Err(failed(last()));
-            }
-            LOOPS.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0.name);
-            Ok(())
-        })
-        .await
+        use std::os::fd::AsRawFd;
+        // Yours to close without a question; somebody else's isn't.
+        if auth::sender_uid(conn, &hdr).await? != self.setup_by_uid() {
+            auth::check(conn, &hdr, "org.freedesktop.udisks2.loop-delete-others", ask(&options), false).await?;
+        }
+        if !mounts_of(&self.0.name).is_empty() {
+            close_drive(&self.0, false)?;
+        }
+        let d = std::fs::File::open(self.0.dev()).map_err(failed)?;
+        if unsafe { libc::ioctl(d.as_raw_fd(), LOOP_CLR_FD as _, 0) } != 0 {
+            return Err(failed(last()));
+        }
+        LOOPS.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0.name);
+        Ok(())
     }
 }
 
@@ -806,33 +762,25 @@ impl Drive {
         "seat0"
     }
     async fn eject(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("eject {}", self.0);
-        crate::told::told(conn, &hdr, what, async {
-            use std::os::fd::AsRawFd;
-            use std::os::unix::fs::OpenOptionsExt;
-            auth::check(conn, &hdr, "org.freedesktop.udisks2.eject-media", ask(&options), true).await?;
-            if !self.ejectable() {
-                return Err(fdo::Error::NotSupported("it has nothing that comes out".into()));
-            }
-            self.closed()?;
-            let d = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(format!("/dev/{}", self.0)).map_err(failed)?;
-            const CDROMEJECT: u64 = 0x5309;
-            if unsafe { libc::ioctl(d.as_raw_fd(), CDROMEJECT as _, 0) } != 0 {
-                return Err(failed(last()));
-            }
-            Ok(())
-        })
-        .await
+        use std::os::fd::AsRawFd;
+        use std::os::unix::fs::OpenOptionsExt;
+        auth::check(conn, &hdr, "org.freedesktop.udisks2.eject-media", ask(&options), true).await?;
+        if !self.ejectable() {
+            return Err(fdo::Error::NotSupported("it has nothing that comes out".into()));
+        }
+        self.closed()?;
+        let d = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(format!("/dev/{}", self.0)).map_err(failed)?;
+        const CDROMEJECT: u64 = 0x5309;
+        if unsafe { libc::ioctl(d.as_raw_fd(), CDROMEJECT as _, 0) } != 0 {
+            return Err(failed(last()));
+        }
+        Ok(())
     }
     async fn power_off(&self, options: Options, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("turn off the drive {}", self.0);
-        crate::told::told(conn, &hdr, what, async {
-            auth::check(conn, &hdr, "org.freedesktop.udisks2.power-off-drive", ask(&options), true).await?;
-            let usb = self.usb().ok_or_else(|| fdo::Error::NotSupported("only a USB drive can be turned off this way".into()))?;
-            self.closed()?;
-            std::fs::write(usb.join("remove"), "1").map_err(failed)
-        })
-        .await
+        auth::check(conn, &hdr, "org.freedesktop.udisks2.power-off-drive", ask(&options), true).await?;
+        let usb = self.usb().ok_or_else(|| fdo::Error::NotSupported("only a USB drive can be turned off this way".into()))?;
+        self.closed()?;
+        std::fs::write(usb.join("remove"), "1").map_err(failed)
     }
 }
 
@@ -1032,41 +980,29 @@ pub struct HearthSystem;
 impl HearthSystem {
     /// The screen's or a keyboard's light, as brightnessctl asks for it.
     async fn set_brightness(&self, class: String, name: String, value: u32, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("the light {name}");
-        crate::told::told(conn, &hdr, what, async {
-            auth::check(conn, &hdr, "fun.hearth.System1.set-brightness", false, true).await?;
-            if (class != "backlight" && class != "leds") || name.contains('/') || name.starts_with('.') {
-                return Err(fdo::Error::InvalidArgs("that isn't a light".into()));
-            }
-            let d = Path::new("/sys/class").join(&class).join(&name);
-            let max: u32 = store::read(&d.join("max_brightness")).parse().map_err(|_| fdo::Error::InvalidArgs("there's no such light".into()))?;
-            std::fs::write(d.join("brightness"), value.min(max).to_string()).map_err(failed)
-        })
-        .await
+        auth::check(conn, &hdr, "fun.hearth.System1.set-brightness", false, true).await?;
+        if (class != "backlight" && class != "leds") || name.contains('/') || name.starts_with('.') {
+            return Err(fdo::Error::InvalidArgs("that isn't a light".into()));
+        }
+        let d = Path::new("/sys/class").join(&class).join(&name);
+        let max: u32 = store::read(&d.join("max_brightness")).parse().map_err(|_| fdo::Error::InvalidArgs("there's no such light".into()))?;
+        std::fs::write(d.join("brightness"), value.min(max).to_string()).map_err(failed)
     }
     /// A Thunderbolt or USB4 device: "once", "always" or "forget" (plugged.rs).
     async fn thunderbolt(&self, uuid: String, how: String, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("a Thunderbolt device: {how}");
-        crate::told::told(conn, &hdr, what, async {
-            if !["once", "always", "forget"].contains(&how.as_str()) {
-                return Err(fdo::Error::InvalidArgs("once, always or forget".into()));
-            }
-            auth::check(conn, &hdr, "fun.hearth.System1.thunderbolt", true, false).await?;
-            crate::plugged::thunderbolt(&uuid, &how).map_err(fdo::Error::Failed)
-        })
-        .await
+        if !["once", "always", "forget"].contains(&how.as_str()) {
+            return Err(fdo::Error::InvalidArgs("once, always or forget".into()));
+        }
+        auth::check(conn, &hdr, "fun.hearth.System1.thunderbolt", true, false).await?;
+        crate::plugged::thunderbolt(&uuid, &how).map_err(fdo::Error::Failed)
     }
     /// A USB device: "block", "once" or "always" (plugged.rs).
     async fn usb(&self, path: String, how: String, #[zbus(connection)] conn: &Connection, #[zbus(header)] hdr: Header<'_>) -> fdo::Result<()> {
-        let what = format!("the USB device {path}: {how}");
-        crate::told::told(conn, &hdr, what, async {
-            if !["block", "once", "always"].contains(&how.as_str()) {
-                return Err(fdo::Error::InvalidArgs("block, once or always".into()));
-            }
-            auth::check(conn, &hdr, "fun.hearth.System1.usb", true, false).await?;
-            crate::plugged::usb(&path, &how).map_err(fdo::Error::Failed)
-        })
-        .await
+        if !["block", "once", "always"].contains(&how.as_str()) {
+            return Err(fdo::Error::InvalidArgs("block, once or always".into()));
+        }
+        auth::check(conn, &hdr, "fun.hearth.System1.usb", true, false).await?;
+        crate::plugged::usb(&path, &how).map_err(fdo::Error::Failed)
     }
 }
 

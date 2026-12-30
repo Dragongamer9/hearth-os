@@ -10,8 +10,6 @@ publish = false
 libc = "0.2"
 # what is on a disk, and its drive letter (init/src/drives.rs)
 hearth-init = { path = "../../init" }
-# the one log everything goes into
-hearth-log = { path = "../../log" }
 async-channel = "2"
 async-lock = "3"
 serde = "1"
