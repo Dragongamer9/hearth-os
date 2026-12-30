@@ -14,7 +14,7 @@ for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-syste
 sudo modprobe vgem 2>/dev/null; sudo udevadm settle 2>/dev/null; sudo chmod 666 /dev/dri/* 2>/dev/null
 rm -f screens-stick.img screens-hands.img
 rustc --edition 2024 -O --target x86_64-unknown-linux-musl -o screens-hands.img "$here/install/test/hands.rs" && truncate -s 8M screens-hands.img || exit 1
-HEARTH_REAL=1 "$here/disk.sh" "$out" screens-stick.img 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1' || exit 1
+HEARTH_REAL=1 "$here/disk.sh" "$out" screens-stick.img 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1 hearth.desktop=before' || exit 1
 fail=0
 for how in "$@"; do
   echo "== the installer, with: $how"

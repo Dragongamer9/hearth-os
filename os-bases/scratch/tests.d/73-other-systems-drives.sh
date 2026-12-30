@@ -89,7 +89,7 @@ if [ -n "${STICK_IMG:-}" ]; then
   echo "$(tr -d '\0\n' < line.was) console=ttyS0 hearth.test.shell=ttyS1" > line.new; mcopy -o -i kept/stick.img@@1M line.new ::/hearth/a/cmdline; rm line.was
 else
 mksquashfs "$out/root" system.sqfs -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -wildcards -e 'usr/share/hearth/proton/GE-*' 'usr/share/hearth/layers/*'
-SYSTEM="$w/system.sqfs" HEARTH_REAL=1 DATA_MIB=2048 "$here/disk.sh" "$out" kept/stick.img 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1'
+SYSTEM="$w/system.sqfs" HEARTH_REAL=1 DATA_MIB=2048 "$here/disk.sh" "$out" kept/stick.img 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1 hearth.desktop=before'
 fi
 fresh() { local f; for f in "$w"/kept/*.img; do cp --sparse=always "$f" "$w/$(basename "$f")"; done; }
 use() { local how="$1" stick="$2" v="$3"; shift 3; timeout 1500 python3 "$here/session/own_drives.py" "$how" "$stick" nvme.img sata.img "$v" "$@" || red "$how: see above"; }

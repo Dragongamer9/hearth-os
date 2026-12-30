@@ -11,7 +11,7 @@ bad=0
 for try in ${SCREEN_TRIES:-std virtio std:windows}; do card=${try%%:*}; what=${try#$card}
   rm -f back.img; DATA_MIB=3072 "$here/disk.sh" "$out" back.img 'good=a' empty || exit 1
   at=$((2048 * 512)); mcopy -n -i "back.img@@$at" ::/hearth/a/cmdline back.cmd || exit 1
-  sed 's/hearth.test=1//; s/$/ hearth.test.shell=ttyS1/' back.cmd | tr -d '\n' > back.new && mcopy -o -i "back.img@@$at" back.new ::/hearth/a/cmdline || exit 1
+  sed 's/hearth.test=1//; s/$/ hearth.test.shell=ttyS1 hearth.desktop=before/' back.cmd | tr -d '\n' > back.new && mcopy -o -i "back.img@@$at" back.new ::/hearth/a/cmdline || exit 1
   cp /usr/share/OVMF/OVMF_VARS_4M.fd back.vars; rm -f back.cmd
   timeout 5400 python3 "$here/session/screen_back.py" back.img back.vars "$card" ${what:+windows} || bad=1
 done

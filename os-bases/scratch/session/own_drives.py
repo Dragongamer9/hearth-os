@@ -558,7 +558,7 @@ def install():
 
 def installed():
     out, data, nvme, sata = A
-    line = 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1'
+    line = 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1 hearth.desktop=before'
     # (the system is all in this PC's memory: pc.py measures it and gives it enough)
     start = lambda tag, n, s: Pc(tag, ['-kernel', out + '/bzImage', '-initrd', out + '/initramfs.cpio.gz', '-append', line, '-no-reboot'] + own(n, s), [data], gl=False, memory=6144, typed=True)
     pc = start('own1', nvme, sata)

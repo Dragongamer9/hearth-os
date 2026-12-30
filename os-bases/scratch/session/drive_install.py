@@ -317,7 +317,7 @@ at = '%s@@%d' % (DRIVE, int(esp[1]) * 512)
 subprocess.run(['mcopy', '-n', '-i', at, '::/hearth/a/cmdline', 'installed-cmdline'], check=True)
 line = open('installed-cmdline').read().strip('\0\n ')
 check('its start line doesn\'t ask for the installer or a test\'s shell', 'hearth.installer' not in line and 'hearth.test' not in line, line)
-open('installed-cmdline', 'w').write(line + ' console=ttyS0 hearth.test.shell=ttyS1\n')
+open('installed-cmdline', 'w').write(line + ' console=ttyS0 hearth.test.shell=ttyS1 hearth.desktop=before\n')
 subprocess.run(['mcopy', '-o', '-i', at, 'installed-cmdline', '::/hearth/a/cmdline'], check=True)
 
 pc = Pc('installed', FIRMWARE, [DRIVE], gl=GL, memory=6144)

@@ -30,7 +30,7 @@ def pc_state(p):
     return p.run('free -m; ps -eo rss=,user=,args= --sort=-rss | cut -c1-140 | head -25; dmesg | tail -15; tail -20 /home/chris/.local/share/nimbus/session.log; cat /run/user/1000/firebox-fallback', 60)[0]
 
 
-pc = Hand('use', ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK])
+pc = Hand('use', ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1 hearth.desktop=before'], [DISK])
 
 
 def lost():

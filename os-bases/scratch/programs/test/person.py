@@ -19,7 +19,7 @@ OUT, DISK, STICK = sys.argv[1:4]
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(9)) + str(random.randint(10, 99))
 SHELL = '/usr/share/nimbus/desktop/shell/'
 PLUG = 'usb-storage,id=stick,drive=st,removable=on,bus=x.0,serial=HEARTHSTICK'
-pc = Pc('programs', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1',
+pc = Pc('programs', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1 hearth.desktop=before',
                      '-device', 'qemu-xhci,id=x', '-blockdev', 'driver=raw,node-name=st,file.driver=file,file.filename=' + STICK, '-device', PLUG, '-device', 'usb-kbd,bus=x.0'], [DISK])
 n = 0
 

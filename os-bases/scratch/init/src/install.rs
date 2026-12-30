@@ -242,7 +242,7 @@ pub fn check_plan(v: &Value) -> R<Plan> {
         return Err("unknown keyboard".into());
     }
     let signin = if none { "auto".into() } else { Some(s(&v["signin"])).filter(|x| ["auto", "start", "always"].contains(&x.as_str())).unwrap_or("start".into()) };
-    let kargs: Vec<String> = v["kargs"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|k| k.starts_with("console=") || k.starts_with("hearth.test")).map(str::to_string).collect();
+    let kargs: Vec<String> = v["kargs"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|k| k.starts_with("console=") || k.starts_with("hearth.test") || *k == "hearth.desktop=before").map(str::to_string).collect();
     Ok(Plan {
         whole,
         disk,

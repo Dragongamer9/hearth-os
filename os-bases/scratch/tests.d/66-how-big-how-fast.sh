@@ -6,7 +6,7 @@ set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
 MOST_MS="${MOST_MS:-25000}"     # from the kernel's start to the first page, in a virtual PC that draws on its processor
 w="${out:?}/how-fast"; mkdir -p "$w"
-DATA_MIB=2048 HEARTH_REAL=1 "$here/disk.sh" "$out" "$w/pc.img" 'good=a' empty 'hearth.test.shell=ttyS1' >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
+DATA_MIB=2048 HEARTH_REAL=1 "$here/disk.sh" "$out" "$w/pc.img" 'good=a' empty 'hearth.test.shell=ttyS1 hearth.desktop=before' >/dev/null || { echo "WRONG: the disk couldn't be made"; exit 1; }
 # (not the stick: no menu, and its drives aren't locked)
 mdel -i "$w/pc.img@@1M" ::/hearth/installer || exit 1
 packed=$(($(stat -c %s "$out/system-real.sqfs") >> 20)); cp /usr/share/OVMF/OVMF_VARS_4M.fd "$w/vars"

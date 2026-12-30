@@ -38,7 +38,7 @@ def start(tag, more=None):
                 f.write(open(p, 'rb').read())
         first = 'first.gz'
     boot = ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + os.environ['DAY_VARS']] if os.environ.get('DAY_VARS') else [
-        '-kernel', OUT + '/bzImage', '-initrd', first, '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1']
+        '-kernel', OUT + '/bzImage', '-initrd', first, '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1 hearth.desktop=before']
     return Hand(tag, (['-no-reboot'] if PART.startswith('store') and not os.environ.get('DAY_VARS') else []) + ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-global', 'ICH9-LPC.disable_s3=0', '-device', 'qemu-xhci,id=x'] + boot,
                 [DISK] + [d for d in os.environ.get('DAY_MORE', '').split() if d])
 

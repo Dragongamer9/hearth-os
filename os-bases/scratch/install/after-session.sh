@@ -7,7 +7,7 @@ sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle || true; sudo chmod 
 # (Debian keeps a copy of the small files as they are now, to compare with)
 steps before "$here/install/as.py" "$w/theirs.sh" "$w/next-stick.py" < <(echo ". /run/test/theirs.sh; all_there /var/home/sam || exit 1; mkdir -p /var/lib/hearth-ci/was; cd /var/home/sam; find . -xdev -type f -size -20M ! -path './.cache/*' ! -path '*/steamapps/*' | cpio -pdm --quiet /var/lib/hearth-ci/was 2>/dev/null || tar cf - \$(find . -xdev -type f -size -20M ! -path './.cache/*' ! -path '*/steamapps/*' | tr '\n' ' ') | tar xf - -C /var/lib/hearth-ci/was; ls /var/lib/hearth-ci/was/.config | head; $stick_next")
 deb as-before before
-steps shell < <(echo "hearth-move look | jq -c '.systems[0] | {disk, id, uuid, kargs: [\"console=ttyS0\", \"hearth.test.shell=ttyS1\"]}' > /run/plan; hearth-move run < /run/plan && echo MOVED")
+steps shell < <(echo "hearth-move look | jq -c '.systems[0] | {disk, id, uuid, kargs: [\"console=ttyS0\", \"hearth.test.shell=ttyS1\", \"hearth.desktop=before\"]}' > /run/plan; hearth-move run < /run/plan && echo MOVED")
 from_stick as-move "$pc" shell "$v" || fail "the move"; has as-move MOVED
 (cd "$w" && timeout 1500 python3 "$here/session/shared_home.py" "$pc" "$v" 'correct horse') 2>&1 | tee "$w/as-used.txt" | grep -aE "WRONG|BROWSER|^shared|copy" || true
 grep -q '^shared home: everything worked' "$w/as-used.txt" || fail "using the new Hearth: $(grep -a WRONG "$w/as-used.txt" | cut -c1-400 | tr '\n' '|')"

@@ -77,7 +77,7 @@ echo "decky, later: $(systemctl is-active hearth-decky@$USER.service), loaded: $
 steamos-session-select desktop; sleep 1000
 '''
 
-pc = Pc('games', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1'], [DISK, GAMES])
+pc = Pc('games', ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1 hearth.desktop=before'], [DISK, GAMES])
 
 
 def as_me(cmd):

@@ -5,7 +5,6 @@ import json, os, socket, struct, subprocess, sys, time
 OUT, HOW = sys.argv[1:3]
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE + '/../qt')
-os.environ['PC_DESKTOP'] = 'brackhorn'
 from hand import Hand, check, fails, say
 os.environ['PC_SIZE'] = '1920x1080'
 # The graphics card without 3D has a second plug; what's in it is told through QEMU's VNC server for it.

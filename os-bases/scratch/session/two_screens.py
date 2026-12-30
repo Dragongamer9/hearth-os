@@ -25,7 +25,7 @@ for what, screens, want in (('both on', [lcd(True), tv(True)], ['--output', 'DP-
                             ('no cooler\'s', [tv(True), dict(tv(True), name='DP-1')], []), ('nothing yet', [], [])):
     check('the rule: ' + what, stage.plan(screens, is_cooler) == want, stage.plan(screens, is_cooler))
 
-pc = Pc('two', ['-kernel', sys.argv[1] + '/bzImage', '-initrd', sys.argv[1] + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1', '-no-reboot'], [], gl=False, memory=8192)
+pc = Pc('two', ['-kernel', sys.argv[1] + '/bzImage', '-initrd', sys.argv[1] + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 loglevel=4 hearth.test.shell=ttyS1 hearth.desktop=before', '-no-reboot'], [], gl=False, memory=8192)
 if not check('it starts', pc.listen()):
     print(open('console-two.log', errors='replace').read()[-3000:])
     sys.exit(1)

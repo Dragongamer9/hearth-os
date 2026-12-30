@@ -11,7 +11,7 @@ steps rh-put "$w/plan.json" < <(echo 'hearth-install run < /run/test/plan.json &
 SECONDS_MOST=900 "$here/run-disk.sh" "$w/put.img" "$w/rh-put" "" -drive "file=$w/rh-put.steps,format=raw,if=virtio,readonly=on" -drive "file=$pc,format=raw,if=none,id=t" -device virtio-blk-pci,drive=t,serial=THEPC,addr=0x1c || fail "installing"; has rh-put PUT
 rm -f "$w/put.img"; steps rh-mark < <(echo 'echo "0.0.0.0 broken" >> /etc/hosts; echo "Dear Mom" > /home/sam/letter; sync; echo MARKED')
 SECONDS_MOST=600 "$here/run-disk.sh" "$pc" "$w/rh-mark" "$w/rh-mark.steps" || fail "its first start"; has rh-mark MARKED
-SYSTEM="$w/system.sqfs" HEARTH_REAL=1 "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1'; cp /usr/share/OVMF/OVMF_VARS_4M.fd "$w/recovery.fd"
+SYSTEM="$w/system.sqfs" HEARTH_REAL=1 "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1 hearth.desktop=before'; cp /usr/share/OVMF/OVMF_VARS_4M.fd "$w/recovery.fd"
 (cd "$w" && timeout 1500 python3 "$here/session/recovery_by_hand.py" stick.img rh.img hands.img) 2>&1 | tee "$w/used.txt" || true
 grep -q '^recovery by hand: everything worked' "$w/used.txt" || { grep -a WRONG "$w/used.txt" | cut -c1-900 | head -8; echo "FAILED: Recovery by hand"; exit 1; }
 steps rh-after < <(echo '! grep -q broken /etc/hosts && [ "$(cat /home/sam/letter)" = "Dear Mom" ] && grep -q "^sam:" /etc/passwd && [ "$(cat /proc/sys/kernel/hostname)" = sams-pc ] && echo PUT-BACK')

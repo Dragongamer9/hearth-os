@@ -25,7 +25,7 @@ NO3D = '--no-3d' in sys.argv
 TAG = 'plain' if NO3D else 'desktop'
 PASSWORD = ''.join(random.choice(string.ascii_lowercase) for _ in range(9)) + str(random.randint(10, 99))
 
-pc = Pc(TAG, ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1', '-device', 'qemu-xhci,id=xhci'], [DISK], gl=not NO3D)
+pc = Pc(TAG, ['-kernel', OUT + '/bzImage', '-initrd', OUT + '/initramfs.cpio.gz', '-append', 'console=ttyS0 panic=-1 ip=dhcp loglevel=4 hearth.test.shell=ttyS1 hearth.desktop=before', '-device', 'qemu-xhci,id=xhci'], [DISK], gl=not NO3D)
 me = 'chris'
 
 
