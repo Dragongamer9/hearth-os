@@ -1,0 +1,212 @@
+#!/usr/bin/python3
+"""hearth-home-panel: Settings › Home server in Brackhorn's Settings, one page (hearth-home-server and hearth-server-apps do the work).
+
+  hearth-home-panel show             JSON: {on, since, running, link, services: [{id, name, sub, installed, on, active, wrong, open, page}],
+                                     pause: {on, there}, backup: {jobs, last, running}, held}
+  hearth-home-panel all on|off       every service off at once, remembered; on: the ones that were on come back, and only those
+  hearth-home-panel set ID on|off    one service (movies, studio, files, chat, photos)
+  hearth-home-panel pause on|off     the ones on the graphics card stop while you play
+  hearth-home-panel backup           every backup that's set up runs now
+Shared folders and the backups' own times aren't services: "all off" leaves them as they are. What was on is kept in
+~/.local/state/nimbus/home-server-held.json. Output: one JSON line; a failure is {"error": TEXT} and exit 1."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+
+
+def beside(name):
+    loader = importlib.machinery.SourceFileLoader(name.replace('-', '_'), os.path.join(HERE, name))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(m)
+    return m
+
+
+HS = beside('hearth-home-server')
+sio = HS.sio
+HELD = os.path.join(HS.STATE_HOME, 'nimbus', 'home-server-held.json')
+# id: name, what's said under it, its switch, its unit (yours or the system's), its port, the page of the Settings from before that sets it up
+SERVICES = (('movies', 'Movies and shows', 'Jellyfin', 'mediaOn', 'hearth-jellyfin.service', False, 8096, 'hs-services'),
+            ('studio', 'Voice Studio', '', 'studioOn', HS.AI_UNITS['voicestudio'], True, HS.STUDIO_PORT, 'hs-services'),
+            ('files', 'Files on the web', 'Your folders in a browser', 'webOn', HS.WEB_UNIT, True, HS.WEB_PORT, 'hs-services'),
+            ('chat', 'AI chat', 'Runs on this PC', 'aiOn', 'hearth-ollama.service', False, 0, 'hs-ai'))
+# Services with a switch that aren't on this page: "all off" is off for them too.
+OTHERS = ('picturesOn', 'voicesOn', 'colibriOn')
+HEAVY = ('aiPause', 'picturesPause', 'studioPause', 'colibriPause')
+SWITCHES = tuple(s[3] for s in SERVICES) + OTHERS
+
+
+def apps(*args):
+    """hearth-server-apps' answer; {} when it can't say."""
+    try:
+        p = subprocess.run([sys.executable, os.path.join(HERE, 'hearth-server-apps'), *args], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        if p.returncode:
+            return {'error': ((p.stderr or p.stdout).strip().splitlines() or ['it didn\'t answer'])[-1].replace('error: ', '')}
+        return json.loads(p.stdout.strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return {'error': 'it didn\'t answer'}
+
+
+def since(unit, user):
+    """When it started (seconds), 0 when that isn't known."""
+    try:
+        p = subprocess.run(['systemctl'] + (['--user'] if user else []) + ['show', '-p', 'ActiveEnterTimestampMonotonic', '--value', unit],
+                           capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+        us = int((p.stdout or '').strip() or 0)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+    return int(time.time() - time.monotonic() + us / 1e6) if us > 0 else 0
+
+
+def show():
+    data = HS.load()
+    view = HS.services_status(data)
+    lists = apps('list')
+    out, running, started = [], 0, []
+    said = {'movies': view['media'], 'studio': view.get('studio') or {}, 'files': dict(view['web'], installed=True), 'chat': view['ai']}
+    for sid, name, sub, key, unit, user, port, page in SERVICES:
+        v = said[sid]
+        on = HS.value(key) is True
+        if sid == 'studio':
+            sub = 'Pauses while you play' if data['studio'].get('pause') and data['lightMode'] else 'Your voices, and reading aloud'
+        if v.get('paused'):
+            sub = 'Paused while you play'
+        active = bool(v.get('active'))
+        if active:
+            running += 1
+            started.append(since(unit, user))
+        out.append({'id': sid, 'name': name, 'sub': sub, 'installed': bool(v.get('installed')), 'on': on, 'active': active,
+                    'wrong': v.get('failReason') or '', 'open': 'http://localhost:%d' % port if port else '', 'page': page})
+    photo = next((a for a in lists.get('apps') or [] if a['id'] == 'immich'), None)
+    if photo:
+        running += 1 if photo['running'] else 0
+        out.append({'id': 'photos', 'name': 'Photo backup', 'sub': 'From your phone', 'installed': photo['installed'], 'on': photo['on'], 'active': photo['running'],
+                    'wrong': 'It stopped' if photo['failed'] else '', 'open': 'http://localhost:2283', 'page': 'hs-apps'})
+    others = [a for a in lists.get('apps') or [] if a['on'] and a['id'] != 'immich']
+    running += sum(1 for a in others if a['running']) + sum(1 for k in ('pictures', 'voices') if (view.get(k) or {}).get('active'))
+    on = any(HS.value(k) is True for k in SWITCHES) or any(a['on'] for a in lists.get('apps') or [])
+    jobs = HS.backups_state(data)
+    known = [t for t in started if t]
+    host, _ = HS.ts_name_ip()
+    heavy = [k for k in HEAVY if HS.value(k.replace('Pause', 'On')) is True] or list(HEAVY)
+    return {'on': on, 'since': min(known) if known else 0, 'running': running, 'link': 'http://%s:%d' % (host, HS.WEB_PORT) if host and data['web'].get('on') else '',
+            'services': out, 'pause': {'on': data['lightMode'] is not False and all(HS.value(k) is True for k in heavy)},
+            'backup': {'jobs': len(jobs), 'last': int(max([(j.get('state') or {}).get('lastOk') or 0 for j in jobs] or [0])), 'running': any((j.get('state') or {}).get('running') for j in jobs)},
+            'held': bool(held()), 'error': ''}
+
+
+def held():
+    h = sio.load_json(HELD, {}, repair=False) if os.path.exists(HELD) else {}
+    return {'switches': [k for k in h.get('switches') or [] if k in SWITCHES], 'apps': [a for a in h.get('apps') or [] if isinstance(a, str)]} if isinstance(h, dict) and (h.get('switches') or h.get('apps')) else {}
+
+
+def switch(key, on):
+    raw = 'on' if on else 'off'
+    HS.user_app_precheck(key, raw)
+    if HS.set_key(key, raw):
+        HS.side_effect(key, on)
+
+
+def every(on):
+    """All off, remembering which were on; or those on again. What didn't go is said, the rest still went."""
+    wrong = []
+    if on:
+        h = held()
+        if not h:
+            raise HS.Fail('Nothing was on before. Turn on a service below.')
+        for k in h['switches']:
+            try:
+                switch(k, True)
+            except HS.Fail as e:
+                wrong.append(str(e))
+        for a in h['apps']:
+            r = apps('set', a, 'on')
+            if r.get('error'):
+                wrong.append('%s: %s' % (a, r['error']))
+        if not wrong:
+            os.unlink(HELD)
+    else:
+        now = {'switches': [k for k in SWITCHES if HS.value(k) is True], 'apps': [a['id'] for a in apps('list').get('apps') or [] if a['on']]}
+        if not now['switches'] and not now['apps']:
+            return []
+        # (written before anything is turned off: cut off halfway, what was on is still known)
+        os.makedirs(os.path.dirname(HELD), exist_ok=True)
+        sio.merge_json(HELD, dict(now, at=int(time.time())))
+        for k in now['switches']:
+            try:
+                switch(k, False)
+            except HS.Fail as e:
+                wrong.append(str(e))
+        for a in now['apps']:
+            r = apps('set', a, 'off')
+            if r.get('error'):
+                wrong.append('%s: %s' % (a, r['error']))
+    return wrong
+
+
+def one(sid, on):
+    if sid == 'photos':
+        r = apps('set', 'immich', 'on' if on else 'off')
+        if r.get('error'):
+            raise HS.Fail(r['error'])
+        return
+    key = next((s[3] for s in SERVICES if s[0] == sid), None)
+    if not key:
+        raise HS.Fail('Unknown service')
+    switch(key, on)
+
+
+def pause(on):
+    changed = [HS.set_key(k, 'on' if on else 'off') for k in HEAVY]
+    # (pausing waits on "big jobs wait while you play" too)
+    if on:
+        changed.append(HS.set_key('lightMode', 'on'))
+    if any(changed):
+        HS.apply_now()
+
+
+def backup():
+    jobs = [j for j in HS.load()['backups'] if j.get('on', True)]
+    if not jobs:
+        raise HS.Fail('No backup is set up yet')
+    wrong = []
+    for j in jobs:
+        try:
+            HS.root(['backup-now', j['id']])
+        except HS.Fail as e:
+            wrong.append('%s: %s' % (j.get('name') or 'A backup', e))
+    return wrong
+
+
+def main(argv):
+    a = argv[1:]
+    try:
+        wrong = []
+        if len(a) == 2 and a[0] == 'all' and a[1] in ('on', 'off'):
+            wrong = every(a[1] == 'on')
+        elif len(a) == 3 and a[0] == 'set' and a[2] in ('on', 'off'):
+            one(a[1], a[2] == 'on')
+        elif len(a) == 2 and a[0] == 'pause' and a[1] in ('on', 'off'):
+            pause(a[1] == 'on')
+        elif a == ['backup']:
+            wrong = backup()
+        elif a != ['show']:
+            print(__doc__, file=sys.stderr)
+            return 2
+        out = show() if a == ['show'] else {'error': '. '.join(w.rstrip('.') for w in wrong)}
+        print(json.dumps(out, ensure_ascii=False))
+        return 1 if out['error'] else 0
+    except (HS.Fail, OSError, ValueError, KeyError) as e:
+        print(json.dumps({'error': str(e)}, ensure_ascii=False))
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
