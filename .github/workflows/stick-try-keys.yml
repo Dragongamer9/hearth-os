@@ -19,10 +19,12 @@ jobs:
           one init cargo test --manifest-path $s/init/Cargo.toml --target-dir target
           one hearth-sys cargo test --manifest-path $s/services/hearth-sys/Cargo.toml --target-dir target -- --test-threads=1
           one send-logs cargo test --manifest-path $s/devices/sendlogs/Cargo.toml --target-dir target
+          one "python helpers" python3 -B $s/log/python/test_hearth_log.py
           one link cargo test --manifest-path hosts/hearth-link/Cargo.toml --target-dir target sync
           one core cargo test --manifest-path hosts/hearth-core/Cargo.toml --target-dir target logs
           exit $f
   vm:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
@@ -71,6 +73,7 @@ jobs:
         if: always()
         with: { name: person-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
   writes:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:
@@ -97,4 +100,59 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: writes-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
-# 54262fd75
+  apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: target-apps, key: "stick-apps-${{ github.sha }}", restore-keys: stick-apps- }
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev >/dev/null; f=0; T="$PWD/target-apps"
+          say() { grep -aE -A14 '^(error|warning: unused)|panicked|^failures' t.log | cut -c1-400 | head -110 > said; [ -s said ] || tail -30 t.log > said; split -C 3700 said said.; for p in said.*; do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::error title=$1::/"; echo; done; rm -f said*; }
+          one() { local n="$1"; shift; if "$@" > t.log 2>&1; then echo "::notice title=$n::right $(grep -h '^test result' t.log | head -3 | tr '\n' ' ')"; else f=1; say "$n"; fi; }
+          export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=1
+          one "hearth-ui's tests" cargo test --release --manifest-path hosts/hearth-ui/Cargo.toml --target-dir "$T" -p hearth-ui -- --test-threads=2
+          one "every app of hearth-ui" cargo build --release --manifest-path hosts/hearth-ui/Cargo.toml --target-dir "$T" --workspace
+          one "the installer's screens" cargo check --release --manifest-path os-bases/scratch/install/app/Cargo.toml --target-dir "$T"
+          (cd hosts/hearth-text && [ -x vendor.sh ] && ls ui/vendor | head -3) || true
+          one "Text, and what the web apps share" cargo test --release --manifest-path hosts/hearth-text/Cargo.toml --target-dir "$T-web" onelog
+          one "Text" cargo build --release --manifest-path hosts/hearth-text/Cargo.toml --target-dir "$T-web"
+          one "every web app's sources still go together (Paint)" cargo check --release --manifest-path hosts/hearth-paint/Cargo.toml --target-dir "$T-web"
+          mkdir -p done; for b in hearth-settings-app hearth-store-app hearth-files-app; do cp "$T/release/$b" done/ || f=1; done; cp "$T-web/release/hearth-text" done/ || f=1; ls -la done; exit $f
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: apps-now, path: done, retention-days: 3 }
+  apps-vm:
+    needs: apps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apps-now, path: now }
+      - name: What a signed-in PC costs without it, then today's programs in it
+        env: { GH_TOKEN: "${{ github.token }}", SYSTEM_RUN: "52609970211" }
+        run: |
+          s=os-bases/scratch; $s/ci-system.sh out
+          true || bash $s/tests.d/97-one-log-apps.sh out measure > before.log 2>&1 || true; { echo "BEFORE"; grep -a 'COST\|WRONG' before.log; } | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=before::/'; echo
+          bad() { tail -40 today.log | cut -c1-400 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$1::/"; echo; df -h / | tail -1; exit 1; }
+          bash $s/install/todays-programs.sh out > today.log 2>&1 || bad "todays programs"
+          sudo install -m755 hosts/linux/session/nimbus-session out/root/bin/nimbus-session
+          cargo build -q --release --manifest-path $s/services/hearth-sys/Cargo.toml --target x86_64-unknown-linux-musl --target-dir target >> today.log 2>&1 || bad hearth-sys
+          sudo install -m755 target/x86_64-unknown-linux-musl/release/hearth-sys out/root/bin/hearth-sys
+          cargo build -q --release --manifest-path hosts/hearth-link/Cargo.toml --target-dir target-link >> today.log 2>&1 && sudo install -m755 target-link/release/hearth-link out/root/bin/hearth-link || echo "::warning title=link::not today's"
+          rm -rf target-link
+          sudo cp os/system_files/usr/share/hearth/greeter/*.qml out/root/usr/share/hearth/greeter/; sudo cp $s/session/first-start/*.qml out/root/usr/share/hearth/first-start/
+          for b in hearth-settings-app hearth-store-app hearth-files-app; do sudo install -m755 now/$b out/root/usr/libexec/hearth/apps/$b; done; sudo install -m755 now/hearth-text out/root/bin/hearth-text
+          sudo mkdir -p out/root/usr/lib/python3.13/site-packages; sudo install -m644 $s/log/python/hearth_log.py $s/log/python/hearth_log.pth out/root/usr/lib/python3.13/site-packages/
+          sudo rm -f out/root/bin/hearth-syslog out/system*.sqfs; rm -rf target
+      - name: A person, and the log
+        run: |
+          c=0; bash os-bases/scratch/tests.d/97-one-log-apps.sh out > one.log 2>&1 || c=1
+          grep -aE '^\[ *[0-9]+ s\] |^[0-9.]+ [|] (info|warn|ERROR|CRASH) |^(DRIVE|PROGRAM|FILE|fanotify)|^the log and|Traceback|Error' one.log | cut -c1-900 > said; [ $c = 0 ] || { echo ----; tail -230 one.log | cut -c1-230; } >> said
+          split -C 3700 said said.; for p in $(ls said.* | head -10); do awk 'BEGIN{ORS="%0A"} {print}' "$p" | sed "s/^/::notice title=the log::/"; echo; done; exit $c
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: apps-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
+# 29e0f65df

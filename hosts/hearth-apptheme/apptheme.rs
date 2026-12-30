@@ -27,6 +27,10 @@
 #[path = "editlayout.rs"]
 mod editlayout;
 
+// What the app tells the one log (Hearth from scratch, os-bases/scratch/LOGS.md); shared with hearth-ui's apps.
+#[path = "onelog.rs"]
+pub mod onelog;
+
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use tauri::plugin::{Builder, TauriPlugin};
@@ -224,17 +228,57 @@ fn edit_answer(req: tauri::http::Request<Vec<u8>>, responder: tauri::UriSchemeRe
             .header("Content-Type", "application/json")
             .header("Access-Control-Allow-Origin", if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" })
             .header("Cache-Control", "no-store")
-            .body(editlayout::answer(&path, &query).to_string().into_bytes());
+            .body(if path.trim_matches('/') == "log" { told(&query) } else { editlayout::answer(&path, &query).to_string().into_bytes() });
         if let Ok(r) = made {
             responder.respond(r);
         }
     });
 }
 
+/// What onelog.js says happened in the page.
+fn told(query: &str) -> Vec<u8> {
+    let v = editlayout::asked(query);
+    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
+    match v["k"].as_str() {
+        Some("press") => onelog::pressed(v["t"].as_array().into_iter().flatten().filter_map(|t| Some(t.as_str()?.to_string())).collect(), ""),
+        Some("change") => onelog::changed(s("t"), s("v")),
+        // (a command's name is the app's own; anything else there is not one)
+        Some("ask") if s("t").chars().all(|c| c.is_ascii_alphanumeric() || "_:|-".contains(c)) => onelog::asked(s("t"), None, s("e"), v["d"].as_u64().unwrap_or(0)),
+        Some("says") => onelog::shown(&s("t"), ["can't", "couldn't", "didn't", "isn't", "fail", "error", "wrong", "not "].iter().any(|w| s("t").to_lowercase().contains(w))),
+        Some("broke") => onelog::asked("the app's page".into(), None, s("t"), 0),
+        _ => {}
+    }
+    b"{}".to_vec()
+}
+
+/// The page's part, only in the app's own pages (never in a site an app shows).
+fn log_script() -> String {
+    if !onelog::on() {
+        return String::new();
+    }
+    format!("(function(){{ if (!/^(tauri|file):$/.test(location.protocol) && location.hostname !== 'tauri.localhost') return;\n{}\n}})();", include_str!("onelog.js"))
+}
+
+/// The app's pages as they were made: whose words stand on a button is looked up in them.
+fn own_pages<R: Runtime>(app: &tauri::AppHandle<R>) {
+    let app = app.clone();
+    onelog::pages(move || {
+        let r = app.asset_resolver();
+        let names: Vec<String> = r.iter().map(|(n, _)| n.to_string()).filter(|n| [".html", ".js", ".mjs", ".json"].iter().any(|e| n.ends_with(e))).collect();
+        names.into_iter().filter_map(|n| r.get(n)).map(|a| a.bytes).collect()
+    });
+}
+
 /// The plugin: the look in every page, and changes followed while the app is open.
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
+    onelog::begin(&editlayout::app_id());
     Builder::new("hearth-apptheme")
-        .js_init_script(format!("{}\n{}", script(&page_css()), editlayout::script()))
+        .js_init_script(format!("{}\n{}\n{}", script(&page_css()), editlayout::script(), log_script()))
+        .on_event(|_app, e| {
+            if matches!(e, tauri::RunEvent::Exit) {
+                onelog::end("");
+            }
+        })
         .register_asynchronous_uri_scheme_protocol("hearthedit", |_ctx, req, responder| edit_answer(req, responder))
         .on_page_load(|webview, payload| {
             // A page opened after the look changed (the script above carries the look from the app's start).
@@ -243,6 +287,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             }
         })
         .setup(|app, _api| {
+            own_pages(app);
             let app = app.clone();
             std::thread::spawn(move || watch(app));
             Ok(())

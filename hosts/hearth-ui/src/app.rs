@@ -14,6 +14,15 @@ pub const INTER: Font = Font::with_name("Inter");
 /// That neeeeds to be fixed"): sizes are in the screen's points, so 1840 x 970 is bigger than a 1080p screen at 150 %
 /// (1280 x 720 points) and a smallest size of 1100 x 700 could never be shrunk to fit it. See [`fit`].
 pub fn window(app_id: &str, size: (f32, f32), min: (f32, f32)) -> window::Settings {
+    crate::onelog::begin(app_id);
+    if crate::onelog::on() {
+        let _ = crate::settings_file::ON_SAVE.set(crate::said::saved);
+        extern "C" fn over() {
+            crate::onelog::end("");
+        }
+        // SAFETY: a plain function without arguments, run once as the app ends
+        unsafe { libc::atexit(over) };
+    }
     renderer(app_id);
     // Liquid Glass on Firebox (theme::see_through_alpha): the window opens see-through (a buffer with alpha and no
     // opaque region, so Firebox blurs what's behind it), and the look draws its background with the See through alpha.

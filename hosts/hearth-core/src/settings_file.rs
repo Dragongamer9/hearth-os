@@ -156,6 +156,10 @@ pub fn read(path: &Path) -> Read {
 /// `read`, as a Value: {} when missing or unreadable (for showing; saving goes through `update_json`).
 pub fn read_json(path: &Path) -> Value { Value::Object(read(path).map().unwrap_or_default()) }
 
+/// Told of each change that was written (the file, what was in it, what's in it now): the one log's line (hearth-ui's said.rs).
+#[allow(clippy::type_complexity)]
+pub static ON_SAVE: std::sync::OnceLock<fn(&Path, &Map<String, Value>, &Map<String, Value>)> = std::sync::OnceLock::new();
+
 /// Reads the latest PATH under the lock, lets `change` change it, writes it when it changed. A damaged file is put
 /// back from .bak first; with no good .bak the damaged one is kept aside and `change` starts from {}.
 pub fn update_json<T>(path: &Path, change: impl FnOnce(&mut Map<String, Value>) -> T) -> std::io::Result<(Map<String, Value>, T)> {
@@ -171,7 +175,10 @@ pub fn update_json_opt<T>(path: &Path, sync: bool, change: impl FnOnce(&mut Map<
     let before = Value::Object(m.clone());
     let out = change(&mut m);
     let after = Value::Object(m);
-    if raw.is_none() || after != before { write_json_opt(path, &after, sync)?; }
+    if raw.is_none() || after != before {
+        write_json_opt(path, &after, sync)?;
+        if let (Some(f), Some(a), Some(b)) = (ON_SAVE.get(), before.as_object(), after.as_object()) { f(path, a, b); }
+    }
     let Value::Object(m) = after else { unreachable!() };
     Ok((m, out))
 }

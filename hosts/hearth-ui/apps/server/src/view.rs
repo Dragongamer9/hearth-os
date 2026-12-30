@@ -194,7 +194,7 @@ pub const BLOCKS: &[hearth_ui::blocks::PageDef] = &[hearth_ui::blocks::PageDef {
 
 /// Server mode with Describe it's box under it while it's open.
 pub fn shown(a: &App) -> E<'_> {
-    hearth_ui::describe::with_bar(view(a), &a.pal, &a.describe, Msg::Describe)
+    hearth_ui::said::watch(hearth_ui::describe::with_bar(view(a), &a.pal, &a.describe, Msg::Describe))
 }
 
 pub fn view(a: &App) -> E<'_> {

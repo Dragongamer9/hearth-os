@@ -2132,6 +2132,11 @@ fn credit(a: &App) -> &'static str {
     }
 }
 
+/// What it shows, with what's pressed in it told to the one log.
+fn told(a: &App) -> Element<'_, Msg> {
+    hearth_ui::said::watch(view(a))
+}
+
 fn view(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     nav::begin(a.nav_on && (a.page != Page::Game || a.nav_buttons || a.pop.is_some()), a.focus, &p);
@@ -2348,7 +2353,7 @@ fn main() -> iced::Result {
     let _ = std::fs::write(hearth_gaming::mods_app::pid_file(), std::process::id().to_string());
     hearth_gaming::mods_app::become_worker();
     let w = app::window("hearth-mods", (1600.0, 960.0), (1024.0, 640.0));
-    iced::application(App::new, update, view).title(|_: &App| "Mod Manager".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, told).title(|_: &App| "Mod Manager".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }
 
 /// The whole sets' cards for your games (sets.rs), off the window's thread.

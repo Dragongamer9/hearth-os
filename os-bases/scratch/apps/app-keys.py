@@ -33,15 +33,26 @@ def read(path):
 
 
 INSIDE = {}         # what a crate's sources put inside themselves
-for line in subprocess.run(['git', '-C', REPO, 'grep', '-E', r'include(_str|_bytes|_dir)?!', AT, '--', 'hosts/hearth*/*.rs'], capture_output=True, text=True).stdout.split('\n'):
+for line in subprocess.run(['git', '-C', REPO, 'grep', '-E', r'include(_str|_bytes|_dir)?!|#\[path *=', AT, '--', 'hosts/hearth*/*.rs'], capture_output=True, text=True).stdout.split('\n'):
     if line:
         _, path, text = line.split(':', 2)
         for f in re.findall(r'(?:linux/desktop|linux/session|os/system_files|branding)/[A-Za-z0-9_/.-]+', text):
             INSIDE.setdefault(path, set()).add('hosts/' + f if f.startswith('linux/') else f)
-        for f in re.findall(r'"((?:\.\./)+[^"]+)"', text):
+        # (and a source file taken from another folder: `#[path = "../../hearth-apptheme/apptheme.rs"] mod …`. Without these an app stayed as it was
+        # when one of the files all of them share was changed.)
+        for f in re.findall(r'"((?:\.\./)*[^"]+)"', text):
             f = os.path.normpath(os.path.join(os.path.dirname(path), f))
             if f in TREE:
                 INSIDE.setdefault(path, set()).add(f)
+
+
+def inside(path, had):
+    """All that's put inside this file, and inside that."""
+    for f in INSIDE.get(path, ()):
+        if f not in had:
+            had.add(f)
+            inside(f, had)
+    return had
 
 
 def crate(folder, seen):
@@ -76,6 +87,6 @@ for line in open(os.path.join(HERE, 'apps.list'), encoding='utf-8'):
         if d is None or (path.startswith('hosts/hearth-ui/apps/') and not any(x.startswith('hosts/hearth-ui/apps/') and path.startswith(x + '/') for x in seen)):
             continue
         h.update((path + TREE[path]).encode())
-        for f in sorted(INSIDE.get(path, ())):
+        for f in sorted(inside(path, set())):
             h.update((f + TREE.get(f, 'gone')).encode())
     print(w[0], h.hexdigest()[:16])

@@ -499,7 +499,8 @@ pub fn blocking(cmd: &[String]) -> Output {
         note_result(cmd, &o);
         return o;
     }
-    match command(cmd, false).stdin(Stdio::null()).output() {
+    let since = std::time::Instant::now();
+    let o = match command(cmd, false).stdin(Stdio::null()).output() {
         Ok(o) => Output {
             ok: o.status.success(),
             code: o.status.code().unwrap_or(-1),
@@ -507,7 +508,9 @@ pub fn blocking(cmd: &[String]) -> Output {
             err: String::from_utf8_lossy(&o.stderr).to_string(),
         },
         Err(e) => Output { ok: false, code: -1, out: String::new(), err: format!("{}: {e}", cmd[0]) },
-    }
+    };
+    crate::said::ran(cmd, &WHAT.with(|w| w.borrow().clone()), &o, since.elapsed().as_millis() as u64);
+    o
 }
 
 /// Runs `cmd` on its own thread; the future is ready when it ended.
