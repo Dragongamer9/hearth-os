@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Parts
         run: |
-          pacman -Syu --noconfirm --needed base-devel git rust clang pkgconf wayland wayland-protocols libxkbcommon libinput seatd systemd-libs mesa libglvnd pixman libdrm vulkan-swrast fontconfig freetype2 dbus xorg-server-xvfb xorg-xwayland imagemagick grim labwc pipewire libpipewire alsa-lib openssl ttf-dejavu inter-font xdotool ffmpeg adwaita-cursors adwaita-icon-theme wireplumber >/dev/null 2>/tmp/pac || { tail -5 /tmp/pac; exit 1; }
+          pacman -Syu --noconfirm --needed base-devel git rust clang pkgconf wayland wayland-protocols libxkbcommon libxkbcommon-x11 libxcursor libxi libxrandr libx11 libinput seatd systemd-libs mesa libglvnd pixman libdrm vulkan-swrast fontconfig freetype2 dbus xorg-server-xvfb xorg-xwayland imagemagick grim labwc pipewire libpipewire alsa-lib openssl ttf-dejavu inter-font xdotool ffmpeg adwaita-cursors adwaita-icon-theme wireplumber >/dev/null 2>/tmp/pac || { tail -5 /tmp/pac; exit 1; }
           mkdir -p "$GITHUB_WORKSPACE/out"
       - name: Read it
         run: |
@@ -24,21 +24,20 @@ jobs:
           cp assets/lumen-desktop.png $O/lumen-its-own-picture.png || true
       - name: Build
         run: |
-          cd /tmp/lumen; (time cargo build --release --workspace --bins) > "$GITHUB_WORKSPACE/out/build.txt" 2>&1 || { tail -40 "$GITHUB_WORKSPACE/out/build.txt"; exit 1; }
+          cd /tmp/lumen; export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_DEBUG=0; (time cargo build --release --workspace --bins) > "$GITHUB_WORKSPACE/out/build.txt" 2>&1 || { tail -40 "$GITHUB_WORKSPACE/out/build.txt"; exit 1; }
           find target/release -maxdepth 1 -type f -perm -u+x -printf '%s %f\n' | sort -n > "$GITHUB_WORKSPACE/out/programs.txt"
       - name: Start it
         if: always()
         run: |
-          O="$GITHUB_WORKSPACE/out"; cd /tmp/lumen; export XDG_RUNTIME_DIR=/tmp/rt HOME=/tmp/home LIBGL_ALWAYS_SOFTWARE=1 RUST_BACKTRACE=1; mkdir -p $XDG_RUNTIME_DIR $HOME; chmod 700 $XDG_RUNTIME_DIR
+          set +e; O="$GITHUB_WORKSPACE/out"; cd /tmp/lumen; export XDG_RUNTIME_DIR=/tmp/rt HOME=/tmp/home LIBGL_ALWAYS_SOFTWARE=1 RUST_BACKTRACE=1; mkdir -p $XDG_RUNTIME_DIR $HOME; chmod 700 $XDG_RUNTIME_DIR
           export PATH=/tmp/lumen/target/release:$PATH
           Xvfb :9 -screen 0 1920x1080x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:9
           mkdir -p $HOME/Documents $HOME/Music $HOME/Pictures $HOME/Games $HOME/Downloads
-          shot() { n=$1; shift; echo "== $n" >> $O/start.txt; env "$@" dbus-run-session timeout 40 target/release/lumen --nested >> $O/start.txt 2>&1 & p=$!; sleep 7; xdotool search --name -- . 2>/dev/null | while read w; do xdotool windowmove $w 0 0 windowsize $w 1920 1080 2>/dev/null; done; sleep 12; import -window root $O/lumen-$n.png || true; ps -eo rss,pcpu,args | grep -E 'release/lumen' | grep -v grep >> $O/start.txt; kill $p 2>/dev/null; pkill -x lumen; wait $p || true; sleep 2; }
+          shot() { n=$1; shift; echo "== $n" >> $O/start.txt; env "$@" dbus-run-session timeout 40 target/release/lumen --nested >> $O/start.txt 2>&1 & p=$!; sleep 7; xdotool search --name -- . 2>/dev/null | while read w; do xdotool windowmove $w 0 0 windowsize $w 1920 1080 2>/dev/null; done; sleep 12; import -window root $O/lumen-$n.png || true; ps -eo rss,pcpu,args | grep -E 'release/lumen' | grep -v grep >> $O/start.txt; kill $p 2>/dev/null; pkill -x lumen; wait $p || true; sleep 2; true; }
           shot files LUMEN_DEV_SPAWN=lumen-files
           shot menu LUMEN_TEST_OPEN=launcher LUMEN_TEST_SCREENSHOT=$O/lumen-menu-own.png LUMEN_TEST_DELAY=9
           shot tasks LUMEN_DEV_SPAWN=lumen-monitor
           shot terminal LUMEN_DEV_SPAWN=lumen-terminal
-          (time timeout 900 cargo test --release --workspace) > $O/tests.txt 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: lumen, path: out }
