@@ -44,10 +44,11 @@ class UsedToday(unittest.TestCase):
                 self.assertEqual(kept(), 1000 * (minute // 15 * 15), minute)
             # a new day is on the drive at once
             ni.save_today(ni.today_add(ni.load_today(), 31000, 'boot', '2026-12-31'), 1_000_000 + 60 * 31)
-            self.assertEqual(kept(), 1000)
+            self.assertEqual(json.load(open(ni.TODAY))['day'], '2026-12-31')
             # turned off and on: what's on the drive goes on being counted from
+            ni.save_today(ni.today_add(ni.load_today(), 33000, 'boot', '2026-12-31'), 1_000_000 + 60 * 47)
             os.unlink(ni.memory_copy())
-            self.assertEqual(ni.today_add(ni.load_today(), 500, 'another', '2026-12-31')['bytes'], 1000)
+            self.assertEqual(ni.today_add(ni.load_today(), 500, 'another', '2026-12-31')['bytes'], 2000)
 
 
 class Details(unittest.TestCase):
