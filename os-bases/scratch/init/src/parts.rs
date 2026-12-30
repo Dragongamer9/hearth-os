@@ -150,11 +150,13 @@ impl Parts {
         let _ = std::fs::write(mark, "");
         let fails = self.fails(id, v) + 1;
         let _ = write(&state, &json!({"version": v, "fails": fails, "at": now()}));
-        Some(if fails >= 2 {
+        let said = if fails >= 2 {
             format!("The update to {name} ({v}) didn't start twice, so the {name} built into Hearth OS is used until the next update. Hearth Store \u{203a} Updates can remove it.")
         } else {
             format!("The update to {name} ({v}) didn't start, so the {name} built into Hearth OS is used until you sign in again.")
-        })
+        };
+        hearth_log::say("store-part", hearth_log::Level::Error, &said);
+        Some(said)
     }
 
     pub fn ok(&self, id: &str) {

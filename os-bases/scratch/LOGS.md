@@ -72,7 +72,8 @@ files were written every minute). `tests.d/33-session-at-rest.sh` measures it, p
 - [x] 3. Sign-in, the session and Mantel; what the person's own services print; sleep and waking; hardware as found and as it comes, goes or fails.
 - [x] 4. The Rust apps through hosts/hearth-ui, the web apps through hosts/hearth-apptheme, Hearth's Python helpers through one shared module: start,
   end, crash, each action by its name, each error shown, each setting old and new.
-- [ ] 5. The Store, installs and updates, the installer, moving, Recovery, the home server, games started and ended.
+- [ ] 5. The installer, updates, moving, Recovery and the Store's parts (`init/src/did.rs`: what was asked, each step, how it ended) are in; still to do: the
+  home server's own programs, games started and ended, and all of it tried in a virtual PC.
 - [ ] 6. Slow things and missed answers.
 
 For the owner's okay first: a field for the time of the fault on the Send logs page (until then a time in the words works), and any new look for Logs.

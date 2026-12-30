@@ -13,6 +13,7 @@ use hearth_init::{install, slots};
 use serde_json::{json, Value};
 
 fn main() {
+    let did = hearth_init::did::begin("install", &std::env::args().skip(1).collect::<Vec<_>>(), &["disks", "check"], &[]);
     let r: Result<(), String> = match std::env::args().nth(1).as_deref() {
         Some("disks") => {
             println!("{}", install::disks());
@@ -32,6 +33,7 @@ fn main() {
         })(),
         _ => Err("hearth-install disks | check | run".into()),
     };
+    did.end(&r);
     if let Err(e) = r {
         println!("error: {e}");
         std::process::exit(1);

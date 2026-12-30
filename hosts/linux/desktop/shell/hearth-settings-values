@@ -276,8 +276,16 @@ def r_tailscale():
     put(tailscale=('on · %d devices' % (peers + 1)) if on else 'off', tailscale_ip=ip if on else '')
 
 
+BLUETOOTH = '/sys/class/bluetooth'
+
+
 def r_bt():
     if not has('bluetoothctl'):
+        return
+    if not list(Path(BLUETOOTH).glob('hci*')):
+        # No Bluetooth in this PC: bluetoothctl waits for a service that never comes, three times three seconds, and Settings' Home, Bluetooth and
+        # Game Mode pages waited with it each time they were opened (the one log said so, Dec 30, 2026).
+        put(bt_on='off', bt_line='0 paired · 0 connected', bt_connected='off')
         return
     rc, o, _ = run(['bluetoothctl', 'show'])
     on = 'Powered: yes' in o

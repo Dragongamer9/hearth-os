@@ -46,6 +46,14 @@ fn e2s(e: impl std::fmt::Display) -> String {
 
 /// Progress for whoever started it (the Store shows it): the same lines the installer uses.
 pub fn stage(name: &str, pct: f64, text: &str) {
+    // (each step as it begins; how far one is isn't a line)
+    static LAST: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if *last != name {
+        *last = name.to_string();
+        hearth_log::say("steps", hearth_log::Level::Info, &format!("{name}: {text}"));
+    }
+    drop(last);
     println!("stage: {}", json!({"stage": name, "pct": (pct * 10.0).round() / 10.0, "text": text}));
     let _ = std::io::stdout().flush();
 }

@@ -332,6 +332,7 @@ fn menu() -> Result<(), String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let rest = args.get(1..).unwrap_or_default().to_vec();
+    let did = hearth_init::did::begin("updates", &args, &["status", "updates", "menu"], &["install", "remove", "boot"]);
     let r = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["status"] => status(false),
         ["status", "--json"] => status(true),
@@ -346,6 +347,7 @@ fn main() {
         ["apply", system, kernel, ucode] => apply(Path::new(system), Path::new(kernel), Some(Path::new(ucode))),
         _ => Err("hearth-update status | updates | install ID... | remove ID... | back | cancel | menu | boot FILE|back | apply SYSTEM.sqfs KERNEL.efi [UCODE.img]".into()),
     };
+    did.end(&r);
     if let Err(e) = r {
         println!("error: {e}");
         eprintln!("[hearth-update] {e}");
