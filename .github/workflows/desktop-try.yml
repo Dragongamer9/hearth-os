@@ -1,56 +1,65 @@
-# Builds Lumen (an open-source desktop, GPL-3.0-or-later) and pictures it running. Their code runs only in
-# jobs with no write access; the save job runs none of it.
+# Lumen (an open-source desktop, GPL-3.0-or-later, gitea.com/slycat555/lumen) as the desktop of the from-scratch system, in a virtual PC.
+# Its code runs only in jobs that can't write; the save job runs none of it.
 name: desktop-try
 on: { push: { branches: ['hearth/desktop-try'] } }
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
+env: { SYSTEM_RUN: '52609970211', LUMEN: aec87d8e589746c367214c1c3d858971ed5a3746 }
 jobs:
-  lumen:
-    runs-on: ubuntu-latest
-    container: { image: 'archlinux:latest', options: '--privileged' }
-    timeout-minutes: 90
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - name: Parts
+      - uses: actions/cache@v4
+        id: kept
+        with: { path: lumen-bin, key: 'lumen-bin-${{ env.LUMEN }}-1' }
+      - name: Lumen, built on the C library our system has
+        if: steps.kept.outputs.cache-hit != 'true'
         run: |
-          pacman -Syu --noconfirm --needed base-devel git rust clang pkgconf wayland wayland-protocols libxkbcommon libxkbcommon-x11 libxcursor libxi libxrandr libx11 libinput seatd systemd-libs mesa libglvnd pixman libdrm vulkan-swrast fontconfig freetype2 dbus xorg-server-xvfb xorg-xwayland imagemagick grim labwc pipewire libpipewire alsa-lib openssl ttf-dejavu inter-font xdotool ffmpeg adwaita-cursors adwaita-icon-theme wireplumber >/dev/null 2>/tmp/pac || { tail -5 /tmp/pac; exit 1; }
-          mkdir -p "$GITHUB_WORKSPACE/out"
-      - name: Read it
+          sudo apt-get update -qq; sudo apt-get install -yqq libgbm-dev libegl-dev libgles-dev libseat-dev libudev-dev libinput-dev libxkbcommon-dev libwayland-dev libdrm-dev libpixman-1-dev libfontconfig-dev libdbus-1-dev pkg-config clang >/dev/null
+          rustup update stable >/dev/null 2>&1; git init -q l; cd l; git fetch -q --depth 1 https://gitea.com/slycat555/lumen.git $LUMEN; git checkout -q FETCH_HEAD
+          export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_DEBUG=0
+          cargo build --release --workspace --exclude lumen-videos --bins > ../build.txt 2>&1 || { grep -E -A12 '^error' ../build.txt | head -60; tail -20 ../build.txt; exit 1; }
+          mkdir ../lumen-bin; for b in $(find target/release -maxdepth 1 -type f -perm -u+x); do strip -o ../lumen-bin/$(basename $b) $b; done
+          mkdir ../lumen-bin/desktop; find apps distro/profile/airootfs/usr/local/share/applications -name 'lumen-*.desktop' -exec cp {} ../lumen-bin/desktop/ \; ; ls -la ../lumen-bin
+      - uses: actions/upload-artifact@v4
+        with: { name: lumen-bin, path: lumen-bin }
+  try:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { how: [soft, card] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 64c5b3db09355b06adfda2152c8adcead811079a, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { path: try, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: lumen-bin, path: lumen-bin }
+      - name: The system
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: os-bases/scratch/ci-system.sh out
+      - name: Used
         run: |
-          O="$GITHUB_WORKSPACE/out"; git clone -q --depth 1 https://gitea.com/slycat555/lumen.git /tmp/lumen; cd /tmp/lumen
-          git log -1 --format='%H %ad' > $O/commit.txt; cp README.md $O/README.md; find . -name '*.md' -not -path './.git/*' > $O/docs.txt; cat Cargo.toml > $O/Cargo.toml.txt
-          for f in $(git ls-files '*Cargo.toml'); do echo "== $f"; cat $f; done > $O/crates.txt
-          git ls-files > $O/files.txt; git ls-files '*.rs' | tr '\n' '\0' | xargs -0 wc -l | sort -n | tail -60 > $O/lines.txt
-          grep -rnE 'env::(var|args)|var_os|"--[a-z]' --include=*.rs . | cut -c1-220 | head -150 > $O/args.txt
-          grep -rnE 'Command::new|TcpStream|UdpSocket|reqwest|ureq|https?://|unsafe|sudo|pkexec|LD_PRELOAD' --include=*.rs --include=*.sh . | cut -c1-220 | head -400 > $O/reach.txt
-          cp assets/lumen-desktop.png $O/lumen-its-own-picture.png || true
-      - name: Build
-        run: |
-          cd /tmp/lumen; export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_DEBUG=0; (time cargo build --release --workspace --bins) > "$GITHUB_WORKSPACE/out/build.txt" 2>&1 || { tail -40 "$GITHUB_WORKSPACE/out/build.txt"; exit 1; }
-          find target/release -maxdepth 1 -type f -perm -u+x -printf '%s %f\n' | sort -n > "$GITHUB_WORKSPACE/out/programs.txt"
-      - name: Start it
-        if: always()
-        run: |
-          set +e; O="$GITHUB_WORKSPACE/out"; cd /tmp/lumen; export XDG_RUNTIME_DIR=/tmp/rt HOME=/tmp/home LIBGL_ALWAYS_SOFTWARE=1 RUST_BACKTRACE=1; mkdir -p $XDG_RUNTIME_DIR $HOME; chmod 700 $XDG_RUNTIME_DIR
-          export PATH=/tmp/lumen/target/release:$PATH
-          Xvfb :9 -screen 0 1920x1080x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:9
-          mkdir -p $HOME/Documents $HOME/Music $HOME/Pictures $HOME/Games $HOME/Downloads
-          shot() { n=$1; shift; echo "== $n" >> $O/start.txt; env "$@" dbus-run-session timeout 40 target/release/lumen --nested >> $O/start.txt 2>&1 & p=$!; sleep 7; xdotool search --name -- . 2>/dev/null | while read w; do xdotool windowmove $w 0 0 windowsize $w 1920 1080 2>/dev/null; done; sleep 12; import -window root $O/lumen-$n.png || true; ps -eo rss,pcpu,args | grep -E 'release/lumen' | grep -v grep >> $O/start.txt; kill $p 2>/dev/null; pkill -x lumen; wait $p || true; sleep 2; true; }
-          shot files LUMEN_DEV_SPAWN=lumen-files
-          shot menu LUMEN_TEST_OPEN=launcher LUMEN_TEST_SCREENSHOT=$O/lumen-menu-own.png LUMEN_TEST_DELAY=9
-          shot tasks LUMEN_DEV_SPAWN=lumen-monitor
-          shot terminal LUMEN_DEV_SPAWN=lumen-terminal
+          for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-system-gui libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libgbm1 tesseract-ocr netpbm; do sudo apt-get install -yqq "$p" >/dev/null 2>&1 || echo "couldn't install $p"; done
+          sudo modprobe vgem || true; sudo udevadm settle; sudo chmod 666 /dev/dri/* || true
+          mkdir -p over/bin over/usr/lib/lumen over/usr/share/applications res; install -m755 try/t/nimbus-session over/bin/nimbus-session
+          mv lumen-bin/desktop/* over/usr/share/applications/ 2>/dev/null; rm -rf lumen-bin/desktop; install -m755 lumen-bin/* over/usr/lib/lumen/
+          for b in over/usr/lib/lumen/lumen over/usr/lib/lumen/lumen-files; do for l in $(readelf -d $b | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'); do sudo find out/root -name "$l" 2>/dev/null | grep -q . && echo "has $l" || echo "MISSING $l ($b)"; done; done | tee res/libraries.txt
+          (cd over && find . | cpio -o -H newc -R 0:0 --quiet | gzip -1) > over.gz
+          timeout 2000 python3 try/t/lumen_try.py os-bases/scratch out over.gz ${{ matrix.how }} > res/used.txt 2>&1 || echo "something was wrong"; tail -c 6000 res/used.txt; cp lumen-*.png res/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: lumen, path: out }
+        with: { name: 'res-${{ matrix.how }}', path: res }
   save:
-    needs: [lumen]
+    needs: try
     if: always()
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: got/lumen, name: lumen }
+        with: { path: got, pattern: 'res-*' }
       - env: { T: '${{ github.token }}' }
         run: |
-          find got -type f -size +8M -delete; cd got; mkdir -p x; rmdir x; git init -q -b out; git add -A
+          find got -type f -size +8M -delete; cd got; git init -q -b out; git add -A
           git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "What started [skip ci]"
           git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" out:refs/heads/hearth/desktop-try-out

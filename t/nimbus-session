@@ -1,0 +1,6 @@
+#!/bin/bash
+# The person's desktop for this test: Lumen, straight on the graphics card.
+export PATH=/usr/lib/lumen:$PATH XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Lumen RUST_BACKTRACE=1
+mkdir -p "$HOME/.local/state/lumen" "$HOME"/{Documents,Music,Pictures,Downloads,Games}
+{ id; env | sort; ls -la /dev/dri; } > /tmp/lumen-env.txt 2>&1
+n=0; while [ $n -lt 3 ]; do n=$((n + 1)); echo "== start $n" >> /tmp/lumen.log; lumen --tty >> /tmp/lumen.log 2>&1; echo "== ended with $?" >> /tmp/lumen.log; sleep 2; done
