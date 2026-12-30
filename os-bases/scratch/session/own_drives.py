@@ -287,8 +287,14 @@ def try_stick():
     pc.key('ret')
     must(pc, 'signed up, and the desktop is up', pc.until('[ -e /run/user/1000/hearth-shell-up ]', 200), pc.run('tail -20 /run/log/login.log')[0])
     time.sleep(12)
-    pc.first_question()
-    pc.other_questions()
+    # (the desktop's name: Brackhorn's own asks nothing at the first start; the one from before asks two things)
+    new = pc.run('pgrep -x brackhorn')[1] == 0
+    if new:
+        pc.picture('hearth-scratch-own-desktop')
+        check('Brackhorn\'s own desktop is on the screen', pc.shows('Type here to search'), pc.words[:300])
+    else:
+        pc.first_question()
+        pc.other_questions()
     me = pc.run('sed -n "s/^\\([^:]*\\):x:1000:.*/\\1/p" /etc/passwd')[0]
     d = table(pc)
     check('all seven drives with files are there, read-only, and it says why', len(d) == 7 and all(x['readOnly'] and x['why'] == STICK for x in d.values()), d)
@@ -309,7 +315,9 @@ def try_stick():
     # Every file on them read, as the person would, and written to, as nobody can.
     t = pc.run('for d in /run/media/%s/*; do find $d -type f -exec cat {} + > /dev/null 2>&1; ls -laR $d > /dev/null; touch $d/new && echo "WROTE $d"; rm -rf $d/hello.txt; [ -e $d/hello.txt ] || echo "GONE $d"; done; sync' % me, 120)
     check('files on them can be read, not written or deleted', 'WROTE' not in t[0] and 'GONE' not in t[0], t[0])
-    e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus HOME=/home/%s; for v in PATH WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_DATA_DIRS LANG; do x=$(tr "\\0" "\\n" < /proc/$(pgrep -x quickshell | head -1)/environ | grep "^$v="); [ -z "$x" ] || export "$x"; done; ' % me
+    e = 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus HOME=/home/%s; for v in PATH WAYLAND_DISPLAY DISPLAY NIMBUS_SHARE XDG_DATA_DIRS LANG; do x=$(tr "\\0" "\\n" < /proc/$(pgrep -x "quickshell|brackhorn" | head -1)/environ | grep "^$v="); [ -z "$x" ] || export "$x"; done; ' % me
+    if new:     # (its screen, by its place: what it starts is told, it itself wasn't)
+        e += 'export WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE "wayland-[0-9]+" | head -1); '
     as_me = lambda c: "timeout -k 3 50 su -s /bin/sh -c '%s' %s" % ((e + c).replace("'", "'\\''"), me)
     # Hearth's own services (parity/services.list): the ones that write, swap, trim or check stay off here, asked for by hand too.
     quiet = [l.split()[1] for l in pc.run('grep "^stick " /usr/share/hearth/checks/services.list')[0].splitlines()]

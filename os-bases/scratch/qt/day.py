@@ -282,6 +282,16 @@ def files():
         pc.click(p[0], p[1], 'right')
         time.sleep(1.5)
         shot('stick-menu')
+        # (another row's menu: the list went on under the pointer after all, run 52812898886. Closed, and the stick is looked for again.)
+        if not (pc.where('Eject') or pc.where('remove') or pc.where('Unmount')) and pc.shows('Properties'):
+            say('another row\'s menu came: closed, and again')
+            pc.key('esc')
+            time.sleep(3)
+            shot('stick-again')
+            p = pc.find('HOLI', right=pc.w * 0.155, top=pc.h * 0.2) or p
+            pc.click(p[0], p[1], 'right')
+            time.sleep(1.5)
+            shot('stick-menu')
         e = pc.where('Eject') or pc.where('remove') or pc.where('Unmount') or pc.find('Eject')
         if check('its menu can take it out safely', e is not None, pc.words[:500]):
             pc.click(*e)

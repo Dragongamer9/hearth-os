@@ -13,6 +13,7 @@ root), what, how it ended, how long it took. `log/` is the shared part (Rust); `
 
 - **Handing in** (`log/src/send.rs`): a program's line goes to `/run/hearth/log/in` and nobody waits. When it can't be taken at once it goes to
   a small file in memory (512 KB an account), which the keeper puts in the log as soon as it can.
+  One gap is known: a line handed over in the very moment the keeper is killed (a crash of it) goes with it. Lines said once it's gone are kept.
 - **The keeper** (`hearth-log keep`, the service `syslog`): writes the log. It also takes what other programs send to the system's log
   (`/dev/log`) and what every service prints (`/run/log/*.log`, the kernel's words too).
 - **Where**: `/data/system/log/hearth/00012-003.log`: start 12, its third piece. Finished pieces are packed. Administrators and root can read it.

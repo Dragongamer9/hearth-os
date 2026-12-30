@@ -100,8 +100,8 @@ pc.run("logger -t after-it 'somebody else'")
 found(pc, 'and nobody else has to wait for it', '| after-it', 'somebody else')
 say('after 200000 lines at once the log is %s' % pc.run('du -sk ' + BASE)[0])
 
-# ---- the keeper killed: said while it's away, and still there
-pc.run('pkill -9 -f "hearth-log keep"; hearth-log say while-away error "nobody kept the log" "it waited"')
+# ---- the keeper killed: said while it's away, and still there (what's handed to it in the very moment it's killed goes with it: LOGS.md)
+pc.run('pkill -9 -f "hearth-log keep"; for i in $(seq 100); do pgrep -f "hearth-log keep" >/dev/null || break; done; hearth-log say while-away error "nobody kept the log" "it waited"')
 found(pc, 'a line said while the keeper was gone', 'ERROR | while-away', 'nobody kept the log', limit=20)
 t = show(pc, '-n', '3000')
 check('and nothing is there twice', t.count('nobody kept the log') == 1 and t.count('| sign-in') == 1, (t.count('nobody kept the log'), t.count('| sign-in')))
