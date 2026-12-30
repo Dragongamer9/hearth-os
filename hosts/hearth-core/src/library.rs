@@ -954,8 +954,8 @@ impl Library {
         let Some(r) = self.running.as_mut() else { return events };
         if r.cloud { return events; }
         if r.started_at == 0 {
-            if !pids.is_empty() { r.started_at = now; events.push(json!({"type": "event", "name": "game.started", "data": {"id": r.id}})); }
-            else if now - r.launched_at > start_timeout(&r.id) { events.push(json!({"type": "event", "name": "game.timeout", "data": {"id": r.id}})); self.running = None; }
+            if !pids.is_empty() { r.started_at = now; crate::bridge::log(&format!("game started: {} after {} ms", r.id, now.saturating_sub(r.launched_at))); events.push(json!({"type": "event", "name": "game.started", "data": {"id": r.id}})); }
+            else if now - r.launched_at > start_timeout(&r.id) { crate::bridge::log(&format!("game failed to start: {}: nothing of it was running after {} s", r.id, (now - r.launched_at) / 1000)); events.push(json!({"type": "event", "name": "game.timeout", "data": {"id": r.id}})); self.running = None; }
         } else if pids.is_empty() {
             if r.closing || (r.gone_since > 0 && now - r.gone_since > EXIT_GRACE_MS) { events.push(self.exited()); }
             else if r.gone_since == 0 { r.gone_since = now; events.push(json!({"type": "event", "name": "game.gap", "data": {"id": r.id}})); }
@@ -1024,6 +1024,7 @@ impl Library {
     /// The game is over: play time saved (paused time doesn't count), and the UI told.
     pub fn exited(&mut self) -> Value {
         let r = self.running.take().unwrap();
+        crate::bridge::log(&format!("game ended: {} after {} s{}", r.id, now_ms().saturating_sub(r.started_at) / 1000, if r.closing { " (closed from Hearth)" } else { "" }));
         let dto = self.finish(r);
         json!({"type": "event", "name": "game.exited", "data": dto})
     }

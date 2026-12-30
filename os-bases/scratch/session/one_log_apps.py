@@ -122,6 +122,22 @@ chmod -R a+rX /run/user/1000/hearth""" % (TYPED[:5], TYPED[5:]))
 me('python3 /run/user/1000/hearth/parts/x/hearth-x show')
 found('a helper that breaks: what and where, without the name', 'CRASH', '| hearth-x[', 'ValueError: The printer […] is out of paper at hearth-x:2')
 
+# ---- what changes the PC: asked something it can't do, so the log has to say what and why (root's own programs, then the home server's)
+for cmd, part, what in (("hearth-update install no-such-part", 'updates', 'install no-such-part'), ("echo '{' | hearth-install run", 'install', 'run'), ("echo '{}' | hearth-move undo", 'move', 'undo'),
+                        ("hearth-recovery wifi-connect 'Smith Home' %s" % TYPED, 'recovery', 'wifi-connect'), ("hearth-part previous no-such-part", 'store-part', 'previous no-such-part')):
+    pc.run('timeout 60 sh -c "%s"' % cmd.replace('"', '\\"'), 70)
+    found('%s: what it was asked, and why not' % cmd.split()[-3 if 'echo' in cmd else 0], 'ERROR', '| %s[' % part, '| %s |' % what)
+pc.run("echo '{\"name\": \"%s\"}' | timeout 60 /usr/libexec/nimbus/hearth-home-server-helper person-password" % TYPED, 70)
+found("the home server's helper that couldn't", ('ERROR', 'CRASH'), '| home-server-helper[', 'person-password')
+pc.run('timeout 100 /usr/libexec/nimbus/hearth-home-server-helper alerts run', 110)
+found('and one that did', '| home-server-helper[', 'hearth-home-server-helper alerts', '| done |')
+
+# ---- a game, as Steam writes it down (Steam itself needs an account)
+me("mkdir -p ~/.local/share/Steam/logs; echo '[2026-12-30 01:02:03] AppID 570 adding PID 42 as a tracked process \"/home/chris/%s/dota.sh\"' >> ~/.local/share/Steam/logs/gameprocess_log.txt; systemctl --user start hearth-net-today" % TYPED)
+found('a game that starts, by its number', '| games[', 'Steam game 570 starts', limit=80)
+me("echo '[2026-12-30 01:42:03] AppID 570 no longer tracking PID 42, exit code 139' >> ~/.local/share/Steam/logs/gameprocess_log.txt")
+found('and how it ended', 'warn', '| games[', 'Steam game 570 ends | exit code 139')
+
 # ---- a web app
 me('setsid hearth-text > /tmp/app-text.log 2>&1 &')
 found('a web app started', '| text[', '| starts |', limit=25)
@@ -145,7 +161,7 @@ found('and that it ended', '| text[', '| ends |', limit=15)
 slow = ' · '.join(me('cd %s; for c in "hearth-link-settings status" "hearth-device-status devices" "hearth-settings-values bt" "hearth-settings-values gamemode" "hearth-settings-values home"; do a=$(date +%%s%%N); timeout 20 python3 $c >/dev/null 2>/tmp/slow.err; echo "$c: $(( ($(date +%%s%%N) - a) / 1000000 )) ms"; done' % SHELL)[0].split('\n'))
 say('how long they take: ' + slow)
 check('none of them takes over 4 seconds', slow.count(' ms') == 5 and not [x for x in re.findall(r'(\d+) ms', slow) if int(x) > 4000], slow)
-for w, what in ((PASSWORD, 'their password'), (TYPED, 'what they typed'), ('Chris', 'their name')):
+for w, what in ((PASSWORD, 'their password'), (TYPED, 'what they typed'), ('Chris', 'their name'), ('Smith', 'the name of their network')):
     n = pc.run("cat /data/system/log/hearth/*.log | grep -c '%s'; zcat /data/system/log/hearth/*.gz 2>/dev/null | grep -c '%s'" % (w, w))[0].split()
     check('%s is nowhere in the log' % what, n and set(n) == {'0'}, '%s %s' % (n, pc.run("cat /data/system/log/hearth/*.log | grep '%s' | head -3" % w)[0] if w != PASSWORD else ''))
 say('what the apps said:\n' + pc.run("hearth-log show -n 100000 | grep -E ' [|] (settings|text|settings-values|x)\\[' | cut -c32-230 | tail -40")[0])

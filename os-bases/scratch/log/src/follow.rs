@@ -38,6 +38,11 @@ fn desktops(name: &str) -> Option<&str> {
     name.strip_suffix(".log")
 }
 
+/// Steam's, wherever it is: only its record of games' programs (the rest of it is much, and Send logs brings it).
+fn steams(name: &str) -> Option<&str> {
+    (name == "gameprocess_log.txt").then_some("games")
+}
+
 fn mantels(name: &str) -> Option<&str> {
     (name == "nimbus-shell.log").then_some("mantel")
 }
@@ -57,6 +62,8 @@ pub struct Files {
     pub(crate) at: BTreeMap<String, u64>,
     half: BTreeMap<String, String>,
     first: bool,
+    /// Steam's record is made into games starting and ending.
+    games: Option<Games>,
 }
 
 /// "[    5.140900] NET: Registered": the kernel's own time, in ms since the start.
@@ -69,13 +76,13 @@ fn kernels(l: &str) -> Option<(u64, &str)> {
 impl Files {
     /// `at`: how far each was read before the keeper was started again.
     pub fn new(dir: &Path, at: BTreeMap<String, u64>) -> Files {
-        Files { dir: dir.into(), part: services, uid: 0, first: at.is_empty(), at, half: BTreeMap::new() }
+        Files { dir: dir.into(), part: services, uid: 0, first: at.is_empty(), at, half: BTreeMap::new(), games: None }
     }
 
     /// Somebody's own: from here on, since what's in them already was said at an earlier sign-in.
     fn from_now(dir: PathBuf, uid: u32, part: fn(&str) -> Option<&str>) -> Files {
         let at = names(&dir).into_iter().filter(|n| part(n).is_some()).filter_map(|n| Some((n.clone(), std::fs::metadata(dir.join(&n)).ok()?.len()))).collect();
-        Files { dir, part, uid, first: false, at, half: BTreeMap::new() }
+        Files { dir, part, uid, first: false, at, half: BTreeMap::new(), games: None }
     }
 
     /// What a file got since the last time.
@@ -110,6 +117,10 @@ impl Files {
             if n > 8192 { out.push(self.said(part, rest)) } else { self.half.insert(name.to_string(), rest.to_string()); }
         }
         for l in whole.lines().map(colourless).filter(|l| !l.trim().is_empty()) {
+            if let Some(g) = &mut self.games {
+                out.extend(g.hear(&l).map(|e| Event { pid: 0, uid: self.uid, ..e }));
+                continue;
+            }
             out.push(self.said(part, &l));
         }
         out
@@ -134,6 +145,45 @@ impl Files {
         let v = names(&self.dir).iter().flat_map(|n| self.more(n)).collect();
         self.first = false;
         v
+    }
+}
+
+/// Steam's record of the programs of each game, which says how they ended:
+///   [2026-12-30 01:02:03] AppID 570 adding PID 4242 as a tracked process "…"
+///   [2026-12-30 01:42:03] AppID 570 no longer tracking PID 4242, exit code 0
+/// A game is many programs: its first is the game starting, its last the game ending.
+#[derive(Default)]
+struct Games(BTreeMap<u64, (std::collections::BTreeSet<u64>, std::time::Instant, i64)>);
+
+impl Games {
+    fn hear(&mut self, l: &str) -> Option<Event> {
+        let w: Vec<&str> = l.split_once("AppID ")?.1.split_whitespace().collect();
+        let app: u64 = w.first()?.parse().ok()?;
+        let after = |k: &str| w.iter().position(|x| *x == k).and_then(|i| w.get(i + 1)).and_then(|n| n.trim_matches(|c: char| c != '-' && !c.is_ascii_digit()).parse::<i64>().ok());
+        let pid = after("PID")? as u64;
+        if w.get(1) == Some(&"adding") {
+            if let Some(g) = self.0.get_mut(&app) {
+                g.0.insert(pid);
+                return None;
+            }
+            self.0.insert(app, ([pid].into(), std::time::Instant::now(), 0));
+            return Some(Event::new("games", Level::Info, &format!("Steam game {app} starts")));
+        }
+        if !l.contains("no longer tracking") {
+            return None;
+        }
+        let g = self.0.get_mut(&app)?;
+        g.0.remove(&pid);
+        // (one that broke among those that ended well is what's looked for)
+        if let Some(c) = after("code").filter(|c| *c != 0) {
+            g.2 = c;
+        }
+        if !g.0.is_empty() {
+            return None;
+        }
+        let (_, since, code) = self.0.remove(&app)?;
+        let e = Event::new("games", if code == 0 { Level::Info } else { Level::Warn }, &format!("Steam game {app} ends"));
+        Some(e.ended(&format!("exit code {code}")).took(since.elapsed().as_millis() as u64))
     }
 }
 
@@ -213,14 +263,21 @@ pub fn follow<T: Taker>(f: &Mutex<Following<T>>) -> Result<(), std::io::Error> {
     if fd < 0 {
         return Err(std::io::Error::last_os_error());
     }
-    let mut at = BTreeMap::new();
-    for (i, d) in held(f).files.iter().enumerate() {
-        let c = std::ffi::CString::new(d.dir.as_os_str().as_bytes()).unwrap_or_default();
-        let w = unsafe { libc::inotify_add_watch(fd, c.as_ptr(), libc::IN_MODIFY | libc::IN_CREATE | libc::IN_MOVED_TO) };
-        if w >= 0 {
-            at.insert(w, i);
+    let mut at: BTreeMap<i32, usize> = BTreeMap::new();
+    // (a folder that isn't there yet, as Steam's before Steam was ever started: looked for again when something else comes)
+    let look = |at: &mut BTreeMap<i32, usize>, files: &[Files]| {
+        let mut new = Vec::new();
+        for (i, d) in files.iter().enumerate().filter(|(i, _)| !at.values().any(|x| x == i)).collect::<Vec<_>>() {
+            let c = std::ffi::CString::new(d.dir.as_os_str().as_bytes()).unwrap_or_default();
+            let w = unsafe { libc::inotify_add_watch(fd, c.as_ptr(), libc::IN_MODIFY | libc::IN_CREATE | libc::IN_MOVED_TO) };
+            if w >= 0 {
+                at.insert(w, i);
+                new.push(i);
+            }
         }
-    }
+        new
+    };
+    look(&mut at, &held(f).files);
     if at.is_empty() {
         let e = std::io::Error::last_os_error();
         unsafe { libc::close(fd) };
@@ -257,6 +314,11 @@ pub fn follow<T: Taker>(f: &Mutex<Following<T>>) -> Result<(), std::io::Error> {
         {
             let mut f = held(f);
             let f = &mut *f;
+            if at.len() < f.files.len() {
+                for i in look(&mut at, &f.files) {
+                    new.extend(names(&f.files[i].dir).into_iter().map(|n| (i, n)));
+                }
+            }
             on = if over { f.all() } else { new.iter().flat_map(|(d, n)| f.files[*d].more(n)).collect::<Vec<_>>().into_iter().all(|e| f.to.take(e)) };
             f.to.read(&f.files);
         }
@@ -295,7 +357,14 @@ pub fn person(home: &Path, runtime: &Path, uid: u32) -> Person {
     for d in [&services, &desktop] {
         let _ = std::fs::create_dir_all(d);
     }
-    let files = vec![Files::from_now(services, uid, theirs), Files::from_now(desktop, uid, desktops), Files::from_now(runtime.into(), uid, mantels)];
+    let mut files = vec![Files::from_now(services, uid, theirs), Files::from_now(desktop, uid, desktops), Files::from_now(runtime.into(), uid, mantels)];
+    for d in [".local/share/Steam/logs", ".steam/debian-installation/logs", ".var/app/com.valvesoftware.Steam/.local/share/Steam/logs"] {
+        // (two names for one folder are one)
+        let d = std::fs::canonicalize(home.join(d)).unwrap_or_else(|_| home.join(d));
+        if !files.iter().any(|f| f.dir == d) {
+            files.push(Files { games: Some(Games::default()), ..Files::from_now(d, uid, steams) });
+        }
+    }
     let p = Person(Arc::new(Mutex::new(Following { files, to: Theirs { voices: Voices::default(), hand_in: crate::event } })));
     let f = p.0.clone();
     crate::keep::thread("their-words", move || {
@@ -358,6 +427,36 @@ mod tests {
         }
         assert_eq!(without_name("[hearth-login] signed in"), "signed in");
         assert_eq!(without_name("[hearth-x y] z"), "[hearth-x y] z");
+    }
+
+    #[test]
+    fn a_game_starts_and_ends_with_how_and_where_steam_came_later() {
+        static GOT: Mutex<Vec<Event>> = Mutex::new(Vec::new());
+        let d = place("steam");
+        let logs = d.join("Steam/logs");
+        std::fs::create_dir_all(d.join("a")).unwrap();
+        let files = vec![Files::from_now(d.join("a"), 1000, theirs), Files { games: Some(Games::default()), ..Files::from_now(logs.clone(), 1000, steams) }];
+        let f = Arc::new(Mutex::new(Following { files, to: Theirs { voices: Voices::default(), hand_in: |e| GOT.lock().unwrap().push(e) } }));
+        std::thread::spawn({
+            let f = f.clone();
+            move || follow(&f)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        // Steam is put on the PC and a game started, after they signed in
+        std::fs::create_dir_all(&logs).unwrap();
+        let g = logs.join("gameprocess_log.txt");
+        add(&g, "[2026-12-30 01:02:03] AppID 570 adding PID 42 as a tracked process \"/home/chris/x/dota.sh\"\n[2026-12-30 01:02:03] AppID 570 adding PID 43 as a tracked process \"\"\n");
+        add(&logs.join("console-linux.txt"), "much else\n");
+        add(&d.join("a/x.log"), "something\n");
+        std::thread::sleep(Duration::from_millis(500));
+        add(&g, "[2026-12-30 01:42:03] AppID 570 no longer tracking PID 43, exit code 139\n[2026-12-30 01:42:03] AppID 570 no longer tracking PID 42, exit code 0\n");
+        let begun = std::time::Instant::now();
+        while GOT.lock().unwrap().len() < 3 && begun.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let got: Vec<(String, String, Level)> = GOT.lock().unwrap().iter().filter(|e| e.part == "games").map(|e| (e.what.clone(), e.ended.clone(), e.level)).collect();
+        assert_eq!(got, [("Steam game 570 starts".to_string(), String::new(), Level::Info), ("Steam game 570 ends".to_string(), "exit code 139".to_string(), Level::Warn)]);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

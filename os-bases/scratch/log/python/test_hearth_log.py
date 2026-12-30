@@ -60,6 +60,11 @@ class Helpers(unittest.TestCase):
         v = self.helper('import sys\nsys.exit(0)', 'serve')[1]
         self.assertEqual([x['w'] for x in v], ['hearth-thing serve starts', 'hearth-thing serve ends'])
 
+    def test_one_that_changes_the_pc_says_what_it_did(self):
+        v = self.helper('import sys\nsys.exit(0)', 'person-add', name='hearth-home-server-helper')[1]
+        self.assertEqual([(x['p'], x['w'], x['e']) for x in v], [('home-server-helper', 'hearth-home-server-helper person-add', 'done')])
+        self.assertEqual(self.helper('import sys\nsys.exit(0)', 'services', 'run', name='hearth-home-server-helper')[1], [])
+
     def test_settings_old_and_new(self):
         f = os.path.join(self.t.name, 'desktop.json')
         with open(f, 'w') as h:

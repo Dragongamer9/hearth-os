@@ -21,7 +21,7 @@ jobs:
           one send-logs cargo test --manifest-path $s/devices/sendlogs/Cargo.toml --target-dir target
           one "python helpers" python3 -B $s/log/python/test_hearth_log.py
           one link cargo test --manifest-path hosts/hearth-link/Cargo.toml --target-dir target sync
-          one core cargo test --manifest-path hosts/hearth-core/Cargo.toml --target-dir target logs
+          one core cargo test --manifest-path hosts/hearth-core/Cargo.toml --target-dir target -- logs library:: procs:: manual::
           exit $f
   vm:
     if: false
@@ -156,4 +156,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: apps-pictures, path: "*.png", if-no-files-found: ignore, retention-days: 3 }
-# 4e5748548
+# 78892f831

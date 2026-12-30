@@ -35,6 +35,10 @@ root), what, how it ended, how long it took. `log/` is the shared part (Rust); `
 - **The Python helpers** (`log/python/hearth_log.py`): Python loads it at every start and it leaves at once unless the program is Hearth's. What
   broke one and where, how it ended when that wasn't well, those that stay starting and ending, those that took over 8 seconds, settings saved. One that
   went well says nothing: Mantel and the apps say what they asked for.
+- **What changes the PC** (`init/src/did.rs`): the installer, updates, the move, Recovery and the Store's parts say what they were asked, each step as it
+  begins, and how it ended, with the error a person sees. The home server's and the Store's Python helpers say what they did when it went well too.
+- **Games**: Steam's own record of each game's programs (`gameprocess_log.txt`) becomes "Steam game 570 starts" and "ends", with its exit code; games
+  Hearth starts itself are in `bridge.log` (started, ended, how each program ended), which is followed too.
 - **Whose words**: apps and helpers keep a text only as far as it stands in the app or the helper itself, or is one of the system's error words.
   The rest is "[…]": `The printer […] is out of paper`. A button whose words aren't Hearth's is "something".
 - **Hardware as found** (`init/src/found.rs`) 15 seconds after the start: the PC, processor, memory, graphics, sound, network, drives, battery; a part no
@@ -72,8 +76,7 @@ files were written every minute). `tests.d/33-session-at-rest.sh` measures it, p
 - [x] 3. Sign-in, the session and Mantel; what the person's own services print; sleep and waking; hardware as found and as it comes, goes or fails.
 - [x] 4. The Rust apps through hosts/hearth-ui, the web apps through hosts/hearth-apptheme, Hearth's Python helpers through one shared module: start,
   end, crash, each action by its name, each error shown, each setting old and new.
-- [ ] 5. The installer, updates, moving, Recovery and the Store's parts (`init/src/did.rs`: what was asked, each step, how it ended) are in; still to do: the
-  home server's own programs, games started and ended, and all of it tried in a virtual PC.
+- [x] 5. The installer, updates, moving, Recovery, the Store's parts, the home server's helpers, games started and ended.
 - [ ] 6. Slow things and missed answers.
 
 For the owner's okay first: a field for the time of the fault on the Send logs page (until then a time in the words works), and any new look for Logs.
