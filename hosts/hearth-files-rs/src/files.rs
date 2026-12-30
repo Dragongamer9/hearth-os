@@ -635,6 +635,13 @@ fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// A drive's name in the letters' list: its file system's number, or where it's opened when it has none. A copy of a
+/// drive has the number of the one it was made from: the second one here is told apart by its place, so they never share a letter.
+fn drive_key(uuid: &str, place: &str, taken: impl Fn(&str) -> bool) -> String {
+    let k = if uuid.is_empty() { format!("mount:{place}") } else { format!("uuid:{uuid}") };
+    if taken(&k) { format!("{k}@{place}") } else { k }
+}
+
 /// hearth_drive_letters.assign: letters for SEEN (key, name, path, kind) in order, the file written only for a drive
 /// seen the first time or one whose place moved.
 fn assign(seen: &[(String, String, String, String)]) -> Map<String, Value> {
@@ -728,7 +735,7 @@ fn pc_drives() -> Vec<Value> {
         let label = d.label.trim().to_string();
         let name = if !label.is_empty() { label } else if removable { basename(&mp) } else { drive_names(&cat).to_string() };
         let (free, total) = free_space(&mp);
-        let key = if d.uuid.is_empty() { format!("mount:{mp}") } else { format!("uuid:{}", d.uuid) };
+        let key = drive_key(&d.uuid, &mp, |k| out.iter().any(|x| x["key"] == k));
         let sub = match cat.as_str() {
             "sd" => "SD card",
             "usb" => "USB drive",
@@ -1313,5 +1320,22 @@ pub fn run(args: &[String]) -> R {
         ("prefs", _) => Ok(settings_file::read_json(&prefs_file())),
         ("prefs-set", 1) => prefs_set(&rest[0]),
         _ => Err(Fail::Usage),
+    }
+}
+
+#[cfg(test)]
+mod letters_tests {
+    use super::drive_key;
+
+    // (two of the test's drives had D: both, as a drive and a copy of it have in a real PC: run 52829659926's picture of Files)
+    #[test]
+    fn a_drive_and_its_copy_never_share_a_letter() {
+        let mut have: Vec<String> = Vec::new();
+        for (uuid, place) in [("AB12", "/run/media/sam/Windows"), ("AB12", "/run/media/sam/Dee"), ("", "/mnt/x"), ("CD34", "/mnt/y")] {
+            let k = drive_key(uuid, place, |k| have.iter().any(|h| h == k));
+            assert!(!have.contains(&k), "{k} twice");
+            have.push(k);
+        }
+        assert_eq!(have, ["uuid:AB12", "uuid:AB12@/run/media/sam/Dee", "mount:/mnt/x", "uuid:CD34"]);
     }
 }

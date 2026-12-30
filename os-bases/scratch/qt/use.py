@@ -162,6 +162,8 @@ check('the file doesn\'t show it, and is only theirs', pc.run('grep -c %s %s/log
 check('its second copy is made', pc.until('cmp -s %s/login.keyring %s/login.keyring.bak' % (RINGS, RINGS), 10), pc.run('ls -la ' + RINGS)[0])
 t = pc.run(as_me('python3 /usr/share/nimbus/desktop/shell/hearth-secrets status; python3 /usr/share/nimbus/desktop/shell/hearth-secrets list'), 40)[0]
 check('Settings\' Passwords page can list it', '"running": true' in t and 'From the test' in t and '"protected": true' in t, t)
+if fails:       # (once its daemon was gone in the middle of this, run 52812898886: what the PC knows of that)
+    say('  the keyring: ' + pc.run('ps -u %s -o pid,etimes,args= | grep -i keyring | grep -v grep; hearth-log show -n 400 | grep -iE "keyring|CRASH|SIG" | tail -12 | cut -c1-240; dmesg | tail -5' % ME)[0].replace('\n', ' | '))
 t = pc.run(as_me('busctl --user get-property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.Secret version'), 40)[0]
 check('Flatpak apps can ask for theirs', re.search(r'u \d', t), t)
 
