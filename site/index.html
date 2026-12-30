@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hearth OS</title>
-<meta name="description" content="Hearth OS is a free, Debian-based OS for gaming PCs and handhelds: it turns on into Steam Game Mode with all your games in one place, has a desktop that feels like Windows, only friendlier, and updates that can always go back.">
-<meta property="og:title" content="Hearth OS">
-<meta property="og:description" content="A free, Debian-based gaming OS for PCs and handhelds: Steam Game Mode on the couch, the Mantel desktop with Hearth's apps on the desk.">
-<meta property="og:image" content="img/desk-classic.webp">
+<title>Hearth OS is now Brackhorn</title>
+<meta name="description" content="We've moved: Hearth OS has a new name, Brackhorn. Already on Hearth OS? Everything keeps working, and the downloads and help are still here.">
+<meta property="og:title" content="Hearth OS is now Brackhorn">
+<meta property="og:description" content="We've moved: Hearth OS has a new name, Brackhorn. Already on Hearth OS? Everything keeps working, and the downloads and help are still here.">
+<meta property="og:image" content="img/brackhorn.webp">
 <meta name="theme-color" content="#171a21">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
@@ -413,6 +413,29 @@ html.has-wall.playing[data-theme="light"] section{background:color-mix(in srgb,v
 
 </style>
 <link rel="stylesheet" href="looks.css?v=991fb925bb">
+<style>
+/* We've moved: Hearth OS is Brackhorn now (Dec 30, 2026). The first screen of this page; what was here is under it. */
+@font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow";src:url(fonts/barlow-medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Barlow";src:url(fonts/barlow-bold.woff2) format("woff2");font-weight:700;font-display:swap}
+.moved{position:relative;overflow:hidden;min-height:100vh;min-height:100svh;display:grid;align-items:center;z-index:1;color:#f1e7dc;background:#0e0d0f radial-gradient(ellipse 70% 80% at 74% 58%,#7a2f18 0,#34130f 42%,#0e0d0f 78%)!important;font:500 20px/1.55 Barlow,"Segoe UI",system-ui,sans-serif}
+.moved .in{width:100%;max-width:1280px;margin:0 auto;padding:48px clamp(20px,5vw,64px);display:grid;grid-template-columns:1.3fr .7fr;gap:48px;align-items:center}
+.moved .was{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;color:#d9c8ba;margin:0 0 22px}
+.moved h1{font:700 clamp(44px,6.1vw,88px)/.96 "Barlow Condensed","Arial Narrow",sans-serif;font-stretch:100%;letter-spacing:.5px;text-transform:uppercase;margin:0 0 26px;color:#f1e7dc!important}
+.moved h1 em{font-style:normal;color:#ff8a3d;display:block}
+.moved p{max-width:36em;margin:0 0 16px;color:#eadfd4}
+.moved .sorry{font-size:22px;color:#fff}
+.moved .go2{display:flex;flex-wrap:wrap;gap:14px;margin:30px 0 26px}
+.moved .go2 a{display:inline-flex;align-items:center;min-height:56px;padding:0 28px;border-radius:12px;font-weight:700;font-size:20px;text-decoration:none}
+
+.moved .go2 a{text-transform:none;letter-spacing:0;font-family:Barlow,system-ui,sans-serif}
+.moved .new{background:#ff8a3d;color:#1b0c06}.moved .new:hover{background:#ffa463;color:#1b0c06}
+.moved .old{color:#f1e7dc;box-shadow:inset 0 0 0 2px #8a5a46}.moved .old:hover{color:#fff;box-shadow:inset 0 0 0 2px #ff8a3d}
+.moved a:focus-visible{outline:3px solid #ffd9a8;outline-offset:3px}
+.moved .fine{font-size:17px;color:#cdbbae}
+.moved .beast{width:100%;max-width:480px;height:auto;justify-self:center;filter:drop-shadow(0 0 60px rgba(255,106,34,.45)) drop-shadow(0 24px 40px rgba(0,0,0,.6))}
+@media (max-width:860px){.moved .in{grid-template-columns:1fr;gap:20px;padding-top:32px}.moved .beast{order:-1;max-width:150px;justify-self:start}.moved{font-size:18px}.moved .sorry{font-size:19px}.moved .go2 a{width:100%;justify-content:center}}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -421,7 +444,21 @@ html.has-wall.playing[data-theme="light"] section{background:color-mix(in srgb,v
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
 </svg>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#movedHead">Skip to content</a>
+
+<section class="moved" id="moved" aria-labelledby="movedHead">
+  <div class="in">
+    <div>
+      <p class="was"><img src="img/logo.svg" alt="" width="28" height="28">Hearth OS has a new name</p>
+      <h1 id="movedHead">We've moved.<em>We're now<br>Brackhorn.</em></h1>
+      <p class="sorry">We're sorry for the sudden change, and for any mix-up it causes.</p>
+      <p>Hearth OS is growing into its own system, built from the ground up, and it needed a name nobody else has. It's the same project from the same person, with a new name and a new look.</p>
+      <div class="go2"><a class="new" href="https://github.com/Brackhorn">Go to Brackhorn</a><a class="old" href="#main">I already have Hearth OS</a></div>
+      <p class="fine">Already on Hearth OS? Your PC, your files and your updates keep working just like before. You don't have to do anything. The downloads and help below are still here for you.</p>
+    </div>
+    <img class="beast" src="img/brackhorn.webp" alt="The Brackhorn emblem: a horned iron beast with glowing eyes" width="842" height="900">
+  </div>
+</section>
 
 <header class="top">
   <div class="wrap">
@@ -455,7 +492,7 @@ html.has-wall.playing[data-theme="light"] section{background:color-mix(in srgb,v
   <div class="wrap">
     <div class="copy">
       <a class="presents" href="organization/"><img src="img/org.svg" alt="" width="34" height="34"><span>Hearth Organization presents <b>Hearth OS</b></span></a>
-      <h1 class="big">Your PC,<br><em>ready to play.</em></h1>
+      <h2 class="big">Your PC,<br><em>ready to play.</em></h2>
       <p class="lede">Turn it on and you're in Steam Game Mode, with your Steam, GOG, Epic and Battle.net games in one place. And when you want a desktop, it feels like Windows, only friendlier. Free, open source, and on Debian today, with our own Linux on the way.</p>
       <div class="ctas">
         <a class="btn go" href="#download"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>Get Hearth OS</a>
