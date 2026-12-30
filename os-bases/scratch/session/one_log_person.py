@@ -170,10 +170,12 @@ mantel('settings', 'page', 'datetime')
 found('one of its helpers was asked, and how that ended', '| mantel[', '| hearth-', ('| done |', 'ERROR'), limit=25)
 time.sleep(3)
 pc.key('tab', 'ret', 'down', 'ret', 'down', 'ret', wait=0.6)
-found('what was pressed or changed on it', '| mantel[', ('| changed: ', '| pressed'), limit=20)
+say(found('what was pressed or changed on it', '| mantel[', ('| changed: ', '| pressed'), limit=20))
 
 # ---- signing out, and a wrong password at the sign-in page
-me('nimbus-mode logout')
+mantel('settings', 'close')
+time.sleep(1)
+mantel('leave', 'logout')      # (as Mantel's own menus do it, with what only the desktop knows)
 found('signing out, and how long it was', '| session[', 'signing out: the desktop has ended', ' ms', limit=60)
 found('signed out', '| session[', '| signed out', limit=40)
 check('the sign-in page is back', pc.until('[ $(find /run/user -name hearth-greeter-ready -mmin -1 | wc -l) != 0 ]', 60))
@@ -193,5 +195,7 @@ for w, what in ((PASSWORD, 'their password'), (WRONG, 'what they typed instead')
     n = pc.run("cat /data/system/log/hearth/*.log | grep -c '%s'; zcat /data/system/log/hearth/*.gz 2>/dev/null | grep -c '%s'" % (w, w))[0].split()
     check('%s is nowhere in the log' % what, n and set(n) == {'0'}, '%s %s' % (n, pc.run("cat /data/system/log/hearth/*.log | grep '%s' | head -3" % w)[0] if w == 'Chris' else ''))
 t = pc.run("hearth-log show -n 100000 | awk -F' [|] ' '{split($4, a, \"[\"); n[a[1]]++} END {for (p in n) print n[p], p}' | sort -rn | head -12; du -sk /data/system/log/hearth")[0]
+t2 = [x for x in lines() if '| session[' in x or 'CRASH' in x or '| changed: ' in x or '| pressed' in x]
+say('the session, in the log:\n' + '\n'.join(x[31:220] for x in t2[-45:]))
 say('lines by part: ' + ' · '.join(t.split('\n')))
 finish()
