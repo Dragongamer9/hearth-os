@@ -251,6 +251,52 @@ class Pages(unittest.TestCase):
         with self.assertRaisesRegex(self.p.Fail, 'administrator'):
             pg.did('by-itself', {'on': False})
 
+    # ---- Time and language
+    def when(self, **desk):
+        view = {'time': {'hours_24': False, 'monday': False}, 'input': {'more': []}}
+        view.update(desk)
+        self.sets = []
+        for n, f in (('view', lambda d: view), ('set', lambda d, k, v: self.sets.append((k, v)))):
+            m = mock.patch.object(self.p.Desk, n, f)
+            m.start()
+            self.addCleanup(m.stop)
+        now = time.struct_time((2026, 12, 30, 19, 5, 0, 2, 364, 0))
+        m = mock.patch.object(self.p.hearth_panel_pages, 'time', mock.Mock(time=time.time, localtime=lambda: now, strftime=time.strftime))
+        m.start()
+        self.addCleanup(m.stop)
+        self.answers.update({
+            'hearth-system timezones': json.dumps({'zones': [{'zone': 'Europe/Berlin', 'region': 'Europe', 'city': 'Berlin', 'offset': '+01:00'}, {'zone': 'America/Los_Angeles', 'region': 'America', 'city': 'Los Angeles', 'offset': '-08:00'}, {'zone': 'America/Chicago', 'region': 'America', 'city': 'Chicago', 'offset': '-06:00'}]}),
+            'hearth-system time': '{"timezone": "America/Chicago", "ntp": true, "canNtp": true}', 'hearth-region spell': '{"dictionaries": [{"id": "en_US"}], "settings": {}}',
+            'hearth-region status': json.dumps({'lang': 'en_US.UTF-8', 'formats': {'LC_TIME': 'en_US.UTF-8'}, 'locales': [{'id': 'en_US.UTF-8', 'name': 'English (United States)'}, {'id': 'en_GB.UTF-8', 'name': 'English (United Kingdom)'}, {'id': 'C.UTF-8', 'name': 'x'}]}),
+            'keyboard-layouts': json.dumps({'layouts': [{'layout': 'de', 'variant': '', 'name': 'German'}, {'layout': 'de', 'variant': 'neo', 'name': 'German (Neo 2)'}]})})
+        return self.page('time')
+
+    def test_time_is_the_picture(self):
+        b = self.blocks(self.when(), 'time')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Language', 'Typing'])
+        self.assertEqual(list(r), ['7:05 PM, Wednesday, December 30', 'Time zone', 'Clock', 'A week starts on', 'Language', 'Measurements', 'Check spelling', 'Other languages to type in', 'Type by talking'])
+        self.assertEqual((r['Time zone']['controls'][0]['names'], r['Time zone']['controls'][0]['at']), (['Central (Chicago)', 'Pacific (Los Angeles)', 'Berlin, Europe (+01:00)'], 0))
+        self.assertEqual((r['Clock']['controls'][0]['names'], r['Clock']['controls'][0]['at']), (['7:05 PM', '19:05'], 0))
+        self.assertEqual((r['Language']['controls'][0]['at'], r['Measurements']['controls'][0]['at'], r['Check spelling']['controls'][0]['on']), (0, 0, True))
+        self.assertFalse(r['Type by talking']['controls'][0]['able'])
+
+    def test_time_every_control_does_something(self):
+        pg = self.when(input={'more': ['de']})
+        self.assertIn('German', rows(self.blocks(pg)))
+        pg.did('add', {})
+        self.assertEqual(rows(self.blocks(pg))['Which one']['controls'][0]['names'], ['German (Neo 2)'])
+        pg.did('layout', {'at': 0})
+        pg.did('drop:0', {})
+        pg.did('hours', {'at': 1})
+        pg.did('week', {'at': 1})
+        self.assertEqual(self.sets, [('more-layouts', ['de', 'de neo']), ('more-layouts', []), ('hours-24', True), ('week-monday', True)])
+        for id, m, end in (('ntp', {'on': False}, 'ntp off'), ('zone', {'at': 2}, 'timezone Europe/Berlin'), ('lang', {'at': 1}, 'locale LANG=en_GB.UTF-8 LC_TIME=en_US.UTF-8'),
+                           ('measure', {'at': 1}, 'locale LANG=en_US.UTF-8 LC_TIME=en_US.UTF-8 LC_MEASUREMENT=en_GB.UTF-8'), ('spell', {'on': False}, 'hearth-region spell-set')):
+            pg.did(id, m)
+            self.assertTrue(' '.join(self.ran[-1][0]).endswith(end), (id, self.ran[-1]))
+        self.assertEqual(json.loads(self.ran[-1][1]), {'checkerEnabledByDefault': False, 'backgroundCheckerEnabled': False})
+
     # ---- AI
     def ai(self, may=True):
         self.p.time = mock.Mock(time=lambda: 1798687900.0, localtime=time.localtime, strftime=time.strftime, sleep=lambda s: None)

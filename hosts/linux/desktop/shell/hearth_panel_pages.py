@@ -1,4 +1,4 @@
-"""More of Settings' pages for hearth-pc-panel: Printers, Apps and Accounts. Each only shows what the system's own programs say, and asks them
+"""More of Settings' pages for hearth-pc-panel: Printers, Apps, Accounts, and Time and language. Each only shows what the system's own programs say, and asks them
 for changes. `pages(p)` gets the panel itself, for what every page is made of."""
 import json
 import os
@@ -448,7 +448,104 @@ def pages(p):
                 n_.open()
                 n_.tail_set(True)
 
-    return {'printers': Printers, 'apps': Apps, 'accounts': Accounts}
+    # ------------------------------------------------------------------ Time and language
+    COMMON = {'America/New_York': 'Eastern', 'America/Chicago': 'Central', 'America/Denver': 'Mountain', 'America/Phoenix': 'Arizona', 'America/Los_Angeles': 'Pacific', 'America/Anchorage': 'Alaska', 'Pacific/Honolulu': 'Hawaii'}
+
+    class Time(p.Page):
+        every = 5.0
+
+        def open(self):
+            self.zones, self.region, self.region_at, self.layouts, self.adding = None, {}, 0.0, None, False
+            self.spell = {}
+
+        def zone_name(self, z):
+            city = z['city'] or z['zone']
+            return '%s (%s)' % (COMMON[z['zone']], city) if z['zone'] in COMMON else '%s, %s (%s)' % (city, z['region'], z['offset'])
+
+        def blocks(self):
+            t = p.asked(tool('hearth-system', 'time'), timeout=15)
+            if self.zones is None:
+                all_ = [z for z in p.asked(tool('hearth-system', 'timezones'), timeout=30).get('zones') or [] if z.get('zone')]
+                self.zones = sorted(all_, key=lambda z: (z['zone'] not in COMMON, list(COMMON).index(z['zone']) if z['zone'] in COMMON else 0, z['city']))
+            if time.time() - self.region_at > 30:
+                self.region, self.region_at = p.asked(tool('hearth-region', 'status'), timeout=20), time.time()
+                self.spell = p.asked(tool('hearth-region', 'spell'), timeout=20)
+            view = p.Desk().view()
+            now = time.localtime()
+            h24 = bool((view.get('time') or {}).get('hours_24'))
+            clock = lambda h: time.strftime('%H:%M', now) if h else time.strftime('%I:%M %p', now).lstrip('0')
+            here = [z['zone'] for z in self.zones]
+            out = [row('%s, %s' % (clock(h24), time.strftime('%A, %B %d', now).replace(' 0', ' ')), 'Set by the internet' if t.get('ntp') else 'Not set by the internet: it can drift', switch('ntp', t.get('ntp'), t.get('canNtp') is not False), icon='time'),
+                   row('Time zone', '', lists('zone', [self.zone_name(z) for z in self.zones], here.index(t['timezone']) if t.get('timezone') in here else None, bool(here)))]
+            if 'time' in view:
+                out += [row('Clock', '', p.choice('hours', [clock(False), clock(True)], int(h24))),
+                        row('A week starts on', '', p.choice('week', ['Sunday', 'Monday'], int(bool(view['time'].get('monday')))))]
+            self.langs = [l for l in self.region.get('locales') or [] if l.get('id') != 'C.UTF-8' and not l.get('missing')]
+            ids = [l['id'] for l in self.langs]
+            f = self.region.get('formats') or {}
+            lang = self.region.get('lang')
+            measure = f.get('LC_MEASUREMENT') or lang or ''
+            rows = [row('Language', 'Menus and apps, from the next time you sign in', lists('lang', [l['name'] for l in self.langs], ids.index(lang) if lang in ids else None, bool(ids))),
+                    row('Measurements', 'Feet, pounds and Fahrenheit, or meters', p.choice('measure', ['American', 'Metric'], 0 if '_US' in measure or not measure or measure.startswith('C') else 1, bool(ids)))]
+            on = (self.spell.get('settings') or {}).get('checkerEnabledByDefault')
+            have = bool(self.spell.get('dictionaries'))
+            rows.append(row('Check spelling', 'In apps that can. Notepad can\'t yet.' if have else 'No dictionary is on this PC', switch('spell', on is not False and have, have)))
+            more = (view.get('input') or {}).get('more') or []
+            typing = []
+            if self.layouts is None and (more or self.adding):
+                self.layouts = p.asked(tool('hearth-system', 'keyboard-layouts'), timeout=20).get('layouts') or []
+            said = {(l['layout'] + ' ' + l.get('variant', '')).strip(): l['name'] for l in self.layouts or []}
+            self.more = more
+            first = 'Alt and Shift goes to the next one' if more else 'None yet'
+            typing.append(row('Other languages to type in', first, button('add', 'Close' if self.adding else 'Add one', able=len(more) < 3 and 'input' in view)))
+            if self.adding:
+                self.can = [k for k in said if k not in more]
+                typing.append(row('Which one', '', lists('layout', [said[k] for k in self.can], None)))
+            typing += [row(said.get(k, k), '', button('drop:%d' % n, 'Remove')) for n, k in enumerate(more)]
+            typing.append(row('Type by talking', 'This isn\'t here yet', button('talk', 'Super + H', able=False)))
+            return [card(*out), heading('Language'), card(*rows), heading('Typing'), card(*typing)]
+
+        def formats(self, lang, measure):
+            """What every format goes by: as now, with these two."""
+            f = {k: v for k, v in (self.region.get('formats') or {}).items() if k != 'LC_MEASUREMENT'}
+            return ['LANG=' + lang] + ['%s=%s' % kv for kv in sorted(f.items())] + (['LC_MEASUREMENT=' + measure] if measure else [])
+
+        def did(self, id, m):
+            what, _, n = id.partition(':')
+            if what == 'ntp':
+                why(admin('ntp', 'on' if m['on'] else 'off'), 'That wasn\'t changed.', timeout=60)
+            elif what == 'zone':
+                why(admin('timezone', self.zones[m['at']]['zone']), 'The time zone wasn\'t changed.', timeout=60)
+                time.tzset()
+            elif what == 'hours':
+                p.Desk().set('hours-24', m['at'] == 1)
+            elif what == 'week':
+                p.Desk().set('week-monday', m['at'] == 1)
+            elif what in ('lang', 'measure'):
+                now = self.region.get('lang') or 'en_US.UTF-8'
+                f = (self.region.get('formats') or {}).get('LC_MEASUREMENT', '')
+                if what == 'lang':
+                    now = self.langs[m['at']]['id']
+                else:
+                    ids = [l['id'] for l in self.langs]
+                    f = next((i for i in ids if '_US' in i), '') if m['at'] == 0 else next((i for i in ids if i.startswith('en_') and '_US' not in i), None) or next((i for i in ids if '_US' not in i), '')
+                    if not f:
+                        raise Fail('This PC doesn\'t have a language that measures that way.')
+                why(admin('locale', *self.formats(now, f)), 'That wasn\'t changed.', timeout=120)
+                self.region_at = 0.0
+                self.say({'is': 'say', 'text': 'It\'s used from the next time you sign in.'})
+            elif what == 'spell':
+                why(tool('hearth-region', 'spell-set'), 'That wasn\'t changed.', input=json.dumps({'checkerEnabledByDefault': bool(m['on']), 'backgroundCheckerEnabled': bool(m['on'])}) + '\n')
+                self.region_at = 0.0
+            elif what == 'add':
+                self.adding = not self.adding
+            elif what == 'layout':
+                p.Desk().set('more-layouts', self.more + [self.can[m['at']]])
+                self.adding = False
+            elif what == 'drop':
+                p.Desk().set('more-layouts', [k for i, k in enumerate(self.more) if i != int(n)])
+
+    return {'printers': Printers, 'apps': Apps, 'accounts': Accounts, 'time': Time}
 
 
 NO_AUTOLOGIN = os.environ.get('HEARTH_PANEL_NO_AUTOLOGIN', '/etc/nimbus/no-autologin')
