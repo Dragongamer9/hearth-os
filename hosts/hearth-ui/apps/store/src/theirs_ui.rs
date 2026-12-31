@@ -258,7 +258,7 @@ fn act_button<'a>(a: &App, x: Of) -> E<'a, Msg> {
     let p = a.p;
     match theirs::act(a, x) {
         Act::Do(w, main, m) => push(&p, w, main, m),
-        Act::Word(w, _) => tag(&p, w, None),
+        Act::Word(w) => tag(&p, w, None),
         Act::Busy(f) => container(column![t(f.map(|f| format!("{:.0} %", f * 100.0)).unwrap_or_else(|| "Working".into()), 12.5, p.muted), far(a, f, 64.0)].spacing(5.0)).padding(pad(3.0, 0.0, 3.0, 0.0)).into(),
     }
 }
@@ -268,7 +268,7 @@ fn act_width(a: &App, x: Of) -> f32 {
     let m = ui::weight(Weight::Medium);
     match theirs::act(a, x) {
         Act::Do(w, ..) => ui::text_width(&w, 14.0, m) + 32.0,
-        Act::Word(w, _) => ui::text_width(&w, 12.5, m) + 18.0,
+        Act::Word(w) => ui::text_width(&w, 12.5, m) + 18.0,
         Act::Busy(_) => 64.0,
     }
 }

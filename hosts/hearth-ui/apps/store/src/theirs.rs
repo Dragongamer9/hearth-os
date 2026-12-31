@@ -2,7 +2,6 @@
 //! as thier apps"; boards 49 to 56, approved the same evening). This file is what it knows and does; theirs_ui.rs draws it. The workings are
 //! the ones the Store had: one.rs (Flatpak, AppImage), main.rs (our own apps, the system). On the desktop from before, the Store looks as it did.
 
-use crate::look::Chip;
 use crate::one;
 use crate::view::{self, Target};
 use crate::{App, JobKind, Msg, Page, State};
@@ -259,7 +258,7 @@ pub enum Act {
     /// A button: its word, whether it's the colored one, what it does (nothing: it can't now).
     Do(String, bool, Option<Msg>),
     /// Nothing to press: a word.
-    Word(String, Chip),
+    Word(String),
     /// It's being done: how far (nothing: it can't say).
     Busy(Option<f32>),
 }
@@ -281,13 +280,13 @@ pub fn act(a: &App, x: Of) -> Act {
             match &st {
                 State::Coming => match view::coming_button(a, e) {
                     (w, Some(m)) => Act::Do(w.into(), false, Some(m)),
-                    (w, None) => Act::Word(if w == "Coming" { "Not out yet".into() } else { w.into() }, Chip::Plain),
+                    (w, None) => Act::Word(if w == "Coming" { "Not out yet".into() } else { w.into() }),
                 },
                 State::Get(_) => Act::Do(a.get_word(e, "Get").into(), true, if a.offline() { None } else { view::primary(e, &st) }),
                 State::Ready(..) => Act::Do(view::open_label(e, &st).into(), true, if a.offline() && !e.self_updates { None } else { view::primary(e, &st) }),
                 State::BuiltIn => match view::built_button(e) {
                     Some((w, m)) => Act::Do(w.into(), false, Some(m)),
-                    None => Act::Word("In the system".into(), Chip::Plain),
+                    None => Act::Word("In the system".into()),
                 },
                 State::UpToDate(_) => Act::Do(view::open_label(e, &st).into(), false, view::primary(e, &st)),
             }
@@ -318,7 +317,7 @@ pub fn act(a: &App, x: Of) -> Act {
             } else if h.github.is_empty() {
                 Act::Do("Its website".into(), false, h.download.starts_with("https://").then(|| Msg::One(one::M::OpenUrl(h.download.clone()))))
             } else if matches!(a.one.hub_new.get(&s), Some(None)) {
-                Act::Word("Not for this PC".into(), Chip::Plain)
+                Act::Word("Not for this PC".into())
             } else {
                 Act::Do("Get".into(), true, Some(Msg::Th(M::HubGet(s))))
             }
