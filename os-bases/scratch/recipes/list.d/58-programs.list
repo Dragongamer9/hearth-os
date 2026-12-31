@@ -25,3 +25,5 @@ mesa-demos       9.0.0   https://archive.mesa3d.org/demos/mesa-demos-9.0.0.tar.x
 parted           3.6     https://mirrors.kernel.org/gnu/parted/parted-3.6.tar.xz                                                3b43dbe33cca0f9a18601ebab56b7852b128ec1a3df3a9b30ccde5e73359e612 svc-autotools --disable-device-mapper --without-readline --disable-nls
 # --- the screen reader's voice
 espeak-ng        1.52.0  https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz                                 bb4338102ff3b49a81423da8a1a158b420124b055b60fa76cfb4b18677130a23 pr-espeak
+# --- talking into words (Super and H, and Listen): whisper.cpp's own command; its voice is a file somebody gets once
+whisper.cpp      1.8.7   https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.8.7.tar.gz                                0b988ba5053cfa720f6d399f3f21885b01c4222178be435ca2272d6872717554 cmake -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_SDL2=OFF

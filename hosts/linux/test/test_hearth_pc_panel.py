@@ -272,6 +272,8 @@ class Pages(unittest.TestCase):
         return self.page('time')
 
     def test_time_is_the_picture(self):
+        self.put('d/hearth/listen/models/ggml-base.bin', 'x')
+        self.p.hearth_panel_pages.LISTEN = str(self.d / 'd/hearth/listen')
         b = self.blocks(self.when(), 'time')
         r = rows(b)
         self.assertEqual(headings(b), ['Language', 'Typing'])
@@ -279,7 +281,7 @@ class Pages(unittest.TestCase):
         self.assertEqual((r['Time zone']['controls'][0]['names'], r['Time zone']['controls'][0]['at']), (['Central (Chicago)', 'Pacific (Los Angeles)', 'Berlin, Europe (+01:00)'], 0))
         self.assertEqual((r['Clock']['controls'][0]['names'], r['Clock']['controls'][0]['at']), (['7:05 PM', '19:05'], 0))
         self.assertEqual((r['Language']['controls'][0]['at'], r['Measurements']['controls'][0]['at'], r['Check spelling']['controls'][0]['on']), (0, 0, True))
-        self.assertFalse(r['Type by talking']['controls'][0]['able'])
+        self.assertEqual((r['Type by talking']['sub'], r['Type by talking']['controls'][0]['text']), ('Runs on this PC, nothing is sent away', 'Super + H'))
 
     def test_time_every_control_does_something(self):
         pg = self.when(input={'more': ['de']})
@@ -300,7 +302,7 @@ class Pages(unittest.TestCase):
     # ---- Accessibility
     def access(self):
         self.sets = []
-        view = {'access': {'text': 110, 'zoom': True, 'contrast': False, 'one_key': False, 'keyboard': True}}
+        view = {'access': {'text': 110, 'zoom': True, 'contrast': False, 'one_key': False, 'keyboard': True, 'colors': 'green', 'flash': False, 'keyboard_by_itself': True}}
         for n, f in (('view', lambda d: view), ('set', lambda d, k, v: self.sets.append((k, v)))):
             m = mock.patch.object(self.p.Desk, n, f)
             m.start()
@@ -315,17 +317,16 @@ class Pages(unittest.TestCase):
         self.assertEqual(headings(b), ['Hearing', 'Hands'])
         self.assertEqual(list(r), ['Bigger text', 'Zoom in', 'Stronger contrast', 'Colors I can\'t tell apart', 'Flash the screen for sounds', 'Same sound in both ears', 'Words for what is said', 'One key at a time', 'Keyboard on the screen', 'Read the screen out loud'])
         self.assertEqual(r['Bigger text']['controls'][0]['says'], '110%')
-        # What isn't there yet can't be pressed, and says so.
-        for t in ('Colors I can\'t tell apart', 'Flash the screen for sounds'):
-            self.assertEqual((r[t]['sub'], r[t]['controls'][0]['able']), ('This isn\'t here yet', False))
+        self.assertTrue(all(c['able'] for x in r.values() for c in x['controls']))
+        self.assertEqual((r['Colors I can\'t tell apart']['controls'][0]['at'], r['Flash the screen for sounds']['controls'][0]['on'], [c.get('text', c.get('on')) for c in r['Keyboard on the screen']['controls']]), (1, False, ['Put it away', True]))
 
     def test_accessibility_every_control_does_something(self):
         pg = self.access()
         pg.did('text', {'at': 0.3, 'last': False})
         self.assertEqual(self.sets, [])
-        for id, m in (('text', {'at': 0.66, 'last': True}), ('contrast', {'on': True}), ('zoom', {'on': False}), ('one-key', {'on': True}), ('keyboard', {'on': False})):
+        for id, m in (('text', {'at': 0.66, 'last': True}), ('contrast', {'on': True}), ('zoom', {'on': False}), ('one-key', {'on': True}), ('keyboard', {'on': False}), ('keyboard-now', {}), ('flash', {'on': True}), ('colors', {'at': 3})):
             pg.did(id, m)
-        self.assertEqual(self.sets, [('text-size', 120), ('contrast', True), ('zoom', False), ('one-key', True), ('screen-keyboard', False)])
+        self.assertEqual(self.sets, [('text-size', 120), ('contrast', True), ('zoom', False), ('one-key', True), ('keyboard-by-itself', False), ('screen-keyboard', False), ('flash', True), ('colors', 'blue')])
         told = [json.loads(c[-1]) for c, _ in self.ran if 'set' in c]
         self.assertEqual(told, [{'textScale': 1.2}, {'highContrast': True}])
         pg.did('mono', {'on': True})
@@ -352,6 +353,7 @@ class Pages(unittest.TestCase):
         r = rows(b)
         self.assertEqual(headings(b), ['What apps may use', 'Protection', 'What we get'])
         self.assertEqual(list(r), ['This PC is protected', 'Camera', 'Microphone', 'Where I am', 'Firewall', 'Lock when I\'m away', 'Forget what I opened', 'Send counts of what\'s used'])
+        self.assertEqual((r['Camera']['sub'], [c['able'] for c in r['Camera']['controls']]), ('This PC has none', [True, False]))
         self.assertEqual((r['Firewall']['controls'][1]['on'], r['Microphone']['controls'][1]['on'], r['Send counts of what\'s used']['controls'][0]['on']), (True, True, False))
         r = rows(self.privacy(False).blocks())
         self.assertEqual(r['This PC could be safer']['sub'], '1 thing to look at')
@@ -373,6 +375,49 @@ class Pages(unittest.TestCase):
         self.assertTrue(rows(pg.blocks())['Send counts of what\'s used']['controls'][0]['on'])
         pg.did('each', {})
         self.assertTrue({'Signing in', 'After sleep', 'Updates'} <= set(rows(self.blocks(pg))))
+
+    def test_the_camera_is_off_for_everybody_and_can_come_back(self):
+        pg = self.privacy()
+        for n, c, s in (('1-4:1.0', '0e', '01'), ('1-4:1.1', '0e', '02'), ('1-5:1.0', '03', '01')):
+            for f, v in (('bInterfaceClass', c), ('bInterfaceSubClass', s), ('authorized', '1')):
+                self.put('sys/bus/usb/devices/%s/%s' % (n, f), v + '\n')
+        self.answers['list source-outputs'] = json.dumps([{'properties': {'application.name': 'Discord'}}, {'properties': {'application.name': 'Brackhorn-Microphone-Test'}}])
+        r = rows(pg.blocks())
+        self.assertTrue(r['Camera']['controls'][1]['on'])
+        self.assertEqual(r['Microphone']['sub'], 'Discord hears you now')
+        pg.did('camera', {'on': False})
+        self.assertEqual(self.ran[-1][0][-2:], ['camera', 'off'])
+        admin = load(ROOT / 'os/system_files/usr/libexec/nimbus/hearth-sysset-admin', 'sysset_c')
+        admin.subprocess = mock.Mock()
+        at = lambda n: (self.d / 'sys/bus/usb/devices' / n / 'authorized').read_text().strip()
+        self.assertEqual(admin.camera('off', str(self.d / 'rules'), str(self.d / 'sys')), {'ok': True, 'on': False, 'cameras': 2})
+        self.assertEqual([at(n) for n in ('1-4:1.0', '1-4:1.1', '1-5:1.0')], ['0', '0', '1'])
+        self.assertIn('ATTR{bInterfaceClass}=="0e", ATTR{authorized}="0"', (self.d / 'rules/60-camera-off.rules').read_text())
+        r = rows(pg.blocks())['Camera']
+        self.assertEqual((r['controls'][1]['on'], r['controls'][1]['able'], r['sub']), (False, True, 'Off for everybody, capture cards too'))
+        self.put('sys/bus/usb/drivers_probe', '')
+        self.assertTrue(admin.camera('on', str(self.d / 'rules'), str(self.d / 'sys'))['on'])
+        self.assertEqual((at('1-4:1.0'), list((self.d / 'rules').iterdir())), ('1', []))
+        with self.assertRaises(ValueError):
+            admin.camera('maybe', str(self.d / 'rules'), str(self.d / 'sys'))
+
+    def test_type_by_talking_gets_its_voice_once_and_checks_it(self):
+        pages, pg = self.p.hearth_panel_pages, self.page('time')
+        pages.LISTEN = str(self.d / 'listen')
+        pages.VOICE_GETS.clear()
+        self.assertEqual(pg.talking()['controls'][0]['text'], 'Get it')
+        pages.VOICE_URL = 'file://' + str(self.put('voice', 'a voice'))
+        run = lambda: mock.patch.object(pages.threading, 'Thread', lambda target, daemon: mock.Mock(start=target))
+        with run():
+            pg.did('talk-get', {})
+        self.assertIn('isn\'t the file', pg.talking()['sub'])
+        self.assertFalse(list((self.d / 'listen/models').iterdir()), 'what was wrong is thrown away')
+        pages.VOICE_SHA1 = pages.hashlib.sha1(b'a voice').hexdigest()
+        with run():
+            pg.did('talk-get', {})
+        self.assertEqual((pg.talking()['sub'], pg.talking()['controls'][0]['text']), ('Runs on this PC, nothing is sent away', 'Super + H'))
+        self.p.shutil = mock.Mock(which=lambda n: None)
+        self.assertEqual(pg.talking()['controls'], [])
 
     # ---- AI
     def ai(self, may=True):

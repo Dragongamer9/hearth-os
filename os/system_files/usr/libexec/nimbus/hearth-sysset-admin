@@ -461,6 +461,48 @@ def bluetooth_wake(on, etc='/etc/udev/rules.d', sysfs='/sys'):
     return {'ok': True, 'on': on == 'on'}
 
 
+CAMERA_RULE = '60-camera-off.rules'
+
+
+def camera(on, etc='/etc/udev/rules.d', sysfs='/sys'):
+    """Settings, Privacy, Camera: no program gets a camera on USB, now and each time one shows up, until it's turned on again."""
+    if on not in ('on', 'off'):
+        raise ValueError('on or off')
+    rule = os.path.join(etc, CAMERA_RULE)
+    if on == 'off':
+        os.makedirs(etc, exist_ok=True)
+        tmp = rule + '.new'
+        with open(tmp, 'w') as f:
+            f.write('# Written by Settings, Privacy: the camera is off for everybody. Delete this file, or turn it on there, to have it back.\n'
+                    'ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="0e", ATTR{authorized}="0"\n')
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, rule)
+    elif os.path.lexists(rule):
+        os.unlink(rule)
+    subprocess.run(['udevadm', 'control', '--reload'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    n = 0
+    for d in sorted(glob.glob(sysfs + '/bus/usb/devices/*:*')):
+        try:
+            with open(os.path.join(d, 'bInterfaceClass')) as f:
+                if f.read().strip() != '0e':
+                    continue
+            with open(os.path.join(d, 'authorized'), 'w') as f:
+                f.write('1' if on == 'on' else '0')
+        except OSError:
+            continue
+        n += 1
+        if on == 'on':
+            # (letting it in again doesn't start its driver by itself)
+            try:
+                with open(sysfs + '/bus/usb/drivers_probe', 'w') as f:
+                    f.write(os.path.basename(d))
+            except OSError:
+                pass
+    return {'ok': True, 'on': on == 'on', 'cameras': n}
+
+
 def main(argv):
     if os.geteuid() != 0:
         fail('needs root (run through hearth-admin)')
@@ -480,10 +522,10 @@ def main(argv):
             print(json.dumps(login_background(data)))
         except (ValueError, OSError) as e:
             fail(str(e))
-    elif cmd == 'bluetooth-wake' and len(rest) == 1:
+    elif cmd in ('bluetooth-wake', 'camera') and len(rest) == 1:
         caller()
         try:
-            print(json.dumps(bluetooth_wake(rest[0])))
+            print(json.dumps((camera if cmd == 'camera' else bluetooth_wake)(rest[0])))
         except (ValueError, OSError) as e:
             fail(str(e))
     elif cmd == 'lid' and len(rest) == 3:

@@ -1,12 +1,15 @@
 """More of Settings' pages for hearth-pc-panel: Printers, Apps, Accounts, Time and language, Accessibility, and Privacy and
 security. Each only shows what the system's own programs say, and asks them
 for changes. `pages(p)` gets the panel itself, for what every page is made of."""
+import glob
+import hashlib
 import json
 import os
 import re
 import sys
 import threading
 import time
+import urllib.request
 
 
 def pages(p):
@@ -490,7 +493,7 @@ def pages(p):
                     row('Measurements', 'Feet, pounds and Fahrenheit, or meters', p.choice('measure', ['American', 'Metric'], 0 if '_US' in measure or not measure or measure.startswith('C') else 1, bool(ids)))]
             on = (self.spell.get('settings') or {}).get('checkerEnabledByDefault')
             have = bool(self.spell.get('dictionaries'))
-            rows.append(row('Check spelling', 'In apps that can. Notepad can\'t yet.' if have else 'No dictionary is on this PC', switch('spell', on is not False and have, have)))
+            rows.append(row('Check spelling', 'In Notepad, and other apps that can' if have else 'No dictionary is on this PC', switch('spell', on is not False and have, have)))
             more = (view.get('input') or {}).get('more') or []
             typing = []
             if self.layouts is None and (more or self.adding):
@@ -503,8 +506,50 @@ def pages(p):
                 self.can = [k for k in said if k not in more]
                 typing.append(row('Which one', '', lists('layout', [said[k] for k in self.can], None)))
             typing += [row(said.get(k, k), '', button('drop:%d' % n, 'Remove')) for n, k in enumerate(more)]
-            typing.append(row('Type by talking', 'This isn\'t here yet', button('talk', 'Super + H', able=False)))
+            typing.append(self.talking())
             return [card(*out), heading('Language'), card(*rows), heading('Typing'), card(*typing)]
+
+        def talking(self):
+            """Type by talking: whisper.cpp comes with the system, its voice file is got once, when somebody wants it."""
+            got = VOICE_GETS
+            if not (p.shutil.which('whisper-cli') or os.path.isfile(os.path.join(LISTEN, 'bin', 'whisper-cli'))):
+                return row('Type by talking', 'The part that turns talking into words isn\'t on this PC')
+            if any(os.path.isfile(os.path.join(LISTEN, 'models', 'ggml-%s.bin' % v)) for v in VOICES):
+                return row('Type by talking', 'Runs on this PC, nothing is sent away', p.note('Super + H'))
+            if got.get('at') is not None:
+                return row('Type by talking', 'Getting its voice: %d of 142 MB' % (got['at'] / 1048576), button('talk-stop', 'Stop'))
+            return row('Type by talking', got.get('wrong') or 'It needs a voice file once, 142 MB. Then it runs on this PC, and nothing is sent away.', button('talk-get', 'Get it'))
+
+        def get_voice(self):
+            VOICE_GETS.update(at=0, wrong='', stop=False)
+            part = os.path.join(LISTEN, 'models', '.ggml-base.bin.part')
+
+            def go():
+                try:
+                    os.makedirs(os.path.dirname(part), exist_ok=True)
+                    said = hashlib.sha1()
+                    with urllib.request.urlopen(VOICE_URL, timeout=30) as r, open(part, 'wb') as f:
+                        while True:
+                            b = r.read(1 << 18)
+                            if not b or VOICE_GETS['stop']:
+                                break
+                            f.write(b)
+                            said.update(b)
+                            VOICE_GETS['at'] += len(b)
+                    if not VOICE_GETS['stop']:
+                        if said.hexdigest() != VOICE_SHA1:
+                            raise ValueError('what came isn\'t the file it should be')
+                        os.replace(part, os.path.join(os.path.dirname(part), 'ggml-base.bin'))
+                except (OSError, ValueError) as e:
+                    VOICE_GETS['wrong'] = 'It didn\'t come: %s. Is this PC online?' % str(getattr(e, 'reason', e)).rstrip('.')
+                finally:
+                    VOICE_GETS['at'] = None
+                    try:
+                        os.unlink(part)
+                    except OSError:
+                        pass
+                    self.wake()
+            threading.Thread(target=go, daemon=True).start()
 
         def formats(self, lang, measure):
             """What every format goes by: as now, with these two."""
@@ -543,6 +588,11 @@ def pages(p):
             elif what == 'layout':
                 p.Desk().set('more-layouts', self.more + [self.can[m['at']]])
                 self.adding = False
+            elif id == 'talk-get':
+                if VOICE_GETS.get('at') is None:
+                    self.get_voice()
+            elif id == 'talk-stop':
+                VOICE_GETS['stop'] = True
             elif what == 'drop':
                 p.Desk().set('more-layouts', [k for i, k in enumerate(self.more) if i != int(n)])
 
@@ -571,13 +621,14 @@ def pages(p):
             see = [row('Bigger text', 'Only the text, everywhere', p.slider('text', (text - 100) / 30, '%d%%' % text, desk), icon='doc'),
                    row('Zoom in', 'Super and plus. Super and minus goes back.', switch('zoom', a.get('zoom'), desk)),
                    row('Stronger contrast', 'Clear lines around everything', switch('contrast', a.get('contrast'), desk)),
-                   row('Colors I can\'t tell apart', 'This isn\'t here yet', lists('colors', ['None'], 0, False))]
+                   row('Colors I can\'t tell apart', 'They move to where you can. Pictures you take keep their own.' if a.get('colors', 'none') != 'none' else '',
+                       lists('colors', [n for _, n in COLORS], next((i for i, c in enumerate(COLORS) if c[0] == a.get('colors')), 0), desk and 'colors' in a))]
             said = p.shutil.which('hearth-listen-app') or p.shutil.which('hearth-listen')
-            hear = [row('Flash the screen for sounds', 'This isn\'t here yet', switch('flash', False, False)),
+            hear = [row('Flash the screen for sounds', 'When something calls you: a message, a bell, a warning', switch('flash', a.get('flash'), desk and 'flash' in a)),
                     row('Same sound in both ears', '', switch('mono', mine.get('monoAudio'))),
                     row('Words for what is said', 'Live, in any app. Runs on this PC.', button('captions', 'Open Listen') if said else button('captions-get', 'Get Listen'))]
             hands = [row('One key at a time', 'Press Shift, let go, then the letter', switch('one-key', a.get('one_key'), desk)),
-                     row('Keyboard on the screen', 'Windows key, Ctrl and O too. It doesn\'t come up by itself yet.', switch('keyboard', a.get('keyboard'), desk)),
+                     row('Keyboard on the screen', 'Comes up when you tap where text goes. Windows key, Ctrl and O too.', button('keyboard-now', 'Put it away' if a.get('keyboard') else 'Show it', able=desk), switch('keyboard', a.get('keyboard_by_itself'), desk and 'keyboard_by_itself' in a)),
                      row('Read the screen out loud', '' if can.get('orca') else 'The reader isn\'t on this PC', switch('reader', s.get('orcaRunning'), bool(can.get('orca'))))]
             return [card(*see), heading('Hearing'), card(*hear), heading('Hands'), card(*hands)]
 
@@ -592,8 +643,14 @@ def pages(p):
                 self.set_here(highContrast=bool(m['on']))
             elif id in ('zoom', 'one-key'):
                 p.Desk().set(id, bool(m['on']))
+            elif id == 'flash':
+                p.Desk().set('flash', bool(m['on']))
+            elif id == 'colors':
+                p.Desk().set('colors', COLORS[m['at']][0])
             elif id == 'keyboard':
-                p.Desk().set('screen-keyboard', bool(m['on']))
+                p.Desk().set('keyboard-by-itself', bool(m['on']))
+            elif id == 'keyboard-now':
+                p.Desk().set('screen-keyboard', not (p.Desk().view().get('access') or {}).get('keyboard'))
             elif id == 'mono':
                 self.set_here(monoAudio=bool(m['on']))
             elif id == 'reader':
@@ -624,6 +681,30 @@ def pages(p):
             real = [s for s in l if not s.get('name', '').endswith('.monitor')]
             return [s['name'] for s in real], any(not s.get('mute') for s in real)
 
+        def cameras(self):
+            """Whether each camera on USB may be used, as the system has it."""
+            out = []
+            for d in glob.glob(os.path.join(p.SYS, 'bus/usb/devices/*:*')):
+                got = []
+                for n in ('bInterfaceClass', 'bInterfaceSubClass', 'authorized'):
+                    try:
+                        with open(os.path.join(d, n)) as f:
+                            got.append(f.read().strip())
+                    except OSError:
+                        got.append('')
+                if got[:2] == ['0e', '01']:
+                    out.append(got[2] != '0')
+            return out
+
+        def listening(self):
+            """Who has the microphone open now."""
+            try:
+                l = json.loads(p.run(['pactl', '--format=json', 'list', 'source-outputs'], timeout=6)[1])
+            except ValueError:
+                return []
+            names = [(o.get('properties') or {}).get('application.name') or '' for o in l if isinstance(o, dict)]
+            return sorted({n for n in names if n and n not in OURS})[:3]
+
         def blocks(self):
             view = p.Desk().view()
             f = self.firewall()
@@ -642,8 +723,11 @@ def pages(p):
             if self.each:
                 top += [row(n, t, p.note('Good' if ok else 'Look at this')) for n, ok, t in checks]
             names, may = self.mics()
-            use = [row('Camera', 'Turning it off for everybody isn\'t here yet', button('who-camera', 'Who may')),
-                   row('Microphone', ('Apps can hear you' if may else 'Off: no app hears anything') if names else 'This PC has none', button('who-mic', 'Who may'), switch('mic', may, bool(names))),
+            cams = self.cameras()
+            seen = 'Apps can see you. Capture cards count too.' if any(cams) else 'Off for everybody, capture cards too'
+            by = self.listening() if names and may else []
+            use = [row('Camera', seen if cams else 'This PC has none', button('who-camera', 'Who may'), switch('camera', any(cams), bool(cams) and not self.busy)),
+                   row('Microphone', ('%s hears you now' % ' and '.join(by) if len(by) == 1 else '%s hear you now' % ', '.join(by) if by else 'Apps can hear you' if may else 'Off: no app hears anything') if names else 'This PC has none', button('who-mic', 'Who may'), switch('mic', may, bool(names))),
                    row('Where I am', 'This PC doesn\'t look for where you are. The weather goes by the place you typed.')]
             wall = row('Firewall', ('Nobody gets in unless you let them' if on else 'Off: any device on your network can knock') if have else 'It isn\'t on this PC', button('who-in', 'Who may come in', able=have), switch('wall', on, have and not self.busy), icon='lock')
             guard = [wall]
@@ -662,6 +746,13 @@ def pages(p):
             elif id == 'mic':
                 for n in self.mics()[0]:
                     why(['pactl', 'set-source-mute', n, '0' if m['on'] else '1'], 'The microphone wasn\'t changed.')
+            elif id == 'camera':
+                self.busy = True
+                self.wake()
+                try:
+                    why(admin('camera', 'on' if m['on'] else 'off'), 'The camera wasn\'t changed.', timeout=180)
+                finally:
+                    self.busy = False
             elif id == 'who-in':
                 self.say({'is': 'before', 'page': 'firewall'})
             elif id == 'wall':
@@ -693,6 +784,15 @@ def pages(p):
     return {'printers': Printers, 'apps': Apps, 'accounts': Accounts, 'time': Time, 'access': Access, 'privacy': Privacy}
 
 
+COLORS = [('none', 'None'), ('green', 'Red and green'), ('red', 'Red and green, and red looks dark'), ('blue', 'Blue and yellow'), ('gray', 'Show everything in gray')]
+# Type by talking: whisper.cpp's own voice files, where Listen keeps them too, and how far getting one is.
+LISTEN = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'hearth', 'listen')
+VOICES = ('base', 'small', 'base.en', 'large-v3-turbo-q5_0', 'large-v3-turbo', 'tiny')
+VOICE_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin'
+VOICE_SHA1 = '465707469ff3a37a2b9b8d8f89f2f99de7299dac'
+VOICE_GETS = {}
+# (what looks at the microphone here itself: how loud it is, and the room's noise taken out)
+OURS = ('Brackhorn-Microphone-Test', 'pavucontrol', 'PulseAudio Volume Control')
 FIREWALL = '/usr/libexec/nimbus/hearth-firewall'
 COUNT = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'nimbus', 'desktop.json')
 NO_AUTOLOGIN = os.environ.get('HEARTH_PANEL_NO_AUTOLOGIN', '/etc/nimbus/no-autologin')

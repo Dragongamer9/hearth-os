@@ -759,6 +759,8 @@ run_brackhorn() {
     desk_fails_reset brackhorn
     # (why Game Mode didn't open, when that's what brought the desktop back: said once, as a notice)
     [ -f "$SHARE/desktop/shell/hearth-desktop-tell" ] && { sh "$SHARE/desktop/shell/hearth-desktop-tell" >>"$LOG" 2>&1 & }
+    # (one sound for both ears, the reader, other programs' text and contrast: as Settings, Accessibility has them)
+    timeout 10 systemctl --user --no-block start brackhorn-access.service >/dev/null 2>&1
   elif kill -0 "$bpid" 2>/dev/null && [ ! -s "$NEXT" ]; then
     log "brackhorn: not up after ${BRACKHORN_UP_SECS}s; ending it"
     kill -TERM "$bpid" 2>/dev/null; sleep 3; kill -KILL "$bpid" 2>/dev/null

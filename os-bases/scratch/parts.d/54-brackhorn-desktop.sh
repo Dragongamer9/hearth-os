@@ -49,4 +49,6 @@ install -Dm755 "$out/target-c/$CT/release/libhearth_quiet.so" "$root/usr/lib/hea
 ls "$root"/usr/lib/pipewire-0.3/libpipewire-module-filter-chain.so "$root"/usr/lib/spa-0.2/filter-graph/libspa-filter-graph*ladspa.so >/dev/null \
   || { echo "error: PipeWire came without its filter chain or its LADSPA plugins: Quiet the room can't work ($(ls "$root/usr/lib/spa-0.2/filter-graph" 2>&1 | tr '\n' ' '))"; exit 1; }
 bd_u="$root/usr/lib/systemd/user"; mkdir -p "$bd_u/timers.target.wants"
-install -m644 "$bd_repo"/os/system_files/usr/lib/systemd/user/hearth-{quiet-room.service,tidy.service,tidy.timer} "$bd_u/"; ln -sfn ../hearth-tidy.timer "$bd_u/timers.target.wants/hearth-tidy.timer"
+install -m644 "$bd_repo"/os/system_files/usr/lib/systemd/user/hearth-{quiet-room.service,tidy.service,tidy.timer} "$bd_repo"/os/system_files/usr/lib/systemd/user/brackhorn-access.service "$bd_u/"; ln -sfn ../hearth-tidy.timer "$bd_u/timers.target.wants/hearth-tidy.timer"
+# Spelling is on until somebody turns it off (Settings, Time and language).
+[ -f "$root/etc/skel/.config/KDE/Sonnet.conf" ] || { mkdir -p "$root/etc/skel/.config/KDE"; printf '[General]\ncheckerEnabledByDefault=true\nbackgroundCheckerEnabled=true\ndefaultLanguage=en_US\n' > "$root/etc/skel/.config/KDE/Sonnet.conf"; }

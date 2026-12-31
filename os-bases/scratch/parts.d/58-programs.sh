@@ -26,6 +26,8 @@ mkdir -p "$root/usr/share/hunspell" "$root/usr/share/licenses/dictionary-en"
 for f in aff dic; do tar -xzOf "$out/downloads/dictionary-en-4.0.0.tgz" "package/index.$f" > "$root/usr/share/hunspell/en_US.$f"; done
 tar -xzOf "$out/downloads/dictionary-en-4.0.0.tgz" package/license > "$root/usr/share/licenses/dictionary-en/license"
 pr_size "spelling"
+# Talking into words (Super and H): the command alone; its voice is got in Settings.
+pr_bin whisper-cli; pr_size "talking into words"
 
 # --- shared folders: Samba (this PC's), GVfs with wsdd and MTP (other PCs', Windows ones by themselves, and phones on a cable)
 pr_bin smbd smbpasswd pdbedit testparm smbstatus smbclient

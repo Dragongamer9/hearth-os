@@ -1,0 +1,16 @@
+# What Settings, Accessibility keeps outside Brackhorn Desktop itself, put back when it's up (nimbus-session starts this): one sound for both
+# ears, the reader, and other programs' text and contrast. Does nothing when none was ever chosen.
+[Unit]
+Description=Your accessibility settings
+After=pipewire-pulse.service wireplumber.service
+ConditionPathExists=%h/.config/nimbus/accessibility.json
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+Environment=HEARTH_DESKTOP_PID=1
+# (the sound comes up a moment after signing in)
+ExecStartPre=/bin/sh -c 'n=20; while [ $n -gt 0 ] && ! pactl get-default-sink 2>/dev/null | grep -q .; do sleep 1; n=$((n-1)); done; true'
+ExecStart=/usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-access apply desktop
+TimeoutStartSec=60
+KillMode=process
