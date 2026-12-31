@@ -1,0 +1,31 @@
+name: store-check
+on: { push: { branches: ['hearth/store-check'] } }
+permissions: { contents: write, actions: write }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - run: dnf -y install git tar zstd gcc pkgconf-pkg-config rust cargo libxkbcommon-devel wayland-devel fontconfig-devel freetype-devel python3 rsms-inter-fonts google-noto-sans-fonts >/dev/null
+      - uses: actions/checkout@v4
+        with: { ref: hearth/store-look }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hosts/hearth-ui/target
+          key: store-check-${{ github.sha }}
+          restore-keys: store-check-
+      - run: |
+          cd hosts/hearth-ui; mkdir /tmp/o
+          cargo test -p hearth-helper --no-run --message-format short > /tmp/o/build.txt 2>&1; echo "build $?" >> /tmp/o/build.txt
+          grep -q '^build 0' /tmp/o/build.txt || cargo test -p hearth-helper --no-run 2>&1 | grep -E '^(error|warning)' -A14 | head -900 > /tmp/o/errors.txt
+          grep -q '^build 0' /tmp/o/build.txt && { timeout 900 cargo test -p hearth-helper -- --test-threads=1 > /tmp/o/test.txt 2>&1; echo "test $?" >> /tmp/o/test.txt; }
+          grep -q '^build 0' /tmp/o/build.txt || exit 0
+          true
+      - if: always()
+        env: { T: '${{ github.token }}' }
+        run: |
+          cd /tmp/o; git init -q -b out; git add -A; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Results [skip ci]"
+          git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" out:refs/heads/hearth/store-check-out
