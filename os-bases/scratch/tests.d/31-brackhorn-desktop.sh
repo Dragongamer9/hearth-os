@@ -10,7 +10,7 @@ sudo modprobe vgem 2>/dev/null; sudo udevadm settle 2>/dev/null; sudo chmod 666 
 fail=0
 for how in soft card; do
   echo "== Brackhorn Desktop, $how"
-  timeout 1500 python3 "$here/session/brackhorn_desk.py" "$out" "$how" || fail=1
+  timeout 2700 python3 "$here/session/brackhorn_desk.py" "$out" "$how" || fail=1
   rm -f d.img qmp.sock
 done
 exit $fail

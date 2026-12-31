@@ -98,6 +98,14 @@ for i, (page, *words) in enumerate((('system', 'Everything is fine', 'Clean up b
 for edge in ('left', 'top', 'bottom'): got = ask({'set': 'bar-edge', 'value': edge}); shot('15-bar-' + edge)
 pics = pc.run('ls /usr/share/brackhorn/wallpapers')[0].split(); check('four more wallpapers are there', len(pics) == 4, str(pics))
 if pics: ask({'set': 'wallpaper', 'value': '/usr/share/brackhorn/wallpapers/' + pics[0]}); shot('16-wallpaper'); ask({'set': 'wallpaper', 'value': '/usr/share/brackhorn/wallpaper.jpg'})
+# Its own apps are the ones people get: files open in them, and ours that do the same aren't in the menu.
+me('mkdir -p /tmp/o/folder; cd /tmp/o; echo hello > a.txt; cp /tmp/g.png b.png; ffmpeg -v error -y -f lavfi -i testsrc=d=20:s=320x240:r=30 -pix_fmt yuv420p c.mp4; ffmpeg -v error -y -f lavfi -i sine=d=20 d.wav; ls')
+for what, prog in (('a.txt', 'brackhorn-notepad'), ('b.png', 'brackhorn-viewer'), ('c.mp4', 'brackhorn-videos'), ('d.wav', 'brackhorn-music'), ('folder', 'brackhorn-files')):
+    app('gio open /tmp/o/' + what); check('%s opens in %s' % (what, prog), pc.until('pgrep -x %s' % prog[:15], 20), pc.run('ps -u 1000 -o args= | tail -8; tail -4 /tmp/apps.log')[0]); time.sleep(4)
+    shot('17-' + what.split('.')[-1]); check('and stays open', pc.run('pgrep -x %s' % prog[:15])[1] == 0, pc.run('tail -4 /tmp/apps.log')[0]); pc.run('pkill -x %s' % prog[:15])
+pc.run('echo %s | base64 -d > /run/show.sh' % base64.b64encode(b'gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems "[\'file:///tmp/o/a.txt\']" ""\n').decode()); app('sh /run/show.sh')
+check('"Show in folder" is its own Files', pc.until('pgrep -x brackhorn-files', 20), pc.run('ps -u 1000 -o args= | tail -8; tail -6 /tmp/apps.log')[0]); shot('18-show-in-folder'); pc.run('pkill -x brackhorn-files')
+pc.key('meta_l'); time.sleep(2); pc.type('terminal'); shot('19-menu-terminal'); check('one Terminal in the menu, not two', not pc.shows('Hearth Terminal'), pc.words); pc.key('esc'); pc.key('esc')
 print(pc.run('grep -h hearth-pc-panel /home/*/.local/share/nimbus/*.log /tmp/apps.log | tail -5')[0])
 # Game Mode without Steam on the PC: the desktop comes back and says why in a notice, and a click on it opens Steam's page in the Store.
 if HOW == 'card':

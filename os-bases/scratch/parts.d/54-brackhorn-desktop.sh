@@ -1,12 +1,12 @@
 # Brackhorn Desktop (github.com/Brackhorn/Desktop, GPL-3.0-or-later, all Rust, based on Lumen by slycat555): the desktop and its own apps.
 # nimbus-session starts it wherever it's installed. Its commit is in session/sources.list. Sourced by build.sh with $root, $sys, $out, $here and
-# cbuild, after 30-session.sh (ses_get). Without the video player: that one wants FFmpeg's headers read by bindgen, and Player is in.
+# cbuild, after 30-session.sh (ses_get).
 bd_bin="$out/ses-bin/brackhorn-desktop"
 bd_want="$(grep '^brackhorn-desktop ' "$here/session/sources.list" | sha1sum | cut -c1-16)"
 if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
   bd="$(ses_get brackhorn-desktop)"; rm -rf "$bd_bin"; mkdir -p "$bd_bin/applications"
   bd_build() {
-    CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_LTO=off cbuild "$bd/Cargo.toml" --workspace --exclude brackhorn-videos --bins > "$out/brackhorn-desktop.log" 2>&1 \
+    CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_LTO=off cbuild "$bd/Cargo.toml" --workspace --bins > "$out/brackhorn-desktop.log" 2>&1 \
       || { echo "error: Brackhorn Desktop didn't build:"; { grep -A14 -E '^error' "$out/brackhorn-desktop.log" || tail -30 "$out/brackhorn-desktop.log"; } | head -60; exit 1; }
   }
   bd_build
@@ -16,8 +16,8 @@ if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
   for b in $(cd "$bd" && sed -n 's/^name = "\(brackhorn[a-z-]*\)"/\1/p' Cargo.toml apps/*/Cargo.toml | sort -u); do
     [ -x "$out/target-c/$CT/release/$b" ] && install -m755 "$out/target-c/$CT/release/$b" "$bd_bin/$b" && "$sstrip" "$bd_bin/$b"
   done
-  for b in brackhorn brackhorn-files brackhorn-settings brackhorn-terminal; do [ -x "$bd_bin/$b" ] || { echo "error: Brackhorn Desktop came without $b"; exit 1; }; done
-  find "$bd/apps" -name 'brackhorn-*.desktop' ! -name '*videos*' -exec cp {} "$bd_bin/applications/" \;
+  for b in brackhorn brackhorn-files brackhorn-settings brackhorn-terminal brackhorn-videos brackhorn-viewer brackhorn-notepad brackhorn-music; do [ -x "$bd_bin/$b" ] || { echo "error: Brackhorn Desktop came without $b"; exit 1; }; done
+  find "$bd/apps" -name 'brackhorn-*.desktop' -exec cp {} "$bd_bin/applications/" \;
   cp "$bd"/apps/*/*.svg "$bd_bin/applications/"
   cp "$bd/assets/wallpaper.jpg" "$bd/LICENSE" "$bd/CREDITS.md" "$bd_bin/"
   mkdir -p "$bd_bin/wallpapers"; cp "$bd"/assets/wallpapers/*.jpg "$bd_bin/wallpapers/"

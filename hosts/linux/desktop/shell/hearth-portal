@@ -590,6 +590,11 @@ def other_file_managers(path):
             ['thunar', path], ['pcmanfm-qt', path], ['nemo', path]]
 
 
+def their_files(env, path):
+    """On Brackhorn Desktop "Show in folder" is its own Files (the file's folder, with the file chosen)."""
+    return [['/usr/lib/brackhorn/brackhorn-files', path]] if 'Brackhorn' in (env.get('XDG_CURRENT_DESKTOP') or '').split(':') else []
+
+
 def in_hearth(env):
     return 'Nimbus' in (env.get('XDG_CURRENT_DESKTOP') or '').split(':')
 
@@ -600,7 +605,7 @@ def show(path, props=False):
     if not in_hearth(env):
         fm_env = dict(os.environ)
         fm_env.update({k: env[k] for k in SESSION_VARS if k in env})
-        for argv in other_file_managers(path):
+        for argv in their_files(env, path) + other_file_managers(path):
             if shutil.which(argv[0]):
                 subprocess.Popen(argv, env=fm_env, stdin=subprocess.DEVNULL, start_new_session=True)
                 return 0
