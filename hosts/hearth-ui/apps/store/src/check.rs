@@ -49,13 +49,26 @@ pub fn latest(e: &catalog::Entry, test: bool) -> Result<Option<Rel>, Fail> {
 /// The newest release off its web page: its tag (where "latest" leads), its checksums' list, the file's size. No notes.
 /// None: the page didn't answer; Ok(None): there's no release.
 fn from_site(e: &catalog::Entry) -> Option<Result<Option<Rel>, Fail>> {
-    let to = net::run_short(20, &["curl", "-sS", "-o", "/dev/null", "-w", "%{redirect_url}", &format!("https://github.com/{}/releases/latest", e.github)])?;
-    let Some(tag) = to.trim().split_once("/releases/tag/").map(|(_, t)| t.to_string()) else { return (!to.trim().is_empty()).then_some(Ok(None)) };
+    // (all the way: an organization or an app with a new name leads to the new one first)
+    let to = net::run_short(20, &["curl", "-sSIL", "-o", "/dev/null", "-w", "%{url_effective}", &format!("https://github.com/{}/releases/latest", e.github)])?;
+    let tag = match where_latest_leads(to.trim()) { Latest::Tag(t) => t, Latest::None => return Some(Ok(None)), Latest::NoAnswer => return None };
     let base = format!("https://github.com/{}/releases/download/{tag}", e.github);
     let sums = String::from_utf8_lossy(&net::fetch(&format!("{base}/{}", e.sums), 64_000, 20).ok()?).to_string();
     let Some(mut r) = release::from_sums(e, &tag, &sums) else { return Some(Ok(None)) };
     r.size = net::run_short(20, &["curl", "-sSIL", "-o", "/dev/null", "-w", "%header{content-length}", &r.url]).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
     Some(Ok(Some(r)))
+}
+
+#[derive(Debug, PartialEq)]
+enum Latest { Tag(String), /// It has no release.
+    None, NoAnswer }
+
+fn where_latest_leads(to: &str) -> Latest {
+    match to.split_once("/releases/tag/") {
+        Some((_, t)) if !t.is_empty() => Latest::Tag(t.to_string()),
+        _ if to.ends_with("/releases") => Latest::None,
+        _ => Latest::NoAnswer,
+    }
 }
 
 /// Every app's newest release, merged into what was seen before (an app that couldn't be asked keeps what was seen).
@@ -224,5 +237,16 @@ mod asked {
         assert_eq!(taken(&key, old, &sign(new), 4), Err(RENEWED));
         assert_eq!(taken(&key, old, "", 4), Err(RENEWED));
         assert_eq!(taken(&key, old, &sign(old), 4), Ok(false), "the one that's here already");
+    }
+}
+
+#[cfg(test)]
+mod latest_tests {
+    use super::*;
+    #[test]
+    fn a_new_name_isnt_no_release() {
+        assert_eq!(where_latest_leads("https://github.com/Brackhorn/hearth-ai-command-center/releases/tag/v3.15.0"), Latest::Tag("v3.15.0".into()));
+        assert_eq!(where_latest_leads("https://github.com/Brackhorn/Forge/releases"), Latest::None);
+        for no in ["https://github.com/Brackhorn/hearth-ai-command-center/releases/latest", "https://github.com/a/b/releases/tag/", ""] { assert_eq!(where_latest_leads(no), Latest::NoAnswer, "{no}"); }
     }
 }
