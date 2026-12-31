@@ -144,6 +144,11 @@ jobs:
           g = [{"name": n, "tests": n} for n in names if n in alone]
           short = [n for n in names if n not in alone]
           if short: g.append({"name": "the short ones", "tests": " ".join(short)})
+          # The slowest ones in parts, each on a machine of its own: a run is as long as its longest test.
+          split = {"52-store": ["store store-open store-claude", "store-parts store-bad store-server", "store-home store-home-apps", "store-home-more store-home-ai"], "68-screen-back": ["std", "virtio", "std:windows"]}
+          for n, parts in split.items():
+              assert n in alone, n
+              g = [x for x in g if x["name"] != n] + [{"name": "%s %d" % (n, i + 1), "tests": n, "args": a} for i, a in enumerate(parts)]
           print("groups=" + json.dumps(g))
           PY
 
@@ -304,11 +309,11 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: os-bases/scratch/ci-system.sh out
       - name: The parts' own tests (tests.d)
-        env: { TESTS: "${{ matrix.group.tests }}" }
+        env: { TESTS: "${{ matrix.group.tests }}", ARGS: "${{ matrix.group.args }}" }
         run: |
           fail=0
           for n in $TESTS; do t=os-bases/scratch/tests.d/$n.sh
-            if timeout 7200 bash "$t" out > "test-$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "test-$n.log" | cut -c1-400)"
+            if timeout 7200 bash "$t" out $ARGS > "test-$n.log" 2>&1; then echo "::notice title=$n::passed: $(tail -1 "test-$n.log" | cut -c1-400)"
             else fail=1; grep -aE 'WRONG|^BAD|Traceback|wrong:' "test-$n.log" | cut -c1-500 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; echo "::group::$n, all of its log"; tail -c 200000 "test-$n.log" | sed 's/^::/ ::/'; echo "::endgroup::"; tail -40 "test-$n.log" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
           done; exit $fail
       - name: The pictures, on the draft release hearth-scratch-pictures
@@ -322,9 +327,10 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: "tests-${{ strategy.job-index }}", path: "test-*.log\nhearth-scratch-*.png", retention-days: 7, if-no-files-found: ignore }
 
+  # Made and tried beside the tests, so nobody waits for one after the other. Its name says not to use it: only the job after this one, when
+  # everything is green, gives it the ordinary name.
   usb:
-    needs: [build, check, tests]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -334,18 +340,12 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: os-bases/scratch/ci-system.sh out
       # For trying on a real PC: the same system as the tests above, as a disk image to write to a USB stick. Both
-      # slots hold it, so a start that fails falls back the same way. Made and tried when something above is red too, to know early, but then its
-      # name says DO-NOT-USE and what's red: only a run that's green all through gives one with the ordinary name.
+      # slots hold it, so a start that fails falls back the same way.
       - name: A USB image for a real PC
-        env: { GH_TOKEN: "${{ github.token }}", GREEN: "${{ needs.check.result == 'success' && needs.tests.result == 'success' }}" }
         run: |
           s=os-bases/scratch
           # Without the lock on the PC's own drives (the real-PC part, whose test is 73) it's only for the tests here: its name says so.
-          n=hearth-scratch-usb; [ -f $s/tests.d/73-other-systems-drives.sh ] || n=DO-NOT-USE-on-a-PC-no-drive-lock
-          if [ "$GREEN" != true ]; then
-            red="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped") | .name | sub("^tests: "; "")] | join("+")' | tr -c 'A-Za-z0-9+\n' - | cut -c1-120)" || red=""
-            n="${n/#hearth-scratch-usb/DO-NOT-USE}"; n="$n-red-${red:-unknown}"; echo "::warning title=USB image::not for a PC: red in this run: ${red:-unknown}"
-          fi
+          n=DO-NOT-USE-not-tested-yet; [ -f $s/tests.d/73-other-systems-drives.sh ] || n=DO-NOT-USE-on-a-PC-no-drive-lock
           echo "NAME=$n" >> "$GITHUB_ENV"
           HEARTH_REAL=1 $s/disk.sh out "$n.img" 'good=a' good
           case "$n" in *no-drive-lock*) ;; *) $s/install/usb-check.sh out "$n.img" ;; esac
@@ -370,3 +370,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+  # Everything is green: the stick, under the name people get.
+  stick:
+    needs: [build, check, tests, usb]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: DO-NOT-USE-not-tested-yet }
+      - run: mv DO-NOT-USE-not-tested-yet.img.xz hearth-scratch-usb.img.xz && xz -l hearth-scratch-usb.img.xz && echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (13 GB written out)"
+      - uses: actions/upload-artifact@v4
+        with: { name: hearth-scratch-usb, path: hearth-scratch-usb.img.xz, if-no-files-found: error, retention-days: 14, compression-level: 0 }
