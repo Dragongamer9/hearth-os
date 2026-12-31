@@ -2,7 +2,7 @@
 //! left side, one page beside it, cards with rows, round buttons, one color. Every width: the side shrinks to its icons, rows put their buttons
 //! under their words, and the lists go from four side by side to one.
 
-use crate::look::{self, bx, pad, Chip, E};
+use crate::look::{self, bx, pad, E};
 use crate::one::{self, FIND_ID};
 use crate::theirs::{self, Act, Mine, Of, M};
 use crate::view;

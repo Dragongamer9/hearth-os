@@ -562,6 +562,8 @@ pub struct Th {
     /// Flatpaks' builds from before an update that's running.
     pub noted: BTreeMap<String, Done>,
     pub note_ready: bool,
+    /// What a part of ours was on before the update that's running.
+    pub from: BTreeMap<String, String>,
     pub look: Look,
     /// How many apps are side by side in the lists, as last drawn (up and down go by it).
     pub cols: std::cell::Cell<usize>,
