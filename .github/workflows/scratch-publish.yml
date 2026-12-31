@@ -1,0 +1,60 @@
+# An update for Hearth from scratch, made ready for the Hearth Store from a whole run that passed (scratch-base.yml): a whole new
+# system, or the start program (hearth-boot) as a part of its own. How a PC gets it: os-bases/scratch/init/src/update.rs.
+#
+# By hand only, with the owner's version number (red flag 1). Without "publish" ticked nothing leaves this run: the files and what
+# would go into the Store's list are kept with it, to look at. With it (the owner's word, and only from main) the files go into a
+# GitHub release of their own (scratch-<what>-<version>, never "latest"), the entry into the `store` branch's list, and "Publish the
+# Hearth Store list" signs and publishes that, as for every other quick update.
+name: Hearth from scratch, an update for the Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      what: { description: 'What', required: true, type: choice, options: [system, hearth-boot] }
+      version: { description: "Its version (the owner's number)", required: true }
+      run: { description: 'The run of "Hearth from scratch" it comes from (all green)', required: true }
+      notes: { description: "What's new, one line each, separated by |", required: false, default: '' }
+      publish: { description: "Publish it (the owner's word)", type: boolean, default: false }
+
+permissions: { contents: write, actions: write }
+concurrency: { group: quick-update, cancel-in-progress: false }
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env: { GH_TOKEN: "${{ github.token }}", WHAT: "${{ inputs.what }}", VER: "${{ inputs.version }}", RUN: "${{ inputs.run }}", NOTES: "${{ inputs.notes }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only from a whole run where everything passed
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::$RUN isn't a run's number"; exit 1; }
+          [[ "$VER" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]] || { echo "::error::that can't be a version"; exit 1; }
+          said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.path + " " + (.conclusion // "not finished")')"
+          [ "$said" = ".github/workflows/scratch-base.yml success" ] || { echo "::error title=Not made::run $RUN is: $said"; exit 1; }
+          export COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)"      # (what's in the system is that run's)
+          git fetch -q --depth=1 origin "$COMMIT" && git show "$COMMIT:os-bases/scratch/apps/also-for.json" > os-bases/scratch/apps/also-for.json
+          [ "$WHAT" != system ] || [ "$(git show "$COMMIT:os-bases/scratch/VERSION" | tr -d '[:space:]')" = "$VER" ] || { echo "::error title=Not made::the system of run $RUN says another version of itself (os-bases/scratch/VERSION)"; exit 1; }
+          [ "$WHAT" != system ] || python3 tools/store-built-in.py check || { echo "::error title=Not made::the Store's versions of what's built in are out of date (os-bases/scratch/apps/also-for.json): the Store would offer what's already there"; exit 1; }
+          if [ "${{ inputs.publish }}" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error title=Not published::only from main"; exit 1; fi
+      - name: The system of that run
+        run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+      - name: Its files, and what goes into the list
+        run: |
+          tag="scratch-$WHAT-$VER"; url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"; echo "TAG=$tag" >> "$GITHUB_ENV"
+          git fetch -q --depth=1 origin store && git show FETCH_HEAD:catalog.json > catalog.json
+          os-bases/scratch/publish/make.sh "$WHAT" "$VER" out "$url" send catalog.json "$NOTES"
+          echo "::notice title=Ready::$tag: $(ls -la send | awk 'NR>3{print $9, $5}' | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with: { name: "for-the-store", path: "send/", compression-level: 0, retention-days: 7 }
+      - name: Published, on the owner's word
+        if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
+        run: |
+          mapfile -t files < <(find send -type f ! -name entry.json)
+          gh release create "$TAG" "${files[@]}" --latest=false --title "$([ "$WHAT" = system ] && echo "Brackhorn OS" || echo "Brackhorn: $WHAT") $VER" --notes "${NOTES//|/$'\n'}"
+          rm -rf /tmp/store && git fetch -q --depth=1 origin store && git worktree add /tmp/store FETCH_HEAD
+          python3 os-bases/scratch/publish/publish.py add /tmp/store/catalog.json send/entry.json && python3 tools/store-check.py /tmp/store/catalog.json
+          git -C /tmp/store -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qam "Brackhorn: $WHAT $VER"
+          git -C /tmp/store push origin HEAD:store
+          for try in 1 2 3; do gh workflow run store.yml --ref main -R "$GITHUB_REPOSITORY" && exit 0; sleep 20; done
+          echo "::error title=Hearth Store list::it's in the store branch's list, but \"Publish the Hearth Store list\" couldn't be started: run it by hand"; exit 1

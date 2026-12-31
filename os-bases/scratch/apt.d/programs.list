@@ -1,0 +1,2 @@
+# Samba's own description reader, and what a crash file is looked at with (the test of gcore)
+libparse-yapp-perl libjson-perl gdb
