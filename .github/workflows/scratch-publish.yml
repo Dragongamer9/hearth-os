@@ -8,6 +8,7 @@
 name: Hearth from scratch, an update for the Store
 
 on:
+  push: { branches: [hearth/publish-try] }
   workflow_dispatch:
     inputs:
       what: { description: 'What', required: true, type: choice, options: [system, hearth-boot] }
@@ -23,7 +24,7 @@ jobs:
   make:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env: { GH_TOKEN: "${{ github.token }}", WHAT: "${{ inputs.what }}", VER: "${{ inputs.version }}", RUN: "${{ inputs.run }}", NOTES: "${{ inputs.notes }}" }
+    env: { GH_TOKEN: "${{ github.token }}", WHAT: "system", VER: "1.0", RUN: "53005724322", NOTES: "The first Brackhorn OS" }
     steps:
       - uses: actions/checkout@v4
       - name: Only from a whole run where everything passed
@@ -36,7 +37,7 @@ jobs:
           git fetch -q --depth=1 origin "$COMMIT" && git show "$COMMIT:os-bases/scratch/apps/also-for.json" > os-bases/scratch/apps/also-for.json
           [ "$WHAT" != system ] || [ "$(git show "$COMMIT:os-bases/scratch/VERSION" | tr -d '[:space:]')" = "$VER" ] || { echo "::error title=Not made::the system of run $RUN says another version of itself (os-bases/scratch/VERSION)"; exit 1; }
           [ "$WHAT" != system ] || python3 tools/store-built-in.py check || { echo "::error title=Not made::the Store's versions of what's built in are out of date (os-bases/scratch/apps/also-for.json): the Store would offer what's already there"; exit 1; }
-          if [ "${{ inputs.publish }}" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error title=Not published::only from main"; exit 1; fi
+          if [ "false" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error title=Not published::only from main"; exit 1; fi
       - name: The system of that run
         run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
       - name: Its files, and what goes into the list
@@ -48,7 +49,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "for-the-store", path: "send/", compression-level: 0, retention-days: 7 }
       - name: Published, on the owner's word
-        if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
+        if: ${{ false }}
         run: |
           mapfile -t files < <(find send -type f ! -name entry.json)
           gh release create "$TAG" "${files[@]}" --latest=false --title "$([ "$WHAT" = system ] && echo "Brackhorn OS" || echo "Brackhorn: $WHAT") $VER" --notes "${NOTES//|/$'\n'}"
