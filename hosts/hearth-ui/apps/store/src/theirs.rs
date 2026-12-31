@@ -470,7 +470,11 @@ pub fn news(a: &App, key: &str) -> Vec<String> {
         }).unwrap_or_default(),
         Some(("f", id)) => a.one.flat_details.get(id).map(|d| lines(&d.notes)).unwrap_or_default(),
         Some(("i", s)) => a.one.hub_new.get(s).and_then(|p| p.as_ref()).map(|p| lines(&p.notes)).unwrap_or_default(),
-        _ => Vec::new(),
+        _ => a.cat.system.as_ref().filter(|s| a.sys.as_ref().and_then(|x| x.available.as_ref().or(x.staged.as_ref())).is_some_and(|v| v.timestamp.starts_with(&s.date) && !s.date.is_empty())).map(|s| {
+            let mut v: Vec<String> = if s.fixes.is_empty() { Vec::new() } else { vec![format!("{}.", s.fixes)] };
+            v.extend(s.changes.iter().take(8).cloned());
+            v
+        }).unwrap_or_default(),
     }
 }
 
@@ -608,8 +612,8 @@ pub enum M {
     Every(String),
     Scope(String),
     Report(String),
-    /// One of the lists' "More": an app and what to do with it.
-    Do(String, String),
+    /// An app's page, by its key.
+    Open(String),
     /// Looked at again.
     Look,
 }
@@ -847,9 +851,6 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::MineSort(s) => a.th.mine_sort = s,
         M::News(key) => {
-            if key == "system" {
-                return a.go(Page::System);
-            }
             if !a.th.news.remove(&key) {
                 a.th.news.insert(key.clone());
                 if let Some(id) = key.strip_prefix("f:").filter(|i| !a.one.flat_details.contains_key(*i)).map(str::to_string) {
@@ -957,16 +958,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             let _ = name;
             return crate::update(a, Msg::OpenSettings("help".into()));
         }
-        M::Do(key, what) => {
-            let m = match what.as_str() {
-                CHECK => M::Mend(key),
-                FILES => M::Folder(key),
-                PAGE => return page_of(a, &key),
-                w if w.starts_with(BACK_TO) => M::PutBack(key),
-                _ => return Task::none(),
-            };
-            return update(a, m);
-        }
+        M::Open(key) => return page_of(a, &key),
     }
     Task::none()
 }
@@ -974,10 +966,20 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
 pub const EVERY: [(u32, &str); 4] = [(1, "Every hour"), (6, "Every 6 hours"), (24, "Once a day"), (0, "When it opens")];
 pub const FOR_ME: &str = "For me";
 pub const FOR_ALL: &str = "For everyone";
-pub const PAGE: &str = "Its page here";
-pub const CHECK: &str = "Check it and mend it";
-pub const FILES: &str = "Show its files";
-pub const BACK_TO: &str = "Put back ";
+
+/// What "More" opens for an app that's here: each one's id, its words, and what it does.
+pub fn more(a: &App, key: &str, page: bool) -> Vec<(String, String, Msg)> {
+    let mut v = Vec::new();
+    if page {
+        v.push((format!("page:{key}"), "Its page".to_string(), M::Open(key.into())));
+    }
+    v.push((format!("mend:{key}"), "Check it and mend it".into(), M::Mend(key.into())));
+    v.push((format!("files:{key}"), "Show its files".into(), M::Folder(key.into())));
+    if let Some(b) = a.th.look.before.get(key) {
+        v.push((format!("back:{key}"), format!("Put {b} back"), M::PutBack(key.into())));
+    }
+    v.into_iter().map(|(i, w, m)| (i, w, Msg::Th(m))).collect()
+}
 
 pub fn page_of(a: &mut App, key: &str) -> Task<Msg> {
     match key.split_once(':') {
@@ -1111,7 +1113,7 @@ pub fn targets(a: &App) -> Vec<Target> {
             grid(&mut rows, v.into_iter().skip(1).collect());
             rows.push(vec![one_("pick-file", Some(Msg::Th(M::PickFile)))]);
         }
-        Page::Updates | Page::Library => {
+        Page::Updates | Page::Library | Page::System => {
             rows.push(vec![one_("look-again", Some(Msg::One(one::M::CheckNow))), one_("update-all", Some(Msg::One(one::M::UpdateEverything)))]);
             for r in running(a) {
                 rows.push([("pause", r.pause), ("stop", r.stop)].into_iter().filter(|(_, m)| m.is_some()).map(|(k, m)| (format!("{k}:{}", r.key), m)).collect());
@@ -1135,7 +1137,10 @@ pub fn targets(a: &App) -> Vec<Target> {
             rows.push(vec![one_("mine-sort", Some(Msg::Th(M::MineSort(match a.th.mine_sort.as_str() { BY_NAME => LATEST, LATEST => BIGGEST, _ => BY_NAME }.into()))))]);
             rows.push(pill("mine", M::MinePill, &["", "ours", "flat", "image", "others"]));
             for m in mine(a).into_iter().filter(|m| mine_pill(m, &a.th.mine_pill)) {
-                rows.push(vec![(format!("open:{}", m.key), if m.wrong.is_empty() { open(a, &m.key) } else { Some(Msg::Th(M::Mend(m.key.clone()))) }), (format!("page:{}", m.key), Some(Msg::Th(M::Do(m.key.clone(), PAGE.into())))), (format!("rm:{}", m.key), remove(a, &m.key))]);
+                rows.push(vec![(format!("open:{}", m.key), if m.wrong.is_empty() { open(a, &m.key) } else { Some(Msg::Th(M::Mend(m.key.clone()))) }), (format!("more:{}", m.key), Some(Msg::Th(M::News(format!("more:{}", m.key))))), (format!("rm:{}", m.key), remove(a, &m.key))]);
+                if a.th.news.contains(&format!("more:{}", m.key)) {
+                    rows.push(more(a, &m.key, true).into_iter().map(|(id, _, m)| (id, Some(m))).collect());
+                }
             }
             if !a.th.look.unused.is_empty() {
                 rows.push(vec![one_("clear", Some(Msg::One(one::M::Unused)))]);
@@ -1147,7 +1152,7 @@ pub fn targets(a: &App) -> Vec<Target> {
             let auto = by_themselves(a);
             rows.extend([
                 vec![set("flathub", s.flathub)], vec![set("flathubTest", s.flathub_test)], vec![set("appimagehub", s.appimagehub)], vec![set("verifiedOnly", s.verified_only)], vec![one_("set:test", Some(Msg::SetFlag("test", !a.prefs.test)))],
-                vec![one_("set:every", Some(Msg::One(one::M::CheckEvery)))], vec![one_("set:auto", Some(Msg::Th(M::ByThemselves(!auto))))], vec![set("clearUnused", s.clear_unused)], vec![one_("set:notify", Some(Msg::SetFlag("notify", !a.prefs.notify)))],
+                vec![one_("set:every", Some(Msg::One(one::M::CheckEvery)))], vec![one_("set:auto", Some(Msg::Th(M::ByThemselves(!auto))))], vec![one_("set:system", Some(Msg::SysAuto(!a.sys_auto)))], vec![set("clearUnused", s.clear_unused)], vec![one_("set:notify", Some(Msg::SetFlag("notify", !a.prefs.notify)))],
                 vec![one_("set:metered", Some(Msg::SetFlag("metered", !a.prefs.metered)))], vec![set("installForEveryone", s.everyone)], vec![set("appimageGameMode", s.appimage_game_mode)], vec![one_("set:dir", Some(Msg::One(one::M::HubDir)))],
                 vec![one_("set:apps", Some(Msg::AppsDir))], vec![set("askUnchecked", s.ask_unchecked)],
             ]);
@@ -1162,10 +1167,15 @@ pub fn targets(a: &App) -> Vec<Target> {
                     r.push(one_("scope", Some(Msg::Th(M::Scope(if a.one.scope == Some(Scope::Everyone) { FOR_ME } else { FOR_ALL }.into())))));
                 }
                 r.push((format!("act:{k}"), act_msg(x)));
-                if mine(a).iter().any(|m| m.key == k) {
+                let here = mine(a).iter().any(|m| m.key == k);
+                if here {
+                    r.push((format!("more:{k}"), Some(Msg::Th(M::News(format!("more:{k}"))))));
                     r.push((format!("rm:{k}"), remove(a, &k)));
                 }
                 rows.push(r);
+                if here && a.th.news.contains(&format!("more:{k}")) {
+                    rows.push(more(a, &k, false).into_iter().map(|(id, _, m)| (id, Some(m))).collect());
+                }
                 if let Of::Hub(h) = x {
                     if a.one.ask.as_deref() == Some(h.slug().as_str()) {
                         rows.push(vec![one_("anyway", Some(Msg::One(one::M::HubGetAnyway(h.slug()))))]);

@@ -4,7 +4,7 @@
 
 use crate::look::{self, bx, pad, E};
 use crate::one::{self, FIND_ID};
-use crate::theirs::{self, Act, Mine, Of, M};
+use crate::theirs::{self, Act, Of, M};
 use crate::view;
 use crate::{App, Msg, Page};
 use hearth_store::flathub as fh;
@@ -22,6 +22,18 @@ const SIDE: f32 = 258.0;
 const SMALL: f32 = 60.0;
 const NARROW: f32 = 860.0;
 
+fn bars(p: Pal) -> impl Fn(&Theme, scrollable::Status) -> scrollable::Style {
+    move |th, s| {
+        let mut y = scrollable::default(th, s);
+        for r in [&mut y.vertical_rail, &mut y.horizontal_rail] {
+            r.background = None;
+            r.border = iced::border::rounded(4.0);
+            r.scroller.background = if matches!(s, scrollable::Status::Active { .. }) { p.panel3 } else { Pal::mix(p.panel3, p.text, 0.2) }.into();
+            r.scroller.border = iced::border::rounded(4.0);
+        }
+        y
+    }
+}
 fn chosen(p: &Pal) -> Color { Pal::mix(p.bg, p.accent, 0.30) }
 fn chosen_ink(p: &Pal) -> Color { Pal::mix(p.accent, if p.dark { Color::WHITE } else { Color::BLACK }, 0.72) }
 fn good(p: &Pal) -> Color { if p.dark { Color::from_rgb8(0x6f, 0xd4, 0x9a) } else { Color::from_rgb8(0x1c, 0x7a, 0x45) } }
@@ -41,6 +53,12 @@ fn cut(s: &str, size: f32, weight: Weight, w: f32) -> String {
         if wide(&format!("{}…", c[..mid].iter().collect::<String>())) <= w { lo = mid } else { hi = mid - 1 }
     }
     format!("{}…", c[..lo].iter().collect::<String>().trim_end())
+}
+
+/// Its first letter a capital.
+fn big(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
 /// The ring round what the keys or a controller are on. Its room is always there, so nothing moves.
@@ -182,6 +200,9 @@ fn line<'a>(p: &Pal, w: f32, icon: Option<E<'a, Msg>>, name: String, sub: String
     if let Some(f) = from {
         r = r.push(tag(p, f, None));
     }
+    if end.is_empty() {
+        return container(r).padding(pad(11.0, 0.0, 11.0, 0.0)).width(FILL).into();
+    }
     let end_ = Row::with_children(end).spacing(4.0).align_y(iced::Center);
     let e: E<Msg> = if w < 640.0 { column![r, end_].spacing(8.0).into() } else { r.push(end_).into() };
     container(e).padding(pad(11.0, 0.0, 11.0, 0.0)).width(FILL).into()
@@ -193,7 +214,7 @@ fn set<'a>(p: &Pal, w: f32, g: Option<G>, name: &str, sub: impl Into<String>, en
     let sub: String = sub.into();
     let mut words = column![tm(name.to_string(), 15.0, p.text)].spacing(1.0).width(FILL);
     if !sub.is_empty() {
-        words = words.push(t(sub, 13.0, p.muted));
+        words = words.push(t(big(&sub), 13.0, p.muted));
     }
     let mut r = Row::new().spacing(14.0).align_y(iced::Center);
     if let Some(i) = icon {
@@ -288,7 +309,7 @@ fn cell<'a>(a: &App, x: Of, w: f32) -> E<'a, Msg> {
     if tick {
         n = n.push(ui::glyph(G::Check, good(&p), 13.0, 2.4));
     }
-    let words = column![n, t(cut(x.line(), 13.0, Weight::Normal, room), 13.0, p.muted).wrapping(Wrapping::None), t(x.tag(), 12.0, Pal::a(p.muted, 0.8)).wrapping(Wrapping::None)].spacing(1.0).width(FILL).clip(true);
+    let words = column![n, t(cut(&big(x.line()), 13.0, Weight::Normal, room), 13.0, p.muted).wrapping(Wrapping::None), t(x.tag(), 12.0, Pal::a(p.muted, 0.8)).wrapping(Wrapping::None)].spacing(1.0).width(FILL).clip(true);
     let left = mouse_area(row![icon(a, x, 44.0), words].spacing(12.0).align_y(iced::Center)).on_press(x.page()).interaction(iced::mouse::Interaction::Pointer);
     let c = container(row![left, act_button(a, x)].spacing(12.0).align_y(iced::Center)).padding(pad(12.0, 14.0, 12.0, 14.0)).width(FILL).style(bx(p.panel, 10.0, None));
     at(a, &format!("app:{}", x.key()), 10.0, c.into())
@@ -356,7 +377,7 @@ fn frame<'a>(a: &'a App, w: f32) -> E<'a, Msg> {
         c = c.push(container(card(&p, vec![line(&p, inner, None, format!("Keep {name}?"), "It's copied to your Applications folder and put in the menu. It can reach everything on this PC.".into(), None, vec![push(&p, "Not now", false, Some(Msg::One(one::M::LocalNo))), push(&p, "Keep it", true, Some(Msg::One(one::M::LocalKeep)))], None)])).padding(pad(0.0, 0.0, 12.0, 0.0)));
     }
     c = c.push(view::with_signin_strip(a, page(a, inner)));
-    let page_ = scrollable(container(c).padding(pad(4.0, edge, 32.0, edge)).width(FILL)).id(iced::widget::Id::new(theirs::PAGE_ID)).width(FILL).height(FILL);
+    let page_ = scrollable(container(c).padding(pad(4.0, edge, 32.0, edge)).width(FILL)).id(iced::widget::Id::new(theirs::PAGE_ID)).width(FILL).height(FILL).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(6.0).scroller_width(6.0).margin(2.0))).style(bars(p));
     let close = button(ui::glyph(G::Close, p.text, 11.0, 1.6)).padding(pad(11.0, 14.0, 11.0, 14.0)).on_press(Msg::Close).style(move |_: &Theme, s| button::Style {
         background: matches!(s, button::Status::Hovered | button::Status::Pressed).then(|| p.panel3.into()), border: iced::border::rounded(16.0), ..Default::default()
     });
@@ -415,7 +436,7 @@ fn side<'a>(a: &'a App, small: bool) -> E<'a, Msg> {
     }
     c = c.push(of("Brackhorn")).push(item(Page::Apps, G::Star, "Our own apps")).push(item(Page::Tests, G::Flask, "Test versions"));
     c = c.push(of("Yours")).push(item(Page::Updates, G::Update, "Updates")).push(item(Page::Yours, G::Grid, "On this PC")).push(item(Page::Settings, G::Cog, "Store settings"));
-    let list = scrollable(c.width(FILL)).height(FILL).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(3.0).scroller_width(3.0)));
+    let list = scrollable(c.width(FILL)).height(FILL).direction(scrollable::Direction::Vertical(scrollable::Scrollbar::new().width(3.0).scroller_width(3.0))).style(bars(p));
     ui::drag_band(container(list).padding(pad(12.0, 8.0, 10.0, 8.0)).width(px(if small { SMALL } else { SIDE })).height(FILL).style(bx(p.bg2, 0.0, None)), Msg::Drag, Msg::Maximize)
 }
 
@@ -426,7 +447,7 @@ fn page<'a>(a: &'a App, w: f32) -> E<'a, Msg> {
         Page::Flatpak | Page::AppImage => category(a, w, ""),
         Page::Apps | Page::BuiltIn => our_own(a, w, true),
         Page::Tests => tests(a, w),
-        Page::Updates | Page::Library => updates(a, w),
+        Page::Updates | Page::Library | Page::System => updates(a, w),
         Page::Yours => on_this_pc(a, w),
         Page::Settings => settings(a, w),
         Page::Find(word) => find(a, w, word),
@@ -435,13 +456,13 @@ fn page<'a>(a: &'a App, w: f32) -> E<'a, Msg> {
             Some(x) => app(a, w, x),
             None => column![back(a), none(&a.p, "It isn't in any of the lists now.", "Look again", Some(Msg::One(one::M::Load)))].spacing(12.0).into(),
         },
-        Page::Work | Page::Repair(_) | Page::System => column![back(a), view::page_body(a)].spacing(12.0).into(),
+        Page::Work | Page::Repair(_) => column![back(a), view::page_body(a)].spacing(12.0).into(),
     }
 }
 
 fn back<'a>(a: &App) -> E<'a, Msg> {
     let p = a.p;
-    let r = row![container(ui::glyph(G::Arrow, p.muted, 14.0, 1.8)), t("Back", 14.5, p.muted)].spacing(8.0).align_y(iced::Center);
+    let r = row![t("‹", 20.0, p.muted), t("Back", 14.5, p.muted)].spacing(8.0).align_y(iced::Center);
     row![at(a, "back", 14.0, look::click(container(r).padding(pad(4.0, 12.0, 4.0, 4.0)), Some(Msg::Back)))].into()
 }
 
@@ -451,7 +472,7 @@ fn feature<'a>(a: &App, x: Of, sub: &str, w: f32, main: bool) -> E<'a, Msg> {
     let what = match x {
         Of::Ours(e) if !e.hero.is_empty() => e.hero.clone(),
         Of::Ours(e) if !e.about.is_empty() && main => e.about.split_inclusive(". ").next().unwrap_or("").trim().to_string(),
-        _ => x.line().to_string(),
+        _ => big(x.line()),
     };
     let (c1, c2) = match x {
         Of::Ours(e) => (Pal::mix(look::hex(&e.from, a.p.accent), Color::BLACK, 0.62), Pal::mix(look::hex(&e.to, Color::from_rgb8(0x2b, 0x14, 0x40)), Color::BLACK, 0.74)),
@@ -503,7 +524,7 @@ fn category<'a>(a: &'a App, w: f32, cat: &str) -> E<'a, Msg> {
     let v = theirs::listed(a, cat);
     let n = theirs::how_many(a, cat);
     let sort = at(a, "sort", 18.0, choose(&p, vec![theirs::BY_WANTED.into(), theirs::BY_NAME.into()], Some(if a.th.sort == theirs::BY_NAME { theirs::BY_NAME } else { theirs::BY_WANTED }.into()), "", |s| Msg::Th(M::Sort(s))));
-    let count = if n == 1 { "1 app.".to_string() } else { format!("{n} apps.") };
+    let count = if n == 1 { "1 app.".to_string() } else if n >= 1000 { format!("{},{:03} apps.", n / 1000, n % 1000) } else { format!("{n} apps.") };
     let mut c = column![title(&p, w, if cat.is_empty() { "Every app" } else { cat }, format!("{count} ✓ means the makers themselves were checked."), vec![sort])];
     c = c.push(pills(a, "pill", vec![("", "All".into()), ("ours", "Made by us".into()), ("flat", "Flatpak".into()), ("image", "AppImage".into()), ("checked", "Checked makers only".into())], &a.th.pill, M::Pill));
     let busy = a.th.getting.iter().any(|k| k.starts_with(cat)) || (a.one.hub_loading && a.one.hub.is_empty());
@@ -530,7 +551,7 @@ fn app<'a>(a: &'a App, w: f32, x: Of<'a>) -> E<'a, Msg> {
     let p = a.p;
     let soft = Pal::mix(p.text, p.muted, 0.35);
     let key = x.key();
-    let mine = theirs::mine(a).into_iter().find(|m| m.key == key);
+    let mine = theirs::mine(a).iter().any(|m| m.key == key);
     let words = |s: String| -> E<'a, Msg> { t(s, 15.0, soft).line_height(1.5).into() };
     // its head
     let by = match x {
@@ -603,14 +624,17 @@ fn app<'a>(a: &'a App, w: f32, x: Of<'a>) -> E<'a, Msg> {
             go.push(at(a, "scope", 18.0, choose(&p, vec![theirs::FOR_ME.into(), theirs::FOR_ALL.into()], Some(now.into()), "", |s| Msg::Th(M::Scope(s)))));
         }
     }
-    if let Some(m) = &mine {
-        go.push(more(a, m, false));
+    if mine {
+        go.push(more_button(a, &key));
         go.push(at(a, &format!("rm:{key}"), 18.0, push(&p, "Remove", false, theirs::remove(a, &key))));
     }
     go.push(at(a, &format!("act:{key}"), 18.0, act_button(a, x)));
     let go = Row::with_children(go).spacing(4.0).align_y(iced::Center);
     let top: E<Msg> = if w < 780.0 { column![who, go].spacing(14.0).into() } else { row![who, go].spacing(14.0).align_y(iced::Center).into() };
     let mut c = column![back(a), gap(1.0, 6.0), top].width(FILL);
+    if let Some(m) = more_row(a, &key, false).filter(|_| mine) {
+        c = c.push(m);
+    }
     if let Some(r) = theirs::running(a).into_iter().find(|r| r.key == key) {
         c = c.push(gap(1.0, 14.0)).push(card(&p, vec![running_line(a, w, &r)]));
     }
@@ -664,7 +688,7 @@ fn app<'a>(a: &'a App, w: f32, x: Of<'a>) -> E<'a, Msg> {
             Of::Hub(h) => format!("{}It can reach everything on this PC.", a.one.hub_new.get(&h.slug()).and_then(|k| k.as_ref()).filter(|k| k.size > 0).map(|k| format!("{}. ", mb(k.size))).unwrap_or_default()),
             _ => "It only reaches what you allow.".into(),
         };
-        l = l.push(head(&p, "Other ways to get it", None)).push(card(&p, vec![line(&p, w / 2.0, Some(icon(a, o, 38.0)), o.name().to_string(), sub, Some(o.tag()), vec![at(a, "other", 18.0, push(&p, "See it", false, Some(o.page())))], None)]));
+        l = l.push(head(&p, "Other ways to get it", None)).push(card(&p, vec![line(&p, if w < 900.0 { w / 2.0 } else { w }, Some(icon(a, o, 38.0)), o.name().to_string(), sub, Some(o.tag()), vec![at(a, "other", 18.0, push(&p, "See it", false, Some(o.page())))], None)]));
     }
     // the right half: what it can reach, and what there's to know
     let half = if w < 760.0 { w } else { w * 0.42 };
@@ -776,18 +800,17 @@ fn days_ago(now: i64, at: i64) -> String {
     }
 }
 
-/// The other things to do with an app that's here.
-fn more<'a>(a: &App, m: &Mine, page: bool) -> E<'a, Msg> {
-    let mut l = Vec::new();
-    if page {
-        l.push(theirs::PAGE.to_string());
-    }
-    l.extend([theirs::CHECK.to_string(), theirs::FILES.to_string()]);
-    if let Some(v) = a.th.look.before.get(&m.key) {
-        l.push(format!("{}{v}", theirs::BACK_TO));
-    }
-    let k = m.key.clone();
-    choose(&a.p, l, None, "More", move |w| Msg::Th(M::Do(k.clone(), w)))
+/// "More", and what it opens under its row.
+fn more_button<'a>(a: &App, key: &str) -> E<'a, Msg> {
+    let k = format!("more:{key}");
+    let open = a.th.news.contains(&k);
+    at(a, &k, 18.0, push(&a.p, if open { "Less ▴" } else { "More ▾" }, false, Some(Msg::Th(M::News(k.clone())))))
+}
+fn more_row<'a>(a: &App, key: &str, page: bool) -> Option<E<'a, Msg>> {
+    a.th.news.contains(&format!("more:{key}")).then(|| {
+        let r = Row::with_children(theirs::more(a, key, page).into_iter().map(|(id, w, m)| at(a, &id, 18.0, push(&a.p, w, false, Some(m)))).collect::<Vec<_>>()).spacing(4.0).wrap().vertical_spacing(4.0);
+        container(r).padding(pad(8.0, 0.0, 2.0, 0.0)).into()
+    })
 }
 
 // ------------------------------------------------------------------ searching (board 52)
@@ -950,8 +973,7 @@ fn updates<'a>(a: &'a App, w: f32) -> E<'a, Msg> {
 /// "Today, 5:10 PM", "Dec 28, 5:10 PM".
 fn when(at: i64) -> String {
     let s = view::day_time_pub(at).replacen(" at ", ", ", 1);
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    big(&s)
 }
 
 // ------------------------------------------------------------------ on this PC (board 54)
@@ -977,7 +999,7 @@ fn on_this_pc<'a>(a: &'a App, w: f32) -> E<'a, Msg> {
         let sub: Vec<String> = [if size.is_empty() { size } else { format!("{size}.") }, if m.wrong.is_empty() { used } else { m.wrong.to_string() }].into_iter().filter(|s| !s.is_empty()).collect();
         let main = if m.wrong.is_empty() { push(&p, "Open", false, theirs::open(a, &m.key)) } else { push(&p, "Mend it", true, Some(Msg::Th(M::Mend(m.key.clone())))) };
         let pic = if m.key.starts_with("h:") { icon_of(a, &m.key, &m.name, 38.0) } else { picture(a, &m.icon, &m.name, 38.0) };
-        line(&p, w, Some(pic), m.name.clone(), sub.join(" "), Some(m.tag.clone()), vec![at(a, &format!("open:{}", m.key), 18.0, main), at(a, &format!("page:{}", m.key), 18.0, more(a, m, true)), at(a, &format!("rm:{}", m.key), 18.0, push(&p, "Remove", false, theirs::remove(a, &m.key)))], None)
+        line(&p, w, Some(pic), m.name.clone(), sub.join(" "), Some(m.tag.clone()), vec![at(a, &format!("open:{}", m.key), 18.0, main), more_button(a, &m.key), at(a, &format!("rm:{}", m.key), 18.0, push(&p, "Remove", false, theirs::remove(a, &m.key)))], more_row(a, &m.key, true))
     }).collect();
     c = c.push(if rows.is_empty() { none(&p, "None of these yet.", "Find some", Some(Msg::Th(M::Side(Page::Home)))) } else { card(&p, rows) });
     // room, and mending
@@ -1046,6 +1068,7 @@ fn settings<'a>(a: &'a App, w: f32) -> E<'a, Msg> {
         card(&p, vec![
             row_(Some(G::Update), "Look for updates", "", at(a, "set:every", 18.0, choose(&p, theirs::EVERY.iter().map(|(_, n)| n.to_string()).collect(), Some(every), "", |s| Msg::Th(M::Every(s))))),
             row_(None, "Update by themselves", "Never while you play", sw("auto", auto, Msg::Th(M::ByThemselves(!auto)))),
+            row_(None, "The system by itself too", "Downloads it, and it's used after a restart", sw("system", a.sys_auto, Msg::SysAuto(!a.sys_auto))),
             row_(None, "Clear out unused parts", "After each update", src("clearUnused", s.clear_unused)),
             row_(None, "Tell me when some are ready", "", sw("notify", a.prefs.notify, Msg::SetFlag("notify", !a.prefs.notify))),
             row_(None, "On a phone's internet too", "Downloads can cost money there", sw("metered", a.prefs.metered, Msg::SetFlag("metered", !a.prefs.metered))),
