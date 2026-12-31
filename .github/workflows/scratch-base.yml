@@ -205,6 +205,7 @@ jobs:
           fi
 
       - name: The pictures, on the draft release hearth-scratch-pictures
+        continue-on-error: true   # (they're in the artifact too: GitHub not taking them isn't the system being wrong)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -311,6 +312,7 @@ jobs:
             else fail=1; grep -aE 'WRONG|^BAD|Traceback|wrong:' "test-$n.log" | cut -c1-500 | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n, what is wrong::/"; echo; echo "::group::$n, all of its log"; tail -c 200000 "test-$n.log" | sed 's/^::/ ::/'; echo "::endgroup::"; tail -40 "test-$n.log" | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$n::/"; echo; fi
           done; exit $fail
       - name: The pictures, on the draft release hearth-scratch-pictures
+        continue-on-error: true   # (they're in the artifact too: GitHub not taking them isn't the system being wrong)
         if: ${{ !cancelled() }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
