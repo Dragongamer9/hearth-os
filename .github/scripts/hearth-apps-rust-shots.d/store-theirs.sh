@@ -24,7 +24,7 @@ PY
 python3 - "$SF/catalog.json" "$TW" <<'PY'
 import json, os, sys
 f, w = sys.argv[1], sys.argv[2]
-d = json.load(open(f)); os_ = json.load(open(os.path.join(w, "this-pc.json"))).get("version", "1.17")
+d = json.load(open(f)); os_ = json.load(open(os.path.join(w, "this-pc.json"))).get("hearth", "1.16")
 part = lambda i, v: {"id": i, "version": v, "os": os_, "path": i, "url": "https://github.invalid/%s.tar.gz" % i, "sha256": "ab" * 32, "size": 48000000, "notes": ["Characters with bones", "Colors straight from the picture"], "missing": ["Clothes that move"]}
 for e in d["apps"]:
     if e["id"] in ("forge", "listen", "imagine", "cleanup"): e["part"] = part("hearth-%s-app" % e["id"], "1.18.3")
