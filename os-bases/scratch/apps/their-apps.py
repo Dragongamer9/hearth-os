@@ -27,7 +27,16 @@ def main(root):
         if 'brackhorn-%s.desktop' % theirs not in there:
             missing.append('%s (for %s)' % (theirs, ours))       # nothing takes its place: it stays
             continue
-        t = re.sub(r'^NotShowIn=.*\n', '', entry(p), flags=re.M)
+        t = entry(p)
+        only = re.search(r'^OnlyShowIn=(.*)$', t, re.M)
+        if only:
+            # for the desktop from before only: that's out of this one already, and an entry may only have one of the two
+            t = t.replace(only.group(0), 'OnlyShowIn=' + ''.join(d + ';' for d in only.group(1).split(';') if d and d != 'Brackhorn'), 1)
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(t)
+            hidden.append(ours)
+            continue
+        t = re.sub(r'^NotShowIn=.*\n', '', t, flags=re.M)
         with open(p, 'w', encoding='utf-8') as f:
             f.write(t.replace('[Desktop Entry]\n', '[Desktop Entry]\nNotShowIn=Brackhorn;\n', 1))
         hidden.append(ours)

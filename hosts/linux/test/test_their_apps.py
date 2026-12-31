@@ -51,6 +51,14 @@ class TheirApps(unittest.TestCase):
         self.assertIn('image/png=brackhorn-viewer.desktop;', said)
         self.assertIn('inode/directory=brackhorn-files.desktop;', said)
 
+    def test_an_entry_for_the_desktop_from_before_only_keeps_one_of_the_two_keys(self):
+        self.put('brackhorn-files')
+        (self.apps / 'hearth-files.desktop').write_text('[Desktop Entry]\nType=Application\nName=X\nOnlyShowIn=Nimbus;Brackhorn;\n')
+        self.assertEqual(self.run_()[0], 0)
+        t = (self.apps / 'hearth-files.desktop').read_text()
+        self.assertIn('OnlyShowIn=Nimbus;\n', t)
+        self.assertNotIn('NotShowIn', t)
+
     def test_one_the_desktop_came_without_is_an_error_and_ours_stays(self):
         self.put('hearth-player')
         code, said = self.run_()
