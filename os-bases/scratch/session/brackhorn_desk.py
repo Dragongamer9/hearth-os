@@ -110,7 +110,7 @@ pc.run('echo %s | base64 -d > /run/show.sh' % base64.b64encode(b'gdbus call --se
 check('"Show in folder" is its own Files', pc.until('pgrep ' + is_('brackhorn-files'), 20), pc.run('ps -u 1000 -o args= | tail -8; tail -6 /tmp/apps.log')[0]); shot('18-show-in-folder'); pc.run('pkill ' + is_('brackhorn-files'))
 pc.key('ctrl-meta_l-o'); shot('20-keyboard'); check('the on-screen keyboard comes', pc.shows('Enter', 'Ctrl', '123'), pc.words); pc.key('ctrl-meta_l-o'); time.sleep(1)
 pc.key('meta_l-n'); shot('21-calendar'); check('and the calendar', pc.shows('alarm'), pc.words); pc.key('esc')
-pc.key('meta_l'); time.sleep(2); pc.type('terminal'); shot('19-menu-terminal'); check('one Terminal in the menu, not two', not pc.shows('Hearth Terminal'), pc.words); pc.key('esc'); pc.key('esc')
+pc.key('meta_l'); time.sleep(2); pc.type('terminal'); shot('19-menu-terminal'); check('one Terminal in the menu, not two', pc.words.count('Terminal') <= 2, pc.words); pc.key('esc'); pc.key('esc')
 print(pc.run('grep -h hearth-pc-panel /home/*/.local/share/nimbus/*.log /tmp/apps.log | tail -5')[0])
 # The Store in the look of the desktop's own apps.
 app('/usr/libexec/hearth/apps/hearth-store-app'); time.sleep(12); shot('17-store'); check('the Store has the look of the desktop\'s apps', pc.shows('On this PC', 'Store settings', 'Test versions'), pc.words); pc.key('alt-f4'); time.sleep(1)

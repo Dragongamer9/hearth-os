@@ -20,6 +20,7 @@ if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
   find "$bd/apps" -name 'brackhorn-*.desktop' -exec cp {} "$bd_bin/applications/" \;
   cp "$bd"/apps/*/*.svg "$bd_bin/applications/"
   cp "$bd/assets/wallpaper.jpg" "$bd/LICENSE" "$bd/CREDITS.md" "$bd_bin/"
+  cp "$bd"/apps/*/*.policy "$bd_bin/"
   mkdir -p "$bd_bin/wallpapers"; cp "$bd"/assets/wallpapers/*.jpg "$bd_bin/wallpapers/"
   echo "$bd_want" > "$bd_bin/built-from"
 fi
@@ -35,6 +36,8 @@ mkdir -p "$root/usr/share/icons/hicolor/scalable/apps"; install -m644 "$bd_bin"/
 install -m644 "$bd_bin/wallpaper.jpg" "$root/usr/share/brackhorn/"
 mkdir -p "$root/usr/share/brackhorn/wallpapers"; install -m644 "$bd_bin"/wallpapers/*.jpg "$root/usr/share/brackhorn/wallpapers/"
 install -m644 "$bd_bin/LICENSE" "$bd_bin/CREDITS.md" "$root/usr/share/licenses/brackhorn-desktop/"
+# (what Notepad asks for to save a file of the system)
+install -Dm644 -t "$root/usr/share/polkit-1/actions/" "$bd_bin"/*.policy
 bd_here="$(grep -aoE "$sys/usr/[[:print:]]*" "$root"/usr/lib/brackhorn/* | cut -c1-300 | sort -u | head -8 || true)"
 if [ -n "$bd_here" ]; then echo "error: Brackhorn Desktop looks for things in the build machine's folders:"; echo "$bd_here"; exit 1; fi
 echo "::notice title=Brackhorn Desktop::$(ls "$root/usr/lib/brackhorn" | wc -l) programs, $(du -sh "$root/usr/lib/brackhorn" | cut -f1)"
