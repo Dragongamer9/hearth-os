@@ -328,6 +328,18 @@ pub fn remove(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The version before that hearth-part still has, if any.
+pub fn before(id: &str) -> Option<String> {
+    let v = json(root().join(id).join("part.json"))?.get("before")?.get("version")?.as_str()?.to_string();
+    (!v.is_empty() && !v.contains('/') && root().join(id).join(&v).is_dir()).then_some(v)
+}
+/// That one again; this one is kept in turn.
+pub fn back(id: &str) -> Result<(), String> {
+    helper_run(&["previous", id])?;
+    restart_service_part(id);
+    Ok(())
+}
+
 /// Try it again: its failures are forgotten (hearth-part retry).
 pub fn retry(id: &str) -> Result<(), String> {
     helper_run(&["retry", id])

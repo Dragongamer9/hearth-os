@@ -207,6 +207,25 @@ def test_install_checks_the_sha256_and_switches_in_one_go(tmp_path, builtin):
     assert not [p for p in (tmp_path / "parts/files").iterdir() if p.name.startswith(".")]  # nothing half done left
 
 
+def test_the_version_before_comes_back_and_the_newer_one_is_kept_in_turn(tmp_path, builtin):
+    m = load(tmp_path)
+    data = tarball({"app": (b"#!/bin/sh\nexit 0\n", 0o755)})
+    m.urllib.request.urlopen = lambda url, timeout=0: Resp(data)
+    sha = hashlib.sha256(data).hexdigest()
+    m.install("files", "1.17.1", "https://x/f.tar.gz", sha, "1.17", "app")
+    with raises(SystemExit):
+        m.previous("files")  # nothing before it: said, and nothing changes
+    for v in ("1.17.2", "1.17.3", "1.17.3"):
+        m.install("files", v, "https://x/f.tar.gz", sha, "1.17", "app")
+    assert sorted(p.name for p in (tmp_path / "parts/files").iterdir()) == ["1.17.2", "1.17.3", "part.json"]
+    m.previous("files")
+    assert m.chosen("files", builtin).endswith("/parts/files/1.17.2/app")
+    m.previous("files")
+    assert m.chosen("files", builtin).endswith("/parts/files/1.17.3/app")
+    with raises(SystemExit):
+        m.previous("../files")
+
+
 def test_install_never_writes_outside_its_folder(tmp_path):
     m = load(tmp_path)
     data = tarball({"../../evil": (b"x", 0o644)})

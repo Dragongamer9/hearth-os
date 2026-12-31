@@ -134,7 +134,7 @@ fn rail_of(pg: &Page, a: &App) -> &'static str {
         Page::Updates | Page::Yours | Page::Work | Page::System => "library",
         Page::Settings => "settings",
         Page::Library => "library",
-        Page::Flatpak | Page::FlatApp(_) | Page::AppImage | Page::HubApp(_) | Page::Find(_) => "apps",
+        Page::Flatpak | Page::FlatApp(_) | Page::AppImage | Page::HubApp(_) | Page::Find(_) | Page::Cat(_) => "apps",
         Page::App(id) | Page::Repair(id) => match a.entry(id) {
             Some(e) if e.test => "tests",
             Some(e) if e.kind != Kind::Store && (e.part.is_some() || e.kind == Kind::BuiltIn) => "parts",

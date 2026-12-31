@@ -148,10 +148,18 @@ pub struct Pick {
     pub sums_url: String,
     /// It updates itself: its maker publishes the .zsync beside it (AppImageUpdate fetches only the changed parts).
     pub self_updates: bool,
+    /// What its maker wrote about this version.
+    pub notes: String,
     /// A newer test version (a pre-release with an AppImage for this PC), when there is one.
     pub test: Option<Box<Pick>>,
     /// When it was published (GitHub's date, 2026-11-30).
     pub released: String,
+}
+
+/// The first lines of a release's words, without the marks they're written with.
+fn notes_of(body: &str) -> String {
+    let l: Vec<String> = body.lines().map(|l| l.trim().trim_start_matches(['#', '*', '-', '>', ' ']).replace(['`', '*'], "")).filter(|l| !l.is_empty() && !l.starts_with('<') && !l.starts_with("http") && !l.contains("](")).take(8).collect();
+    l.join("\n").chars().take(700).collect()
 }
 
 /// From a GitHub release's JSON: its .AppImage for this PC (x86_64 / amd64, or one with no processor named; never
@@ -176,6 +184,7 @@ pub fn pick_asset(rel: &Value) -> Option<Pick> {
     Some(Pick {
         self_updates: assets.iter().any(|x| name(x).to_lowercase() == zsync),
         test: None,
+        notes: notes_of(&s(rel, "body")),
         released: s(rel, "published_at").chars().take(10).collect(),
         version: s(rel, "tag_name").trim_start_matches('v').to_string(),
         name: name(a),
@@ -330,7 +339,19 @@ pub fn install(app: &HubApp, pick: &Pick, c: &crate::net::Cancel) -> Result<Path
     }
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
-    std::fs::rename(&part, &dest).map_err(|e| format!("Couldn't put it in ~/Applications: {e}"))?;
+    let was = version_here(&slug);
+    if dest.is_file() && !was.is_empty() && was != pick.version {
+        // the one before stays beside it, so it can come back
+        let (old, v) = before_files(&slug);
+        let _ = std::fs::remove_file(&old);
+        if std::fs::rename(&dest, &old).is_ok() {
+            let _ = std::fs::write(v, &was);
+        }
+    }
+    if let Err(e) = std::fs::rename(&part, &dest) {
+        let _ = std::fs::rename(before_files(&slug).0, &dest);
+        return Err(format!("Couldn't put it in ~/Applications: {e}"));
+    }
     let icon = crate::paths::cache().join("appimage-icons").join(format!("{slug}.png"));
     if !app.icon.is_empty() {
         let _ = std::fs::create_dir_all(icon.parent().unwrap_or(Path::new("/")));
@@ -344,6 +365,64 @@ pub fn install(app: &HubApp, pick: &Pick, c: &crate::net::Cancel) -> Result<Path
         let _ = to_game_mode(&app.name, &slug, &dest, &icon);
     }
     Ok(dest)
+}
+
+fn version_here(slug: &str) -> String {
+    std::fs::read_to_string(desktop_path(slug)).ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("X-Hearth-Store-Version=").map(|v| v.trim().to_string()))).unwrap_or_default()
+}
+/// The AppImage before this one, and the note that says its version.
+fn before_files(slug: &str) -> (PathBuf, PathBuf) {
+    (folder().join(format!(".{slug}.before.AppImage")), folder().join(format!(".{slug}.before.version")))
+}
+/// The version before that's kept, if there's one.
+pub fn before(slug: &str) -> Option<String> {
+    let (f, v) = before_files(slug);
+    f.is_file().then(|| std::fs::read_to_string(v).ok()).flatten().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+/// The one before takes its place again, and this one is kept in turn.
+pub fn back(slug: &str) -> Result<String, String> {
+    let was = before(slug).ok_or("The one before isn't on this PC any more.")?;
+    let now = version_here(slug);
+    let (old, v) = before_files(slug);
+    let dest = installed_file(slug);
+    let swap = folder().join(format!(".{slug}.swap"));
+    std::fs::rename(&dest, &swap).and_then(|_| std::fs::rename(&old, &dest)).map_err(|e| {
+        let _ = std::fs::rename(&swap, &dest);
+        format!("It couldn't be put back: {e}")
+    })?;
+    let _ = std::fs::rename(&swap, &old);
+    let _ = std::fs::write(v, now);
+    if let Ok(t) = std::fs::read_to_string(desktop_path(slug)) {
+        let t: String = t.lines().map(|l| if l.starts_with("X-Hearth-Store-Version=") { format!("X-Hearth-Store-Version={was}\n") } else if l.starts_with("X-AppImage-Version=") { format!("X-AppImage-Version={was}\n") } else { format!("{l}\n") }).collect();
+        crate::files::write_atomic(&desktop_path(slug), t.as_bytes()).map_err(|e| e.to_string())?;
+    }
+    Ok(was)
+}
+/// Starts it.
+pub fn open(slug: &str) -> bool {
+    let f = installed_file(slug);
+    f.is_file() && std::process::Command::new(f).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(hearth_ui::run::reap).is_ok()
+}
+/// AppImages in the folder whose menu entry is gone.
+pub fn lost_entries() -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(folder()).into_iter().flatten().flatten().filter_map(|e| {
+        let n = e.file_name().to_string_lossy().to_string();
+        let s = n.strip_suffix(".AppImage")?.to_string();
+        (!s.starts_with('.') && !s.is_empty() && slug(&s) == s && !desktop_path(&s).exists()).then_some(s)
+    }).collect();
+    v.sort();
+    v
+}
+/// Its menu entry written again.
+pub fn mend_entry(slug: &str, app: Option<&HubApp>) -> Result<(), String> {
+    let file = file_for(slug);
+    if !file.is_file() {
+        return Err("Its file isn't on this PC any more: get it again.".into());
+    }
+    let plain = HubApp { name: slug.replace('-', " "), ..Default::default() };
+    let e = desktop_path(slug);
+    let _ = std::fs::create_dir_all(e.parent().unwrap_or(Path::new("/")));
+    crate::files::write_atomic(&e, desktop_entry(app.unwrap_or(&plain), &file, &crate::paths::cache().join("appimage-icons").join(format!("{slug}.png")), "").as_bytes()).map_err(|e| e.to_string())
 }
 
 /// Removes it: the AppImage and its menu entry. Its settings (in ~/.config) are left for if it comes back.
@@ -360,6 +439,8 @@ pub fn remove(slug: &str) -> Result<(), String> {
     w.retain(|s| s != slug);
     set_waiting(&w);
     let _ = std::fs::remove_file(desktop_path(slug));
+    let (old, v) = before_files(slug);
+    let _ = std::fs::remove_file(old).and_then(|_| std::fs::remove_file(v));
     match std::fs::remove_file(file) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

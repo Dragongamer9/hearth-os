@@ -130,6 +130,8 @@ pub struct One {
     pub game_mode: BTreeMap<String, String>,
     /// Work paused (Library's Pause): said as paused, not as failed.
     pub paused: BTreeSet<String>,
+    /// Work stopped (the Updates page's Stop): the same.
+    pub stopped: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -213,7 +215,7 @@ pub fn start(a: &App) -> Task<Msg> {
     Task::batch(t)
 }
 
-fn have() -> Task<Msg> {
+pub fn have() -> Task<Msg> {
     Task::batch([
         held(),
         Task::perform(hearth_store::net::off(|| (fh::installed_checked(), fh::updates())), |r| {
@@ -230,7 +232,7 @@ fn held() -> Task<Msg> {
 }
 
 /// Icons for a list: downloaded once into the Store's cache, then shown (Msg::Pictures keeps them).
-fn icons(urls: Vec<String>) -> Task<Msg> {
+pub fn icons(urls: Vec<String>) -> Task<Msg> {
     let urls: Vec<String> = urls.into_iter().filter(|u| u.starts_with("https://")).take(60).collect();
     if urls.is_empty() {
         return Task::none();
@@ -260,12 +262,12 @@ fn icons(urls: Vec<String>) -> Task<Msg> {
 }
 
 /// Runs a command and follows its progress lines (flatpak's "45%"), then says how it went.
-fn run_cmd(a: &mut App, key: String, label: String, src: Src, cmd: Vec<String>) -> Task<Msg> {
+pub fn run_cmd(a: &mut App, key: String, label: String, src: Src, cmd: Vec<String>) -> Task<Msg> {
     run_steps(a, key, label, src, vec![cmd])
 }
 
 /// Runs commands one after the other (stopping at the first that fails), following their progress.
-fn run_steps(a: &mut App, key: String, label: String, src: Src, cmds: Vec<Vec<String>>) -> Task<Msg> {
+pub fn run_steps(a: &mut App, key: String, label: String, src: Src, cmds: Vec<Vec<String>>) -> Task<Msg> {
     if a.one.work.contains_key(&key) {
         return Task::none();
     }
@@ -468,6 +470,9 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             return run_steps(a, format!("flat:{id}"), format!("Getting {name}'s test version"), Src::Flat, vec![fh::add_beta_cmd(scope), cmd]);
         }
         M::FlatUpdate(id) => {
+            if let Some(t) = crate::theirs::before_flat_update(a, &id) {
+                return t;
+            }
             let installs: BTreeSet<String> = match &id {
                 Some(i) => a.one.flat_ups.iter().filter(|u| &u.id == i).map(|u| u.installation.clone()).collect(),
                 None => a.one.flat_ups.iter().map(|u| u.installation.clone()).collect(),
@@ -624,6 +629,11 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::Done(key, r) => {
             a.one.work.remove(&key);
+            if a.one.stopped.remove(&key) {
+                a.note = "Stopped. What it downloaded is kept, for when you want it.".into();
+                a.note_bad = false;
+                return have();
+            }
             if a.one.paused.remove(&key) {
                 a.note = "Paused. Press Update to carry on from what's downloaded.".into();
                 a.note_bad = false;
@@ -633,6 +643,8 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 let gm = if a.one.prefs.appimage_game_mode { if hearth_store::appimagehub::waiting().iter().any(|s| s == slug) { "Goes into Game Mode the next time Steam is closed" } else { "In Game Mode" } } else { "In your apps" };
                 a.one.game_mode.insert(slug.to_string(), gm.to_string());
             }
+            let was = key.strip_prefix("hub:").and_then(|s| a.one.hub_have.iter().find(|(x, _)| x == s)).map(|(_, v)| v.clone()).unwrap_or_default();
+            crate::theirs::after_work(a, &key, r.is_ok(), &was);
             // Clear out unused shared parts after each update (Store settings; off unless turned on)
             let clear = key.starts_with("flat-up:") && r.is_ok() && a.one.prefs.clear_unused;
             if !key.starts_with("reach:") {
@@ -644,7 +656,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             if clear {
                 return Task::batch([have(), update(a, M::Unused)]);
             }
-            return have();
+            return Task::batch([have(), crate::theirs::look_again()]);
         }
         M::Tick => {}
         M::OpenUrl(u) => {
@@ -817,11 +829,11 @@ fn look_hub_updates(a: &mut App) -> Task<Msg> {
     Task::batch(tasks)
 }
 
-fn flat_name(a: &App, id: &str) -> String {
+pub fn flat_name(a: &App, id: &str) -> String {
     all_flat(a).into_iter().find(|x| x.id == id).map(|x| x.name.clone()).or_else(|| a.one.flat_have.iter().find(|h| h.id == id).map(|h| h.name.clone())).unwrap_or_else(|| id.to_string())
 }
 
-fn all_flat(a: &App) -> Vec<&FlatApp> {
+pub fn all_flat(a: &App) -> Vec<&FlatApp> {
     let mut v: Vec<&FlatApp> = a.one.flat_pop.iter().chain(a.one.flat_cats.values().flatten()).chain(a.one.flat_found.iter()).collect();
     v.sort_by(|x, y| x.id.cmp(&y.id));
     v.dedup_by(|x, y| x.id == y.id);
@@ -829,7 +841,7 @@ fn all_flat(a: &App) -> Vec<&FlatApp> {
 }
 
 /// The AppImages from here with a newer one out (only those whose newest was looked up).
-fn hub_updates(a: &App) -> Vec<(String, String)> {
+pub fn hub_updates(a: &App) -> Vec<(String, String)> {
     a.one.hub_have.iter().filter_map(|(slug, v)| match a.one.hub_new.get(slug) {
         Some(Some(p)) if !v.is_empty() && p.version != *v => Some((slug.clone(), p.version.clone())),
         _ => None,
@@ -1325,7 +1337,7 @@ fn side_card<'a>(a: &App, inner: E<'a, Msg>) -> E<'a, Msg> {
     container(inner).padding(z(28.0)).width(Length::Fill).style(look::bx(Pal::a(Color::WHITE, 0.03), z(20.0), Some((tn.line, 1.0)))).into()
 }
 
-fn reach_glyph(what: &str) -> G {
+pub fn reach_glyph(what: &str) -> G {
     match what {
         "The internet" => G::Wifi,
         "Controllers and devices" => G::Pad,

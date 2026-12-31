@@ -8,6 +8,7 @@ apps or desktops, in your home folder, used instead of the one built into Hearth
     hearth-part ok <id>                              it started fine (it ran a while)
     hearth-part install <id> <version> <url> <sha256> <os> <inner path>
                                                      the Store installing a copy (a .tar.gz of the app's files)
+    hearth-part previous <id>                        the version before, which is kept (once more: this one again)
     hearth-part retry <id>                           try a copy that failed again (its failures forgotten)
     hearth-part remove <id>                          back to the built-in one for good (the copy goes to the Trash)
     hearth-part status [<id>]                        what's installed, as JSON
@@ -243,10 +244,13 @@ def install(pid, version, url, sha256, made_for, inner):
         if os.path.exists(dest):
             shutil.rmtree(dest)
         os.replace(unpack, dest)
-        old = (info(pid) or {}).get("version")
+        was = info(pid) or {}
+        old = was.get("version")
+        before = {k: v for k, v in (was if old != version else was.get("before") or {}).items() if k != "before"}
+        old = before.get("version")
         _write_json(os.path.join(base, "part.json"),
                     {"id": pid, "version": version, "os": made_for, "path": inner, "sha256": sha256.lower(),
-                     "url": url, "installed": int(time.time()), "previous": old if old != version else None})
+                     "url": url, "installed": int(time.time()), "previous": old, "before": before or None})
         # A new version starts with a clean slate; this sign-in's "failed" is for the old one.
         try:
             os.unlink(os.path.join(RUN, f"hearth-part-{pid}.failed"))
@@ -263,6 +267,17 @@ def install(pid, version, url, sha256, made_for, inner):
             except OSError:
                 pass
         shutil.rmtree(unpack, ignore_errors=True)
+
+
+def previous(pid):
+    """The version before takes this one's place, and this one is kept in turn."""
+    now = info(pid) if _safe_id(pid) else None
+    was = (now or {}).get("before") or {}
+    if not _safe_id(was.get("version") or "") or not os.path.isdir(os.path.join(ROOT, pid, was["version"])):
+        raise SystemExit("hearth-part: the version before isn't on this PC any more")
+    _write_json(os.path.join(ROOT, pid, "part.json"),
+                dict(was, installed=int(time.time()), previous=now.get("version"), before={k: v for k, v in now.items() if k != "before"}))
+    retry(pid)
 
 
 def remove(pid):
@@ -314,6 +329,9 @@ def main(argv):
         return 0
     if cmd == "retry" and len(argv) == 3:
         retry(argv[2])
+        return 0
+    if cmd == "previous" and len(argv) == 3:
+        previous(argv[2])
         return 0
     if cmd == "remove" and len(argv) == 3:
         remove(argv[2])

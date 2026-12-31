@@ -21,6 +21,7 @@ pub mod check;
 pub mod deb;
 pub mod files;
 pub mod flathub;
+pub mod lately;
 pub mod net;
 pub mod opens;
 pub mod parts;

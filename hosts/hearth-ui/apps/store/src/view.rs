@@ -172,6 +172,13 @@ pub fn with_signin_strip<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
 }
 
 pub fn targets(a: &App) -> Vec<Target> {
+    if crate::theirs::on() {
+        return crate::theirs::targets(a);
+    }
+    old_targets(a)
+}
+
+pub fn old_targets(a: &App) -> Vec<Target> {
     let mut v = page_targets(a);
     if signin_strip_here(a) {
         for t in &mut v {
@@ -327,7 +334,7 @@ fn page_targets(a: &App) -> Vec<Target> {
                 }
             }
         }
-        Page::Apps | Page::Tests | Page::System => {}
+        Page::Apps | Page::Tests | Page::System | Page::Cat(_) => {}
         Page::Flatpak | Page::FlatApp(_) | Page::AppImage | Page::HubApp(_) | Page::Find(_) | Page::Library => v.extend(crate::one::targets(a)),
         Page::Repair(_) => {
             v.push(tg("repair-now", 0, Some(Msg::RepairNow)));
@@ -338,6 +345,9 @@ fn page_targets(a: &App) -> Vec<Target> {
 }
 
 pub fn first_target(a: &App) -> String {
+    if crate::theirs::on() {
+        return crate::theirs::first(&crate::theirs::targets(a));
+    }
     // (a page starts where it always did; Up goes to "Session isn't used yet")
     targets(a).iter().find(|t| t.id != "signin-strip").map(|t| t.id.clone()).unwrap_or_default()
 }
@@ -363,7 +373,7 @@ fn ago(a: &App, ts: i64) -> String {
     }
 }
 
-fn ago_long(a: &App, ts: i64) -> String {
+pub fn ago_long(a: &App, ts: i64) -> String {
     let d = (a.now - ts).max(0);
     if d < 60 {
         "just now".into()
@@ -429,6 +439,7 @@ fn page_name(pg: &Page, a: &App) -> String {
         Page::AppImage | Page::HubApp(_) => "AppImage".into(),
         Page::Find(w) => format!("“{w}”"),
         Page::Library => "Library".into(),
+        Page::Cat(c) => c.clone(),
     }
 }
 
@@ -549,6 +560,10 @@ pub fn shown(a: &App) -> E<'_, Msg> {
 }
 
 pub fn view(a: &App) -> E<'_, Msg> {
+    if crate::theirs::on() {
+        look::follow(&a.p);
+        return crate::theirs_ui::view(a);
+    }
     look::follow(&a.p);   // Rooms (board 9): the room's colour for what's selected and the main buttons
     let p = a.p;
     let tn = tone(&p);
@@ -594,7 +609,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
 }
 
 /// The ⋯ menu and the uninstall dialog, over the page (the sidebar stays as it is, as in store-2 and store-6).
-fn overlays<'a>(a: &'a App, area: E<'a, Msg>) -> E<'a, Msg> {
+pub fn overlays<'a>(a: &'a App, area: E<'a, Msg>) -> E<'a, Msg> {
     let area = if a.menu { stack![area, menu(a)].into() } else { area };
     match &a.dlg {
         Some(_) => ui::dialog(area, uninstall_dialog(a), Some(Msg::DlgCancel)),
@@ -602,7 +617,7 @@ fn overlays<'a>(a: &'a App, area: E<'a, Msg>) -> E<'a, Msg> {
     }
 }
 
-fn page_body(a: &App) -> E<'_, Msg> {
+pub fn page_body(a: &App) -> E<'_, Msg> {
     let content: E<Msg> = match &a.page {
         Page::Home => home(a),
         Page::Apps => w11::apps(a),
@@ -627,6 +642,7 @@ fn page_body(a: &App) -> E<'_, Msg> {
         Page::HubApp(s) => crate::one::hub_app(a, s),
         Page::Find(w) => crate::one::find(a, w),
         Page::Library => crate::one::library(a),
+        Page::Cat(_) => crate::one::flatpak(a),
     };
     if a.note.is_empty() {
         content

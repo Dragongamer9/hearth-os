@@ -97,6 +97,8 @@ pub struct Details {
     pub version: String,
     pub released: u64,
     pub homepage: String,
+    /// What its maker says is new in this version.
+    pub notes: String,
     /// Flathub's own sizes (its summary): the download and what it takes on disk, 0 when it didn't say.
     pub download_size: u64,
     pub installed_size: u64,
@@ -117,6 +119,7 @@ pub fn parse_details(v: &Value) -> Details {
         version: rel.map(|r| s(r, "version")).unwrap_or_default(),
         released: rel.and_then(|r| r["timestamp"].as_str().and_then(|t| t.parse().ok()).or_else(|| r["timestamp"].as_u64())).unwrap_or(0),
         homepage: v["urls"]["homepage"].as_str().unwrap_or("").to_string(),
+        notes: rel.map(|r| plain(&s(r, "description"))).unwrap_or_default(),
         download_size: 0,
         installed_size: 0,
     }
@@ -368,6 +371,21 @@ pub fn category(name: &str) -> Vec<FlatApp> {
     all.dedup_by(|a, b| a.id == b.id);
     all
 }
+/// One page of a category, and how many apps Flathub has in it altogether (one of the Store's may be two of Flathub's).
+pub fn category_page(name: &str, page: u32) -> (Vec<FlatApp>, u64) {
+    let paths: Vec<String> = match CATEGORIES.iter().find(|(n, _)| *n == name) {
+        Some((_, cats)) => cats.iter().map(|c| format!("/collection/category/{c}?page={page}&per_page=48")).collect(),
+        None => vec![format!("/collection/popular?page={page}&per_page=48")],
+    };
+    let (mut all, mut total) = (Vec::new(), 0);
+    for v in paths.iter().filter_map(|p| get(p)) {
+        let l = parse_hits(&v);
+        total += v["totalHits"].as_u64().unwrap_or(l.len() as u64);
+        all.extend(l);
+    }
+    all.sort_by(|a, b| b.installs_month.cmp(&a.installs_month));
+    (all, total)
+}
 pub fn details(id: &str) -> Option<Details> {
     let mut d = valid_id(id).then(|| get(&format!("/appstream/{id}")).map(|v| parse_details(&v))).flatten()?;
     if let Some(sm) = get(&format!("/summary/{id}")) {
@@ -441,6 +459,55 @@ pub fn held_words(held: &Option<Vec<String>>) -> Option<(String, &'static str)> 
     }
 }
 
+/// Which build of an app is here now (its commit), so it can come back after an update.
+pub fn commit_of(id: &str, scope: Scope) -> Option<String> {
+    if !valid_id(id) || crate::paths::fixture().is_some() {
+        return None;
+    }
+    let c = crate::net::run_short(10, &["flatpak", "info", scope.flag(), "--show-commit", id])?.trim().to_string();
+    is_commit(&c).then_some(c)
+}
+fn is_commit(c: &str) -> bool {
+    c.len() == 64 && c.bytes().all(|b| b.is_ascii_hexdigit())
+}
+/// That build again (Flathub keeps the ones before).
+pub fn back_cmd(id: &str, commit: &str, scope: Scope) -> Option<Vec<String>> {
+    (valid_id(id) && is_commit(commit)).then(|| v(&["flatpak", "update", scope.flag(), "--noninteractive", "-y", &format!("--commit={commit}"), id]))
+}
+/// Its files put in again from where it came from; what you made in it stays.
+pub fn mend_cmd(id: &str, origin: &str, scope: Scope) -> Option<Vec<String>> {
+    let from = if origin.is_empty() || !origin.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) || origin.starts_with('-') { "flathub" } else { origin };
+    valid_id(id).then(|| v(&["flatpak", "install", scope.flag(), "--noninteractive", "-y", "--reinstall", from, id]))
+}
+/// The shared parts on this PC, with what each takes.
+pub fn shared_here() -> Vec<(String, String)> {
+    let t = match crate::paths::fixture() {
+        Some(f) => std::fs::read_to_string(f.join("flatpak-shared.txt")).ok(),
+        None => on_path("flatpak").then(|| crate::net::run_short(15, &["flatpak", "list", "--runtime", "--columns=application,size"])).flatten(),
+    };
+    t.unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).collect()
+}
+/// The shared parts no app uses any more. flatpak lists them before it asks whether to clear them out; without a terminal it answers no itself,
+/// so nothing goes here.
+pub fn unused() -> Vec<String> {
+    if let Some(f) = crate::paths::fixture() {
+        return parse_unused(&std::fs::read_to_string(f.join("flatpak-unused.txt")).unwrap_or_default());
+    }
+    if !on_path("flatpak") {
+        return Vec::new();
+    }
+    let o = std::process::Command::new("timeout").args(["20", "flatpak", "uninstall", "--user", "--unused"]).env("LC_ALL", "C").stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
+    o.map(|o| parse_unused(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+}
+fn parse_unused(t: &str) -> Vec<String> {
+    t.lines().filter_map(|l| {
+        let mut w = l.split_whitespace();
+        let n = w.next()?.strip_suffix('.')?;
+        let id = w.find(|x| !x.starts_with('['))?;
+        (n.bytes().all(|b| b.is_ascii_digit()) && valid_id(id)).then(|| id.to_string())
+    }).collect()
+}
+
 /// A program on the PATH (a file).
 fn on_path(name: &str) -> bool {
     std::env::var_os("PATH").map(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file())).unwrap_or(false)
@@ -456,6 +523,15 @@ pub fn updates() -> Vec<Update> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_build_comes_back_only_by_its_whole_number() {
+        let c = "a".repeat(64);
+        assert_eq!(back_cmd("org.a.B", &c, Scope::Me).unwrap().last().unwrap(), "org.a.B");
+        assert!(back_cmd("org.a.B", "abc", Scope::Me).is_none() && back_cmd("--evil", &c, Scope::Me).is_none());
+        assert!(mend_cmd("org.a.B", "--evil", Scope::Me).unwrap().contains(&"flathub".to_string()));
+        assert_eq!(parse_unused("\nThese runtimes in installation 'user' are pinned:\n        ID        Branch  Op\n 1.  org.gnome.Platform   47   r\n 2. [-] org.kde.Platform 6.7 r\nProceed with these changes? [Y/n]: n\n"), ["org.gnome.Platform", "org.kde.Platform"]);
+    }
 
     #[test]
     fn updates_that_wait_are_said_until_somebody_has_chosen() {

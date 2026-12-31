@@ -18,6 +18,8 @@ mod one;
 mod pad;
 mod bar;
 mod signin_live;
+mod theirs;
+mod theirs_ui;
 mod update_all;
 mod view;
 mod w11;
@@ -68,6 +70,8 @@ pub enum Page {
     HubApp(String),
     Find(String),
     Library,
+    /// A category from every place together (theirs.rs; "": all of them).
+    Cat(String),
 }
 
 /// The pages in the sidebar (and LB / RB's order).
@@ -137,6 +141,8 @@ pub enum Msg {
     Describe(hearth_ui::describe::DMsg),
     /// The new window's pages and their work (one.rs).
     One(one::M),
+    /// The Store in the style of Brackhorn Desktop's own apps (theirs.rs).
+    Th(theirs::M),
     /// Edit layout right there (a right-click on a part, Store settings' Edit layout): Arrange on this block page, with
     /// this part picked
     EditAt(&'static str, Option<&'static str>),
@@ -343,6 +349,7 @@ pub struct App {
     pub refused: BTreeMap<String, String>,
     /// Flatpak and AppImage: what's on Flathub and AppImageHub, what's here, what's being done (one.rs).
     pub one: one::One,
+    pub th: theirs::Th,
     /// Steam's Get: how far it is, whether the last try failed, and what this PC misses for it.
     pub steam_far: steam::Far,
     pub steam_failed: bool,
@@ -414,6 +421,7 @@ fn page_of(s: &str) -> Page {
         "flatpak" => Page::Flatpak,
         "appimage" => Page::AppImage,
         "store-library" => Page::Library,
+        x if x.starts_with("cat:") => Page::Cat(x[4..].to_string()),
         x if x.starts_with("flatpak:") => Page::FlatApp(x[8..].to_string()),
         x if x.starts_with("appimage:") => Page::HubApp(x[9..].to_string()),
         x if x.starts_with("find:") => Page::Find(x[5..].to_string()),
@@ -429,7 +437,7 @@ impl App {
         let here = here_ids(&cat.apps);
         let mut a = App {
             describe: hearth_ui::describe::Describe::new("store", "Hearth Store").with_pages(view::BLOCKS).with_kit(&view::KIT),
-            p: hearth_ui::theme::load(),
+            p: theirs::pal(hearth_ui::theme::load()),
             seen: release::read_seen(),
             prefs: prefs::load(),
             inst: BTreeMap::new(),
@@ -480,6 +488,7 @@ impl App {
             decky_busy: false,
             sys_parts: parts::system_status(),
             refused: BTreeMap::new(),
+            th: theirs::Th { most: theirs::STEP, ..Default::default() },
             one: one::One { flat_held: Some(Vec::new()), ..Default::default() },
             steam_far: Default::default(),
             steam_failed: false,
@@ -496,6 +505,7 @@ impl App {
         a.one.flat_loading = a.one.prefs.flathub;
         a.one.hub_loading = a.one.prefs.appimagehub;
         tasks.push(one::start(&a));
+        tasks.push(theirs::look_again());
         // The only store on this PC: Flatpak and AppImage files open here; AppImages waiting for Game Mode go in now
         // if Steam is closed (not in CI's pretend world).
         if paths::fixture().is_none() {
@@ -530,6 +540,7 @@ impl App {
                 Page::FlatApp(id) => tasks.push(one::update(&mut a, one::M::OpenFlat(id))),
                 Page::Find(w) => tasks.push(one::update(&mut a, one::M::FindWord(w))),
                 Page::Library => tasks.push(one::update(&mut a, one::M::Library)),
+                Page::Cat(_) => tasks.push(theirs::update(&mut a, theirs::M::Side(pg.clone()))),
                 _ => {}
             }
             tasks.push(a.go(pg));
@@ -1009,7 +1020,7 @@ impl App {
         });
         // Update all stays on the page you're on (every update's bar is in the page's head); one app's own Update
         // opens its progress page.
-        if !self.all {
+        if !self.all && !theirs::stays(kind) {
             if self.page != Page::Work {
                 self.trail.push(self.page.clone());
             }
@@ -1030,6 +1041,10 @@ impl App {
 
     fn job_fail(&mut self, why: String) {
         self.all = false;
+        if theirs::on() {
+            let name = self.job_entry().map(|(_, e)| e.name).unwrap_or_default();
+            self.say(format!("{name}: {why}"), true);
+        }
         if let Some(j) = self.job.as_mut() {
             j.error = why;
         }
@@ -1295,8 +1310,9 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             };
         }
         Msg::EditAt(page, pick) => return hearth_ui::arrange::edit_at(&mut a.describe, page, pick).map(Msg::Describe),
-        Msg::Theme => a.p = hearth_ui::theme::load(),
+        Msg::Theme => a.p = theirs::pal(hearth_ui::theme::load()),
         Msg::One(m) => return one::update(a, m),
+        Msg::Th(m) => return theirs::update(a, m),
         Msg::Key(ev) => return key(a, ev),
         Msg::Pad(b) => return pad_press(a, b),
         Msg::Drag => return win::drag(),
@@ -1491,6 +1507,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 format!("{} is on {}: it opens with it next time.", e.name, pt.version)
             };
             let test = e.test;
+            a.th.from.insert(id.clone(), a.part_version(&e));
             return Task::perform(net::off(move || parts::install_channel(&pt, test).map(|secs| (done, secs))), move |r| Msg::PartUpdated(id.clone(), r.unwrap_or_else(|| Err("The update stopped; nothing changed.".into()))));
         }
         Msg::PartUpdated(id, r) => {
@@ -1501,11 +1518,14 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         a.read_installed();
                         let v = a.part_version(&e);
                         system::add_history(&format!("{} {v}", e.short), files::now());
+                        if let Some(was) = a.th.from.remove(&id) {
+                            theirs::note(format!("h:{id}"), e.short.clone(), was, v.clone());
+                        }
                         a.done_now.retain(|d| d.id != id);
                         signin_look_again();
                         a.done_now.push(DoneNow { id: id.clone(), title: format!("{} {v}", e.short), line: done_line(&e, secs) });
                     }
-                    return update(a, Msg::PartDone(id, Ok(said)));
+                    return Task::batch([update(a, Msg::PartDone(id, Ok(said))), theirs::look_again()]);
                 }
                 Err(s) => return update(a, Msg::PartDone(id, Err(s))),
             }
@@ -1992,7 +2012,18 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if let Some((_, e)) = a.job_entry().filter(|(_, e)| kept && !ok && e.deb.is_some()) {
                 a.say(format!("{} is installed, but it didn't stay open. The version from before is still here: open {} again, and the old one goes once it works.", e.name, e.name), true);
             }
-            a.focus = "open".into();
+            if theirs::on() {
+                if let Some((j, e)) = a.job_entry() {
+                    if a.note.is_empty() || !a.note_bad {
+                        a.say(format!("{} is on this PC.", e.name), false);
+                    }
+                    if !j.from.is_empty() {
+                        theirs::note(format!("h:{}", e.id), e.short.clone(), j.from.clone(), j.rel.version.clone());
+                    }
+                }
+            } else {
+                a.focus = "open".into();
+            }
             // Update all: the next one.
             if a.all {
                 let done = a.job.as_ref().map(|j| j.id.clone()).unwrap_or_default();
@@ -2138,7 +2169,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Uninstalled(id, r) => {
             a.read_installed();
             let name = a.entry(&id).map(|e| e.name.clone()).unwrap_or_default();
-            let t = a.go(Page::Home);
+            let t = if theirs::on() { Task::batch([one::have(), theirs::look_again()]) } else { a.go(Page::Home) };
             match r {
                 Ok(0) => a.say(format!("{name} was uninstalled. Its settings and data are still in your home folder."), false),
                 Ok(_) => a.say(format!("{name} was uninstalled, and its settings and data are in the Trash."), false),
@@ -2190,6 +2221,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::SearchFocus => {
+            if theirs::on() {
+                a.one.find_open = true;
+                return operation::focus(one::FIND_ID);
+            }
             // (a narrow bar has only the icon: its box opens first)
             a.one.find_open = a.one.find_icon.get();
             return operation::focus(one::FIND_ID);
@@ -2518,6 +2553,8 @@ fn pad_press(a: &mut App, b: pad::Button) -> Task<Msg> {
             }
         }
         P::Y => y_action(a),
+        P::Lb if theirs::on() => { let m = theirs::step(a, -1); update(a, m) }
+        P::Rb if theirs::on() => { let m = theirs::step(a, 1); update(a, m) }
         P::Lb if one::is_one_page(&a.page) || matches!(a.page, Page::Apps) => { let m = one::src_step(a, -1); update(a, m) }
         P::Rb if one::is_one_page(&a.page) || matches!(a.page, Page::Apps) => { let m = one::src_step(a, 1); update(a, m) }
         P::Lb => page_step(a, -1),
