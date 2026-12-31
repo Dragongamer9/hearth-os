@@ -54,6 +54,8 @@ print('ANSWERS %d worst %.2f missed %d' % (n, worst, none))
 
 def answers(what, seconds, during=None):
     """Mantel is asked all the while `during` happens."""
+    # (the answer from the time before is gone first: read as this one's, it was empty by the time it was looked at)
+    pc.run('rm -f /tmp/ping.out')
     pc.run(as_me('python3 /tmp/ping.py %g' % seconds) + ' > /tmp/ping.out 2>&1 &')
     if during:
         during()
