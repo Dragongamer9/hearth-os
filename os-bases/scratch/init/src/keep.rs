@@ -40,6 +40,8 @@ use crate::{drives, etc, gpt, slots};
 pub const FROM_STICK: &str = "/run/hearth/from-stick";
 /// The drives locked, one a line: "nvme0n1 3" (its name, and the kernel's number for this drive having that name).
 pub const LOCKED: &str = "/run/hearth/locked-drives";
+/// Held by whoever is locking or unlocking (turn()).
+const TURN: &str = "/run/hearth/locking-drives";
 /// Drives opened for writing and not closed properly yet, by their number.
 const NOTES: &str = "/var/lib/hearth/drives-open.json";
 
@@ -152,6 +154,13 @@ fn set_ro(disk: &str, on: bool) -> std::io::Result<()> {
     if unsafe { libc::ioctl(f.as_raw_fd(), 0x125D as _, &v) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
 
+/// Whoever locks or unlocks drives does it alone, until this is dropped. Without it, hearth-drives (which looks every second) could read that
+/// nothing is being installed, and lock the installer's drive again right after that unlocked it: "Operation not permitted" (Dec 30, 2026).
+fn turn(file: &Path) -> Option<std::fs::File> {
+    let f = std::fs::File::options().create(true).truncate(false).write(true).open(file).ok()?;
+    (unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) } == 0).then_some(f)
+}
+
 /// Locks every drive of the PC's that isn't yet. Called first thing at the start, and by hearth-drives before it opens anything.
 /// What was done, and what couldn't be.
 pub fn lock_others() -> Vec<String> {
@@ -159,6 +168,8 @@ pub fn lock_others() -> Vec<String> {
         return Vec::new();
     }
     let Some(ours) = slots::our_disk() else { return Vec::new() };
+    let _turn = turn(Path::new(TURN));
+    // (read only once it's our turn: the installer says which drive before it takes its own)
     let installing = read(crate::install::BUSY);
     let (mut list, mut said) = (read(LOCKED), Vec::new());
     let before = list.clone();
@@ -189,7 +200,9 @@ pub fn lock_others() -> Vec<String> {
 pub struct Unlocked(Option<String>);
 
 impl Unlocked {
+    /// `install::BUSY` names this drive already: whoever looks after this leaves it unlocked.
     pub fn new(disk: &str) -> std::io::Result<Unlocked> {
+        let _turn = turn(Path::new(TURN));
         if !locked(disk) {
             return Ok(Unlocked(None));
         }
@@ -553,6 +566,32 @@ pub fn a_systems_own(kind: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drive_isnt_locked_again_under_the_installer() {
+        // One looks (reads who's installing, then locks); the other says it's installing, then unlocks. Whatever the timing, it ends unlocked.
+        let d = std::env::temp_dir().join(format!("hearth-turn-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (file, busy, lock) = (d.join("turn"), d.join("busy"), d.join("locked"));
+        for n in 0..40 {
+            let _ = std::fs::remove_file(&busy);
+            let look = {
+                let (file, busy, lock) = (file.clone(), busy.clone(), lock.clone());
+                std::thread::spawn(move || {
+                    let _turn = turn(&file).unwrap();
+                    let installing = busy.exists();
+                    std::thread::sleep(std::time::Duration::from_millis(4));
+                    if !installing { std::fs::write(&lock, "1").unwrap(); }
+                })
+            };
+            std::thread::sleep(std::time::Duration::from_micros(n * 100));
+            std::fs::write(&busy, "x").unwrap();
+            { let _turn = turn(&file).unwrap(); let _ = std::fs::remove_file(&lock); }
+            look.join().unwrap();
+            assert!(!lock.exists(), "locked again, try {n}");
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn everything_but_the_stick_is_locked() {
