@@ -168,13 +168,29 @@ def same_source(f, sha):
     return tar_inside(f) in {w[1] for w in rows('sources/inside.list') if w[0] == sha}
 
 
+def unwrap(f, sha):
+    """A server packed the recorded file once more on its way here (gzip round a .tar.bz2): it's taken out of that again."""
+    with open(f, 'rb') as s:
+        if s.read(2) != b'\x1f\x8b' or tar_inside(f) != sha:
+            return False
+    with gzip.open(f) as s, open(f + '.part', 'wb') as t:
+        shutil.copyfileobj(s, t)
+    os.rename(f + '.part', f)
+    return True
+
+
 def fetch(p, to):
     f = os.path.join(to, hashlib.sha1(p.url.encode()).hexdigest()[:8] + '-' + urllib.parse.unquote(p.url.split('/')[-1]))
     if not os.path.exists(f):
-        r = subprocess.run(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', '-o', f + '.part', p.url], capture_output=True, text=True)
+        # GNU's own server is away now and then: its mirrors have the same files. (what came is held against its recorded checksum below)
+        for url in [p.url] + ([p.url.replace('https://ftp.gnu.org/gnu/', 'https://ftpmirror.gnu.org/gnu/')] if p.url.startswith('https://ftp.gnu.org/gnu/') else []):
+            r = subprocess.run(['curl', '-fsSL', '--connect-timeout', '30', '--retry', '5', '--retry-all-errors', '-o', f + '.part', url], capture_output=True, text=True)
+            if not r.returncode:
+                break
         if r.returncode:
             raise OSError("%s %s didn't download: %s" % (p.name, p.version, r.stderr.strip()[-200:]))
         os.rename(f + '.part', f)
+    unwrap(f, p.sha)
     h = hashlib.sha256()
     with open(f, 'rb') as s:
         for b in iter(lambda: s.read(1 << 20), b''):
