@@ -90,6 +90,7 @@ on hearth-app-history.timer       Task Manager › App history
 there hearth-tidy.service
 on hearth-tidy.timer              Settings › System › Clean up by itself: once a month, when it's on
 there hearth-quiet-room.service
+there brackhorn-access.service      Settings, Accessibility: one sound for both ears, the reader and contrast, put back at sign-in
 there hearth-net-today.service
 on hearth-net-today.timer         how much you downloaded today
 there hearth-restore-points.service
