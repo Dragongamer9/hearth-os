@@ -32,6 +32,7 @@ import hearth_settings_io as sio  # noqa: E402
 
 SYS = os.environ.get('HEARTH_PANEL_SYS', '/sys')
 PROC = os.environ.get('HEARTH_PANEL_PROC', '/proc')
+OS_RELEASE = os.environ.get('HEARTH_PANEL_OS', '/etc/os-release')
 CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
 ADMIN = '/usr/libexec/nimbus/hearth-admin'
 
@@ -318,12 +319,16 @@ class System(Page):
             power.append(row('Go to sleep', 'After nobody has used the PC for a while', lists('sleep', [minutes(n) for n in self.sleeps], self.sleeps.index(after))))
             power.append(row('The power button', '', lists('button', [t for _, t in BUTTONS], next((i for i, (b, _) in enumerate(BUTTONS) if b == view.get('power_button')), None))))
         tidy = self.slow['tidy']
-        return [card(row(name, 'Brackhorn OS. ' + how, button('rename', 'Rename'), icon='pc'), row('Processor', self.cpu(), *percent(busy)),
+        return [card(row(name, '%s. %s' % (self.version(), how), button('rename', 'Rename'), icon='pc'), row('Processor', self.cpu(), *percent(busy)),
                      row('Graphics', gpu or 'None found', *percent(gpu_busy)), row('Memory', mem, note(used))),
                 heading('Storage'),
                 card(d and row('This PC (C:)', '%s free of %s' % (round_gb(d[0], True), round_gb(d[1], True)), button('space', 'See what takes space'), icon='folder'),
                      row('Clean up by itself', 'Old downloads and leftovers, once a month', switch('tidy', tidy.get('on'), 'on' in tidy))),
                 heading('Power'), card(*power)]
+
+    def version(self):
+        m = re.search(r'^VERSION_ID="?([\w.+-]+)', read(OS_RELEASE), re.M)
+        return 'Brackhorn OS' + (' ' + m.group(1) if m else '')
 
     def name(self):
         return read(PROC + '/sys/kernel/hostname') or socket.gethostname()

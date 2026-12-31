@@ -24,7 +24,7 @@ fn first(fresh: bool) -> Vec<Event> {
     let cpu = text("/proc/cpuinfo").lines().find_map(|l| l.strip_prefix("model name")).map(|l| l.trim_start_matches([' ', '\t', ':']).to_string()).unwrap_or_default();
     let mem = text("/proc/meminfo").lines().find_map(|l| l.strip_prefix("MemTotal:")).and_then(|l| l.trim().split(' ').next().and_then(|n| n.parse::<u64>().ok())).unwrap_or(0) >> 10;
     vec![
-        Event::new("start", Level::Info, &format!("a new start: {} {}, kernel {}", os("PRETTY_NAME="), os("BUILD_ID="), text("/proc/sys/kernel/osrelease"))),
+        Event::new("start", Level::Info, &format!("a new start: {} {}, kernel {}", os("PRETTY_NAME="), os("VERSION_ID="), text("/proc/sys/kernel/osrelease"))),
         Event::new("start", Level::Info, &format!("this PC: {} {}, firmware {} {}, {cpu}, {mem} MB of memory", id("sys_vendor"), id("product_name"), id("bios_vendor"), id("bios_version"))),
     ]
 }

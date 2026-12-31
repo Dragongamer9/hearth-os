@@ -40,13 +40,14 @@ class Pages(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.d = pathlib.Path(d.name)
         env = mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': d.name + '/c', 'XDG_STATE_HOME': d.name + '/s', 'XDG_DATA_HOME': d.name + '/d', 'XDG_CACHE_HOME': d.name + '/k', 'HOME': d.name,
-                                           'HEARTH_PANEL_SYS': d.name + '/sys', 'HEARTH_PANEL_PROC': d.name + '/proc', 'HEARTH_QUIET_PLUGIN': d.name + '/quiet.so'})
+                                           'HEARTH_PANEL_SYS': d.name + '/sys', 'HEARTH_PANEL_PROC': d.name + '/proc', 'HEARTH_PANEL_OS': d.name + '/os-release', 'HEARTH_QUIET_PLUGIN': d.name + '/quiet.so'})
         env.start()
         self.addCleanup(env.stop)
         self.p = load(SHELL / 'hearth-pc-panel', 'hearth_pc_panel_t')
         self.said, self.ran, self.answers = [], [], {}
         self.p.run = self.run_
         self.put('proc/sys/kernel/hostname', 'chris-pc\n')
+        self.put('os-release', 'NAME="Hearth"\nVERSION="1.0"\nVERSION_ID="1.0"\n')
         self.p.shutil = mock.Mock(which=lambda n: '/bin/' + n)
         self.p.time = mock.Mock(time=time.time, sleep=lambda s: None)
 
@@ -154,7 +155,7 @@ class Pages(unittest.TestCase):
         r = rows(b)
         self.assertEqual(headings(b), ['Storage', 'Power'])
         self.assertEqual(list(r), ['chris-pc', 'Processor', 'Graphics', 'Memory', 'This PC (C:)', 'Clean up by itself', 'Power mode', 'Go to sleep', 'The power button'])
-        self.assertEqual(r['chris-pc']['sub'], 'Brackhorn OS. Everything is fine.')
+        self.assertEqual(r['chris-pc']['sub'], 'Brackhorn OS 1.0. Everything is fine.')
         self.assertEqual((r['Processor']['sub'], r['Processor']['controls'][0]['text']), ('12 cores, 24 threads', '14% busy'))
         self.assertEqual((r['Graphics']['sub'], r['Graphics']['controls'][0]['text']), ('Nvidia GeForce RTX 5070, 12 GB', '3% busy'))
         self.assertEqual((r['Memory']['sub'], r['Memory']['controls'][0]['text']), ('32 GB', '9 GB in use'))

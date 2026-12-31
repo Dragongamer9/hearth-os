@@ -51,7 +51,7 @@ class Parity(unittest.TestCase):
     def test_hearths_plugins_know_this_system(self):
         """Hearth Sync, Link and Music do nothing on a system that isn't called Hearth: it was renamed once, and they were off (Dec 27, 2026)."""
         root = pathlib.Path(__file__).resolve().parents[3]
-        line = re.search(r"^printf '(NAME=.*)' > \"\$root/etc/os-release\"", (root / 'os-bases/scratch/build.sh').read_text(), re.M)[1].replace('\\n', '\n')
+        line = re.search(r"^printf '(NAME=.*)' .*> \"\$root/etc/os-release\"", (root / 'os-bases/scratch/build.sh').read_text(), re.M)[1].replace('\\n', '\n')
         sys.path.insert(0, str(root / 'hosts/decky-shared'))
         import hearth_only
         self.assertTrue(hearth_only.is_hearth_release(hearth_only.parse_os_release(line)), line)

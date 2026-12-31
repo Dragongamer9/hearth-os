@@ -25,6 +25,8 @@ out="$(realpath "$1")"; disk="$2"; state="$3"; b="$4"; more_a="${5:-}"
 work="$(mktemp -d)"
 trap 'rm -rf "${work:?}"' EXIT
 real="${HEARTH_REAL:-}"
+# A stick says which version it is (VERSION: the owner's number), and so does the PC it's installed on.
+if [ -n "$real" ]; then SYSTEM_VERSION="${SYSTEM_VERSION:-$(tr -d '[:space:]' < "$(dirname "$0")/VERSION")}"; fi
 # In sectors (512 bytes): EFI 512 MiB, slots 5 GiB each (6 on a stick: all of it fits one sold as 16 GB), data.
 MIB=2048
 if [ -n "$real" ]; then

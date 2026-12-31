@@ -7,6 +7,7 @@ wrong() { echo "::error title=USB image::$*"; exit 1; }
 mcopy -n -i "$img@@1M" ::/EFI/BOOT/BOOTX64.EFI "$w/boot"; cmp "$w/boot" "$out/boot/BOOTX64.EFI" || wrong "its start program isn't the tested one"
 for slot in "a 2" "b 3"; do
   read -r s n <<< "$slot"
+  [ "$(mtype -i "$img@@1M" "::/hearth/$s/version")" = "$(cat "$(dirname "$0")/../VERSION")" ] || wrong "slot $s doesn't say its version"
   mcopy -n -i "$img@@1M" "::/hearth/$s/linux.efi" "$w/kernel"; cmp "$w/kernel" "$out/bzImage" || wrong "slot $s: its kernel isn't the tested one"; rm "$w/kernel"
   mcopy -n -i "$img@@1M" "::/hearth/$s/cmdline" "$w/line"
   for x in pstore.backend=none efi_pstore.pstore_disable=1; do grep -qw -- "$x" "$w/line" || wrong "slot $s: $x isn't on its start line"; done; ! grep -q hearth.test "$w/line" || wrong "slot $s: a test's words are on its start line"; rm "$w/line"
