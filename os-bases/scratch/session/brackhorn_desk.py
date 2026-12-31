@@ -81,7 +81,7 @@ pc.run('echo %s | base64 -d > /run/panel.py; chmod 644 /run/panel.py' % base64.b
 def panel(page, *do):
     t = pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1); python3 -B /run/panel.py %s \"$(echo %s | base64 -d)\"' chris 2>&1" % (page, base64.b64encode(json.dumps(do).encode()).decode()), 90)[0].strip()
     print('--- %s %s\n%s' % (page, json.dumps(do), t), flush=True); return t
-got = panel('system'); check("System says what's in the PC", all(w in got for w in ('Brackhorn OS.', 'Processor |', 'Memory |', 'free of', 'Go to sleep |', 'button=Puts the PC to sleep', 'ended with 0')), got)
+got = panel('system'); check("System says what's in the PC", all(w in got for w in ('Brackhorn OS 1', 'Processor |', 'Memory |', 'free of', 'Go to sleep |', 'button=Puts the PC to sleep', 'ended with 0')), got)
 check('and that everything is fine', 'Everything is fine' in got, got + pc.run('systemctl list-units --failed; df -h /home')[0])
 got = panel('system', {'id': 'sleep', 'at': 0}, {'id': 'button', 'at': 2}); check('when it sleeps and what the power button does are kept', 'sleep=5 minutes' in got and 'button=Asks what to do' in got and 'sleep_minutes = 5' in pc.run('cat /home/*/.config/brackhorn/config.toml')[0], got)
 got = panel('system', {'id': 'sleep', 'at': 7}); check('and it can stay awake', 'sleep=Never' in got, got)
@@ -94,7 +94,11 @@ got = me('pactl get-default-source; timeout 3 pw-record --raw --rate 48000 --cha
 got = panel('sound', {'id': 'quiet', 'on': False}); check('and off again', 'quiet=False' in got and 'hearth_quiet' not in me('pactl get-default-source; pactl list short sources'), got)
 got = panel('network', {'id': 'details'}); check('Network knows the cable, and its details', 'Cable | Connected' in got and 'Router: 10.0.2.2' in got and 'Airplane mode |' in got, got)
 got = panel('bluetooth'); check('without Bluetooth its page says so', 'Bluetooth | This PC has none' in got, got)
-for i, (page, *words) in enumerate((('system', 'Everything is fine', 'Clean up by itself'), ('sound', 'Play sound on', 'Quiet the room'), ('network', 'Cable', 'Airplane mode'), ('bluetooth', 'This PC has none'), ('input', 'Pointer speed', 'Shortcuts'), ('personalization', 'Pick a picture', 'Where the bar is'))):
+got = panel('printers'); check('Printers looks for one, and has none yet', 'look=Look for printers' in got and 'None yet |' in got and 'ended with 0' in got, got)
+got = panel('apps', {'id': 'find'}, {'id': 'find-this', 'text': 'no such app'}); check('Apps counts them, knows what opens what, and finds', 'store=Open the Store' in got and 'Web pages |' in got and 'None fit "no such app"' in got and 'ended with 0' in got, got)
+got = panel('accounts', {'id': 'after-sleep', 'on': False}); check('Accounts knows who is here, and the lock after sleep is a choice', '| You. Can change this PC.' in got and 'after-sleep=False' in got and 'lock_after_sleep = false' in pc.run('cat /home/*/.config/brackhorn/config.toml')[0], got)
+got = panel('accounts', {'id': 'after-sleep', 'on': True}); check('and on again', 'after-sleep=True' in got, got)
+for i, (page, *words) in enumerate((('printers', 'Add a printer', 'Your printers'), ('apps', 'Your apps', 'Find an app'), ('accounts', 'Signing in', 'Add someone'), ('system', 'Everything is fine', 'Clean up by itself'), ('sound', 'Play sound on', 'Quiet the room'), ('network', 'Cable', 'Airplane mode'), ('bluetooth', 'This PC has none'), ('input', 'Pointer speed', 'Shortcuts'), ('personalization', 'Pick a picture', 'Where the bar is'))):
     app('brackhorn-settings ' + page); time.sleep(8); shot('14-%d-%s' % (i, page)); check('the page %s is on the screen' % page, pc.shows(*words), pc.words); pc.key('alt-f4'); time.sleep(1)
 for edge in ('left', 'top', 'bottom'): got = ask({'set': 'bar-edge', 'value': edge}); shot('15-bar-' + edge)
 pics = pc.run('ls /usr/share/brackhorn/wallpapers')[0].split(); check('four more wallpapers are there', len(pics) == 4, str(pics))
