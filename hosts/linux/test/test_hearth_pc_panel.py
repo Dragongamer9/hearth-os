@@ -334,6 +334,46 @@ class Pages(unittest.TestCase):
         with self.assertRaisesRegex(self.p.Fail, 'Orca'):
             pg.did('reader', {'on': True})
 
+    # ---- Privacy and security
+    def privacy(self, on=True):
+        self.sets = []
+        for n, f in (('view', lambda d: {'lock_after_sleep': True, 'lock_when_away': True}), ('set', lambda d, k, v: self.sets.append((k, v)))):
+            m = mock.patch.object(self.p.Desk, n, f)
+            m.start()
+            self.addCleanup(m.stop)
+        self.p.hearth_panel_pages.NO_AUTOLOGIN = str(self.put('no-autologin', ''))
+        self.p.hearth_panel_pages.COUNT = str(self.d / 'd/nimbus/desktop.json')
+        self.answers.update({'hearth-firewall status': json.dumps({'installed': True, 'on': on}), 'hearth-update status': '{"waiting": null}', 'list sources': json.dumps([{'name': 'mic', 'mute': False}, {'name': 'x.monitor', 'mute': False}])})
+        return self.page('privacy')
+
+    def test_privacy_is_the_picture(self):
+        pg = self.privacy()
+        b = self.blocks(pg, 'privacy')
+        r = rows(b)
+        self.assertEqual(headings(b), ['What apps may use', 'Protection', 'What we get'])
+        self.assertEqual(list(r), ['This PC is protected', 'Camera', 'Microphone', 'Where I am', 'Firewall', 'Lock when I\'m away', 'Forget what I opened', 'Send counts of what\'s used'])
+        self.assertEqual((r['Firewall']['controls'][1]['on'], r['Microphone']['controls'][1]['on'], r['Send counts of what\'s used']['controls'][0]['on']), (True, True, False))
+        r = rows(self.privacy(False).blocks())
+        self.assertEqual(r['This PC could be safer']['sub'], '1 thing to look at')
+
+    def test_privacy_every_control_does_something(self):
+        pg = self.privacy()
+        pg.blocks()
+        for id, m, end in (('wall', {'on': True}, 'firewall-on'), ('wall-off', {'yes': True}, 'firewall-off'), ('mic', {'on': False}, 'set-source-mute mic 1'), ('forget-yes', {'yes': True}, 'hearth-clipboard clear')):
+            pg.did(id, m)
+            self.assertTrue(' '.join(self.ran[-1][0]).endswith(end), id)
+        self.assertTrue(any(' '.join(c).endswith('recent-forget all') for c, _ in self.ran))
+        n = len(self.ran)
+        for id in ('wall', 'forget'):
+            pg.did(id, {'on': False})
+            self.assertEqual((self.said[-1]['is'], len(self.ran)), ('dialog', n), 'asked first')
+        pg.did('away', {'on': False})
+        self.assertEqual(self.sets, [('lock-when-away', False)])
+        pg.did('count', {'on': True})
+        self.assertTrue(rows(pg.blocks())['Send counts of what\'s used']['controls'][0]['on'])
+        pg.did('each', {})
+        self.assertTrue({'Signing in', 'After sleep', 'Updates'} <= set(rows(self.blocks(pg))))
+
     # ---- AI
     def ai(self, may=True):
         self.p.time = mock.Mock(time=lambda: 1798687900.0, localtime=time.localtime, strftime=time.strftime, sleep=lambda s: None)

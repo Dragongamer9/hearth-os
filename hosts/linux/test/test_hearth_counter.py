@@ -85,6 +85,16 @@ class Counter(unittest.TestCase):
         self.settings({'countMe': True})
         self.assertIsNotNone(self.c.ping(self.root, send=lambda *a: sent.append(a)))
 
+    def test_on_brackhorn_nothing_is_sent_until_somebody_turns_it_on(self):
+        self.put('/usr/share/nimbus/version', 'scratch\n')
+        sent = []
+        self.assertIsNone(self.c.ping(self.root, send=lambda *a: sent.append(a)))
+        self.settings({'look': 'steam'})
+        self.assertIsNone(self.c.ping(self.root, send=lambda *a: sent.append(a)))
+        self.assertEqual(sent, [])
+        self.settings({'countMe': True})
+        self.assertIsNotNone(self.c.ping(self.root, send=lambda *a: sent.append(a)))
+
     def test_editions(self):
         self.assertEqual(self.c.edition(self.root), 'peppermint')
         self.put('/usr/share/nimbus/image-info.json', '{"base": "anatase"}')

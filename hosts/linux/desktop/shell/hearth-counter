@@ -48,11 +48,14 @@ def read(path):
 
 
 def counting(root=''):
-    """The off switch: desktop.json's countMe; on unless it's false."""
+    """The switch: desktop.json's countMe. On Brackhorn it's off until somebody turns it on (Settings, Privacy and security); on Hearth OS on
+    Debian it's on unless it's false, as before."""
+    asks = version(root) == 'scratch'
     try:
-        return json.loads(read(os.path.join(data_dir(), 'desktop.json')) or '{}').get('countMe') is not False
+        said = json.loads(read(os.path.join(data_dir(), 'desktop.json')) or '{}').get('countMe')
     except (ValueError, AttributeError):
-        return True
+        return not asks
+    return said is True if asks else said is not False
 
 
 def live(root=''):

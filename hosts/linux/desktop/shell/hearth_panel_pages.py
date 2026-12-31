@@ -1,4 +1,5 @@
-"""More of Settings' pages for hearth-pc-panel: Printers, Apps, Accounts, and Time and language. Each only shows what the system's own programs say, and asks them
+"""More of Settings' pages for hearth-pc-panel: Printers, Apps, Accounts, Time and language, Accessibility, and Privacy and
+security. Each only shows what the system's own programs say, and asks them
 for changes. `pages(p)` gets the panel itself, for what every page is made of."""
 import json
 import os
@@ -602,7 +603,96 @@ def pages(p):
             elif id == 'captions-get':
                 self.say({'is': 'run', 'run': [p.STORE, '--app', 'hearth-listen']})
 
-    return {'printers': Printers, 'apps': Apps, 'accounts': Accounts, 'time': Time, 'access': Access}
+    # ------------------------------------------------------------------ Privacy and security
+    class Privacy(p.Page):
+        every = 5.0
+
+        def open(self):
+            self.each, self.wall_at, self.wall, self.busy = False, 0.0, {}, False
+
+        def firewall(self):
+            if time.time() - self.wall_at > 12:
+                self.wall, self.wall_at = p.asked(['python3', FIREWALL, 'status'], timeout=15), time.time()
+            return self.wall
+
+        def mics(self):
+            """(is there one, may any be heard) of the microphones."""
+            try:
+                l = json.loads(p.run(['pactl', '--format=json', 'list', 'sources'], timeout=6)[1])
+            except ValueError:
+                return [], False
+            real = [s for s in l if not s.get('name', '').endswith('.monitor')]
+            return [s['name'] for s in real], any(not s.get('mute') for s in real)
+
+        def blocks(self):
+            view = p.Desk().view()
+            f = self.firewall()
+            on, have = f.get('on') is True, f.get('installed') is not False and bool(f)
+            up = p.asked(['hearth-update', 'status', '--json'], timeout=10)
+            waiting = bool(up.get('waiting')) if isinstance(up, dict) else False
+            by_itself = not os.path.exists(NO_AUTOLOGIN)
+            sleep = view.get('lock_after_sleep')
+            checks = [('Firewall', on, 'On: nobody gets in unless you let them' if on else 'Off'),
+                      ('Signing in', not by_itself, 'Asks who you are when the PC starts' if not by_itself else 'The PC signs in by itself'),
+                      ('After sleep', bool(sleep), 'It asks for your password' if sleep else 'It doesn\'t ask for your password'),
+                      ('Updates', not waiting, 'Nothing waits for a restart' if not waiting else 'An update waits for a restart')]
+            bad = [c for c in checks if not c[1]]
+            said = ', '.join(('firewall on', 'asks who you are', 'locks after sleep')) if not bad else '%s to look at' % many(len(bad), 'thing')
+            top = [row('This PC is protected' if not bad else 'This PC could be safer', said[0].upper() + said[1:], button('each', 'Close' if self.each else 'See each one'), icon='lock')]
+            if self.each:
+                top += [row(n, t, p.note('Good' if ok else 'Look at this')) for n, ok, t in checks]
+            names, may = self.mics()
+            use = [row('Camera', 'Turning it off for everybody isn\'t here yet', button('who-camera', 'Who may')),
+                   row('Microphone', ('Apps can hear you' if may else 'Off: no app hears anything') if names else 'This PC has none', button('who-mic', 'Who may'), switch('mic', may, bool(names))),
+                   row('Where I am', 'This PC doesn\'t look for where you are. The weather goes by the place you typed.')]
+            wall = row('Firewall', ('Nobody gets in unless you let them' if on else 'Off: any device on your network can knock') if have else 'It isn\'t on this PC', button('who-in', 'Who may come in', able=have), switch('wall', on, have and not self.busy), icon='lock')
+            guard = [wall]
+            if 'lock_when_away' in view:
+                guard.append(row('Lock when I\'m away', 'After the screen goes off', switch('away', view['lock_when_away'])))
+            guard.append(row('Forget what I opened', 'Files and copied text', button('forget', 'Forget now')))
+            count = p.sio.load_json(COUNT, {}).get('countMe') is True
+            return [card(*top), heading('What apps may use'), card(*use), heading('Protection'), card(*guard), heading('What we get'),
+                    card(row('Send counts of what\'s used', 'That this PC runs Brackhorn, and which version. No names, no files. Off until you turn it on.', switch('count', count)))]
+
+        def did(self, id, m):
+            if id == 'each':
+                self.each = not self.each
+            elif id in ('who-camera', 'who-mic'):
+                self.say({'is': 'before', 'page': 'app-permissions'})
+            elif id == 'mic':
+                for n in self.mics()[0]:
+                    why(['pactl', 'set-source-mute', n, '0' if m['on'] else '1'], 'The microphone wasn\'t changed.')
+            elif id == 'who-in':
+                self.say({'is': 'before', 'page': 'firewall'})
+            elif id == 'wall':
+                if m['on']:
+                    self.wall_do('firewall-on')
+                else:
+                    self.dialog('wall-off', 'Turn the firewall off?', 'Any device on your network could reach the programs on this PC.', 'Turn off')
+            elif id == 'wall-off' and m.get('yes'):
+                self.wall_do('firewall-off')
+            elif id == 'away':
+                p.Desk().set('lock-when-away', bool(m['on']))
+            elif id == 'forget':
+                self.dialog('forget-yes', 'Forget what you opened?', 'The list of files you opened, and what you copied (what\'s pinned stays). The files themselves aren\'t touched.', 'Forget')
+            elif id == 'forget-yes' and m.get('yes'):
+                why(tool('hearth_files_extras.py', 'recent-forget', 'all'), 'The list wasn\'t cleared.')
+                why(tool('hearth-clipboard', 'clear'), 'What you copied wasn\'t forgotten.')
+                self.say({'is': 'say', 'text': 'Forgotten.'})
+            elif id == 'count':
+                p.sio.merge_json(COUNT, {'countMe': bool(m['on'])})
+
+        def wall_do(self, what):
+            self.busy = True
+            self.wake()
+            try:
+                why(admin(what), 'The firewall wasn\'t changed.', timeout=180)
+            finally:
+                self.busy, self.wall_at = False, 0.0
+
+    return {'printers': Printers, 'apps': Apps, 'accounts': Accounts, 'time': Time, 'access': Access, 'privacy': Privacy}
 
 
+FIREWALL = '/usr/libexec/nimbus/hearth-firewall'
+COUNT = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'nimbus', 'desktop.json')
 NO_AUTOLOGIN = os.environ.get('HEARTH_PANEL_NO_AUTOLOGIN', '/etc/nimbus/no-autologin')
