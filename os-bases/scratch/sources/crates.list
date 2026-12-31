@@ -10,3 +10,4 @@ sudo-rs-crates source sudo-rs
 librsvg-crates source librsvg
 lact-crates source lact lact
 hearth-quiet      here hosts/hearth-quiet
+brackhorn-desktop-crates source brackhorn-desktop

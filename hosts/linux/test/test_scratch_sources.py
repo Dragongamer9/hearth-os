@@ -2,6 +2,7 @@
 """Everything Hearth from scratch fetches has its license named and its source known (os-bases/scratch/sources/sources.py). A part added without
 either fails here, before a build does."""
 import os
+import pathlib
 import subprocess
 import sys
 import unittest
@@ -105,6 +106,12 @@ class Sources(unittest.TestCase):
     def test_it_runs_by_itself(self):
         r = subprocess.run([sys.executable, '-B', os.path.join(ROOT, 'os-bases/scratch/sources/sources.py'), 'parts'], capture_output=True, text=True)
         self.assertGreater(len(r.stdout.splitlines()), 300, r.stderr)
+
+    def test_our_own_desktops_parts_have_their_licenses(self):
+        """Brackhorn Desktop came in without its crates being listed (Dec 30, 2026)."""
+        text = (pathlib.Path(__file__).resolve().parents[3] / 'os-bases/scratch/sources/crates.list').read_text()
+        for line in ('brackhorn-desktop-crates source brackhorn-desktop', 'hearth-quiet      here hosts/hearth-quiet'):
+            self.assertIn(line, text.splitlines())
 
 
 if __name__ == '__main__':
