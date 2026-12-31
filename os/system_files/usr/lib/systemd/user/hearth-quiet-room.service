@@ -1,0 +1,14 @@
+# Settings, Sound, Quiet the room: PipeWire's filter chain between your microphone and the apps (hearth-pc-panel writes the file and
+# turns this on and off). When it can't run, apps use the microphone itself.
+[Unit]
+Description=Your microphone without the room's noise
+After=pipewire.service wireplumber.service
+ConditionPathExists=%h/.config/nimbus/quiet-room.conf
+
+[Service]
+ExecStart=/usr/bin/pipewire -c %h/.config/nimbus/quiet-room.conf
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

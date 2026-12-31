@@ -1,0 +1,1166 @@
+#!/usr/bin/python3
+"""hearth-pc-panel PAGE: what's on Settings' System, Sound, Network and Bluetooth pages, and doing what's asked there.
+
+It runs only while its page is open, and ends when its input does. It says one JSON line at a time:
+  {"is": "page", "blocks": [{"heading": T} | {"card": [{icon, title, sub, controls: [{id, kind, ...}]}]}]}
+  {"is": "meter", "id": ID, "at": 0..1}                a meter on the page moved
+  {"is": "say", "text": T}                             something went wrong, or is worth knowing
+  {"is": "dialog", id, title, text, ok, field: {value, secret, hint}?, only: true?}    asks for something
+  {"is": "pick", id, title, ok, kinds}                 asks for a file
+  {"is": "run", "run": [PROGRAM, ARG...]}              opens another program
+and hears what was done: {"id": ID} | {id, "on": B} | {id, "at": N, "last": B} | {id, "text": T} | {id, "path": P} | {id, "no": true}.
+Passwords go to NetworkManager on nmcli's input; they're never on a command line, in a file of ours or in a log."""
+import glob
+import importlib.machinery
+import importlib.util
+import json
+import math
+import os
+import queue
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import hearth_settings_io as sio  # noqa: E402
+
+SYS = os.environ.get('HEARTH_PANEL_SYS', '/sys')
+PROC = os.environ.get('HEARTH_PANEL_PROC', '/proc')
+CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
+ADMIN = '/usr/libexec/nimbus/hearth-admin'
+
+
+class Fail(Exception):
+    pass
+
+
+def beside(name):
+    loader = importlib.machinery.SourceFileLoader(name.replace('-', '_') + '_m', os.path.join(HERE, name))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(m)
+    return m
+
+
+def run(cmd, input=None, timeout=20):
+    try:
+        p = subprocess.run(cmd, input=input, capture_output=True, text=True, errors='replace', timeout=timeout, env=dict(os.environ, LC_ALL='C.UTF-8'),
+                           **({} if input is not None else {'stdin': subprocess.DEVNULL}))
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 127, '', str(e)
+
+
+def done(cmd, why, **k):
+    code, out, err = run(cmd, **k)
+    if code:
+        last = ((err or out).strip().splitlines() or [''])[-1].strip()
+        if code == 126 or 'dismissed' in last.lower() or 'not authorized' in last.lower():
+            raise Fail('That needs an administrator\'s okay, so nothing was changed.')
+        raise Fail(why + (' (%s)' % last[:160] if last else ''))
+    return out
+
+
+def asked(cmd, **k):
+    """A program that answers with JSON on its last line; {} when it doesn't."""
+    try:
+        return json.loads(run(cmd, **k)[1].strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {}
+
+
+def read(path, default=''):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+# ---- what a page is made of
+def heading(t):
+    return {'heading': t}
+
+
+def card(*rows):
+    return {'card': [r for r in rows if r]}
+
+
+def row(title, sub='', *controls, icon=''):
+    return {'icon': icon, 'title': title, 'sub': sub, 'controls': list(controls)}
+
+
+def button(id, text, main=False, able=True):
+    return {'id': id, 'kind': 'button', 'text': text, 'main': main, 'able': able}
+
+
+def switch(id, on, able=True):
+    return {'id': id, 'kind': 'switch', 'on': bool(on), 'able': able}
+
+
+def choice(id, names, at, able=True):
+    return {'id': id, 'kind': 'choice', 'names': names, 'at': at, 'able': able}
+
+
+def lists(id, names, at, able=True):
+    return {'id': id, 'kind': 'list', 'names': names, 'at': at, 'able': able}
+
+
+def slider(id, at, says, able=True):
+    return {'id': id, 'kind': 'slider', 'at': max(0.0, min(1.0, at)), 'says': says, 'able': able}
+
+
+def note(t):
+    return {'id': '', 'kind': 'note', 'text': t}
+
+
+def round_gb(n, decimal=False):
+    """Memory in powers of two and drives in powers of ten, as they're sold."""
+    g = n / (1e9 if decimal else 2 ** 30)
+    if decimal and g >= 995:
+        t = g / 1000
+        return ('%.1f TB' % t).replace('.0 ', ' ')
+    return '%d GB' % round(g) if g >= 9.5 else ('%.1f GB' % g).replace('.0 ', ' ')
+
+
+class Page:
+    every = 3.0
+
+    def __init__(self, say):
+        self.say = say
+        self.wake = lambda: None                  # looks again now
+
+    def open(self):
+        pass
+
+    def close(self):
+        pass
+
+    def blocks(self):
+        raise NotImplementedError
+
+    def did(self, id, m):
+        raise NotImplementedError
+
+    def dialog(self, id, title, text, ok, field=None, only=False):
+        d = {'is': 'dialog', 'id': id, 'title': title, 'text': text, 'ok': ok}
+        if field is not None:
+            d['field'] = field
+        if only:
+            d['only'] = True
+        self.say(d)
+
+
+# ------------------------------------------------------------------ the desktop's own settings (its socket)
+class Desk:
+    def path(self):
+        rt = os.environ.get('XDG_RUNTIME_DIR') or ''
+        name = os.path.basename(os.environ.get('WAYLAND_DISPLAY') or '')
+        return os.path.join(rt, 'brackhorn-%s.settings' % name) if rt and name else ''
+
+    def ask(self, what):
+        p = self.path()
+        if not p:
+            return {}
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.settimeout(1.5)
+                s.connect(p)
+                s.sendall((json.dumps(what) + '\n').encode())
+                if 'set' in what:                 # only a refusal is answered, and at once
+                    s.settimeout(0.4)
+                f = s.makefile(encoding='utf-8')
+                return json.loads(f.readline() or '{}')
+        except socket.timeout:
+            return {}
+        except (OSError, ValueError):
+            return None if 'set' in what else {}
+
+    def view(self):
+        return self.ask({'watch': True})
+
+    def set(self, what, value):
+        r = self.ask({'set': what, 'value': value})
+        if r is None:
+            raise Fail('The desktop didn\'t answer, so nothing was changed.')
+        if r.get('error'):
+            raise Fail(r['error'])
+
+
+# ------------------------------------------------------------------ System
+SLEEPS = (5, 10, 15, 30, 60, 120, 240, 0)
+BUTTONS = (('sleep', 'Puts the PC to sleep'), ('off', 'Turns the PC off'), ('ask', 'Asks what to do'), ('nothing', 'Does nothing'))
+MODES = (('power-saver', 'Quiet'), ('balanced', 'Balanced'), ('performance', 'Fast'))
+NAME = re.compile(r'^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$')
+
+
+def minutes(n):
+    return 'Never' if not n else '%d minutes' % n if n < 60 else '1 hour' if n == 60 else ('%g hours' % (n / 60))
+
+
+class System(Page):
+    every = 2.0
+
+    def open(self):
+        self.desk = Desk()
+        self.busy_before = None
+        self.slow_at = 0
+        self.slow = {}
+        self.card_name = None
+
+    def cpu(self):
+        text = read(PROC + '/cpuinfo')
+        threads = len(re.findall(r'^processor\s*:', text, re.M)) or os.cpu_count() or 1
+        cores, phys = set(), ''
+        for line in text.splitlines():
+            if line.startswith('physical id'):
+                phys = line.split(':')[1]
+            elif line.startswith('core id'):
+                cores.add((phys, line.split(':')[1]))
+        c = len(cores) or threads
+        return '%d core%s, %d thread%s' % (c, '' if c == 1 else 's', threads, '' if threads == 1 else 's')
+
+    def cpu_busy(self):
+        f = [int(x) for x in read(PROC + '/stat').splitlines()[0].split()[1:9]] if read(PROC + '/stat') else []
+        if len(f) < 5:
+            return None
+        now, before = (sum(f), f[3] + f[4]), self.busy_before
+        self.busy_before = now
+        if not before or now[0] <= before[0]:
+            return None
+        return max(0, min(100, round(100 * (1 - (now[1] - before[1]) / (now[0] - before[0])))))
+
+    def graphics(self):
+        """(name and memory, how busy) of the card that does the work: Nvidia's own answer, else the kernel's."""
+        code, out, _ = run(['nvidia-smi', '--query-gpu=name,memory.total,utilization.gpu', '--format=csv,noheader,nounits'], timeout=4) if shutil.which('nvidia-smi') else (1, '', '')
+        if code == 0 and out.strip():
+            f = [x.strip() for x in out.strip().splitlines()[0].split(',')]
+            if len(f) == 3:
+                name = f[0] if f[0].lower().startswith('nvidia') else 'Nvidia ' + f[0]
+                name = name.replace('NVIDIA', 'Nvidia')
+                return name + (', %s' % round_gb(int(f[1]) * 2 ** 20) if f[1].isdigit() else ''), int(f[2]) if f[2].isdigit() else None
+        best = None
+        for d in glob.glob(SYS + '/class/drm/card[0-9]*/device'):
+            vram = int(read(d + '/mem_info_vram_total') or 0)
+            busy = read(d + '/gpu_busy_percent')
+            if best is None or vram > best[0]:
+                best = (vram, os.path.basename(os.path.realpath(d)), int(busy) if busy.isdigit() else None)
+        if not best:
+            return '', None
+        if self.card_name is None:
+            _, out, _ = run(['lspci', '-s', best[1]], timeout=5)
+            m = re.search(r': (.+?)(?: \(rev \w+\))?$', out.strip().splitlines()[0] if out.strip() else '')
+            t = m.group(1) if m else ''
+            inside = re.findall(r'\[([^\]]+)\]', t)
+            maker = 'AMD ' if 'AMD' in t or 'ATI' in t else 'Intel ' if 'Intel' in t else ''
+            t = inside[-1] if inside and not inside[-1].startswith('AMD') else t
+            self.card_name = t if not maker or t.startswith(maker) else maker + re.sub(r'^Intel Corporation ', '', t)
+        # (a chip with a little of the PC's own memory isn't sold by it)
+        return self.card_name + (', %s' % round_gb(best[0]) if best[0] >= 2 ** 31 else ''), best[2]
+
+    def memory(self):
+        m = {k: int(v) * 1024 for k, v in re.findall(r'^(\w+):\s+(\d+) kB', read(PROC + '/meminfo'), re.M)}
+        total, free = m.get('MemTotal', 0), m.get('MemAvailable', 0)
+        # (the kernel keeps some for itself: what's in the PC is the next even size up)
+        g = total / 2 ** 30
+        sold = next((n for n in (1, 2, 3, 4, 6, 8, 12, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192, 256, 384, 512) if g <= n * 1.001 and g > n * 0.85), round(g))
+        return '%d GB' % sold, '%s in use' % round_gb(total - free)
+
+    def look_slowly(self):
+        """What changes seldom, looked at every half a minute."""
+        if time.time() - self.slow_at < 30:
+            return
+        self.slow_at = time.time()
+        bad = []
+        for scope in ([], ['--user']):
+            code, out, _ = run(['systemctl'] + scope + ['list-units', '--failed', '--no-legend', '--plain'], timeout=6)
+            bad += [l.split()[0] for l in out.splitlines() if l.strip() and '.' in l.split()[0]] if code == 0 else []
+        self.slow = {'bad': bad, 'tidy': asked([sys.executable, os.path.join(HERE, 'hearth-tidy'), 'status'], timeout=8),
+                     'mode': (asked([sys.executable, os.path.join(HERE, 'hearth-power'), 'status'], timeout=12).get('mode') or {})}
+
+    def drive(self):
+        try:
+            s = os.statvfs(os.path.expanduser('~'))
+        except OSError:
+            return None
+        return s.f_bavail * s.f_frsize, s.f_blocks * s.f_frsize
+
+    def blocks(self):
+        self.look_slowly()
+        name, d = self.name(), self.drive()
+        bad = self.slow['bad']
+        if d and d[0] < d[1] * 0.05:
+            how = 'This drive is almost full.'
+        elif bad:
+            how = '%s of the system stopped: Help and logs says more.' % ('1 part' if len(bad) == 1 else '%d parts' % len(bad))
+        else:
+            how = 'Everything is fine.'
+        gpu, gpu_busy = self.graphics()
+        busy = self.cpu_busy()
+        mem, used = self.memory()
+        percent = lambda n: [] if n is None else [note('%d%% busy' % n)]
+        view = self.desk.view()
+        mode = self.slow['mode']
+        have = [m for m in MODES if m[0] in (mode.get('available') or [])]
+        power = []
+        if have and mode.get('supported'):
+            power.append(row('Power mode', '', choice('mode', [n for _, n in have], next((i for i, (m, _) in enumerate(have) if m == mode.get('active')), None)), icon='battery'))
+        else:
+            power.append(row('Power mode', 'This PC has only one', icon='battery'))
+        if 'sleep_after' in view:
+            after = int(view['sleep_after'])
+            self.sleeps = list(SLEEPS) if after in SLEEPS else sorted(SLEEPS[:-1] + (after,)) + [0]
+            power.append(row('Go to sleep', 'After nobody has used the PC for a while', lists('sleep', [minutes(n) for n in self.sleeps], self.sleeps.index(after))))
+            power.append(row('The power button', '', lists('button', [t for _, t in BUTTONS], next((i for i, (b, _) in enumerate(BUTTONS) if b == view.get('power_button')), None))))
+        tidy = self.slow['tidy']
+        return [card(row(name, 'Brackhorn OS. ' + how, button('rename', 'Rename'), icon='pc'), row('Processor', self.cpu(), *percent(busy)),
+                     row('Graphics', gpu or 'None found', *percent(gpu_busy)), row('Memory', mem, note(used))),
+                heading('Storage'),
+                card(d and row('This PC (C:)', '%s free of %s' % (round_gb(d[0], True), round_gb(d[1], True)), button('space', 'See what takes space'), icon='folder'),
+                     row('Clean up by itself', 'Old downloads and leftovers, once a month', switch('tidy', tidy.get('on'), 'on' in tidy))),
+                heading('Power'), card(*power)]
+
+    def name(self):
+        return read(PROC + '/sys/kernel/hostname') or socket.gethostname()
+
+    def did(self, id, m):
+        if id == 'rename':
+            self.dialog('name', 'Rename this PC', 'Other devices on your network and over Bluetooth see it by this name. Letters, numbers and dashes.', 'Rename', {'value': self.name(), 'hint': 'Name'})
+        elif id == 'name' and 'text' in m:
+            n = re.sub(r'\s+', '-', m['text'].strip())
+            if not NAME.match(n):
+                raise Fail('A name is up to 63 letters, numbers and dashes, and doesn\'t start or end with a dash.')
+            if n != self.name():
+                done(['hostnamectl', 'hostname', n], 'The name wasn\'t changed.', timeout=120)
+        elif id == 'space':
+            app = shutil.which('hearth-cleanup-app') or os.path.expanduser('~/.local/bin/hearth-cleanup-app')
+            self.say({'is': 'run', 'run': [app, '--page', 'overview'] if os.path.exists(app) else ['hearth-store-app', '--app', 'hearth-cleanup']})
+        elif id == 'tidy':
+            if m.get('on'):
+                self.dialog('tidy-yes', 'Clean up by itself?', 'Once a month: downloads nobody opened for 90 days go to the Trash, what has been in the Trash for 30 days is deleted, '
+                            'and so are old files programs make again. Nothing happens while you play.', 'Turn on')
+            else:
+                self.tidy('off')
+        elif id == 'tidy-yes' and m.get('yes'):
+            self.tidy('on')
+        elif id == 'mode':
+            have = [k for k, _ in MODES if k in (self.slow['mode'].get('available') or [])]
+            done([sys.executable, os.path.join(HERE, 'hearth-power'), 'mode', have[m['at']]], 'The power mode wasn\'t changed.', timeout=30)
+            self.slow_at = 0
+        elif id == 'sleep':
+            self.desk.set('sleep-after', self.sleeps[m['at']])
+        elif id == 'button':
+            self.desk.set('power-button', BUTTONS[m['at']][0])
+
+    def tidy(self, what):
+        tool = os.path.join(HERE, 'hearth-tidy')
+        done([sys.executable, tool, what], 'That wasn\'t remembered.')
+        self.slow['tidy'] = asked([sys.executable, tool, 'status'])
+
+
+# ------------------------------------------------------------------ Sound
+QUIET = 'hearth_quiet_room'
+QUIET_UNIT = 'hearth-quiet-room.service'
+QUIET_PLUGIN = os.environ.get('HEARTH_QUIET_PLUGIN', '/usr/lib/hearth/libhearth_quiet.so')
+QUIET_FILE = os.path.join(CONFIG, 'nimbus', 'quiet-room.json')
+
+
+def quiet_conf(mic):
+    """PipeWire's own words for: listen to MIC, take the room out of it, and be a microphone apps can pick."""
+    q = json.dumps
+    return '''# Settings, Sound, Quiet the room (made by Settings each time a microphone is picked)
+context.properties = { log.level = 0 }
+context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
+context.modules = [
+  { name = libpipewire-module-rt args = { nice.level = -11 } flags = [ ifexists nofail ] }
+  { name = libpipewire-module-protocol-native }
+  { name = libpipewire-module-client-node }
+  { name = libpipewire-module-adapter }
+  { name = libpipewire-module-filter-chain
+    args = {
+      node.description = "Microphone without the room"
+      media.name = "Microphone without the room"
+      filter.graph = { nodes = [ { type = ladspa name = quiet plugin = %s label = hearth_quiet } ] }
+      capture.props = { node.name = %s node.passive = true audio.rate = 48000 audio.channels = 1 audio.position = [ MONO ] target.object = %s }
+      playback.props = { node.name = %s media.class = Audio/Source audio.rate = 48000 audio.channels = 1 audio.position = [ MONO ] }
+    }
+  }
+]
+''' % (q(QUIET_PLUGIN), q(QUIET + '.in'), q(mic), q(QUIET))
+
+
+def percent_of(v):
+    vals = [int(c.get('value', 0)) / 65536 for c in (v or {}).values() if isinstance(c, dict)]
+    return max(vals) if vals else 0.0
+
+
+def port_name(d):
+    """What the person would call it: "Headphones" for the jack, the headset's or screen's own name otherwise."""
+    p = d.get('properties') or {}
+    full = d.get('description') or p.get('device.description') or d.get('name', '')
+    if p.get('device.api') == 'bluez5' or p.get('device.bus') in ('usb', 'bluetooth'):
+        return re.sub(r'\s+(Analog|Digital) (Stereo|Mono|Surround.*)( \(IEC958\))?$', '', full)
+    port = next((x for x in d.get('ports') or [] if x.get('name') == d.get('active_port')), {})
+    t = (port.get('type') or '').lower()
+    if 'hdmi' in t or 'hdmi' in d.get('name', ''):
+        return next((w for w in ('DisplayPort', 'HDMI') if w.lower() in (port.get('description') or '').lower()), 'HDMI')
+    return port.get('description') or full
+
+
+def there(d):
+    port = next((x for x in d.get('ports') or [] if x.get('name') == d.get('active_port')), {})
+    return (port.get('availability') or '').lower() != 'not available'
+
+
+def named(items):
+    """(name, item) with names made different where two are alike."""
+    out = []
+    for i in items:
+        n = port_name(i)
+        if sum(port_name(x) == n for x in items) > 1:
+            n = '%s: %s' % (n, i.get('description') or i.get('name'))
+        out.append((n, i))
+    return out
+
+
+class Sound(Page):
+    every = 20.0
+
+    def open(self):
+        self.S = beside('hearth-sound')
+        self.stop = False
+        self.rec = self.sub = None
+        self.rec_for = ''
+        self.testing = False
+        threading.Thread(target=self.listen, daemon=True).start()
+
+    def close(self):
+        self.stop = True
+        for p in (self.rec, self.sub):
+            if p:
+                p.kill()
+
+    def listen(self):
+        """The sound server says when something changed."""
+        while not self.stop:
+            try:
+                self.sub = subprocess.Popen(['pactl', 'subscribe'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True)
+            except OSError:
+                return
+            for line in self.sub.stdout:
+                # (the bar's own listening comes and goes too)
+                if 'client' not in line and 'source-output' not in line:
+                    self.wake()
+            time.sleep(2)
+
+    def hear(self, source):
+        """The bar: how loud the microphone is, ten times a second."""
+        if self.rec_for == source:
+            return
+        self.rec_for = source
+        if self.rec:
+            self.rec.kill()
+            self.rec = None
+        if not source:
+            return
+        try:
+            p = self.rec = subprocess.Popen(['pw-record', '--raw', '--target', source, '--format', 's16', '--rate', '8000', '--channels', '1', '--latency', '100ms', '-P', '{ media.name = "Settings: how loud", node.passive = false }', '-'],
+                                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        except OSError:
+            return
+
+        def go():
+            import array
+            last = -1
+            while True:
+                b = p.stdout.read(1600)
+                if len(b) < 1600:
+                    break
+                a = array.array('h')
+                a.frombytes(b)
+                rms = math.sqrt(sum(x * x for x in a) / len(a)) / 32768
+                at = max(0.0, min(1.0, (20 * math.log10(rms) + 55) / 50)) if rms > 0 else 0.0
+                step = round(at * 24)
+                if step != last:
+                    last = step
+                    self.say({'is': 'meter', 'id': 'hears', 'at': step / 24})
+            if self.rec is p:
+                self.rec_for = ''
+        threading.Thread(target=go, daemon=True).start()
+
+    def pactl(self, what):
+        code, out, _ = run(['pactl', '--format=json', 'list', what], timeout=6)
+        try:
+            return json.loads(out) if code == 0 else []
+        except ValueError:
+            return []
+
+    def quiet(self):
+        q = sio.load_json(QUIET_FILE, {})
+        return q if q.get('on') is True else {}
+
+    def look(self):
+        code, _, _ = run(['pactl', 'info'], timeout=6)
+        if code:
+            raise Fail('no sound')
+        default = lambda k: run(['pactl', 'get-default-' + k], timeout=6)[1].strip()
+        self.sink, self.source = default('sink'), default('source')
+        self.sinks = named([s for s in self.pactl('sinks') if s.get('name') == self.sink or there(s)])
+        q = self.quiet()
+        self.real = q.get('mic') if self.source == QUIET else self.source
+        self.sources = named([s for s in self.pactl('sources') if not s.get('name', '').endswith('.monitor') and (s.get('properties') or {}).get('device.class') != 'monitor'
+                              and s.get('name') != QUIET and (s.get('name') == self.real or there(s))])
+        self.inputs = self.pactl('sink-inputs')
+
+    def apps(self):
+        names = {s.get('index'): n for n, s in self.sinks}
+        apps = {}
+        for i in self.inputs:
+            p = i.get('properties') or {}
+            n = p.get('application.name') or p.get('application.process.binary') or p.get('media.name') or 'An app'
+            if n in ('pw-play', 'paplay', 'speech-dispatcher-dummy') or p.get('media.role') == 'event':
+                continue
+            a = apps.setdefault(n, {'ids': [], 'at': 0.0, 'on': names.get(i.get('sink'), ''), 'bin': p.get('application.process.binary') or ''})
+            a['ids'].append(i.get('index'))
+            a['at'] = max(a['at'], 0.0 if i.get('mute') else percent_of(i.get('volume')))
+        return dict(sorted(apps.items(), key=lambda kv: kv[0].lower()))
+
+    def blocks(self):
+        try:
+            self.look()
+        except Fail:
+            self.hear('')
+            return [card(row('The sound isn\'t running', 'It starts again by itself in a moment. Signing out and in helps if this stays.', button('sound-again', 'Start it'), icon='sound'))]
+        now = next((s for _, s in self.sinks if s['name'] == self.sink), None)
+        out = []
+        if now:
+            vol = 0.0 if now.get('mute') else percent_of(now.get('volume'))
+            bal = (self.S.parse_outputs([now]) or [{'balance': 0, 'channels': []}])[0]
+            sides = any(c['id'] in self.S.LEFT for c in bal['channels']) and any(c['id'] in self.S.RIGHT for c in bal['channels'])
+            b = bal['balance']
+            out = [row('Play sound on', 'Only what is plugged in or connected is listed', lists('out', [n for n, _ in self.sinks], [s['name'] for _, s in self.sinks].index(self.sink)), icon='sound'),
+                   row('Volume', '', slider('volume', vol, '%d' % round(vol * 100))),
+                   row('Left and right', '' if sides else 'This plays one sound for both', slider('balance', (b + 100) / 200, 'Even' if not b else 'Left %d' % -b if b < 0 else 'Right %d' % b, sides)),
+                   row('Try it', 'A sound on the left, then on the right', button('try', 'Playing' if self.testing else 'Play a sound', able=not self.testing))]
+        else:
+            out = [row('Play sound on', 'No speakers or headphones are plugged in', icon='sound')]
+        mic = next((s for _, s in self.sources if s['name'] == self.real), None)
+        if mic:
+            vol = 0.0 if mic.get('mute') else percent_of(mic.get('volume'))
+            # Listening to Bluetooth headphones' microphone would turn their good sound off.
+            blue = (mic.get('properties') or {}).get('device.api') == 'bluez5' and 'headset' not in str((mic.get('properties') or {}).get('api.bluez5.profile', ''))
+            can = os.path.exists(QUIET_PLUGIN)
+            self.hear('' if blue else self.source)
+            ins = [row('Listen with', '', lists('in', [n for n, _ in self.sources], [s['name'] for _, s in self.sources].index(self.real))),
+                   row('Volume', '', slider('mic', vol, '%d' % round(vol * 100))),
+                   row('Say something', 'Not while these headphones play in better sound (Bluetooth, More)' if blue else 'The bar moves when it hears you', {'id': 'hears', 'kind': 'meter', 'at': 0.0}),
+                   row('Quiet the room', 'Takes fans and typing out of your voice' if can else 'Not on this PC yet: update the system first', switch('quiet', self.source == QUIET, can))]
+        else:
+            self.hear('')
+            ins = [row('Listen with', 'No microphone is plugged in', icon='mic')]
+        apps = self.apps()
+        self.shown = list(apps.values())
+        each = [row(n, 'Playing on %s' % a['on'] if a['on'] else 'Playing', slider('app:%d' % k, a['at'], '%d' % round(a['at'] * 100)),
+                    icon='game' if re.search(r'steam|wine|proton|game|\.exe', (n + a['bin']).lower()) else 'music') for k, (n, a) in enumerate(apps.items())]
+        return [card(*out), heading('Microphone'), card(*ins), heading('Each app'), card(*(each or [row('Nothing is playing', 'An app shows up here when it makes a sound', icon='music')]))]
+
+    def did(self, id, m):
+        if id == 'out':
+            done(['pactl', 'set-default-sink', self.sinks[m['at']][1]['name']], 'The sound stayed where it was.')
+        elif id == 'volume':
+            if m['at'] > 0:
+                run(['pactl', 'set-sink-mute', self.sink, '0'])
+            done(['pactl', 'set-sink-volume', self.sink, '%d%%' % round(m['at'] * 100)], 'The volume wasn\'t changed.')
+        elif id == 'balance':
+            v = round(m['at'] * 200 - 100)
+            if m.get('last', True):
+                try:
+                    self.S.balance(self.sink, 0 if abs(v) < 6 else v)
+                except self.S.Fail as e:
+                    raise Fail('That wasn\'t changed: %s.' % e)
+        elif id == 'try' and not self.testing:
+            self.testing = True
+            self.wake()
+            try:
+                for side in (self.S.LEFT, self.S.RIGHT):
+                    o = next((x for x in self.S.outputs()['outputs'] if x['name'] == self.sink), {'channels': []})
+                    ch = next((c['id'] for c in o['channels'] if c['id'] in side), None) or next((c['id'] for c in o['channels']), None)
+                    if ch:
+                        self.S.speaker_test(self.sink, ch)
+                        time.sleep(1.3)
+            except self.S.Fail as e:
+                raise Fail('No sound was played: %s.' % e)
+            finally:
+                self.testing = False
+        elif id == 'in':
+            mic = self.sources[m['at']][1]['name']
+            if self.source == QUIET:
+                self.quiet_on(mic)
+            else:
+                done(['pactl', 'set-default-source', mic], 'The microphone wasn\'t changed.')
+        elif id == 'mic':
+            if m['at'] > 0:
+                run(['pactl', 'set-source-mute', self.real, '0'])
+            done(['pactl', 'set-source-volume', self.real, '%d%%' % round(m['at'] * 100)], 'The volume wasn\'t changed.')
+        elif id == 'quiet':
+            if m.get('on'):
+                self.quiet_on(self.real)
+            else:
+                self.quiet_off()
+        elif id.startswith('app:'):
+            for i in self.shown[int(id[4:])]['ids']:
+                if m['at'] > 0:
+                    run(['pactl', 'set-sink-input-mute', str(i), '0'])
+                run(['pactl', 'set-sink-input-volume', str(i), '%d%%' % round(m['at'] * 100)])
+        elif id == 'sound-again':
+            run(['systemctl', '--user', 'restart', 'pipewire', 'wireplumber', 'pipewire-pulse'], timeout=30)
+
+    def quiet_on(self, mic):
+        sio.write_text(os.path.join(CONFIG, 'nimbus', 'quiet-room.conf'), quiet_conf(mic))
+        run(['systemctl', '--user', 'enable', QUIET_UNIT])
+        done(['systemctl', '--user', 'restart', QUIET_UNIT], 'The room couldn\'t be taken out.')
+        for _ in range(30):
+            if any(s.get('name') == QUIET for s in self.pactl('sources')):
+                break
+            time.sleep(0.1)
+        else:
+            run(['systemctl', '--user', 'disable', '--now', QUIET_UNIT])
+            run(['pactl', 'set-default-source', mic])
+            raise Fail('Quiet the room didn\'t start, so your microphone stays as it was.')
+        done(['pactl', 'set-default-source', QUIET], 'The microphone wasn\'t changed.')
+        sio.merge_json(QUIET_FILE, {'on': True, 'mic': mic})
+
+    def quiet_off(self):
+        if self.real:
+            run(['pactl', 'set-default-source', self.real])
+        run(['systemctl', '--user', 'disable', '--now', QUIET_UNIT])
+        sio.merge_json(QUIET_FILE, {'on': False})
+
+
+# ------------------------------------------------------------------ Network
+AIR = os.path.join(CONFIG, 'nimbus', 'airplane.json')
+
+
+def speed_words(mbps):
+    return '' if mbps <= 0 else '%g Gbps' % (mbps / 1000) if mbps >= 1000 else '%d Mbps' % mbps
+
+
+class Network(Page):
+    every = 5.0
+
+    def open(self):
+        self.N = beside('hearth-network')
+        self.scan_at = 0
+        self.joining = ''
+        self.wait = {}
+
+    def nm(self, *a, **k):
+        try:
+            return self.N.nmcli(list(a), **k)
+        except self.N.Fail:
+            return ''
+
+    def look(self):
+        self.on = self.nm('-t', '-f', 'WIFI', 'radio').strip() == 'enabled'
+        self.devs = [f for f in (self.N.fields(l) for l in self.nm('-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device').splitlines()) if len(f) >= 4]
+        self.conns = self.N.parse_connections(self.nm('-t', '-f', 'NAME,UUID,TYPE,DEVICE,ACTIVE,AUTOCONNECT', 'connection', 'show'))
+        self.wifi = next((d[0] for d in self.devs if d[1] == 'wifi'), '')
+        self.saved = {}
+        for c in self.conns:
+            if c['kind'] == 'wifi':
+                f = self.nm('-g', '802-11-wireless.ssid,802-11-wireless.mode', 'connection', 'show', 'uuid', c['uuid']).splitlines()
+                if len(f) > 1 and f[1] == 'ap':
+                    continue
+                self.saved[self.N.fields(f[0])[0] if f else c['name']] = c
+        self.nets = {}
+        if self.wifi and self.on:
+            if time.time() - self.scan_at > 20:
+                self.scan_at = time.time()
+                threading.Thread(target=lambda: (self.nm('device', 'wifi', 'rescan'), time.sleep(3), self.wake()), daemon=True).start()
+            for l in self.nm('-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', 'device', 'wifi', 'list', '--rescan', 'no').splitlines():
+                f = self.N.fields(l)
+                if len(f) >= 4 and f[1]:
+                    n = self.nets.setdefault(f[1], {'in': False, 'signal': 0, 'lock': f[3]})
+                    n['in'] |= f[0] == '*'
+                    n['signal'] = max(n['signal'], int(f[2]) if f[2].isdigit() else 0)
+
+    def tail(self):
+        if not shutil.which('tailscale'):
+            return None
+        try:
+            return json.loads(run(['tailscale', 'status', '--json', '--peers=false'], timeout=5)[1])
+        except ValueError:
+            return {}
+
+    def air(self):
+        """Airplane mode is on when it was turned on here and nothing was turned on since."""
+        return sio.load_json(AIR, {}).get('on') is True and not self.on and not blue_on()
+
+    def blocks(self):
+        self.look()
+        wired = [d for d in self.devs if d[1] == 'ethernet' and not d[2].startswith('unmanaged')]
+        plugged = next((d for d in wired if d[2].startswith('connected')), None)
+        self.cable = next((c for c in self.conns if plugged and c['device'] == plugged[0]), None)
+        now = next((n for n, v in self.nets.items() if v['in']), '')
+        rows = []
+        if plugged:
+            v = read(SYS + '/class/net/%s/speed' % plugged[0], '0')
+            sp = speed_words(int(v) if re.match(r'^-?\d+$', v) else 0)
+            rows.append(row('Cable', 'Connected' + (', ' + sp if sp else ''), button('details', 'Details', able=bool(self.cable)), icon='net'))
+        elif wired:
+            rows.append(row('Cable', 'Connecting' if any(d[2].startswith('connecting') for d in wired) else 'Not plugged in', icon='net'))
+        air = self.air()
+        if self.wifi:
+            how = 'Off' if not self.on else 'On, not needed while the cable is in' if plugged and not now else 'Connected to %s' % now if now else 'On, not connected'
+            rows.append(row('Wi-Fi', how, switch('wifi', self.on), icon='wifi'))
+        else:
+            rows.append(row('Wi-Fi', 'This PC has none', icon='wifi'))
+        out = [card(*rows)]
+        if self.wifi and self.on:
+            order = sorted(self.nets, key=lambda n: (not self.nets[n]['in'], n not in self.saved, -self.nets[n]['signal']))[:12]
+            self.order = order + [n for n in self.saved if n not in self.nets]
+            nets = []
+            for k, n in enumerate(self.order):
+                v, known = self.nets.get(n), n in self.saved
+                if v is None:
+                    sub, act = 'Saved. Not here right now.', []
+                elif n == self.joining:
+                    sub, act = 'Connecting', [button('join:%d' % k, 'Connect', able=False)]
+                elif v['in']:
+                    sub, act = 'Connected', [button('leave:%d' % k, 'Disconnect')]
+                else:
+                    sub = 'Saved. Joins by itself.' if known and self.saved[n]['autoconnect'] else 'Saved.' if known else 'Locked: it asks for its password' if v['lock'] not in ('', '--') else 'Open: anybody can join, and see what isn’t locked'
+                    act = [button('join:%d' % k, 'Connect')]
+                nets.append(row(n, sub, *act, *([button('forget:%d' % k, 'Forget')] if known else [])))
+            out += [heading('Wi-Fi networks'), card(*(nets or [row('Looking for networks', 'It takes a few seconds', icon='wifi')]))]
+        more = []
+        t = self.tail()
+        if t is None:
+            more.append(row('Your own network', 'Tailscale: reach your devices from anywhere', button('tail-get', 'Get Tailscale'), icon='flag'))
+        else:
+            st = t.get('BackendState')
+            sub = 'Tailscale: reach your devices from anywhere' if st in ('Running', 'Stopped', 'Starting') else 'Tailscale: turn it on to sign in'
+            more.append(row('Your own network', sub, switch('tail', st in ('Running', 'Starting')), icon='flag'))
+        self.vpns = [c for c in self.conns if c['kind'] == 'vpn']
+        for k, c in enumerate(self.vpns):
+            more.append(row(c['name'], 'VPN, connected' if c['active'] else 'VPN, off', button('vpn-off:%d' % k, 'Disconnect') if c['active'] else button('vpn-on:%d' % k, 'Connect'), button('vpn-forget:%d' % k, 'Forget')))
+        more.append(row('VPN', '%d here' % len(self.vpns) if self.vpns else 'None yet', button('vpn-add', 'Add one')))
+        h = {}
+        if self.wifi:
+            try:
+                h = self.N.hotspot()
+            except self.N.Fail:
+                pass
+        can = bool(self.wifi and self.on and h.get('canHotspot'))
+        why = 'Its name is %s' % h['ssid'] if h.get('on') else 'Makes a Wi-Fi network of its own' if can else 'This needs Wi-Fi' if not self.wifi else 'Turn Wi-Fi on first' if not self.on else 'This PC’s Wi-Fi can’t do that'
+        more.append(row('Share this PC’s internet', why, switch('share', h.get('on'), can or bool(h.get('on')))))
+        self.hot = h
+        more.append(row('Airplane mode', 'Wi-Fi and Bluetooth off', switch('air', air)))
+        return out + [heading('More'), card(*more)]
+
+    def details(self):
+        d = self.N.details(self.cable['uuid'])
+        dev = self.cable['device']
+        now = d['now']
+        lines = [('Address', now['address'].split('/')[0]), ('Router', now['gateway']), ('DNS', ', '.join(now['dns'][:3])), ('Newer address', now['address6'].split('/')[0]),
+                 ('Hardware address', read(SYS + '/class/net/%s/address' % dev)), ('Its name in the system', dev)]
+        self.dialog('details-seen', 'Cable', '\n'.join('%s: %s' % (a, b) for a, b in lines if b and b != '--'), 'Close', only=True)
+
+    def join(self, name, password=None):
+        v = self.nets.get(name) or {}
+        self.joining = name
+        self.wake()
+        made = None
+        try:
+            if name in self.saved and password is None:
+                uuid = self.saved[name]['uuid']
+            else:
+                old = self.saved.get(name)
+                if old:                           # its password changed: the saved one is told the new one
+                    uuid = old['uuid']
+                else:
+                    a = ['connection', 'add', 'type', 'wifi', 'ifname', self.wifi, 'con-name', name, 'ssid', name]
+                    if password is not None:
+                        a += ['wifi-sec.key-mgmt', 'sae' if 'WPA3' in v.get('lock', '') and 'WPA2' not in v.get('lock', '') else 'wpa-psk']
+                    m = re.search(r'\(([0-9a-fA-F-]{36})\)', self.N.nmcli(a))
+                    if not m:
+                        raise Fail('NetworkManager didn\'t take it.')
+                    uuid = made = m.group(1)
+                if password is not None:
+                    self.N.nmcli(['connection', 'edit', 'uuid', uuid], input=self.N.editor_script(password))
+            self.N.nmcli(['--wait', '35', 'connection', 'up', 'uuid', uuid], timeout=50)
+        except self.N.Fail as e:
+            if made:
+                self.nm('connection', 'delete', 'uuid', made)
+            t = str(e).lower()
+            if 'secret' in t or 'password' in t or '802-1x' in t or 'psk' in t:
+                return self.password(name, 'That password didn\'t work. Try it again.')
+            raise Fail('%s wasn\'t joined. It may be too far away, or its password may be another one now.' % name)
+        finally:
+            self.joining = ''
+
+    def password(self, name, text='Type its password. It\'s on the router, or ask whoever set it up.'):
+        self.wait['wifi'] = name
+        self.dialog('wifi-password', 'Join %s' % name, text, 'Join', {'value': '', 'secret': True, 'hint': 'Password'})
+
+    def did(self, id, m):
+        try:
+            self.do(id, m)
+        except self.N.Fail as e:
+            t = str(e)
+            raise Fail(t[:1].upper() + t[1:] + ('' if t.endswith('.') else '.'))
+
+    def do(self, id, m):
+        what, _, k = id.partition(':')
+        if id == 'details':
+            self.details()
+        elif id == 'wifi':
+            self.N.nmcli(['radio', 'wifi', 'on' if m['on'] else 'off'])
+            self.scan_at = 0
+        elif what == 'join':
+            n = self.order[int(k)]
+            lock = (self.nets.get(n) or {}).get('lock', '')
+            if n in self.saved or lock in ('', '--'):
+                self.join(n)
+            elif '802.1X' in lock:
+                self.say({'is': 'before', 'page': 'wifi'})
+            else:
+                self.password(n)
+        elif id == 'wifi-password' and 'text' in m:
+            pw, n = m['text'], self.wait.pop('wifi', '')
+            if not 8 <= len(pw) <= 63 or not all(32 <= ord(c) < 127 for c in pw) or pw != pw.strip():
+                self.password(n, 'A Wi-Fi password is 8 to 63 letters, numbers or signs. Try it again.')
+            else:
+                self.join(n, pw)
+        elif what == 'leave':
+            self.N.nmcli(['device', 'disconnect', self.wifi])
+        elif what == 'forget':
+            self.wait['forget'] = self.order[int(k)]
+            self.dialog('forget-yes', 'Forget %s?' % self.order[int(k)], 'It won\'t be joined by itself any more, and asks for its password the next time.', 'Forget')
+        elif id == 'forget-yes' and m.get('yes'):
+            c = self.saved.get(self.wait.pop('forget', ''))
+            if c:
+                self.N.nmcli(['connection', 'delete', 'uuid', c['uuid']])
+        elif id == 'tail-get':
+            self.say({'is': 'run', 'run': ['hearth-store-app', '--app', 'tailscale']})
+        elif id == 'tail':
+            self.tail_set(m['on'])
+        elif id == 'vpn-add':
+            self.say({'is': 'pick', 'id': 'vpn-file', 'title': 'Pick the file your VPN gave you', 'ok': 'Add it', 'kinds': ['*.conf', '*.ovpn']})
+        elif id == 'vpn-file' and m.get('path'):
+            r = self.N.vpn_import(m['path'])
+            self.say({'is': 'say', 'text': '%s is added. Press Connect to use it.' % r['name']})
+        elif what == 'vpn-on':
+            c = self.vpns[int(k)]
+            try:
+                self.N.vpn_up(c['uuid'])
+            except self.N.Fail:
+                if c['type'] == 'wireguard':
+                    raise
+                self.wait['vpn'] = c['uuid']
+                self.dialog('vpn-user', 'Sign in to %s' % c['name'], 'The name your VPN gave you.', 'Next', {'value': '', 'hint': 'Name'})
+        elif id == 'vpn-user' and m.get('text'):
+            self.wait['user'] = m['text']
+            self.dialog('vpn-password', 'Sign in to the VPN', 'It\'s used for this connection only.', 'Connect', {'value': '', 'secret': True, 'hint': 'Password'})
+        elif id == 'vpn-password' and 'text' in m:
+            self.N.vpn_up(self.wait.pop('vpn', ''), {'user': self.wait.pop('user', ''), 'password': m['text']})
+        elif what == 'vpn-off':
+            self.N.vpn_down(self.vpns[int(k)]['uuid'])
+        elif what == 'vpn-forget':
+            self.wait['vpn-forget'] = self.vpns[int(k)]
+            self.dialog('vpn-forget-yes', 'Forget %s?' % self.vpns[int(k)]['name'], 'To use it again you need its file again.', 'Forget')
+        elif id == 'vpn-forget-yes' and m.get('yes'):
+            self.N.vpn_remove(self.wait.pop('vpn-forget')['uuid'])
+        elif id == 'share':
+            if not m['on']:
+                self.N.hotspot_off()
+            elif self.hot.get('uuid'):
+                self.N.hotspot_on({'ssid': self.hot['ssid'], 'band': self.hot.get('band') or ''})
+            else:
+                self.dialog('share-password', 'Share this PC\'s internet', 'Other devices see a network called %s. Pick a password for it, 8 letters or more.' % self.pc(), 'Share', {'value': '', 'hint': 'Password'})
+        elif id == 'share-password' and 'text' in m:
+            self.N.hotspot_on({'ssid': self.pc(), 'password': m['text']})
+        elif id == 'air':
+            if m['on']:
+                sio.merge_json(AIR, {'on': True, 'wifi': self.on, 'bluetooth': blue_on()})
+                self.N.nmcli(['radio', 'all', 'off'])
+                blue_power(False)
+            else:
+                was = sio.load_json(AIR, {})
+                sio.merge_json(AIR, {'on': False})
+                self.N.nmcli(['radio', 'wwan', 'on'])
+                if was.get('wifi', True):
+                    self.N.nmcli(['radio', 'wifi', 'on'])
+                if was.get('bluetooth', True):
+                    blue_power(True)
+
+    def pc(self):
+        return (read(PROC + '/sys/kernel/hostname') or 'Brackhorn')[:32]
+
+    def tail_set(self, on):
+        if not on:
+            done(['tailscale', 'down'], 'Tailscale stayed on.')
+            return
+        code, _, err = run(['tailscale', 'up'], timeout=6) if (self.tail() or {}).get('BackendState') == 'Stopped' else (1, '', '')
+        if code == 0:
+            return
+        hs = beside('hearth-home-server')
+        try:
+            r = hs.ts_signin()
+        except hs.Fail as e:
+            t = str(e)
+            raise Fail(t[:1].upper() + t[1:] + '.')
+        if r.get('authUrl', '').startswith('https://'):
+            self.say({'is': 'run', 'run': ['xdg-open', r['authUrl']]})
+
+
+# ------------------------------------------------------------------ Bluetooth
+def blue_show():
+    return run(['bluetoothctl', '--timeout', '3', 'show'], timeout=6)[1] if shutil.which('bluetoothctl') else ''
+
+
+def blue_on():
+    return bool(re.search(r'^\s*Powered: yes', blue_show(), re.M))
+
+
+def blue_power(on):
+    if on:
+        run(['rfkill', 'unblock', 'bluetooth'], timeout=5)
+        time.sleep(0.3)
+    run(['bluetoothctl', '--timeout', '6', 'power', 'on' if on else 'off'], timeout=10)
+    return blue_on() == on
+
+
+KINDS = (('audio-head', 'music'), ('audio', 'sound'), ('input-gaming', 'game'), ('input-keyboard', 'keyboard'), ('input-mouse', 'mouse'), ('phone', 'phone'), ('computer', 'pc'), ('printer', 'print'))
+
+
+def wake_files():
+    """The power/wakeup of each Bluetooth radio's own USB device."""
+    out = []
+    for h in glob.glob(SYS + '/class/bluetooth/hci*'):
+        if ':' in os.path.basename(h):
+            continue
+        d = os.path.realpath(os.path.join(h, 'device'))
+        for p in (d, os.path.dirname(d)):
+            f = os.path.join(p, 'power', 'wakeup')
+            if os.path.isfile(f):
+                out.append(f)
+                break
+    return out
+
+
+class Bluetooth(Page):
+    every = 4.0
+
+    def open(self):
+        self.B, self.S = beside('hearth-bt'), beside('hearth-sound')
+        self.looking = None
+        self.until = 0
+        self.busy = {}
+        self.found = []
+
+    def close(self):
+        if self.looking:
+            self.looking.say('scan off')
+            self.looking.close()
+            self.looking = None
+
+    def headset(self):
+        """(the card, its good profile, its profile with a microphone) of the Bluetooth headphones that are connected."""
+        try:
+            for c in self.S.cards()['cards']:
+                if c['name'].startswith('bluez_card.'):
+                    names = [p['name'] for p in c['profiles'] if p.get('available') is not False]
+                    good = next((n for n in names if n.startswith('a2dp-sink')), None)
+                    talk = next((n for n in names if n.startswith(('headset-head-unit', 'handsfree-head-unit'))), None)
+                    if good and talk:
+                        return c, good, talk
+        except self.S.Fail:
+            pass
+        return None, None, None
+
+    def blocks(self):
+        show = blue_show()
+        if 'Controller' not in show:
+            return [card(row('Bluetooth', 'This PC has none', icon='bt'))]
+        on = bool(re.search(r'^\s*Powered: yes', show, re.M))
+        name = (re.search(r'^\s*Alias: (.+)$', show, re.M) or [None, ''])[1] or read(PROC + '/sys/kernel/hostname')
+        if self.looking and (time.time() > self.until or not on):
+            self.close()
+        out = [card(row('Bluetooth', 'Other devices see this PC as %s' % name if on else 'Off', switch('blue', on), icon='bt'),
+                    row('Add a device', 'Hold its pairing button until its light blinks' if on else 'Turn Bluetooth on first', button('stop', 'Stop looking') if self.looking else button('look', 'Look for devices', main=True, able=on)))]
+        try:
+            self.mine = self.B.devices()['devices']
+        except self.B.Fail:
+            self.mine = []
+        icon = lambda k: next((i for p, i in KINDS if (k or '').startswith(p)), 'bt')
+        if self.looking:
+            have = {d['mac'] for d in self.mine}
+            self.found = []
+            for mac, n in self.B.parse_list(run(['bluetoothctl', '--timeout', '4', 'devices'], timeout=8)[1]):
+                # (one that only says its address can't be told from the neighbours')
+                if mac not in have and n.upper().replace('-', ':') != mac:
+                    self.found.append((mac, n, (self.B.info_of(mac)[0] or {}).get('icon', '')))
+            out += [heading('Found'), card(*([row(n, 'Connecting' if mac in self.busy else 'Not paired yet', button('pair:' + mac, 'Pair', able=mac not in self.busy), icon=icon(i)) for mac, n, i in self.found[:12]]
+                                             or [row('Looking', 'Devices show up here as they are found', icon='bt')]))]
+        rows = []
+        for d in self.mine:
+            sub = self.busy.get(d['mac']) or ('Not here right now' if not d['connected'] else 'Connected' + (', %d%% battery' % d['battery'] if d['battery'] is not None else ''))
+            idle = d['mac'] not in self.busy
+            rows.append(row(d['name'], sub, button('off:' + d['mac'], 'Disconnect', able=idle) if d['connected'] else button('on:' + d['mac'], 'Connect', able=on and idle), button('forget:' + d['mac'], 'Forget', able=idle), icon=icon(d['icon'])))
+        out += [heading('Your devices'), card(*(rows or [row('None yet', 'Headphones, controllers, keyboards and phones you add show up here', icon='bt')]))]
+        c, good, talk = self.headset()
+        self.head = (c, good, talk)
+        at = None if not c else 0 if c['active'].startswith('a2dp') else 1 if 'head-unit' in c['active'] else None
+        wake = wake_files()
+        more = [row('Better sound, or the microphone too', 'For headphones: one or the other' if c else 'For headphones: connect them first', choice('better', ['Better sound', 'With microphone'], at, bool(c)))]
+        more.append(row('A controller can wake this PC', '' if wake else 'This PC’s Bluetooth can’t do that', switch('wake', wake and all(read(f) == 'enabled' for f in wake), bool(wake))))
+        return out + [heading('More'), card(*more)]
+
+    def did(self, id, m):
+        what, _, mac = id.partition(':')
+        if mac and not self.B.MAC_RE.match(mac):
+            return
+        if id == 'blue':
+            if not blue_power(m['on']):
+                raise Fail('Bluetooth didn\'t turn %s. Try again in a moment.' % ('on' if m['on'] else 'off'))
+        elif id == 'look' and not self.looking:
+            try:
+                self.looking = self.B.Session()
+            except self.B.Fail as e:
+                raise Fail('Looking didn\'t start: %s.' % e)
+            self.until = time.time() + 60
+            self.looking.say('scan on')
+        elif id == 'stop':
+            self.close()
+        elif what in ('pair', 'on'):
+            self.busy[mac] = 'Connecting'
+            self.close()
+            self.wake()
+            try:
+                self.B.pair(mac, what == 'on')
+            except self.B.Fail as e:
+                t = str(e)
+                raise Fail(t[:1].upper() + t[1:] + ('' if t.endswith('.') else '.'))
+            finally:
+                self.busy.pop(mac, None)
+        elif what == 'off':
+            done(['bluetoothctl', '--timeout', '8', 'disconnect', mac], 'It stayed connected.')
+        elif what == 'forget':
+            n = next((d['name'] for d in self.mine if d['mac'] == mac), 'it')
+            self.dialog('forget-yes:' + mac, 'Forget %s?' % n, 'To use it here again you pair it again.', 'Forget')
+        elif what == 'forget-yes' and m.get('yes'):
+            done(['bluetoothctl', '--timeout', '8', 'remove', mac], 'It wasn\'t forgotten.')
+        elif id == 'better' and self.head[0]:
+            try:
+                self.S.profile(self.head[0]['name'], self.head[1 + m['at']])
+            except self.S.Fail as e:
+                raise Fail('That wasn\'t changed: %s.' % e)
+        elif id == 'wake':
+            done(['pkexec', ADMIN, 'bluetooth-wake', 'on' if m['on'] else 'off'], 'That wasn\'t changed.', timeout=180)
+
+
+PAGES = {'system': System, 'sound': Sound, 'network': Network, 'bluetooth': Bluetooth}
+
+
+# ------------------------------------------------------------------ the line to Settings
+class Line:
+    def __init__(self, page, to=None):
+        self.to, self.lock = to or sys.stdout, threading.Lock()
+        self.again = threading.Event()
+        self.over = threading.Event()
+        self.last = None
+        self.todo = queue.Queue()
+        self.page = PAGES[page](self.say)
+        self.page.wake = self.again.set
+
+    def say(self, v):
+        t = json.dumps(v, ensure_ascii=False)
+        with self.lock:
+            if v['is'] == 'page':
+                if t == self.last:
+                    return
+                self.last = t
+            try:
+                self.to.write(t + '\n')
+                self.to.flush()
+            except (OSError, ValueError):
+                self.over.set()
+
+    def show(self):
+        try:
+            self.say({'is': 'page', 'blocks': self.page.blocks()})
+        except Exception as e:                     # one bad answer from a program mustn't empty the page
+            print('hearth-pc-panel: %s: %r' % (type(self.page).__name__, e), file=sys.stderr, flush=True)
+            if self.last is None:
+                self.say({'is': 'page', 'blocks': [card(row('This page can\'t be shown right now', 'It looks again every few seconds.'))]})
+
+    def do(self):
+        while True:
+            m = self.todo.get()
+            # A slider that's still being moved: only where it is now counts.
+            while m and not m.get('last', True):
+                try:
+                    n = self.todo.get_nowait()
+                except queue.Empty:
+                    break
+                if n and n.get('id') != m.get('id'):
+                    self.one(m)
+                m = n
+            if m is None:
+                return
+            self.one(m)
+            self.again.set()
+
+    def one(self, m):
+        if m.get('no'):
+            return
+        try:
+            self.page.did(str(m.get('id') or ''), m)
+        except Fail as e:
+            self.say({'is': 'say', 'text': str(e)})
+        except Exception as e:
+            print('hearth-pc-panel: %s: %r' % (m.get('id'), e), file=sys.stderr, flush=True)
+            self.say({'is': 'say', 'text': 'That didn\'t work. Try it again in a moment.'})
+        # The page is said again even when it's the same as before: Settings may show what was asked for.
+        self.last = ''
+
+    def hear(self, lines):
+        for l in lines:
+            try:
+                m = json.loads(l)
+            except ValueError:
+                continue
+            if isinstance(m, dict):
+                self.todo.put(m)
+        self.over.set()
+        self.again.set()
+
+    def go(self):
+        self.page.open()
+        threading.Thread(target=self.do, daemon=True).start()
+        threading.Thread(target=self.hear, args=(sys.stdin,), daemon=True).start()
+        while not self.over.is_set():
+            self.again.clear()
+            self.show()
+            self.again.wait(self.page.every)
+            time.sleep(0.05)                       # (a burst of changes is one)
+        self.page.close()
+
+
+def main(argv):
+    if len(argv) != 2 or argv[1] not in PAGES:
+        print(__doc__)
+        return 2
+    Line(argv[1]).go()
+    sys.stdout.flush()
+    os._exit(0)                                    # (a program still being waited for doesn't keep it)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

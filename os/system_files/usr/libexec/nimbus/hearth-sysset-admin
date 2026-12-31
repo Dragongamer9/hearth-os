@@ -426,6 +426,41 @@ def set_lid(battery, ac, docked, directory=None, hib=None):
     return {'ok': True, 'changed': True}
 
 
+WAKE_RULE = '60-hearth-bluetooth-wake.rules'
+
+
+def bluetooth_wake(on, etc='/etc/udev/rules.d', sysfs='/sys'):
+    """Settings, Bluetooth, "A controller can wake this PC": whether the Bluetooth radio's USB device may wake the PC, now and each time
+    it shows up."""
+    if on not in ('on', 'off'):
+        raise ValueError('on or off')
+    word = {'on': 'enabled', 'off': 'disabled'}[on]
+    text = ('# Written by Settings, Bluetooth: whether a controller can wake this PC. Delete this file for the usual.\n'
+            'ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", RUN+="/bin/sh -c \'for w in /sys$devpath/../../../power/wakeup; '
+            'do [ -f $$w ] && echo %s > $$w; done; true\'"\n' % word)
+    os.makedirs(etc, exist_ok=True)
+    tmp = os.path.join(etc, '.%s.new' % WAKE_RULE)
+    with open(tmp, 'w') as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, os.path.join(etc, WAKE_RULE))
+    n = 0
+    for h in glob.glob(sysfs + '/class/bluetooth/hci*'):
+        d = os.path.realpath(os.path.join(h, 'device'))
+        for p in (d, os.path.dirname(d)):
+            w = os.path.join(p, 'power', 'wakeup')
+            if ':' not in os.path.basename(h) and os.path.isfile(w):
+                with open(w, 'w') as f:
+                    f.write(word)
+                n += 1
+                break
+    if not n:
+        raise ValueError("this PC's Bluetooth can't wake it")
+    return {'ok': True, 'on': on == 'on'}
+
+
 def main(argv):
     if os.geteuid() != 0:
         fail('needs root (run through hearth-admin)')
@@ -443,6 +478,12 @@ def main(argv):
         data = sys.stdin.buffer.read(PICTURE_MAX + 1)
         try:
             print(json.dumps(login_background(data)))
+        except (ValueError, OSError) as e:
+            fail(str(e))
+    elif cmd == 'bluetooth-wake' and len(rest) == 1:
+        caller()
+        try:
+            print(json.dumps(bluetooth_wake(rest[0])))
         except (ValueError, OSError) as e:
             fail(str(e))
     elif cmd == 'lid' and len(rest) == 3:

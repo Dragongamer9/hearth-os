@@ -1,0 +1,18 @@
+[package]
+name = "hearth-quiet"
+version = "0.1.0"
+edition = "2021"
+description = "Takes fans and typing out of a voice: a LADSPA plugin for PipeWire's filter chain, around RNNoise in Rust (nnnoiseless, BSD-3-Clause)"
+publish = false
+
+[lib]
+name = "hearth_quiet"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nnnoiseless = { version = "=0.5.2", default-features = false }
+
+[profile.release]
+opt-level = 3
+
+[workspace]

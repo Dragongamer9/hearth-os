@@ -1,0 +1,191 @@
+#!/usr/bin/python3
+"""hearth-tidy: Settings › System › Clean up by itself. Off until somebody turns it on.
+
+  hearth-tidy status      JSON: {on, last}
+  hearth-tidy on|off      remembered in ~/.config/nimbus/tidy.json
+  hearth-tidy auto        what the daily timer runs: nothing while it's off, or less than 30 days after the last time
+  hearth-tidy now         once, now. JSON: {downloads, trash, cache, freed}
+
+What it does: downloads nobody has opened or changed for 90 days go to the Trash (never deleted right away), what has been in
+the Trash for 30 days is deleted, and old files in ~/.cache (programs make them again). Never while a game runs, never through
+a link, never on another drive."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import hearth_settings_io as sio  # noqa: E402
+
+DAY = 86400
+DOWNLOADS, TRASHED, CACHED, EVERY = 90, 30, 60, 30
+HOME = os.path.expanduser('~')
+CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.join(HOME, '.config')
+DATA = os.environ.get('XDG_DATA_HOME') or os.path.join(HOME, '.local', 'share')
+CACHE = os.environ.get('XDG_CACHE_HOME') or os.path.join(HOME, '.cache')
+STATE = os.environ.get('XDG_STATE_HOME') or os.path.join(HOME, '.local', 'state')
+FILE = os.path.join(CONFIG, 'nimbus', 'tidy.json')
+LAST = os.path.join(STATE, 'nimbus', 'tidy-last.json')
+
+
+def read(path):
+    with open(path, encoding='utf-8', errors='replace') as f:
+        return f.read()
+
+
+def downloads_folder():
+    """~/Downloads, or where the person moved it. None when it's the home folder itself (nobody wants that tidied)."""
+    d = os.path.join(HOME, 'Downloads')
+    try:
+        m = re.search(r'^XDG_DOWNLOAD_DIR="(.*)"\s*$', read(os.path.join(CONFIG, 'user-dirs.dirs')), re.M)
+        if m:
+            d = m.group(1).replace('$HOME', HOME)
+    except OSError:
+        pass
+    d = os.path.realpath(d)
+    return d if os.path.isdir(d) and d not in (os.path.realpath(HOME), '/') else None
+
+
+def touched(path):
+    """When anything in it was last opened, changed or put there."""
+    def one(p):
+        s = os.lstat(p)
+        return max(s.st_mtime, s.st_ctime, s.st_atime)
+    newest = one(path)
+    if os.path.isdir(path) and not os.path.islink(path):
+        # (a folder's own "opened" time is only somebody listing it, this program included)
+        s = os.lstat(path)
+        newest = max(s.st_mtime, s.st_ctime)
+        for root, dirs, files in os.walk(path):
+            for f in files:
+                try:
+                    newest = max(newest, one(os.path.join(root, f)))
+                except OSError:
+                    pass
+    return newest
+
+
+def size(path):
+    if os.path.islink(path) or not os.path.isdir(path):
+        return os.lstat(path).st_blocks * 512
+    return sum(size(os.path.join(r, f)) for r, _, fs in os.walk(path) for f in fs if os.path.lexists(os.path.join(r, f)))
+
+
+def to_trash(path):
+    return subprocess.run(['gio', 'trash', '--', path], capture_output=True, timeout=120).returncode == 0
+
+
+def old_downloads(now):
+    d = downloads_folder()
+    out = []
+    for n in sorted(os.listdir(d)) if d else []:
+        p = os.path.join(d, n)
+        try:
+            if not n.startswith('.') and not os.path.ismount(p) and now - touched(p) > DOWNLOADS * DAY:
+                out.append(p)
+        except OSError:
+            pass
+    return out
+
+
+def old_trash(now):
+    info = os.path.join(DATA, 'Trash', 'info')
+    out = []
+    for n in sorted(os.listdir(info)) if os.path.isdir(info) else []:
+        if not n.endswith('.trashinfo'):
+            continue
+        try:
+            t = read(os.path.join(info, n))
+            when = time.mktime(time.strptime(re.search(r'^DeletionDate=(\S+)', t, re.M).group(1)[:19], '%Y-%m-%dT%H:%M:%S'))
+        except (OSError, ValueError, AttributeError, OverflowError):
+            continue                                       # (when isn't known: it stays)
+        if now - when > TRASHED * DAY:
+            out.append((os.path.join(DATA, 'Trash', 'files', n[:-len('.trashinfo')]), os.path.join(info, n)))
+    return out
+
+
+def old_cache(now):
+    out, here = [], os.lstat(CACHE).st_dev if os.path.isdir(CACHE) and not os.path.islink(CACHE) else None
+    if here is None:
+        return out
+    for root, dirs, files in os.walk(CACHE):
+        dirs[:] = [d for d in dirs if os.lstat(os.path.join(root, d)).st_dev == here]
+        for f in files:
+            p = os.path.join(root, f)
+            try:
+                s = os.lstat(p)
+                if now - max(s.st_mtime, s.st_ctime, s.st_atime) > CACHED * DAY:
+                    out.append(p)
+            except OSError:
+                pass
+    return out
+
+
+def tidy(now=None):
+    now = now or time.time()
+    r = {'downloads': 0, 'trash': 0, 'cache': 0, 'freed': 0}
+    # (the Trash first: what goes in now stays its 30 days)
+    for f, info in old_trash(now):
+        try:
+            n = size(f) if os.path.lexists(f) else 0
+            shutil.rmtree(f) if os.path.isdir(f) and not os.path.islink(f) else os.path.lexists(f) and os.remove(f)
+            os.remove(info)
+            r['trash'] += 1
+            r['freed'] += n
+        except OSError:
+            pass
+    for p in old_cache(now):
+        try:
+            n = size(p)
+            os.remove(p)
+            r['cache'] += 1
+            r['freed'] += n
+        except OSError:
+            pass
+    for p in old_downloads(now):
+        r['downloads'] += to_trash(p)
+    return r
+
+
+def game_running():
+    try:
+        return subprocess.run(['pgrep', '-f', 'steamapps/common/|/reaper SteamLaunch'], capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def status():
+    return {'on': sio.load_json(FILE, {}).get('on') is True, 'last': sio.load_json(LAST, {}).get('at', 0)}
+
+
+def main(argv):
+    what = argv[1] if len(argv) == 2 else ''
+    if what == 'status':
+        print(json.dumps(status()))
+    elif what in ('on', 'off'):
+        sio.merge_json(FILE, {'on': what == 'on'})
+        print(json.dumps(status()))
+    elif what in ('auto', 'now'):
+        s = status()
+        if what == 'auto' and (not s['on'] or time.time() - s['last'] < EVERY * DAY or game_running()):
+            return 0
+        r = tidy()
+        sio.write_json(LAST, dict(r, at=int(time.time())))
+        print(json.dumps(r))
+        if what == 'auto' and (r['downloads'] or r['freed'] > 50e6):
+            said = [('%d old download%s went to the Trash' % (r['downloads'], '' if r['downloads'] == 1 else 's')) if r['downloads'] else '',
+                    ('%.1f GB is free again' % (r['freed'] / 1e9)) if r['freed'] > 50e6 else '']
+            subprocess.run(['notify-send', '-a', 'Settings', 'Cleaned up', '. '.join(s for s in said if s) + '.'], capture_output=True)
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

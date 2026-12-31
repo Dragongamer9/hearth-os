@@ -20,6 +20,7 @@ if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
   find "$bd/apps" -name 'brackhorn-*.desktop' ! -name '*videos*' -exec cp {} "$bd_bin/applications/" \;
   cp "$bd"/apps/*/*.svg "$bd_bin/applications/"
   cp "$bd/assets/wallpaper.jpg" "$bd/LICENSE" "$bd/CREDITS.md" "$bd_bin/"
+  mkdir -p "$bd_bin/wallpapers"; cp "$bd"/assets/wallpapers/*.jpg "$bd_bin/wallpapers/"
   echo "$bd_want" > "$bd_bin/built-from"
 fi
 mkdir -p "$root/usr/lib/brackhorn" "$root/usr/share/brackhorn" "$root/usr/share/applications" "$root/usr/share/licenses/brackhorn-desktop"
@@ -32,7 +33,17 @@ sed -i '/^\[Desktop Entry\]/a OnlyShowIn=Brackhorn;' "$root"/usr/share/applicati
 # (their pictures, for every other program's menus: the desktop draws its own)
 mkdir -p "$root/usr/share/icons/hicolor/scalable/apps"; install -m644 "$bd_bin"/applications/*.svg "$here"/session/icons/*.svg "$root/usr/share/icons/hicolor/scalable/apps/"
 install -m644 "$bd_bin/wallpaper.jpg" "$root/usr/share/brackhorn/"
+mkdir -p "$root/usr/share/brackhorn/wallpapers"; install -m644 "$bd_bin"/wallpapers/*.jpg "$root/usr/share/brackhorn/wallpapers/"
 install -m644 "$bd_bin/LICENSE" "$bd_bin/CREDITS.md" "$root/usr/share/licenses/brackhorn-desktop/"
 bd_here="$(grep -aoE "$sys/usr/[[:print:]]*" "$root"/usr/lib/brackhorn/* | cut -c1-300 | sort -u | head -8 || true)"
 if [ -n "$bd_here" ]; then echo "error: Brackhorn Desktop looks for things in the build machine's folders:"; echo "$bd_here"; exit 1; fi
 echo "::notice title=Brackhorn Desktop::$(ls "$root/usr/lib/brackhorn" | wc -l) programs, $(du -sh "$root/usr/lib/brackhorn" | cut -f1)"
+
+# What its Settings needs besides: "Quiet the room" (a small plugin of ours for PipeWire, hosts/hearth-quiet) and "Clean up by itself".
+bd_repo="$(cd "$here/../.." && pwd)"
+cbuild "$bd_repo/hosts/hearth-quiet/Cargo.toml" > "$out/hearth-quiet.log" 2>&1 || { echo "error: Quiet the room didn't build:"; tail -30 "$out/hearth-quiet.log"; exit 1; }
+install -Dm755 "$out/target-c/$CT/release/libhearth_quiet.so" "$root/usr/lib/hearth/libhearth_quiet.so"; "$sstrip" --strip-unneeded "$root/usr/lib/hearth/libhearth_quiet.so"
+ls "$root"/usr/lib/pipewire-0.3/libpipewire-module-filter-chain.so "$root"/usr/lib/spa-0.2/filter-graph/libspa-filter-graph*ladspa.so >/dev/null \
+  || { echo "error: PipeWire came without its filter chain or its LADSPA plugins: Quiet the room can't work ($(ls "$root/usr/lib/spa-0.2/filter-graph" 2>&1 | tr '\n' ' '))"; exit 1; }
+bd_u="$root/usr/lib/systemd/user"; mkdir -p "$bd_u/timers.target.wants"
+install -m644 "$bd_repo"/os/system_files/usr/lib/systemd/user/hearth-{quiet-room.service,tidy.service,tidy.timer} "$bd_u/"; ln -sfn ../hearth-tidy.timer "$bd_u/timers.target.wants/hearth-tidy.timer"

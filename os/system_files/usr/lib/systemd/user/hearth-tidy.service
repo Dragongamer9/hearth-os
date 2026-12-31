@@ -1,0 +1,10 @@
+# Settings, System, Clean up by itself: does nothing unless that's on, and then once a month.
+[Unit]
+Description=Old downloads and leftovers, once a month
+ConditionPathExists=%h/.config/nimbus/tidy.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-tidy auto
+Nice=15
+IOSchedulingClass=idle
