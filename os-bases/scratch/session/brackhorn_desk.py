@@ -39,7 +39,7 @@ check('and keeps running', pc.run('cat /home/*/.local/share/nimbus/session.log |
 n = pc.see('hearth-scratch-desk-%s-1-desktop' % HOW); check('the desktop is on the screen', n > 3)
 pc.take_mouse()
 def app(cmd):
-    pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1) DISPLAY=:0 PATH=/usr/lib/brackhorn:$PATH; setsid %s >>/tmp/apps.log 2>&1 &' chris" % cmd)
+    pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1) DISPLAY=:0 XDG_CURRENT_DESKTOP=Brackhorn PATH=/usr/lib/brackhorn:$PATH; setsid %s >>/tmp/apps.log 2>&1 &' chris" % cmd)
 print(pc.run('ls /usr/libexec/hearth/apps | tr "\\n" " "; ls /usr/share/applications | wc -l; grep -lE "Hearth (Store|Settings|Forge|Files)" /usr/share/applications/*.desktop | head; grep -h ^Exec $(grep -lE "^Name=(Hearth )?(Store|Settings|Forge|Files|Firefox)" /usr/share/applications/*.desktop)')[0])
 def shot(n):
     time.sleep(3); pc.see('hearth-scratch-desk-%s-%s' % (HOW, n))
@@ -107,6 +107,8 @@ pc.run('echo %s | base64 -d > /run/show.sh' % base64.b64encode(b'gdbus call --se
 check('"Show in folder" is its own Files', pc.until('pgrep -x brackhorn-files', 20), pc.run('ps -u 1000 -o args= | tail -8; tail -6 /tmp/apps.log')[0]); shot('18-show-in-folder'); pc.run('pkill -x brackhorn-files')
 pc.key('meta_l'); time.sleep(2); pc.type('terminal'); shot('19-menu-terminal'); check('one Terminal in the menu, not two', not pc.shows('Hearth Terminal'), pc.words); pc.key('esc'); pc.key('esc')
 print(pc.run('grep -h hearth-pc-panel /home/*/.local/share/nimbus/*.log /tmp/apps.log | tail -5')[0])
+# The Store in the look of the desktop's own apps.
+app('/usr/libexec/hearth/apps/hearth-store-app'); time.sleep(12); shot('17-store'); check('the Store has the look of the desktop\'s apps', pc.shows('On this PC', 'Store settings', 'Test versions'), pc.words); pc.key('alt-f4'); time.sleep(1)
 # Game Mode without Steam on the PC: the desktop comes back and says why in a notice, and a click on it opens Steam's page in the Store.
 if HOW == 'card':
     pc.key('alt-f4'); time.sleep(1); up = pc.run('stat -c %Y.%i /run/user/1000/hearth-shell-up')[0]
