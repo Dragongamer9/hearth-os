@@ -29,5 +29,28 @@ pub fn allow_changes(on: bool) -> std::io::Result<()> {
     sf::update_json(&p, |m| {
         m.insert("changes".into(), json!(on));
     })?;
+    // the desktop knows at once: what an AI is doing stops, or may go on again
+    super::desk::allowed(on);
+    Ok(())
+}
+
+/// What the person wants to be asked on the screen first (Settings, AI): "ask_changes" (off until chosen: the AI's own
+/// app asks) and "ask_power" (on until it's turned off). A file that can't be read means ask.
+pub fn asks(what: &str) -> bool {
+    match sf::read(&file()) {
+        sf::Read::Ok(m) | sf::Read::Restored(m) => m.get(what).and_then(Value::as_bool).unwrap_or(what == "ask_power"),
+        sf::Read::Missing => what == "ask_power",
+        sf::Read::Unreadable => true,
+    }
+}
+
+pub fn set_asks(what: &str, on: bool) -> std::io::Result<()> {
+    let p = file();
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    sf::update_json(&p, |m| {
+        m.insert(what.into(), json!(on));
+    })?;
     Ok(())
 }

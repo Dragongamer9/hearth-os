@@ -37,6 +37,14 @@ pub fn power(args: &Value) -> Result<Value, String> {
     if !found {
         return Err(format!("{program} isn't on this PC, so that couldn't be done. Nothing was changed."));
     }
+    if super::desk::there() && super::gate::asks("ask_power") {
+        let words = match name { "restart" => "restart this PC", "shut_down" => "turn this PC off", "sign_out" => "sign you out", _ => "put this PC to sleep" };
+        let yes = match name { "restart" => "Restart", "shut_down" => "Turn off", "sign_out" => "Sign out", _ => "Sleep" };
+        let why = args.get("why").and_then(Value::as_str).unwrap_or("");
+        if !super::desk::person(words, &format!("{why} Anything that isn't saved is lost.").trim().to_string(), yes)? {
+            return Err("The person said not now, so nothing was done.".into());
+        }
+    }
     let mut c = Command::new("/bin/sh");
     c.arg("-c").arg(format!("sleep {DELAY}; exec {command}")).envs(super::session::env()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     // its own group: it must outlive the AI's app, which the restart closes

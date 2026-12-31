@@ -86,6 +86,53 @@ class Pages(unittest.TestCase):
             (pathlib.Path(to) / (name + '.json')).write_text(json.dumps({'is': 'page', 'blocks': b}))
         return b
 
+    # ---- AI
+    def ai(self, may=True):
+        self.p.time = mock.Mock(time=lambda: 1798687900.0, localtime=time.localtime, strftime=time.strftime, sleep=lambda s: None)
+        app = lambda **k: json.dumps({'apps': [k]})
+        self.answers.update({
+            'hearth-helper allow': json.dumps({'changes_allowed': may}), 'hearth-helper setup-claude status': json.dumps({'apps': [{'app': 'Claude app', 'installed': True, 'connected': True}, {'app': 'Claude Code', 'installed': False, 'connected': False}]}),
+            'hearth-helper setup-chatgpt status': app(app='ChatGPT', installed=True, connected=False), 'hearth-helper setup-grok status': app(app='Grok Build', installed=False, connected=False),
+            'hearth-helper ask-first changes': '{"ask_changes": false}', 'hearth-helper ask-first power': '{"ask_power": true}', 'hearth-helper admin-without-asking': '{"admin_without_asking": false}',
+            'hearth-helper changes': json.dumps({'readable': True, 'changes': [
+                {'id': 'b', 'at': 1798687800, 'what': 'Opened Steam', 'ai': 'Claude', 'undo': {'how': 'nothing', 'why': 'x'}},
+                {'id': 'a', 'at': 1798600000, 'what': 'Elden Ring: Proton 9 to Proton 10', 'ai': 'ChatGPT', 'undo': {'how': 'tool', 'tool': 'steam_set_proton', 'args': {}}}]})})
+        return self.page('ai')
+
+    def test_ai_is_the_picture(self):
+        pg = self.ai()
+        b = self.blocks(pg, 'ai')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Who may', 'What it asks you first', 'What it did'])
+        self.assertEqual(list(r), ['Let AI control this PC', 'Claude', 'ChatGPT', 'Grok', 'Command Center, Ithil and Pilot', 'Changing something', 'Admin work', 'Restarting and turning off', 'Opened Steam', 'Elden Ring: Proton 9 to Proton 10'])
+        self.assertTrue(r['Let AI control this PC']['controls'][0]['on'])
+        self.assertEqual([c['text'] for c in r['Claude']['controls']], ['Connected', 'Disconnect'])
+        self.assertEqual([c['text'] for c in r['ChatGPT']['controls']], ['Not connected', 'Connect'])
+        self.assertEqual([c['text'] for c in r['Grok']['controls']], ['Not on this PC'])
+        self.assertEqual([r[t]['controls'][0]['at'] for t in ('Changing something', 'Admin work', 'Restarting and turning off')], [1, 0, 0])
+        self.assertEqual([r[t]['controls'][0]['able'] for t in ('Opened Steam', 'Elden Ring: Proton 9 to Proton 10')], [False, True])
+
+    def test_ai_every_control_asks_the_helper(self):
+        pg = self.ai()
+        for id, m, cmd in (('may', {'on': False}, 'allow off'), ('join:chatgpt', {}, 'setup-chatgpt on'), ('leave:claude', {}, 'setup-claude off'), ('changes', {'at': 0}, 'ask-first changes on'),
+                           ('power', {'at': 1}, 'ask-first power off'), ('admin', {'at': 1}, 'admin-without-asking on'), ('undo:a', {}, 'undo a')):
+            self.answers['hearth-helper ' + cmd] = '{"ok": true}'
+            pg.did(id, m)
+            self.assertIn((['hearth-helper'] + cmd.split(), None), self.ran, id)
+        self.assertEqual(len(rows(pg.blocks())), 10)
+        pg.did('ours', {})
+        self.assertEqual(len(rows(pg.blocks())), 13)
+        pg.did('see:hearth-ai', {})
+        self.assertEqual(self.said[-1]['run'][-2:], ['--app', 'hearth-ai'])
+        self.answers['hearth-helper undo a'] = (2, '{"error": "that change was already taken back"}', '')
+        with self.assertRaisesRegex(self.p.Fail, 'already'):
+            pg.did('undo:a', {})
+
+    def test_ai_without_the_helper_says_how_to_get_it(self):
+        pg = self.ai()
+        self.p.shutil = mock.Mock(which=lambda n: None)
+        self.assertEqual(list(rows(pg.blocks())), ["The Helper isn't on this PC"])
+
     # ---- System
     def system(self):
         self.put('proc/cpuinfo', ''.join('processor : %d\nphysical id : 0\ncore id : %d\n\n' % (i, i % 12) for i in range(24)))

@@ -5,7 +5,7 @@
 //! through the kernel (/dev/uinput, as the controller mouse is). Looking is free; clicking, typing and keys go
 //! through `tools::make_change` like every change. Game Mode isn't built yet, and each tool says so there.
 
-use super::Plan;
+use super::{desk, Plan};
 use crate::journal::Undo;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -65,6 +65,9 @@ pub fn mantel_dir() -> std::path::PathBuf {
 /// saved for it. Never KDE's kscreen-doctor: KDE is retired, and it hung for over 100 seconds when a chat on the
 /// owner's PC called it (Dec 8, 2026). Stopped after 10 seconds if it doesn't answer.
 pub fn screens(_: &Value) -> Result<Value, String> {
+    if desk::there() {
+        return desk::screens().or_else(|why| Ok(json!({"found": false, "why": why})));
+    }
     let helper = mantel_dir().join("hearth-screens").to_string_lossy().to_string();
     if !std::path::Path::new(&helper).is_file() {
         return Ok(json!({"found": false, "why": "Hearth's screen tool isn't on this PC (it comes with Mantel, Desktop Mode)."}));
@@ -197,6 +200,9 @@ pub fn mantel_json(text: &str) -> Option<Value> {
 }
 
 pub fn list_windows(_: &Value) -> Result<Value, String> {
+    if desk::there() {
+        return desk::windows().or_else(|why| Ok(json!({"found": false, "why": why, "windows": []})));
+    }
     let o = match tool("hearth-mantel-ipc", &["call", "winlist", "state"]) {
         Ok(o) if o.status.success() => o,
         Ok(o) => return Ok(json!({"found": false, "why": format!("Mantel didn't answer ({}). The open windows are listed in Desktop Mode.", said(&o)), "windows": []})),
@@ -241,6 +247,9 @@ pub fn window_do_plan(args: &Value) -> Result<Plan, String> {
 
 pub fn window_do(args: &Value) -> Result<Value, String> {
     let (title, what) = window_asked(args)?;
+    if desk::there() {
+        return desk::window_do(&title, what);
+    }
     let o = tool("hearth-mantel-ipc", &["call", "winlist", "act", title.as_str(), what])?;
     let answer = String::from_utf8_lossy(&o.stdout).trim().to_string();
     if !o.status.success() || answer != "true" {
@@ -315,6 +324,10 @@ pub fn press_keys_plan(args: &Value) -> Result<Plan, String> {
 pub fn press_keys(args: &Value) -> Result<Value, String> {
     let keys = args.get("keys").and_then(Value::as_str).unwrap_or("").trim();
     let a = key_args(keys)?;
+    if desk::there() {
+        desk::ask(&json!({"keys": keys}))?;
+        return Ok(json!({"pressed": keys}));
+    }
     let refs: Vec<&str> = a.iter().map(String::as_str).collect();
     let o = tool("wtype", &refs)?;
     if !o.status.success() {
@@ -342,6 +355,10 @@ pub fn type_text_plan(args: &Value) -> Result<Plan, String> {
 
 pub fn type_text(args: &Value) -> Result<Value, String> {
     let t = text_asked(args)?;
+    if desk::there() {
+        desk::ask(&json!({"type": t}))?;
+        return Ok(json!({"typed": t.chars().count()}));
+    }
     let o = tool("wtype", &["--", t])?;
     if !o.status.success() {
         return Err(format!("The text couldn't be typed ({}). This works in Desktop Mode; Game Mode isn't built yet.", said(&o)));
@@ -511,6 +528,12 @@ fn place(args: &Value) -> Result<(f64, f64, i32, i32), String> {
     Ok((x, y, px, py))
 }
 
+/// A place in the last picture as a part of it, each way from 0 to 1.
+fn part(x: f64, y: f64) -> Result<[f64; 2], String> {
+    let (w, h) = last_size()?;
+    Ok([(x + 0.5) / w, (y + 0.5) / h])
+}
+
 fn button(args: &Value) -> Result<(u16, &'static str), String> {
     match args.get("button").and_then(Value::as_str).unwrap_or("left").trim().to_lowercase().as_str() {
         "" | "left" => Ok((pointer::BTN_LEFT, "left")),
@@ -539,6 +562,11 @@ pub fn click(args: &Value) -> Result<Value, String> {
     let (x, y, px, py) = place(args)?;
     let (code, name) = button(args)?;
     let times = if twice(args) { 2 } else { 1 };
+    let done = json!({"clicked": {"x": x, "y": y}, "button": name, "times": times, "next": "take a screenshot to see what it did"});
+    if desk::there() {
+        desk::ask(&json!({"point": part(x, y)?, "click": name, "times": times}))?;
+        return Ok(done);
+    }
     pointer::with(|d| {
         move_to(d, px, py);
         for _ in 0..times {
@@ -550,7 +578,7 @@ pub fn click(args: &Value) -> Result<Value, String> {
             nap(70);
         }
     })?;
-    Ok(json!({"clicked": {"x": x, "y": y}, "button": name, "times": times, "next": "take a screenshot to see what it did"}))
+    Ok(done)
 }
 
 fn scroll_asked(args: &Value) -> Result<(i32, bool), String> {
@@ -577,6 +605,11 @@ pub fn scroll_plan(args: &Value) -> Result<Plan, String> {
 pub fn scroll(args: &Value) -> Result<Value, String> {
     let (x, y, px, py) = place(args)?;
     let (by, sideways) = scroll_asked(args)?;
+    if desk::there() {
+        // (the kernel's wheel counts up as more, the desktop down)
+        desk::ask(&json!({"point": part(x, y)?, "scroll": if sideways { by } else { -by }, "side": sideways}))?;
+        return Ok(json!({"scrolled": {"x": x, "y": y}, "notches": by.abs(), "next": "take a screenshot to see where it is now"}));
+    }
     pointer::with(|d| {
         move_to(d, px, py);
         for _ in 0..by.abs() {

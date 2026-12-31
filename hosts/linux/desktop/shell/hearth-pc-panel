@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""hearth-pc-panel PAGE: what's on Settings' System, Sound, Network and Bluetooth pages, and doing what's asked there.
+"""hearth-pc-panel PAGE: what's on Settings' System, Sound, Network, Bluetooth and AI pages, and doing what's asked there.
 
 It runs only while its page is open, and ends when its input does. It says one JSON line at a time:
   {"is": "page", "blocks": [{"heading": T} | {"card": [{icon, title, sub, controls: [{id, kind, ...}]}]}]}
@@ -1065,7 +1065,119 @@ class Bluetooth(Page):
             done(['pkexec', ADMIN, 'bluetooth-wake', 'on' if m['on'] else 'off'], 'That wasn\'t changed.', timeout=180)
 
 
-PAGES = {'system': System, 'sound': Sound, 'network': Network, 'bluetooth': Bluetooth}
+# ------------------------------------------------------------------ AI
+HELPER = 'hearth-helper'
+STORE = '/usr/libexec/hearth/apps/hearth-store-app'
+WHO = (('claude', 'Claude', 'The app and Claude Code on this PC'), ('chatgpt', 'ChatGPT', 'The app and Codex, with everything Claude can do'), ('grok', 'Grok', ''))
+OURS = (('command-center', 'Command Center', 'Your AIs on one job'), ('hearth-ai', 'Ithil', 'The AI who lives here'), ('hearth-pilot', 'Pilot', 'Does what you say out loud'))
+
+
+def when(at, now):
+    t, n = time.localtime(at), time.localtime(now)
+    clock = time.strftime('%I:%M %p', t).lstrip('0')
+    return clock if t[:3] == n[:3] else '%s, %s' % (time.strftime('%B %d', t).replace(' 0', ' '), clock)
+
+
+class Ai(Page):
+    """Which AI may control this PC, what it asks first, and what it did. The helper keeps all of it; this only shows it and asks for changes."""
+    every = 4.0
+
+    def __init__(self, say):
+        super().__init__(say)
+        self.ours = False
+        self.looked, self.who = 0.0, {}
+
+    def helper(self, *args):
+        code, out, err = run([HELPER, *args], timeout=200)
+        try:
+            v = json.loads(out)
+        except ValueError:
+            v = {}
+        if code or not isinstance(v, dict) or v.get('error'):
+            raise Fail(str(v.get('error') if isinstance(v, dict) and v.get('error') else 'The helper didn\'t answer.'))
+        return v
+
+    def standings(self):
+        # (asking each app's settings takes a moment, and they rarely change by themselves)
+        if time.time() - self.looked > 20:
+            self.who = {}
+            for id, _, _ in WHO:
+                try:
+                    apps = self.helper('setup-' + id, 'status').get('apps') or []
+                except Fail:
+                    apps = []
+                self.who[id] = (any(a.get('installed') for a in apps), any(a.get('connected') for a in apps), next((a.get('fix') for a in apps if a.get('fix')), None))
+            self.looked = time.time()
+        return self.who
+
+    def blocks(self):
+        if not shutil.which(HELPER):
+            return [card(row('The Helper isn\'t on this PC', 'It\'s what lets an AI see and use the desktop.', button('get', 'Get it', True), icon='ai'))]
+        may = self.helper('allow').get('changes_allowed') is True
+        out = [card(row('Let AI control this PC', 'It sees the screen, clicks, types, opens apps, moves windows and runs commands. Off stops it at once.', switch('may', may), icon='ai')), heading('Who may')]
+        rows = []
+        for id, name, sub in WHO:
+            here, on, fix = self.standings()[id]
+            if not here:
+                rows.append(row(name, '', note('Not on this PC')))
+            elif on and fix:
+                rows.append(row(name, 'Connected, but its settings need a small fix', button('join:' + id, 'Put it right', True)))
+            elif on:
+                rows.append(row(name, sub, note('Connected'), button('leave:' + id, 'Disconnect')))
+            else:
+                rows.append(row(name, sub, note('Not connected'), button('join:' + id, 'Connect', True)))
+        rows.append(row('Command Center, Ithil and Pilot', 'Ours. Pilot listens for your voice.', button('ours', 'Hide them' if self.ours else 'Choose')))
+        if self.ours:
+            rows += [row(name, sub, button('see:' + id, 'See it')) for id, name, sub in OURS]
+        out.append(card(*rows))
+        asks = self.helper('ask-first', 'changes').get('ask_changes') is True
+        power = self.helper('ask-first', 'power').get('ask_power') is not False
+        quiet = self.helper('admin-without-asking').get('admin_without_asking') is True
+        out += [heading('What it asks you first'), card(
+            row('Changing something', 'Settings, files, installing apps', choice('changes', ['Ask each time', 'Go ahead'], 0 if asks else 1)),
+            row('Admin work', 'Never the password itself', choice('admin', ['Ask on this PC', 'Ask in the AI\'s app'], 1 if quiet else 0)),
+            row('Restarting and turning off', '', choice('power', ['Ask each time', 'Go ahead'], 0 if power else 1)))]
+        out.append(heading('What it did'))
+        j = self.helper('changes')
+        if j.get('readable') is False:
+            return out + [card(row('The list couldn\'t be read', 'Nothing in it was changed.'))]
+        did = [c for c in j.get('changes') or [] if isinstance(c, dict)][:8]
+        now = time.time()
+        out.append(card(*[self.change(c, now) for c in did]) if did else card(row('Nothing yet', 'Everything an AI does here is written down before it happens.')))
+        return out
+
+    def change(self, c, now):
+        can = isinstance(c.get('undo'), dict) and c['undo'].get('how') == 'tool' and not c.get('undone_at')
+        said = '%s, %s' % (c.get('ai') or 'An AI', when(c.get('at') or 0, now)) + (', taken back' if c.get('undone_at') else '')
+        return row(str(c.get('what') or '')[:160], said, button('undo:%s' % c.get('id'), 'Undo', able=can))
+
+    def did(self, id, m):
+        what, _, which = id.partition(':')
+        if what == 'may':
+            self.helper('allow', 'on' if m.get('on') else 'off')
+        elif what in ('join', 'leave') and which in [w[0] for w in WHO]:
+            v = self.helper('setup-' + which, 'on' if what == 'join' else 'off')
+            self.looked = 0.0
+            wrong = next((a.get('error') or a.get('why') for a in v.get('apps') or [] if a.get('error') or a.get('why')), None)
+            self.say({'is': 'say', 'text': wrong or ('Connected. If it was open, close it and open it again.' if what == 'join' else 'Disconnected. It can\'t use this PC any more.')})
+        elif what == 'ours':
+            self.ours = not self.ours
+        elif what == 'see' and which in [o[0] for o in OURS]:
+            self.say({'is': 'run', 'run': [STORE, '--app', which]})
+        elif what == 'get':
+            self.say({'is': 'run', 'run': [STORE, '--app', 'hearth-helper']})
+        elif what in ('changes', 'power'):
+            self.helper('ask-first', what, 'on' if m.get('at') == 0 else 'off')
+        elif what == 'admin':
+            self.helper('admin-without-asking', 'on' if m.get('at') == 1 else 'off')
+        elif what == 'undo':
+            v = self.helper('undo', which)
+            self.say({'is': 'say', 'text': 'Taken back: %s' % (v.get('taken_back') or 'that change')})
+        else:
+            raise Fail('This page doesn\'t know that.')
+
+
+PAGES = {'system': System, 'sound': Sound, 'network': Network, 'bluetooth': Bluetooth, 'ai': Ai}
 
 
 # ------------------------------------------------------------------ the line to Settings

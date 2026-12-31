@@ -77,6 +77,20 @@ fn main() {
             },
             _ => json!({"changes_allowed": tools::gate::changes_allowed(), "how": "hearth-helper allow on | off"}),
         },
+        // What the person is asked on Brackhorn's screen first: changes, and restarting or turning off.
+        Some("ask-first") => {
+            let what = match args.get(1).map(String::as_str) {
+                Some("changes") => "ask_changes",
+                Some("power") => "ask_power",
+                _ => fail("hearth-helper ask-first changes|power [on|off]"),
+            };
+            if let Some(w @ ("on" | "off")) = args.get(2).map(String::as_str) {
+                if let Err(e) = tools::gate::set_asks(what, w == "on") {
+                    fail(&format!("that couldn't be saved: {e}"));
+                }
+            }
+            json!({what: tools::gate::asks(what)})
+        }
         // Admin commands with no window on the PC (off until turned on here, at the PC, once).
         Some("admin-without-asking") => match args.get(1).map(String::as_str) {
             Some(w @ ("on" | "off")) => match tools::command::set_without_asking(w == "on") {

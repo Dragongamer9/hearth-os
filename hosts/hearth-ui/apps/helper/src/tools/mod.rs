@@ -7,6 +7,7 @@
 pub mod ask;
 pub mod change;
 pub mod command;
+pub mod desk;
 pub mod files;
 pub mod screen;
 pub mod session;
@@ -296,6 +297,11 @@ pub fn make_change(name: &str, args: &Value, ai: &str) -> Result<Value, String> 
         return Err(ask::ONLY_THE_PERSON.to_string());
     }
     let plan = plan(args)?;
+    // on Brackhorn the person sees who is at it and what it does, and their Pause or Stop is a no
+    desk::begins(ai, &plan.what)?;
+    if desk::there() && gate::asks("ask_changes") && !matches!(name, "click" | "scroll" | "type_text" | "press_keys" | "window_do" | "open_app" | "power") && !desk::person("change something", &plan.what, "Go ahead")? {
+        return Err("The person said not now, so nothing was changed.".into());
+    }
     let asked = args.get("why").and_then(Value::as_str).unwrap_or("").to_string();
     let path = journal::file();
     let written = journal::record(
