@@ -87,6 +87,170 @@ class Pages(unittest.TestCase):
             (pathlib.Path(to) / (name + '.json')).write_text(json.dumps({'is': 'page', 'blocks': b}))
         return b
 
+    # ---- Printers
+    def printers(self):
+        self.answers.update({
+            'hearth-system printers': json.dumps({'cups': True, 'printers': [
+                {'name': 'Office_printer', 'uri': 'ipp://a', 'default': True, 'state': 'idle', 'enabled': True, 'reason': '', 'info': 'Office printer', 'location': ''},
+                {'name': 'Label_printer', 'uri': 'ipp://b', 'default': False, 'state': 'idle', 'enabled': True, 'reason': 'Out of paper', 'info': 'Label printer', 'location': 'Shop'}]}),
+            'hearth-printq jobs': json.dumps({'jobs': [{'id': 'Office_printer-7', 'printer': 'Office_printer', 'state': 'printing', 'title': 'Invoice.pdf', 'mine': True}, {'id': 'Office_printer-8', 'printer': 'Office_printer', 'state': 'waiting', 'title': '', 'mine': False}]}),
+            'printer-discover': json.dumps({'devices': [{'uri': 'ipp://b', 'info': 'Label printer'}, {'uri': 'dnssd://c', 'info': 'Photo printer (den)', 'makeModel': 'Photo 100'}]})})
+        pg = self.page('printers')
+        pg.threed, pg.threed_at = [{'name': 'Flashforge Adventurer 5M', 'kind': 'flashforge-5m', 'state': 'printing', 'progress': 42, 'left': 3700}], time.time()
+        return pg
+
+    def test_printers_are_the_picture(self):
+        pg = self.printers()
+        b = self.blocks(pg, 'printers')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Your printers', 'Waiting to print', '3D printers'])
+        self.assertEqual((r['Office printer']['sub'], [c['text'] for c in r['Office printer']['controls']]), ('Ready. Used when you just press Print.', ['Print a test page', 'Options']))
+        self.assertEqual((r['Label printer']['sub'], [c['text'] for c in r['Label printer']['controls']]), ('Out of paper', ['Use this one first', 'Options']))
+        self.assertEqual((r['Invoice.pdf']['sub'], len(r['Invoice.pdf']['controls']), len(r['Something']['controls'])), ('Printing, on Office printer', 1, 0))
+        self.assertEqual(r['Flashforge Adventurer 5M']['sub'], 'Printing, 42%. About 1 hour left.')
+
+    def test_printers_every_control_does_something(self):
+        pg = self.printers()
+        pg.blocks()
+        pg.did('look', {})
+        b = pg.blocks()
+        self.assertIn('Photo printer (den)', rows(b))
+        self.assertEqual(headings(b)[0], 'Found')
+        pg.did('add:1', {})
+        self.assertIn((['pkexec', self.p.ADMIN, 'printer-add', 'Photo_printer_den', 'dnssd://c', '--info', 'Photo printer (den)'], None), self.ran)
+        pg.did('more:Label_printer', {})
+        self.assertTrue({'Try it', 'Printing', 'Where it is', 'Remove this printer'} <= set(rows(self.blocks(pg))))
+        for id, m, end in (('first:Label_printer', {}, 'printer-default Label_printer'), ('hold:Label_printer', {}, 'printer-pause Label_printer'), ('go:Label_printer', {}, 'printer-resume Label_printer'),
+                           ('test:Office_printer', {}, 'printer-test Office_printer'), ('cancel:Office_printer-7', {}, 'cancel Office_printer-7'), ('remove-yes:Label_printer', {'yes': True}, 'printer-remove Label_printer')):
+            pg.did(id, m)
+            self.assertTrue(' '.join(self.ran[-1][0]).endswith(end), id)
+        n = len(self.ran)
+        pg.did('remove:Label_printer', {})
+        self.assertEqual((self.said[-1]['is'], len(self.ran)), ('dialog', n))
+        self.answers['hearth-system printers'] = '{"cups": false, "printers": []}'
+        r = rows(self.blocks(pg))
+        self.assertEqual(r['Add a printer']['controls'][0]['id'], 'start')
+        self.assertIn('None yet', r)
+
+    # ---- Apps
+    def apps(self):
+        self.put('d/hearth/parts/hearth-forge/2/share/applications/forge.desktop', '[Desktop Entry]\nType=Application\nName=Forge\nComment=Make 3D models\n')
+        self.put('d/hearth/parts/mantel/1/x.txt', 'no menu entry')
+        self.p.hearth_panel_pages.os.environ['XDG_DATA_DIRS'] = str(self.d / 'none')
+        self.addCleanup(self.p.hearth_panel_pages.os.environ.pop, 'XDG_DATA_DIRS', None)
+        self.answers.update({
+            'hearth-flatpak installed': json.dumps({'apps': [{'id': 'com.valvesoftware.Steam', 'name': 'Steam', 'size': '12.0 GB'}, {'id': 'org.blender.Blender', 'name': 'Blender', 'size': '1.4\u00a0GB'}]}),
+            'hearth-debbox list': json.dumps({'packages': [{'package': 'discord', 'apps': [{'name': 'Discord'}]}]}), 'du -sbx': '420000000\t/x\n',
+            'hearth-system defaults': json.dumps({'kinds': [{'kind': 'browser', 'current': 'firefox.desktop', 'options': [{'id': 'firefox.desktop', 'name': 'Firefox'}, {'id': 'b.desktop', 'name': 'Another'}]},
+                                                            {'kind': 'image', 'current': 'v.desktop', 'options': [{'id': 'v.desktop', 'name': 'Photos'}]}, {'kind': 'maps', 'current': None, 'options': [{'id': 'm', 'name': 'M'}]}]}),
+            'hearth-tasks startup': json.dumps({'items': [{'id': 'discord.desktop', 'name': 'Discord', 'on': True, 'canChange': True, 'added': 2.1}, {'id': 'x', 'name': 'Backup', 'on': False, 'canChange': False}]})})
+        return self.page('apps')
+
+    def test_apps_are_the_picture(self):
+        pg = self.apps()
+        b = self.blocks(pg, 'apps')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Biggest first', 'Which app opens it', 'When you sign in'])
+        self.assertEqual([t for t in r if t in ('Steam', 'Blender', 'Forge', 'Discord')][:3], ['Steam', 'Blender', 'Forge'])
+        self.assertEqual((r['Steam']['sub'], [c['text'] for c in r['Steam']['controls']]), ('12 GB, from the Store', ['Options', 'Remove']))
+        self.assertEqual((r['Forge']['sub'], r['Web pages']['controls'][0]['at']), ('420 MB, from the Store', 0))
+        self.assertEqual([x['sub'] for x in b[-1]['card']], ['Starts by itself, takes 2 seconds', 'Doesn\'t start by itself'])
+        self.assertFalse(b[-1]['card'][1]['controls'][0]['able'])
+        self.assertNotIn('Maps', r)
+
+    def test_apps_every_control_does_something(self):
+        pg = self.apps()
+        pg.blocks()
+        pg.did('find', {})
+        self.assertEqual(self.said[-1]['id'], 'find-this')
+        pg.did('find-this', {'text': '3d models'})
+        b = pg.blocks()
+        self.assertEqual([x['title'] for x in b[2]['card']], ['Forge'])
+        pg.did('all-again', {})
+        pg.did('more:flat:org.blender.Blender', {})
+        self.assertTrue({'What it may use', 'In the Store'} <= set(rows(self.blocks(pg))))
+        pg.did('see:flat:org.blender.Blender', {})
+        self.assertEqual(self.said[-1]['run'][-1], 'org.blender.Blender')
+        for id, end in (('flat:org.blender.Blender', 'hearth-flatpak remove org.blender.Blender'), ('part:hearth-forge', 'hearth-part remove hearth-forge'), ('deb:discord', 'hearth-debbox remove discord')):
+            pg.blocks()
+            n = len(self.ran)
+            pg.did('remove:' + id, {})
+            self.assertEqual((self.said[-1]['is'], len(self.ran)), ('dialog', n), 'asked first')
+            pg.did('remove-yes:' + id, {'yes': True})
+            self.assertTrue(' '.join(self.ran[-1][0]).endswith(end), id)
+        pg.blocks()
+        pg.did('opens:browser', {'at': 1})
+        self.assertTrue(' '.join(self.ran[-1][0]).endswith('default-set browser b.desktop'))
+        pg.did('starts:0', {'on': False})
+        self.assertTrue(' '.join(self.ran[-1][0]).endswith('startup-set discord.desktop off'))
+        self.answers['hearth-flatpak remove'] = (1, 'progress: 10 Removing\nerror: it\'s open\n', '')
+        pg.blocks()
+        with self.assertRaisesRegex(self.p.Fail, 'it\'s open'):
+            pg.did('remove-yes:flat:org.blender.Blender', {'yes': True})
+        self.assertEqual(pg.busy, {})
+
+    # ---- Accounts
+    def accounts(self, admin=True):
+        self.answers.update({'hearth-system users': json.dumps({'admin': admin, 'users': [{'name': 'robin', 'fullname': 'Robin', 'me': True, 'admin': admin, 'player': False}, {'name': 'sam', 'fullname': 'Sam', 'me': False, 'admin': False, 'player': False},
+                                                                                          {'name': 'hearth-p2', 'fullname': 'x', 'me': False, 'admin': False, 'player': True}]}),
+                             'hearth-fingerprint status': '{"reader": false, "fingers": []}', 'tailscale status': '{"BackendState": "Running"}'})
+        self.p.hearth_panel_pages.NO_AUTOLOGIN = str(self.put('no-autologin', ''))
+        return self.page('accounts')
+
+    def test_accounts_are_the_picture(self):
+        with mock.patch.object(self.p.Desk, 'view', return_value={'lock_after_sleep': True}):
+            b = self.blocks(self.accounts(), 'accounts')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Signing in', 'Other people', 'Signed in to'])
+        self.assertEqual(list(r), ['Robin', 'Sign in by itself', 'Fingerprint', 'Ask for the password after sleep', 'Sam', 'Add someone', 'Steam', 'Tailscale'])
+        self.assertEqual((r['Robin']['sub'], [c['text'] for c in r['Robin']['controls']]), ('You. Can change this PC.', ['Change picture', 'Change password']))
+        self.assertFalse(r['Sign in by itself']['controls'][0]['on'])
+        self.assertEqual((r['Fingerprint']['sub'], r['Fingerprint']['controls'][0]['able']), ('This PC has no reader', False))
+        r = rows(self.accounts(False).blocks())
+        self.assertFalse(any(c['able'] for t in ('Sign in by itself', 'Sam', 'Add someone') for c in r[t]['controls']))
+
+    def test_a_password_is_never_on_a_command_line(self):
+        pg = self.accounts()
+        pg.blocks()
+        for id, m in (('password', {}), ('password-old', {'text': 'old one'}), ('password-new', {'text': 'new one'}), ('password-same', {'text': 'new one'})):
+            pg.did(id, m)
+        self.assertEqual((self.ran[-1][0][2:], json.loads(self.ran[-1][1])), (['password'], {'old': 'old one', 'new': 'new one'}))
+        n = len(self.ran)
+        for id, m in (('password-old', {'text': 'a'}), ('password-new', {'text': 'new one'})):
+            pg.did(id, m)
+        with self.assertRaisesRegex(self.p.Fail, 'weren\'t the same'):
+            pg.did('password-same', {'text': 'new on'})
+        self.assertEqual(len(self.ran), n)
+        for id, m in (('add', {}), ('add-name', {'text': 'Kit  Jones'}), ('add-password', {'text': 'secret'})):
+            pg.did(id, m)
+        self.assertEqual((self.ran[-1][0][2:], json.loads(self.ran[-1][1])), (['user-add', 'kit', 'standard'], {'password': 'secret', 'fullname': 'Kit Jones'}))
+        self.assertFalse(any(w in ' '.join(c) for c, _ in self.ran for w in ('old one', 'new one', 'secret')))
+        with self.assertRaisesRegex(self.p.Fail, 'already'):
+            pg.did('add-name', {'text': 'Sam'})
+
+    def test_accounts_every_control_does_something(self):
+        pg = self.accounts()
+        pg.blocks()
+        for ask, yes, end in (('by-itself', 'by-itself-yes', 'autologin on'), ('remove:sam', 'remove-yes:sam', 'user-remove sam keep-home'), ('wipe:sam', 'wipe-yes:sam', 'user-remove sam delete-home'), ('tail-out', 'tail-out-yes', 'tailscale logout'), ('finger-off', 'finger-off-yes', 'delete all')):
+            n = len(self.ran)
+            pg.did(ask, {'on': True})
+            self.assertEqual((self.said[-1]['id'], len(self.ran)), (yes, n), 'asked first')
+            pg.did(yes, {'yes': True})
+            self.assertTrue(' '.join(self.ran[-1][0]).endswith(end), ask)
+        pg.did('by-itself', {'on': False})
+        self.assertTrue(' '.join(self.ran[-1][0]).endswith('autologin off'))
+        pg.did('more:sam', {})
+        self.assertTrue({'May change this PC', 'Remove with their files'} <= set(rows(self.blocks(pg))))
+        pg.did('admin:sam', {'on': True})
+        self.assertTrue(' '.join(self.ran[-1][0]).endswith('user-type sam admin'))
+        pg.did('picture-file', {'path': '/home/robin/me.png'})
+        self.assertTrue(' '.join(self.ran[-1][0]).endswith('picture-set /home/robin/me.png'))
+        pg.did('admin:nobody', {'on': True})
+        self.assertNotIn('nobody', ' '.join(self.ran[-1][0]))
+        self.answers['autologin'] = (126, '', 'Request dismissed')
+        with self.assertRaisesRegex(self.p.Fail, 'administrator'):
+            pg.did('by-itself', {'on': False})
+
     # ---- AI
     def ai(self, may=True):
         self.p.time = mock.Mock(time=lambda: 1798687900.0, localtime=time.localtime, strftime=time.strftime, sleep=lambda s: None)

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""hearth-pc-panel PAGE: what's on Settings' System, Sound, Network, Bluetooth and AI pages, and doing what's asked there.
+"""hearth-pc-panel PAGE: what's on Settings' System, Sound, Network, Bluetooth, Printers, Apps, Accounts and AI pages, and doing what's asked there.
 
 It runs only while its page is open, and ends when its input does. It says one JSON line at a time:
   {"is": "page", "blocks": [{"heading": T} | {"card": [{icon, title, sub, controls: [{id, kind, ...}]}]}]}
@@ -28,6 +28,7 @@ import time
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import hearth_panel_pages  # noqa: E402
 import hearth_settings_io as sio  # noqa: E402
 
 SYS = os.environ.get('HEARTH_PANEL_SYS', '/sys')
@@ -1183,6 +1184,15 @@ class Ai(Page):
 
 
 PAGES = {'system': System, 'sound': Sound, 'network': Network, 'bluetooth': Bluetooth, 'ai': Ai}
+
+
+class Me:
+    """This file, for the pages that are in another one."""
+    def __getattr__(self, n):
+        return globals()[n]
+
+
+PAGES.update(hearth_panel_pages.pages(Me()))
 
 
 # ------------------------------------------------------------------ the line to Settings
