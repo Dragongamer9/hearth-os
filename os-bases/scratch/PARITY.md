@@ -238,6 +238,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 - works · `checks.d/30-session.sh` · password confirm-password user-add user-remove user-type user-picture autologin
 - works · `checks.d/20-services.sh` · timezone ntp time-set hostname locale wifi-psk firewall-status firewall-on firewall-off firewall-allow firewall-remove firewall-incoming lid
 - not tried · it needs a Bluetooth radio (its rule and files: `test_hearth_pc_panel.py`) · bluetooth-wake
+- not tried · it needs a camera on USB (its rule and files: `test_hearth_pc_panel.py`) · camera
 - works · `checks.d/24-services-printing.sh` · printer-add printer-cancel-job printer-default printer-discover printer-pause printer-remove printer-resume
 - works · `checks.d/58-programs.sh` · fingerprint-places
 - works · `tests.d/71-updates.sh` · update update-check update-status rollback
