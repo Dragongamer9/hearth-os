@@ -1,0 +1,7 @@
+# games: gamescope reads monitor makers names while it builds; ld.so.cache and locales are made here
+hwdata
+locales
+patch
+# libei writes its messages' code with these
+python3-attr
+python3-jinja2

@@ -1,0 +1,14 @@
+# tic and infocmp for ncurses, polkit's translations for NetworkManager, localedef, autotools, mac80211 test tools
+ncurses-bin
+libpolkit-gobject-1-dev
+libglib2.0-bin
+locales
+autoconf
+automake
+libtool
+autoconf-archive
+gtk-doc-tools
+unzip
+libgcrypt20-dev
+cmake
+autopoint
