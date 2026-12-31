@@ -104,6 +104,7 @@ three marks say it's the stick, and any one is enough. `hearth-memory` also refu
 | `fstrim` | tells a drive what's free. Installed, only Hearth's own files' partition is told, never another system's |
 | `hearth-disks-health` | asks drives how they are |
 | `hearth-saves-auto`, `hearth-restore-points`, `hearth-briefcase-sync` | they write copies, to another drive too |
+| `hearth-tidy` | it moves and deletes old files |
 | `hearth-files-autoconnect`, `hearth-mods-remount` | they open other PCs' folders, and lay files over a game's |
 | Home server: `hearth-home-server-backup`, `hearth-home-server-snapshots`, `hearth-home-server-receive`, `hearth-home-server-power`, `hearth-home-server-wake`, `hearth-home-server-services`, `hearth-home-server-alerts` | they write to drives, and turn the PC off and on by the clock. Changing something in Home server says it needs an installed Hearth OS |
 | A UPS (NUT): `nut-driver-enumerator`, `nut-server`, `nut-monitor` | a UPS keeps what it's told, and they turn the PC off |
@@ -236,6 +237,7 @@ Each package `os-bases/peppermint/build.sh` asks for. A line: how it is, what pr
 
 - works · `checks.d/30-session.sh` · password confirm-password user-add user-remove user-type user-picture autologin
 - works · `checks.d/20-services.sh` · timezone ntp time-set hostname locale wifi-psk firewall-status firewall-on firewall-off firewall-allow firewall-remove firewall-incoming lid
+- not tried · it needs a Bluetooth radio (its rule and files: `test_hearth_pc_panel.py`) · bluetooth-wake
 - works · `checks.d/24-services-printing.sh` · printer-add printer-cancel-job printer-default printer-discover printer-pause printer-remove printer-resume
 - works · `checks.d/58-programs.sh` · fingerprint-places
 - works · `tests.d/71-updates.sh` · update update-check update-status rollback

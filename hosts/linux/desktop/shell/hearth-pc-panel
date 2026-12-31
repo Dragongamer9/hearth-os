@@ -1120,9 +1120,14 @@ class Line:
     def one(self, m):
         if m.get('no'):
             return
+        # For the log: which control, and on or off. Never a name, a password or a file.
+        if m.get('last', True):
+            how = ' on' if m.get('on') is True else ' off' if m.get('on') is False else ''
+            print('hearth-pc-panel: %s: %s%s' % (type(self.page).__name__, str(m.get('id') or '').partition(':')[0], how), file=sys.stderr, flush=True)
         try:
             self.page.did(str(m.get('id') or ''), m)
         except Fail as e:
+            print('hearth-pc-panel: %s: said no' % str(m.get('id')).partition(':')[0], file=sys.stderr, flush=True)
             self.say({'is': 'say', 'text': str(e)})
         except Exception as e:
             print('hearth-pc-panel: %s: %r' % (m.get('id'), e), file=sys.stderr, flush=True)

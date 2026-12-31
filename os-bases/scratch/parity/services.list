@@ -150,6 +150,7 @@ stick fstrim.service                    it tells a drive what's free
 stick hearth-disks-health.service       it asks drives how they are
 stick hearth-saves-auto.service         it writes backups, to another drive too
 stick hearth-restore-points.service     it writes restore points
+stick hearth-tidy.service               it moves and deletes old files
 stick hearth-files-autoconnect.service  it opens other PCs' folders
 stick hearth-mods-remount.service       it lays files over a game's folder, wherever that is
 stick hearth-briefcase-sync.service     it writes to the other copy, wherever that is

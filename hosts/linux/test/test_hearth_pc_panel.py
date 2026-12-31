@@ -345,6 +345,12 @@ class Pages(unittest.TestCase):
 
         def bad():
             raise KeyError('x')
+        line.page.did = lambda *a: None
+        with mock.patch.object(self.p.sys, 'stderr', io.StringIO()) as log:
+            line.one({'id': 'wifi-password', 'text': 'correct horse'})
+            line.one({'id': 'pair:AA:BB', 'on': True})
+        self.assertEqual(log.getvalue(), 'hearth-pc-panel: System: wifi-password\nhearth-pc-panel: System: pair on\n')
+        line.last = json.dumps({'is': 'page'})
         line.page.blocks = bad
         with mock.patch.object(self.p.sys, 'stderr', io.StringIO()):
             line.show()

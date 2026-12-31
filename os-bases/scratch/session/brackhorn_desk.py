@@ -75,6 +75,30 @@ if other:
     ask({'set': 'mode', 'screen': one, 'value': other}); got = ask({'set': 'mode-keep', 'value': True}); check('or stays when it is kept', other in got and 'kept' in got, got)
     ask({'set': 'mode', 'screen': one, 'value': now}); ask({'set': 'mode-keep', 'value': True})
 print(pc.run('cat /home/*/.config/brackhorn/config.toml | grep -A12 "display"; ls /home/*/.config/brackhorn')[0])
+# Settings' pages that the system itself fills in: each opens, says what's really there, and what's chosen is kept.
+pc.run('echo %s | base64 -d > /run/panel.py; chmod 644 /run/panel.py' % base64.b64encode(open(HERE + '/brackhorn_panel.py', 'rb').read()).decode())
+def panel(page, *do):
+    t = pc.run("su -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -xE \"wayland-[0-9]+\" | head -1); python3 -B /run/panel.py %s \"$(echo %s | base64 -d)\"' chris 2>&1" % (page, base64.b64encode(json.dumps(do).encode()).decode()), 90)[0].strip()
+    print('--- %s %s\n%s' % (page, json.dumps(do), t), flush=True); return t
+got = panel('system'); check("System says what's in the PC", all(w in got for w in ('Brackhorn OS.', 'Processor |', 'Memory |', 'free of', 'Go to sleep |', 'button=Puts the PC to sleep', 'ended with 0')), got)
+check('and that everything is fine', 'Everything is fine' in got, got + pc.run('systemctl list-units --failed; df -h /home')[0])
+got = panel('system', {'id': 'sleep', 'at': 0}, {'id': 'button', 'at': 2}); check('when it sleeps and what the power button does are kept', 'sleep=5 minutes' in got and 'button=Asks what to do' in got and 'sleep_minutes = 5' in pc.run('cat /home/*/.config/brackhorn/config.toml')[0], got)
+got = panel('system', {'id': 'sleep', 'at': 7}); check('and it can stay awake', 'sleep=Never' in got, got)
+pc.key('alt-f4'); time.sleep(1); pc.monitor('system_powerdown'); shot('13-power-button'); check('the power button asks', pc.shows('Restart', 'Shut down'), pc.words); pc.key('esc')
+got = panel('system', {'id': 'tidy', 'on': True}, {'id': 'tidy-yes', 'yes': True}); check('Clean up by itself says what it does, and is on', '90 days' in got and 'tidy=True' in got, got)
+got = panel('sound'); check('Sound knows the speakers and the microphone', all(w in got for w in ('Play sound on |', 'volume=', 'Listen with |', 'mic=', 'quiet=False')), got)
+got = panel('sound', {'id': 'volume', 'at': 0.4, 'last': True}, {'id': 'balance', 'at': 0.25, 'last': True}); check('the volume and the balance change', 'volume=40' in got and 'balance=Left 50' in got, got)
+got = panel('sound', {'id': 'balance', 'at': 0.5, 'last': True}, {'id': 'quiet', 'on': True}); check('Quiet the room is on', 'quiet=True' in got and 'balance=Even' in got, got + pc.run('systemctl --user -M chris@ status hearth-quiet-room 2>&1 | tail -5; tail -5 /home/*/.local/share/nimbus/session.log')[0])
+got = me('pactl get-default-source; timeout 3 pw-record --raw --rate 48000 --channels 1 --format s16 - | wc -c'); check('and apps hear the microphone through it', got.startswith('hearth_quiet_room') and int(got.split()[-1]) > 90000, got)
+got = panel('sound', {'id': 'quiet', 'on': False}); check('and off again', 'quiet=False' in got and 'hearth_quiet' not in me('pactl get-default-source; pactl list short sources'), got)
+got = panel('network', {'id': 'details'}); check('Network knows the cable, and its details', 'Cable | Connected' in got and 'Router: 10.0.2.2' in got and 'Airplane mode |' in got, got)
+got = panel('bluetooth'); check('without Bluetooth its page says so', 'Bluetooth | This PC has none' in got, got)
+for i, (page, *words) in enumerate((('system', 'Everything is fine', 'Clean up by itself'), ('sound', 'Play sound on', 'Quiet the room'), ('network', 'Cable', 'Airplane mode'), ('bluetooth', 'This PC has none'), ('input', 'Pointer speed', 'Shortcuts'), ('personalization', 'Pick a picture', 'Where the bar is'))):
+    app('brackhorn-settings ' + page); time.sleep(8); shot('14-%d-%s' % (i, page)); check('the page %s is on the screen' % page, pc.shows(*words), pc.words); pc.key('alt-f4'); time.sleep(1)
+for edge in ('left', 'top', 'bottom'): got = ask({'set': 'bar-edge', 'value': edge}); shot('15-bar-' + edge)
+pics = pc.run('ls /usr/share/brackhorn/wallpapers')[0].split(); check('four more wallpapers are there', len(pics) == 4, str(pics))
+if pics: ask({'set': 'wallpaper', 'value': '/usr/share/brackhorn/wallpapers/' + pics[0]}); shot('16-wallpaper'); ask({'set': 'wallpaper', 'value': '/usr/share/brackhorn/wallpaper.jpg'})
+print(pc.run('grep -h hearth-pc-panel /home/*/.local/share/nimbus/*.log /tmp/apps.log | tail -5')[0])
 # Game Mode without Steam on the PC: the desktop comes back and says why in a notice, and a click on it opens Steam's page in the Store.
 if HOW == 'card':
     pc.key('alt-f4'); time.sleep(1); up = pc.run('stat -c %Y.%i /run/user/1000/hearth-shell-up')[0]

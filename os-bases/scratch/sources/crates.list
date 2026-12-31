@@ -9,3 +9,4 @@ greetd-crates source greetd
 sudo-rs-crates source sudo-rs
 librsvg-crates source librsvg
 lact-crates source lact lact
+hearth-quiet      here hosts/hearth-quiet
