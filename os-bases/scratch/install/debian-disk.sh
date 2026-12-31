@@ -7,19 +7,21 @@ set -euo pipefail
 out="$1"; img="$2"; size="${3:-64G}"; d="$(mktemp -d)"; loop=""
 end() { mountpoint -q "$d/m" && sudo umount "$d/m"; mountpoint -q "$d/b" && sudo umount "$d/b"; [ -z "$loop" ] || sudo losetup -d "$loop"; sudo rm -rf "$d"; }; trap end EXIT
 rm -f "$img"; truncate -s "$size" "$img"
-sfdisk -q "$img" <<'P'
+# NAMES=fedora: the partitions as the first Hearth OS's installer (Fedora's) left them, without Hearth's names.
+efi='name="EFI System"'; boot=', name="boot"'; hearth=', name="hearth"'; [ "${NAMES:-}" != fedora ] || { efi='name="EFI System Partition"'; boot=''; hearth=''; }
+sfdisk -q "$img" <<P
 label: gpt
-size=600MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="EFI System"
-size=2GiB, type=BC13C2FF-59E6-4262-A352-B275FD6F7172, name="boot"
-type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709, name="hearth"
+size=600MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, $efi
+size=2GiB, type=BC13C2FF-59E6-4262-A352-B275FD6F7172$boot
+type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709$hearth
 P
 loop="$(sudo losetup -fP --show "$img")"; mkdir -p "$d"/{m,b,i/bin}
-sudo mkfs.vfat -F 32 -n EFI "${loop}p1" >/dev/null; sudo mkfs.ext4 -q -L boot "${loop}p2"; sudo mkfs.btrfs -q -L hearth "${loop}p3"
+sudo mkfs.vfat -F 32 -n EFI "${loop}p1" >/dev/null; sudo mkfs.ext4 -q -L boot "${loop}p2"; sudo mkfs.btrfs -q -L "$([ "${NAMES:-}" = fedora ] && echo fedora || echo hearth)" "${loop}p3"
 # ---- the system and /var in `root`, the people in `home`
 sudo mount "${loop}p3" "$d/m"; for s in root home; do sudo btrfs -q subvolume create "$d/m/$s"; done
 cat > "$d/fill.sh" <<'S'
 set -e; umask 022; cd "$1"; o=root/ostree/deploy/default; new=$o/deploy/bbbb.0; old=$o/deploy/aaaa.0
-for v in $old $new; do mkdir -p $v/etc/{nimbus,default,cups/ppd,NetworkManager/system-connections} $v/usr/lib; printf 'PRETTY_NAME="Hearth OS (Debian)"\n' > $v/usr/lib/os-release; done
+for v in $old $new; do mkdir -p $v/etc/{nimbus,default,cups/ppd,NetworkManager/system-connections} $v/usr/lib $v/usr/share/nimbus; printf 'PRETTY_NAME="Hearth OS (Debian)"\n' > $v/usr/lib/os-release; done
 for s in aaaa bbbb; do mkdir -p root/ostree/boot.1/default/$s; ln -s "../../../deploy/default/deploy/$s.0" root/ostree/boot.1/default/$s/0; done
 e=$new/etc
 printf 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1::/usr/sbin:/usr/sbin/nologin\nsam:x:1000:1000:Sam Smith:/var/home/sam:/bin/bash\n' > $e/passwd

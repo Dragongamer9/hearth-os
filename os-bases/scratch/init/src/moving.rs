@@ -70,14 +70,43 @@ fn olds() -> Vec<Old> {
         let Some(table) = File::open(&path).ok().and_then(|f| Gpt::read(&f).ok()) else { continue };
         let parts = table.parts();
         let on = |p: &Part| gpt::part_dev(&path, p.number);
-        for part in parts.iter().filter(|p| p.name == "hearth") {
+        for part in parts.iter().filter(|p| !p.name.starts_with("HEARTH-")) {
             let dev = on(part);
             let Some(sup) = btrfs::superblock(&dev) else { continue };
-            let boot = parts.iter().find(|p| p.name == "boot").map(on);
+            // By its name, or by what's in it: the first Hearth OS was put on by Fedora's installer, which names its partitions otherwise or not at all.
+            if part.name != "hearth" && !Open::top(&dev, false).is_ok_and(|t| hearth_in(&t.0)) {
+                continue;
+            }
+            let boot = parts.iter().find(|p| p.name == "boot").map(on).or_else(|| parts.iter().filter(|p| p.number != part.number).map(on).find(|d| ext4(d) && Open::boot(d).is_ok_and(|b| kernels_in(&b.0))));
             out.push(Old { disk: disk.clone(), dev, part: part.clone(), table: table.clone(), sup, boot });
         }
     }
     out
+}
+
+/// A Hearth OS as its images are put on a drive, whatever its partition is called.
+fn hearth_in(top: &Path) -> bool {
+    std::fs::read_dir(top.join(DEPLOY).join("deploy")).into_iter().flatten().flatten().any(|v| v.path().join("usr/share/nimbus").is_dir())
+}
+
+fn fedora(release: &str) -> bool {
+    let r = release.to_lowercase();
+    r.contains("fedora") && !r.contains("debian")
+}
+
+/// The list of versions that start.
+fn kernels_in(boot: &Path) -> bool {
+    std::fs::read_dir(boot.join("loader/entries")).into_iter().flatten().flatten().any(|e| std::fs::read_to_string(e.path()).is_ok_and(|t| t.contains("ostree=/")))
+}
+
+fn ext4(dev: &str) -> bool {
+    crate::drives::read_start(dev).is_some_and(|b| crate::drives::probe(&b).is_some_and(|f| f.kind == "ext4"))
+}
+
+/// Debian's /var, from the btrfs' top: in the system's own folder, or a subvolume of its own (Fedora's installer makes one).
+fn var_of(top: &Path) -> PathBuf {
+    let (within, own) = (top.join(DEPLOY).join("var"), top.join("var"));
+    if !within.join("lib").is_dir() && own.join("lib").is_dir() { own } else { within }
 }
 
 /// Where a device is already open, if it is (when this runs on the system that's on it).
@@ -593,9 +622,12 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                     Value::Null
                 }
             };
-            let var = at.join(DEPLOY).join("var");
+            let var = var_of(at);
             let elsewhere = Elsewhere { uuid: o.sup.uuid.clone(), folder: "home".into(), flatpak: var.join("lib/flatpak/repo").is_dir().then(|| FLATPAK.to_string()), server: None };
             let got = o.boot.as_deref().ok_or("no kernels".to_string()).and_then(Open::boot).and_then(|boot| running_version(&boot.0, at)).and_then(|dep| {
+                if fedora(&std::fs::read_to_string(dep.join("usr/lib/os-release")).unwrap_or_default()) {
+                    return Err("this Hearth OS is still the one on Fedora: start it once with the internet on, so it moves to Debian by itself, and look again".into());
+                }
                 let mut b = bring(&dep, &var, elsewhere)?;
                 b.server = crate::server::read(at, &dep, &var)?;
                 b.dev = o.dev.clone();
@@ -799,7 +831,7 @@ fn put_aside(o: &Old, top: &Path, flatpak: bool, server: &[String]) -> R<Option<
             btrfs::destroy(&half).map_err(e2s)?;
         }
         btrfs::create(&half).map_err(e2s)?;
-        btrfs::copy_tree(&top.join(DEPLOY).join("var/lib/flatpak"), &half).map_err(|e| format!("the apps from Flathub can't be brought along ({e})"))?;
+        btrfs::copy_tree(&var_of(top).join("lib/flatpak"), &half).map_err(|e| format!("the apps from Flathub can't be brought along ({e})"))?;
         if let Err(e) = hold(&half, &installed_apps(&half), true) {
             note = Some(format!("Your apps from Flathub came along, but they aren't held in the version they have ({e}). Don't update them until you've chosen which Hearth to keep"));
         }
@@ -1398,6 +1430,27 @@ mod tests {
         std::os::unix::fs::symlink("/tmp", d.join("now/sam/.config")).unwrap();
         assert!(put_back(&d.join("was"), &d.join("now"), "sam/.config/a.json").is_err(), "never through a link");
         assert!(restore("../etc/passwd").is_err() && restore("sam").is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn hearth_os_is_known_by_what_is_in_it() {
+        let d = folder("known");
+        assert!(!hearth_in(&d) && !kernels_in(&d));
+        put(&d, "root/ostree/deploy/default/deploy/x.0/usr/share/something/a", "x");
+        assert!(!hearth_in(&d), "somebody else's Linux made the same way isn't ours");
+        put(&d, "root/ostree/deploy/default/deploy/y.0/usr/share/nimbus/a", "x");
+        assert!(hearth_in(&d));
+        put(&d, "loader/entries/other.conf", "options root=UUID=1 quiet\n");
+        assert!(!kernels_in(&d));
+        put(&d, "loader/entries/ostree-1.conf", "options root=UUID=1 ostree=/ostree/boot.1/default/y/0\n");
+        assert!(kernels_in(&d));
+        assert_eq!(var_of(&d), d.join("root/ostree/deploy/default/var"));
+        put(&d, "var/lib/a", "x");
+        assert_eq!(var_of(&d), d.join("var"));
+        put(&d, "root/ostree/deploy/default/var/lib/a", "x");
+        assert_eq!(var_of(&d), d.join("root/ostree/deploy/default/var"));
+        assert!(fedora("NAME=\"Hearth OS\"\nID=fedora\n") && !fedora("PRETTY_NAME=\"Hearth OS (Debian)\"\nID=debian\n") && !fedora(""));
         std::fs::remove_dir_all(d).unwrap();
     }
 

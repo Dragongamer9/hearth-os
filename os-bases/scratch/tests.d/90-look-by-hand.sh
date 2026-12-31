@@ -6,7 +6,8 @@ for p in "linux-modules-extra-$(uname -r)" qemu-system-modules-opengl qemu-syste
 sudo modprobe vgem 2>/dev/null || true; sudo udevadm settle || true; sudo chmod 666 /dev/dri/* 2>/dev/null || true
 rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1; rustc --edition 2024 -O --target x86_64-unknown-linux-musl -o "$w/hands.img" "$here/install/test/hands.rs"; truncate -s 8M "$w/hands.img"
 test_system; SYSTEM="$w/system.sqfs" HEARTH_REAL=1 "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'console=ttyS0 hearth.test.shell=ttyS1 hearth.desktop=before'
-"$here/install/debian-disk.sh" "$out" "$w/pc.img"; sfdisk -d "$w/pc.img" | grep -v '^device' | sed "s#$w/pc.img##" > "$w/table.before"
+# (as on a PC whose first Hearth OS was put on by Fedora's installer: its partitions haven't Hearth's names. The owner's laptop was offered only "erase it all")
+NAMES=fedora "$here/install/debian-disk.sh" "$out" "$w/pc.img"; sfdisk -d "$w/pc.img" | grep -v '^device' | sed "s#$w/pc.img##" > "$w/table.before"
 move_steps; cp /usr/share/OVMF/OVMF_VARS_4M.fd "$w/look.fd"; debian_starts deb0 "$w/pc.img" "$w/look0.fd"
 f=0; for how in pad touch; do
   (cd "$w" && timeout 2400 python3 "$here/session/drive_move.py" "$how" stick.img pc.img look.fd hands.img 'correct horse') 2>&1 | tee "$w/look-$how.txt" || true

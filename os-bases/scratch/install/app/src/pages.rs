@@ -381,7 +381,7 @@ fn drive<'a>(a: &'a App) -> E<'a> {
                     let keep = !a.whole;
                     c = c.push(over_line(a, &format!("On the {name}"))).push(two(a, line(a, "how-keep", None, "Keep what's there", format!("Use the free {}", gb(&d["free"])), dot(v, k, keep), keep), line(a, "how-whole", None, "Use the whole drive", "Erases everything on it", dot(v, k, !keep), !keep)));
                 } else if d["parts"].as_array().is_some_and(|p| !p.is_empty()) {
-                    c = c.push(container(txt("Brackhorn takes this whole drive: there isn't enough free space on it to keep what's there. You're asked again before anything is erased.", 17.0 * k, Weight::Normal, v.muted).line_height(1.35)).padding([6.0 * k, 4.0 * k]));
+                    c = c.push(container(txt(format!("Brackhorn would take this whole drive, and {} would be gone: there isn't enough free space on it to keep what's there. You're asked again before anything is erased.", match what_is_on(d).as_str() { "Files, no system found" | "Empty" => "every file on it".to_string(), s => format!("{s} and every file on it") }), 17.0 * k, Weight::Normal, v.muted).line_height(1.35)).padding([6.0 * k, 4.0 * k]));
                 }
             }
             c.into()

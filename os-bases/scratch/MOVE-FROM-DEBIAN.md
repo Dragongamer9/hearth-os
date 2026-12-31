@@ -28,6 +28,9 @@ is picking the old one. Nothing here happens by itself or with an update: a pers
 | boot, 2 GB, ext4 | Debian's kernels | not touched |
 | hearth, the rest, btrfs | `root` (the system, its versions, `/var`, `/etc`) and `home` (yours: files, settings, Store apps, Steam and its games) | made smaller, `home` used by both |
 
+Hearth OS is found by what's on the drive, not only by those names: the first one was put on by Fedora's installer, which names its partitions otherwise
+(`olds` in `moving.rs`; the owner's laptop was offered only "erase it all" because of that, Dec 31, 2026).
+
 ## The steps
 
 1. **A look first, which changes nothing.** Is there room (the installer needs 28 GiB in one piece today; with `home` staying where it is, less would do)? Is every part of the PC
