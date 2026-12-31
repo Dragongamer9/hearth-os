@@ -297,6 +297,43 @@ class Pages(unittest.TestCase):
             self.assertTrue(' '.join(self.ran[-1][0]).endswith(end), (id, self.ran[-1]))
         self.assertEqual(json.loads(self.ran[-1][1]), {'checkerEnabledByDefault': False, 'backgroundCheckerEnabled': False})
 
+    # ---- Accessibility
+    def access(self):
+        self.sets = []
+        view = {'access': {'text': 110, 'zoom': True, 'contrast': False, 'one_key': False, 'keyboard': True}}
+        for n, f in (('view', lambda d: view), ('set', lambda d, k, v: self.sets.append((k, v)))):
+            m = mock.patch.object(self.p.Desk, n, f)
+            m.start()
+            self.addCleanup(m.stop)
+        self.answers['hearth-access status'] = json.dumps({'settings': {'monoAudio': False}, 'available': {'orca': True}, 'orcaRunning': False})
+        self.answers['hearth-access set'] = '{"problems": {}}'
+        return self.page('access')
+
+    def test_accessibility_is_the_picture(self):
+        b = self.blocks(self.access(), 'access')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Hearing', 'Hands'])
+        self.assertEqual(list(r), ['Bigger text', 'Zoom in', 'Stronger contrast', 'Colors I can\'t tell apart', 'Flash the screen for sounds', 'Same sound in both ears', 'Words for what is said', 'One key at a time', 'Keyboard on the screen', 'Read the screen out loud'])
+        self.assertEqual(r['Bigger text']['controls'][0]['says'], '110%')
+        # What isn't there yet can't be pressed, and says so.
+        for t in ('Colors I can\'t tell apart', 'Flash the screen for sounds'):
+            self.assertEqual((r[t]['sub'], r[t]['controls'][0]['able']), ('This isn\'t here yet', False))
+
+    def test_accessibility_every_control_does_something(self):
+        pg = self.access()
+        pg.did('text', {'at': 0.3, 'last': False})
+        self.assertEqual(self.sets, [])
+        for id, m in (('text', {'at': 0.66, 'last': True}), ('contrast', {'on': True}), ('zoom', {'on': False}), ('one-key', {'on': True}), ('keyboard', {'on': False})):
+            pg.did(id, m)
+        self.assertEqual(self.sets, [('text-size', 120), ('contrast', True), ('zoom', False), ('one-key', True), ('screen-keyboard', False)])
+        told = [json.loads(c[-1]) for c, _ in self.ran if 'set' in c]
+        self.assertEqual(told, [{'textScale': 1.2}, {'highContrast': True}])
+        pg.did('mono', {'on': True})
+        self.assertEqual(json.loads(self.ran[-1][0][-1]), {'monoAudio': True})
+        self.answers['hearth-access set'] = '{"problems": {"screenReader": "Orca isn\'t here"}}'
+        with self.assertRaisesRegex(self.p.Fail, 'Orca'):
+            pg.did('reader', {'on': True})
+
     # ---- AI
     def ai(self, may=True):
         self.p.time = mock.Mock(time=lambda: 1798687900.0, localtime=time.localtime, strftime=time.strftime, sleep=lambda s: None)

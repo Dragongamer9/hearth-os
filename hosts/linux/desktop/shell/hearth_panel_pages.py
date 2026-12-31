@@ -545,7 +545,64 @@ def pages(p):
             elif what == 'drop':
                 p.Desk().set('more-layouts', [k for i, k in enumerate(self.more) if i != int(n)])
 
-    return {'printers': Printers, 'apps': Apps, 'accounts': Accounts, 'time': Time}
+    # ------------------------------------------------------------------ Accessibility
+    class Access(p.Page):
+        every = 4.0
+
+        def set_here(self, **k):
+            """What hearth-access does on this desktop: other programs' text and contrast, the sound, the reader."""
+            out = why(['env', 'HEARTH_DESKTOP_PID=1'] + tool('hearth-access', 'set', json.dumps(k)), 'That wasn\'t changed.', timeout=60)
+            try:
+                wrong = json.loads(out.strip().splitlines()[-1]).get('problems') or {}
+            except (ValueError, IndexError):
+                wrong = {}
+            bad = next((str(v) for n, v in wrong.items() if n in k), '')
+            if bad:
+                raise Fail(bad.rstrip('.') + '.')
+
+        def blocks(self):
+            view = p.Desk().view()
+            a = view.get('access') or {}
+            s = p.asked(['env', 'HEARTH_DESKTOP_PID=1'] + tool('hearth-access', 'status'), timeout=20)
+            can, mine = s.get('available') or {}, s.get('settings') or {}
+            desk = bool(a)
+            text = a.get('text', 100)
+            see = [row('Bigger text', 'Only the text, everywhere', p.slider('text', (text - 100) / 30, '%d%%' % text, desk), icon='doc'),
+                   row('Zoom in', 'Super and plus. Super and minus goes back.', switch('zoom', a.get('zoom'), desk)),
+                   row('Stronger contrast', 'Clear lines around everything', switch('contrast', a.get('contrast'), desk)),
+                   row('Colors I can\'t tell apart', 'This isn\'t here yet', lists('colors', ['None'], 0, False))]
+            said = p.shutil.which('hearth-listen-app') or p.shutil.which('hearth-listen')
+            hear = [row('Flash the screen for sounds', 'This isn\'t here yet', switch('flash', False, False)),
+                    row('Same sound in both ears', '', switch('mono', mine.get('monoAudio'))),
+                    row('Words for what is said', 'Live, in any app. Runs on this PC.', button('captions', 'Open Listen') if said else button('captions-get', 'Get Listen'))]
+            hands = [row('One key at a time', 'Press Shift, let go, then the letter', switch('one-key', a.get('one_key'), desk)),
+                     row('Keyboard on the screen', 'Windows key, Ctrl and O too. It doesn\'t come up by itself yet.', switch('keyboard', a.get('keyboard'), desk)),
+                     row('Read the screen out loud', '' if can.get('orca') else 'The reader isn\'t on this PC', switch('reader', s.get('orcaRunning'), bool(can.get('orca'))))]
+            return [card(*see), heading('Hearing'), card(*hear), heading('Hands'), card(*hands)]
+
+        def did(self, id, m):
+            if id == 'text':
+                if m.get('last', True):
+                    to = 100 + round(m['at'] * 6) * 5
+                    p.Desk().set('text-size', to)
+                    self.set_here(textScale=to / 100)
+            elif id == 'contrast':
+                p.Desk().set('contrast', bool(m['on']))
+                self.set_here(highContrast=bool(m['on']))
+            elif id in ('zoom', 'one-key'):
+                p.Desk().set(id, bool(m['on']))
+            elif id == 'keyboard':
+                p.Desk().set('screen-keyboard', bool(m['on']))
+            elif id == 'mono':
+                self.set_here(monoAudio=bool(m['on']))
+            elif id == 'reader':
+                self.set_here(screenReader=bool(m['on']))
+            elif id == 'captions':
+                self.say({'is': 'run', 'run': [p.shutil.which('hearth-listen-app') or 'hearth-listen']})
+            elif id == 'captions-get':
+                self.say({'is': 'run', 'run': [p.STORE, '--app', 'hearth-listen']})
+
+    return {'printers': Printers, 'apps': Apps, 'accounts': Accounts, 'time': Time, 'access': Access}
 
 
 NO_AUTOLOGIN = os.environ.get('HEARTH_PANEL_NO_AUTOLOGIN', '/etc/nimbus/no-autologin')
