@@ -306,6 +306,7 @@ wayland-utils MIT
 webkitgtk LGPL-2.0-or-later AND BSD-2-Clause | Source/WebCore/LICENSE-LGPL-2,Source/WebCore/LICENSE-LGPL-2.1,Source/WebCore/LICENSE-APPLE
 wf-recorder MIT
 which GPL-3.0-or-later
+whisper.cpp MIT
 wimlib GPL-3.0-or-later OR LGPL-3.0-or-later
 wireless-regdb ISC
 wireplumber MIT
