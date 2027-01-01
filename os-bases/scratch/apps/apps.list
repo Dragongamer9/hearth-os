@@ -22,6 +22,8 @@ hearth-ideas-app            hearth-ui hearth-ideas                ui   part
 hearth-pad-host             hearth-ui hearth-pad-host             ui   part
 hearth-g15                  hearth-ui hearth-g15                  ui   bin
 hearth-g15-app              hearth-ui hearth-g15                  ui   bin
+# (only the part that talks to the lights, services/lights.service: the Lights window stays in the Store)
+hearth-lightsd              hearth-ui hearth-lights               ui   bin
 hearth-family-app           hearth-ui hearth-family               ui   bin
 hearth-layout               hearth-layout    hearth-layout        rust part
 hearth-gamma                hearth-gamma     hearth-gamma         rust part
