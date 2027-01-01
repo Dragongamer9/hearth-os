@@ -110,7 +110,7 @@ S
 )
 steps cleared < <(cat <<'S'
 sleep 6; l="$(hearth-move list)"; echo "LIST $l"
-case "$l" in *"Hearth OS"*) echo "NOT RIGHT: its line is still there"; exit 1;; esac
+case "$l" in *"(Debian)"*) echo "NOT RIGHT: its line is still there"; exit 1;; esac
 hearth-move status; [ "$(hearth-move status | jq .cleared)" = true ] || { echo "NOT RIGHT: it isn't said to be gone"; exit 1; }
 cd /home/sam; sha256sum --quiet -c /data/system/was > /run/wrong 2>&1 || true
 grep -v -E "nimbus/desktop.json|hearth-app@|WARNING" /run/wrong > /run/wrong2 || true; head -5 /run/wrong2
