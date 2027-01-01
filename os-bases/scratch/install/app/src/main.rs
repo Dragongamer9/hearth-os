@@ -504,7 +504,7 @@ impl App {
     }
     /// Only a PC that's ready for it, or has it already.
     fn can_go_beside(&self) -> bool {
-        self.at == At::Look && self.old().is_some_and(|o| matches!(look::page(o).can, look::Can::Move | look::Can::GoOn | look::Can::There))
+        self.at == At::Look && self.old().is_some_and(|o| matches!(look::page(o).can, look::Can::Move | look::Can::GoOn | look::Can::There | look::Can::Server))
     }
     /// The marked button of the look: never one that changes anything on a home server.
     pub fn look_main(&self) -> &'static str {
@@ -1208,10 +1208,14 @@ fn look_again(a: &mut App) -> Task<Msg> {
 fn go_beside(a: &mut App, out: bool) -> Task<Msg> {
     let Some(o) = a.old().filter(|_| a.at == At::Look) else { return Task::none() };
     let can = look::page(o).can;
-    if !matches!(can, look::Can::Move | look::Can::GoOn | look::Can::There) || (out && can == look::Can::Move) {
+    if can == look::Can::Not || (out && matches!(can, look::Can::Move | look::Can::Server)) {
         return Task::none();
     }
-    let plan = json!({"disk": o["disk"], "id": o["id"], "uuid": o["uuid"]});
+    let mut plan = json!({"disk": o["disk"], "id": o["id"], "uuid": o["uuid"]});
+    // (a home server: picked on the page that says what starts and what doesn't, and once more in the question)
+    if can == look::Can::Server {
+        plan["homeServer"] = "anyway".into();
+    }
     a.job = if out { Job::TakeOut } else { Job::Beside };
     a.go(At::Install);
     (a.pct, a.stage, a.text, a.began) = (0.0, String::new(), "Starting".into(), Some(Instant::now()));
@@ -1497,17 +1501,20 @@ mod tests {
             see(&a);
             assert!(stops::names().contains(&a.focus), "{at:?}: {} isn't in {:?}", a.focus, stops::names());
         }
-        // the look: a home server's marked button leaves it as it is, and nothing puts Brackhorn beside it
+        // the look: a home server's marked button leaves it as it is; Brackhorn goes beside it only when that's picked, and picked again
         for (server, main) in [(false, "beside"), (true, "leave")] {
             a.found_old = Some(vec![look::example(server)]);
             a.go(At::Look);
             see(&a);
             assert_eq!(a.focus, main);
             assert!(stops::names().contains(&a.focus), "{:?}", stops::names());
-            assert_eq!(stops::names().iter().any(|n| n == "beside"), !server);
+            assert!(stops::names().iter().any(|n| n == "beside"));
             if server {
                 let _ = act(&mut a, "beside");
-                assert_eq!(a.at, At::Look, "not even when asked by name");
+                assert_eq!((a.at, &a.modal), (At::Look, &Some(Box_::Beside)), "it asks first");
+                see(&a);
+                assert_eq!(a.over, "m-cancel");
+                a.modal = None;
                 let _ = act(&mut a, "leave");
                 assert_eq!(a.modal, Some(Box_::Leave));
                 a.modal = None;

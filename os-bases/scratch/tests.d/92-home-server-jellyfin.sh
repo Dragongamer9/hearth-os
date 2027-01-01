@@ -27,7 +27,7 @@ echo '{"media": {"on": true, "reach": "home"}}' > "$h/.config/nimbus/home-server
 : > "$sv/add/passwd"; : > "$sv/add/group"; : > "$sv/add/shadow"; printf '[global]\n   workgroup = WORKGROUP\n' > "$sv/etc/samba/smb.conf"; echo '{}' | sudo tee "$sv/var/lib/hearth/home-server-backups.json" >/dev/null
 test_system; export USED=1; SYSTEM="$w/system.sqfs" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'hearth.stick=1 hearth.test.run=/dev/vdb loglevel=4'
 PLAIN_SERVER=1 SERVER="$sv" OWNED=hearth/jellyfin "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"; move_steps; debian_starts deb0 "$pc" "$v"
-steps try < <(echo "hearth-move look | jq -c '.systems[0] | {disk, id, uuid, homeServer: \"try\", kargs: [\"console=ttyS0\", \"hearth.test.shell=ttyS1\", \"hearth.desktop=before\"]}' > /run/plan; hearth-move run < /run/plan && echo MOVED")
+steps try < <(echo "hearth-move look | jq -c '.systems[0] | {disk, id, uuid, homeServer: \"anyway\", kargs: [\"console=ttyS0\", \"hearth.test.shell=ttyS1\", \"hearth.desktop=before\"]}' > /run/plan; hearth-move run < /run/plan && echo MOVED")
 from_stick move "$pc" try "$v" || fail "the move"; has move MOVED
 (cd "$w" && timeout 2400 python3 "$here/session/moved_jellyfin.py" "$pc" "$v" 'correct horse' "$word") 2>&1 | tee "$w/used.txt" || true
 grep -q '^moved jellyfin: everything worked' "$w/used.txt" || { grep -a "WRONG" "$w/used.txt" | cut -c1-900 | head -8; echo "FAILED: Jellyfin"; exit 1; }

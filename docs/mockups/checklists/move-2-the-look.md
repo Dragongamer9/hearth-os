@@ -1,7 +1,7 @@
 # A look at this PC before the new Hearth goes beside it (approved Dec 26, 2026)
 
 Approved by the owner on Dec 26, 2026, 4:08 PM ("yeah it looks good"). Hearth OS from scratch in the place of Hearth OS on Debian; not offered to anyone yet. Source: hearth-workspace hearth/mockups/2026-12-26-replace-debian. Pictures beside the board, at 100 % and 150 %: the branch ci/move-pages (scratch-pages.yml). No release number: the owner picks it.
-Counts, names, sizes and people are read from this PC by hearth-move look; what can't be told is said. "Put the new Hearth beside it anyway" (2c) waits for the owner's own word and isn't built: a home server is left as it is.
+Counts, names, sizes and people are read from this PC by hearth-move look; what can't be told is said. "Put it beside anyway" (2c) was okayed by the owner on Jan 1, 2027 ("Yes that's fine"), for a PC like his own Nvidia one.
 
 Mockups: move-from-debian/2-the-look.png, move-from-debian/2b-the-look-home-server.png, move-from-debian/2c-home-server-anyway-undecided.png
 Release: later
@@ -37,4 +37,5 @@ Release: later
 - [x] 2b: the parts that come, by name — os-bases/scratch/install/app/src/look.rs: "With their data, people and passwords"
 - [x] 2b: a part that doesn't run there, and why — os-bases/scratch/init/src/moving.rs: "Not tried on the new Hearth yet"
 - [x] 2b: Your UPS — os-bases/scratch/init/src/moving.rs: "Your UPS"
-- [x] 2b: Leave this PC as it is, the only button — os-bases/scratch/install/app/src/pages.rs: "Leave this PC as it is"
+- [x] 2c: Put Brackhorn beside it anyway, not marked, and asked once more — os-bases/scratch/install/app/src/pages.rs: "Put Brackhorn beside it anyway"
+- [x] 2b: Leave this PC as it is, marked — os-bases/scratch/install/app/src/pages.rs: "Leave this PC as it is"

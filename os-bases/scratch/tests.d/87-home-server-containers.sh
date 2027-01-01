@@ -33,7 +33,7 @@ sudo podman stop vault >/dev/null; sudo cp -a "$vault" "$sv/home/.local/share/he
 SERVER="$sv" "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"
 sfdisk -d "$pc" | grep -v '^device' | sed "s#$pc##" > "$w/table.before"
 move_steps; debian_starts deb0 "$pc" "$v"
-steps try < <(echo "hearth-move look | jq -c '.systems[0] | {disk, id, uuid, homeServer: \"try\", kargs: [\"console=ttyS0\", \"hearth.test.shell=ttyS1\", \"hearth.desktop=before\"]}' > /run/plan; hearth-move run < /run/plan && echo MOVED")
+steps try < <(echo "hearth-move look | jq -c '.systems[0] | {disk, id, uuid, homeServer: \"anyway\", kargs: [\"console=ttyS0\", \"hearth.test.shell=ttyS1\", \"hearth.desktop=before\"]}' > /run/plan; hearth-move run < /run/plan && echo MOVED")
 from_stick move "$pc" try "$v" || fail "the move"; has move MOVED
 (cd "$w" && timeout 2400 python3 "$here/session/moved_server.py" "$pc" "$v" 'correct horse' $kdf) 2>&1 | tee "$w/used.txt" || true
 grep -q '^moved server: everything worked' "$w/used.txt" || { grep -a "WRONG" "$w/used.txt" | cut -c1-900 | head -6; echo "FAILED: the server in its container"; exit 1; }

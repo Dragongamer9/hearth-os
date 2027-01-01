@@ -688,8 +688,7 @@ fn look_<'a>(a: &'a App) -> E<'a> {
         Can::Move => b.extend([btn(a, 1.25 * k, "notnow", "Not now", B::Plain, false), btn(a, 1.25 * k, "beside", "Put Brackhorn beside it", B::Main, false)]),
         Can::GoOn => b.extend([btn(a, 1.25 * k, "takeout", "Take Brackhorn out", B::Plain, false), btn(a, 1.25 * k, "beside", "Go on with it", B::Main, false)]),
         Can::There => b.extend([btn(a, 1.25 * k, "takeout", "Take Brackhorn out", B::Plain, false), btn(a, 1.25 * k, "beside", "Start it once more", B::Main, false)]),
-        // ("Put Brackhorn beside it anyway" waits for the owner: 2c-home-server-anyway-undecided.png)
-        Can::Server => b.push(btn(a, 1.25 * k, "leave", "Leave this PC as it is", B::Main, false)),
+        Can::Server => b.extend([btn(a, 1.25 * k, "beside", "Put Brackhorn beside it anyway", B::Plain, false), btn(a, 1.25 * k, "leave", "Leave this PC as it is", B::Main, false)]),
         Can::Not => b.extend([btn(a, 1.25 * k, "notnow", "Not now", B::Plain, false), btn(a, 1.25 * k, "lookagain", "Look again", B::Main, false)]),
     }
     let back = row![
@@ -726,6 +725,7 @@ fn modal<'a>(a: &'a App, b: &'a Box_) -> E<'a> {
             let (asks, says, does) = match a.old().map(|o| look::page(o).can) {
                 Some(Can::GoOn) => ("Go on putting Brackhorn in?", "It goes on from where it stopped. Hearth OS and your files stay as they are.", "Go on"),
                 Some(Can::There) => ("Start Brackhorn once more?", "This PC starts it the next time. Hearth OS and your files stay as they are.", "Start it once more"),
+                Some(Can::Server) => ("Put Brackhorn beside this home server?", "What the page says can't start yet stays off while Brackhorn is on. Hearth OS and your files stay as they are, and Brackhorn can be taken out again.", "Put it beside"),
                 _ => ("Put Brackhorn beside Hearth OS?", "Room is made for it on this PC's drive. Hearth OS and your files stay as they are, and Brackhorn can be taken out again.", "Put it beside"),
             };
             ask(asks.into(), says, None, two(does))

@@ -179,6 +179,6 @@ sign-in on Debian, here and on Debian again, with a pretend game, its Proton fol
 ## The owner's to decide
 
 - When this is offered, and on which PC first.
-- "Put the new Hearth beside it anyway" on a home server (`2c-home-server-anyway-undecided.png`): not built, a home server is left as it is.
+- "Put Brackhorn beside it anyway" on a home server (`2c-home-server-anyway-undecided.png`): built, on the owner's word of Jan 1, 2027. The plan has to say `"homeServer": "anyway"`; without it a home server is left as it is.
 - Whether the new system may have fewer things than Debian has on that PC, or waits until the "Not here yet" list is empty.
 - How long the old system stays by default (the plan: until the person removes it).

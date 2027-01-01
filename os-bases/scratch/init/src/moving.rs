@@ -407,12 +407,12 @@ pub fn server_words(parts: &[&str], apps: &[String], can: bool) -> Vec<Value> {
     parts.iter().map(|p| word(p, true)).chain(apps.iter().map(|a| word(a, can))).collect()
 }
 
-/// How the reason begins that a home server isn't moved yet. Only a test's own virtual PC gets past it (`tried_anyway`).
+/// How the reason begins that a home server isn't moved by itself: only when somebody said so after reading what starts and what doesn't.
 const IS_SERVER: &str = "This PC is a home server";
 
-/// A test tries a home server's move, which nobody else can: the kernel's own line has to say it's a test, and the plan has to ask.
-fn tried_anyway(plan: &Value) -> bool {
-    plan["homeServer"] == "try" && std::fs::read_to_string("/proc/cmdline").is_ok_and(|c| c.split_whitespace().any(|w| w == "hearth.test=1"))
+/// "Put Brackhorn beside it anyway" was picked on a home server (the owner, Jan 1, 2027: "Yes that's fine"). A plan that doesn't say it is refused.
+fn said_anyway(plan: &Value) -> bool {
+    plan["homeServer"] == "anyway"
 }
 
 /// What the server apps keep in these homes, as (folders there, folders that are really on another drive, as (which, where)).
@@ -947,8 +947,8 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
         stage("read", 1.0, "Something on this drive was damaged once: reading all of it first. This can take a while");
         (seen, brought) = look_at(o, true);
     }
-    let tried = tried_anyway(v);
-    if let Some(s) = seen["stops"].as_array().and_then(|s| s.iter().find(|s| !(tried && s.as_str().is_some_and(|s| s.starts_with(IS_SERVER))))) {
+    let anyway = said_anyway(v);
+    if let Some(s) = seen["stops"].as_array().and_then(|s| s.iter().find(|s| !(anyway && s.as_str().is_some_and(|s| s.starts_with(IS_SERVER))))) {
         return Err(s.as_str().unwrap_or_default().trim_end_matches('.').to_string());
     }
     let b = brought?;
@@ -1746,6 +1746,12 @@ mod tests {
         assert_eq!(how_much(0, 0), None);
         install::divide(LEAST, 1300 * MIB, FILES).unwrap();
         install::divide(ROOM, 1300 * MIB, FILES).unwrap();
+    }
+
+    #[test]
+    fn a_home_server_is_only_moved_when_somebody_said_so() {
+        assert!(said_anyway(&json!({"homeServer": "anyway"})));
+        for no in [json!({}), json!({"homeServer": true}), json!({"homeServer": ""}), json!({"home": "anyway"})] { assert!(!said_anyway(&no)); }
     }
 
     #[test]
