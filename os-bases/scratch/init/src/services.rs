@@ -1257,6 +1257,11 @@ impl Manager {
         }
         let who = accounts::lookup(&s.user);
         for d in s.run_dirs.iter().chain(&s.state_dirs) {
+            if let Some(w) = &who {
+                if let Err(e) = out_of_private(Path::new(d), w.uid, w.gid) {
+                    self.log.push(format!("{name}: {d} can't be taken out of the folder only the system may open: {e}"));
+                }
+            }
             if std::fs::create_dir_all(d).is_ok() {
                 if let Some(w) = &who {
                     let _ = std::os::unix::fs::chown(d, Some(w.uid), Some(w.gid));
@@ -1768,6 +1773,24 @@ pub fn rotate(dir: &Path, max: u64) {
     }
 }
 
+/// A service without a user of its own keeps its things in /var/lib/private on Debian, with a link to them: only root may open that folder, and
+/// systemd lets the service in by a way of its own. Brought along from there, the link led nowhere for it (the AI models on a home server). Here
+/// they're in the service's own folder: given to it first, moved after, so a power cut in between is made good at the next start.
+fn out_of_private(d: &Path, uid: u32, gid: u32) -> std::io::Result<()> {
+    let (Some(up), Some(name)) = (d.parent(), d.file_name()) else { return Ok(()) };
+    let kept = up.join("private").join(name);
+    let link = std::fs::read_link(d).ok();
+    let leads = link.as_ref().is_some_and(|l| up.join(l) == kept);
+    if !(leads || link.is_none() && !d.exists()) || !std::fs::symlink_metadata(&kept).is_ok_and(|m| m.is_dir()) {
+        return Ok(());
+    }
+    crate::layout::own_all(&kept, uid, gid);
+    if leads {
+        std::fs::remove_file(d)?;
+    }
+    std::fs::rename(&kept, d)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1780,6 +1803,31 @@ mod tests {
         std::fs::create_dir_all(d.join("usr")).unwrap();
         std::fs::create_dir_all(d.join("log")).unwrap();
         d
+    }
+    /// The owner's PC (Jan 1, 2027): his home server's AI models came along, and Ollama couldn't open its folder.
+    #[test]
+    fn what_debian_kept_in_private_is_the_services_own_here() {
+        use std::os::unix::fs::{symlink, MetadataExt};
+        let d = place("private");
+        let (lib, me) = (d.join("lib"), unsafe { (libc::getuid(), libc::getgid()) });
+        std::fs::create_dir_all(lib.join("private/hearth-ollama/models")).unwrap();
+        std::fs::write(lib.join("private/hearth-ollama/models/one"), "big").unwrap();
+        symlink("private/hearth-ollama", lib.join("hearth-ollama")).unwrap();
+        let own = lib.join("hearth-ollama");
+        out_of_private(&own, me.0, me.1).unwrap();
+        assert!(own.symlink_metadata().unwrap().is_dir() && !lib.join("private/hearth-ollama").exists());
+        assert_eq!((std::fs::read_to_string(own.join("models/one")).unwrap().as_str(), own.metadata().unwrap().uid()), ("big", me.0));
+        out_of_private(&own, me.0, me.1).unwrap();
+        // the power went after the link was gone
+        std::fs::rename(&own, lib.join("private/hearth-ollama")).unwrap();
+        out_of_private(&own, me.0, me.1).unwrap();
+        assert!(own.join("models/one").exists());
+        // somebody's own link elsewhere stays as it is, and so does a folder that's there
+        std::fs::create_dir_all(d.join("big")).unwrap();
+        symlink(d.join("big"), lib.join("other")).unwrap();
+        std::fs::create_dir_all(lib.join("private/other")).unwrap();
+        out_of_private(&lib.join("other"), me.0, me.1).unwrap();
+        assert!(lib.join("other").read_link().is_ok() && lib.join("private/other").exists());
     }
     fn scope(d: &Path) -> Scope {
         Scope { system: false, own: d.join("own"), off: d.join("off"), units: vec![d.join("etc"), d.join("usr")], logs: d.join("log"), run: d.join("run"), stamps: d.join("stamps"), ctx: units::Ctx { home: d.display().to_string(), user: "me".into(), uid: 1000, runtime: d.display().to_string(), system: false } }
