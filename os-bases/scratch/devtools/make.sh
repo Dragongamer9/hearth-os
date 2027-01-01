@@ -25,6 +25,7 @@ for p in lib/pkgconfig share/pkgconfig lib/cmake share/wayland-protocols share/w
 for l in lib lib64; do [ -L "$out/sysroot/$l" ] && cp -a "$out/sysroot/$l" "$s/" || { [ -d "$out/sysroot/$l" ] && rsync -a "$out/sysroot/$l" "$s/"; } || true; done
 find "$s" -name '*.la' -delete
 find "$s/usr/lib" -maxdepth 1 -type f -name '*.so*' -exec sh -c 'for f; do head -c4 "$f" | grep -q ELF && "$0" --strip-unneeded "$f" 2>/dev/null; done; :' "$d/gcc/bin/$T-strip" {} +
+chmod -R u+rwX "$d"
 # links with a place from the top lead inside instead, and ones that lead nowhere go
 ( cd "$s"; find . -type l -lname '/*' | while read -r l; do t="$(readlink "$l")"; ln -sfn "$(realpath -m --relative-to="$(dirname "$l")" ".$t")" "$l"; done; find . -xtype l -delete )
 # a .pc says where it is by where it lies, so it's right wherever this folder is, and a person's own .pc files aren't touched
