@@ -600,8 +600,10 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 stops.push("Hearth OS on it is asleep, with what's open kept on the drive. Start it, and turn it off (not sleep).".into());
             }
             match btrfs::faults(at) {
-                Ok(0) => {}
-                Ok(n) => stops.push(format!("The drive has made {n} mistakes reading or writing so far. Back up what matters: a new drive comes first.")),
+                Ok((0, 0)) => {}
+                // (damaged once, and maybe long gone: the move reads all of the drive before it changes anything. The owner's laptop had 173 of those, and not one left)
+                Ok((0, n)) => v["damagedOnce"] = n.into(),
+                Ok((n, _)) => stops.push(format!("The drive has failed {n} times reading or writing so far. Back up what matters: a new drive comes first.")),
                 Err(e) => stops.push(format!("The drive's mistakes can't be counted ({e}).")),
             }
             if all && stops.is_empty() {
@@ -907,9 +909,13 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
     std::thread::sleep(std::time::Duration::from_millis(1500));
     let disk = format!("/dev/{}", o.disk);
     install::release(&disk)?;
-    let (seen, brought) = look_at(o, false);
+    let (mut seen, mut brought) = look_at(o, false);
     if seen["state"] == "beside" {
         return once_more(o);
+    }
+    if seen["damagedOnce"].is_u64() && seen["stops"].as_array().is_none_or(|s| s.is_empty()) {
+        stage("read", 1.0, "Something on this drive was damaged once: reading all of it first. This can take a while");
+        (seen, brought) = look_at(o, true);
     }
     let tried = tried_anyway(v);
     if let Some(s) = seen["stops"].as_array().and_then(|s| s.iter().find(|s| !(tried && s.as_str().is_some_and(|s| s.starts_with(IS_SERVER))))) {

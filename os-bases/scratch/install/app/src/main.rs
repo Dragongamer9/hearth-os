@@ -698,6 +698,11 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Size(s) => a.size = s,
         Msg::Looked(d) => {
             let was = a.found_old.is_none();
+            // (never on to the ordinary install without a word, as if nothing was there)
+            if let Some(Err(e)) = &d {
+                let t = format!("{e}. If Hearth OS is on it, don't erase it: start again from the stick.");
+                let _ = toast(a, t);
+            }
             a.found_old = Some(d.and_then(Result::ok).and_then(|v| v["systems"].as_array().cloned()).unwrap_or_default());
             a.nth = 0;
             if a.at == At::Look && was && !a.on_top() {

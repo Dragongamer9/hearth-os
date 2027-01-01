@@ -120,12 +120,13 @@ pub fn sync(f: &File) -> Result<()> {
     if unsafe { libc::syncfs(f.as_raw_fd()) } == 0 { Ok(()) } else { Err(Error::last_os_error()) }
 }
 
-/// The faults the drive has shown so far (writes, reads, flushes, damaged blocks, lost writes), as btrfs counts them.
-pub fn faults(at: &Path) -> Result<u64> {
+/// The faults seen so far, as btrfs counts them: the drive's own (writes, reads, flushes, lost writes), and blocks that were damaged when they were read.
+/// Nothing ever takes one off the count, also when what was damaged is long gone.
+pub fn faults(at: &Path) -> Result<(u64, u64)> {
     let mut b = [0u64; 129];
     (b[0], b[1]) = (1, 5);
     call(&File::open(at)?, DEV_STATS, b.as_mut_ptr().cast())?;
-    Ok(b[3..8].iter().sum())
+    Ok((b[3] + b[4] + b[5] + b[7], b[6]))
 }
 
 /// Reads all of it and compares it with its checksums, changing nothing. How many blocks were wrong.
