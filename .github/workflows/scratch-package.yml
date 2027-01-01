@@ -1,0 +1,27 @@
+# The .brackhorn package (os-bases/scratch/package): its Rust built and tested on its own, in a few minutes.
+name: Brackhorn OS, the .brackhorn package
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/package-try']
+    paths: ['os-bases/scratch/package/**', '.github/workflows/scratch-package.yml']
+permissions: { contents: read }
+concurrency: { group: scratch-package, cancel-in-progress: true }
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-unknown-linux-musl && sudo apt-get install -y -qq musl-tools squashfs-tools >/dev/null
+      - name: Tests, the program, and a package laid over another
+        run: |
+          cd os-bases/scratch/package; f=0
+          cargo test > t.log 2>&1 || { f=1; grep -E -A12 '^(error|warning: unused)|panicked|^failures' t.log | head -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=package::/'; echo; }
+          grep -a 'test result' t.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=package::/'; echo; [ $f = 0 ] || exit 1
+          cargo build --release --target x86_64-unknown-linux-musl; p=target/x86_64-unknown-linux-musl/release/brackhorn-pack
+          t=$(mktemp -d); mkdir -p $t/a/files/bin $t/a/files/data/old; printf '#!/bin/sh\necho one\n' > $t/a/files/bin/x; chmod +x $t/a/files/bin/x; head -c 9000000 /dev/urandom > $t/a/files/data/big; echo 1 > $t/a/files/data/old/f
+          say() { echo "{\"id\":\"x\",\"name\":\"X\",\"version\":\"$1\",\"maker\":\"Me\",\"licence\":\"MIT\",\"about\":\"It\",\"commands\":{\"x\":\"bin/x\"},\"may\":[\"files\"]}" > $t/a/brackhorn.json; }
+          $p key $t/key; say 1; $p make $t/a $t/out --key $t/key; rm -r $t/a/files/data/old; printf '#!/bin/sh\necho two\n' > $t/a/files/bin/x; say 2; $p make $t/a $t/out --key $t/key --last $t/out/x-1-parts/files.json | tee $t/said; $p show $t/out/x-2.brackhorn
+          l=""; i=0; for s in $(python3 -c "import json,sys; print(*[p['sha256'] for p in json.load(open('$t/out/x-2-parts/files.json'))['packs']])"); do i=$((i+1)); mkdir $t/$i; sudo mount -o loop,ro $t/out/x-2-parts/$s.pack $t/$i; l="$t/$i${l:+:$l}"; done
+          mkdir $t/m; sudo mount -t overlay overlay -o "ro,lowerdir=$l" $t/m; [ "$($t/m/bin/x)" = two ] && [ ! -e $t/m/data/old ] && cmp $t/m/data/big $t/a/files/data/big && diff -r $t/m $t/a/files && echo "::notice title=Laid over each other::$(tail -1 $t/said | sed 's/.*Somebody/Somebody/')"

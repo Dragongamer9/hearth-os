@@ -1,0 +1,22 @@
+[package]
+name = "brackhorn-package"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "The .brackhorn package: reading, checking and making one"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[[bin]]
+name = "brackhorn-pack"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+ed25519-dalek = "2"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
