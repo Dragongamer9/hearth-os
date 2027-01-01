@@ -176,6 +176,21 @@ impl Parts {
         }
     }
 
+    /// An app of the Store's list that can run here, newest first: its name, and the copy to get. What's only a piece of the system isn't one.
+    pub fn offered(&self, list: &Value, id: &str) -> Option<(String, Value)> {
+        if !safe(id) || self.also["notHere"][id].is_string() {
+            return None;
+        }
+        let mut best: Option<(String, Value)> = None;
+        for a in list["apps"].as_array().into_iter().flatten().filter(|a| a["part"]["id"] == id && a["kind"] != "builtin" && self.fits(&a["part"]["os"])) {
+            let version = a["part"]["version"].as_str().unwrap_or("");
+            if safe(version) && best.as_ref().is_none_or(|(_, b)| layers::newer(version, b["version"].as_str().unwrap_or(""))) {
+                best = Some((a["name"].as_str().unwrap_or(id).to_string(), a["part"].clone()));
+            }
+        }
+        best
+    }
+
     /// Puts a downloaded .tar.gz in: checked, unpacked beside the old copy, then switched with one rename.
     pub fn install(&self, id: &str, version: &str, file: &Path, url: &str, sha256: &str, made_for: &str, inner: &str) -> Result<(), String> {
         let e2s = |e: std::io::Error| e.to_string();
@@ -287,6 +302,18 @@ mod tests {
         t.into_inner().unwrap().finish().unwrap();
         let sha = layers::sha256_of(&f).unwrap();
         (f, sha)
+    }
+
+    /// The owner's PC (Jan 1, 2027): Hearth Helper's icon came along from the system before, and pressing it did nothing.
+    #[test]
+    fn an_app_whose_icon_is_here_is_found_in_the_store() {
+        let d = std::env::temp_dir().join(format!("hearth-parts-offered-{}", std::process::id()));
+        let p = Parts { root: d.join("parts"), state: d.join("state"), run: d.join("run"), os: "scratch".into(), is_root: false, also: json!({"os": ["1.18"], "notHere": {"mantel": "no"}}), system: d };
+        let app = |id: &str, v: &str, os: &str, kind: &str| json!({"name": "An app", "kind": kind, "part": {"id": id, "version": v, "os": os}});
+        let list = json!({"apps": [app("hearth-helper", "1.18.9", "1.18", "app"), app("hearth-helper", "1.18.10", "1.18", "app"), app("hearth-helper", "9", "7", "app"), app("mantel", "1", "1.18", "app"), app("hearth-session", "1", "1.18", "builtin")]});
+        let (name, part) = p.offered(&list, "hearth-helper").unwrap();
+        assert_eq!((name.as_str(), part["version"].as_str()), ("An app", Some("1.18.10")));
+        assert!(["mantel", "hearth-session", "not-there", "../x"].iter().all(|id| p.offered(&list, id).is_none()));
     }
 
     #[test]

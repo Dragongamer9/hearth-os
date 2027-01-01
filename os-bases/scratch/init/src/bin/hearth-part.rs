@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 use hearth_init::parts::Parts;
+use hearth_init::update;
 
 static CHILD: AtomicI32 = AtomicI32::new(0);
 
@@ -33,7 +34,14 @@ fn built_in(program: &str, args: &[String]) -> ! {
 }
 
 fn run(p: &Parts, id: &str, builtin: &str, args: &[String]) -> ! {
-    let program = p.chosen(id, builtin);
+    let mut program = p.chosen(id, builtin);
+    if program == builtin && !Path::new(builtin).exists() && !p.is_root {
+        // Its icon or its service is here and the app isn't (they came along from the system before): it's got, as its person had it.
+        match again(p, id) {
+            Ok(()) => program = p.chosen(id, builtin),
+            Err(e) => eprintln!("hearth-part: {id} isn't here, and couldn't be got from the Store: {e}"),
+        }
+    }
     if program == builtin {
         built_in(builtin, args);
     }
@@ -82,6 +90,55 @@ fn install(p: &Parts, a: &[&str]) -> Result<(), String> {
     let ok = Command::new("curl").args(["-fsSL", "--proto", "=https", "--retry", "3", "--connect-timeout", "20", "-o"]).arg(&tmp).arg(url).status().is_ok_and(|s| s.success());
     let r = if ok { p.install(id, version, &tmp, url, sha, os, inner) } else { Err("the download didn't work: check the internet connection and try again".into()) };
     let _ = std::fs::remove_file(&tmp);
+    r
+}
+
+/// Said at most once in ten minutes for each app: a service asks again and again.
+fn notify_now_and_then(p: &Parts, id: &str, text: &str) {
+    let mark = p.run.join(format!("hearth-part-{id}.said"));
+    if std::fs::metadata(&mark).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(600))) {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&p.run).and_then(|()| std::fs::write(&mark, ""));
+    notify(text);
+}
+
+const LIST: &str = "https://hearthos.fun/store/catalog.json";
+const NO_INTERNET: &str = "there's no internet, or the Store doesn't answer";
+
+/// The Store's list, when it's signed by its owner.
+fn store_list() -> Result<serde_json::Value, String> {
+    let get = |url: &str| Command::new("curl").args(["-fsSL", "--proto", "=https", "--retry", "2", "--connect-timeout", "10", "--max-time", "60", url]).stderr(Stdio::null()).output().ok().filter(|o| o.status.success()).map(|o| o.stdout);
+    let (text, sig) = (get(LIST).ok_or(NO_INTERNET)?, get(&format!("{LIST}.sig")).ok_or(NO_INTERNET)?);
+    let key = std::fs::read_to_string(update::KEY).ok().and_then(|t| update::read_key(&t)).ok_or("there's no key here to check the Store's list with")?;
+    if !update::signed(&key, &text, &String::from_utf8_lossy(&sig)) {
+        return Err("the Store's list isn't signed as it should be".into());
+    }
+    serde_json::from_slice(&text).map_err(|_| "the Store's list can't be read".into())
+}
+
+/// Gets an app that isn't here. Pressed twice, the second waits for the first.
+fn again(p: &Parts, id: &str) -> Result<(), String> {
+    use std::os::fd::AsRawFd;
+    let e2s = |e: std::io::Error| e.to_string();
+    if !hearth_init::parts::safe(id) {
+        return Err("a bad name".into());
+    }
+    std::fs::create_dir_all(&p.root).map_err(e2s)?;
+    let lock = std::fs::File::create(p.root.join(format!(".again-{id}"))).map_err(e2s)?;
+    unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) };
+    if p.info(id).is_some() {
+        return Ok(());
+    }
+    let r = store_list().and_then(|l| p.offered(&l, id).ok_or_else(|| "the Store doesn't have it for this system".to_string())).and_then(|(name, part)| {
+        notify_now_and_then(p, id, &format!("Getting {name}. It opens by itself when it's here."));
+        let t = |k: &str| part[k].as_str().unwrap_or("");
+        install(p, &[id, t("version"), t("url"), t("sha256"), t("os"), t("path")])
+    });
+    if let Err(e) = &r {
+        let _ = std::fs::remove_file(p.run.join(format!("hearth-part-{id}.said")));
+        notify_now_and_then(p, &format!("{id}-failed"), &format!("An app you had before isn't on this system yet, and couldn't be downloaded: {e}. Open it again to try again, or get it in the Store."));
+    }
     r
 }
 
