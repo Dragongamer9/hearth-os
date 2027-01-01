@@ -184,6 +184,26 @@ class ShellAgreesWithHelper(unittest.TestCase):
         out = subprocess.run(['sh', script], env={'PATH': '/usr/bin:/bin', 'HOME': tmp}, capture_output=True, text=True, timeout=20).stdout.strip()
         self.assertEqual(out, 'steam')
 
+    def test_from_scratch_the_old_choice_of_hearths_own_is_steams_without_a_word(self):
+        tmp = tempfile.mkdtemp(prefix='hearth-gm-scratch-')
+        self.addCleanup(shutil.rmtree, tmp, True)
+        conf, script, there, app = (os.path.join(tmp, n) for n in ('session.conf', 's.sh', 'steam-from-valve', 'hearth'))
+        with open(conf, 'w') as f:
+            f.write('HEARTH_GAME_MODE_CHOICE=hearth\n')
+        with open(script, 'w') as f:
+            f.write('RUN=%s\nSESSION_CONF=%s\nlog() { :; }\nhave() { command -v "$1" >/dev/null 2>&1; }\n%s\ngame_mode_choice\n' % (tmp, conf, block('game mode choice')))
+        def says(**env):
+            return subprocess.run(['sh', script], env=dict({'PATH': '/usr/bin:/bin', 'HOME': tmp, 'HEARTH_STEAM_FROM_STORE': there}, **env), capture_output=True, text=True, timeout=20).stdout.strip()
+        self.assertEqual(says(), 'hearth', 'on Debian it says so, as before')
+        open(there, 'w').close()
+        self.assertEqual(says(), 'steam')
+        self.assertEqual(says(NIMBUS_APP=app), 'steam', 'named, and not there')
+        with open(app, 'w') as f:
+            f.write('#!/bin/sh\n')
+        os.chmod(app, 0o755)
+        self.assertEqual(says(NIMBUS_APP=app), 'hearth')
+        self.assertEqual(pathlib.Path(conf).read_text(), 'HEARTH_GAME_MODE_CHOICE=hearth\n')
+
     def test_the_session_never_writes_the_choice(self):
         text = SESSION.read_text()
         for line in text.splitlines():

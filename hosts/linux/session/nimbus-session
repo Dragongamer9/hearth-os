@@ -2408,7 +2408,8 @@ game_mode_choice() {
   gf="$(gm_conf)"; gv=""
   [ -f "$gf" ] && gv="$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}HEARTH_GAME_MODE_CHOICE=["'\'']*\([A-Za-z0-9]*\).*/=\2/p' "$gf" 2>/dev/null | tail -n 1)"
   case "$gv" in
-    =hearth) echo hearth ;;
+    # (from scratch, Hearth's own Game Mode isn't there any more: somebody's choice of it from before is Steam's, without a word about it)
+    =hearth) if [ -e "${HEARTH_STEAM_FROM_STORE:-/usr/share/hearth/steam-from-valve}" ] && { [ -z "$NIMBUS_APP" ] || [ ! -x "$NIMBUS_APP" ]; }; then echo steam; else echo hearth; fi ;;
     =*) echo steam ;;
     *)
       gl=""
