@@ -1,0 +1,15 @@
+name: one-test
+on: { push: { branches: ['hearth/one-test'] } }
+permissions: { contents: read, actions: read }
+jobs:
+  one:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { SYSTEM_RUN: "53094123094", GH_TOKEN: "${{ github.token }}", T: 79-move-from-debian }
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py
+      - run: os-bases/scratch/ci-system.sh out
+      - run: |
+          sudo chmod 666 /dev/kvm; c=0; timeout 6000 bash os-bases/scratch/tests.d/$T.sh out > t.log 2>&1 || c=$?
+          tail -45 t.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::notice title=$T ended $c::/"; echo; exit $c
