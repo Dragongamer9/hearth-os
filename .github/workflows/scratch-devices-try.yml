@@ -1,6 +1,6 @@
 # Hearth from scratch, real PCs: only that part, tried with what an earlier run built (BUILT): the system is put together and
 # only the tests named below run. The whole build is scratch-base.yml. Free machine.
-name: Hearth from scratch, real PCs
+name: Brackhorn OS, real PCs
 on:
   push:
     branches: ['hearth/scratch-devices']

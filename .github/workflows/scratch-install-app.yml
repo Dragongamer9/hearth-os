@@ -1,6 +1,6 @@
 # The installer of the from-scratch system, built on its own: its tests, and a picture of every screen at the sizes and scales people have
 # (a pretend PC's drives: nothing is installed). The pictures go to the branch hearth/installer-out.
-name: From scratch, the installer's screens
+name: Brackhorn OS, the installer's screens
 on:
   workflow_dispatch:
   push:

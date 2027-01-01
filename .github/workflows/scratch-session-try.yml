@@ -1,6 +1,6 @@
 # The session part of Hearth from scratch: its recipes tried with this machine's own compiler and C library (the same versions as
 # Hearth's), while Hearth's toolchain is being built elsewhere. It finds a recipe's mistakes in minutes; nothing of it is used.
-name: Hearth from scratch, session recipes tried
+name: Brackhorn OS, session recipes tried
 on:
   push:
     branches: ['hearth/scratch-session']

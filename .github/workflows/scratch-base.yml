@@ -1,7 +1,7 @@
 # Hearth from scratch, step 1 (the test/from-scratch branch only; never merged or released until the owner says).
 # Builds the kernel from kernel.org's source, hearth-init and uutils (Rust), and boots it in QEMU here, checking it
 # reaches HEARTH-BOOT-OK. Free GitHub machines only.
-name: Hearth from scratch
+name: Brackhorn OS
 
 # Picked up again (the owner, Dec 23, 2026: "Work on Hearth from scratch", "Needs to function like a normal operating system").
 # On a push to hearth/scratch and the hearth/scratch-* branches. os-bases/scratch/BUILT holds the id of a run whose built
@@ -377,8 +377,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: os-bases/scratch/VERSION, sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@v4
         with: { name: DO-NOT-USE-not-tested-yet }
-      - run: mv DO-NOT-USE-not-tested-yet.img.xz hearth-scratch-usb.img.xz && xz -l hearth-scratch-usb.img.xz && echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (13 GB written out)"
+      - run: |
+          name="Brackhorn-OS-$(tr -d '[:space:]' < os-bases/scratch/VERSION)-usb"; echo "NAME=$name" >> "$GITHUB_ENV"
+          mv DO-NOT-USE-not-tested-yet.img.xz "$name.img.xz" && xz -l "$name.img.xz" && echo "::notice title=USB image::$name.img.xz, $(du -h "$name.img.xz" | cut -f1) (13 GB written out)"
       - uses: actions/upload-artifact@v4
-        with: { name: hearth-scratch-usb, path: hearth-scratch-usb.img.xz, if-no-files-found: error, retention-days: 14, compression-level: 0 }
+        with: { name: "${{ env.NAME }}", path: "${{ env.NAME }}.img.xz", if-no-files-found: error, retention-days: 14, compression-level: 0 }

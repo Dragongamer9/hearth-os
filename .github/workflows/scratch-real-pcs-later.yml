@@ -1,6 +1,6 @@
 # Hearth from scratch on real PCs: logs from a start that never got to the screen, how fast and how big, and the soak, tried on a finished
 # run's system with this branch's own programs in it. The whole build is scratch-base.yml. Free machines.
-name: Hearth from scratch, real PCs, the long tests
+name: Brackhorn OS, real PCs, the long tests
 on:
   push:
     branches: ['hearth/realpc-try']

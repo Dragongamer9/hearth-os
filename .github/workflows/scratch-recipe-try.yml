@@ -1,7 +1,7 @@
 # Hearth from scratch, one recipe tried: only the recipes named below, on what earlier runs built (BUILT), with
 # the failing lines as annotations. By hand: name them (a group a machine, in the order they need each other) and push only this file:
 # a recipe itself goes up in a push of its own with [skip ci], or the whole build starts. Free machines. The whole build is scratch-base.yml, all the programs scratch-programs-try.yml.
-name: Hearth from scratch, one recipe tried
+name: Brackhorn OS, one recipe tried
 on:
   push:
     branches: ['hearth/scratch-recipes', 'hearth/scratch-parity']

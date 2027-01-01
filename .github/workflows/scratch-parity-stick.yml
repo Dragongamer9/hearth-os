@@ -1,6 +1,6 @@
 # The full drive test (tests.d/73) with all of Hearth's own services in (parity/services.list) and the programs part, before any of it may join a stick. Quickly: the system comes from a finished run, with this branch's own start-up programs, boot loader and
 # hearth-sys put in, and only the tests named in TESTS run. The whole build is scratch-base.yml. Free machines.
-name: Hearth from scratch, the stick with Hearth's services
+name: Brackhorn OS, the stick with its services
 on:
   push:
     branches: ['hearth/scratch-parity']

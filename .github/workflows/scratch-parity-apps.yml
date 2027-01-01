@@ -1,5 +1,5 @@
 # Do the apps this branch changed still build (Remap)? A check only, nothing is kept. Free machine.
-name: Hearth from scratch, the apps changed for it
+name: Brackhorn OS, the apps changed for it
 on:
   push:
     branches: ['hearth/scratch-parity']

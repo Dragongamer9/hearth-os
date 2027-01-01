@@ -1,6 +1,6 @@
 # Hearth from scratch beside the Hearth OS on Debian people have: the released image is installed in a virtual PC and used, this Hearth goes
 # beside it, and back, three times (os-bases/scratch/install/real-debian.sh; the parts of the move are in tests.d/79 and 82).
-name: Hearth from scratch, moving a real Debian edition
+name: Brackhorn OS, moving a real Debian edition
 on:
   workflow_dispatch:
   push:

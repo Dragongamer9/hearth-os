@@ -1,7 +1,7 @@
 # Hearth from scratch: the installer used in virtual PCs, with a keyboard, a controller, a finger and a mouse, each alone
 # (tests.d/72-install-screens.sh), quickly: a system an earlier run built, with this branch's
 # programs put over it. scratch-base.yml is what counts.
-name: Hearth from scratch, the installer used
+name: Brackhorn OS, the installer used
 on:
   workflow_dispatch:
     inputs: { how: { description: 'keys, pad, touch or mouse alone, as a JSON list', default: '["keys", "pad", "touch", "mouse"]' } }

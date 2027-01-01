@@ -1,6 +1,6 @@
 # Hearth from scratch, the programs controls need (os-bases/scratch/programs): its recipes and Rust programs built on what an earlier
 # run built (BUILT), going on past one that fails, and kept (programs-built, for BUILT). The whole build is scratch-base.yml. Free machine.
-name: Hearth from scratch, programs tried
+name: Brackhorn OS, programs tried
 on:
   push:
     branches: ['hearth/scratch-programs']

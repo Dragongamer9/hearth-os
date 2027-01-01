@@ -1,5 +1,5 @@
 # What Hearth OS on Debian has and a built Hearth from scratch doesn't, looked up in both (os-bases/scratch/parity/look.py). Free machine.
-name: Hearth from scratch, beside Debian
+name: Brackhorn OS, beside Debian
 on:
   push:
     branches: ['hearth/scratch-parity']

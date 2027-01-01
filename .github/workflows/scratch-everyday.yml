@@ -1,6 +1,6 @@
 # Hearth from scratch used for a day, in a virtual PC (os-bases/scratch/qt/life.sh), on the system a run of scratch-base.yml built
 # (RUN). By hand, or when this file changes on its branch. Pictures: the branch ci/scratch-everyday-PART (each at full size, and four to a sheet).
-name: Hearth from scratch, a first day
+name: Brackhorn OS, a first day
 on:
   workflow_dispatch:
   push:

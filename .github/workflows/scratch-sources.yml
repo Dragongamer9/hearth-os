@@ -1,6 +1,6 @@
 # Hearth from scratch's licenses and sources (os-bases/scratch/sources/sources.py): each part's source fetched and checked, its license kept.
 # What it makes, licenses-built, goes in by a line in BUILT. Run again when a part is added or changes its version. Free machine.
-name: Hearth from scratch, licenses and sources
+name: Brackhorn OS, licenses and sources
 on:
   push:
     branches: ['hearth/scratch-out', 'hearth/licenses-try']

@@ -2,7 +2,7 @@
 # hours). One that doesn't build is said and left out, and the rest goes on, so one run finds every problem. What's built is
 # kept the way scratch-base.yml keeps it: this run's id in os-bases/scratch/BUILT uses it. Runs when this file changes on
 # its own branch, or when started by hand; free GitHub machines only.
-name: Hearth from scratch, apps
+name: Brackhorn OS, apps
 on:
   workflow_dispatch:
   push:

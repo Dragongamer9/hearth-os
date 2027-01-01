@@ -437,8 +437,8 @@ the kernel before anything else runs (`init/src/keep.rs` says what that stops): 
 So is any USB drive that's plugged in, but the stick itself; the PC's start-up list is read-only as well. Images made before Dec 26, 2026 (runs 51671333714 and 51684522956, and older) did **not** do
 that: they opened every drive for writing. Don't use those on a PC with something on it.
 
-1. On GitHub: Actions › Hearth from scratch › the newest run with a green check › at the bottom, **hearth-scratch-usb**.
-   It's a zip with one file in it, `hearth-scratch-usb.img.xz`.
+1. On GitHub: Actions › Brackhorn OS › the newest run with a green check › at the bottom, **Brackhorn-OS-(version)-usb**.
+   It's a zip with one file in it, `Brackhorn-OS-(version)-usb.img.xz`.
    One named **DO-NOT-USE-on-a-PC-no-drive-lock** is from before Hearth kept its hands off the PC's own drives: never put that on a stick.
 2. Put it on the stick with balenaEtcher (Windows, Mac or Linux; free, from balena.io): pick the file, pick the stick, start.
    Nothing needs unpacking first except the zip.

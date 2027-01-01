@@ -5,7 +5,7 @@
 # would go into the Store's list are kept with it, to look at. With it (the owner's word, and only from main) the files go into a
 # GitHub release of their own (scratch-<what>-<version>, never "latest"), the entry into the `store` branch's list, and "Publish the
 # Hearth Store list" signs and publishes that, as for every other quick update.
-name: Hearth from scratch, an update for the Store
+name: Brackhorn OS, an update for the Store
 
 on:
   workflow_dispatch:

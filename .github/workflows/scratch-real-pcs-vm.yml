@@ -1,6 +1,6 @@
 # Hearth from scratch on real PCs, quickly: the system comes from a finished run, with this branch's own start-up programs, boot loader and
 # hearth-sys put in, and only the tests named in TESTS run. The whole build is scratch-base.yml. Free machines.
-name: Hearth from scratch, real PCs in virtual ones
+name: Brackhorn OS, real PCs in virtual ones
 on:
   push:
     branches: ['hearth/scratch-real-pcs', 'hearth/realpc-try']

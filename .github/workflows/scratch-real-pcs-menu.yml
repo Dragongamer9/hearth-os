@@ -1,5 +1,5 @@
 # Hearth from scratch: the USB stick's start menu (hearth-boot), used in a virtual PC, in a few minutes. Free machine.
-name: Hearth from scratch, the stick's start menu
+name: Brackhorn OS, the stick's start menu
 on:
   push:
     branches: ['hearth/scratch-real-pcs', 'hearth/realpc-try']

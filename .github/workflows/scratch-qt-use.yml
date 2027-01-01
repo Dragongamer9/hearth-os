@@ -1,7 +1,7 @@
 # The qt part of Hearth from scratch, used: Mantel by mouse and keyboard (tests.d/32-qt-desktop.sh) or an ordinary day (34-qt-day.sh), on
 # the system a run of scratch-base.yml built (RUN), with what changed here since put over it. Minutes instead of an hour; the
 # Rust apps are the ones RUN built. Only on this branch; scratch-base.yml is what counts.
-name: Hearth from scratch, Mantel used
+name: Brackhorn OS, Mantel used
 on:
   push:
     branches: ['hearth/scratch-qt']

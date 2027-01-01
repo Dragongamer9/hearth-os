@@ -1,6 +1,6 @@
 # Hearth from scratch: firmware updates' own pieces (recipes/list.d/75-firmware.list), looked up and built with what an earlier run
 # built (BUILT), without the rest of the system. Free machine. (try: 1798332370)
-name: Hearth from scratch, firmware updates tried
+name: Brackhorn OS, firmware updates tried
 on:
   push:
     branches: ['hearth/scratch-out']

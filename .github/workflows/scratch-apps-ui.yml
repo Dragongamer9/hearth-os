@@ -1,6 +1,6 @@
 # Hearth from scratch, Hearth's own apps on their own (os-bases/scratch/apps/apps.list): built with Hearth's compiler on what
 # earlier runs built (BUILT), and kept for BUILT as scratch-built-apps. The web-view ones once WebKitGTK is in BUILT.
-name: Hearth from scratch, Hearth's apps
+name: Brackhorn, its apps
 on:
   push:
     branches: ['hearth/scratch-apps']

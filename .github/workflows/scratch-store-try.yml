@@ -1,6 +1,6 @@
 # The Store part of Hearth from scratch, tried on the system a run of scratch-base.yml built (RUN), with what changed here since put
 # over it: minutes instead of the whole build. Only on this branch; scratch-base.yml is what counts.
-name: Hearth from scratch, the Store tried
+name: Brackhorn OS, the Store tried
 on:
   push:
     branches: ['hearth/scratch-store', 'hearth/scratch-home']

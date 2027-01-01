@@ -1,6 +1,6 @@
 # Hearth from scratch, signing in: its Rust built and tested on its own, and the sha256 of each download its list
 # doesn't have one for yet, in a few minutes (scratch-base.yml builds the whole system and starts it in virtual PCs).
-name: Hearth from scratch, signing in (quick)
+name: Brackhorn OS, signing in (quick)
 on:
   push:
     branches: ['hearth/scratch-session']

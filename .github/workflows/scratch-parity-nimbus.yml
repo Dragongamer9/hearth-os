@@ -1,6 +1,6 @@
 # Hearth's own app (hosts/hearth-rs, `nimbus`) for Hearth from scratch, and the apps changed here since: built with Hearth's compiler on what
 # earlier runs built (BUILT). Kept for BUILT as nimbus-built. Free machine.
-name: Hearth from scratch, Hearth's own app
+name: Brackhorn, its own app
 on:
   push:
     branches: ['hearth/scratch-parity']

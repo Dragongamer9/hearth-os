@@ -1,6 +1,6 @@
 # Hearth from scratch, the installer, updates and starting up: their Rust built and tested on its own in a few minutes
 # (scratch-base.yml builds the whole system and starts it in virtual PCs).
-name: Hearth from scratch, start-up and installer (quick)
+name: Brackhorn OS, start-up and installer (quick)
 on:
   workflow_dispatch:
   push:

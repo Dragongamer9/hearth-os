@@ -1,5 +1,5 @@
 # The released Debian edition and Hearth from scratch, measured the same way in the same virtual PC. Reads only; publishes nothing. Free machines.
-name: Hearth from scratch, the same numbers on Debian
+name: Brackhorn OS, the same numbers on Debian
 on:
   push:
     branches: ['hearth/realpc-try']

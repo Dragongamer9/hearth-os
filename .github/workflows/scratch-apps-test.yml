@@ -1,7 +1,7 @@
 # Hearth from scratch, the apps part's own test on the whole system: the system is put together from what earlier runs built
 # (BUILT) and tests.d/50-apps.sh opens every app in it, with pictures. scratch-base.yml runs it too, after every part's checks;
 # here it doesn't wait for theirs.
-name: Hearth from scratch, apps tested
+name: Brackhorn OS, apps tested
 on:
   push:
     branches: ['hearth/scratch-apps']

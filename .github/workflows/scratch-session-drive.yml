@@ -1,6 +1,6 @@
 # Hearth from scratch, signing in: a system an earlier run of scratch-base.yml built, with today's hearth-init and session files
 # put over it, used in the virtual PC (tests.d). Minutes instead of the whole build; scratch-base.yml is what counts.
-name: Hearth from scratch, signing in (use it)
+name: Brackhorn OS, signing in (use it)
 on:
   push:
     branches: ['hearth/scratch-session']

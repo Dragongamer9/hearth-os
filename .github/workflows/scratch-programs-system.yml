@@ -1,6 +1,6 @@
 # Hearth from scratch, the programs controls need, in a running system: what scratch-programs-try.yml built, put over a finished run's
 # system (os-bases/scratch/programs/over.sh), checked inside it and used by a person. The whole build is scratch-base.yml. Free machine.
-name: Hearth from scratch, programs used
+name: Brackhorn OS, programs used
 on:
   push:
     branches: ['hearth/scratch-programs', 'hearth/scratch-parity']

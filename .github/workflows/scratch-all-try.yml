@@ -1,6 +1,6 @@
 # Hearth from scratch, everything together: some of the tests again (as they are now) on a system scratch-base.yml built before,
 # in minutes instead of the whole build. Changed by hand: which run, and which tests (a group each).
-name: Hearth from scratch, tests again
+name: Brackhorn OS, tests again
 on:
   push:
     branches: ['hearth/scratch-all']

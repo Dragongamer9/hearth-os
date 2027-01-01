@@ -1,6 +1,6 @@
 # The approved pages of docs/mockups/move-from-debian for real, each beside its board: at 100 %, 150 %, 200 % and on a handheld, and used. The
 # pictures go to the branch ci/move-pages (never a release).
-name: Hearth from scratch, the move's pages
+name: Brackhorn OS, the move's pages
 on:
   workflow_dispatch:
   push:
