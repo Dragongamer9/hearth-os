@@ -25,8 +25,9 @@ pub const EFFECTS: [(&str, &str); 10] = [
     ("heat", "Hotter = redder"),
     ("music", "To the music"),
     ("game", "Game colours"),
-    ("night", "Off at night"),
     ("off", "Off"),
+    // (after the nine the window shows in its squares; Settings has it)
+    ("night", "Off at night"),
 ];
 /// "Off at night": one colour by day, dark from 10 PM to 7 AM.
 pub fn by_the_clock(l: &Look, hour: u32) -> Look {
@@ -709,6 +710,15 @@ fn ask(name: &str, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn off_at_night_is_one_colour_by_day() {
+        let l = Look { effect: "night".into(), ..Look::default() };
+        let at = |h| by_the_clock(&l, h).effect;
+        assert_eq!([at(21), at(22), at(6), at(7)], ["still", "off", "off", "still"]);
+        assert_eq!(by_the_clock(&Look::default(), 23), Look::default());
+        assert_eq!(EFFECTS[8].0, "off", "the window's ninth square");
+    }
 
     #[test]
     fn choices_fill_in_what_isnt_there_and_keep_what_is() {
