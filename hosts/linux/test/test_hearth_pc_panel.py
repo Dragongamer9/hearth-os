@@ -401,6 +401,126 @@ class Pages(unittest.TestCase):
         pg.did('keys', {})
         self.assertEqual(self.said[-1]['run'][1:], ['--app', 'g15'])
 
+    # ---- the home server and the five pages behind it
+    def server(self, view=''):
+        now = time.time()
+        day = 86400
+        one = lambda i, n, sub, on=True, **k: {'id': i, 'name': n, 'sub': sub, 'installed': True, 'on': on, 'active': on, 'wrong': '', 'open': '' if i == 'chat' else 'http://localhost:1', 'page': 'hs-services', **k}
+        self.answers.update({
+            'hearth-link-settings': '{"here": {"models": []}}', 'hearth-home-server': '{}', 'hearth-server-apps': '{}', 'hearth-server-dns': '{}', 'hearth-server-rules': '{}', 'hearth-home-panel': '{}',
+            'hearth-home-panel show': json.dumps({'on': True, 'since': now - 3 * day, 'running': 7, 'link': 'http://pc.hearth:8097', 'held': False, 'pause': {'on': True}, 'backup': {'jobs': 2, 'last': now - 7200, 'running': False},
+                'services': [one('movies', 'Movies and shows', 'Jellyfin'), one('files', 'Files on the web', 'Your folders in a browser'), one('chat', 'AI chat', 'Runs on this PC'), one('studio', 'Voice Studio', 'Paused while you play'), one('photos', 'Photo backup', 'From your phone', False)]}),
+            'hearth-home-server status': json.dumps({'shares': [{'id': 'm1', 'name': 'Movies', 'on': True, 'there': True, 'write': True, 'reach': 'home', 'snapOk': True, 'people': {'Dad': 'read', 'Kit': 'read'}}, {'id': 'f1', 'name': 'Family', 'on': True, 'there': True, 'reach': 'tailscale', 'snapOk': True, 'people': {'Dad': 'write'}}],
+                'people': [{'name': 'Dad', 'account': True}, {'name': 'Kit', 'account': True, 'quotaGb': 50}], 'ups': '', 'services': {'guardTripped': 0},
+                'backups': [{'id': 'b1', 'name': 'To the USB drive', 'every': 'daily', 'at': '01:00', 'on': True, 'target': {'kind': 'drive'}, 'state': {'lastOk': now - 7200}}, {'id': 'b2', 'name': 'To Main PC', 'every': 'weekly', 'on': True, 'state': {'lastOk': now - 5 * day}}],
+                'settings': {'snapshots': True, 'guard': {'on': True}, 'dropoff': {'on': True}, 'ai': {'on': True, 'pause': False, 'small': True}, 'alerts': {'on': True, 'smart': True, 'backup': True}, 'power': {'sleepIdle': 0}}}),
+            'hearth-home-server files': json.dumps({'dropoff': {'urls': ['http://pc.hearth:8097/d/x']}, 'links': [{'id': 'l1', 'label': 'Vacation pictures', 'count': 4, 'expires': (now + 2 * day) * 1000, 'urls': ['http://pc.hearth:8097/l/y/']}]}),
+            'hearth-home-server drives': json.dumps({'drives': [{'name': 'nvme0n1', 'model': 'A drive', 'sizeText': '2 TB', 'system': True, 'used': 61, 'total': 100, 'smart': {'level': 'ok', 'temp': 40}, 'mounts': ['/'], 'kind': 'NVMe'},
+                {'name': 'sda', 'model': 'Big one', 'sizeText': '8 TB', 'used': 34, 'total': 100, 'smart': {'level': 'watch', 'signs': ['3 sectors moved']}}, {'name': 'sdb', 'empty': True}]}),
+            'hearth-home-server backup-snapshots': json.dumps({'snapshots': [{'id': 's1', 'time': '2026-12-30T01:10:00.123456789-06:00', 'paths': ['/home/x/Family']}]}),
+            'hearth-server-apps list': json.dumps({'apps': [{'id': 'minecraft', 'name': 'Minecraft', 'installed': True, 'on': True, 'running': True, 'reach': 'tailscale', 'eula': True, 'opts': [{'key': 'players', 'label': 'Players', 'value': '10', 'choices': ['5', '10']}], 'password': None, 'addresses': [{'where': 'This PC', 'url': 'localhost:25565'}]},
+                {'id': 'vaultwarden', 'name': 'Passwords', 'installed': True, 'on': True, 'running': True, 'reach': 'tailscale', 'opts': [], 'password': {'set': False, 'min': 8, 'required': True}, 'addresses': [{'where': 'This PC', 'url': 'http://localhost:8222'}]},
+                {'id': 'immich', 'name': 'Immich', 'desc': 'Photos from everyone\'s phones', 'size': '2 GB'}, {'id': 'horizon', 'name': 'Horizon', 'desc': 'x', 'eula': False, 'eulaUrl': 'https://a.b'}]}),
+            'hearth-server-apps worlds': json.dumps({'servers': [{'id': 'minecraft', 'backups': [{'at': now - 3700}]}]}),
+            'hearth-server-apps ntfy': json.dumps({'settings': {'on': True, 'topic': 'abc', 'apps': True}, 'url': 'https://ntfy.sh/abc', 'last': None}),
+            'hearth-server-dns status': json.dumps({'ads': {'on': True, 'running': True, 'pausedUntil': 0, 'view': {'today': {'percent': 18}, 'devices': [{'id': 'pc', 'name': 'pc', 'on': True, 'state': 'Using it'}]}},
+                'cache': {'on': True, 'running': True, 'sizeGB': 500, 'dir': '/var/cache/x', 'stores': {'steam': True, 'xbox': False}, 'storeNames': {'steam': 'Steam', 'xbox': 'Xbox'}, 'view': {'savedWeek': 212e9, 'used': 90e9, 'bars': [{'day': 'Mon', 'saved': 5e9}]}}}),
+            'hearth-server-rules status': json.dumps({'quiet': [{'id': 'q1', 'name': 'Quiet hours', 'from': '22:00', 'to': '07:00', 'daysText': 'Every day', 'on': True}], 'now': {},
+                'rules': [{'id': 'r1', 'on': True, 'whenText': 'someone is watching Jellyfin', 'doText': 'downloads at half speed'}, {'id': 'r2', 'on': True, 'whenText': 'a drive is over 50 °C', 'doText': 'tell my phone'}]})})
+        pg = self.page('server')
+        self.blocks(pg)
+        if view:
+            pg.did('to:' + view, {})
+        return pg
+
+    def test_the_home_server_is_the_picture(self):
+        b = self.blocks(self.server(), 'server')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Services', 'While you play', 'The rest of it'])
+        self.assertEqual(r['Home server']['sub'], 'On, for 3 days. 7 things running. Nothing needs you.')
+        self.assertEqual(r['Voice Studio and Photo backup']['sub'], '1 on')
+        self.assertEqual(r['Drives and backups']['sub'], 'Backed up 2 hours ago')
+
+    def test_the_pages_behind_it_are_the_pictures(self):
+        for view, title, want in (
+                ('folders', 'Folders and people', {'Movies': 'You can change it, Dad, Kit too. Everyone at home who has a name here.', 'Kit': 'Movies only. Up to 50 GB.', 'Dad': 'Movies and Family.'}),
+                ('drives', 'Drives and backups', {'Main drive': '2 TB, 61% full. Healthy.', 'Big one': '8 TB, 34% full. Watch it: 3 sectors moved.', 'Add a drive': 'One is plugged in and isn\'t used yet'}),
+                ('apps', 'Server apps and games', {'Minecraft': 'Running. World backed up an hour ago.', 'Passwords': 'Running'}),
+                ('house', 'For the whole house', {'Ad blocker': '18% of what was asked for today was an ad', 'This week': '212 GB not downloaded again', 'Who uses it': '1 device. They go back to normal by themselves when this PC is off.'}),
+                ('rules', 'When, and what then', {'Quiet hours': '10:00 PM to 7:00 AM, every day. Fans low, big jobs wait.', 'When a drive is over 122 °F': 'Tell my phone', 'Battery backup': 'None plugged in'})):
+            b = self.blocks(self.server(view), 'server-' + view)
+            self.assertEqual(b[0], {'back': title})
+            r = rows(b)
+            for k, sub in want.items():
+                self.assertEqual(r[k]['sub'], sub)
+
+    def test_the_home_server_every_control_does_something(self):
+        """Every control on all six pages, and behind every button that opens something, is used once: it asks a program, opens something or changes the page."""
+        main = mock.patch.object(self.p.hearth_panel_server.threading, 'Thread', lambda target, daemon: mock.Mock(start=target))
+        with main:
+            for view in ('', 'folders', 'drives', 'apps', 'house', 'rules'):
+                done, left = set(), True
+                while left:
+                    pg = self.server(view)
+                    for opener in sorted(x for x in done if x.partition(':')[0] in ('who', 'person', 'drive', 'back', 'app', 'every', 'users', 'week', 'stores', 'make', 'bring')):
+                        before = pg.blocks()
+                        if opener == 'back':
+                            continue
+                        pg.did(opener, {})
+                        new = [c for b in pg.blocks() for r in b.get('card', []) for c in r['controls'] if c['kind'] != 'note' and c['able'] and c['id'] not in done]
+                        if new:
+                            break
+                        if opener.partition(':')[0] != 'bring':
+                            pg.open_row, pg.all = '', False
+                    new = [c for b in pg.blocks() for r in b.get('card', []) for c in r['controls'] if c['kind'] != 'note' and c['able'] and c['id'] not in done]
+                    left = bool(new)
+                    if not new:
+                        break
+                    c = new[0]
+                    done.add(c['id'])
+                    ran, said, was = len(self.ran), len(self.said), json.dumps(pg.blocks())
+                    ran = len(self.ran)
+                    m = {'switch': {'on': True}, 'choice': {'at': 0}, 'list': {'at': 0}}.get(c['kind'], {})
+                    pg.did(c['id'], m)
+                    did = len(self.ran) > ran or len(self.said) > said
+                    self.assertTrue(did or json.dumps(pg.blocks()) != was or c['id'] in ('again', 'when', 'then', 'every'), (view, c['id']))
+                self.assertGreater(len(done), 5, view)
+
+    def test_what_the_home_server_is_told(self):
+        pg = self.server('folders')
+        last = lambda: [a for a in self.ran[-1][0][1:] if not a.startswith('/')]
+        for id, m, asked in (('may:m1:Kit', {'at': 0}, ['person-access', 'Kit', 'm1', 'none']), ('write:f1', {'at': 1}, ['share-set', 'f1', 'write', 'on']), ('unlink:l1', {}, ['link-remove', 'l1']), ('drop', {'on': False}, ['dropoff', 'off'])):
+            pg.did(id, m)
+            self.assertEqual(last(), asked, id)
+        pg.did('someone', {'text': 'Robin'})
+        self.assertEqual((self.said[-1]['id'], self.said[-1]['field']['secret']), ('someone:Robin', True))
+        pg.did('someone:Robin', {'text': 'hunter2222'})
+        self.assertEqual((last(), self.ran[-1][1]), (['person-add', 'Robin'], 'hunter2222'))
+        self.assertFalse(any('hunter2222' in ' '.join(c) for c, _ in self.ran), 'a password is never on a command line')
+        for id in ('bye:Kit', 'drop:b1', 'app-gone:minecraft'):
+            pg.list = [{'id': 'minecraft', 'name': 'Minecraft'}]
+            n = len(self.ran)
+            pg.did(id, {})
+            self.assertEqual((len(self.ran), self.said[-1]['is']), (n, 'dialog'), 'asked first')
+        pg = self.server('rules')
+        for bad in ('ten', '10 PM', '10 PM to 10 PM', '25:00 to 3', '13 PM to 2 AM'):
+            with self.assertRaises(self.p.Fail, msg=bad):
+                pg.did('hours:', {'text': bad})
+        pg.did('hours:q1', {'text': '10:30 pm to 6 am'})
+        asked = [c[2:] for c, _ in self.ran if 'quiet-add' in c][-1]
+        self.assertEqual(asked, ['quiet-add', 'Quiet hours', '22:30', '06:00', 'all'])
+        pg = self.server('house')
+        pg.did('allow', {'text': 'https://www.Example.com/page'})
+        self.assertEqual(self.ran[-1][0][-2:], ['allow', 'example.com'])
+        for bad in ('x', 'a b.com', '-rf', 'example.com; rm'):
+            with self.assertRaises(self.p.Fail, msg=bad):
+                pg.did('allow', {'text': bad})
+
+    def test_a_home_server_that_doesnt_answer_has_a_way_out(self):
+        pg = self.server()
+        self.answers['hearth-home-panel show'] = (1, '{"error": "no"}', '')
+        self.assertEqual(rows(self.blocks(pg))['Home server']['controls'][0]['id'], 'again')
+
     # ---- Printers
     def printers(self):
         self.answers.update({

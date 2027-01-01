@@ -30,6 +30,7 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import hearth_panel_ours  # noqa: E402
 import hearth_panel_pages  # noqa: E402
+import hearth_panel_server  # noqa: E402
 import hearth_settings_io as sio  # noqa: E402
 
 SYS = os.environ.get('HEARTH_PANEL_SYS', '/sys')
@@ -1196,6 +1197,7 @@ class Me:
 
 PAGES.update(hearth_panel_pages.pages(Me()))
 PAGES.update(hearth_panel_ours.pages(Me()))
+PAGES.update(hearth_panel_server.pages(Me()))
 
 
 # ------------------------------------------------------------------ the line to Settings
