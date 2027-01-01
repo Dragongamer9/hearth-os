@@ -19,6 +19,8 @@ if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
   for b in brackhorn brackhorn-files brackhorn-settings brackhorn-terminal brackhorn-videos brackhorn-viewer brackhorn-notepad brackhorn-music; do [ -x "$bd_bin/$b" ] || { echo "error: Brackhorn Desktop came without $b"; exit 1; }; done
   find "$bd/apps" -name 'brackhorn-*.desktop' -exec cp {} "$bd_bin/applications/" \;
   cp "$bd"/apps/*/*.svg "$bd_bin/applications/"
+  # (each of its apps has an icon of its own, the same one the desktop draws)
+  for i in "$bd"/assets/icons/*.svg; do n="$(basename "$i")"; grep -qx "Icon=brackhorn-${n%.svg}" "$bd_bin"/applications/*.desktop && cp "$i" "$bd_bin/applications/brackhorn-$n" || true; done
   cp "$bd/assets/wallpaper.jpg" "$bd/LICENSE" "$bd/CREDITS.md" "$bd_bin/"
   cp "$bd"/apps/*/*.policy "$bd_bin/"
   mkdir -p "$bd_bin/wallpapers"; cp "$bd"/assets/wallpapers/*.jpg "$bd_bin/wallpapers/"
