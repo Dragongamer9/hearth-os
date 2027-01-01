@@ -12,7 +12,12 @@ use std::process::Command;
 use hearth_core::logs;
 
 fn version() -> String {
-    std::fs::read_to_string("/usr/share/nimbus/version").map(|v| v.trim().to_string()).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "scratch".into())
+    number_of(&std::fs::read_to_string("/etc/os-release").unwrap_or_default()).unwrap_or_else(|| "unknown".into())
+}
+
+/// The version people know (1.0.3). /usr/share/nimbus/version only says which system this is, and a log said that instead.
+fn number_of(os_release: &str) -> Option<String> {
+    os_release.lines().find_map(|l| l.strip_prefix("VERSION_ID=")).map(|v| v.trim().trim_matches('"').to_string()).filter(|v| !v.is_empty())
 }
 
 fn notify(args: &[&str]) -> Option<String> {
@@ -144,6 +149,12 @@ fn stick() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_log_says_the_version_people_know() {
+        assert_eq!(number_of("NAME=\"Brackhorn\"\nVERSION=\"1.0.3\"\nVERSION_ID=\"1.0.3\"\n").as_deref(), Some("1.0.3"));
+        assert_eq!(number_of("NAME=x\nVERSION_ID=\n"), None);
+    }
 
     #[test]
     fn a_few_starts_stay_on_the_stick() {

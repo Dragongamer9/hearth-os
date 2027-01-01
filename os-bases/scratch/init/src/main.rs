@@ -562,9 +562,9 @@ fn main() {
     }
     let _ = std::fs::create_dir_all("/run/log");
     hearth_log::keep::prepare();
-    let name = CString::new("hearth").unwrap();
+    let name = CString::new("brackhorn").unwrap();
     unsafe {
-        libc::sethostname(name.as_ptr(), 6);
+        libc::sethostname(name.as_ptr(), name.as_bytes().len() as _);
     }
     std::env::set_var("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
     std::env::set_var("HOME", "/root");

@@ -6,7 +6,7 @@ use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 use zbus::{fdo, interface, Connection};
 
-pub const DEFAULT: &str = "hearth";
+pub const DEFAULT: &str = "brackhorn";
 const HOSTS: &str = "/run/hearth/hosts";
 
 /// A name other devices accept: letters, numbers and dashes, 1 to 63.

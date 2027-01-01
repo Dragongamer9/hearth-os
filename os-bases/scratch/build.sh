@@ -225,7 +225,7 @@ printf 'root:x:0:0:root:/root:/bin/sh\nmessagebus:x:18:18:D-Bus:/run/dbus:/bin/f
 printf 'root:x:0:\nwheel:x:10:hearth\nmessagebus:x:18:\naudio:x:29:hearth\nvideo:x:44:hearth\ninput:x:104:\nhearth:x:1000:\n' > "$root/etc/group"
 # The network: the kernel asks for an address (ip=dhcp); QEMU's names server.
 printf 'nameserver 10.0.2.3\n' > "$root/etc/resolv.conf"
-printf '127.0.0.1 localhost\n127.0.1.1 hearth\n' > "$root/etc/hosts"
+printf '127.0.0.1 localhost\n127.0.1.1 brackhorn\n' > "$root/etc/hosts"
 cp "$here"/services/*.service "$root/etc/hearth/services/"
 # Hearth (C:)'s folders at the top, the Windows way (init/src/layout.rs): Users, Program Files, Games, Windows;
 # Linux's own are hidden.

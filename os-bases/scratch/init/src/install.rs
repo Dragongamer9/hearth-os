@@ -227,7 +227,7 @@ pub fn check_plan(v: &Value) -> R<Plan> {
     }
     let mut host = s(&v["hostname"]).to_lowercase().replace('_', "-").trim_matches('-').to_string();
     if host.is_empty() {
-        host = "hearth".into();
+        host = "brackhorn".into();
     }
     if host.len() > 63 || !host.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-') {
         return Err("the device name can only have letters, numbers and -".into());

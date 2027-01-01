@@ -257,7 +257,7 @@ fn bring(dep: &Path, var: &Path, home: Elsewhere) -> R<Brought> {
     let etc = dep.join("etc");
     let text = |f: &str| std::fs::read_to_string(etc.join(f)).unwrap_or_default();
     let people = people(&etc)?;
-    let host = Some(text("hostname").trim().to_string()).filter(|h| !h.is_empty()).unwrap_or("hearth".into());
+    let host = Some(text("hostname").trim().to_string()).filter(|h| !h.is_empty()).unwrap_or("brackhorn".into());
     let timezone = std::fs::read_link(etc.join("localtime")).ok().and_then(|l| l.to_string_lossy().split_once("zoneinfo/").map(|z| z.1.to_string())).unwrap_or("UTC".into());
     let first = people.iter().find(|p| p.uid == 1000).unwrap_or(&people[0]).name.clone();
     let mode = if etc.join("nimbus/no-autologin").exists() { "start" } else { "auto" };
