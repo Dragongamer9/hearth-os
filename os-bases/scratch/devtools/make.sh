@@ -22,6 +22,7 @@ find "$d/gcc/bin" "$d/gcc/$T/bin" "$d/gcc/libexec" "$d/gcc/lib/bfd-plugins" -typ
   done
   patchelf --set-rpath "\$ORIGIN/$(realpath --relative-to="$(dirname "$f")" "$d/gcc/own")" "$f"
 done
+for f in "$d"/gcc/own/*; do patchelf --set-rpath '$ORIGIN' "$f"; done
 
 # ---- headers and libraries to link with. Programs of the system and what they read aren't needed here.
 s="$d/sysroot"; mkdir -p "$s/usr"
