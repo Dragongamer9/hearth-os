@@ -204,8 +204,20 @@ class Helper(Patch):
         return open(rd.SUN_CONF).read() if os.path.exists(rd.SUN_CONF) else ''
 
     # ---- settings
+    def test_the_picture_is_what_was_chosen_and_the_first_way_changes_nothing(self):
+        rd.sio.merge_json(rd.SETTINGS, {})
+        for what, preset, twice in (('fastest', '1', None), ('balanced', '4', None), ('best', '7', 'full_res')):
+            rd.set_key('picture', what)
+            w = rd.tuned('', 'nvidia')
+            self.assertEqual((w['nvenc_preset'], w.get('nvenc_twopass')), (preset, twice), what)
+        rd.set_key('picture', 'fastest')
+        self.assertEqual(rd.tuned('nvenc_twopass = full_res\n', 'nvidia')['nvenc_twopass'], 'quarter_res', 'back from the best one')
+        self.assertNotIn('nvenc_preset', rd.tuned('', 'vaapi'))
+        with self.assertRaises(rd.Fail):
+            rd.set_key('picture', 'rubbish')
+
     def test_off_by_default_and_saved_only_when_changed(self):
-        self.assertEqual(rd.load(), {'on': False, 'reach': 'tailscale', 'keepAwake': True, 'screenOff': False})
+        self.assertEqual(rd.load(), {'on': False, 'reach': 'tailscale', 'keepAwake': True, 'screenOff': False, 'picture': 'fastest'})
         self.assertFalse(os.path.exists(rd.SETTINGS), 'reading never writes defaults')
         self.assertFalse(rd.set_key('reach', 'tailscale'), 'the default is what you have')
         self.assertFalse(os.path.exists(rd.SETTINGS))

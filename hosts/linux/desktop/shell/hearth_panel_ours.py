@@ -11,6 +11,7 @@ CONF = lambda: os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expandu
 STORES = (('epic', 'Epic'), ('gog', 'GOG'), ('amazon', 'Amazon'), ('ea', 'EA'), ('ubisoft', 'Ubisoft'), ('battlenet', 'Battle.net'), ('xbox', 'Xbox'), ('itch', 'itch.io'),
           ('heroic', 'Heroic'), ('lutris', 'Lutris'), ('emu', 'Emulators'), ('winapps', 'Windows apps'), ('manual', 'The ones you added'))
 CRASHES = os.environ.get('HEARTH_CRASHES', '/var/lib/hearth/crashes')
+PICTURES = ('fastest', 'balanced', 'best')
 INVITE = 'https://discord.gg/9yw4fz28Sy'
 
 
@@ -212,6 +213,8 @@ def pages(p):
             out += [heading('Devices that can play'), card(*(rows or [row('None yet', 'Put Moonlight on the other device, pick this PC in it, and press Add one.', icon='pc')]))]
             out += [heading('While somebody plays from away'), card(
                 row('Turn this screen off', 'It comes back when they stop', switch('dark', v.get('screenOff') is True)),
+                row('Picture', 'How it looks against how fast it is' if v.get('gpu') == 'nvidia' else 'This graphics card has one way, its fastest',
+                    choice('picture', ['Fastest', 'Balanced', 'Best looking'], PICTURES.index(v['picture']) if v.get('picture') in PICTURES and v.get('gpu') == 'nvidia' else 0, v.get('gpu') == 'nvidia')),
                 row('Stay awake', 'So it doesn\'t go to sleep in the middle of a game', switch('awake', v.get('keepAwake') is True)))]
             links = maybe(tool('hearth-link-settings', 'status'), timeout=20)
             mine = [d for d in links.get('peers') or [] if d.get('relation') == 'mine' and d.get('kind') != 'phone']
@@ -219,7 +222,14 @@ def pages(p):
             sub = '%d found.' % len(mine) if mine else 'None of your other PCs is added yet'
             if asleep:
                 sub += ' %s asleep or off and can be woken.' % ('One is' if len(asleep) == 1 else '%d are' % len(asleep))
-            return out + [heading('Your other PCs'), card(row('Play your other PCs from here', sub, button('others', 'Open Remote Play'), icon='cast'))]
+            d = p.asked(tool('hearth-vnc', 'status'), timeout=20)
+            who = d.get('clients') or []
+            at = (d.get('addresses') or {}).get('tailscale') or {}
+            where = at.get('name') or at.get('dns') or at.get('ip') or ''
+            how = ('%s is connected' % (who[0].get('name') or 'Somebody') if len(who) == 1 else '%d are connected' % len(who)) if who else d['error'] if d.get('error') else \
+                'Nobody is connected.' + (' In a VNC app, type %s' % where if where else '') if d.get('on') else 'Shows this screen in a VNC app on your other PCs'
+            desk = row('Use this desktop from another PC', how, *([button('away', 'End it')] if who else []), *([button('word', 'Password')] if d.get('on') else []), switch('desk', d.get('on') is True, bool(d)))
+            return out + [heading('This PC\'s desktop, and your other PCs'), card(desk, row('Play your other PCs from here', sub, button('others', 'Open Remote Play'), icon='cast'))]
 
         def did(self, id, m):
             what, _, which = id.partition(':')
@@ -245,6 +255,23 @@ def pages(p):
                 ask('stop')
             elif what in ('dark', 'awake'):
                 ask('set', 'screenOff' if what == 'dark' else 'keepAwake', 'on' if m.get('on') else 'off')
+            elif what == 'picture':
+                ask('set', 'picture', PICTURES[m['at']])
+            elif what in ('desk', 'word'):
+                vnc = lambda *a, **k: says(tool('hearth-vnc', *a), 'It didn\'t answer, so nothing was changed.', timeout=60, **k)
+                if 'text' in m:
+                    if len(m['text']) < 8:
+                        raise Fail('At least 8 letters or numbers.')
+                    vnc('password', hand=m['text'])
+                    if self.then_on:
+                        vnc('set', 'on', 'on')
+                elif what == 'word' or (m.get('on') and not p.asked(tool('hearth-vnc', 'status'), timeout=20).get('password')):
+                    self.then_on = what == 'desk'
+                    self.dialog('word', 'A password for it', 'The other PC asks for it. It\'s kept with this PC\'s saved passwords.', 'Use it', {'hint': 'At least 8 letters or numbers', 'secret': True})
+                else:
+                    vnc('set', 'on', 'on' if m.get('on') else 'off')
+            elif what == 'away':
+                says(tool('hearth-vnc', 'disconnect', 'all'), 'It didn\'t answer.')
             elif what == 'others':
                 self.say({'is': 'run', 'run': ['hearth-pc-remote-play']})
             elif what == 'get':

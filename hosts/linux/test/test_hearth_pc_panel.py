@@ -150,15 +150,16 @@ class Pages(unittest.TestCase):
         self.assertFalse(r['Brackhorn in the side menu']['controls'][0]['able'])
 
     def remote(self, **v):
-        self.answers['hearth-remote-desktop'] = json.dumps({'installed': True, 'on': True, 'running': True, 'reach': 'tailscale', 'screenOff': True, 'keepAwake': True,
+        self.answers['hearth-remote-desktop'] = json.dumps({'installed': True, 'on': True, 'running': True, 'reach': 'tailscale', 'screenOff': True, 'keepAwake': True, 'gpu': 'nvidia', 'picture': 'balanced',
             'clients': [{'name': 'Living room TV', 'uuid': 'aa-1'}, {'name': 'ROG Ally', 'uuid': 'aa-2'}],
             'stream': {'on': True, 'who': 'Living room TV', 'width': 3840, 'height': 2160, 'fps': 60}, **v})
         self.answers['hearth-link-settings'] = json.dumps({'peers': [{'id': 'a' * 32, 'name': 'Main PC', 'relation': 'mine', 'online': True}, {'id': 'b' * 32, 'name': 'Old PC', 'relation': 'mine', 'online': False, 'canWake': True}]})
+        self.answers['hearth-vnc'] = json.dumps({'on': False, 'password': False, 'clients': []})
         return self.page('remote')
 
     def test_remote_play_is_the_picture(self):
         b = self.blocks(self.remote(), 'remote')
-        self.assertEqual(headings(b), ['Devices that can play', 'While somebody plays from away', 'Your other PCs'])
+        self.assertEqual(headings(b), ['Devices that can play', 'While somebody plays from away', 'This PC\'s desktop, and your other PCs'])
         r = rows(b)
         self.assertEqual(r['Living room TV']['sub'], 'Playing now. 4K, 60 a second.')
         self.assertEqual([c['id'] for c in r['Living room TV']['controls']], ['stop', 'gone:aa-1'])
@@ -178,6 +179,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.said[-1]['is'], 'dialog')
         with self.assertRaises(self.p.Fail):
             pg.did('add', {'text': '12'})
+        pg.did('picture', {'at': 2})
+        self.assertEqual(self.ran[-1][0][2:], ['set', 'picture', 'best'])
+        pg.did('desk', {'on': True})
+        self.assertTrue(self.said[-1]['field']['secret'], 'it needs a password first')
+        pg.did('word', {'text': 'hunter2222'})
+        self.assertEqual(self.ran[-2][1], 'hunter2222')
+        self.assertEqual(self.ran[-1][0][2:], ['set', 'on', 'on'])
+        self.assertFalse(any('hunter2222' in ' '.join(c) for c, _ in self.ran), 'never on a command line')
         pg.did('add', {'text': '12 34'})
         self.assertEqual(self.ran[-1][0][2:], ['pin', '1234'])
         pg.did('gone:aa-2', {})
