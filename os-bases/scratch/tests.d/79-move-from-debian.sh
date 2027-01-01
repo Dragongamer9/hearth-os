@@ -108,7 +108,17 @@ hearth-move clear --for-good || { echo "NOT RIGHT: it can't be said again"; exit
 echo CLEARED-IT
 S
 )
-steps cleared < <(echo 'sleep 6; echo "LIST $(hearth-move list)"; hearth-move list | grep -q "Hearth OS" && exit 1; hearth-move status | jq -e ".cleared" && (cd /home/sam && sha256sum --quiet -c /data/system/was 2>&1 | grep -v -E "nimbus/desktop.json|hearth-app@|WARNING" | head -5 > /run/wrong; cat /run/wrong; [ ! -s /run/wrong ]) && cmp /var/lib/flatpak/repo/objects/ab/cd.file /var/lib/flatpak/app/org.example.App/current/files/app && echo STILL-ALL-THERE')
+steps cleared < <(cat <<'S'
+sleep 6; l="$(hearth-move list)"; echo "LIST $l"
+case "$l" in *"Hearth OS"*) echo "NOT RIGHT: its line is still there"; exit 1;; esac
+hearth-move status; [ "$(hearth-move status | jq .cleared)" = true ] || { echo "NOT RIGHT: it isn't said to be gone"; exit 1; }
+cd /home/sam; sha256sum --quiet -c /data/system/was > /run/wrong 2>&1 || true
+grep -v -E "nimbus/desktop.json|hearth-app@|WARNING" /run/wrong > /run/wrong2 || true; head -5 /run/wrong2
+[ ! -s /run/wrong2 ] || { echo "NOT RIGHT: people's files"; exit 1; }
+cmp /var/lib/flatpak/repo/objects/ab/cd.file /var/lib/flatpak/app/org.example.App/current/files/app || { echo "NOT RIGHT: the apps from Flathub"; exit 1; }
+echo STILL-ALL-THERE
+S
+)
 start_it clear "$pc" clear "$v" || fail "taking Hearth OS off"; has clear CLEARED-IT
 start_it cleared1 "$pc" cleared "$v" || fail "after that"; has cleared1 STILL-ALL-THERE
 rm -f "${v:?}"; start_it cleared2 "$pc" cleared "$v" || fail "with the PC's list forgotten"; has cleared2 STILL-ALL-THERE

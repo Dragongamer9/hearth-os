@@ -72,6 +72,7 @@ setsid have
 renice have
 env have
 kdialog have (hearth-ask-file (qt/answers): Hearth Files' own window)
+whisper-cli have (talking into words (parts.d/58-programs.sh))
 secret-tool have (saved sign-ins of online accounts (parts.d/55-keyring.sh))
 curl services
 openssl services
