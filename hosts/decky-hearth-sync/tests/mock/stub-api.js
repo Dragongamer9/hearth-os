@@ -61,6 +61,14 @@ const handlers = {
   game_mode_get: () => gameModeFor(), game_mode_set: (c) => Object.assign(gameModeFor(), { choice: c, saved: true }), game_mode_switch: () => true, game_mode_notice: () => ({}),
   get_shortcuts: () => ({}), set_shortcuts: (m) => m, get_applied: () => ({}), set_applied: (a) => a, get_art: () => null, art_error: () => null, report: () => null,
 };
+// Brackhorn's page (src/menu.tsx): only in the "menu" pictures (else the system doesn't have it).
+if (state().startsWith("menu")) window.brackhornMusic = { enabled: true };
+const menuNow = { on: true, battery: 64, remote: { on: true, says: "Living room TV" }, saves: { on: true }, over: "small", limit: { at: 120, top: 120 }, fans: { mode: "balanced" }, fixer: true,
+  devices: [{ id: "a", name: "Main PC", on: true, says: "On. Has 3 games this one doesn't.", more: 3 }], server: { on: true, says: "4 things running. Heavy jobs wait while you play." }, sound: { at: 55, off: false, name: "Headphones" } };
+handlers.menu_show = async () => (state() === "menu-bare" ? { ...menuNow, battery: null, remote: null, saves: null, limit: null, fans: null, fixer: false, devices: [], server: null }
+  : state() === "menu-silent" ? { error: "It didn't answer. Try again." } : state().startsWith("menu") ? JSON.parse(JSON.stringify(menuNow)) : null);
+handlers.menu_do = async (what, value) => { window.HS_DID = [...(window.HS_DID || []), `${what} ${value}`]; if (state() === "menu-refused") return { error: "The fans weren't changed." }; if (what === "over") menuNow.over = value; if (what === "server") menuNow.server = { on: value === "on", says: "Everything is paused." }; return { error: "" }; };
+handlers.menu_games = async () => ({ games: [{ id: "gog:1", title: "Celeste" }, { id: "epic:2", title: "Control" }, { id: "gog:3", title: "Tunic" }] });
 export function callable(name) { return async (...a) => (handlers[name] ? handlers[name](...a) : null); }
 export function definePlugin(f) { return f; }
 export const toaster = { toast() {} };

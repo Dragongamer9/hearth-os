@@ -13,6 +13,7 @@ import { MemorySection } from "./memory";
 import { ModsSection } from "./mods";
 import { HearthOnly, hearthOs } from "./hearth-only";
 import { GameModeSection, gameModeNotice } from "./gamemode";
+import { MenuTitle, SideMenu, menuStart } from "./menu";
 import { Settings, getSettings, getStatus, isBusy, listGames, onChange, removeAll, runSync, setSettings } from "./sync";
 
 function Panel() {
@@ -102,13 +103,14 @@ export default definePlugin(() => {
     if (!ok || gone) return;
     // Hearth Game Mode didn't start and the session opened Steam Game Mode instead: say so once (gamemode.tsx).
     gameModeNotice();
+    menuStart();
     first = setTimeout(() => { runSync(true).catch(() => {}); }, 15000);
     timer = setInterval(() => { runSync(false).catch(() => {}); }, CHECK_EVERY);
   });
   return {
     name: "Hearth Sync",
-    titleView: <div className={staticClasses.Title}>Hearth Sync</div>,
-    content: <HearthOnly name="Hearth Sync" what="Every store's games in Steam's library, with their pictures."><Panel /></HearthOnly>,
+    titleView: <MenuTitle />,
+    content: <HearthOnly name="Hearth Sync" what="Every store's games in Steam's library, with their pictures."><SideMenu><Panel /></SideMenu></HearthOnly>,
     icon: <FaSyncAlt />,
     onDismount() {
       gone = true;

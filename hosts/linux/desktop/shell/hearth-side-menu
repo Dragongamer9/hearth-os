@@ -1,0 +1,288 @@
+#!/usr/bin/python3
+"""hearth-side-menu: what Brackhorn's page in Steam's side menu shows, and does. The page itself is the plugin hosts/decky-hearth-sync (menu.tsx).
+
+  hearth-side-menu show          JSON: {"on", "battery", "remote", "saves", "over", "limit", "fans", "fixer", "devices", "server", "sound"}; what this
+                                 PC doesn't have is null, and its row isn't there. Each part is asked side by side, and one that doesn't answer is null
+  hearth-side-menu do WHAT VALUE one of: remote on|off, saves on|off, desktop now, over off|small|full, limit N (0 is none), fans quiet|balanced|cool,
+                                 fix now, server on|off, volume 0 to 100, get PEER/GAME; prints {"error": ""}
+  hearth-side-menu games PEER    JSON: {"games": [{"id", "title"}]}: what that device has and this one doesn't
+  hearth-side-menu over          shows over the game what's chosen (asked once when Game Mode starts)
+
+Nothing here needs a password: every part has its own program that already minds who may do what."""
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+CONF = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'nimbus', 'session.conf')
+OVERLAY = os.environ.get('HEARTH_OVERLAY_FILE') or os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-steam-mangohud.conf')
+FANS = os.environ.get('HEARTH_FANS', '/usr/libexec/nimbus/hearth-fans')
+ADMIN = os.environ.get('HEARTH_ADMIN', '/usr/libexec/nimbus/hearth-admin')
+LINK = os.environ.get('HEARTH_LINK_BIN', '/usr/bin/hearth-link')
+POWER = os.environ.get('HEARTH_POWER_SYS', '/sys/class/power_supply')
+LOOK = 'position=top-left\nbackground_alpha=0.55\nround_corners=10\nfont_size=24\ntext_outline=0\ngpu_color=FFFFFF\ncpu_color=FFFFFF\nram_color=FFFFFF\nengine_color=FF6A13\n'
+SHOWS = {'off': 'no_display\n',
+         'small': LOOK + 'horizontal\nlegacy_layout=0\nfps\nframe_timing=0\ngpu_stats\ngpu_temp\ncpu_stats\ncpu_temp\nram\ntemp_fahrenheit\n',
+         'full': LOOK + 'fps\nframe_timing=1\nframetime\ngpu_stats\ngpu_temp\ngpu_power\nvram\ncpu_stats\ncpu_temp\ncpu_power\nram\nbattery\ntemp_fahrenheit\n'}
+
+
+class Fail(Exception):
+    pass
+
+
+def run(cmd, seconds=20):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=seconds, stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout, r.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 127, '', str(e)
+
+
+def asked(cmd, seconds=20):
+    """The last line it says, when that's a JSON object."""
+    try:
+        v = json.loads(run(cmd, seconds)[1].strip().splitlines()[-1])
+        return v if isinstance(v, dict) else {}
+    except (ValueError, IndexError):
+        return {}
+
+
+def tool(name, *args):
+    return [sys.executable, os.path.join(HERE, name), *args]
+
+
+def must(cmd, words, seconds=60):
+    code, out, err = run(cmd, seconds)
+    if code:
+        said = re.findall(r'^(?:error: |.*"error": ")([^"\n]+)', out, re.M)
+        raise Fail(said[-1] if said else words)
+
+
+def conf(key, default=''):
+    try:
+        with open(CONF, encoding='utf-8', errors='replace') as f:
+            m = re.findall(r'^\s*%s=(.*)$' % re.escape(key), f.read(), re.M)
+    except OSError:
+        return default
+    return m[-1].strip().strip('"\'') if m else default
+
+
+def conf_set(key, value):
+    must(tool('hearth_settings_io.py', 'conf-set', CONF, key, value), 'That couldn\'t be saved, so nothing was changed.')
+
+
+# ---------------------------------------------------------------- each part, as it is now
+def battery():
+    def said(path):
+        try:
+            with open(path) as f:
+                return f.read().strip()
+        except OSError:
+            return ''
+    for d in sorted(glob.glob(os.path.join(POWER, '*'))):
+        if said(d + '/type') == 'Battery' and said(d + '/scope') != 'Device' and said(d + '/capacity').isdigit():
+            return int(said(d + '/capacity'))
+    return None
+
+
+def remote():
+    v = asked(tool('hearth-remote-desktop', 'status'), 30)
+    if not v.get('installed'):
+        return None
+    s = v.get('stream') or {}
+    return {'on': v.get('on') is True, 'says': ((s.get('who') or s.get('device') or 'Playing now') if s.get('on') else 'Ready') if v.get('on') else 'Off'}
+
+
+def saves():
+    v = asked(tool('hearth-link-settings', 'saves-status'), 30)
+    return {'on': v.get('on') is True} if 'on' in v else None
+
+
+def over():
+    v = conf('HEARTH_GAME_OVERLAY', 'off')
+    return v if v in SHOWS else 'off'
+
+
+def limit():
+    v = asked(tool('hearth-gamemode-display', 'get'))
+    return None if not v or (v.get('has') or {}).get('limit') is False else {'at': v.get('limit') or 0, 'top': round(v.get('r') or 0)}
+
+
+def fans():
+    v = asked([FANS, 'status'])
+    return {'mode': v.get('mode')} if v.get('fans') else None
+
+
+def fixer():
+    return bool(fixer_app())
+
+
+def fixer_app():
+    return shutil.which('hearth-game-fixer', path=os.path.expanduser('~/.local/bin') + ':' + os.environ.get('PATH', '/usr/bin'))
+
+
+def link(cmd, args=None, seconds=30):
+    return asked([LINK, 'call', cmd, json.dumps(args or {})], seconds)
+
+
+def here():
+    """What this device has, by name: the same game from another store is still the same game."""
+    return {plain(g.get('title')) for g in link('local.games').get('games') or []}
+
+
+def plain(t):
+    return re.sub(r'[\W_]', '', str(t or '').casefold())
+
+
+def games(peer):
+    """What that device has and this one doesn't (never the shared folders and backups in the same list)."""
+    got = link('games', {'peer': peer}).get('games')
+    if got is None:
+        return None
+    have, out = here(), {}
+    for g in got:
+        if g.get('store') not in ('share', 'archive', 'backup', 'cache') and plain(g.get('title')) and plain(g['title']) not in have:
+            out.setdefault(plain(g['title']), {'id': g.get('id'), 'title': g['title']})
+    return sorted(out.values(), key=lambda g: g['title'].lower())
+
+
+def devices():
+    v = asked(tool('hearth-link-settings', 'status'), 30)
+    if not v:
+        return None
+    out = []
+    for d in v.get('peers') or []:
+        if d.get('relation') not in (None, 'mine'):
+            continue
+        n = games(d['id']) if d.get('online') else None
+        says = 'Not on right now.' if not d.get('online') else 'On.' if n is None else 'On. Has the same games.' if not n else 'On. Has %d game%s this one doesn\'t.' % (len(n), '' if len(n) == 1 else 's')
+        out.append({'id': d['id'], 'name': d.get('name') or 'A device', 'on': d.get('online') is True, 'says': says, 'more': len(n or [])})
+    return sorted(out, key=lambda d: not d['on'])[:4]
+
+
+def server():
+    v = asked(tool('hearth-home-panel', 'show'), 40)
+    if 'on' not in v or not (v.get('on') or v.get('held')):
+        return None
+    n = v.get('running') or 0
+    waits = ' Heavy jobs wait while you play.' if (v.get('pause') or {}).get('on') else ''
+    return {'on': v.get('on') is True, 'says': '%d thing%s running.%s' % (n, '' if n == 1 else 's', waits) if v.get('on') else 'Everything is paused.'}
+
+
+def sound():
+    m = re.search(r'([\d.]+)(.*MUTED)?', run(['wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'])[1])
+    if not m:
+        return None
+    name = re.search(r'node\.(?:nick|description) = "([^"]+)"', run(['wpctl', 'inspect', '@DEFAULT_AUDIO_SINK@'])[1])
+    return {'at': min(100, round(float(m.group(1)) * 100)), 'off': bool(m.group(2)), 'name': name.group(1) if name else ''}
+
+
+PARTS = {f.__name__: f for f in (battery, remote, saves, over, limit, fans, fixer, devices, server, sound)}
+
+
+def show():
+    out = {'on': conf('HEARTH_SIDE_MENU', 'on') != 'off'}
+
+    def one(name, f):
+        try:
+            out[name] = f()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            out[name] = None
+    jobs = [threading.Thread(target=one, args=x, daemon=True) for x in PARTS.items()] if out['on'] else []
+    for j in jobs:
+        j.start()
+    for j in jobs:
+        j.join(45)
+    return {**{k: None for k in PARTS}, **out}
+
+
+# ---------------------------------------------------------------- what's asked for
+def put_over(way):
+    """Over the game now: the program that draws it reads this file again when it changes. Steam's own choice, made later in its menu, wins."""
+    if not os.path.exists(OVERLAY):
+        return
+    with open(OVERLAY + '.new', 'w') as f:
+        f.write(SHOWS[way])
+    with open(OVERLAY + '.new') as f, open(OVERLAY, 'w') as g:      # (written into the same file: it's watched)
+        g.write(f.read())
+    os.unlink(OVERLAY + '.new')
+
+
+def put_limit(n):
+    """This moment too, when the screen can be told; it's saved either way, for the next start."""
+    must(tool('hearth-gamemode-display', 'set', json.dumps({'limit': n})), 'That couldn\'t be saved, so nothing was changed.')
+    if shutil.which('xprop'):
+        run(['xprop', '-display', os.environ.get('DISPLAY') or ':0', '-root', '-f', 'GAMESCOPE_FPS_LIMIT', '32c', '-set', 'GAMESCOPE_FPS_LIMIT', str(n)], 5)
+
+
+def start(cmd):
+    try:
+        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        raise Fail('That didn\'t start.') from None
+
+
+def do(what, value):
+    switch = value if value in ('on', 'off') else None
+    if what == 'remote' and switch:
+        must(tool('hearth-remote-desktop', 'set', 'on', switch), 'Remote play didn\'t answer, so nothing was changed.', 90)
+    elif what == 'saves' and switch:
+        must(tool('hearth-link-settings', 'saves-set', switch), 'Your devices didn\'t answer, so nothing was changed.')
+    elif what == 'server' and switch:
+        must(tool('hearth-home-panel', 'all', switch), 'The home server didn\'t answer.', 300)
+    elif what == 'desktop' and value == 'now':
+        start(['nimbus-mode', 'desktop'])
+    elif what == 'fix' and value == 'now' and fixer_app():
+        start([fixer_app()])
+    elif what == 'over' and value in SHOWS:
+        conf_set('HEARTH_GAME_OVERLAY', value)
+        put_over(value)
+    elif what == 'limit' and re.fullmatch(r'\d{1,3}', value):
+        put_limit(int(value))
+    elif what == 'fans' and value in ('quiet', 'balanced', 'cool'):
+        must(['pkexec', ADMIN, 'fans', json.dumps({'mode': value})], 'The fans weren\'t changed.')
+    elif what == 'volume' and re.fullmatch(r'\d{1,3}', value) and int(value) <= 100:
+        must(['wpctl', 'set-volume', '-l', '1.0', '@DEFAULT_AUDIO_SINK@', '%d%%' % int(value)], 'The sound didn\'t change.', 6)
+        if int(value):
+            run(['wpctl', 'set-mute', '@DEFAULT_AUDIO_SINK@', '0'], 6)
+    elif what == 'get' and '/' in value:
+        peer, game = value.split('/', 1)
+        pick = next((g for g in games(peer) or [] if g['id'] == game), None)
+        if not pick:
+            raise Fail('That device doesn\'t have it any more.')
+        v = link('get', {'peer': peer, 'game': game, 'title': pick['title']}, 120)
+        if v.get('error') or not v:
+            raise Fail(v.get('error') or 'Your devices didn\'t answer.')
+    else:
+        raise Fail('There\'s no such thing to do.')
+
+
+def main(argv):
+    a = argv[1:]
+    try:
+        if a == ['show']:
+            print(json.dumps(show(), ensure_ascii=False))
+        elif a == ['over']:
+            put_over(over())
+            print('{"error": ""}')
+        elif len(a) == 2 and a[0] == 'games':
+            print(json.dumps({'games': games(a[1]) or []}, ensure_ascii=False))
+        elif len(a) == 3 and a[0] == 'do':
+            do(a[1], a[2])
+            print('{"error": ""}')
+        else:
+            print(__doc__, file=sys.stderr)
+            return 2
+    except Fail as e:
+        print(json.dumps({'error': str(e)}, ensure_ascii=False))
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

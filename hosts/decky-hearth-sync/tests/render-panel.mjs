@@ -38,6 +38,10 @@ const focus = (label) => page.evaluate((l) => { document.querySelectorAll(".gpfo
   const b = [...document.querySelectorAll(".qam-btn")].find((x) => x.textContent.includes(l))
     || [...document.querySelectorAll(".qam-field")].find((x) => x.textContent.includes(l))?.querySelector(".qam-switch");
   if (b) b.classList.add("gpfocus"); }, label);
+// Brackhorn's page: presses what says this, or puts the controller on it.
+const find = `(l) => [...document.querySelectorAll(".bh .bh-f")].find((x) => x.textContent.startsWith(l))`;
+const hit = (label) => page.evaluate(`(${find})(${JSON.stringify(label)})?.click()`);
+const land = (label) => page.evaluate(`(${find})(${JSON.stringify(label)})?.classList.add("gpfocus")`);
 // Shows the panel from a section on (the sections above it hidden, as if scrolled down: the import section is below
 // the first screenful).
 const scrollTo = (title) => page.evaluate((t) => { const secs = [...document.querySelectorAll(".qam-section")];
@@ -67,6 +71,15 @@ const shots = [
   ["hearth-sync-panel-game-mode-fallback", "gamemode-fallback", async () => { await scrollTo("Game Mode"); await focus("Try Hearth"); }, ["Hearth Game Mode didn't start", "3 times within 2 minutes", "Your choice is still Hearth Game Mode", "Try Hearth Game Mode again"]],
   ["hearth-sync-panel-steam-game", "steam-game", async () => { await scrollTo("Game Mode"); await focus("Back to Hearth"); }, ["Back to Hearth Game Mode", "You're here for one Steam game"]],
   ["hearth-sync-panel-remove-confirm", "synced", async () => { await btn("Remove all"); await page.waitForTimeout(300); await focus("Press again"); }, ["Press again to remove them", "your other non-Steam games stay"]],
+  // Brackhorn's page (src/menu.tsx, board 99).
+  ["side-menu", "menu", async () => land("Something wrong"), ["Brackhorn", "64%", "Remote play", "Living room TV", "Follow you", "Closes Steam", "Speed and heat over the game", "Most frames a second", "120", "Fans", "Balanced", "Look for a known fix", "Main PC", "Has 3 games", "Home server", "Volume", "55%", "Headphones", "Music in the menus", "Next part"]],
+  ["side-menu-games", "menu", async () => { await hit("Main PC"); await page.waitForTimeout(300); await land("Control"); }, ["Celeste", "Control", "Tunic", "Get it", "Close"]],
+  ["side-menu-changed", "menu", async () => { await hit("Full"); await page.waitForTimeout(200); await hit("Home server"); await page.waitForTimeout(200); await hit("Desktop"); await page.waitForTimeout(200);
+    const did = await page.evaluate(() => (window.HS_DID || []).join(",")); if (did !== "over full,server off") errors.push(`side-menu-changed: it did ${did}`); }, ["Everything is paused.", "Press again"]],
+  ["side-menu-refused", "menu-refused", async () => { await hit("Cool"); await page.waitForTimeout(300); }, ["The fans weren't changed."]],
+  ["side-menu-bare", "menu-bare", async () => land("Small"), ["Desktop", "Speed and heat", "Volume"]],
+  ["side-menu-silent", "menu-silent", async () => land("Try again"), ["It didn't say how things are", "Try again"]],
+  ["side-menu-rest", "menu", async () => { await hit("Stores, mods"); await page.waitForTimeout(300); await page.evaluate(() => { const s = document.querySelector(".ScrollPanel"); s.style.overflow = "auto"; s.style.height = "740px"; s.scrollTop = 700; }); }, ["Sync now", "Epic"]],
 ];
 for (const [name, st, act, wants] of shots) {
   const html = page0(st);

@@ -44,7 +44,12 @@ const player = new Player();
 export const state: State = { settings: { ...DEFAULTS }, seen: { path: "", focused: 0, running: 0, launching: false }, appid: 0, title: "", song: null, off: "", collections: [], preview: "" };
 const listeners = new Set<() => void>();
 export const onChange = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
-const changed = () => listeners.forEach((f) => { try { f(); } catch { /* panel gone */ } });
+const changed = () => {
+  // (Brackhorn's page in the side menu shows the switch and asks for it: hosts/decky-hearth-sync/src/menu.tsx)
+  (window as any).brackhornMusic = { enabled: state.settings.enabled };
+  listeners.forEach((f) => { try { f(); } catch { /* panel gone */ } });
+};
+const asked = (e: Event) => { const on = (e as CustomEvent).detail?.enabled; if (typeof on === "boolean") updateSettings({ enabled: on }); };
 
 // This session's answers per game, kept for a few minutes only: a scan, "Scan all games" or a newer matcher may find a
 // better answer meanwhile, and the backend (lookups.json, picks.json) is the one place answers live.
@@ -195,6 +200,7 @@ function tick() {
 
 /** Starts the loop; returns the way to stop it. */
 export function begin(): () => void {
+  window.addEventListener("brackhorn-music", asked);
   getSettings().then((s) => { state.settings = cleanSettings(s); player.setVolume(state.settings.volume); changed(); }).catch(() => {});
   const onFocus = (id: number) => { state.seen = { ...state.seen, focused: id }; tick(); };
   let offFocus = watchFocus(onFocus);
@@ -213,5 +219,6 @@ export function begin(): () => void {
   const scanWatch = setInterval(() => {
     scanStatus().then((st) => { if (wasRunning && !st?.running) forgetSongs(); wasRunning = !!st?.running; }).catch(() => {});
   }, 15000);
-  return () => { clearTimeout(first); clearInterval(scanWatch); previewSeq++; state.preview = ""; clearInterval(iv); clearInterval(retry); clearInterval(scanIv); clearInterval(scanLater); clearTimeout(timer); offFocus?.(); offPlay(); player.stop(300); };
+  return () => {
+    window.removeEventListener("brackhorn-music", asked); delete (window as any).brackhornMusic; clearTimeout(first); clearInterval(scanWatch); previewSeq++; state.preview = ""; clearInterval(iv); clearInterval(retry); clearInterval(scanIv); clearInterval(scanLater); clearTimeout(timer); offFocus?.(); offPlay(); player.stop(300); };
 }

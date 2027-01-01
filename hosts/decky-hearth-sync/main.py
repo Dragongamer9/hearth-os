@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import pwd
+import re
 import shlex
 import shutil
 import subprocess
@@ -1362,7 +1363,46 @@ def resources_pause(action):
     return _resmon_run(['pause', action], timeout=15)
 
 
+# ---------------------------------------------------------------------- Brackhorn's page in the side menu (src/menu.tsx)
+# What it shows and does comes from the system's own hearth-side-menu; an older system without it keeps the page it had.
+SIDE_MENU = '/usr/share/nimbus/desktop/shell/hearth-side-menu'
+MENU_DOES = re.compile(r'^(remote|saves|desktop|over|limit|fans|fix|server|volume|get)$')
+
+
+def menu_call(args, timeout=60, run=subprocess.run):
+    path = os.environ.get('HEARTH_SIDE_MENU_TOOL') or SIDE_MENU
+    if not os.path.exists(path):
+        return None
+    try:
+        r = run(['python3', path] + args, capture_output=True, text=True, timeout=timeout, env=clean_env(), stdin=subprocess.DEVNULL)
+        v = json.loads((r.stdout.strip().splitlines() or [''])[-1])
+        return v if isinstance(v, dict) else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {'error': 'It didn\'t answer. Try again.'}
+
+
+async def menu_async(args, timeout=60):
+    """Beside everything else: a part that's slow to answer doesn't hold the menu up."""
+    import asyncio
+    return await asyncio.get_running_loop().run_in_executor(None, lambda: menu_call(args, timeout))
+
+
 class Plugin:
+    async def menu_show(self):
+        return await menu_async(['show'])
+
+    async def menu_do(self, what, value):
+        if not MENU_DOES.match(str(what)) or len(str(value)) > 300:
+            return {'error': 'There\'s no such thing to do.'}
+        return await menu_async(['do', str(what), str(value)], 320)
+
+    async def menu_games(self, peer):
+        return await menu_async(['games', str(peer)[:80]])
+
+    async def menu_start(self):
+        """Game Mode started: what's chosen to be over the game goes there."""
+        return await menu_async(['over'])
+
     async def hearth_os(self):
         """Whether this is Hearth OS (the frontend shows the Hearth OS panel instead of the plugin when not)."""
         return hearth_only.status(log, 'Hearth Sync')
