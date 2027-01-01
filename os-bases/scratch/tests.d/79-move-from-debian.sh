@@ -101,6 +101,7 @@ hearth-move clear --for-good && { echo "NOT RIGHT: taken off before it was kept"
 hearth-move keep || exit 1
 hearth-move clear | grep '"can":true' || exit 1
 (cd /home/sam && find . -type f -exec sha256sum {} + | sort -k2) > /data/system/was; [ "$(wc -l < /data/system/was)" -gt 400 ] || exit 1
+(cd /home/sam && jq -cS '.drives | map_values(.letter)' .config/hearth/drive-letters.json > /data/system/letters) || exit 1
 hearth-move clear --for-good || exit 1
 hearth-move status | jq -e '.beside == false and .cleared and .first' || exit 1
 hearth-move back && { echo "NOT RIGHT: back to nothing"; exit 1; }
@@ -113,8 +114,10 @@ sleep 6; l="$(hearth-move list)"; echo "LIST $l"
 case "$l" in *"(Debian)"*) echo "NOT RIGHT: its line is still there"; exit 1;; esac
 hearth-move status; [ "$(hearth-move status | jq .cleared)" = true ] || { echo "NOT RIGHT: it isn't said to be gone"; exit 1; }
 cd /home/sam; sha256sum --quiet -c /data/system/was > /run/wrong 2>&1 || true
-grep -v -E "nimbus/desktop.json|hearth-app@|WARNING" /run/wrong > /run/wrong2 || true; head -5 /run/wrong2
+grep -v -E "nimbus/desktop.json|hearth-app@|hearth/drive-letters.json|WARNING" /run/wrong > /run/wrong2 || true; head -5 /run/wrong2
 [ ! -s /run/wrong2 ] || { echo "NOT RIGHT: people's files"; exit 1; }
+# (where each drive is opened is written down again once the old system's is gone: every drive has to keep its letter)
+jq -cS --argjson was "$(cat /data/system/letters)" '[.drives | map_values(.letter) | to_entries[] | select(.key as $k | $was[$k] != null)] | from_entries == $was' .config/hearth/drive-letters.json | grep -qx true || { echo "NOT RIGHT: the drives' letters: $(cat /data/system/letters) and now $(jq -c .drives .config/hearth/drive-letters.json)"; exit 1; }
 cmp /var/lib/flatpak/repo/objects/ab/cd.file /var/lib/flatpak/app/org.example.App/current/files/app || { echo "NOT RIGHT: the apps from Flathub"; exit 1; }
 echo STILL-ALL-THERE
 S
