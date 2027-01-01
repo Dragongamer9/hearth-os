@@ -57,8 +57,8 @@ class Pages(unittest.TestCase):
         f.write_text(text)
         return f
 
-    def run_(self, cmd, input=None, timeout=0):
-        self.ran.append((cmd, input))
+    def run_(self, cmd, input=None, timeout=0, hand=None):
+        self.ran.append((cmd, hand if input is None else input))
         line = ' '.join(cmd)
         for k in sorted(self.answers, key=len, reverse=True):
             if k in line:
@@ -86,6 +86,163 @@ class Pages(unittest.TestCase):
             pathlib.Path(to).mkdir(parents=True, exist_ok=True)
             (pathlib.Path(to) / (name + '.json')).write_text(json.dumps({'is': 'page', 'blocks': b}))
         return b
+
+    # ---- what this system adds: Game Mode, Remote play, Your devices
+    def game(self, decky=True, **v):
+        self.answers['hearth-gamemode-display'] = json.dumps({'w': 0, 'h': 0, 'r': 0, 'limit': 0, 'hdr': True, 'has': {'limit': True, 'hdr': True},
+            'screen': {'hdr': True, 'modes': [{'w': 2560, 'h': 1440, 'rates': [180, 60]}, {'w': 1920, 'h': 1080, 'rates': [180]}]}, **v})
+        self.answers['hearth-link-settings saves-'] = json.dumps({'on': True, 'holder': {'name': 'Main PC'}, 'games': []})
+        if decky:
+            (self.d / 'homebrew/plugins').mkdir(parents=True)
+        return self.page('game')
+
+    def conf(self):
+        f = self.d / 'c/nimbus/session.conf'
+        return f.read_text() if f.exists() else ''
+
+    def real_conf(self):
+        """Game Mode's choices are written for real, by the program that owns the file."""
+        import subprocess
+        def go(cmd):
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            return r.returncode, r.stdout, r.stderr
+        self.answers['hearth_settings_io.py'] = go
+
+    def test_game_mode_is_the_picture(self):
+        b = self.blocks(self.game(), 'game')
+        self.assertEqual(headings(b), ['How games run', 'In Game Mode\'s side menu'])
+        self.assertEqual(list(rows(b)), ['Game Mode', 'When this PC turns on, open', 'When a controller is turned on', 'Resolution and refresh rate', 'Most frames a second', 'HDR',
+                                         'Show speed and heat over the game', 'Brackhorn in the side menu', 'Games from other stores', 'Saves follow you'])
+        self.assertEqual(rows(b)['Resolution and refresh rate']['controls'][0]['names'][:2], ['The screen\'s own', '2560 × 1440, 180 Hz'])
+
+    def test_game_mode_every_control_does_something(self):
+        self.real_conf()
+        pg = self.game()
+        pg.did('go', {})
+        self.assertEqual(self.said[-1]['is'], 'dialog', 'it closes what\'s open, so it asks')
+        pg.did('go', {'yes': True})
+        self.assertEqual(self.said[-1]['run'], ['nimbus-mode', 'game'])
+        for id, at, line in (('start', 0, 'NIMBUS_START_MODE=desktop'), ('pad', 1, 'HEARTH_ON_CONTROLLER=ask'), ('over', 2, 'HEARTH_GAME_OVERLAY=full')):
+            pg.did(id, {'at': at})
+            self.assertIn(line, self.conf().replace('"', '').replace("'", ''))
+        pg.did('side', {'on': False})
+        r = rows(self.blocks(pg))
+        self.assertEqual((r['When this PC turns on, open']['controls'][0]['at'], r['When a controller is turned on']['controls'][0]['at'], r['Show speed and heat over the game']['controls'][0]['at'], r['Brackhorn in the side menu']['controls'][0]['on']), (0, 1, 2, False))
+        for id, m, what in (('size', {'at': 1}, {'w': 2560, 'h': 1440, 'r': 180}), ('limit', {'at': 3}, {'limit': 60}), ('hdr', {'on': False}, {'hdr': False})):
+            pg.did(id, m)
+            self.assertEqual(json.loads(next(c for c, _ in reversed(self.ran) if 'set' in c)[-1]), what)
+        pg.did('stores', {})
+        self.assertIn('GOG', rows(self.blocks(pg)))
+        pg.did('store:gog', {'on': False})
+        r = rows(self.blocks(pg))
+        self.assertEqual((r['GOG']['controls'][0]['on'], r['Epic']['controls'][0]['on']), (False, True))
+        pg.did('others', {'on': False})
+        self.assertFalse(rows(self.blocks(pg))['Games from other stores']['controls'][1]['on'])
+        pg.did('follow', {'on': False})
+        self.assertEqual(self.ran[-1][0][-2:], ['saves-set', 'off'])
+
+    def test_game_mode_says_what_isnt_here(self):
+        pg = self.game(decky=False, screen={'hdr': False, 'modes': []})
+        self.p.shutil = mock.Mock(which=lambda n: None)
+        r = rows(self.blocks(pg))
+        self.assertEqual(r['Game Mode']['controls'][0]['id'], 'get')
+        self.assertFalse(r['HDR']['controls'][0]['able'])
+        self.assertFalse(r['Brackhorn in the side menu']['controls'][0]['able'])
+
+    def remote(self, **v):
+        self.answers['hearth-remote-desktop'] = json.dumps({'installed': True, 'on': True, 'running': True, 'reach': 'tailscale', 'screenOff': True, 'keepAwake': True,
+            'clients': [{'name': 'Living room TV', 'uuid': 'aa-1'}, {'name': 'ROG Ally', 'uuid': 'aa-2'}],
+            'stream': {'on': True, 'who': 'Living room TV', 'width': 3840, 'height': 2160, 'fps': 60}, **v})
+        self.answers['hearth-link-settings'] = json.dumps({'peers': [{'id': 'a' * 32, 'name': 'Main PC', 'relation': 'mine', 'online': True}, {'id': 'b' * 32, 'name': 'Old PC', 'relation': 'mine', 'online': False, 'canWake': True}]})
+        return self.page('remote')
+
+    def test_remote_play_is_the_picture(self):
+        b = self.blocks(self.remote(), 'remote')
+        self.assertEqual(headings(b), ['Devices that can play', 'While somebody plays from away', 'Your other PCs'])
+        r = rows(b)
+        self.assertEqual(r['Living room TV']['sub'], 'Playing now. 4K, 60 a second.')
+        self.assertEqual([c['id'] for c in r['Living room TV']['controls']], ['stop', 'gone:aa-1'])
+        self.assertEqual(r['Play your other PCs from here']['sub'], '2 found. One is asleep or off and can be woken.')
+
+    def test_remote_play_every_control_does_something(self):
+        pg = self.remote()
+        with mock.patch.object(self.p.hearth_panel_ours.threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+            for id, m, asked in (('on', {'on': False}, ['set', 'on', 'off']), ('who', {'at': 1}, ['set', 'reach', 'home']), ('again', {}, ['start'])):
+                pg.did(id, m)
+                self.assertEqual(self.ran[-1][0][2:], asked)
+        pg.did('stop', {})
+        self.assertEqual(self.ran[-1][0][2:], ['stop'])
+        pg.did('dark', {'on': False})
+        self.assertEqual(self.ran[-1][0][2:], ['set', 'screenOff', 'off'])
+        pg.did('add', {})
+        self.assertEqual(self.said[-1]['is'], 'dialog')
+        with self.assertRaises(self.p.Fail):
+            pg.did('add', {'text': '12'})
+        pg.did('add', {'text': '12 34'})
+        self.assertEqual(self.ran[-1][0][2:], ['pin', '1234'])
+        pg.did('gone:aa-2', {})
+        self.assertEqual(self.said[-1]['id'], 'gone:aa-2')
+        pg.did('gone:aa-2', {'yes': True})
+        self.assertEqual(self.ran[-1][0][2:], ['unpair', 'aa-2'])
+
+    def test_remote_play_off_or_stopped_says_so(self):
+        r = rows(self.blocks(self.remote(running=False, stream={'on': False})))
+        self.assertIn('stopped by itself', r['Play this PC\'s games somewhere else']['sub'])
+        self.assertEqual(r['Play this PC\'s games somewhere else']['controls'][0]['id'], 'again')
+        r = rows(self.blocks(self.remote(on=False, running=False, stream={'on': False})))
+        self.assertFalse(r['Add a device']['controls'][0]['able'])
+
+    def devices(self, **v):
+        main, ally = 'a' * 32, 'b' * 32
+        self.answers['hearth-link-settings status'] = json.dumps({'me': {'name': 'chris-hearth-laptop'}, 'settings': {'network': True, 'clipboard': True, 'filesReceive': True, 'filesAsk': False, 'copies': True},
+            'peers': [{'id': main, 'name': 'Main PC', 'relation': 'mine', 'online': True, 'kind': 'desktop'}, {'id': ally, 'name': 'ROG Ally', 'relation': 'mine', 'online': False, 'canWake': True, 'kind': 'handheld', 'lastSeen': (time.time() - 7200) * 1000}], **v})
+        self.answers['hearth-link-settings'] = '{}'
+        self.answers['hearth-device-status'] = json.dumps({'devices': [{'id': main, 'status': {'playing': {'title': 'Hades II'}, 'gpu': {'temp': 65}}}]})
+        self.answers['hearth-phone'] = json.dumps({'state': {'devices': [{'id': 'p1', 'name': 'Phone', 'paired': True, 'reachable': True, 'battery': {'charge': 38}}]}})
+        self.answers['hearth-link-settings saves-'] = json.dumps({'on': True, 'holder': {'name': 'Main PC'}, 'last': {'at': (time.time() - 240) * 1000}, 'games': []})
+        self.answers['hearth-ai-share'] = json.dumps({'settings': {'on': False}})
+        return self.page('devices')
+
+    def test_your_devices_are_the_picture(self):
+        b = self.blocks(self.devices(), 'devices')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Your devices', 'What they share'])
+        self.assertEqual(r['Main PC']['sub'], 'On. Playing Hades II, graphics card at 149 °F.')
+        self.assertEqual(r['ROG Ally']['sub'], 'Asleep or off, last here 2 hours ago')
+        self.assertEqual(r['ROG Ally']['controls'][0]['text'], 'Wake it')
+        self.assertEqual(r['Phone']['sub'], 'On. Battery 38%.')
+        self.assertEqual(r['Saves']['sub'], 'Kept on Main PC. All the same, 4 minutes ago.')
+        self.assertEqual(r['Files']['controls'][0]['at'], 1)
+
+    def test_your_devices_every_control_does_something(self):
+        main, ally = 'a' * 32, 'b' * 32
+        pg = self.devices()
+        last = lambda: self.ran[-1][0][2:]
+        for id, m, asked in (('net', {'on': False}, ['net-set', 'off']), ('add', {}, ['pair-open']), ('send:' + main, {}, ['files-send', main]), ('clip', {'on': False}, ['set', 'clipboard', 'off']),
+                             ('games', {'on': False}, ['set', 'copies', 'off']), ('follow', {'on': False}, ['saves-set', 'off']), ('ai', {'on': True}, ['set', 'on', 'on']), ('files', {'at': 2}, ['files-receive', 'off']),
+                             ('files', {'at': 0}, ['set', 'filesAsk', 'on']), ('take:' + main, {'on': True}, ['accept', main, 'on']), ('name', {'text': ' Den '}, ['set', 'name', 'Den']), ('gone:' + main, {'yes': True}, ['unpair', main])):
+            pg.did(id, m)
+            self.assertEqual(last(), asked, id)
+        with mock.patch.object(self.p.hearth_panel_ours.threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+            pg.did('wake:' + ally, {})
+        self.assertEqual(last(), ['wake', ally])
+        pg.did('ring:p1', {})
+        self.assertEqual((last(), self.ran[-1][1]), (['call', 'ring'], '{"id": "p1"}'))
+        pg.did('more:' + main, {})
+        self.assertIn('Games it sends start without asking', rows(self.blocks(pg)))
+
+    def test_a_code_is_never_on_a_command_line(self):
+        pg = self.devices(nearby=[{'id': 'c' * 32, 'name': 'New', 'pairing': True}])
+        pg.did('join', {'text': '123 456'})
+        self.assertEqual((self.ran[-1][0][2:], self.ran[-1][1]), (['join', 'c' * 32], '123456'))
+        pg.did('join', {'text': 'K7M-4QX-92HC'})
+        self.assertEqual((self.ran[-1][0][2:], self.ran[-1][1]), (['join-code'], 'K7M-4QX-92HC'))
+        self.assertFalse(any('123456' in ' '.join(c) for c, _ in self.ran))
+
+    def test_devices_that_dont_answer_have_a_way_out(self):
+        pg = self.devices()
+        self.answers['hearth-link-settings status'] = (1, 'error: it isn\'t running\n', '')
+        self.assertEqual(rows(self.blocks(pg))['Your devices aren\'t answering']['controls'][0]['id'], 'start')
 
     # ---- Printers
     def printers(self):

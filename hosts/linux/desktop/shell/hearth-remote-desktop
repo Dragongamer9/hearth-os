@@ -22,6 +22,7 @@ Not settings, never in that file:
   hearth-remote-desktop start                  turn it on again after Sunshine was stopped (what "on" does, saved as is)
   hearth-remote-desktop pin PIN [NAME]         Moonlight's 4 numbers, sent to Sunshine on this PC
   hearth-remote-desktop unpair UUID            that device can't stream anymore (it can pair again)
+  hearth-remote-desktop stop                   ends what's being streamed now
   hearth-remote-desktop check [IP]             tailscale ping that device (the one streaming when not given)
   hearth-remote-desktop session start|end      Sunshine's prep command (each stream's start and end); always exits 0
   hearth-remote-desktop gate                   Sunshine's ExecStartPre while Tailscale only: waits for the rule
@@ -541,6 +542,12 @@ def unpair(uuid):
     if not re.fullmatch(r'[A-Za-z0-9-]{1,64}', uuid or ''):
         raise Fail('Not a device Sunshine knows')
     api('POST', '/api/clients/unpair', {'uuid': uuid}, login=creds())
+    return {'ok': True}
+
+
+def stop_now():
+    """Ends what's being streamed now: Sunshine closes it, and whoever was playing is back in Moonlight. They can come back."""
+    api('POST', '/api/apps/close', {}, login=creds())
     return {'ok': True}
 
 
@@ -1218,6 +1225,8 @@ def main(argv):
             res = status()
         elif len(a) == 3 and a[0] == 'set':
             res = set_cmd(a[1], a[2])
+        elif a == ['stop']:
+            res = stop_now()
         elif a == ['start']:
             turn_on()
             res = {'ok': True}

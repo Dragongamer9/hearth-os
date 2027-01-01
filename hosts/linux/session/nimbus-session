@@ -761,11 +761,14 @@ run_brackhorn() {
     [ -f "$SHARE/desktop/shell/hearth-desktop-tell" ] && { sh "$SHARE/desktop/shell/hearth-desktop-tell" >>"$LOG" 2>&1 & }
     # (one sound for both ears, the reader, other programs' text and contrast: as Settings, Accessibility has them)
     timeout 10 systemctl --user --no-block start brackhorn-access.service >/dev/null 2>&1
+    # (a controller that's turned on: nothing, a question or Game Mode, as Settings, Game Mode has it)
+    onpad=""; [ -n "$game" ] && [ -f "$SHARE/desktop/shell/hearth-on-controller" ] && { python3 "$SHARE/desktop/shell/hearth-on-controller" >>"$LOG" 2>&1 & onpad=$!; }
   elif kill -0 "$bpid" 2>/dev/null && [ ! -s "$NEXT" ]; then
     log "brackhorn: not up after ${BRACKHORN_UP_SECS}s; ending it"
     kill -TERM "$bpid" 2>/dev/null; sleep 3; kill -KILL "$bpid" 2>/dev/null
   fi
   wait "$bpid"; rc=$?
+  [ -n "$onpad" ] && kill "$onpad" 2>/dev/null; onpad=""
   log "brackhorn ended (code $rc)"
   { [ -s "$NEXT" ] || { [ "$up" = 1 ] && [ "$rc" = 0 ]; }; } && return "$rc"
   tail -n 12 "$blog" | cut -c1-240 | sed 's/^/    /' >>"$LOG"

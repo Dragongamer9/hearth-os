@@ -600,6 +600,9 @@ impl Node {
         Ok(g)
     }
 
+    /// Games go between this device and that one. (The switch is for your own; a friend's device is paired for nothing else.)
+    fn copies_with(&self, peer: &str) -> bool { crate::lock(&self.cfg).copies || !crate::lock(&self.peers).is_mine(peer) }
+
     async fn serve_chunks(self: &Arc<Self>, peer: &str, req: &Value, s: &mut iroh::endpoint::SendStream) -> Result<(), String> {
         let gid = req["game"].as_str().unwrap_or("");
         let game = self.local_game(peer, gid).await?;
@@ -631,6 +634,7 @@ impl Node {
                 Ok(json!({"name": self.name(), "signedIn": si, "relay": relay, "kind": self.kind, "family": self.family_hello(peer)}))
             }
             "games" => {
+                if !self.copies_with(peer) { return Ok(json!({"games": []})); }
                 let home = self.home.clone();
                 let list = tokio::task::spawn_blocking(move || {
                     let mut l = crate::games::list(&home);
@@ -640,6 +644,7 @@ impl Node {
                 Ok(json!({"games": list}))
             }
             "manifest" => {
+                if !self.copies_with(peer) && !crate::storage::is_special(req["game"].as_str().unwrap_or("")) { return Err(format!("{} keeps its games to itself: on it, turn on Settings › Your devices › Games", self.name())); }
                 let game = self.local_game(peer, req["game"].as_str().unwrap_or("")).await?;
                 let prefix = req["prefix"] == true;
                 let mut m = tokio::task::spawn_blocking(move || crate::xfer::manifest_for(&game, prefix)).await.map_err(|e| e.to_string())??;
@@ -1220,6 +1225,7 @@ impl Node {
                 let peer = s("peer")?;
                 if !crate::lock(&self.peers).is_paired(&peer) { return Err("Not a paired device".into()); }
                 let gid = s("game")?;
+                if !self.copies_with(&peer) && !crate::storage::is_special(&gid) { return Err("Turn on Settings › Your devices › Games first".into()); }
                 // The game as the other device listed it.
                 let listed = crate::lock(&self.remote_games).get(&peer).and_then(|(_, v)| v["games"].as_array().and_then(|l| l.iter().find(|g| g["id"] == gid.as_str()).cloned()));
                 let game = match listed { Some(g) => g, None => json!({"id": gid, "title": a["title"].as_str().unwrap_or(&gid), "store": gid.split(':').next().unwrap_or("")}) };

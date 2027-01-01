@@ -120,6 +120,10 @@ pub struct Config {
     pub network_auto: Option<bool>,
     /// "Receive files from my devices" (files.rs): on unless turned off. Only your own devices can send.
     pub files_receive: bool,
+    /// Each file that comes is asked about first (files.rs): off unless turned on.
+    pub files_ask: bool,
+    /// Your own devices get a game from this one, and this one from them, instead of downloading it: on unless turned off.
+    pub copies: bool,
     /// "Let my devices use this PC's internet" (exit.rs): off until you turn it on.
     pub exit_offer: bool,
     /// "Use <PC>'s internet" (exit.rs): the id of your own PC this device sends its internet through, "" for none.
@@ -134,7 +138,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, network: false, network_auto: None, files_receive: true, exit_offer: false, exit_use: String::new(), unreadable: false }
+        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, network: false, network_auto: None, files_receive: true, files_ask: false, copies: true, exit_offer: false, exit_use: String::new(), unreadable: false }
     }
 }
 
@@ -197,6 +201,8 @@ impl Config {
         if self.relay == Relay::Custom && self.relay_url.is_empty() { return Err("Enter your relay's address first".into()); }
         if let Some(b) = a.get("alwaysAccept").and_then(Value::as_bool) { self.always_accept = b; }
         if let Some(b) = a.get("sync").and_then(Value::as_bool) { self.sync = b; }
+        if let Some(b) = a.get("filesAsk").and_then(Value::as_bool) { self.files_ask = b; }
+        if let Some(b) = a.get("copies").and_then(Value::as_bool) { self.copies = b; }
         if let Some(b) = a.get("clipboard").and_then(Value::as_bool) { self.clipboard = b; }
         if let Some(b) = a.get("tailscale").and_then(Value::as_bool) { self.tailscale = b; }
         if let Some(b) = a.get("remoteSettings").and_then(Value::as_bool) { self.remote_settings = b; }
@@ -217,7 +223,7 @@ impl Config {
     }
     pub fn to_json(&self) -> Value {
         json!({"name": self.display_name(), "customName": self.name, "relay": self.relay, "relayUrl": self.relay_url, "alwaysAccept": self.always_accept,
-               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds, "remoteSettings": self.remote_settings, "network": self.network, "networkAuto": self.network_auto != Some(false), "filesReceive": self.files_receive})
+               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds, "remoteSettings": self.remote_settings, "network": self.network, "networkAuto": self.network_auto != Some(false), "filesReceive": self.files_receive, "filesAsk": self.files_ask, "copies": self.copies})
     }
 }
 

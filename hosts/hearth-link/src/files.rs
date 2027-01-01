@@ -125,6 +125,32 @@ fn keep(list: &mut Vec<Value>, v: Value) {
     list.truncate(KEEP);
 }
 
+/// How long somebody has to say yes to a file before it's turned away (the sender waits a little longer than this).
+const ASK_FOR: Duration = Duration::from_secs(90);
+
+/// Asks on the screen whether a file may come. No answer, or nothing here that can ask, is a no.
+fn may_it_come(from: &str, name: &str, size: u64) -> bool {
+    let program = std::env::var("HEARTH_LINK_ASK").unwrap_or_else(|_| "notify-send".into());
+    let wait = format!("{}", ASK_FOR.as_millis());
+    let child = std::process::Command::new(program)
+        .args(["--wait", "-a", "Hearth", "-t", &wait, "-A", "yes=Take it", "-A", "no=No", &format!("{from} is sending {name}"), &size_words(size)])
+        .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn();
+    let Ok(mut child) = child else { return false };
+    let by = std::time::Instant::now() + ASK_FOR;
+    while std::time::Instant::now() < by {
+        match child.try_wait() {
+            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+            _ => break,
+        }
+    }
+    let _ = child.kill();
+    use std::io::Read;
+    let mut said = String::new();
+    if let Some(mut out) = child.stdout.take() { let _ = out.read_to_string(&mut said); }
+    let _ = child.wait();
+    said.trim() == "yes"
+}
+
 fn notify(title: String, body: String) {
     if std::env::var_os("HEARTH_LINK_NO_NOTIFY").is_some() {
         return;
@@ -291,6 +317,12 @@ impl Node {
                 return Err(format!("{me} hasn't room for it ({} free, {} needed)", size_words(free), size_words(size)));
             }
         }
+        if crate::lock(&self.cfg).files_ask {
+            let (from, name) = (from.clone(), name.clone());
+            if !tokio::task::spawn_blocking(move || may_it_come(&from, &name, size)).await.unwrap_or(false) {
+                return Err(format!("{me} didn't take it: nobody there said yes"));
+            }
+        }
         let part = dir.join(format!(".{}.{}.hearth-part", name, crate::hex(&crate::random_bytes::<4>())));
         let got = async {
             use tokio::io::AsyncWriteExt;
@@ -332,6 +364,24 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_comes_only_after_a_yes() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("hearth-link-ask-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        for (says, comes) in [("yes", true), ("no", false), ("", false)] {
+            let p = d.join("ask");
+            std::fs::write(&p, format!("#!/bin/sh\necho {says}\n")).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+            // (only this test reads it)
+            std::env::set_var("HEARTH_LINK_ASK", &p);
+            assert_eq!(may_it_come("Kit", "a.txt", 5), comes, "{says}");
+        }
+        std::env::set_var("HEARTH_LINK_ASK", d.join("not-there"));
+        assert!(!may_it_come("Kit", "a.txt", 5), "nothing here can ask");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn a_name_never_names_a_folder_a_hidden_file_or_nothing() {

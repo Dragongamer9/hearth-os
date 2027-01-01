@@ -1,0 +1,124 @@
+#!/usr/bin/python3
+"""hearth-on-controller: what happens when a controller is turned on while the desktop is up (Settings, Game Mode): nothing, a question, or Game Mode.
+
+The choice is HEARTH_ON_CONTROLLER=nothing|ask|game in ~/.config/nimbus/session.conf, read each time one comes; no line means nothing. It sleeps in
+the kernel until something is plugged in or connects (no looking again and again), leaves controllers that were there already alone, and keeps quiet
+while a game or a movie is open. The session starts it with the desktop and ends it with the desktop."""
+import ctypes
+import glob
+import json
+import os
+import re
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+DEV = os.environ.get('HEARTH_PAD_DEV', '/dev/input')
+SYS = os.environ.get('HEARTH_PAD_SYS', '/sys/class/input')
+CONF = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'nimbus', 'session.conf')
+BTN_SOUTH, EV_ABS = 0x130, 0x03
+QUIET = 20.0                                          # (one controller is several devices, and comes back after a hiccup)
+CREATE, MOVED_TO = 0x100, 0x80
+
+
+def choice():
+    try:
+        with open(CONF, encoding='utf-8', errors='replace') as f:
+            m = re.findall(r'^\s*HEARTH_ON_CONTROLLER=["\']?(\w+)', f.read(), re.M)
+    except OSError:
+        return 'nothing'
+    return m[-1] if m and m[-1] in ('ask', 'game') else 'nothing'
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def has(words, bit):
+    """A bit of the kernel's list: 64 a word, the highest word first."""
+    l = words.split()
+    n = bit // 64
+    return n < len(l) and bool(int(l[-1 - n], 16) >> (bit % 64) & 1)
+
+
+def controller(event):
+    """Its name when it's one somebody holds (ours that stand in for a keyboard or a mouse aren't)."""
+    d = os.path.join(SYS, event, 'device')
+    name = read(d + '/name')
+    if name.startswith(('Hearth ', 'Brackhorn ')):
+        return ''
+    return (name or 'A controller') if has(read(d + '/capabilities/key'), BTN_SOUTH) and has(read(d + '/capabilities/ev'), EV_ABS) else ''
+
+
+def busy():
+    """A game or a movie is open, as the desktop says it. When it doesn't answer, nothing is asked."""
+    rt, name = os.environ.get('XDG_RUNTIME_DIR') or '', os.path.basename(os.environ.get('WAYLAND_DISPLAY') or '')
+    at = glob.glob(os.path.join(rt, 'brackhorn-%s.settings' % (name or '*')))
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(8)
+            s.connect(at[0])
+            s.sendall(b'{"watch": true}\n')
+            return json.loads(s.makefile(encoding='utf-8').readline()).get('busy') is not False
+    except (OSError, ValueError, IndexError):
+        return True
+
+
+def go():
+    print('going to Game Mode', flush=True)
+    subprocess.Popen([os.environ.get('HEARTH_NIMBUS_MODE', 'nimbus-mode'), 'game'], stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def ask():
+    try:
+        r = subprocess.run(['notify-send', '--wait', '-a', 'Game Mode', '-i', 'input-gaming', '-t', '20000', '-A', 'go=Go to Game Mode', '-A', 'no=Stay here',
+                            'Controller connected', 'Go to Game Mode? Apps that are open close first.'], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        print('the question couldn\'t be shown: %s' % type(e).__name__, flush=True)
+        return
+    print('asked: %s' % (r.stdout.strip() or 'no answer'), flush=True)
+    if r.stdout.strip() == 'go':
+        go()
+
+
+def came(event, last, now):
+    """Something new is in /dev/input: does what was chosen. Gives back when it last did something."""
+    if not controller(event) or now - last < QUIET:
+        return last
+    what = choice()
+    if what == 'nothing':
+        return last
+    if busy():
+        print('a controller came while a game or a movie is open: nothing is said', flush=True)
+        return now
+    go() if what == 'game' else ask()
+    return time.monotonic()
+
+
+def main():
+    libc = ctypes.CDLL(None, use_errno=True)
+    fd = libc.inotify_init1(0o2000000)
+    if fd < 0 or libc.inotify_add_watch(fd, DEV.encode(), CREATE | MOVED_TO) < 0:
+        print('%s can\'t be watched' % DEV, flush=True)
+        return 1
+    last = -QUIET
+    while True:
+        data = os.read(fd, 65536)
+        at = 0
+        while at + 16 <= len(data):
+            _, _, _, n = struct.unpack_from('iIII', data, at)
+            name = data[at + 16:at + 16 + n].rstrip(b'\0').decode(errors='replace')
+            at += 16 + n
+            if re.fullmatch(r'event\d+', name):
+                time.sleep(0.3)                        # (the kernel fills in what it is a moment later)
+                last = came(name, last, time.monotonic())
+
+
+if __name__ == '__main__':
+    sys.exit(main())

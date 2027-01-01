@@ -28,6 +28,7 @@ import time
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import hearth_panel_ours  # noqa: E402
 import hearth_panel_pages  # noqa: E402
 import hearth_settings_io as sio  # noqa: E402
 
@@ -49,9 +50,10 @@ def beside(name):
     return m
 
 
-def run(cmd, input=None, timeout=20):
+def run(cmd, input=None, timeout=20, hand=None):
+    """`hand`: what one of our programs reads from HEARTH_INPUT (a code, never on its command line)."""
     try:
-        p = subprocess.run(cmd, input=input, capture_output=True, text=True, errors='replace', timeout=timeout, env=dict(os.environ, LC_ALL='C.UTF-8'),
+        p = subprocess.run(cmd, input=input, capture_output=True, text=True, errors='replace', timeout=timeout, env=dict(os.environ, LC_ALL='C.UTF-8', **({} if hand is None else {'HEARTH_INPUT': hand})),
                            **({} if input is not None else {'stdin': subprocess.DEVNULL}))
         return p.returncode, p.stdout, p.stderr
     except (OSError, subprocess.SubprocessError) as e:
@@ -1193,6 +1195,7 @@ class Me:
 
 
 PAGES.update(hearth_panel_pages.pages(Me()))
+PAGES.update(hearth_panel_ours.pages(Me()))
 
 
 # ------------------------------------------------------------------ the line to Settings

@@ -17,6 +17,7 @@ through `hearth-link call` (its socket, only this user's).
   hearth-link-settings share ID KEY on|off    a family member's device's switches on this device (KEY: status,
                                               library, saves, storage, backup; all but status only on the family
                                               member's own device)
+  hearth-link-settings accept ID on|off       games it sends start without asking
   hearth-link-settings wake ID                wake that device (a family member's device, or Hearth Storage)
   hearth-link-settings remote ID              that device's remote desktop: on or not, its name for Moonlight
   hearth-link-settings remote-pin ID [NAME]   Moonlight's 4 numbers (on stdin) sent to that device's remote desktop
@@ -24,7 +25,9 @@ through `hearth-link call` (its socket, only this user's).
                                               by itself (a PIN Hearth makes, never shown) and streams its desktop
   hearth-link-settings unpair ID
   hearth-link-settings set KEY VALUE          KEY: name, sync, alwaysAccept, relay, relayUrl, clipboard (on|off:
-                                              the clipboard's text with your own devices, off by default),
+                                              the clipboard's text with your own devices, off by default), filesAsk
+                                              (on|off: each file that comes is asked about first), copies (on|off:
+                                              your devices get games from each other),
                                               tailscale (on|off: pair your devices on the same Tailscale account
                                               by themselves, on by default)
   hearth-link-settings net-status | net-check the Hearth network: its state now; each of your devices asked
@@ -75,7 +78,7 @@ import sys
 
 BIN = os.environ.get('HEARTH_LINK_BIN', '/usr/bin/hearth-link')
 ID_RE = re.compile(r'^[0-9a-f]{16,64}(@\S{1,300})?$')
-KEYS = {'name': str, 'sync': bool, 'alwaysAccept': bool, 'relay': str, 'relayUrl': str, 'clipboard': bool, 'tailscale': bool}
+KEYS = {'name': str, 'sync': bool, 'alwaysAccept': bool, 'relay': str, 'relayUrl': str, 'clipboard': bool, 'tailscale': bool, 'filesAsk': bool, 'copies': bool}
 STORAGE_KEYS = ('server', 'away', 'smb', 'archive', 'backups', 'media', 'backupSaves', 'backupShots', 'savesFollow')
 SHARE_RE = re.compile(r'^[0-9a-f]{4,32}$')
 SWITCHES = ('status', 'library', 'saves', 'storage', 'backup')
@@ -180,6 +183,8 @@ def request(argv, stdin=''):
         if len(rest) == 2:
             a['name'] = rest[1][:40]
         return 'peer.remote.pin', a
+    if cmd == 'accept' and len(rest) == 2 and rest[1] in ('on', 'off'):
+        return 'peer.set', {'id': device(rest[0]), 'alwaysAccept': rest[1] == 'on'}
     simple = {'status': 'status', 'pair-open': 'pair.open', 'pair-close': 'pair.close', 'sync': 'sync.now', 'ai-status': 'ai.status'}
     # Settings › AI: stop one paired device using this PC's AI, or let it again; share this PC's AI on or off.
     if cmd in ('ai-stop', 'ai-allow') and len(rest) == 1:
