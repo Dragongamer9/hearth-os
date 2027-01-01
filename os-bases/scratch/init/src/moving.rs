@@ -549,10 +549,30 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, 
     (stops, stays, words)
 }
 
+/// What the start-up partition and the two systems take of this much room (install.rs, `divide`).
+fn systems(room: u64) -> u64 {
+    match room {
+        r if r >= 120 * GIB => 25 * GIB,
+        r if r >= 64 * GIB => 17 * GIB,
+        _ => SYSTEMS,
+    }
+}
+
+/// Does what a home server keeps outside the home folders fit in this much room, beside Brackhorn's own?
+fn fits(room: u64, server: u64) -> bool {
+    room.saturating_sub(systems(room) + FILES / 2) >= server
+}
+
+/// The room Brackhorn is given: what it always gets, and what a home server keeps with a quarter more, to grow in.
+fn wanted(server: u64) -> u64 {
+    let more = ROOM + (server + server / 4).div_ceil(GIB) * GIB;
+    more + systems(more + 16 * GIB) - SYSTEMS
+}
+
 /// How much of the file system's end is asked for. None: there isn't enough room.
-pub fn how_much(free: u64) -> Option<u64> {
+pub fn how_much(free: u64, server: u64) -> Option<u64> {
     match free.checked_sub(LEFT)? {
-        r if r >= ROOM => Some(ROOM),
+        r if r >= wanted(server) => Some(wanted(server)),
         r if r >= LEAST => Some(r / GIB * GIB),
         _ => None,
     }
@@ -623,7 +643,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
             let free = btrfs::free(at, o.sup.total).unwrap_or(0);
             let there = free_beside(o).max(slack(o));
             v["free"] = free.into();
-            v["take"] = match (there >= LEAST, how_much(free)) {
+            v["take"] = match (there >= LEAST, how_much(free, 0)) {
                 (true, _) => 0u64.into(),
                 (_, Some(n)) => n.into(),
                 _ => {
@@ -648,9 +668,12 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 if let Err(e) = b.server.accounts(p, g, s) {
                     stops.push(format!("{e}."));
                 }
-                let room = v["take"].as_u64().unwrap_or(0).max(there).saturating_sub(SYSTEMS + FILES / 2);
-                if b.server.bytes() > room {
-                    stops.push(format!("The home server's own files ({} GB, outside your folders) don't fit in the room Brackhorn would get.", b.server.bytes().div_ceil(1_000_000_000)));
+                // (the owner's own PC: 46 GB of them and 492 GB free, and it was sent away because the room asked for was always the same)
+                if let (Some(1..), Some(n)) = (v["take"].as_u64(), how_much(free, b.server.bytes())) {
+                    v["take"] = n.into();
+                }
+                if !fits(v["take"].as_u64().unwrap_or(0).max(there), b.server.bytes()) {
+                    stops.push(format!("The home server's own files ({} GB, outside your folders) don't fit in the room Brackhorn would get: {} GB more has to be free on it.", b.server.bytes().div_ceil(1_000_000_000), (wanted(b.server.bytes()) + LEFT).saturating_sub(free).div_ceil(1_000_000_000).max(1)));
                 }
                 let (st, sy, apps) = what_stays(at, &var, &b);
                 let mut sy_more = Vec::new();
@@ -852,14 +875,14 @@ fn put_aside(o: &Old, top: &Path, flatpak: bool, server: &[String]) -> R<Option<
 }
 
 /// Makes room at the end of Debian's partition. The file system gets smaller first, then its partition.
-fn make_room(o: &Old, top: Open) -> R<()> {
+fn make_room(o: &Old, top: Open, server: u64) -> R<()> {
     let (ss, mut total) = (o.table.sector, o.sup.total);
     if free_beside(o) >= LEAST {
         return Ok(());
     }
     if slack(o) < LEAST {
         let free = btrfs::free(&top.0, o.sup.total).unwrap_or(0);
-        let mut take = how_much(free).ok_or("there isn't enough room on the drive")?;
+        let mut take = how_much(free, server).ok_or("there isn't enough room on the drive")?;
         stage("room", 8.0, "Making room beside Hearth OS on Debian");
         loop {
             let to = (total - take) / MIB * MIB;
@@ -869,7 +892,7 @@ fn make_room(o: &Old, top: Open) -> R<()> {
                     break;
                 }
                 // What's at the end doesn't fit in front of it: with less asked for, it may.
-                Err(e) if e.raw_os_error() == Some(libc::ENOSPC) && take > LEAST => take = LEAST.max(take - 4 * GIB),
+                Err(e) if e.raw_os_error() == Some(libc::ENOSPC) && take > LEAST && fits(LEAST.max(take - 4 * GIB), server) => take = LEAST.max(take - 4 * GIB),
                 Err(e) if e.raw_os_error() == Some(libc::ENOSPC) => return Err("what's on the drive can't be moved together enough to make room. Nothing of yours was changed; with more free space on it, it works".into()),
                 Err(e) => return Err(format!("room can't be made on the drive ({e}). Nothing of yours was changed")),
             }
@@ -941,7 +964,7 @@ fn go(o: &Old, v: &Value, src: &install::Source) -> R<Value> {
         let _held = install::hold(&disk);
         let top = Open::top(&o.dev, true)?;
         let note = put_aside(o, &top.0, b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), &if b.home.as_ref().is_some_and(|h| h.server.is_some()) { b.people.iter().map(|p| p.name.clone()).collect() } else { Vec::new() })?;
-        make_room(o, top)?;
+        make_room(o, top, b.server.bytes())?;
         note
     };
     p.from = Some(b);
@@ -1717,12 +1740,27 @@ mod tests {
 
     #[test]
     fn room_is_asked_for_only_when_debian_keeps_enough() {
-        assert_eq!(how_much(500 * GIB), Some(ROOM));
-        assert_eq!(how_much(LEFT + LEAST), Some(LEAST));
-        assert_eq!(how_much(LEFT + LEAST - 1), None);
-        assert_eq!(how_much(0), None);
+        assert_eq!(how_much(500 * GIB, 0), Some(ROOM));
+        assert_eq!(how_much(LEFT + LEAST, 0), Some(LEAST));
+        assert_eq!(how_much(LEFT + LEAST - 1, 0), None);
+        assert_eq!(how_much(0, 0), None);
         install::divide(LEAST, 1300 * MIB, FILES).unwrap();
         install::divide(ROOM, 1300 * MIB, FILES).unwrap();
+    }
+
+    #[test]
+    fn a_home_server_gets_room_for_what_it_keeps() {
+        for gb in [1u64, 5, 20, 46, 60, 100, 400] {
+            let server = gb * 1_000_000_000;
+            let take = how_much(2000 * GIB, server).unwrap();
+            let data = install::divide(take, 1300 * MIB, FILES).unwrap().2;
+            assert!(fits(take, server) && data >= server + server / 4 + FILES, "{gb} GB in {take}: {data}");
+        }
+        // His PC, Jan 1, 2027: 492 GB free, 46 of them the server's.
+        assert!(fits(how_much(492_000_000_000, 46_000_000_000).unwrap(), 46_000_000_000));
+        // Too little is said, never squeezed.
+        assert!(!fits(how_much(60 * GIB, 46_000_000_000).unwrap(), 46_000_000_000));
+        assert_eq!(wanted(0), ROOM);
     }
 
     #[test]
