@@ -368,7 +368,7 @@ Every item in the live list, how it's put in here, and what it lacked, is in `ap
 - **`.deb` and `.rpm` files**: opening one says it's for another system, and what to use instead. There's no button to install it.
 - **Home server** (Ollama, Jellyfin, Podman's apps, the AI engines): their services are in, off until turned on. Sharing folders with Windows
   PCs is the programs part's (Samba); drive health (smartctl) and UPSes (nut) aren't here yet.
-- **`.hearth`**, Hearth's own package: designed on `hearth-extra` in `apps/HEARTH-PACKAGE.md`, not built (the owner wants pictures first).
+- **`.brackhorn`**, Brackhorn's own package: designed on `hearth-extra` in `apps/BRACKHORN-PACKAGE.md`, not built (the owner wants pictures first).
 - **Tried** by `checks.d/57-store.sh` and `tests.d/52-store.sh`: real items from the live list, over the internet, in the started system.
 
 ## Secure Boot (not done: what it would take, Dec 26, 2026)

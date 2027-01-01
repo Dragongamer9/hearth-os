@@ -606,6 +606,11 @@ mod store_apps {
         let newer = br#"{"extras": [{"id": "restic", "name": "restic", "kind": "app", "settings": "hs-backups", "part": {"id": "restic", "version": "99.1", "os": "scratch", "path": "restic", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
             {"id": "rclone", "name": "rclone", "kind": "app", "part": {"id": "rclone", "version": "99.1", "os": "1.18", "path": "rclone", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}}]}"#;
         add_extras(&mut apps, &own, Some(newer), "scratch");
+        let later = br#"{"extras": [{"id": "later", "name": "Later", "kind": "app", "part": {"id": "later", "version": "1", "os": "scratch", "path": "later", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}},
+            {"id": "elsewhere", "name": "Elsewhere", "kind": "app", "part": {"id": "elsewhere", "version": "1", "os": "7", "path": "e", "system": true, "url": "https://x/r", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}}]}"#;
+        let mut more = Vec::new();
+        add_extras(&mut more, &own, Some(later), "scratch");
+        assert!(more.iter().any(|e| e.id == "later") && !more.iter().any(|e| e.id == "elsewhere"), "new ones of the signed list, for this system");
         settle(&mut apps, |_| false);
         let e = |id: &str| apps.iter().find(|e| e.id == id).unwrap().clone();
         assert!(["tailscale", "podman", "syncthing", "ludusavi", "restic", "rclone"].iter().all(|i| e(i).kind == Kind::Store && e(i).part.unwrap().system && !e(i).settings.is_empty()));
@@ -712,7 +717,10 @@ fn add_extras(apps: &mut Vec<Entry>, own: &[u8], signed: Option<&[u8]>, hearth: 
         let v: Value = serde_json::from_slice(b).unwrap_or(Value::Null);
         v.get("extras").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| Entry::from_json(x, false)).filter(|e| e.kind == Kind::Store && e.part.as_ref().is_some_and(|p| p.system)).collect()).unwrap_or_default()
     };
-    let (own, new) = (read(own), signed.map(read).unwrap_or_default());
+    let (mut own, new) = (read(own), signed.map(read).unwrap_or_default());
+    // One that came after this system did (Developer tools, Jan 1, 2027) is there to Get as well.
+    let later: Vec<Entry> = new.iter().filter(|n| !own.iter().any(|o| o.id == n.id) && n.part.as_ref().is_some_and(|p| crate::parts::fits(&p.os, hearth))).cloned().collect();
+    own.extend(later);
     for e in own {
         let version = |e: &Entry| e.part.as_ref().map(|p| p.version.clone()).unwrap_or_default();
         let e = new.iter().find(|n| n.id == e.id && crate::newer(&version(n), &version(&e)) && n.part.as_ref().is_some_and(|p| crate::parts::fits(&p.os, hearth))).cloned().unwrap_or(e);
