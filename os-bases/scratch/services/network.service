@@ -5,6 +5,8 @@ needs = dbus
 after = firewall, system, wifi, polkit
 before-run = -/bin/hearth-devices wait
 before-run = /bin/sh -c "mkdir -p /run/NetworkManager /var/lib/NetworkManager/system-connections; chmod 700 /var/lib/NetworkManager/system-connections"
+# (a Wi-Fi that was joined on another PC, with the same stick or a drive that moved, was only for that PC's Wi-Fi by name)
+before-run = -/usr/libexec/nimbus/hearth-wifi-anywhere
 run = /bin/hearth-sys run root net_admin,net_raw,net_bind_service,net_broadcast,chown,dac_override,fowner,kill,setuid,setgid,setpcap,sys_chroot -- /bin/NetworkManager --no-daemon
 ready = bus org.freedesktop.NetworkManager
 restart = always

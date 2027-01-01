@@ -219,6 +219,10 @@ true
 const HARDWARE_SH: &str = r##"
 SYS=${SYS:-/sys}
 echo "maker: $(cat "$SYS/class/dmi/id/sys_vendor" 2>/dev/null) | model: $(cat "$SYS/class/dmi/id/product_name" 2>/dev/null) | family: $(cat "$SYS/class/dmi/id/product_family" 2>/dev/null) | firmware: $(cat "$SYS/class/dmi/id/bios_vendor" "$SYS/class/dmi/id/bios_version" 2>/dev/null | tr '\n' ' ')"
+echo "board: $(cat "$SYS/class/dmi/id/board_vendor" 2>/dev/null) $(cat "$SYS/class/dmi/id/board_name" 2>/dev/null)"
+echo "--- USB devices (maker:kind, what it says it is)"
+for d in "$SYS"/bus/usb/devices/*; do [ -f "$d/idVendor" ] && echo "${d##*/}: $(cat "$d/idVendor"):$(cat "$d/idProduct") $(cat "$d/manufacturer" 2>/dev/null) $(cat "$d/product" 2>/dev/null)"; done
+echo "--- lights the kernel has"; ls "$SYS/class/leds" 2>/dev/null | grep -vE 'input[0-9]+::|phy|mmc' | tr '\n' ' '; echo
 echo "--- sound cards"; cat /proc/asound/cards 2>/dev/null || echo "none"
 for d in "$SYS"/bus/pci/devices/*; do
   case "$(cat "$d/class" 2>/dev/null)" in 0x0401*|0x0403*|0x0480*) echo "sound chip ${d##*/}: $(cat "$d/vendor"):$(cat "$d/device"), driver $(basename "$(readlink "$d/driver" 2>/dev/null)")";; esac
@@ -935,8 +939,12 @@ mod tests {
         }
         put("bus/acpi/devices/DLGS7219:00/status", "15\n");
         put("bus/i2c/devices/i2c-GTCH7503:00/name", "x");
+        put("class/dmi/id/board_vendor", "Some Maker\n");
+        put("class/dmi/id/board_name", "B760\n");
+        for (k, v) in [("idVendor", "048d\n"), ("idProduct", "5702\n"), ("product", "Lights\n")] { put(&format!("bus/usb/devices/1-9/{k}"), v); }
+        for l in ["ally:rgb:joystick_rings", "input3::capslock"] { put(&format!("class/leds/{l}/brightness"), "0"); }
         let out = sh(&format!("SYS='{}'; {HARDWARE_SH}", d.path().display()));
-        for want in ["maker: HP", "0000:00:0e.0: 0x8086:0x3198", "DLGS7219:00 (status 15)", "i2c-GTCH7503:00: driver none"] {
+        for want in ["maker: HP", "0000:00:0e.0: 0x8086:0x3198", "DLGS7219:00 (status 15)", "i2c-GTCH7503:00: driver none", "board: Some Maker B760", "1-9: 048d:5702", "Lights", "ally:rgb:joystick_rings"] {
             assert!(out.contains(want), "{want} not in {out}");
         }
     }

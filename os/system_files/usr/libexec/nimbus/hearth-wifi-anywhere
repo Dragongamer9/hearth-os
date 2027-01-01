@@ -1,0 +1,13 @@
+#!/bin/sh
+# Saved Wi-Fi networks work with whatever Wi-Fi this PC has. NetworkManager ties one to the name of the Wi-Fi it was joined with (wlp1s0), and on
+# another PC, from the same stick or with the drive moved, it then couldn't be joined. Only the line with a name that isn't here goes; the password
+# and everything else stay. A network this PC gives out itself (ap) is left alone. Run before NetworkManager starts.
+D="${1:-/var/lib/NetworkManager/system-connections}"; HERE="${2:-/sys/class/net}"
+for f in "$D"/*.nmconnection; do
+  [ -f "$f" ] && grep -qxE 'type=(wifi|802-11-wireless)' "$f" && ! grep -qx 'mode=ap' "$f" || continue
+  name="$(sed -n 's/^interface-name=//p' "$f" | head -1)"
+  [ -n "$name" ] && [ ! -e "$HERE/$name" ] || continue
+  new="$D/.$$.new"
+  (umask 077; sed '/^interface-name=/d' "$f" > "$new") && [ -s "$new" ] && mv -f "$new" "$f" || rm -f "$new"
+done
+exit 0
