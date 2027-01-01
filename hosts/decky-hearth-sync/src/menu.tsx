@@ -34,9 +34,9 @@ const Icon = ({ name }: { name: string }) => (
   <svg width="20" height="20" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[name]} /></svg>
 );
 /** The Brackhorn: a horned head, front on. One half, then the other. */
-export const Mark = ({ size }: { size: number }) => {
+export const Mark = ({ size, color = C.accent }: { size: number; color?: string }) => {
   const half = "M78 84C50 88 24 72 18 38 17 28 20 18 26 10 28 36 42 54 66 58 76 60 84 62 90 66zM97 66 72 78 50 96 70 106 78 134 88 164 97 176z";
-  return <svg width={size} height={size} viewBox="0 0 200 200" fill={C.accent}><path d={half} /><path d={half} transform="translate(200 0) scale(-1 1)" /></svg>;
+  return <svg width={size} height={size} viewBox="0 0 200 200" fill={color}><path d={half} /><path d={half} transform="translate(200 0) scale(-1 1)" /></svg>;
 };
 
 export const clock = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
