@@ -1,4 +1,4 @@
-# The Developer tools for the Store (os-bases/scratch/devtools): made from a finished run (RUN), and used inside its system. Nothing is published here.
+# The Developer tools for the Store (os-bases/scratch/devtools): they are made from a finished run (RUN), and used inside its system. Nothing is published here.
 name: Brackhorn OS, the Developer tools
 on:
   workflow_dispatch:
