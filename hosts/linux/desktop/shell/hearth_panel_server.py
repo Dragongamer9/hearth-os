@@ -82,12 +82,20 @@ def pages(p):
         t = re.sub(r'\b(\d\d:\d\d)\b', lambda m: clock(m.group(1)), t).replace('Jellyfin', 'a movie').replace(' W', ' watts')
         return t[:1].upper() + t[1:]
 
+    WHEN = ('ask', 'away', 'always')
+
+    def said(who, write):
+        """Who may do what with a folder (You, Dad and Kit can change it)."""
+        names = ['You'] + list(who)
+        return '%s can %s it.' % (' and '.join([', '.join(names[:-1]), names[-1]] if len(names) > 1 else names), 'change' if write else 'look at')
+
     class Server(p.Page):
         every = 8.0
 
         def open(self):
             self.view, self.open_row, self.pick, self.busy, self.rule, self.all, self.adding = '', '', None, '', [0, 0], False, None
             self.list, self.where = [], []
+            self.desk = p.Desk()
 
         def blocks(self):
             self.ids = {}
@@ -106,9 +114,10 @@ def pages(p):
             top = 'One moment' if self.busy else 'On%s. %s running. %s' % (since, many(v.get('running') or 0, 'thing'), 'Nothing needs you.' if not bad else '%s needs a look.' % bad[0]['name']) if on else \
                 'Off. Turning it on brings back what was on before.' if held else 'Off. Turn on a service below, and it\'s on.'
             link = v.get('link') or ''
+            comes = (self.desk.view() or {}).get('server_screen')       # (an older desktop doesn't know it, so the choice isn't there)
             out = [card(row('Home server', top, switch('all', on, idle and (on or held)), icon='server'),
                         row('Open it on another device', 'Only your own devices can reach it' if link else 'Turn on Files on the web, and this PC gets a link for your other devices', button('link', 'Copy the link', able=bool(link))),
-                        row('Show the server screen', 'What it\'s doing, across the whole screen', button('screen', 'Show it')))]
+                        row('Show the server screen', 'What it\'s doing, across the whole screen', *([choice('comes', ['When I ask', 'When nobody\'s here', 'Always'], WHEN.index(comes))] if comes in WHEN else []), button('screen', 'Show it')))]
             rows = []
             show = v['services'] if self.all else v['services'][:3]
             for x in show + ([] if self.all else [s for s in v['services'][3:] if s.get('wrong')]):
@@ -139,7 +148,7 @@ def pages(p):
             rows = []
             for s in shares:
                 i, who = s['id'], s.get('people') if isinstance(s.get('people'), dict) else {}
-                sub = 'Its drive isn\'t plugged in' if not s.get('there') else ('You can change it' if s.get('write') else 'Look only') + (', %s too.' % ', '.join(who) if who else '.') + (' Your own devices only.' if s.get('reach') == 'tailscale' else ' Everyone at home who has a name here.')
+                sub = 'Its drive isn\'t plugged in' if not s.get('there') else said(who, s.get('write')) + (' Your own devices only.' if s.get('reach') == 'tailscale' else ' Everyone at home who has a name here.')
                 rows.append(row(s['name'], sub, button('who:' + i, 'Close' if self.open_row == i else 'Who may'), switch('share:' + i, s.get('on') is not False), icon='folder'))
                 if self.open_row == i:
                     rows.append(row('You', '', choice('write:' + i, ['Look', 'Change'], 1 if s.get('write') else 0)))
@@ -398,6 +407,9 @@ def pages(p):
 
         def do_link(self, *_):
             self.copy(self.first.get('link') or '')
+
+        def do_comes(self, _, m, on):
+            self.desk.set('server-screen', WHEN[m['at']])
 
         def do_screen(self, *_):
             self.say({'is': 'run', 'run': ['brackhorn-server-screen']})

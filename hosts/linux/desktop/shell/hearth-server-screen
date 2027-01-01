@@ -1,0 +1,252 @@
+#!/usr/bin/python3
+"""hearth-server-screen: what the server screen shows (brackhorn-server-screen draws it). It reads; the one thing it does is pause everything.
+
+  hearth-server-screen watch    a line of JSON at once and then every 10 seconds, until nobody reads it: {"title", "sub", "on",
+                                "boxes": [{icon, name, big, sub, ok}], "lines": [{name, at, says}], "lately": [{at, text}]}; and {"pad": WHAT}
+                                when a controller's button is pressed (ok, back, left, right, any)
+  hearth-server-screen once     the first line
+  hearth-server-screen pause | go-on    everything off, or what was on before on again (hearth-home-panel)
+
+"Lately" is what this saw change while the screen was up, and the home server's own events: nothing else is written down for it. It's kept in
+$XDG_RUNTIME_DIR, so it's gone when the person signs out."""
+import glob
+import json
+import os
+import re
+import select
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+DEV, SYS = os.environ.get('HEARTH_PAD_DEV', '/dev/input'), os.environ.get('HEARTH_PAD_SYS', '/sys/class/input')
+LATELY = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-server-lately.json')
+PAD = {0x130: 'ok', 0x131: 'back', 0x220: 'any', 0x221: 'any', 0x222: 'left', 0x223: 'right'}
+
+
+def ask(*cmd, seconds=40):
+    try:
+        out = subprocess.run([sys.executable, *cmd], capture_output=True, text=True, timeout=seconds, stdin=subprocess.DEVNULL).stdout
+        v = json.loads(out.strip().splitlines()[-1])
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return {}
+
+
+def warm(c):
+    return '%d °F' % round(c * 9 / 5 + 32)
+
+
+def many(n, one, more=None):
+    return '%d %s' % (n, one if n == 1 else more or one + 's')
+
+
+def size(n):
+    g = n / 1e9
+    return ('%.1f TB' % (g / 1000)).replace('.0 ', ' ') if g >= 995 else '%d GB' % round(g)
+
+
+def clock(t):
+    return time.strftime('%I:%M %p', time.localtime(t)).lstrip('0')
+
+
+def boxes(d):
+    """A box for everything that's on, the ones somebody is using first; what stopped says so."""
+    t = {x.get('id'): x for x in d.get('tiles') or [] if isinstance(x, dict)}
+    out = []
+
+    def put(icon, name, big, sub, state='running', using=False):
+        wrong = state in ('stopped', 'warn')
+        out.append((0 if wrong else 1 if using else 2, {'icon': icon, 'name': name, 'big': 'Stopped' if state == 'stopped' else big, 'sub': sub, 'ok': not wrong}))
+    live = lambda i: t.get(i) if (t.get(i) or {}).get('state') not in (None, 'off') else None
+    who = d.get('who') or []
+    at = lambda what: [w['name'] for w in who if what in (w.get('what') or [])]
+    x = live('media')
+    if x:
+        n = at('Media')
+        put('movie', 'Movies and shows', 'Paused' if 'paused' in x['state'] else '%d watching' % len(n) if n else 'Ready', ', '.join(n[:2]) or 'Nobody is watching', x['state'], bool(n))
+    x = live('ai')
+    if x:
+        n = at('AI chat')
+        today = (d.get('team') or {}).get('total')
+        put('ai', 'AI chat', 'Paused' if 'paused' in x['state'] else '%s today' % today if today else 'Ready', ('%s is asking' % n[0]) if n else 'Runs on this PC', x['state'], bool(n))
+    for a in (d.get('apps') or {}).get('apps') or []:
+        if isinstance(a, dict) and a.get('name'):
+            put('game' if a.get('kind') == 'game' else 'lock' if a.get('id') == 'vaultwarden' else 'apps', a['name'], 'Running' if a.get('state') in ('running', 'active') else 'Stopped' if a.get('state') in ('failed', 'inactive') else 'Starting', 'Your own devices can reach it' if a.get('reach') == 'tailscale' else 'Your home network can reach it', 'stopped' if a.get('state') in ('failed', 'inactive') else 'running')
+    x = live('ads')
+    if x:
+        v = (x.get('ads') or {}).get('view') or {}
+        day = v.get('today') or {}
+        put('lock', 'Ad blocker', '%d%% blocked' % day['percent'] if day else 'On', many(sum(1 for q in v.get('devices') or [] if q.get('on')), 'device uses it', 'devices use it'), x['state'])
+    x = live('cache')
+    if x:
+        put('down', 'Download cache', '%s saved' % size(((x.get('cache') or {}).get('view') or {}).get('savedWeek') or 0), 'This week', x['state'])
+    x = live('storage')
+    if x:
+        shares = [r for r in x.get('rows') or [] if r and r[0] != 'Free']
+        n = at('Shared folders')
+        if shares:
+            put('folder', 'Files', '%s shared' % many(len(shares), 'folder'), ('%s is looking' % n[0]) if n else ', '.join(r[0] for r in shares[:2]), x['state'], bool(n))
+    x = live('backups')
+    if x:
+        put('server', 'Backup', 'Running' if x.get('big') == 'Running' else 'Didn\'t finish' if x['state'] == 'warn' else 'Done' if x.get('big') == 'Done' else 'Not yet', x.get('sub') or (x.get('unit') or '').replace('at ', 'Last one: ') or 'None has finished', x['state'])
+    x = live('voices')
+    if x:
+        put('music', 'Voice Studio', 'Waiting' if 'paused' in x['state'] else 'Ready', 'Until you stop playing' if 'paused' in x['state'] else 'For your devices', x['state'])
+    x = live('rules')
+    if x and x.get('chip') == 'Quiet now':
+        put('moon', 'Quiet hours', x.get('big') or 'On', 'Fans low, big jobs wait')
+    return [b for _, b in sorted(out, key=lambda o: o[0])][:8]
+
+
+def lines(d, drive=None):
+    l, out = d.get('live') or {}, []
+
+    def put(name, at, *says):
+        if at is not None:
+            out.append({'name': name, 'at': max(0, min(1, at / 100)), 'says': ', '.join(s for s in says if s)})
+    put('Processor', l.get('cpu'), '%d%%' % l['cpu'] if l.get('cpu') is not None else '', warm(l['cpuTemp']) if l.get('cpuTemp') else '')
+    put('Graphics', l.get('gpuBusy'), '%d%%' % l['gpuBusy'] if l.get('gpuBusy') is not None else '', warm(l['gpuTemp']) if l.get('gpuTemp') else '')
+    heat = next((x for x in d.get('tiles') or [] if x.get('id') == 'heat'), {})
+    mem = next((b for b in heat.get('boxes') or [] if b[0] == 'Memory'), None)
+    m = re.findall(r'\d+', ' '.join(mem[1:])) if mem else []
+    if len(m) == 2 and int(m[1]):
+        put('Memory', 100 * int(m[0]) / int(m[1]), '%s of %s GB' % tuple(m))
+    if drive is None:
+        try:
+            s = os.statvfs(os.path.expanduser('~'))
+            drive = 100 * (1 - s.f_bavail / s.f_blocks) if s.f_blocks else None
+        except OSError:
+            pass
+    put('Main drive', drive, '%d%% full' % drive if drive is not None else '')
+    put('Shared drives', l.get('storage'), '%d%% full' % l['storage'] if l.get('storage') is not None else '')
+    return out
+
+
+def seen(d):
+    """What can change: {key: (words when it comes, words when it goes)}."""
+    out = {}
+    for w in d.get('who') or []:
+        for x in w.get('what') or []:
+            come, go = {'Media': ('started a movie', 'stopped watching'), 'AI chat': ('asked the AI something', ''), 'Shared folders': ('opened your folders', '')}.get(x, ('uses %s' % x, ''))
+            out['%s %s' % (w['name'], x)] = ('%s %s' % (w['name'], come), '%s %s' % (w['name'], go) if go else '')
+    for t in d.get('tiles') or []:
+        if t.get('state') == 'stopped':
+            out['stopped ' + t['id']] = ('%s stopped by itself' % t['title'], '%s runs again' % t['title'])
+        if t.get('id') == 'backups' and t.get('chip') == 'Running':
+            out['backup'] = ('A backup began', 'The backup is done')
+        if t.get('id') == 'rules' and t.get('chip') == 'Quiet now':
+            out['quiet'] = ('Quiet hours began', 'Quiet hours ended')
+    if d.get('playing'):
+        out['playing'] = ('A game started on this PC', 'The game ended')
+    return out
+
+
+def lately(before, now, kept, at):
+    """The newest first; a thing that's there when the screen comes up isn't news."""
+    if before is not None:
+        for k in now.keys() - before.keys():
+            kept.insert(0, {'at': at, 'text': now[k][0]})
+        for k in before.keys() - now.keys():
+            if before[k][1]:
+                kept.insert(0, {'at': at, 'text': before[k][1]})
+    return kept[:8]
+
+
+def page(d, panel, kept):
+    on = panel.get('on') is True
+    st = d.get('status') or {}
+    wrong = st.get('problems') or []
+    s = time.time() - panel['since'] if panel.get('since') else 0
+    long = many(int(s // 86400), 'day') if s >= 2 * 86400 else many(int(s // 3600), 'hour') if s >= 7200 else ''
+    return {'title': 'Home server', 'on': on, 'held': panel.get('held') is True, 'sub': 'The home server didn\'t answer' if not d and not panel else ('On%s. ' % (' for ' + long if long else '') if on else 'Everything is paused. ' if panel.get('held') else 'Nothing is turned on. ')
+            + ('Needs a look: %s.' % ', '.join(wrong[:2]) if wrong else 'Nothing needs you.' if on else ''), 'ok': not wrong, 'boxes': boxes(d), 'lines': lines(d), 'lately': [{'at': clock(x['at']), 'text': x['text']} for x in kept[:5]]}
+
+
+def pads(say):
+    """A controller's buttons, until this ends. One that can't be read is left alone."""
+    fds, looked = {}, 0
+    bit = lambda words, n: (lambda l: n // 64 < len(l) and int(l[-1 - n // 64], 16) >> n % 64 & 1)(words.split())
+    while True:
+        if time.monotonic() - looked > 5:
+            looked = time.monotonic()
+            for p in glob.glob(os.path.join(DEV, 'event*')):
+                try:
+                    if p in fds.values():
+                        continue
+                    with open(os.path.join(SYS, os.path.basename(p), 'device/capabilities/key')) as f:
+                        keys = f.read()
+                    if bit(keys, 0x130):
+                        fds[os.open(p, os.O_RDONLY | os.O_NONBLOCK)] = p
+                except (OSError, ValueError):
+                    pass
+        try:
+            ready = select.select(list(fds), [], [], 5)[0]
+        except OSError:
+            ready = []
+        for fd in ready:
+            try:
+                data = os.read(fd, 24 * 64)
+            except OSError:
+                os.close(fd)
+                del fds[fd]
+                continue
+            for at in range(0, len(data) - 23, 24):
+                _, _, kind, code, value = struct.unpack_from('qqHHi', data, at)
+                if kind == 1 and value == 1:
+                    say({'pad': PAD.get(code, 'any')})
+                elif kind == 3 and code == 0x10 and value:
+                    say({'pad': 'left' if value < 0 else 'right'})
+
+
+def watch(once=False):
+    lock = threading.Lock()
+
+    def say(v):
+        with lock:
+            try:
+                sys.stdout.write(json.dumps(v, ensure_ascii=False) + '\n')
+                sys.stdout.flush()
+            except (OSError, ValueError):
+                os._exit(0)
+    try:
+        kept = [x for x in json.load(open(LATELY)) if isinstance(x, dict) and 'at' in x and 'text' in x]
+    except (OSError, ValueError, TypeError):
+        kept = []
+    if not once:
+        threading.Thread(target=pads, args=(say,), daemon=True).start()
+    before = None
+    while True:
+        d, panel = ask(os.path.join(HERE, 'hearth-server-mode'), 'dash'), ask(os.path.join(HERE, 'hearth-home-panel'), 'show')
+        now = seen(d) if d else before or {}
+        new = lately(before, now, list(kept), int(time.time()))
+        if new != kept:
+            kept = new
+            try:
+                with open(LATELY + '.new', 'w') as f:
+                    json.dump(kept, f)
+                os.replace(LATELY + '.new', LATELY)
+            except OSError:
+                pass
+        before = now
+        say(page(d, panel, kept))
+        if once:
+            return 0
+        time.sleep(10)
+
+
+def main(argv):
+    if argv[1:] in (['watch'], ['once']):
+        return watch(argv[1] == 'once')
+    if argv[1:] in (['pause'], ['go-on']):
+        v = ask(os.path.join(HERE, 'hearth-home-panel'), 'all', 'off' if argv[1] == 'pause' else 'on', seconds=300)
+        print(json.dumps({'error': v.get('error') or ('' if v else 'The home server didn\'t answer.')}))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

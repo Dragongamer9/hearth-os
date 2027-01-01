@@ -428,6 +428,7 @@ class Pages(unittest.TestCase):
             'hearth-server-rules status': json.dumps({'quiet': [{'id': 'q1', 'name': 'Quiet hours', 'from': '22:00', 'to': '07:00', 'daysText': 'Every day', 'on': True}], 'now': {},
                 'rules': [{'id': 'r1', 'on': True, 'whenText': 'someone is watching Jellyfin', 'doText': 'downloads at half speed'}, {'id': 'r2', 'on': True, 'whenText': 'a drive is over 50 °C', 'doText': 'tell my phone'}]})})
         pg = self.page('server')
+        pg.desk = mock.Mock(view=lambda: {'server_screen': 'ask'}, set=lambda *a: self.ran.append((list(a), None)))
         self.blocks(pg)
         if view:
             pg.did('to:' + view, {})
@@ -443,7 +444,7 @@ class Pages(unittest.TestCase):
 
     def test_the_pages_behind_it_are_the_pictures(self):
         for view, title, want in (
-                ('folders', 'Folders and people', {'Movies': 'You can change it, Dad, Kit too. Everyone at home who has a name here.', 'Kit': 'Movies only. Up to 50 GB.', 'Dad': 'Movies and Family.'}),
+                ('folders', 'Folders and people', {'Movies': 'You, Dad and Kit can change it. Everyone at home who has a name here.', 'Kit': 'Movies only. Up to 50 GB.', 'Dad': 'Movies and Family.'}),
                 ('drives', 'Drives and backups', {'Main drive': '2 TB, 61% full. Healthy.', 'Big one': '8 TB, 34% full. Watch it: 3 sectors moved.', 'Add a drive': 'One is plugged in and isn\'t used yet'}),
                 ('apps', 'Server apps and games', {'Minecraft': 'Running. World backed up an hour ago.', 'Passwords': 'Running'}),
                 ('house', 'For the whole house', {'Ad blocker': '18% of what was asked for today was an ad', 'This week': '212 GB not downloaded again', 'Who uses it': '1 device. They go back to normal by themselves when this PC is off.'}),
@@ -485,6 +486,13 @@ class Pages(unittest.TestCase):
                     did = len(self.ran) > ran or len(self.said) > said
                     self.assertTrue(did or json.dumps(pg.blocks()) != was or c['id'] in ('again', 'when', 'then', 'every'), (view, c['id']))
                 self.assertGreater(len(done), 5, view)
+
+    def test_when_the_server_screen_comes(self):
+        pg = self.server()
+        pg.did('comes', {'at': 1})
+        self.assertIn((['server-screen', 'away'], None), self.ran)
+        pg.desk.view = lambda: {}
+        self.assertNotIn('When nobody', json.dumps(pg.blocks()), 'an older desktop does not know it')
 
     def test_what_the_home_server_is_told(self):
         pg = self.server('folders')
