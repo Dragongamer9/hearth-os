@@ -62,6 +62,8 @@ class StoreOnlyApps(unittest.TestCase):
     def test_every_hearth_app_is_built_in_or_a_store_app(self):
         for cargo in sorted((ROOT / "hosts/hearth-ui/apps").glob("*/Cargo.toml")):
             for name in re.findall(r'\[\[bin\]\]\s*name = "([^"]+)"', cargo.read_text()):
+                if name == "hearth-lightsd":       # (a service of Brackhorn's system, os-bases/scratch/services/lights.service: it comes with the system)
+                    continue
                 self.assertTrue(name in BUILT_IN_PROGRAMS or name in self.store_only,
                                 f"{name} ({cargo.parent.name}) is new: add it to STORE_ONLY_APPS (build.sh) and store_apps (quick-update.yml); it isn't built in")
 

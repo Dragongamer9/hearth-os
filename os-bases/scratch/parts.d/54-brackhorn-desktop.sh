@@ -34,7 +34,7 @@ sed -i -E 's#^Exec=(brackhorn-)#Exec=/usr/lib/brackhorn/\1#; s#^TryExec=(brackho
 # (the desktop from before has its own Settings, Files and the rest: these show on Brackhorn Desktop alone)
 sed -i '/^\[Desktop Entry\]/a OnlyShowIn=Brackhorn;' "$root"/usr/share/applications/brackhorn-*.desktop
 # (their pictures, for every other program's menus: the desktop draws its own)
-mkdir -p "$root/usr/share/icons/hicolor/scalable/apps"; install -m644 "$bd_bin"/applications/*.svg "$here"/session/icons/*.svg "$root/usr/share/icons/hicolor/scalable/apps/"
+mkdir -p "$root/usr/share/icons/hicolor/scalable/apps"; for i in "$here"/session/icons/*.svg "$bd_bin"/applications/*.svg; do install -m644 "$i" "$root/usr/share/icons/hicolor/scalable/apps/"; done     # (one that both have: the desktop's own)
 install -m644 "$bd_bin/wallpaper.jpg" "$root/usr/share/brackhorn/"
 mkdir -p "$root/usr/share/brackhorn/wallpapers"; install -m644 "$bd_bin"/wallpapers/*.jpg "$root/usr/share/brackhorn/wallpapers/"
 install -m644 "$bd_bin/LICENSE" "$bd_bin/CREDITS.md" "$root/usr/share/licenses/brackhorn-desktop/"

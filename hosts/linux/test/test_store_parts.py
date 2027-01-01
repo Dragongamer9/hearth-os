@@ -5,7 +5,7 @@ import pathlib, re, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 # helpers that are part of another app's quick update, not apps of their own
-NOT_APPS = {"hearth-g15"}
+NOT_APPS = {"hearth-lightsd", "hearth-g15"}
 
 
 class StoreParts(unittest.TestCase):
