@@ -96,4 +96,4 @@ esac
 S
 chmod 755 "$d/bin/.tool"
 for n in $(cat "$here/commands"); do ln -s .tool "$d/bin/$n"; done
-{ du -m -d4 "$d" | sort -rn | head -24; find "$d" -type f -size +12M -printf "%k KB %P\n" | sort -rn | head -24; } | sed "s#$d#.#" > "$to/SIZES"; cat "$to/SIZES"
+{ du -m -d4 "$d" | sort -rn | sed -n 1,24p; find "$d" -type f -size +12M -printf "%k KB %P\n" | sort -rn | sed -n 1,24p; } | sed "s#$d#.#" > "$to/SIZES"; cat "$to/SIZES"
