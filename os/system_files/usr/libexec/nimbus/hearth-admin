@@ -3611,6 +3611,11 @@ def main(argv):
         caller()
         helper = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'hearth-sysset-admin')
         os.execv(sys.executable, [sys.executable, helper, cmd] + argv[2:])
+    elif cmd == 'fans' and len(argv) == 3:
+        # Settings, Lights and fans: its own script checks every number again and keeps the PC safe whatever is chosen.
+        caller()
+        helper = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'hearth-fans')
+        os.execv(sys.executable, [sys.executable, '-I', helper, 'set', argv[2]])
     elif cmd in ('firewall-status', 'firewall-on', 'firewall-off', 'firewall-allow', 'firewall-remove', 'firewall-incoming'):
         # Settings › Privacy & security › Firewall (1.14, hearth-firewall): its own script checks every argument again.
         # firewall-off, firewall-allow and firewall-incoming always ask for an administrator's password (49-hearth-admin.rules).

@@ -1,4 +1,4 @@
-"""The pages of Settings for what this system adds, for hearth-pc-panel: Game Mode, Remote play, Your devices, and Help and logs. Everything on them is asked of
+"""The pages of Settings for what this system adds, for hearth-pc-panel: Game Mode, Remote play, Your devices, Lights and fans, and Help and logs. Everything on them is asked of
 the programs that own it, and a page writes nothing until somebody changes something."""
 import json
 import os
@@ -12,11 +12,15 @@ STORES = (('epic', 'Epic'), ('gog', 'GOG'), ('amazon', 'Amazon'), ('ea', 'EA'), 
           ('heroic', 'Heroic'), ('lutris', 'Lutris'), ('emu', 'Emulators'), ('winapps', 'Windows apps'), ('manual', 'The ones you added'))
 CRASHES = os.environ.get('HEARTH_CRASHES', '/var/lib/hearth/crashes')
 PICTURES = ('fastest', 'balanced', 'best')
+FANS = os.environ.get('HEARTH_FANS', '/usr/libexec/nimbus/hearth-fans')
+WAYS = ('quiet', 'balanced', 'cool', 'own')
+COLORS = (('Orange', '#F7630C'), ('Red', '#FF2A2A'), ('Pink', '#FF3D9A'), ('Purple', '#8B3DFF'), ('Blue', '#2A6BFF'), ('Light blue', '#5EC8FF'), ('Green', '#2FD65B'), ('Yellow', '#FFC83D'), ('White', '#FFFFFF'))
+DOES = (('still', 'Stay'), ('breathing', 'Breathe'), ('heat', 'Follow the heat'), ('night', 'Off at night'))
 INVITE = 'https://discord.gg/9yw4fz28Sy'
 
 
 def pages(p):
-    row, card, heading, button, switch, choice, lists, note, Fail = p.row, p.card, p.heading, p.button, p.switch, p.choice, p.lists, p.note, p.Fail
+    row, card, heading, button, switch, choice, lists, slider, Fail = p.row, p.card, p.heading, p.button, p.switch, p.choice, p.lists, p.slider, p.Fail
     tool = lambda name, *a: [sys.executable, os.path.join(p.HERE, name), *a]
     admin = lambda *a: ['pkexec', p.ADMIN, *a]
 
@@ -426,6 +430,114 @@ def pages(p):
                 args = ('join-code',)
             link(*args, timeout=130, hand=code)
 
+    # ------------------------------------------------------------------ Lights and fans
+    class Lights(p.Page):
+        every = 3.0
+
+        def open(self):
+            self.drawing, self.light_file = False, os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'hearth', 'lights.json')
+
+        def fans(self):
+            v = p.asked([sys.executable, '-I', FANS, 'status'], timeout=12)
+            have, mode = v.get('fans') or [], v.get('mode')
+            if not have:
+                return [card(row('Fans', 'This PC minds its own fans, and doesn\'t let a program set them', icon='fan'))]
+            heat = ', '.join('%s %s' % (n, warm(v[k])) for k, n in (('processor', 'processor'), ('graphics', 'graphics')) if v.get(k) is not None)
+            how = 'The PC minds them itself.' if mode not in WAYS else 'Chosen, but it isn\'t running.' if not v.get('running') else 'Full speed from %s, whatever is chosen.' % warm(85)
+            first = [row('Fans', (heat[:1].upper() + heat[1:] + '. ' if heat else '') + how, *([button('fan-pc', 'Let the PC do it')] if mode in WAYS else []),
+                         choice('fan', ['Quiet', 'Balanced', 'Cool', 'My own'], WAYS.index(mode) if mode in WAYS else None), icon='fan'),
+                     row('My own', 'How fast at each temperature', button('draw', 'Close' if self.drawing else 'Set it'))]
+            if self.drawing:
+                first += [row('At %s' % warm(t), '', slider('own:%d' % i, (n - 30) / 70, '%d%%' % n)) for i, (t, n) in enumerate(zip((40, 50, 60, 70, 80), v.get('own') or []))]
+            held = v.get('held') or {}
+            each = []
+            for f in have:
+                h = held.get(f['id'])
+                each.append(row(f['name'], '{:,} turns a minute{}'.format(f['turns'], ', held there' if h is not None else ''), *([button('let:' + f['id'], 'Let it follow')] if h is not None else []),
+                                slider('hold:' + f['id'], ((h if h is not None else f['percent']) - 30) / 70, '%d%%' % (h if h is not None else f['percent']), mode in WAYS)))
+            return [card(*first), heading('Each fan'), card(*each)]
+
+        def look(self):
+            try:
+                v = json.loads(p.read(self.light_file) or '{}')
+            except ValueError:
+                v = {}
+            v = v if isinstance(v, dict) else {}
+            now = next((x for x in v.get('profiles') or [] if isinstance(x, dict) and x.get('id') == v.get('current')), None) or next(iter(v.get('profiles') or []), None) or {'id': 'gaming', 'name': 'Gaming', 'when': 'game'}
+            return v, now, now.get('look') or {}
+
+        def blocks(self):
+            app = p.shutil.which('hearth-lights-app')
+            out = self.fans() + [heading('Lights')]
+            if not app:
+                out.append(card(row('All the lights', 'Memory, cooler, keyboard, case: Lights sets them. It isn\'t on this PC yet.', button('get-lights', 'Get it', True), icon='sun')))
+            else:
+                v, _, l = self.look()
+                color = str(l.get('colour') or '#FF8A3D').upper()
+                names = [n for n, _ in COLORS]
+                at = next((i for i, (_, c) in enumerate(COLORS) if c == color), 0 if color == '#FF8A3D' else None)   # (the one it starts with is an orange too)
+                bright = l.get('brightness', 80)
+                on = not v.get('allOff')
+                out.append(card(row('All the lights', 'Memory, cooler, keyboard, case', button('each-light', 'Each one'), lists('color', names, at, on), switch('lights', on), icon='sun'),
+                                row('What they do', '', choice('does', [n for _, n in DOES], next((i for i, (k, _) in enumerate(DOES) if k == l.get('effect')), None), on)),
+                                row('How bright', '', slider('bright', bright / 100, '%d%%' % bright, on))))
+            cooler, keys = p.shutil.which('hearth-cooler-screen-app'), p.shutil.which('hearth-g15-app')
+            return out + [heading('More'), card(
+                row('Cooler screen', 'Shows the clock and temperatures', button('cooler', 'Choose what it shows' if cooler else 'Get it')),
+                row('Gaming keyboard', 'G keys, macros and its little screen', button('keys', 'Open' if keys else 'Get it')))]
+
+        def set_look(self, **what):
+            v, now, l = self.look()
+            new = {**now, 'look': {**l, **what}}
+            old = v.get('profiles') or []
+            all_ = [new if x.get('id') == new['id'] else x for x in old] if any(x.get('id') == new['id'] for x in old) else [new, *old]
+            self.keep({'profiles': all_, 'current': new['id'], **({'switch': 'no'} if 'switch' not in v else {})})
+
+        def keep(self, changes):
+            code, _, _ = p.run([sys.executable, os.path.join(p.HERE, 'hearth_settings_io.py'), 'merge', self.light_file, json.dumps(changes)])
+            if code:
+                raise Fail('That couldn\'t be saved, so nothing was changed.')
+            p.run(['systemctl', '--user', 'start', 'hearth-openrgb.service', 'hearth-lights.service'], timeout=20)
+
+        def fan_set(self, **what):
+            says(admin('fans', json.dumps(what)), 'The fans weren\'t changed.', timeout=60)
+
+        def did(self, id, m):
+            what, _, which = id.partition(':')
+            if what == 'fan':
+                self.fan_set(mode=WAYS[m['at']])
+            elif what == 'fan-pc':
+                self.fan_set(mode='pc')
+            elif what == 'draw':
+                self.drawing = not self.drawing
+            elif what in ('own', 'hold'):
+                if not m.get('last', True):
+                    return                             # (only where the hand lets go)
+                n = round(30 + m['at'] * 70)
+                if what == 'hold':
+                    self.fan_set(hold={which: n})
+                else:
+                    own = list(p.asked([sys.executable, '-I', FANS, 'status'], timeout=12).get('own') or [])
+                    i = int(which)
+                    own = [min(x, n) if k < i else max(x, n) if k > i else n for k, x in enumerate(own)]
+                    self.fan_set(own=own, mode='own')
+            elif what == 'let':
+                self.fan_set(hold={which: None})
+            elif what == 'lights':
+                self.keep({'allOff': not m.get('on')})
+            elif what == 'color':
+                self.set_look(colour=COLORS[m['at']][1])
+            elif what == 'does':
+                self.set_look(effect=DOES[m['at']][0])
+            elif what == 'bright':
+                if m.get('last', True):
+                    self.set_look(brightness=round(m['at'] * 100))
+            else:
+                app = {'each-light': 'hearth-lights-app', 'get-lights': 'hearth-lights-app', 'cooler': 'hearth-cooler-screen-app', 'keys': 'hearth-g15-app'}.get(what)
+                if not app:
+                    raise Fail('This page doesn\'t know that.')
+                self.say({'is': 'run', 'run': [app] if p.shutil.which(app) else [p.STORE, '--app', {'keys': 'g15'}.get(what, app.removesuffix('-app'))]})
+
     # ------------------------------------------------------------------ Help and logs
     class Help(p.Page):
         every = 20.0
@@ -563,4 +675,4 @@ def pages(p):
                 raise Fail('The report couldn\'t be sent. Is this PC on the internet?')
             self.say({'is': 'say', 'text': 'Sent, thank you. If you ask about it, its code is %s.' % m.group(1)})
 
-    return {'game': Game, 'remote': Remote, 'devices': Devices, 'help': Help}
+    return {'game': Game, 'remote': Remote, 'devices': Devices, 'lights': Lights, 'help': Help}

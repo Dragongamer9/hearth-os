@@ -1,0 +1,5 @@
+# The fans as somebody chose them in Settings (hearth-fans). Nothing was chosen: it isn't started, and the PC minds them itself.
+if = /etc/hearth/fans.json
+after = devices
+run = /usr/libexec/nimbus/hearth-fans run
+restart = on-failure

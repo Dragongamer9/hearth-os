@@ -350,6 +350,57 @@ class Pages(unittest.TestCase):
         self.assertEqual(go('back', half)[0], 1)
         self.assertEqual((home / '.config/nimbus/session.conf').read_text(), 'NIMBUS_START_MODE=desktop\n')
 
+    def lights(self, mode='balanced', fans=True):
+        self.real_conf()
+        self.fan = {'mode': mode, 'own': [30, 35, 50, 70, 90], 'held': {'n-3': 70}, 'processor': 47.8, 'graphics': 40, 'running': True,
+                    'fans': [{'id': 'n-1', 'name': 'Processor', 'turns': 820, 'percent': 34, 'pump': False}, {'id': 'n-2', 'name': 'Case, front', 'turns': 640, 'percent': 30, 'pump': False},
+                             {'id': 'n-3', 'name': 'Cooler\'s pump', 'turns': 2100, 'percent': 70, 'pump': True}] if fans else []}
+        self.answers['hearth-fans'] = self.answers['hearth-admin fans'] = lambda c: json.dumps(self.fan)
+        return self.page('lights')
+
+    def test_lights_and_fans_are_the_picture(self):
+        pg = self.lights()
+        pg.did('color', {'at': 0})
+        pg.did('does', {'at': 0})
+        pg.did('bright', {'at': 0.6})
+        b = self.blocks(pg, 'lights')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Each fan', 'Lights', 'More'])
+        self.assertEqual(r['Fans']['sub'], 'Processor 118 °F, graphics 104 °F. Full speed from 185 °F, whatever is chosen.')
+        self.assertEqual(r['Cooler\'s pump']['sub'], '2,100 turns a minute, held there')
+        self.assertEqual(r['All the lights']['controls'][1]['at'], 0)
+        self.assertEqual((r['What they do']['controls'][0]['at'], r['How bright']['controls'][0]['says']), (0, '60%'))
+
+    def test_lights_and_fans_every_control_does_something(self):
+        pg = self.lights()
+        last = lambda: json.loads(self.ran[-1][0][-1])
+        for id, m, asked in (('fan', {'at': 2}, {'mode': 'cool'}), ('fan-pc', {}, {'mode': 'pc'}), ('hold:n-1', {'at': 0.5}, {'hold': {'n-1': 65}}), ('let:n-3', {}, {'hold': {'n-3': None}}),
+                             ('own:2', {'at': 0.0}, {'own': [30, 30, 30, 70, 90], 'mode': 'own'})):
+            pg.did(id, m)
+            self.assertEqual(last(), asked, id)
+        n = len(self.ran)
+        pg.did('hold:n-1', {'at': 0.9, 'last': False})
+        self.assertEqual(len(self.ran), n, 'not while the hand is still on it')
+        pg.did('draw', {})
+        self.assertIn('At 104 °F', rows(self.blocks(pg)))
+        pg.did('does', {'at': 3})
+        pg.did('lights', {'on': False})
+        r = rows(self.blocks(pg))
+        self.assertFalse(r['All the lights']['controls'][2]['on'])
+        self.assertEqual(r['What they do']['controls'][0]['at'], 3)
+        for id, app in (('each-light', 'hearth-lights-app'), ('cooler', 'hearth-cooler-screen-app'), ('keys', 'hearth-g15-app')):
+            pg.did(id, {})
+            self.assertEqual(self.said[-1]['run'], [app])
+
+    def test_a_pc_whose_fans_cant_be_set_says_so(self):
+        pg = self.lights(fans=False)
+        self.p.shutil = mock.Mock(which=lambda n: None)
+        r = rows(self.blocks(pg))
+        self.assertEqual(r['Fans']['controls'], [])
+        self.assertEqual(r['All the lights']['controls'][0]['id'], 'get-lights')
+        pg.did('keys', {})
+        self.assertEqual(self.said[-1]['run'][1:], ['--app', 'g15'])
+
     # ---- Printers
     def printers(self):
         self.answers.update({

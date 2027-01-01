@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 pub const APP: &str = "lights";
 
 /// The effects, as the board names them (id, name).
-pub const EFFECTS: [(&str, &str); 9] = [
+pub const EFFECTS: [(&str, &str); 10] = [
     ("still", "Still"),
     ("breathing", "Breathing"),
     ("ember", "Ember wave"),
@@ -25,8 +25,20 @@ pub const EFFECTS: [(&str, &str); 9] = [
     ("heat", "Hotter = redder"),
     ("music", "To the music"),
     ("game", "Game colours"),
+    ("night", "Off at night"),
     ("off", "Off"),
 ];
+/// "Off at night": one colour by day, dark from 10 PM to 7 AM.
+pub fn by_the_clock(l: &Look, hour: u32) -> Look {
+    if l.effect != "night" { return l.clone(); }
+    Look { effect: if (7..22).contains(&hour) { "still" } else { "off" }.into(), ..l.clone() }
+}
+fn hour_here() -> u32 {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as libc::time_t;
+    let mut out: libc::tm = unsafe { std::mem::zeroed() };
+    // Safety: both are this function's own.
+    if unsafe { libc::localtime_r(&t, &mut out) }.is_null() { 12 } else { out.tm_hour as u32 }
+}
 pub fn effect_name(id: &str) -> &'static str {
     EFFECTS.iter().find(|e| e.0 == id).map(|e| e.1).unwrap_or("Still")
 }
@@ -610,7 +622,7 @@ pub fn run_forever() -> i32 {
         } else {
             asked = None;
         }
-        let look = ch.profile(&pid).look.clone();
+        let look = by_the_clock(&ch.profile(&pid).look, hour_here());
         let want = (pid.clone(), look.clone());
         if look.effect == "music" && music.is_none() {
             music = Some(Music::start());
@@ -635,7 +647,7 @@ pub fn run_forever() -> i32 {
                 let k = key_of(d);
                 let off = ch.all_off || ch.off.contains(&k) || (!ch.only.is_empty() && ch.only != k);
                 let pt = ch.painted_of(&k);
-                match apply(c, d, &ch.look_for(&k, &look), &inp, pt.as_ref(), off) {
+                match apply(c, d, &by_the_clock(&ch.look_for(&k, &look), hour_here()), &inp, pt.as_ref(), off) {
                     Ok(w) => {
                         ways.insert(k, json!(match w { Way::Own(true) => "saved", Way::Own(false) => "own", Way::Frames => "frames", Way::No => "none" }));
                     }
@@ -660,7 +672,7 @@ pub fn run_forever() -> i32 {
             let t = start.elapsed().as_secs_f32();
             for d in &devs {
                 let k = key_of(d);
-                let lk = ch.look_for(&k, &look);
+                let lk = by_the_clock(&ch.look_for(&k, &look), hour_here());
                 if ch.off.contains(&k) || (!ch.only.is_empty() && ch.only != k) || !moves(&lk.effect) || own_mode(d, &lk, false).is_some() {
                     continue;
                 }

@@ -13,6 +13,7 @@ name = "hearth-lights-app"
 path = "src/main.rs"
 
 [dependencies]
+libc = { workspace = true }
 hearth-ui = { path = "../.." }
 iced = { workspace = true }
 serde_json = { workspace = true }

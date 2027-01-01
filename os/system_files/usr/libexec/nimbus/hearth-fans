@@ -1,0 +1,276 @@
+#!/usr/bin/python3 -I
+"""hearth-fans: how fast this PC's fans turn (Settings, Lights and fans). Until somebody chooses a way the PC minds them itself and this does nothing.
+
+  hearth-fans status      JSON: {"mode", "own", "held", "fans": [{id, name, turns, percent, pump}], "processor", "graphics", "running"}; changes nothing
+  hearth-fans set JSON    as root (hearth-admin fans): any of {"mode": "pc"|"quiet"|"balanced"|"cool"|"own"}, {"own": [5 numbers]},
+                          {"hold": {"ID": 30 to 100, or null to let it follow}}; prints status
+  hearth-fans run         the service: every 2 seconds, each fan as fast as the warmest of processor and graphics card asks for
+
+What keeps the PC safe, whatever was chosen: no fan under 30 %, no pump under 60 %; everything at full speed from 185 °F (85 °C); a temperature that
+can't be read, or 194 °F (90 °C), gives the fans back to the PC itself; so does stopping, and the service manager starts it again when it dies. A
+graphics card's own fans and a laptop's are never touched: only the ones on a mainboard's fan controller that can be set."""
+import glob
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+FILE = os.environ.get('HEARTH_FANS_FILE', '/etc/hearth/fans.json')
+RUN = os.environ.get('HEARTH_FANS_RUN', '/run/hearth/fans.json')
+HWMON = os.environ.get('HEARTH_FANS_HWMON', '/sys/class/hwmon')
+CONTROLLERS = re.compile(r'^(nct6|nct7|it8|w836|w837|f71|f81|f75|sch5|asus_ec|asus-ec|emc2|adt7|max31790|max6639|corsaircpro|nzxtsmart|nzxt_kraken|aquacomputer|d5next|octo|quadro)')
+PROCESSOR = ('k10temp', 'coretemp', 'zenpower', 'k8temp')
+GRAPHICS = ('amdgpu', 'nouveau', 'nvidia')
+AT = (40, 50, 60, 70, 80)                              # where "My own" is set, °C
+WAYS = {'quiet': ((40, 30), (60, 35), (70, 50), (80, 80), (85, 100)), 'balanced': ((35, 30), (50, 40), (65, 60), (75, 85), (85, 100)), 'cool': ((30, 45), (45, 60), (60, 80), (70, 100))}
+OWN = [30, 35, 50, 70, 90]
+LOW, LOW_PUMP, FULL_AT, GIVE_BACK = 30, 60, 85, 90
+
+
+class Fail(Exception):
+    pass
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def number(path):
+    t = read(path)
+    return int(t) if re.fullmatch(r'-?\d+', t) else None
+
+
+def write(path, v):
+    with open(path, 'w') as f:
+        f.write(str(v))
+
+
+def chips():
+    for d in sorted(glob.glob(os.path.join(HWMON, 'hwmon*')), key=lambda p: int(re.sub(r'\D', '', os.path.basename(p)) or 0)):
+        yield d, read(os.path.join(d, 'name'))
+
+
+def fans():
+    """The ones that can be set: {id, name, pwm, enable, turns, percent, pump}. A fan that isn't plugged in (never turns) is left out."""
+    out = []
+    for d, chip in chips():
+        if not CONTROLLERS.match(chip):
+            continue
+        for pwm in sorted(glob.glob(os.path.join(d, 'pwm[0-9]*')), key=lambda p: (len(p), p)):
+            n = re.fullmatch(r'pwm(\d+)', os.path.basename(pwm))
+            if not n or not os.path.exists(pwm + '_enable'):
+                continue
+            n, now = n.group(1), number(pwm)
+            turns = number(os.path.join(d, 'fan%s_input' % n))
+            if now is None or not turns:
+                continue
+            label = read(os.path.join(d, 'fan%s_label' % n))
+            out.append({'id': '%s-%s' % (chip, n), 'name': label or 'Fan %s' % n, 'pwm': pwm, 'enable': pwm + '_enable', 'turns': turns, 'percent': round(now * 100 / 255), 'pump': bool(re.search(r'pump|aio', label, re.I))})
+    return out
+
+
+def warm(names):
+    """The warmest of those chips, °C. None when there's none, or it can't be read or can't be true."""
+    found = [number(t) for d, chip in chips() if chip in names for t in glob.glob(os.path.join(d, 'temp*_input'))]
+    found = [t / 1000 for t in found if t is not None and 1000 < t < 125000]
+    return max(found) if found else None
+
+
+def nvidia():
+    if not os.path.exists('/proc/driver/nvidia/version'):
+        return None
+    try:
+        t = subprocess.run(['nvidia-smi', '--query-gpu=temperature.gpu', '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=5).stdout.split()
+        return float(t[0]) if t and t[0].isdigit() else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def load():
+    try:
+        v = json.loads(read(FILE) or '{}')
+    except ValueError:
+        v = {}
+    v = v if isinstance(v, dict) else {}
+    own = v.get('own')
+    good = isinstance(own, list) and len(own) == len(AT) and all(isinstance(n, (int, float)) and LOW <= n <= 100 for n in own)
+    held = v.get('held') if isinstance(v.get('held'), dict) else {}
+    return {'mode': v.get('mode') if v.get('mode') in (*WAYS, 'own') else 'pc', 'own': own if good else list(OWN),
+            'held': {k: n for k, n in held.items() if isinstance(n, (int, float)) and LOW <= n <= 100}}
+
+
+def along(points, t):
+    """How fast at this temperature: straight lines between the points."""
+    if t <= points[0][0]:
+        return points[0][1]
+    for (a, x), (b, y) in zip(points, points[1:]):
+        if t <= b:
+            return x + (y - x) * (t - a) / (b - a)
+    return points[-1][1]
+
+
+def wanted(c, fan, t):
+    """The speed for one fan, in %."""
+    if t >= FULL_AT:
+        return 100
+    points = [*zip(AT, c['own']), (FULL_AT, 100)] if c['mode'] == 'own' else WAYS[c['mode']]
+    n = along(points, t)
+    held = c['held'].get(fan['id'])
+    if held is not None:
+        n = held if t < 75 else max(held, n)             # (one that's held still helps when it gets hot)
+    return max(LOW_PUMP if fan['pump'] else LOW, min(100, n))
+
+
+def keep(v, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    with os.fdopen(fd, 'w') as f:
+        json.dump(v, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+class Minder:
+    def __init__(self):
+        # How each fan was before this touched it: also there for the next one when this one dies.
+        try:
+            self.before = json.loads(read(RUN) or '{}')
+        except ValueError:
+            self.before = {}
+        self.at, self.given, self.blind = {}, False, 0
+
+    def give_back(self):
+        for en, (way, speed) in list(self.before.items()):
+            try:
+                if way == 1:
+                    write(en[:-len('_enable')], max(speed, 128))   # (it was held by hand already: never slower than half)
+                write(en, way)
+            except OSError:
+                pass
+        self.before, self.at, self.given = {}, {}, True
+        try:
+            os.unlink(RUN)
+        except OSError:
+            pass
+
+    def turn(self):
+        c = load()
+        if c['mode'] == 'pc':
+            self.give_back()
+            return False
+        cpu, gpu = warm(PROCESSOR), warm(GRAPHICS)
+        if gpu is None:
+            gpu = nvidia()
+        t = max((x for x in (cpu, gpu) if x is not None), default=None)
+        self.blind = 0 if cpu is not None else self.blind + 1
+        if t is not None and (t >= GIVE_BACK or cpu is None and self.blind > 2) or t is None:
+            if not self.given:
+                print('the fans are the PC\'s own again: %s' % ('it\'s %d °C' % t if t is not None and t >= GIVE_BACK else 'the temperature can\'t be read'), flush=True)
+                self.give_back()
+            return True
+        if self.given and t > FULL_AT - 5:
+            return True                                        # (back only when it has cooled down)
+        self.given = False
+        for f in fans():
+            n = wanted(c, f, t)
+            was = self.at.get(f['id'], f['percent'])
+            n = n if n >= was else max(n, was - 3)            # faster at once, slower bit by bit
+            try:
+                if f['enable'] not in self.before:
+                    self.before[f['enable']] = [number(f['enable']) or 2, number(f['pwm']) or 255]
+                    keep(self.before, RUN)
+                write(f['enable'], 1)
+                write(f['pwm'], round(n * 255 / 100))
+                self.at[f['id']] = n
+            except OSError:
+                self.at.pop(f['id'], None)
+        return True
+
+
+def run():
+    m = Minder()
+
+    def stop(*_):
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        while m.turn():
+            time.sleep(2)
+    finally:
+        m.give_back()
+    return 0
+
+
+def status():
+    c = load()
+    gpu = warm(GRAPHICS)
+    try:
+        up = subprocess.run(['systemctl', 'is-active', '--quiet', 'fans'], timeout=6).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        up = False
+    return {**c, 'fans': [{k: f[k] for k in ('id', 'name', 'turns', 'percent', 'pump')} for f in fans()], 'processor': warm(PROCESSOR), 'graphics': gpu if gpu is not None else nvidia(), 'running': up}
+
+
+def set_(text):
+    try:
+        v = json.loads(text)
+    except ValueError:
+        v = None
+    if not isinstance(v, dict) or not v or set(v) - {'mode', 'own', 'hold'}:
+        raise Fail('That isn\'t something about the fans')
+    c = load()
+    if 'mode' in v:
+        if v['mode'] not in (*WAYS, 'own', 'pc'):
+            raise Fail('There\'s no such way')
+        if v['mode'] != 'pc' and warm(PROCESSOR) is None:
+            raise Fail('This PC doesn\'t say how warm its processor is, so its fans stay its own')
+        c['mode'] = v['mode']
+    if 'own' in v:
+        o = v['own']
+        if not isinstance(o, list) or len(o) != len(AT) or not all(isinstance(n, (int, float)) and LOW <= n <= 100 for n in o):
+            raise Fail('Five speeds from 30 to 100')
+        c['own'] = [max(o[:i + 1]) for i in range(len(o))]     # (warmer is never slower)
+    for k, n in (v.get('hold') or {}).items():
+        if k not in {f['id'] for f in fans()}:
+            raise Fail('That fan isn\'t here')
+        if n is None:
+            c['held'].pop(k, None)
+        elif isinstance(n, (int, float)) and LOW <= n <= 100:
+            c['held'][k] = n
+        else:
+            raise Fail('From 30 to 100')
+    keep(c, FILE)
+    subprocess.run(['systemctl', 'stop' if c['mode'] == 'pc' else 'start', 'fans'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+    return status()
+
+
+def main(argv):
+    try:
+        if argv[1:] == ['run']:
+            return run()
+        if argv[1:] == ['status']:
+            print(json.dumps(status()))
+        elif argv[1:2] == ['set'] and len(argv) == 3:
+            print(json.dumps(set_(argv[2])))
+        else:
+            print(__doc__)
+            return 2
+    except (Fail, OSError) as e:
+        print('error: %s' % e)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
