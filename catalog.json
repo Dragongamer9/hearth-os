@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 359,
+  "serial": 360,
   "apps": [
     {
       "id": "command-center",
@@ -2960,26 +2960,28 @@
   "systems": [
     {
       "name": "Brackhorn",
-      "version": "1.0",
+      "version": "1.0.1",
       "os": "scratch",
       "notes": [
-        "The first Brackhorn OS",
-        "Brackhorn Desktop, with its own apps, Settings and Store"
+        "Apps such as Claude open right away",
+        "The installer leaves your files alone when you pick Not now, and says when a drive was damaged once",
+        "The Store only offers what works on Brackhorn",
+        "The Hearth OS beside Brackhorn can be taken off this PC for good"
       ],
       "files": {
         "system.sqfs": {
-          "size": 2199326720,
-          "sha256": "cae52618bece417bc8c4f109a84c9df92681e80bbc2fb52c1c7532e32eafe4cb",
+          "size": 2200748032,
+          "sha256": "8760267ae0c85d150ce6a74e4fe6af649fd3ee15a16884e8f7ccc682dfbd0ee9",
           "pieces": [
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0/system.sqfs.1",
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.1/system.sqfs.1",
               "size": 1992294400,
-              "sha256": "98886638cbe5ac2ddfa33d65cc1e6dc0f2e02b61b66718ea6bf31d8d3d3de26a"
+              "sha256": "ff979998a1f710e3764b6ce70995cc1c00aa8d3550cb5cb9f173259b148368e4"
             },
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0/system.sqfs.2",
-              "size": 207032320,
-              "sha256": "5d9e80faa36c9af31c6a93855f55231a44eb196fde2ced6bb91ff344de57adde"
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.1/system.sqfs.2",
+              "size": 208453632,
+              "sha256": "c8659cec5280c2926fd9b6e1a09a906de85a08c9653f3fb618f9a0c6f8938720"
             }
           ]
         },
@@ -2988,7 +2990,7 @@
           "sha256": "70c653275fea5c3535559dbafc550c8c851a42a45f03805e5ed9726eca9b8337",
           "pieces": [
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0/linux.efi",
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.1/linux.efi",
               "size": 13030912,
               "sha256": "70c653275fea5c3535559dbafc550c8c851a42a45f03805e5ed9726eca9b8337"
             }
@@ -2999,7 +3001,7 @@
           "sha256": "15a86ea99d78d06148522666f1387cd76bd9d60c12d91201037d450059379c0e",
           "pieces": [
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0/ucode.img",
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.1/ucode.img",
               "size": 9237504,
               "sha256": "15a86ea99d78d06148522666f1387cd76bd9d60c12d91201037d450059379c0e"
             }
