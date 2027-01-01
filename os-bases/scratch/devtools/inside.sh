@@ -2,7 +2,7 @@
 # (test.sh runs this inside the system)
 bad=0; ok() { echo "ok: $*"; }; no() { echo "WRONG: $*"; bad=1; }
 cd; mkdir t; cd t || exit 1
-for c in cc c++ ld as make cmake ninja pkg-config; do v="$($c --version 2>&1 | head -1)" && [ -n "$v" ] && ok "$c: $v" || no "$c: $v"; done
+for c in cc c++ ld as make cmake ninja pkg-config; do v="$($c --version 2>&1)" && ok "$c: ${v%%$'\n'*}" || no "$c: $v"; done
 printf '#include <stdio.h>\n#include <math.h>\n#include <pthread.h>\n#include <limits.h>\nint main(int n,char**v){char p[PATH_MAX];p[0]=0;printf("hello %%.0f%%s\\n",sqrt(n*81.0),p);return 0;}\n' > a.c
 cc -O2 -Wall a.c -o a -lm -lpthread && [ "$(./a)" = "hello 9" ] && ok "a C program" || no "a C program"
 cc -static a.c -o as -lm && [ "$(./as)" = "hello 9" ] && ok "one with everything in it" || no "-static"

@@ -13,13 +13,23 @@ cp -a "$out/toolchain" "$d/gcc"; rm -rf "$d/gcc/sysroot" "$d/gcc/share" "$d/gcc/
 find "$d/gcc" -name '*.la' -delete
 find "$d/gcc" -type f -perm /100 -exec sh -c 'for f; do head -c4 "$f" | grep -q ELF && strip --strip-unneeded "$f" 2>/dev/null; done; :' _ {} +
 
+# What the compiler's own programs need and the system hasn't got (GCC's number libraries) is beside them, found from where they lie.
+mkdir -p "$d/gcc/own"
+find "$d/gcc/bin" "$d/gcc/$T/bin" "$d/gcc/libexec" "$d/gcc/lib/bfd-plugins" -type f 2>/dev/null | while read -r f; do
+  head -c4 "$f" | grep -q ELF || continue
+  ldd "$f" 2>/dev/null | awk '$3 ~ /^\//{print $1, $3}' | while read -r n at; do
+    sudo test -e "$out/root/usr/lib/$n" || sudo test -e "$out/root/lib64/$n" || [ -e "$d/gcc/own/$n" ] || { cp -L "$at" "$d/gcc/own/$n"; echo "beside the compiler: $n"; }
+  done
+  patchelf --set-rpath "\$ORIGIN/$(realpath --relative-to="$(dirname "$f")" "$d/gcc/own")" "$f"
+done
+
 # ---- headers and libraries to link with. Programs of the system and what they read aren't needed here.
 s="$d/sysroot"; mkdir -p "$s/usr"
 rsync -a "$out/sysroot/usr/include" "$s/usr/"
 mkdir -p "$s/usr/lib" "$s/usr/share"
 ( cd "$out/sysroot/usr/lib"
   # the libraries with a header or a .pc of their own: every lib*.so a linker is asked for, what it leads to, and what those need
-  find . -maxdepth 1 \( -name 'lib*.so' -o -name 'lib*.so.*' \) ! -name 'libLLVM*' ! -name 'libclang*' ! -name 'libnvidia*' ! -name 'libwebkit*' ! -name 'libjavascriptcore*' -print0 | rsync -a --from0 --files-from=- ./ "$s/usr/lib/"
+  find . -maxdepth 1 \( -name 'lib*.so' -o -name 'lib*.so.*' -o -name 'ld-linux*' \) ! -name 'libLLVM*' ! -name 'libclang*' ! -name 'libnvidia*' ! -name 'libwebkit*' ! -name 'libjavascriptcore*' -print0 | rsync -a --from0 --files-from=- ./ "$s/usr/lib/"
   find . -maxdepth 1 \( -name '*crt*.o' -o -name 'libc_nonshared.a' -o -name 'libc.a' -o -name 'libm.a' -o -name 'libm-*.a' -o -name 'libmvec.a' -o -name 'libpthread.a' -o -name 'libdl.a' -o -name 'librt.a' -o -name 'libutil.a' -o -name 'libresolv.a' -o -name 'libssp_nonshared.a' -o -name 'libstdc++*.a' -o -name 'libsupc++.a' \) -print0 | rsync -a --from0 --files-from=- ./ "$s/usr/lib/" )
 for p in lib/pkgconfig share/pkgconfig lib/cmake share/wayland-protocols share/wayland share/vulkan share/xcb share/gir-1.0; do [ -d "$out/sysroot/usr/$p" ] && { mkdir -p "$s/usr/$(dirname "$p")"; rsync -a "$out/sysroot/usr/$p" "$s/usr/$(dirname "$p")/"; }; done
 for l in lib lib64; do [ -L "$out/sysroot/$l" ] && cp -a "$out/sysroot/$l" "$s/" || { [ -d "$out/sysroot/$l" ] && rsync -a "$out/sysroot/$l" "$s/"; } || true; done
@@ -45,12 +55,14 @@ get https://ftpmirror.gnu.org/make/make-4.4.1.tar.gz dd16fb1d67bfab79a72f5e83907
 get https://distfiles.ariadne.space/pkgconf/pkgconf-2.3.0.tar.xz 3a9080ac51d03615e7c1910a0a2a8df08424892b5f13b0628a204d3fcce0ea8b pkgconf.tar.xz
 get https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz "$(curl -fsSL https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-SHA-256.txt | awk '/linux-x86_64.tar.gz/{print $1}')" cmake.tar.gz
 get https://github.com/ninja-build/ninja/archive/refs/tags/v1.12.1.tar.gz 821bdff48a3f683bc4bb3b6f0b5fe7b2d647cf65d52aeb63328c91a6c6df285a ninja.tar.gz
-( cd "$to/get"; for f in make pkgconf ninja; do tar xf $f.tar.*; done
-  cd make-4.4.1 && CC="$cc" ./configure --host=$T --build=x86_64-pc-linux-gnu --disable-nls --without-guile --prefix=/usr >/dev/null && make -j"$(nproc)" >/dev/null && mkdir -p "$d/tools" && cp make "$d/tools/make" && cp COPYING "$d/licenses/make"
-  cd ../pkgconf-2.3.0 && CC="$cc" ./configure --host=$T --build=x86_64-pc-linux-gnu --disable-shared --enable-static --prefix=/usr --with-system-libdir=/usr/lib --with-system-includedir=/usr/include >/dev/null && make -j"$(nproc)" >/dev/null && cp pkgconf "$d/tools/pkgconf" && cp COPYING "$d/licenses/pkgconf"
-  cd ../ninja-1.12.1 && CXX="$d/gcc/bin/$T-g++ --sysroot=$s" AR="$d/gcc/bin/$T-ar" python3 configure.py --bootstrap --host=linux --platform=linux >/dev/null && cp ninja "$d/tools/ninja" && cp COPYING "$d/licenses/ninja"
-  cd ..; mkdir -p cm && tar xf cmake.tar.gz -C cm --strip-components=1; rm -rf cm/doc cm/man cm/bin/cmake-gui cm/bin/ccmake cm/share/applications cm/share/icons cm/share/mime
-  cp -a cm "$d/cmake"; curl -fsSL https://raw.githubusercontent.com/Kitware/CMake/v3.31.6/Copyright.txt -o "$d/licenses/cmake" )
+mkdir -p "$d/tools"; cd "$to/get"; for f in make pkgconf ninja; do tar xf $f.tar.*; done
+quiet() { "$@" > "$to/step.log" 2>&1 || { echo "error: $* (in $PWD)"; tail -30 "$to/step.log"; exit 1; }; }      # (a line each: one that fails ends it)
+cd "$to/get/make-4.4.1"; quiet env CC="$cc" ./configure --host=$T --build=x86_64-pc-linux-gnu --disable-nls --without-guile --prefix=/usr; quiet make -j"$(nproc)"; cp make "$d/tools/make"; cp COPYING "$d/licenses/make"
+cd "$to/get/pkgconf-2.3.0"; quiet env CC="$cc" ./configure --host=$T --build=x86_64-pc-linux-gnu --disable-shared --enable-static --prefix=/usr --with-system-libdir=/usr/lib --with-system-includedir=/usr/include; quiet make -j"$(nproc)"; cp pkgconf "$d/tools/pkgconf"; cp COPYING "$d/licenses/pkgconf"
+cd "$to/get/ninja-1.12.1"; quiet env CXX="$d/gcc/bin/$T-g++ --sysroot=$s" AR="$d/gcc/bin/$T-ar" python3 configure.py --bootstrap --platform=linux; cp ninja "$d/tools/ninja"; cp COPYING "$d/licenses/ninja"
+cd "$to/get"; mkdir -p cm; tar xf cmake.tar.gz -C cm --strip-components=1; rm -rf cm/doc cm/man cm/bin/cmake-gui cm/bin/ccmake cm/share/applications cm/share/icons cm/share/mime
+cp -a cm "$d/cmake"; curl -fsSL https://raw.githubusercontent.com/Kitware/CMake/v3.31.6/Copyright.txt -o "$d/licenses/cmake"
+cd "$here"
 strip "$d"/tools/* 2>/dev/null || true
 for n in gcc binutils glibc; do [ -d "$out/sysroot/usr/share/licenses/$n" ] && cp -r "$out/sysroot/usr/share/licenses/$n" "$d/licenses/$n"; done
 for n in "$out"/sysroot/usr/share/licenses/*; do [ -e "$d/licenses/$(basename "$n")" ] || cp -rL "$n" "$d/licenses/" 2>/dev/null || true; done
