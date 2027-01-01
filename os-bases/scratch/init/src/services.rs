@@ -1075,6 +1075,12 @@ impl Manager {
         let text = self.unit_text(&path, unit)?;
         let mut t = timers::parse(unit, &text)?;
         t.last = std::fs::read_to_string(self.scope.stamps.join(unit)).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+        // Already going (the files were read again, or it's started once more): it goes on from where it was. Counted from the start again, all of them
+        // would be due at once, and one that has the files read again each time it runs (Saves' backup) kept them all running every minute.
+        if let Some(b) = self.timers.get(unit).filter(|b| b.active) {
+            t.ran = b.ran;
+            t.last = t.last.max(b.last);
+        }
         if t.last == 0 && t.persistent {
             // Never ran on this PC: systemd counts from now, not from 1970.
             t.last = now_unix();
@@ -1950,6 +1956,30 @@ mod tests {
         }
         assert_eq!(std::fs::read_to_string(d.join("ran")).unwrap(), "ntfy\n");
         m.stop_all(Duration::from_secs(5));
+    }
+
+    /// The owner's laptop, Dec 31, 2026: after a sleep the Store's daily check fetched the same updates every minute.
+    #[test]
+    fn a_timer_goes_on_from_where_it_was_when_the_files_are_read_again() {
+        let d = place("timer-again");
+        std::fs::write(d.join("usr/day.service"), format!("[Service]\nType=oneshot\nExecStart=/bin/sh -c 'echo x >> {}'\n", d.join("ran").display())).unwrap();
+        std::fs::write(d.join("usr/day.timer"), "[Timer]\nOnCalendar=daily\nRandomizedDelaySec=2h\nPersistent=true\nOnStartupSec=1s\n[Install]\nWantedBy=timers.target\n").unwrap();
+        let mut m = manager(&d);
+        m.enable("day.timer", true).unwrap();
+        m.start_all();
+        let ran = || std::fs::read_to_string(d.join("ran")).unwrap_or_default().lines().count();
+        until(&mut m, "it ran once", |_| ran() == 1);
+        for _ in 0..3 {
+            m.reload_files();
+            m.start_unit("day.timer").unwrap();
+            for _ in 0..10 {
+                m.tick();
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        assert_eq!(ran(), 1, "it ran again because the files were read again");
+        m.stop_all(Duration::from_secs(5));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

@@ -205,6 +205,10 @@ pub fn daily() -> i32 {
             let have = crate::parts::have(&p.id);
             let up = if store { crate::parts::store_offer(p, have.as_ref(), &hearth) } else { crate::parts::offer(p, have.as_ref(), &hearth) };
             let Some(up) = up else { continue };
+            // (hearth-part has looked at this very version and it can't run on this PC: not fetched again each time)
+            if crate::parts::refused(&p.id).is_some_and(|(v, _)| v == up.version) {
+                continue;
+            }
             match crate::parts::install(up) {
                 Ok(_) => {
                     if store {
