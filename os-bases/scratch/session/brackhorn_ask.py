@@ -1,7 +1,7 @@
 """What the desktop says to Settings, or a change asked for:  ask.py [JSON]"""
 import glob, json, socket, sys, time
 def line(o):
-    s = socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(glob.glob('/run/user/1000/brackhorn-*.settings')[0]); s.sendall((json.dumps(o) + '\n').encode()); return s
+    s = socket.socket(socket.AF_UNIX); s.settimeout(20); s.connect(glob.glob('/run/user/1000/brackhorn-*.settings')[0]); s.sendall((json.dumps(o) + '\n').encode()); return s
 if len(sys.argv) > 1:
     s = line(json.loads(sys.argv[1])); s.settimeout(1)
     try: print(s.recv(9999).decode().strip())

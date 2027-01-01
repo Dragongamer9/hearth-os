@@ -66,7 +66,7 @@ def ask(o=''): return pc.run("su -s /bin/sh -c 'python3 /run/ask.py %s' chris 2>
 import base64
 pc.run('echo %s | base64 -d > /run/ask.py; chmod 644 /run/ask.py' % base64.b64encode(open(HERE + '/brackhorn_ask.py', 'rb').read()).decode())
 first = ask(); print('the desktop says: ' + first)
-one = first.split()[0]; now = first.split()[1]; other = next((m for m in first.split('modes: ')[-1].split()[:6] if '@' in m and m.split('@')[0] != now.split('@')[0]), '')
+one = first.split()[0]; now = first.split()[1]; other = min((m for m in first.split('modes: ')[-1].split()[:6] if '@' in m and m.split('@')[0] != now.split('@')[0]), key=lambda m: int(m.split('x')[0]) * int(m.split('x')[1].split('@')[0]), default='')   # (the smallest: 5120 by 2160 drawn by a processor takes seconds)
 got = ask({'set': 'scale', 'screen': one, 'value': 1.5}); check('Settings makes everything bigger', 'x1.5' in got, got); shot('9-bigger')
 got = ask({'set': 'scale', 'screen': one, 'value': 1.0}); check('and back', 'x1.0' in got or 'x1 ' in got, got)
 got = ask({'set': 'hdr', 'screen': one, 'value': True}); check("what the screen can't do is said", "can't show HDR" in got, got)
