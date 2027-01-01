@@ -1,0 +1,34 @@
+# The Developer tools for the Store (os-bases/scratch/devtools): made from a finished run (RUN), and used inside its system. Nothing is published here.
+name: Brackhorn OS, the Developer tools
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/devtools-try']
+    paths: ['os-bases/scratch/devtools/**', '.github/workflows/scratch-devtools.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-devtools, cancel-in-progress: true }
+env: { RUN: "53171277575", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: What that run built
+        run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out
+      - name: Made
+        run: |
+          os-bases/scratch/devtools/make.sh out dt > make.log 2>&1 || { tail -60 make.log | split -C 3600 -d - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed 's/^/::error title=Made::/'; echo; done; exit 1; }
+          head -40 dt/SIZES | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=How big, MB::/'; echo
+      - name: Used inside the system
+        run: |
+          rustup toolchain install stable --profile minimal >/dev/null 2>&1; cp -a "$(rustc +stable --print sysroot)" dt/rust
+          c=0; os-bases/scratch/devtools/test.sh out dt > t.log 2>&1 || c=1
+          split -C 3600 -d t.log e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::$([ $c = 0 ] && echo notice || echo error) title=Used $f::/"; echo; done; exit $c
+      - name: Packed
+        run: |
+          mkdir send; tar -C dt --owner=0 --group=0 --sort=name --mtime='2027-01-01' -cf - developer-tools | pigz -9 > send/developer-tools.tar.gz || tar -C dt -czf send/developer-tools.tar.gz developer-tools
+          python3 os-bases/scratch/devtools/entry.py 0 send/developer-tools.tar.gz https://example.invalid/developer-tools.tar.gz | tee send/entry-try.json | head -20; ls -la send
+          echo "::notice title=Packed::$(du -m send/developer-tools.tar.gz | cut -f1) MB"
+      - uses: actions/upload-artifact@v4
+        with: { name: developer-tools, path: send/, compression-level: 0, retention-days: 14 }

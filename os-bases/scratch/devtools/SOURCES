@@ -1,0 +1,8 @@
+Where the source of each of these is (the licenses are beside this file):
+GCC 13.3.0, binutils and glibc 2.39: https://ftp.gnu.org/gnu/ , built by os-bases/scratch/toolchain.sh
+GNU make 4.4.1: https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
+pkgconf 2.3.0: https://distfiles.ariadne.space/pkgconf/pkgconf-2.3.0.tar.xz
+CMake 3.31.6: https://github.com/Kitware/CMake/releases/tag/v3.31.6
+Ninja 1.12.1: https://github.com/ninja-build/ninja/releases/tag/v1.12.1
+The libraries and headers in sysroot/: the same as the system's, each from the place in os-bases/scratch/recipes
+The sources of GCC, binutils, glibc and make are also beside this download, in the same release.
