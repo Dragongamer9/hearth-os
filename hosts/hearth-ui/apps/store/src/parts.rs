@@ -99,6 +99,8 @@ pub struct Also {
     pub runs: std::collections::BTreeMap<String, u64>,
     /// The Store version the built-in copy is as new as.
     pub built_in: std::collections::BTreeMap<String, String>,
+    /// Parts of which only a copy that knows that system works there: offered when the list marks it so ("runsOn"), and not before.
+    pub must_know: std::collections::BTreeSet<String>,
     /// What can't work there (by the entry's or the part's id), and what to use instead.
     pub not_here: std::collections::BTreeMap<String, String>,
     /// The same, up to a version (app → version, why).
@@ -115,6 +117,7 @@ pub fn also() -> &'static Also {
 pub fn also_from(v: &serde_json::Value) -> Also {
     let map = |k: &str| v.get(k).and_then(|m| m.as_object()).map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
     Also {
+        must_know: v.get("mustHave").and_then(|m| m.as_object()).into_iter().flatten().map(|(k, _)| k.clone()).collect(),
         runs: v.get("runs").and_then(|m| m.as_object()).into_iter().flatten().filter_map(|(k, n)| Some((k.clone(), n.as_u64()?))).collect(),
         os: v.get("os").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(), built_in: map("builtIn"), not_here: map("notHere"), start_with: map("startWith"),
         not_yet: v.get("notYet").and_then(|m| m.as_object()).into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), (v.get(0)?.as_str()?.to_string(), v.get(1)?.as_str()?.to_string())))).collect(),
@@ -126,6 +129,13 @@ pub fn also_from(v: &serde_json::Value) -> Also {
 pub fn made_for(os: String, marks: Option<&serde_json::Value>, also: &Also) -> String {
     let mine = |(k, n): (&String, &u64)| marks?.get(k)?.as_u64().filter(|m| (1..=*n).contains(m)).map(|_| k.clone());
     also.runs.iter().find_map(mine).unwrap_or(os)
+}
+
+/// The same for the part `id`. One that has to know this system, and isn't marked as one that does, is for no system that's here: it would be fetched
+/// and then refused, and the person told of an update that can't be (the owner's laptop, Dec 31, 2026: Mantel, Settings, the Store itself).
+pub fn made_for_part(id: &str, os: String, marks: Option<&serde_json::Value>, also: &Also) -> String {
+    let to = made_for(os, marks, also);
+    if also.must_know.contains(id) && !also.runs.contains_key(&to) { "another system".into() } else { to }
 }
 
 /// The version of the built-in copy of a part: Hearth OS's own, or what the system says it is.
@@ -1218,6 +1228,13 @@ mod tests {
         assert_eq!(made_for("1.19".into(), None, &scratch), "1.19");
         // Hearth OS on Debian isn't any other system: the mark changes nothing there
         assert_eq!(of(serde_json::json!({"scratch": 1}), &Also::default()), "1.19");
+        // what has to know this system is offered only when it's marked so
+        let picky = also_from(&serde_json::json!({"os": ["1.19"], "runs": {"scratch": 2}, "mustHave": {"mantel": ["shell/x", "y"]}}));
+        let one = serde_json::json!({"scratch": 1});
+        assert!(!fits(&made_for_part("mantel", "1.19".into(), None, &picky), "1.19"));
+        assert_eq!(made_for_part("mantel", "1.19".into(), Some(&one), &picky), "scratch");
+        assert_eq!(made_for_part("notes", "1.19".into(), None, &picky), "1.19");
+        assert_eq!(made_for_part("mantel", "1.19".into(), None, &Also::default()), "1.19");
     }
 
     #[test]

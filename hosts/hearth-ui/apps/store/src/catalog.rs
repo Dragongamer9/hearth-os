@@ -247,7 +247,7 @@ impl Entry {
             let ok_name = |x: &str| !x.is_empty() && x.len() <= 64 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.') && !x.starts_with('.');
             (sha.len() == 64 && sha.chars().all(|c| c.is_ascii_hexdigit()) && url.starts_with("https://") && ok_name(&pid) && ok_name(&version) && !os.is_empty()
                 && !path.is_empty() && !path.split('/').any(|x| x == ".." || x.is_empty()))
-            .then(|| Part { id: pid, version, os: crate::parts::made_for(os, p.get("runsOn"), crate::parts::also()), path, url, sha256: sha, size: p.get("size").and_then(Value::as_u64).unwrap_or(0), notes: list(p, "notes"), missing: list(p, "missing"), system: p.get("system").and_then(Value::as_bool).unwrap_or(false) })
+            .then(|| Part { os: crate::parts::made_for_part(&pid, os, p.get("runsOn"), crate::parts::also()), id: pid, version, path, url, sha256: sha, size: p.get("size").and_then(Value::as_u64).unwrap_or(0), notes: list(p, "notes"), missing: list(p, "missing"), system: p.get("system").and_then(Value::as_bool).unwrap_or(false) })
         });
         let short = w(v, "short");
         let part_id = {
