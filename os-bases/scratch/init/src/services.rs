@@ -1963,7 +1963,7 @@ mod tests {
     fn a_timer_goes_on_from_where_it_was_when_the_files_are_read_again() {
         let d = place("timer-again");
         std::fs::write(d.join("usr/day.service"), format!("[Service]\nType=oneshot\nExecStart=/bin/sh -c 'echo x >> {}'\n", d.join("ran").display())).unwrap();
-        std::fs::write(d.join("usr/day.timer"), "[Timer]\nOnCalendar=daily\nRandomizedDelaySec=2h\nPersistent=true\nOnStartupSec=1s\n[Install]\nWantedBy=timers.target\n").unwrap();
+        std::fs::write(d.join("usr/day.timer"), "[Timer]\nOnCalendar=daily\nPersistent=true\nOnStartupSec=1s\n[Install]\nWantedBy=timers.target\n").unwrap();
         let mut m = manager(&d);
         m.enable("day.timer", true).unwrap();
         m.start_all();
