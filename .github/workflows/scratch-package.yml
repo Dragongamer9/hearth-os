@@ -1,4 +1,4 @@
-# The .brackhorn package (os-bases/scratch/package): its Rust built and tested on its own, in a few minutes.
+# The .brackhorn package (os-bases/scratch/package): its Rust built and tested by itself, in a few minutes.
 name: Brackhorn OS, the .brackhorn package
 on:
   workflow_dispatch:

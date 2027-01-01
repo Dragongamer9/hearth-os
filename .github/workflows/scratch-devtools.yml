@@ -20,7 +20,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq patchelf pigz >/dev/null
           os-bases/scratch/devtools/make.sh out dt > make.log 2>&1 || { tail -60 make.log | split -C 3600 -d - e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed 's/^/::error title=Made::/'; echo; done; exit 1; }
-          head -40 dt/SIZES | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=How big, MB::/'; echo
+          head -60 dt/SIZES | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=How big, MB::/'; echo
       - name: Used inside the system
         run: |
           rustup toolchain install stable --profile minimal >/dev/null 2>&1; cp -a "$(rustc +stable --print sysroot)" dt/rust

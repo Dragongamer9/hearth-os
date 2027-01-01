@@ -33,6 +33,7 @@ mkdir -p "$s/usr/lib" "$s/usr/share"
   find . -maxdepth 1 \( -name 'lib*.so' -o -name 'lib*.so.*' -o -name 'ld-linux*' \) ! -name 'libLLVM*' ! -name 'libclang*' ! -name 'libnvidia*' ! -name 'libwebkit*' ! -name 'libjavascriptcore*' -print0 | rsync -a --from0 --files-from=- ./ "$s/usr/lib/"
   find . -maxdepth 1 \( -name '*crt*.o' -o -name 'libc_nonshared.a' -o -name 'libc.a' -o -name 'libm.a' -o -name 'libm-*.a' -o -name 'libmvec.a' -o -name 'libpthread.a' -o -name 'libdl.a' -o -name 'librt.a' -o -name 'libutil.a' -o -name 'libresolv.a' -o -name 'libssp_nonshared.a' -o -name 'libstdc++*.a' -o -name 'libsupc++.a' \) -print0 | rsync -a --from0 --files-from=- ./ "$s/usr/lib/" )
 for p in lib/pkgconfig share/pkgconfig lib/cmake share/wayland-protocols share/wayland share/vulkan share/xcb share/gir-1.0; do [ -d "$out/sysroot/usr/$p" ] && { mkdir -p "$s/usr/$(dirname "$p")"; rsync -a "$out/sysroot/usr/$p" "$s/usr/$(dirname "$p")/"; }; done
+for p in "$out"/sysroot/usr/lib/*/include; do p="${p#"$out/sysroot/usr/"}"; mkdir -p "$s/usr/$(dirname "$p")"; rsync -a "$out/sysroot/usr/$p" "$s/usr/$(dirname "$p")/"; done      # (D-Bus and GLib have a header there)
 for l in lib lib64; do [ -L "$out/sysroot/$l" ] && cp -a "$out/sysroot/$l" "$s/" || { [ -d "$out/sysroot/$l" ] && rsync -a "$out/sysroot/$l" "$s/"; } || true; done
 find "$s" -name '*.la' -delete
 find "$s/usr/lib" -maxdepth 1 -type f -name '*.so*' -exec sh -c 'for f; do head -c4 "$f" | grep -q ELF && "$0" --strip-unneeded "$f" 2>/dev/null; done; :' "$d/gcc/bin/$T-strip" {} +
@@ -95,4 +96,4 @@ esac
 S
 chmod 755 "$d/bin/.tool"
 for n in $(cat "$here/commands"); do ln -s .tool "$d/bin/$n"; done
-du -sm "$d" "$d"/* "$d/sysroot/usr"/* | sort -rn > "$to/SIZES"; cat "$to/SIZES"
+{ du -m -d4 "$d" | sort -rn | head -24; find "$d" -type f -size +12M -printf "%k KB %P\n" | sort -rn | head -24; } | sed "s#$d#.#" > "$to/SIZES"; cat "$to/SIZES"
