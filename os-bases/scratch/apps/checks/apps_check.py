@@ -394,7 +394,7 @@ class Desk:
 
 
 # Programs that aren't windows of their own, or need something this machine hasn't got: why, so nothing is quietly skipped.
-NO_WINDOW = {'hearth-pad-host': 'follows the controller', 'hearth-g15': 'the keyboard\'s service', 'hearth-layout': 'a command', 'hearth-gamma': 'a command',
+NO_WINDOW = {'hearth-pad-host': 'follows the controller', 'hearth-g15': 'the keyboard\'s service', 'hearth-lightsd': 'the lights\' service (lights.service starts it)', 'hearth-layout': 'a command', 'hearth-gamma': 'a command',
              'hearth-link': 'a service', 'hearthfetch': 'a command', 'hearth-win': 'a command', 'hearth-files': 'a command',
              'hearth-file-chooser': 'asked for by the portal (checked there)', 'hearth-family-app': 'opens when someone wants to connect'}
 START = {'nimbus': [['nimbus', '--windowed', '--page', 'import']],
