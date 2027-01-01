@@ -171,7 +171,7 @@ class Desk:
             return {}
         try:
             with socket.socket(socket.AF_UNIX) as s:
-                s.settimeout(1.5)
+                s.settimeout(8)                   # (a PC at its limit takes its time; without an answer the page would show everything as off)
                 s.connect(p)
                 s.sendall((json.dumps(what) + '\n').encode())
                 if 'set' in what:                 # only a refusal is answered, and at once
