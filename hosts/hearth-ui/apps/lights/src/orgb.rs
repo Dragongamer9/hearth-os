@@ -13,14 +13,14 @@ use std::time::Duration;
 pub const PORT: u16 = 6742;
 const WANT: u32 = 3;
 
-const COUNT: u32 = 0;
-const DATA: u32 = 1;
-const VERSION: u32 = 40;
+pub const COUNT: u32 = 0;
+pub const DATA: u32 = 1;
+pub const VERSION: u32 = 40;
 const NAME: u32 = 50;
 const LIST_UPDATED: u32 = 100;
 const RESCAN: u32 = 140;
-const UPDATE_LEDS: u32 = 1050;
-const UPDATE_ZONE_LEDS: u32 = 1051;
+pub const UPDATE_LEDS: u32 = 1050;
+pub const UPDATE_ZONE_LEDS: u32 = 1051;
 const CUSTOM_MODE: u32 = 1100;
 const UPDATE_MODE: u32 = 1101;
 const SAVE_MODE: u32 = 1102;
@@ -115,13 +115,13 @@ pub struct Conn {
     pub ver: u32,
 }
 
-fn put_u32(v: &mut Vec<u8>, x: u32) {
+pub fn put_u32(v: &mut Vec<u8>, x: u32) {
     v.extend_from_slice(&x.to_le_bytes());
 }
-fn put_u16(v: &mut Vec<u8>, x: u16) {
+pub fn put_u16(v: &mut Vec<u8>, x: u16) {
     v.extend_from_slice(&x.to_le_bytes());
 }
-fn put_str(v: &mut Vec<u8>, s: &str) {
+pub fn put_str(v: &mut Vec<u8>, s: &str) {
     put_u16(v, s.len() as u16 + 1);
     v.extend_from_slice(s.as_bytes());
     v.push(0);
@@ -134,7 +134,11 @@ pub fn addr() -> SocketAddr {
 
 impl Conn {
     pub fn open() -> std::io::Result<Conn> {
-        let s = TcpStream::connect_timeout(&addr(), Duration::from_millis(800))?;
+        Conn::to(addr())
+    }
+
+    pub fn to(at: SocketAddr) -> std::io::Result<Conn> {
+        let s = TcpStream::connect_timeout(&at, Duration::from_millis(800))?;
         s.set_nodelay(true).ok();
         s.set_read_timeout(Some(Duration::from_millis(1500)))?;
         s.set_write_timeout(Some(Duration::from_millis(1500)))?;
@@ -253,7 +257,7 @@ impl Conn {
     }
 }
 
-fn mode_blob(m: &Mode, ver: u32) -> Vec<u8> {
+pub fn mode_blob(m: &Mode, ver: u32) -> Vec<u8> {
     let mut v = Vec::new();
     put_str(&mut v, &m.name);
     v.extend_from_slice(&m.value.to_le_bytes());

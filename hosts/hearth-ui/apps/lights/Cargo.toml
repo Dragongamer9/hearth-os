@@ -12,6 +12,11 @@ publish = false
 name = "hearth-lights-app"
 path = "src/main.rs"
 
+# The one program that talks to the lights themselves (src/service.rs); the window above only asks it.
+[[bin]]
+name = "hearth-lightsd"
+path = "src/service.rs"
+
 [dependencies]
 libc = { workspace = true }
 hearth-ui = { path = "../.." }

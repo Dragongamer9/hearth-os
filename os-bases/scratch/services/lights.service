@@ -1,0 +1,5 @@
+# The one program that talks to this PC's lights (hearth-lightsd); Lights and Settings ask it. Nothing waits for it.
+if = /usr/libexec/nimbus/hearth-lightsd
+after = devices
+run = /usr/libexec/nimbus/hearth-lightsd
+restart = on-failure
