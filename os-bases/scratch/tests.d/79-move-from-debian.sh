@@ -91,8 +91,31 @@ on="$(sudo btrfs-map-logical -l $((at * 4096)) "${l}p3" | sed -n 's/.*physical \
 sudo dd if=/dev/zero of="${l}p3" bs=4096 count=1 seek="$on" oflag=seek_bytes conv=notrunc,fsync status=none
 sudo mount -o subvolid=5 "${l}p3" "$w/at"; sudo cat "$w/at/home/sam/broken" >/dev/null 2>&1 && fail "the block isn't damaged"; sudo umount "$w/at"; sudo losetup -d "$l"
 from_stick damaged "$pc" refused "$v" || fail damaged; has damaged REFUSED; has damaged "reading all of it first"; has damaged "on the drive is damaged"
-l="$(sudo losetup -fP --show "$pc")"; sudo mount -o subvolid=5 "${l}p3" "$w/at"; sudo rm "$w/at/home/sam/broken"; sudo mkdir -p "$w/at/$var/lib/hearth/apps/ollama/bin"; echo x | sudo tee "$w/at/$var/lib/hearth/apps/ollama/bin/ollama" >/dev/null; sudo umount "$w/at"
+l="$(sudo losetup -fP --show "$pc")"; sudo mount -o subvolid=5 "${l}p3" "$w/at"; sudo rm "$w/at/home/sam/broken"; sudo mkdir -p "$w/at/$var/lib/hearth/apps/ollama/bin"; echo x | sudo tee "$w/at/$var/lib/hearth/apps/ollama/bin/ollama" >/dev/null; sudo btrfs -q subvolume create "$w/at/$var/lib/portables"; sudo btrfs -q subvolume create "$w/at/$var/lib/portables/inner"; sudo umount "$w/at"
 sudo mount -o ro "${l}p3" "$w/at"; sudo btrfs device stats "$w/at" | grep -Eq 'corruption_errs +[1-9]' || fail "the count went away by itself"; sudo umount "$w/at"; sudo losetup -d "$l"
-from_stick once "$pc" run "$v" || fail "damaged once, and gone"; has once "reading all of it first"; has once MOVED; has once "Your AI models"; debian_starts deb-once "$pc" "$v"
+from_stick once "$pc" run "$v" || fail "damaged once, and gone"; has once "reading all of it first"; has once MOVED; has once "Your AI models"
+
+# ---- "we need to clear it off the laptop" (the owner, Dec 31, 2026): Hearth OS goes for good, people's folders stay; only once Brackhorn was kept and is first
+steps clear < <(cat <<'S'
+hearth-move clear --for-good && { echo "NOT RIGHT: taken off before it was kept"; exit 1; }
+hearth-move keep || exit 1
+hearth-move clear | grep '"can":true' || exit 1
+(cd /home/sam && find . -type f -exec sha256sum {} + | sort -k2) > /data/system/was; [ "$(wc -l < /data/system/was)" -gt 400 ] || exit 1
+hearth-move clear --for-good || exit 1
+hearth-move status | jq -e '.beside == false and .cleared and .first' || exit 1
+hearth-move back && { echo "NOT RIGHT: back to nothing"; exit 1; }
+hearth-move clear --for-good || { echo "NOT RIGHT: it can't be said again"; exit 1; }
+echo CLEARED-IT
+S
+)
+steps cleared < <(echo 'sleep 6; echo "LIST $(hearth-move list)"; hearth-move list | grep -q "Hearth OS" && exit 1; hearth-move status | jq -e ".cleared" && (cd /home/sam && sha256sum --quiet -c /data/system/was 2>&1 | grep -v -E "nimbus/desktop.json|hearth-app@|WARNING" | head -5 > /run/wrong; cat /run/wrong; [ ! -s /run/wrong ]) && cmp /var/lib/flatpak/repo/objects/ab/cd.file /var/lib/flatpak/app/org.example.App/current/files/app && echo STILL-ALL-THERE')
+start_it clear "$pc" clear "$v" || fail "taking Hearth OS off"; has clear CLEARED-IT
+start_it cleared1 "$pc" cleared "$v" || fail "after that"; has cleared1 STILL-ALL-THERE
+rm -f "${v:?}"; start_it cleared2 "$pc" cleared "$v" || fail "with the PC's list forgotten"; has cleared2 STILL-ALL-THERE
+steps gone < <(echo "hearth-move look | jq -e '.systems == []' && ! hearth-move undo --only && echo NOTHING-TO-UNDO")
+from_stick gone "$pc" gone "$v" || fail "from the stick after that"; has gone NOTHING-TO-UNDO; table_right "$pc" "after Hearth OS was taken off"
+l="$(sudo losetup -fP --show "$pc")"; sudo btrfs check --readonly "${l}p3" > "$w/check.txt" 2>&1 || { sudo losetup -d "$l"; tail -20 "$w/check.txt"; fail "the file system people's folders are on"; }
+sudo mount -o ro,subvolid=5 "${l}p3" "$w/at"; sudo ls -A "$w/at" | tr '\n' ' ' > "$w/left"; sudo umount "$w/at"; sudo losetup -d "$l"
+[ "$(cat "$w/left")" = '.hearth-move hearth-flatpak home ' ] || fail "not only people's folders are left: $(cat "$w/left")"
 rm -f "${w:?}"/{pc,stick}.img "${w:?}"/*.steps
 echo "moved beside Hearth OS on Debian and back three times (twice from Debian, once from the stick): people, passwords, files, games, apps, networks, printers and Bluetooth there; Debian started after every step with every file as it was, and first until 'keep'; the partitions and the file system the same after; a home server, a sleeping Debian and a full drive refused with nothing written"

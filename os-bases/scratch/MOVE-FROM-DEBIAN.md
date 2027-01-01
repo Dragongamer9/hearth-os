@@ -11,6 +11,7 @@ The engine is `hearth-move` (`init/src/moving.rs`, `home.rs`, `btrfs.rs`). Its p
 | `keep`, `back` | this Hearth | which of the two starts first from now on; `back` also says what was changed and what stays here |
 | `changed`, `restore PERSON/FILE` | either | every file in people's folders that isn't what it was before; one of them back as it was, the newer kept beside it |
 | `undo` | the stick, or Debian | takes this Hearth out and gives Debian its room back |
+| `clear --for-good` | this Hearth, once it was kept and is first | Hearth OS on Debian is taken off for good: its start-up files and lines, its kernels, its system and apps, and how the files were before. People's folders stay on that partition. Without `--for-good` it only says whether it can be done |
 | `status` | this Hearth | is another Hearth beside it, and which starts first, as the PC's own list says now |
 
 How far a move got is never written down and believed: it's read from the drive each time, so `run` goes on after a power cut and `undo` works from

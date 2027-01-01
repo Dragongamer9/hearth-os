@@ -3,6 +3,7 @@
 //!
 //!   look   what's there, what comes along, what doesn't, and what's in the way. Changes nothing.
 //!   run    makes room at the end of Debian's btrfs, puts Brackhorn there, and has the PC start it once (from the USB stick)
+//!   clear  Hearth OS on Debian is taken off for good, people's folders stay (from Brackhorn, once it's kept)
 //!   keep   Brackhorn starts first from now on;  back: Debian does again (from Brackhorn)
 //!   undo   takes Brackhorn out again and gives Debian its room back (from the stick, or from Debian)
 //!
@@ -41,6 +42,8 @@ const AT: &str = "/run/hearth/move";
 const OURS: &str = ".hearth-move";
 const BEFORE: &str = "before.json";
 const HOME_BEFORE: &str = "home-before";
+/// There once Hearth OS on Debian was taken off for good (`clear`): what's left of it is people's folders, and nothing may count on it any more.
+const CLEARED: &str = "cleared";
 /// This Hearth's own copy of the apps from Flathub that were on Debian (they share their blocks with Debian's).
 const FLATPAK: &str = "hearth-flatpak";
 /// ... and of what a home server's apps keep (home.rs, `SERVER_DATA`).
@@ -707,7 +710,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
 
 /// Every Hearth OS on Debian on this PC, and what a move of it would be. `all`: also reads the whole drive (minutes).
 pub fn look(all: bool) -> Value {
-    json!({"needs": LEAST, "systems": olds().iter().map(|o| look_at(o, all).0).collect::<Vec<_>>()})
+    json!({"needs": LEAST, "systems": olds().iter().filter(|o| !cleared(o)).map(|o| look_at(o, all).0).collect::<Vec<_>>()})
 }
 
 // ------------------------------------------------------------------ the move
@@ -1066,7 +1069,7 @@ pub fn sure() -> R<()> {
         return Ok(());
     }
     let olds = olds();
-    if let Some(o) = olds.iter().find(|o| slots::our_disk().is_some_and(|d| d == o.disk) || olds.len() == 1) {
+    if let Some(o) = olds.iter().find(|o| slots::our_disk().is_some_and(|d| d == o.disk) || olds.len() == 1).filter(|o| !cleared(o)) {
         old_goes_on(o);
     }
     Ok(())
@@ -1111,7 +1114,12 @@ pub fn list() -> String {
 pub fn status() -> Value {
     let both = matches!(home::read(Path::new(home::FILE)), Ok(Some(_)) | Err(_));
     let first = our_esp().ok().map(|id| install::entries_on(&id)).and_then(|ours| install::boot_order().first().map(|n| ours.contains(n)));
-    json!({"beside": both && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists(), "heldApps": if first == Some(true) { Vec::new() } else { really_held(Path::new("/var/lib/flatpak"), held()) }})
+    let gone = both && !keep::from_stick() && ours_was().is_some_and(|o| cleared(&o));
+    let mut v = json!({"beside": both && !gone && !keep::from_stick(), "first": first, "homes": !Path::new(home::MISSING).exists(), "heldApps": if first == Some(true) { Vec::new() } else { really_held(Path::new("/var/lib/flatpak"), held()) }});
+    if gone {
+        v["cleared"] = true.into();
+    }
+    v
 }
 
 /// `first`: Brackhorn starts from now on. Otherwise the one from before does again.
@@ -1132,7 +1140,11 @@ pub fn put_first(first: bool) -> R<Value> {
     let mine = our_esp()?;
     let olds = olds();
     let old = olds.iter().find(|o| slots::our_disk().is_some_and(|d| d == o.disk) || olds.len() == 1);
-    if let Some(o) = old {
+    let gone = old.is_some_and(cleared);
+    if gone && !first {
+        return Err("Hearth OS was taken off this PC: there's nothing to go back to".into());
+    }
+    if let Some(o) = old.filter(|_| !gone) {
         old_goes_on(o);
     }
     if install::entries_on(&mine).is_empty() {
@@ -1307,6 +1319,9 @@ fn take_back(o: &Old) -> R<Value> {
         return Err("Hearth OS on it is asleep. Start it, and turn it off (not sleep)".into());
     }
     let ours = top.0.join(OURS);
+    if ours.join(CLEARED).exists() {
+        return Err("Hearth OS was taken off this PC for good, and people's folders are used by Brackhorn: without it nothing would start. Nothing was changed".into());
+    }
     let was: Value = std::fs::read(ours.join(BEFORE)).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or("nothing was moved on this drive, or the note of how it was is damaged. Nothing was changed")?;
     let had: Vec<&str> = was["had"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     let last = was["last"].as_u64().filter(|_| was["part"] == o.part.id.as_str() && was["first"] == o.part.first).ok_or("the note of how the drive was is about another partition. Nothing was changed")?;
@@ -1359,6 +1374,125 @@ fn take_back(o: &Old) -> R<Value> {
     done(&top.0)?;
     stage("done", 100.0, "Everything is as it was");
     Ok(json!({"disk": disk, "took": out.len()}))
+}
+
+// ------------------------------------------------------------------ the old one for good
+
+fn cleared(o: &Old) -> bool {
+    Open::top(&o.dev, false).is_ok_and(|t| t.0.join(OURS).join(CLEARED).exists())
+}
+
+/// The Hearth OS this Brackhorn was put beside: the one whose `home` it uses, on its own drive.
+fn ours_was() -> Option<Old> {
+    let (uuid, disk) = (home::read(Path::new(home::FILE)).ok()??.uuid, slots::our_disk()?);
+    olds().into_iter().find(|o| o.disk == disk && o.sup.uuid.eq_ignore_ascii_case(&uuid))
+}
+
+/// Subvolumes in a folder, the deepest first: one with another in it can't be taken out.
+fn subvolumes_in(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
+        let p = e.path();
+        subvolumes_in(&p, out);
+        if btrfs::is_subvolume(&p) {
+            out.push(p);
+        }
+    }
+}
+
+fn empty(dir: &Path) -> R<()> {
+    for e in std::fs::read_dir(dir).map_err(e2s)?.flatten() {
+        let gone = if e.file_type().is_ok_and(|t| t.is_dir()) { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
+        gone.map_err(|x| format!("{} can't be taken out ({x})", e.path().display()))?;
+    }
+    Ok(())
+}
+
+/// Takes Hearth OS on Debian off this PC for good, from the Brackhorn that was put beside it. People's folders (and the copies made for Brackhorn beside them)
+/// stay where they are: they're on the same partition, so that partition stays. It can't be undone, so it's only done once Brackhorn was kept, and is the
+/// one that's running and first in the PC's own list. After a power cut at any point Brackhorn starts as before, and it can be said again.
+/// `go`: without it, only whether it can be done.
+pub fn clear(go: bool) -> R<Value> {
+    if keep::from_stick() {
+        return Err("this is for the Brackhorn on the PC, not the USB stick".into());
+    }
+    let o = ours_was().ok_or("there's no Hearth OS beside this Brackhorn")?;
+    if Path::new(home::MISSING).exists() {
+        return Err("your files can't be opened from Brackhorn right now, so nothing is taken off".into());
+    }
+    let (ours, order) = (install::entries_on(&our_esp()?), install::boot_order());
+    let started = install::firmware_get("BootCurrent").and_then(|b| install::numbers(&b).first().copied());
+    if !Path::new(KEPT).exists() || order.first().is_none_or(|n| !ours.contains(n)) || started.is_none_or(|n| !ours.contains(&n)) {
+        return Err("Brackhorn has to start first on this PC before Hearth OS can go: choose \"Keep using this one\" (hearth-move keep), restart, and try again".into());
+    }
+    let top = Open::top(&o.dev, go)?;
+    if home::asleep(&top.0) {
+        return Err("Hearth OS is asleep, with what's open kept on the drive. Start it, and turn it off (not sleep)".into());
+    }
+    if !top.0.join("home").is_dir() {
+        return Err("people's folders aren't where they should be on that partition, so nothing is taken off".into());
+    }
+    // (its system, and /var where that has a place of its own)
+    let systems: Vec<PathBuf> = ["root", "var"].iter().map(|n| top.0.join(n)).filter(|p| p.symlink_metadata().is_ok()).collect();
+    if let Some(p) = systems.iter().find(|p| !btrfs::is_subvolume(p)) {
+        return Err(format!("{} isn't made as Hearth OS's installers make it, so nothing is taken off", p.strip_prefix(&top.0).unwrap_or(p).display()));
+    }
+    if !go {
+        return Ok(json!({"can": true, "free": btrfs::free(&top.0, o.sup.total).ok(), "goes": ["Hearth OS, its apps (.deb) and its own settings", "how your files were before the move"], "stays": ["your files, games and settings", "Brackhorn"]}));
+    }
+    stage("clear", 5.0, "Taking Hearth OS off this PC");
+    let note = top.0.join(OURS);
+    std::fs::create_dir_all(&note).map_err(e2s)?;
+    crate::etc::replace(&note.join(CLEARED), "", 0o600).map_err(e2s)?;
+    done(&note)?;
+    // The PC's own list first: nothing may be started that's about to go.
+    let esp = o.table.parts().into_iter().find(|p| p.kind == gpt::ESP && !p.name.starts_with("HEARTH-"));
+    let disk = format!("/dev/{}", o.disk);
+    if let Some((esp, id)) = esp.as_ref().and_then(|p| Some((p, gpt::guid(&p.id)?))) {
+        let at = Path::new(AT).join("esp");
+        std::fs::create_dir_all(&at).map_err(e2s)?;
+        mount(&gpt::part_dev(&disk, esp.number), &at.to_string_lossy(), "vfat", libc::MS_NODEV | libc::MS_NOSUID, "").map_err(|e| format!("Hearth OS's start-up partition doesn't open ({e})"))?;
+        let at = Open(at, true);
+        // (another system can have its own things on it: then only Hearth OS's go)
+        let efi = at.0.join("EFI");
+        let others = std::fs::read_dir(&efi).into_iter().flatten().flatten().any(|e| !["boot", "debian", "fedora", "hearth"].contains(&e.file_name().to_string_lossy().to_lowercase().as_str()));
+        if others {
+            let _ = std::fs::remove_dir_all(efi.join("debian"));
+        } else {
+            install::firmware_open()?;
+            let gone = install::entries_on(&id);
+            let left: Vec<u16> = order.iter().copied().filter(|n| !gone.contains(n)).collect();
+            if left != order {
+                install::set_boot_order(&left)?;
+            }
+            gone.iter().for_each(|n| install::firmware_forget(&format!("Boot{n:04X}")));
+            empty(&at.0)?;
+        }
+        done(&at.0)?;
+    }
+    stage("clear", 15.0, "Its kernels");
+    if let Some(b) = &o.boot {
+        let at = Path::new(AT).join("boot");
+        std::fs::create_dir_all(&at).map_err(e2s)?;
+        mount(b, &at.to_string_lossy(), "ext4", libc::MS_NODEV | libc::MS_NOSUID, "").map_err(|e| format!("the partition with its kernels doesn't open ({e})"))?;
+        let at = Open(at, true);
+        if kernels_in(&at.0) {
+            empty(&at.0)?;
+            done(&at.0)?;
+        }
+    }
+    stage("clear", 25.0, "Its system and apps");
+    let mut out = Vec::new();
+    for s in &systems {
+        subvolumes_in(s, &mut out);
+        out.push(s.clone());
+    }
+    out.extend([note.join(HOME_BEFORE)].into_iter().filter(|p| btrfs::is_subvolume(p)));
+    for s in &out {
+        btrfs::destroy(s).map_err(|e| format!("{} can't be taken out yet ({e}): say it once more", s.strip_prefix(&top.0).unwrap_or(s).display()))?;
+    }
+    done(&top.0)?;
+    stage("done", 100.0, "Hearth OS is off this PC");
+    Ok(json!({"cleared": true}))
 }
 
 /// Which Hearth OS on Debian is this PC's, for the commands that aren't told: the only one there is.
