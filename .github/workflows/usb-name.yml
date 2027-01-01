@@ -1,0 +1,14 @@
+# A tested stick of an earlier run, put up again under Brackhorn's name. Nothing in it changes: both sums are compared.
+name: Brackhorn OS, the stick's name
+on: { push: { branches: ['hearth/usb-name'] } }
+permissions: { contents: read, actions: read }
+jobs:
+  name:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: hearth-scratch-usb, run-id: 53171277575, github-token: "${{ github.token }}" }
+      - run: a=$(sha256sum < hearth-scratch-usb.img.xz) && mv hearth-scratch-usb.img.xz Brackhorn-OS-1.0.2-usb.img.xz && [ "$a" = "$(sha256sum < Brackhorn-OS-1.0.2-usb.img.xz)" ] && xz -t -T0 Brackhorn-OS-1.0.2-usb.img.xz && echo "::notice title=Sum::$a"
+      - uses: actions/upload-artifact@v4
+        with: { name: Brackhorn-OS-1.0.2-usb, path: Brackhorn-OS-1.0.2-usb.img.xz, if-no-files-found: error, retention-days: 30, compression-level: 0 }
