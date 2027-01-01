@@ -512,7 +512,8 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, 
     if std::fs::read_dir(var.join("lib/containers/storage/overlay-containers")).is_ok_and(|d| d.flatten().any(|e| e.path().is_dir())) {
         server.push("containers of the whole PC".into());
     }
-    if some(var.join("lib/hearth/apps")) || var.join("lib/hearth/home-server-backups.json").exists() {
+    // (AI models alone are for the one at the PC: the owner's laptop was called a home server for them, and left as it was)
+    if std::fs::read_dir(var.join("lib/hearth/apps")).is_ok_and(|d| d.flatten().any(|a| a.file_name() != "ollama")) || var.join("lib/hearth/home-server-backups.json").exists() {
         server.push("the home server (shared folders, backups, its apps)".into());
     }
     if !server.is_empty() {
@@ -535,6 +536,9 @@ fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, 
     }
     let parts: Vec<&str> = ["Shared folders", "Backups", "Jellyfin", "AI models", "The home's DNS and game cache"].into_iter().filter(|p| b.server.has(p)).collect();
     let mut words = if server.is_empty() { Vec::new() } else { server_words(&parts, &apps, podman(sys)) };
+    if server.is_empty() && b.server.has("AI models") {
+        stays.push(stay("mid", "Your AI models", "They come along, but weren't tried on Brackhorn yet"));
+    }
     let ups = std::fs::read(b.etc.join("hearth/home-server.json")).ok().and_then(|t| serde_json::from_slice::<Value>(&t).ok()).is_some_and(|v| v["power"]["ups"] == true);
     if ups && !has(sys, &["usr/sbin/upsd", "usr/bin/upsd", "bin/upsd"]) {
         words.push(json!({"id": "ups", "name": "Your UPS", "starts": false, "why": "Not in Brackhorn yet: only the one you have now turns off in time"}));

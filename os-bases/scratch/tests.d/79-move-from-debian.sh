@@ -82,7 +82,7 @@ stops server "This PC is a home server" "mkdir -p \$m/home/sam/.config/container
 stops asleep "is asleep" "rm -r \$m/home/sam/.config/containers; head -c 4096 /dev/zero > \$m/$var/swap/hearth-hibernate; printf 'S1SUSPEND\0' | dd of=\$m/$var/swap/hearth-hibernate bs=1 seek=4086 conv=notrunc status=none"
 stops full "There isn't enough room" "rm \$m/$var/swap/hearth-hibernate; fallocate -l 45G \$m/home/sam/big"
 
-# ---- a block that's damaged: all of the drive is read before anything is changed, and that stops it. With it gone again the count stays, and it goes on
+# ---- a block that's damaged (and AI models, which alone don't make a PC a home server): all of the drive is read before anything is changed, and that stops it. With it gone again the count stays, and it goes on
 # (the owner's laptop, Dec 31, 2026: 173 counted once, none left, and the stick said only "a new drive comes first")
 l="$(sudo losetup -fP --show "$pc")"; sudo mount -o subvolid=5 "${l}p3" "$w/at"; sudo rm -f "$w/at/home/sam/big"
 head -c 1048576 /dev/urandom | sudo tee "$w/at/home/sam/broken" >/dev/null; sudo sync
@@ -91,8 +91,8 @@ on="$(sudo btrfs-map-logical -l $((at * 4096)) "${l}p3" | sed -n 's/.*physical \
 sudo dd if=/dev/zero of="${l}p3" bs=4096 count=1 seek="$on" oflag=seek_bytes conv=notrunc,fsync status=none
 sudo mount -o subvolid=5 "${l}p3" "$w/at"; sudo cat "$w/at/home/sam/broken" >/dev/null 2>&1 && fail "the block isn't damaged"; sudo umount "$w/at"; sudo losetup -d "$l"
 from_stick damaged "$pc" refused "$v" || fail damaged; has damaged REFUSED; has damaged "reading all of it first"; has damaged "on the drive is damaged"
-l="$(sudo losetup -fP --show "$pc")"; sudo mount -o subvolid=5 "${l}p3" "$w/at"; sudo rm "$w/at/home/sam/broken"; sudo umount "$w/at"
+l="$(sudo losetup -fP --show "$pc")"; sudo mount -o subvolid=5 "${l}p3" "$w/at"; sudo rm "$w/at/home/sam/broken"; sudo mkdir -p "$w/at/$var/lib/hearth/apps/ollama/bin"; echo x | sudo tee "$w/at/$var/lib/hearth/apps/ollama/bin/ollama" >/dev/null; sudo umount "$w/at"
 sudo mount -o ro "${l}p3" "$w/at"; sudo btrfs device stats "$w/at" | grep -Eq 'corruption_errs +[1-9]' || fail "the count went away by itself"; sudo umount "$w/at"; sudo losetup -d "$l"
-from_stick once "$pc" run "$v" || fail "damaged once, and gone"; has once "reading all of it first"; has once MOVED; debian_starts deb-once "$pc" "$v"
+from_stick once "$pc" run "$v" || fail "damaged once, and gone"; has once "reading all of it first"; has once MOVED; has once "Your AI models"; debian_starts deb-once "$pc" "$v"
 rm -f "${w:?}"/{pc,stick}.img "${w:?}"/*.steps
 echo "moved beside Hearth OS on Debian and back three times (twice from Debian, once from the stick): people, passwords, files, games, apps, networks, printers and Bluetooth there; Debian started after every step with every file as it was, and first until 'keep'; the partitions and the file system the same after; a home server, a sleeping Debian and a full drive refused with nothing written"
