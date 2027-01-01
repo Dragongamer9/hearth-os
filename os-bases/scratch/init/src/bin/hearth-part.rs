@@ -59,7 +59,8 @@ fn run(p: &Parts, id: &str, builtin: &str, args: &[String]) -> ! {
         }
     };
     let asked = status.signal().is_some_and(|s| stops.contains(&s)) || status.code() == Some(143);
-    if !status.success() && begun.elapsed() < quick && !asked {
+    // (with nothing built in to go back to, its own answer is the answer: asked for something it doesn't know, it ends at once, and isn't broken)
+    if !status.success() && begun.elapsed() < quick && !asked && Path::new(builtin).exists() {
         if let Some(t) = p.failed(id) {
             notify(&t);
         }

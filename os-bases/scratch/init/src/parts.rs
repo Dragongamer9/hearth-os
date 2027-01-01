@@ -110,7 +110,9 @@ impl Parts {
         }
         let i = self.info(id)?;
         let version = i["version"].as_str().filter(|v| safe(v))?;
-        if !self.fits(&i["os"]) || self.marks(id).0.exists() || self.fails(id, version) >= 2 || self.also["notHere"][id].is_string() {
+        // (an app that isn't built in has only this copy: marked as one that didn't start, it would be no app at all. The owner's Hearth Helper, Dec 31, 2026)
+        let gave_up = Path::new(builtin).exists() && (self.marks(id).0.exists() || self.fails(id, version) >= 2);
+        if !self.fits(&i["os"]) || gave_up || self.also["notHere"][id].is_string() {
             return None;
         }
         // A system update brought a newer one than this copy (it isn't the one that was built in when the copy was got).
@@ -337,6 +339,11 @@ mod tests {
         let (six, sha) = tgz(&d, "6", "#!/bin/sh\n");
         p.install("notes", "1.18.6", &six, "https://x", &sha, "1.18", "app").unwrap();
         assert!(p.chosen("notes", b).ends_with("1.18.6/app") && p.status(None)["notes"]["fits"] == true);
+        // one that didn't start: the built-in one goes on; an app with nothing built in keeps the only copy there is
+        p.failed("notes");
+        assert_eq!(p.chosen("notes", b), b);
+        assert!(p.chosen("notes", "/not/built/in").ends_with("1.18.6/app"));
+        p.retry("notes");
         // a system update brings a newer one: that's used; an older one than the copy isn't
         assert_eq!(parts("1.18.7").chosen("notes", b), b);
         assert!(parts("1.18.6").chosen("notes", b).ends_with("1.18.6/app"));
