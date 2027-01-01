@@ -1,4 +1,4 @@
-"""The pages of Settings for what this system adds, for hearth-pc-panel: Game Mode, Remote play and Your devices. Everything on them is asked of
+"""The pages of Settings for what this system adds, for hearth-pc-panel: Game Mode, Remote play, Your devices, and Help and logs. Everything on them is asked of
 the programs that own it, and a page writes nothing until somebody changes something."""
 import json
 import os
@@ -10,11 +10,14 @@ import time
 CONF = lambda: os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'nimbus', 'session.conf')
 STORES = (('epic', 'Epic'), ('gog', 'GOG'), ('amazon', 'Amazon'), ('ea', 'EA'), ('ubisoft', 'Ubisoft'), ('battlenet', 'Battle.net'), ('xbox', 'Xbox'), ('itch', 'itch.io'),
           ('heroic', 'Heroic'), ('lutris', 'Lutris'), ('emu', 'Emulators'), ('winapps', 'Windows apps'), ('manual', 'The ones you added'))
+CRASHES = os.environ.get('HEARTH_CRASHES', '/var/lib/hearth/crashes')
+INVITE = 'https://discord.gg/9yw4fz28Sy'
 
 
 def pages(p):
     row, card, heading, button, switch, choice, lists, note, Fail = p.row, p.card, p.heading, p.button, p.switch, p.choice, p.lists, p.note, p.Fail
     tool = lambda name, *a: [sys.executable, os.path.join(p.HERE, name), *a]
+    admin = lambda *a: ['pkexec', p.ADMIN, *a]
 
     def says(cmd, sorry, **k):
         """Asks a program that answers with JSON. What it says went wrong is said as it is."""
@@ -396,4 +399,141 @@ def pages(p):
                 args = ('join-code',)
             link(*args, timeout=130, hand=code)
 
-    return {'game': Game, 'remote': Remote, 'devices': Devices}
+    # ------------------------------------------------------------------ Help and logs
+    class Help(p.Page):
+        every = 20.0
+
+        def open(self):
+            self.busy, self.looked, self.found, self.seen, self.part, self.parts = {}, 0.0, [], False, 0, []
+            self.desk, self.before = p.Desk(), None
+
+        def look(self):
+            """Goes through what has to work. What's wrong is said; what can't be asked isn't called fine."""
+            bad = []
+            for scope in ([], ['--user']):
+                code, out, _ = p.run(['systemctl'] + scope + ['list-units', '--failed', '--no-legend', '--plain'], timeout=10)
+                names = [l.split()[0].removesuffix('.service') for l in out.splitlines() if l.strip()] if code == 0 else []
+                bad += ['A part of the system stopped: %s' % n for n in names]
+            try:
+                s = os.statvfs(os.path.expanduser('~'))
+                if s.f_bavail < s.f_blocks * 0.05:
+                    bad.append('The drive is almost full')
+            except OSError:
+                pass
+            if p.run(['pactl', 'info'], timeout=8)[0]:
+                bad.append('Sound doesn\'t answer')
+            code, out, _ = p.run(['nmcli', '-t', 'networking', 'connectivity'], timeout=8)
+            if code or out.strip() not in ('full', 'unknown'):
+                bad.append('No internet right now')
+            v = p.asked([*admin('update-status')], timeout=30)
+            self.before = v.get('rollback') if isinstance(v.get('rollback'), dict) else None
+            self.waits = bool(v.get('rollbackQueued'))
+            self.found, self.looked = bad, time.time()
+
+        def crashes(self):
+            out = []
+            for l in reversed(p.read(os.path.join(CRASHES, '%d.jsonl' % os.getuid())).splitlines()):
+                try:
+                    v = json.loads(l)
+                    out.append((v.get('APP') or os.path.basename(v.get('COREDUMP_EXE') or v.get('COREDUMP_COMM') or 'A program'), int(v['__REALTIME_TIMESTAMP']) / 1e6))
+                except (ValueError, KeyError, TypeError):
+                    continue
+            return out[:8]
+
+        def log_parts(self):
+            if not self.parts:
+                _, out, _ = p.run(['hearth-log', 'show', '-n', '6000'], timeout=20)
+                n = [m.group(1) for l in out.splitlines() for m in [re.match(r'[^|]*\|[^|]*\|[^|]*\| *([\w.-]+)', l)] if m]
+                self.parts = sorted(set(n), key=lambda x: (-n.count(x), x))[:24]
+            return ['Everything, by time'] + self.parts
+
+        def blocks(self):
+            if not self.looked:
+                self.look()
+            n = len(self.found)
+            top = row('Everything is working' if not n else '1 thing needs a look' if n == 1 else '%d things need a look' % n,
+                      'Looked %s: the system\'s parts, the drive, sound, internet' % ago(self.looked * 1000), button('look', 'Look again', able=not self.busy), icon='help')
+            out = [card(top, *[row(b, '') for b in self.found])]
+            gone = self.crashes()
+            said = '%s closed by itself %s' % (gone[0][0], p.when(gone[0][1], time.time())) if gone else 'Nothing closed by itself'
+            view = self.desk.view()
+            until = view.get('log_more_until') or 0
+            wrong = [row('What went wrong lately', said, button('seen', 'Close' if self.seen else 'See it', able=bool(gone)))]
+            if self.seen:
+                wrong += [row(a, '%s closed by itself' % p.when(t, time.time())) for a, t in gone]
+            out += [heading('Something isn\'t right?'), card(
+                row('Send a report', 'The logs of what happened, and your words. Never passwords or what\'s in your files.', button('report', 'Sending' if 'report' in self.busy else 'Write one', True, not self.busy)),
+                row('Read the logs', 'What each part of this PC said, by time or by part', lists('part', self.log_parts(), self.part), button('read', 'Open')),
+                *wrong,
+                row('Say more in the logs', 'For when somebody is looking for a problem. Turns itself off after a day.' if until <= time.time() else 'On until %s' % p.when(until, time.time()),
+                    switch('more', until > time.time(), 'log_more_until' in view)))]
+            b = self.before
+            out += [heading('Getting it back'), card(
+                row('The version before this one', 'It starts at the next restart. Going back can be taken back in Updates.' if getattr(self, 'waits', False) else
+                    '%s, still here. Your files stay as they are.' % b['version'] if b and b.get('version') else 'None is kept yet. The first is kept with the next update.', button('back', 'Go back to it', able=bool(b) and not getattr(self, 'waits', False) and not self.busy)),
+                row('Save my settings', 'To a file in Documents. Put it on a USB stick to take it along.', button('bring', 'Bring some back'), button('save', 'Save')),
+                row('Make a Brackhorn USB stick', 'To install it, or to mend a PC that won\'t start', button('stick', 'Make one')))]
+            return out + [heading('Help'), card(row('Shortcuts', 'Every key there is', button('keys', 'Open')), row('Ask other people', 'The Brackhorn Discord', button('people', 'Open')))]
+
+        def did(self, id, m):
+            keep = lambda *a: says(tool('hearth-settings-keep', *a), 'That didn\'t work, so nothing was changed.')
+            if id == 'look':
+                self.look()
+            elif id == 'report':
+                if 'text' not in m:
+                    self.dialog('report', 'Send a report', 'What happened? The logs go along, to the people who make Brackhorn. Passwords, what you typed and what\'s in your files never do.', 'Send it', {'hint': 'What happened'})
+                    return
+                self.busy['report'] = True
+                beside(lambda: self.send(m['text'].strip()[:500]), self)
+            elif id == 'part':
+                self.part = m['at']
+            elif id == 'read':
+                part = self.log_parts()[self.part] if self.part else None
+                code, text, err = p.run(['hearth-log', 'show', *([part] if part else []), '-n', '5000'], timeout=40)
+                if code or not text.strip():
+                    raise Fail('The logs can\'t be read with this account. An administrator\'s can.' if code else 'There\'s nothing in it yet.')
+                to = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'Brackhorn log%s.txt' % (', ' + part if part else ''))
+                fd = os.open(to, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, 'w') as f:
+                    f.write(text)
+                self.say({'is': 'run', 'run': ['brackhorn-notepad', to]})
+            elif id == 'seen':
+                self.seen = not self.seen
+            elif id == 'more':
+                self.desk.set('log-more', bool(m.get('on')))
+            elif id == 'back':
+                if not m.get('yes'):
+                    self.dialog('back', 'Go back to the version before?', 'It\'s used from the next restart. Your files and settings stay as they are.', 'Go back to it')
+                    return
+                self.busy['back'] = True
+                beside(lambda: (p.done(admin('rollback'), 'It didn\'t go back, so nothing was changed.', timeout=300), self.look()), self)
+            elif id == 'save':
+                v = keep('save')
+                self.say({'is': 'say', 'text': 'Saved in Documents: %s' % os.path.basename(v['file'])})
+            elif id == 'bring':
+                if 'path' not in m and not m.get('yes'):
+                    self.say({'is': 'pick', 'id': 'bring', 'title': 'Pick saved settings', 'ok': 'Use it', 'kinds': ['*.tar.gz']})
+                elif 'path' in m:
+                    v = keep('look', m['path'])
+                    self.file = m['path']
+                    self.dialog('bring', 'Bring these settings back?', 'Saved on %s%s. What you have now stays beside each one. Sign out and in to see all of them.' % (p.when(v['at'], time.time()), ' from %s' % v['from'] if v['from'] else ''), 'Bring them back')
+                else:
+                    keep('back', self.file)
+                    self.say({'is': 'say', 'text': 'They\'re back. Sign out and in to see all of them.'})
+            elif id == 'stick':
+                self.say({'is': 'run', 'run': ['hearth-disks', '--usb']})
+            elif id == 'keys':
+                self.say({'is': 'run', 'run': ['brackhorn-settings', 'shortcuts']})
+            elif id == 'people':
+                self.say({'is': 'run', 'run': ['xdg-open', INVITE]})
+            else:
+                raise Fail('This page doesn\'t know that.')
+
+        def send(self, words):
+            code, out, err = p.run(['hearth-send-logs', words], timeout=180)
+            m = re.search(r'code:\s*(\S+)', out or '')
+            if code or not m:
+                raise Fail('The report couldn\'t be sent. Is this PC on the internet?')
+            self.say({'is': 'say', 'text': 'Sent, thank you. If you ask about it, its code is %s.' % m.group(1)})
+
+    return {'game': Game, 'remote': Remote, 'devices': Devices, 'help': Help}

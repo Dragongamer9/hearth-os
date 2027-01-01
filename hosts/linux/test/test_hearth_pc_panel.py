@@ -49,7 +49,7 @@ class Pages(unittest.TestCase):
         self.put('proc/sys/kernel/hostname', 'chris-pc\n')
         self.put('os-release', 'NAME="Hearth"\nVERSION="1.0"\nVERSION_ID="1.0"\n')
         self.p.shutil = mock.Mock(which=lambda n: '/bin/' + n)
-        self.p.time = mock.Mock(time=time.time, sleep=lambda s: None)
+        self.p.time = mock.Mock(time=time.time, sleep=lambda s: None, localtime=time.localtime, strftime=time.strftime)
 
     def put(self, path, text):
         f = self.d / path
@@ -243,6 +243,103 @@ class Pages(unittest.TestCase):
         pg = self.devices()
         self.answers['hearth-link-settings status'] = (1, 'error: it isn\'t running\n', '')
         self.assertEqual(rows(self.blocks(pg))['Your devices aren\'t answering']['controls'][0]['id'], 'start')
+
+    def help(self, **desk):
+        self.p.hearth_panel_ours.CRASHES = str(self.d / 'crashes')
+        at = time.time() - 3600
+        self.put('crashes/%d.jsonl' % os.getuid(), json.dumps({'COREDUMP_EXE': '/usr/bin/paint', '__REALTIME_TIMESTAMP': str(int(at * 1e6))}) + '\nrubbish\n')
+        self.answers.update({'update-status': json.dumps({'rollback': {'version': 'Brackhorn 1.0'}}), 'connectivity': 'full\n', 'hearth-log show': '2026-12-29 17:40:03.123 -0600 | 12.3 | ERROR | sound[150] | x | y\n'})
+        pg = self.page('help')
+        pg.desk = mock.Mock(view=lambda: {'log_more_until': 0, **desk}, set=lambda *a: self.ran.append((list(a), None)))
+        return pg
+
+    def test_help_is_the_picture(self):
+        b = self.blocks(self.help(), 'help')
+        r = rows(b)
+        self.assertEqual(headings(b), ['Something isn\'t right?', 'Getting it back', 'Help'])
+        self.assertIn('paint closed by itself', r['What went wrong lately']['sub'])
+        self.assertEqual(r['The version before this one']['sub'], 'Brackhorn 1.0, still here. Your files stay as they are.')
+        self.assertEqual(r['Read the logs']['controls'][0]['names'], ['Everything, by time', 'sound'])
+        self.assertIn('Everything is working', r)
+
+    def test_help_says_what_isnt_working(self):
+        self.answers.update({'list-units': 'cups.service loaded failed failed Printing\n', 'pactl': (1, '', 'no')})
+        r = rows(self.blocks(self.help()))
+        self.assertIn('3 things need a look', r)
+        self.assertIn('A part of the system stopped: cups', r)
+        self.assertIn('Sound doesn\'t answer', r)
+
+    def test_help_every_control_does_something(self):
+        pg = self.help()
+        self.blocks(pg)
+        pg.did('report', {})
+        self.assertEqual(self.said[-1]['is'], 'dialog')
+        self.answers['hearth-send-logs'] = 'sent\ncode: AB12\n'
+        with mock.patch.object(self.p.hearth_panel_ours.threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+            pg.did('report', {'text': 'no sound'})
+            self.assertIn('AB12', self.said[-1]['text'])
+            pg.did('back', {'yes': True})
+        self.assertIn('rollback', [c[-1] for c, _ in self.ran])
+        pg.did('part', {'at': 1})
+        with mock.patch.dict(os.environ, {'XDG_RUNTIME_DIR': str(self.d)}):
+            pg.did('read', {})
+        self.assertEqual(self.said[-1]['run'][0], 'brackhorn-notepad')
+        self.assertIn('ERROR', pathlib.Path(self.said[-1]['run'][1]).read_text())
+        pg.did('seen', {})
+        self.assertIn('paint', rows(self.blocks(pg)))
+        pg.did('more', {'on': True})
+        self.assertEqual(self.ran[-1][0], ['log-more', True])
+        for id, what in (('stick', 'hearth-disks'), ('keys', 'brackhorn-settings'), ('people', 'xdg-open')):
+            pg.did(id, {})
+            self.assertEqual(self.said[-1]['run'][0], what)
+        pg.did('bring', {})
+        self.assertEqual(self.said[-1]['is'], 'pick')
+        self.answers['hearth-settings-keep'] = json.dumps({'from': 'Den', 'at': time.time(), 'many': 4, 'file': '/d/Brackhorn settings 2027-01-01.tar.gz'})
+        pg.did('bring', {'path': '/x/a.tar.gz'})
+        self.assertIn('from Den', self.said[-1]['text'])
+        pg.did('bring', {'yes': True})
+        self.assertEqual(self.ran[-1][0][-2:], ['back', '/x/a.tar.gz'])
+        pg.did('save', {})
+        self.assertIn('Brackhorn settings 2027-01-01', self.said[-1]['text'])
+
+    def test_settings_are_saved_and_come_back_and_nothing_else(self):
+        import subprocess, tarfile
+        home = self.d / 'h'
+        env = dict(os.environ, HOME=str(home))
+        def go(*a):
+            r = subprocess.run([sys.executable, str(SHELL / 'hearth-settings-keep'), *a], capture_output=True, text=True, env=env)
+            return r.returncode, r.stdout
+        def put(n, t):
+            (home / n).parent.mkdir(parents=True, exist_ok=True)
+            (home / n).write_text(t)
+        put('.config/brackhorn/config.toml', 'a = 1\n')
+        put('.config/nimbus/session.conf', 'NIMBUS_START_MODE=desktop\n')
+        for n in ('.config/nimbus/passwords.json', '.config/nimbus/remote-play.json', '.config/nimbus/accounts.json', '.local/share/nimbus/library.json', '.ssh/id'):
+            put(n, '{"hunter22": 1}')
+        code, out = go('save')
+        self.assertEqual(code, 0, out)
+        f = json.loads(out)['file']
+        with tarfile.open(f) as t:
+            self.assertEqual(sorted(t.getnames()), ['.config/brackhorn/config.toml', '.config/nimbus/session.conf', 'brackhorn-settings.json'])
+        put('.config/brackhorn/config.toml', 'a = 2\n')
+        self.assertEqual(go('back', f)[0], 0)
+        self.assertEqual((home / '.config/brackhorn/config.toml').read_text(), 'a = 1\n')
+        self.assertEqual((home / '.config/brackhorn/config.toml.before-settings').read_text(), 'a = 2\n')
+        # one somebody made by hand can't write anywhere else, and a damaged one changes nothing
+        import io
+        def made(name, files):
+            with tarfile.open(name, 'w:gz') as t:
+                for n, b in {'brackhorn-settings.json': b'{"kind": 1}', **files}.items():
+                    i = tarfile.TarInfo(n)
+                    i.size = len(b)
+                    t.addfile(i, io.BytesIO(b))
+            return str(name)
+        bad = made(self.d / 'bad.tar.gz', {'.bashrc': b'x', '.config/nimbus/../../.profile': b'x', '/etc/passwd': b'x'})
+        self.assertEqual(go('back', bad)[0], 1)
+        self.assertFalse((home / '.bashrc').exists() or (home / '.profile').exists())
+        half = made(self.d / 'half.tar.gz', {'.config/nimbus/session.conf': b'new', '.config/brackhorn/config.toml': b'a = '})
+        self.assertEqual(go('back', half)[0], 1)
+        self.assertEqual((home / '.config/nimbus/session.conf').read_text(), 'NIMBUS_START_MODE=desktop\n')
 
     # ---- Printers
     def printers(self):

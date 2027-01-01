@@ -1,0 +1,172 @@
+#!/usr/bin/python3
+"""hearth-settings-keep: this account's settings in one file, to keep or to take along (Settings, Help and logs).
+
+  hearth-settings-keep save [FOLDER]   JSON {"file": ..., "many": N}: a new file in FOLDER (Documents when it's left out)
+  hearth-settings-keep look FILE       JSON {"from": ..., "at": ..., "many": N}: what such a file holds
+  hearth-settings-keep back FILE       JSON {"many": N}: puts them back; each file that's replaced stays beside it as .before-settings
+
+Only settings go in: the lists below, by name. Passwords, sign-ins, keys, what was opened and what a program remembers by itself never do, and when
+one is brought back nothing outside those same lists is written, whatever the file says."""
+import io
+import json
+import os
+import re
+import socket
+import sys
+import tarfile
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+# In the home folder. The desktop's and its apps', then what the system's own parts keep.
+KEPT = [r'\.config/brackhorn/[\w.-]+\.(toml|json)', r'\.config/brackhorn/[\w.-]+/[\w.-]+\.(toml|json)', r'\.config/nimbus/[\w.-]+\.(json|conf)', r'\.local/share/nimbus/desktop\.json',
+        r'\.config/mimeapps\.list', r'\.config/user-dirs\.dirs']
+NEVER = re.compile(r'passw|secret|token|cred|key(?!board|s\.)|login|pair|cookie|account|remote-play|moonlight|\.bak$|history|recent|cache', re.I)
+MOST, MOST_FILES = 4 << 20, 400
+WORD = 'brackhorn-settings.json'
+
+
+class Fail(Exception):
+    pass
+
+
+def home():
+    return os.path.expanduser('~')
+
+
+def goes(name):
+    return '..' not in name.split('/') and any(re.fullmatch(k, name) for k in KEPT) and not NEVER.search(os.path.basename(name))
+
+
+def mine():
+    out = []
+    for top in ('.config/brackhorn', '.config/nimbus', '.local/share/nimbus', '.config'):
+        base = os.path.join(home(), top)
+        for d, dirs, files in os.walk(base):
+            dirs[:] = sorted(x for x in dirs if top != '.config' and not os.path.islink(os.path.join(d, x)))
+            for f in sorted(files):
+                p = os.path.join(d, f)
+                name = os.path.relpath(p, home())
+                if goes(name) and not os.path.islink(p) and os.path.getsize(p) <= MOST and name not in out:
+                    out.append(name)
+    return out
+
+
+def documents():
+    try:
+        m = re.search(r'^XDG_DOCUMENTS_DIR="\$HOME/([^"]+)"', open(os.path.join(home(), '.config/user-dirs.dirs')).read(), re.M)
+    except OSError:
+        m = None
+    return os.path.join(home(), m.group(1) if m else 'Documents')
+
+
+def save(folder=None):
+    folder = folder or documents()
+    names = mine()
+    if not names:
+        raise Fail('There are no settings to save yet.')
+    os.makedirs(folder, exist_ok=True)
+    day = time.strftime('%Y-%m-%d')
+    n, to = 1, ''
+    while not to or os.path.exists(to):
+        to = os.path.join(folder, 'Brackhorn settings %s%s.tar.gz' % (day, '' if n == 1 else ' (%d)' % n))
+        n += 1
+    part = to + '.part'
+    try:
+        with tarfile.open(part, 'w:gz') as t:
+            said = json.dumps({'from': socket.gethostname(), 'at': int(time.time()), 'kind': 1}).encode()
+            i = tarfile.TarInfo(WORD)
+            i.size = len(said)
+            t.addfile(i, io.BytesIO(said))
+            for name in names:
+                t.add(os.path.join(home(), name), name, recursive=False)
+        os.chmod(part, 0o600)
+        os.rename(part, to)
+    except OSError as e:
+        if os.path.exists(part):
+            os.unlink(part)
+        raise Fail('It couldn\'t be saved there: %s.' % (e.strerror or e))
+    return {'file': to, 'many': len(names)}
+
+
+def inside(path):
+    """What it says about itself, and its files (name, bytes): only ones that are settings."""
+    try:
+        said, files = None, []
+        with tarfile.open(path, 'r:gz') as t:
+            for n, i in enumerate(t):
+                if n > MOST_FILES:
+                    break
+                if not i.isreg() or i.size > MOST:
+                    continue
+                if i.name == WORD:
+                    said = json.loads(t.extractfile(i).read())
+                elif goes(i.name):
+                    files.append((i.name, t.extractfile(i).read()))
+    except (OSError, tarfile.TarError, ValueError, EOFError):
+        raise Fail('That file can\'t be read.')
+    if not isinstance(said, dict) or not files:
+        raise Fail('That isn\'t a file with saved settings.')
+    return said, files
+
+
+def look(path):
+    said, files = inside(path)
+    return {'from': str(said.get('from') or '')[:60], 'at': said.get('at') or 0, 'many': len(files)}
+
+
+def whole(name, data):
+    """A settings file that's cut off or damaged isn't put in the place of a good one."""
+    try:
+        if name.endswith('.json'):
+            json.loads(data)
+        elif name.endswith('.toml'):
+            import tomllib
+            tomllib.loads(data.decode())
+    except ValueError:
+        return False
+    return True
+
+
+def back(path):
+    import hearth_settings_io as sio
+    _, files = inside(path)
+    bad = [n for n, d in files if not whole(n, d)]
+    if bad:
+        raise Fail('That file is damaged, so nothing was changed.')
+    for name, data in files:
+        to = os.path.join(home(), name)
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        with sio.locked(to):
+            try:
+                with open(to, 'rb') as f:
+                    now = f.read()
+            except OSError:
+                now = None
+            if now == data:
+                continue
+            if now is not None:
+                sio.write_bytes(to + '.before-settings', now)
+            sio.write_bytes(to, data)
+    return {'many': len(files)}
+
+
+def main(argv):
+    try:
+        if argv[1:2] == ['save'] and len(argv) in (2, 3):
+            v = save(*argv[2:])
+        elif argv[1:2] in (['look'], ['back']) and len(argv) == 3:
+            v = {'look': look, 'back': back}[argv[1]](argv[2])
+        else:
+            print(__doc__)
+            return 2
+    except (Fail, OSError) as e:
+        print('error: %s' % e)
+        return 1
+    print(json.dumps(v))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
