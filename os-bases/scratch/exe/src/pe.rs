@@ -91,12 +91,11 @@ fn text(m: &[u8], at: usize) -> String {
 fn plain(dll: &str) -> String { let d = dll.rsplit(['\\', '/']).next().unwrap_or(dll).to_lowercase(); d.strip_suffix(".dll").unwrap_or(&d).to_string() }
 
 /// The ones that are ours.
-fn is_ours(dll: &str) -> bool {
-    dll.starts_with("api-ms-win-") || matches!(dll, "kernel32" | "kernelbase" | "ntdll" | "msvcrt" | "ucrtbase" | "vcruntime140" | "vcruntime140_1" | "advapi32" | "user32" | "shell32" | "version" | "ole32" | "bcrypt")
-}
+const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "winmm", "uxtheme", "dwmapi", "imm32"];
+fn is_ours(dll: &str) -> bool { dll.starts_with("api-ms-win-") || matches!(dll, "kernelbase" | "msvcrt") || OURS.contains(&dll) }
 
 fn ours(name: &str) -> Option<usize> {
-    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
+    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
 }
 
 /// The program's own .dll beside it.
@@ -144,7 +143,7 @@ fn our_page(dll: &str) -> usize {
     at
 }
 
-fn our_name(base: usize) -> bool { ["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "shell32", "version", "ole32", "bcrypt"].iter().any(|d| our_page(d) == base) }
+fn our_name(base: usize) -> bool { OURS.iter().any(|d| our_page(d) == base) }
 
 /// The module of that name that's in memory already.
 pub fn handle(name: &str) -> Option<usize> {

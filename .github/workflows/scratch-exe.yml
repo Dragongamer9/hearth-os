@@ -3,10 +3,10 @@ name: Brackhorn OS, Windows programs
 on:
   workflow_dispatch:
   push:
-    branches: ['hearth/exe-try']
+    branches: ['hearth/exe-*']
     paths: ['os-bases/scratch/exe/**', '.github/workflows/scratch-exe.yml']
 permissions: { contents: read }
-concurrency: { group: scratch-exe, cancel-in-progress: true }
+concurrency: { group: "scratch-exe-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   exe:
     runs-on: ubuntu-24.04

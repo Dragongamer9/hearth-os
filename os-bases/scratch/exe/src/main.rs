@@ -1,16 +1,22 @@
 //! Runs a Windows program: see README.md.
 #[macro_use]
 mod win;
+mod console;
 mod crt;
 mod file;
 mod fmt;
+mod gdi;
 mod k32;
 mod more;
+mod net;
 mod path;
 mod pe;
+mod registry;
 mod run;
+mod shell;
 mod sync;
 mod unwind;
+mod user;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

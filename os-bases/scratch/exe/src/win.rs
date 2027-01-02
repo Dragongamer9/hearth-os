@@ -4,6 +4,7 @@
 macro_rules! win {
     ($( fn $n:ident($($a:ident: $t:ty),* $(,)?) $(-> $r:ty)? $b:block )*) => {
         $( #[allow(non_snake_case, unused_variables)] pub unsafe extern "win64" fn $n($($a: $t),*) $(-> $r)? $b )*
+        #[allow(clippy::match_single_binding)]
         pub fn find(name: &str) -> Option<usize> { match name { $( stringify!($n) => Some($n as *const () as usize), )* _ => None } }
     };
 }
