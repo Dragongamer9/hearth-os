@@ -146,7 +146,7 @@ unsafe fn over(h: usize, m: u32, a: usize, b: isize, skip: usize) -> isize {
         (Some((f, id, data)), _) => {
             DEEP.with(|d| d.borrow_mut().push(skip));
             let f: extern "win64" fn(usize, u32, usize, isize, usize, usize) -> isize = std::mem::transmute(f);
-            let r = f(h, m, a, b, id, data);
+            let r = if crate::old::is_back(f as usize) { crate::old::user::told(f as usize, h, m, a, b, &[id, data]) } else { f(h, m, a, b, id, data) };
             DEEP.with(|d| d.borrow_mut().pop());
             r
         }

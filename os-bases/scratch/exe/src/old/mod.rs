@@ -12,6 +12,8 @@ mod cpp;
 mod k32;
 pub mod quick;
 pub mod seh;
+mod shapes;
+pub mod user;
 
 static ON: AtomicBool = AtomicBool::new(false);
 /// Whether this process runs a 32 bit program.
@@ -160,7 +162,9 @@ pub fn back(f: usize) -> usize {
     at
 }
 /// And the program's own one again, when it's given back.
-fn front(v: u64) -> u64 { let a = (CODE.load(Relaxed) + FIRST + PIECES) as u64; if v >= a && v < a + PIECES as u64 { unsafe { ((v + 1) as *const u32).read_unaligned() as u64 } } else { v } }
+pub fn front(v: u64) -> u64 { let a = (CODE.load(Relaxed) + FIRST + PIECES) as u64; if v >= a && v < a + PIECES as u64 { unsafe { ((v + 1) as *const u32).read_unaligned() as u64 } } else { v } }
+/// Whether an address is one that `back` gave.
+pub fn is_back(p: usize) -> bool { let a = CODE.load(Relaxed) + FIRST + PIECES; on() && p >= a && p < a + PIECES }
 /// One instruction with a number (mov eax or push), then on to `to`.
 unsafe fn piece(at: usize, op: u8, n: u32, to: usize) {
     let p = at as *mut u8;
@@ -220,6 +224,8 @@ pub type Raw = unsafe fn(&mut Regs);
 enum Way {
     /// one of ours as it is. `own_stack`: it takes its arguments off the stack (every Windows function does, the C library's don't)
     Same { sig: Sig, takes: Vec<Kind>, own_stack: bool },
+    /// one of ours with a struct that's another size here: which argument, and how it's made
+    Shaped { sig: Sig, takes: Vec<Kind>, at: usize, shape: &'static user::Shape },
     /// one that needs the registers, and how many bytes it takes off the stack
     Raw(Raw, u32),
     /// one of many that one function does, with what that needs to know which
@@ -248,15 +254,15 @@ fn same(name: &str, sig: Option<Sig>, own_stack: bool) -> Option<Way> {
 /// What a name is in a 32 bit program: its own version first, then the one everybody has. Nothing here needs such a program to be running.
 fn way(name: &str) -> Option<Way> {
     let name = crt::also(undecorated(name));
-    if let Some((f, n)) = k32::raw(name).or_else(|| seh::raw(name)).or_else(|| cpp::raw(name)).or_else(|| crt::raw(name)) { return Some(Way::Raw(f, n)) }
+    if let Some((f, n)) = k32::raw(name).or_else(|| seh::raw(name)).or_else(|| cpp::raw(name)).or_else(|| crt::raw(name)).or_else(|| user::raw(name)) { return Some(Way::Raw(f, n)) }
     if crt::DATA.contains(&name) { return Some(Way::Data(0)) }
     same(name, k32::sig(name), true)
         .or_else(|| same(name, crt::sig(name), false))
         .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::k32::sig(name).or_else(|| crate::file::sig(name)).or_else(|| crate::sync::sig(name)).or_else(|| crate::more::sig(name)).or_else(|| crate::ole::sig(name)).or_else(|| crate::system::sig(name)).or_else(|| crate::later::sig(name)).or_else(|| crate::access::sig(name)).or_else(|| crate::registry::sig(name)).or_else(|| crate::net::sig(name)).or_else(|| crate::last::sig(name)), true) })
         // (the C library's own ones have a name with _ first, and leave their arguments on the stack)
         .or_else(|| same(name, crate::console::sig(name), !name.starts_with('_')))
-        // (the parts made for 64 bit by others: only what was looked through, because a struct that differs can't be seen from outside)
-        .or_else(|| if k32::LOOKED_THROUGH.contains(&name) { same(name, crate::user::sig(name).or_else(|| crate::gdi::sig(name)).or_else(|| crate::shell::sig(name)), true) } else { None })
+        // (windows, menus and drawing: user.rs knows whose structs differ)
+        .or_else(|| user::way(name))
         // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
         .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
         .or_else(|| same(name, crate::crt::sig(name), false))
@@ -302,10 +308,12 @@ fn new_stub(name: String, way: Way) -> usize {
 /// An address that a short way can't just hand on.
 unsafe extern "win64" fn looked_at(v: u64, s: *const Stub) -> u32 { address(&*s, v) }
 /// An address for the program. One it couldn't reach would be a wrong one: better to say so.
-unsafe fn address(s: &Stub, v: u64) -> u32 {
+unsafe fn address(s: &Stub, v: u64) -> u32 { if v >> 32 != 0 && v as i64 != v as i32 as i64 && crt::TEXTS.contains(&s.name.as_str()) { crt::low_text(v as usize) } else { address_of(&s.name, v) } }
+/// `who`: the function or the struct it's from.
+pub fn address_of(who: &str, v: u64) -> u32 {
     let v = front(v);
-    if v >> 32 == 0 || v as i64 == v as i32 as i64 { v as u32 } else if crt::TEXTS.contains(&s.name.as_str()) { crt::low_text(v as usize) } else {
-        eprintln!("our own {} gave a 32 bit program an address above 4 GB ({v:#x})", s.name);
+    if v >> 32 == 0 || v as i64 == v as i32 as i64 { v as u32 } else {
+        eprintln!("our own {who} gave a 32 bit program an address above 4 GB ({v:#x})");
         run::end(121)
     }
 }
@@ -329,14 +337,15 @@ unsafe extern "C" fn go(r: *mut Regs) -> u32 {
     let pop = match &s.way {
         Way::Raw(f, n) => { f(r); *n }
         Way::With(f, what, n) => { f(r, *what); *n }
-        Way::Same { sig, takes, own_stack } => { let n = pass_on(r, s, sig, takes); if *own_stack { n } else { 0 } }
+        Way::Same { sig, takes, own_stack } => { let n = pass_on(r, s, sig, takes, None); if *own_stack { n } else { 0 } }
+        Way::Shaped { sig, takes, at, shape } => pass_on(r, s, sig, takes, Some((*at, shape))),
         Way::Missing(w) => run::asked_for(w),
         Way::Data(_) => 0,
     };
     *t.add(0x34 / 4) = last_error();
     pop
 }
-unsafe fn pass_on(r: &mut Regs, s: &Stub, sig: &Sig, takes: &[Kind]) -> u32 {
+unsafe fn pass_on(r: &mut Regs, s: &Stub, sig: &Sig, takes: &[Kind], shaped: Option<(usize, &'static user::Shape)>) -> u32 {
     let (from, mut at) = (r.args(), 0);
     let mut a = [0u64; 16];
     let (mut out, mut outs) = ([(0u64, 0u32); 16], 0);
@@ -352,7 +361,9 @@ unsafe fn pass_on(r: &mut Regs, s: &Stub, sig: &Sig, takes: &[Kind]) -> u32 {
         };
     }
     let mut x = 0;
+    let held = shaped.filter(|x| a[x.0] > 65535).map(|(i, shape)| { let h = user::Held::long(a[i] as usize, shape, 1); a[i] = h.at as u64; h });
     let v = bh_ours(sig.at, a.as_ptr(), &mut x);
+    drop(held);
     for (v, to) in &out[..outs] { (*to as usize as *mut u32).write_unaligned(front(*v) as u32); }
     if let Some((n, size)) = sig.gives.first() {
         match (*n, *size) {
@@ -509,6 +520,6 @@ mod tests {
         for n in ["CreateFileW", "CreateThread", "WaitForMultipleObjects", "printf", "qsort", "_initterm", "strtol", "_iob", "EnterCriticalSection", "RaiseException", "_CxxThrowException", "sin", "SetFilePointerEx", "_ExitProcess@4"] { assert!(way(n).is_some(), "{n}"); }
         assert!(way("NoSuchThing").is_none() && way("RtlUnwindEx").is_none());
         // every one of the two files below that says it's different has its own version, so nobody gets the 64 bit one by mistake
-        for n in k32::NOT_SAME.iter().chain(k32::LOOKED_THROUGH) { assert!(way(n).is_some(), "{n}"); }
+        for n in k32::NOT_SAME { assert!(way(n).is_some(), "{n}"); }
     }
 }

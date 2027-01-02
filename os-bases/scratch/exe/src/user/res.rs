@@ -18,8 +18,10 @@ unsafe fn root(m: usize) -> Option<(usize, usize)> {
     let b = base_of(m);
     if !pe::MODULES.lock().unwrap().iter().any(|x| x.base == b) { return None }
     let o = b + four(b + 0x3c) as usize + 24;
-    let at = four(o + 112 + 16) as usize;
-    (at != 0 && four(o + 108) > 2).then_some((b, b + at))
+    // (a 32 bit program's head is 16 bytes shorter)
+    let list = o + if two(o) == 0x10b { 96 } else { 112 };
+    let at = four(list + 16) as usize;
+    (at != 0 && four(list - 4) > 2).then_some((b, b + at))
 }
 /// Each entry of a list of them: its name and what it leads to.
 unsafe fn entries(root: usize, at: usize) -> Vec<(Named, usize, bool)> {

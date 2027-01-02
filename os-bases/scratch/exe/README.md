@@ -100,8 +100,14 @@ arguments off the 32 bit stack by what the function's types say (`win!` also wri
 - `Back`, and `extern "win64" fn`: a function of the program's. It's made one that any code of ours can call. **Write `Back`, not `usize`, for those.**
 - `*const Handle`, `*const usize`, and a name it doesn't know: it can't tell, so that function isn't there until it has its own version.
 
-A struct that differs can't be seen in the types. So a function with one gets its own version in `old/`, which goes first; and from the parts made for
-64 bit by others (console, registry, net, user, gdi, shell) only what's in `LOOKED_THROUGH` (old/k32.rs) is used: look at the function's structs, then add it.
+A struct that differs can't be seen in the types. So a function with one gets its own version in `old/`, which goes first. **If you write a new function that
+takes a struct with an address or a handle in it, it needs a line in `old/` too.**
+
+**Windows** (`old/user.rs`). `old/shapes.rs` has both forms of each struct and says which message and which notice carries which; `tools/shapes.py` makes it
+from Microsoft's own `windows` crate. A function with such a struct is a line in `TAKE`. A message on its way to a window procedure of the program's gets its
+struct in the short form, one from the program in the long form, and afterwards what was changed is changed in the other. A struct that's under way is known
+in both forms: passed on, it's the same one. A procedure of ours that a program gets (GetWindowLong, GetClassInfo) is a piece of 32 bit code it can call.
+A new message with a struct: a line in `MESSAGES` or `NOTICES` in `tools/shapes.py`.
 
 **The short ways** (`old/quick.rs`). When everything a function takes and gives is plain (numbers, addresses, 8 bytes, numbers with a point), its code is
 written the first time it's asked for and does only that. Around a dozen that are called all the time (the last error, TLS, a lock nobody waits for,

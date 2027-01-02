@@ -111,6 +111,8 @@ impl User {
     /// It and everything in it, front ones last.
     pub fn tree(&self, h: usize, out: &mut Vec<usize>) { if let Some(w) = self.wins.get(&h) { out.push(h); for k in w.kids.iter().rev() { self.tree(*k, out); } } }
 }
+/// Which of our own kinds of window a procedure belongs to.
+pub fn class_with(proc: Proc) -> Option<String> { us(|u| u.classes.iter().find(|c| c.ours && c.proc == proc).map(|c| c.name.clone())) }
 pub fn class_is(h: usize, name: &str) -> bool { w(h, |w| w.class.ours && w.class.name == name).unwrap_or(false) }
 pub fn seen(h: usize) -> bool { us(|u| u.seen(h)) }
 pub fn takes_files(h: usize) -> bool { us(|u| { let mut all = Vec::new(); u.tree(h, &mut all); all.iter().any(|h| u.wins[h].ex & WS_EX_ACCEPTFILES != 0) }) }
