@@ -7,7 +7,7 @@ command -v ukify >/dev/null || sudo apt-get install -y -qq systemd-ukify systemd
 little_system; sys="$w/little.sqfs"
 SYSTEM="$sys" "$here/disk.sh" "$out" "$w/stick.img" 'good=a' empty 'loglevel=6'
 TARGET_DIR="$w/step-target" "$here/step/step.sh" "$w/stick.img" "$sys" "$w/start.efi" 'hearth.test.run=/dev/vdb'; rm -f "${w:?}/stick.img"
-big=$(($(stat -c %s "$sys") / 1048576 + 3400)); [ $big -ge 4096 ] || big=4096
+big=$(($(stat -c %s "$sys") / 1048576 + 3400)); [ $big -ge 4096 ] || big=4096; export MEM=$big
 "$here/install/debian-disk.sh" "$out" "$w/pc.img"; pc="$w/pc.img"; v="$w/pc.vars"; rm -f "$v"
 table() { sfdisk -d "$1" | grep -v '^device' | sed "s#$1##"; }
 table "$pc" > "$w/table.before"
