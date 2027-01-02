@@ -304,7 +304,7 @@ pub unsafe extern "win64" fn rebar(h: usize, m: u32, a: usize, b: isize) -> isiz
             let (p, o) = (input::cursor(), super::origin(h));
             let on = hit(h, Point { x: p.x - o.x, y: p.y - o.y }).1;
             if on != RBHT_GRABBER && get(h, |t| t.drag).is_none() { return msg::DefWindowProcW(h, m, a, b) }
-            super::res::SetCursor(super::res::standard_cursor(32646));
+            input::SetCursor(super::res::standard_cursor(32646));
             1
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {

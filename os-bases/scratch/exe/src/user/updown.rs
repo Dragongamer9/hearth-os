@@ -1,7 +1,7 @@
 //! Two small arrows that make a number bigger or smaller (msctls_updown32), mostly at the end of the field the number is in.
 
 use super::{exists, input, kit::*, look, msg, n::*, paint, w, Create, Kept, Named};
-use crate::{facts::ui::*, gdi::region::Rect, win::*};
+use crate::{facts::ui::*, gdi::region::Rect};
 
 /// `quick`: after so many seconds of holding it goes by this many. `held`: which arrow is down, and since when.
 struct Arrows { min: i32, max: i32, pos: i32, base: u32, quick: Vec<(u32, i32)>, of: usize, hot: i32, held: Option<(i32, u32)>, turned: i32 }
