@@ -2,7 +2,7 @@
 
 use std::{arch::{asm, global_asm}, path::{Path, PathBuf}, sync::{Mutex, OnceLock}};
 
-use crate::{path, pe, win::*};
+use crate::{path, pe, unwind, win::*};
 
 pub struct About { pub file: PathBuf, pub args: Vec<String>, pub line: String }
 pub static ABOUT: OnceLock<About> = OnceLock::new();
@@ -120,14 +120,41 @@ pub unsafe extern "win64" fn asked_for(what: *const String) -> ! {
 fn name() -> String { about().file.file_name().unwrap_or_default().to_string_lossy().into_owned() }
 fn say(t: &str) { let t = format!("{t}\n"); unsafe { libc::write(2, t.as_ptr() as _, t.len()); } }
 
+/// An error nobody took: said in words, and where in the program.
+pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
+    let what = match r.code { 0xc000_0005 => format!("it used memory at {:#x} that isn't there", r.info[1]), 0xc000_001d => "it ran something this processor doesn't know".into(), 0xc000_0094 => "it divided by zero".into(), c => format!("error {c:#x}") };
+    let at = pe::MODULES.try_lock().ok().and_then(|m| m.iter().find(|m| ip >= m.base && ip < m.base + m.size).map(|m| format!("{}+{:#x}", m.name, ip - m.base))).unwrap_or_else(|| format!("{ip:#x}, in our runner"));
+    crate::crt::flush_all();
+    say(&format!("{} stopped working: {what} ({at})", name()));
+    unsafe { libc::_exit(r.code as i32) }
+}
+
 extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
-        let ip = (*(ctx as *const libc::ucontext_t)).uc_mcontext.gregs[libc::REG_RIP as usize] as usize;
-        let what = match sig { libc::SIGSEGV | libc::SIGBUS => format!("it used memory at {:#x} that isn't there", (*info).si_addr() as usize), libc::SIGILL => "it ran something this processor doesn't know".into(), libc::SIGFPE => "it divided by zero".into(), _ => "it stopped itself".into() };
-        // (said where in the program, so the log helps; never waits for a lock here)
-        let at = pe::MODULES.try_lock().ok().and_then(|m| m.iter().find(|m| ip >= m.base && ip < m.base + m.size).map(|m| format!("{}+{:#x}", m.name, ip - m.base))).unwrap_or_else(|| format!("{ip:#x}, in our runner"));
-        say(&format!("{} stopped working: {what} ({at})", name()));
-        libc::_exit(if sig == libc::SIGFPE { 148 } else { 5 });
+        let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
+        let ip = g[libc::REG_RIP as usize] as usize;
+        let addr = (*info).si_addr() as u64;
+        let (code, count, one) = match sig { libc::SIGSEGV | libc::SIGBUS => (0xc000_0005, 2, (g[libc::REG_ERR as usize] >> 1 & 1) as u64), libc::SIGILL => (0xc000_001d, 0, 0), _ => (0xc000_0094, 0, 0) };
+        let mut r = unwind::Record { code, flags: 0, next: 0, at: ip as u64, count, info: [0; 15] };
+        (r.info[0], r.info[1]) = (one, addr);
+        // (in our own runner nobody can be asked: something may be half done)
+        let theirs = pe::MODULES.try_lock().is_ok_and(|m| m.iter().any(|m| ip >= m.base && ip < m.base + m.size));
+        if !theirs { stopped(&r, ip) }
+        let mut c = unwind::Context::empty();
+        for (at, n) in [(0x78, libc::REG_RAX), (0x80, libc::REG_RCX), (0x88, libc::REG_RDX), (0x90, libc::REG_RBX), (0x98, libc::REG_RSP), (0xa0, libc::REG_RBP), (0xa8, libc::REG_RSI), (0xb0, libc::REG_RDI), (0xb8, libc::REG_R8), (0xc0, libc::REG_R9), (0xc8, libc::REG_R10), (0xd0, libc::REG_R11), (0xd8, libc::REG_R12), (0xe0, libc::REG_R13), (0xe8, libc::REG_R14), (0xf0, libc::REG_R15), (0xf8, libc::REG_RIP)] { c.set(at, g[n as usize] as u64); }
+        let fp = (*(ctx as *const libc::ucontext_t)).uc_mcontext.fpregs;
+        if !fp.is_null() { for (i, x) in (*fp)._xmm.iter().enumerate() { c.set(0x1a0 + i * 16, x.element[0] as u64 | (x.element[1] as u64) << 32); c.set(0x1a8 + i * 16, x.element[2] as u64 | (x.element[3] as u64) << 32); } c.0[6] = 0x10_000b | ((*fp).mxcsr as u64) << 32; }
+        // The program goes on in the one that asks who takes it, with both put on its own stack.
+        let mut sp = (g[libc::REG_RSP as usize] as usize - 256) & !15;
+        sp -= size_of::<unwind::Context>();
+        (sp as *mut unwind::Context).write(c);
+        let cp = sp;
+        sp -= size_of::<unwind::Record>().next_multiple_of(16);
+        (sp as *mut unwind::Record).write(r);
+        g[libc::REG_RCX as usize] = sp as i64;
+        g[libc::REG_RDX as usize] = cp as i64;
+        g[libc::REG_RSP as usize] = sp as i64;
+        g[libc::REG_RIP as usize] = unwind::brackhorn_fault as *const () as i64;
     }
 }
 

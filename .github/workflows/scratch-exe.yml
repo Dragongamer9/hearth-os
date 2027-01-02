@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gdb >/dev/null
       - name: Build and its own tests
         run: |
           say() { grep -A11 '^error\|panicked at\|FAILED\|^warning: unused' "$1" | head -c 28000 | split -C 3400 -d - /tmp/p.; for p in $(ls /tmp/p.* 2>/dev/null | head -9); do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' "$p" | sed 's/^/::error title=Windows programs::/'; echo; done; }
@@ -28,13 +28,13 @@ jobs:
           $g-gcc -O2 -shared -o /tmp/w/twice.dll twice.c -Wl,--out-implib,/tmp/w/libtwice.a; for p in small missing crash; do $g-gcc -O2 -o /tmp/w/$p.exe $p.c; done
           $g-gcc -O2 -o /tmp/w/all.exe all.c -L/tmp/w -ltwice; $g-g++ -O2 -static -o /tmp/w/plus.exe plus.cpp
           cd /tmp/w
-          said=$(timeout 60 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; $r --can all.exe | one | sed 's/^/::error title=all.exe asks for::/'; echo; }
+          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { $r all.exe one "two words" 'say "hi"' > /dev/null 2>&1 & sleep 4; sudo gdb -p $(pgrep -f 'brackhorn-exe all.exe' | head -1) -batch -ex "thread apply all bt 14" 2>/dev/null | grep '^#\|^Thread' | one | sed 's/^/::error title=Where it hangs::/'; echo; pkill brackhorn-exe; }; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
           said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
           $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
           said=$(timeout 20 $r crash.exe 2>&1); [ $? = 5 ] && grep -q "before" <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || { bad="$bad crash"; echo "::error title=crash.exe::$(one <<<"$said")"; }
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || { bad="$bad plus"; echo "::error title=plus.exe ended with $c::$(one <<<"$said")"; $r --can plus.exe | one | sed 's/^/::error title=plus.exe asks for::/'; echo; }
-          said=$(timeout 20 $r plus.exe throw 2>&1); echo "::notice title=C++ that throws (not done yet)::$? $(one <<<"$said")"
+          said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || { bad="$bad throw"; echo "::error title=C++ that throws ended with $c::$(one <<<"$said")"; }
           # Programs people really use: what they'd still need. (only looked at here; a site that doesn't answer stops nothing)
           for u in https://frippery.org/files/busybox/busybox64.exe https://www.7-zip.org/a/7zr.exe; do curl -fsSL -m 60 -o real.exe "$u" || continue; echo "::notice title=$(basename $u) still needs::$($r --can real.exe 2>&1 | head -90 | tr '\n' ',')"; done
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }

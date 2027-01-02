@@ -23,6 +23,17 @@ static void away(int n) { if (n == 0) longjmp(there, 42); away(n - 1); }
 static int at_end = 0;
 static void last(void) { printf("the end\n"); }
 
+// (gcc has no __try: what it has is the same thing underneath)
+static int tidied = 0;
+static EXCEPTION_DISPOSITION __attribute__((used)) ours(struct _EXCEPTION_RECORD *r, void *frame, struct _CONTEXT *c, void *d) {
+    if (r->ExceptionFlags & 6) { tidied++; return ExceptionContinueSearch; }
+    if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) { c->Rax = (DWORD64)&tidied; tidied += 2; return ExceptionContinueExecution; }
+    return ExceptionContinueSearch;
+}
+int fixed(void);
+asm(".text\n.globl fixed\n.def fixed; .scl 2; .type 32; .endef\n.seh_proc fixed\nfixed:\nsubq $40, %rsp\n.seh_stackalloc 40\n.seh_endprologue\n.seh_handler ours, @except, @unwind\nmovq $16, %rax\nmovl (%rax), %eax\nincl %eax\naddq $40, %rsp\nret\n.seh_endproc\n");
+static int caught(void) { return fixed(); }
+
 int main(int argc, char **argv) {
     char b[600]; WCHAR w[300]; DWORD n;
     setvbuf(stdout, 0, _IONBF, 0);
@@ -90,6 +101,10 @@ int main(int argc, char **argv) {
     LARGE_INTEGER q1, q2, fr; QueryPerformanceFrequency(&fr); QueryPerformanceCounter(&q1); Sleep(30); QueryPerformanceCounter(&q2); CHECK((q2.QuadPart - q1.QuadPart) * 1000 / fr.QuadPart >= 29);
     HMODULE k = GetModuleHandleA("kernel32.dll"); DWORD (WINAPI *pid)(void) = (void *)GetProcAddress(k, "GetCurrentProcessId"); CHECK(pid && pid() == GetCurrentProcessId() && !GetProcAddress(k, "NoSuchThing") && !LoadLibraryA("nothing.dll"));
     char *said; CHECK(FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, 0, 2, 0, (char *)&said, 0, 0) && strstr(said, "cannot find the file")); LocalFree(said);
+
+    // errors thrown and caught
+    printf("errors\n");
+    CHECK(caught() == 3);
 
     // another program, its words read through a pipe
     printf("another program, its words read through a pipe\n");

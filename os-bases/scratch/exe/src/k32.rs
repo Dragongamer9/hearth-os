@@ -325,12 +325,10 @@ win! {
     fn GetThreadId(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Thread(t)) => t.id.load(SeqCst), _ => run::teb_u32(0x48, None) } }
     fn IsDebuggerPresent() -> i32 { 0 }
     fn IsProcessorFeaturePresent(n: u32) -> i32 { matches!(n, 3 | 6 | 8 | 10 | 12 | 13 | 14 | 17) as i32 }
-    fn SetUnhandledExceptionFilter(f: usize) -> usize { static F: AtomicUsize = AtomicUsize::new(0); F.swap(f, SeqCst) }
     fn UnhandledExceptionFilter(p: usize) -> i32 { 1 }
     fn SetErrorMode(m: u32) -> u32 { static M: AtomicU32 = AtomicU32::new(0); M.swap(m, SeqCst) }
     fn GetErrorMode() -> u32 { 0 }
-    fn RaiseException(code: u32, flags: u32, n: u32, a: *const usize) { crate::more::raised(code) }
-    fn DebugBreak() { crate::more::raised(0x8000_0003) }
+    fn DebugBreak() { run::end(0x8000_0003) }
     fn OutputDebugStringA(t: *const u8) {}
     fn OutputDebugStringW(t: *const u16) {}
     fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut usize) -> i32 { start_program(wide(app), wide(line), wide(dir), if flags & 0x400 != 0 { env_block(env) } else { env_block(env as *const u8) }, std_of(si), out) }

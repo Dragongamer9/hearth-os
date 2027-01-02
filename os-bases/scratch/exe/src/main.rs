@@ -10,6 +10,7 @@ mod path;
 mod pe;
 mod run;
 mod sync;
+mod unwind;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

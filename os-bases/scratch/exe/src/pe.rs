@@ -96,7 +96,7 @@ fn is_ours(dll: &str) -> bool {
 }
 
 fn ours(name: &str) -> Option<usize> {
-    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
+    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
 }
 
 /// The program's own .dll beside it.
@@ -127,7 +127,7 @@ pub fn missing(file: &Path) -> Result<Vec<(String, String)>, String> {
 
 pub struct Tls { from: usize, len: usize, zeros: usize, pub index: u32, calls: usize }
 
-pub struct Module { pub base: usize, pub size: usize, pub name: String, pub path: PathBuf, pub entry: usize, pub stack: usize, pub dll: bool, names: HashMap<String, usize>, numbers: HashMap<u32, usize>, pub tls: Option<Tls> }
+pub struct Module { pub base: usize, pub size: usize, pub name: String, pub path: PathBuf, pub entry: usize, pub stack: usize, pub dll: bool, names: HashMap<String, usize>, numbers: HashMap<u32, usize>, pub tls: Option<Tls>, notes: (usize, usize) }
 
 pub static MODULES: Mutex<Vec<Module>> = Mutex::new(Vec::new());
 
@@ -155,6 +155,9 @@ pub fn handle(name: &str) -> Option<usize> {
 }
 
 pub fn module_at(addr: usize) -> Option<(usize, PathBuf)> { MODULES.lock().unwrap().iter().find(|m| addr >= m.base && addr < m.base + m.size).map(|m| (m.base, m.path.clone())) }
+
+/// The notes on every function of the program an address is in: its beginning, where they are, how many.
+pub fn notes(at: usize) -> Option<(usize, usize, usize)> { MODULES.lock().unwrap().iter().find(|m| at >= m.base && at < m.base + m.size && m.notes.1 > 0).map(|m| (m.base, m.notes.0, m.notes.1)) }
 
 pub fn address(base: usize, a: &Asked) -> Option<usize> {
     if our_name(base) { return match a { Asked::Name(n) => ours(n), Asked::Number(_) => None } }
@@ -231,7 +234,7 @@ pub fn load(file: &Path, new: &mut Vec<usize>) -> Result<usize, String> {
     });
     let tls = tls.map(|(t, place)| { if let Some(s) = m.get_mut(place..place + 4) { s.copy_from_slice(&t.index.to_le_bytes()); } t });
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    MODULES.lock().unwrap().push(Module { base, size: pe.size, name, path: file.into(), entry: if pe.entry == 0 { 0 } else { base + pe.entry as usize }, stack: pe.stack, dll: pe.dll, names, numbers, tls });
+    MODULES.lock().unwrap().push(Module { base, size: pe.size, name, path: file.into(), entry: if pe.entry == 0 { 0 } else { base + pe.entry as usize }, stack: pe.stack, dll: pe.dll, names, numbers, tls, notes: { let (at, n) = pe.dir(3); if at == 0 { (0, 0) } else { (base + at, n / 12) } } });
     // What it asks for, its own .dlls first put in memory themselves.
     for (dll, asked) in pe.imports(&m) {
         let d = plain(&dll);
@@ -284,12 +287,13 @@ pub unsafe fn tell(only: Option<&[usize]>, why: u32) {
 
 /// An address for what isn't here: whoever calls it is told what it was, by name.
 fn not_here(dll: &str, name: &str) -> usize {
-    static ROOM: Mutex<(usize, usize)> = Mutex::new((0, 0));
+    static ROOM: Mutex<(usize, usize)> = Mutex::new((0, 65536));      // (where it is, how much of it is used)
     let what = Box::leak(Box::new(format!("{name} ({dll})"))) as *const String as u64;
     let mut r = ROOM.lock().unwrap();
     unsafe {
-        if r.1 < 32 { *r = (libc::mmap(std::ptr::null_mut(), 65536, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0) as usize, 65536); } else { libc::mprotect((r.0 & !0xffff) as *mut _, 65536, libc::PROT_READ | libc::PROT_WRITE); }
-        let at = r.0;
+        let rw = libc::PROT_READ | libc::PROT_WRITE;
+        if r.1 + 32 > 65536 { *r = (libc::mmap(std::ptr::null_mut(), 65536, rw, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0) as usize, 0); } else { libc::mprotect(r.0 as *mut _, 65536, rw); }
+        let at = r.0 + r.1;
         // mov rcx, what; mov rax, asked_for; jmp rax
         let mut code = vec![0x48, 0xb9];
         code.extend(what.to_le_bytes());
@@ -297,8 +301,8 @@ fn not_here(dll: &str, name: &str) -> usize {
         code.extend((crate::run::asked_for as *const () as u64).to_le_bytes());
         code.extend([0xff, 0xe0]);
         std::ptr::copy_nonoverlapping(code.as_ptr(), at as *mut u8, code.len());
-        *r = (at + 32, r.1 - 32);
-        libc::mprotect((at & !0xffff) as *mut _, 65536, libc::PROT_READ | libc::PROT_EXEC);
+        r.1 += 32;
+        libc::mprotect(r.0 as *mut _, 65536, libc::PROT_READ | libc::PROT_EXEC);
         at
     }
 }
