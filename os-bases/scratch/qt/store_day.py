@@ -549,6 +549,8 @@ def store_claude(d):
     st = d.HOME + '/.local/share/nimbus/claude.json'
     v = json.loads(root(d, 'cat ' + st)[0]).get('version')
     root(d, "sed -i 's/\"version\": *\"%s\"/\"version\": \"0.0.1\"/' %s" % (v, st))
+    # (it was looked for a moment ago, when it was put in, and it's only looked for once a day: a day goes by)
+    root(d, "sed -i -E 's/\"checkedAt\": *[0-9.]+/\"checkedAt\": 1/' %s" % st)
     d.session('systemctl --user start hearth-claude-update.service', 600)
     d.check('the daily update brings the newest (%s)' % v, pc.until("grep -q '\"version\": *\"%s\"' %s" % (v, st), 300, 5), root(d, 'cat %s; tail -5 %s/.local/state/hearth/log/hearth-claude-update.log' % (st, d.HOME))[0])
     # ---- Claude Code, and Hearth Helper for both
