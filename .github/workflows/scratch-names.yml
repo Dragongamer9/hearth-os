@@ -20,7 +20,7 @@ jobs:
           python3 os-bases/scratch/test_kept_words.py; python3 os-bases/scratch/brand.py; python3 os-bases/scratch/test_kept_words.py; python3 os-bases/scratch/test_words.py | tail -3; python3 os-bases/scratch/log/python/test_hearth_log.py 2>&1 | tail -3
           git worktree add -q plain HEAD     # (fetch as Hearth OS on Debian has it, too)
           rustc --edition 2021 --test hosts/hearth-apptheme/words.rs -o words; ./words
-          c=0; for d in os-bases/scratch/log os-bases/scratch/init os-bases/scratch/programs/handy os-bases/scratch/devices/sendlogs hosts/hearthfetch plain/hosts/hearthfetch; do cargo test -q --manifest-path $d/Cargo.toml --target-dir t > t.log 2>&1 || c=1
+          c=0; for d in os-bases/scratch/log os-bases/scratch/init os-bases/scratch/programs/handy os-bases/scratch/devices/sendlogs hosts/hearthfetch plain/hosts/hearthfetch; do cargo test -q --manifest-path $d/Cargo.toml --target-dir "t$(dirname ${d%%hosts*}x | tr -dc a-z)" > t.log 2>&1 || c=1
             grep -aE '^(error|warning: unused)|^ *-->|panicked|left:|right:|test result|^ +\||^ *= ' t.log | head -60 | cut -c1-240 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::$([ $c = 0 ] && echo notice || echo error) title=$d::#"; echo; done; exit $c
   # The apps with the words brand.py puts in them, those that changed only; kept, so that a whole run can use them (BUILT).
   apps:
@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           here=$PWD/os-bases/scratch; out=$PWD/out; sys=$out/sysroot; CT=x86_64-unknown-linux-gnu
           eval "$(sed -n '/^cbuild() {/,/^}/p' $here/build.sh)"
-          git worktree add -q plain HEAD; mkdir -p sent/hearth-store-app sent/hearth-tools sent/mantel copies
+          git worktree add -q plain HEAD; find plain/hosts -name "*.rs" -exec touch {} +; mkdir -p sent/hearth-store-app sent/hearth-tools sent/mantel copies
           { cbuild plain/hosts/hearth-ui/Cargo.toml -p hearth-store && cp out/target-c/$CT/release/hearth-store-app sent/hearth-store-app/ && cbuild plain/hosts/hearth-tools/Cargo.toml && cp out/target-c/$CT/release/hearth-tools sent/hearth-tools/; } > c.log 2>&1 || { grep -A14 -E '^error' c.log | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=As the Store has them::/'; echo; exit 1; }
           cp -a plain/hosts/linux/desktop/{shell,theme,sounds} sent/mantel/
           for a in hearth-store-app hearth-tools mantel; do python3 plain/os-bases/scratch/brand-part.py sent/$a; tar -C sent/$a -czf copies/$a.tar.gz --owner=0 --group=0 .; done; ls -la copies

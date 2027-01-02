@@ -305,9 +305,9 @@ mod tests {
 
     #[test]
     fn os_release_values() {
-        let t = "NAME=\"Hearth\"\nPRETTY_NAME=\"Hearth OS (Ubuntu edition, 26.04 LTS)\"\nID=ubuntu\n# a comment\nVERSION_ID='26.04'\nQUOTE=\"say \\\"hi\\\" \\$HOME\"\nbad line\n=x\n";
+        let t = "NAME=\"Ours\"\nPRETTY_NAME=\"Hearth OS (Ubuntu edition, 26.04 LTS)\"\nID=ubuntu\n# a comment\nVERSION_ID='26.04'\nQUOTE=\"say \\\"hi\\\" \\$HOME\"\nbad line\n=x\n";
         let m = os_release(t);
-        assert_eq!(m["NAME"], "Hearth");
+        assert_eq!(m["NAME"], "Ours");
         assert_eq!(m["PRETTY_NAME"], "Hearth OS (Ubuntu edition, 26.04 LTS)");
         assert_eq!(m["ID"], "ubuntu");
         assert_eq!(m["VERSION_ID"], "26.04");
