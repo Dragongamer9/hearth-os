@@ -13,7 +13,8 @@ static FOUND: Mutex<Option<Vec<Screen>>> = Mutex::new(None);
 /// The first one is the main one.
 #[allow(dead_code)]
 pub fn set(s: Vec<Screen>) { *FOUND.lock().unwrap() = Some(s); }
-pub fn screens() -> Vec<Screen> { FOUND.lock().unwrap().get_or_insert_with(plugged_in).clone() }
+/// (with a desktop it's what the desktop says, in the pixels this program counts in)
+pub fn screens() -> Vec<Screen> { if let Some(s) = crate::user::desk::screens() { return s } FOUND.lock().unwrap().get_or_insert_with(plugged_in).clone() }
 
 /// What a screen says of itself (its EDID): name, how big, how often a second.
 fn itself(e: &[u8]) -> Option<(String, i32, i32, u32)> {
@@ -63,7 +64,7 @@ unsafe fn about(h: Handle, to: *mut u8, wide: bool) -> i32 {
     let size = *(to as *const u32);
     if size < 40 { set_error(err::PARAMETER); return 0 }
     let p = to as *mut i32;
-    for (k, v) in [s.x, s.y, s.x + s.w, s.y + s.h, s.x, s.y, s.x + s.w, s.y + s.h, (i == 0) as i32].into_iter().enumerate() { *p.add(1 + k) = v; }
+    for (k, v) in [s.x, s.y, s.x + s.w, s.y + s.h, s.x, s.y, s.x + s.w, s.y + s.h - if i == 0 { crate::user::look::bar() } else { 0 }, (i == 0) as i32].into_iter().enumerate() { *p.add(1 + k) = v; }
     if size >= if wide { 104 } else { 72 } { write(to.add(40), 32, &device(i), wide); }
     1
 }
@@ -117,7 +118,6 @@ fn nearest(x: i32, y: i32, how: u32) -> Handle {
     if far(s) == 0 || how == 2 { FIRST + i } else if how == 1 { FIRST } else { 0 }
 }
 
-const NO_WINDOW: u32 = 1400;
 const NOT_SUPPORTED: u32 = 50;
 type Each = extern "win64" fn(Handle, usize, *mut [i32; 4], isize) -> i32;
 
@@ -148,16 +148,6 @@ win! {
     fn GetDisplayConfigBufferSizes(how: u32, paths: *mut u32, modes: *mut u32) -> u32 { NOT_SUPPORTED }
     fn QueryDisplayConfig(how: u32, n: *mut u32, paths: usize, m: *mut u32, modes: usize, id: usize) -> u32 { NOT_SUPPORTED }
     fn DisplayConfigGetDeviceInfo(p: usize) -> u32 { NOT_SUPPORTED }
-
-    // As long as there are no windows here at all, none is one: `user/` is asked first, and has these for real.
-    fn IsWindow(h: Handle) -> i32 { 0 }
-    fn GetClientRect(h: Handle, r: usize) -> i32 { set_error(NO_WINDOW); 0 }
-    fn GetWindowRect(h: Handle, r: usize) -> i32 { set_error(NO_WINDOW); 0 }
-    fn GetForegroundWindow() -> Handle { 0 }
-    fn MonitorFromWindow(h: Handle, how: u32) -> Handle { if how == 0 { 0 } else { FIRST } }
-    fn SetProcessDPIAware() -> i32 { 1 }
-    fn SetRect(r: *mut [i32; 4], a: i32, b: i32, c: i32, d: i32) -> i32 { *r = [a, b, c, d]; 1 }
-    fn OffsetRect(r: *mut [i32; 4], x: i32, y: i32) -> i32 { let o = *r; *r = [o[0] + x, o[1] + y, o[2] + x, o[3] + y]; 1 }
 }
 
 #[cfg(test)]

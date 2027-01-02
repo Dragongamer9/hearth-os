@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb libxkbcommon-dev >/dev/null
       - name: Build and its own tests
         id: build
         run: |
@@ -42,8 +42,8 @@ jobs:
           # (new memory is full of rubbish here: what counts on it being empty is found at once, not now and then)
           fresh; said=$(MALLOC_PERTURB_=165 timeout 20 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || { bad="$bad rubbish"; echo "::error title=all.exe with rubbish in new memory ended with $c::$(one <<<"$said")"; fresh; export MALLOC_PERTURB_=165; where $r all.exe one "two words" 'say "hi"'; unset MALLOC_PERTURB_; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
-          said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
-          $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
+          said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "PaintDesktop (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
+          $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 PaintDesktop" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
           said=$(timeout 20 $r crash.exe 2>&1); [ $? = 5 ] && grep -q "before" <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || { bad="$bad crash"; echo "::error title=crash.exe::$(one <<<"$said")"; }
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || { bad="$bad plus"; echo "::error title=plus.exe ended with $c::$(one <<<"$said")"; $r --can plus.exe | one | sed 's/^/::error title=plus.exe asks for::/'; echo; }
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || { bad="$bad throw"; echo "::error title=C++ that throws ended with $c::$(one <<<"$said")"; }
@@ -115,7 +115,7 @@ jobs:
           said=$(timeout 20 $r switch.exe 2>&1); c=$?; if [ $c = 42 ] && [ "$said" = switched ]; then echo "::notice title=32 bit::the switch works"; else wrong switch $c <<<"$said"; timeout 60 gdb -batch -ex run -ex bt -ex 'info registers' -ex 'x/6i $pc' --args $r switch.exe 2>&1 | tail -50 | one | sed 's/^/::error title=Where the switch stops::/'; echo; fi
           for p in small missing crash old all plus; do $r --can $p.exe > can.txt 2>&1 || echo "::notice title=32 bit $p.exe asks for::$(one < can.txt)"; done
           said=$(timeout 20 $r small.exe é 2>&1); c=$?; [ $c = 9 ] && [ "$said" = "small: é" ] || wrong small $c <<<"$said"
-          said=$(timeout 20 $r missing.exe 2>&1); c=$?; [ $c = 120 ] && grep -qi "MessageBoxA.*(USER32.dll)" <<<"$said" || wrong missing $c <<<"$said"
+          said=$(timeout 20 $r missing.exe 2>&1); c=$?; [ $c = 120 ] && grep -qi "PaintDesktop.*(USER32.dll)" <<<"$said" || wrong missing $c <<<"$said"
           said=$(timeout 20 $r crash.exe 2>&1); c=$?; [ $c = 5 ] && grep -q before <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || wrong crash $c <<<"$said"
           said=$(timeout 60 $r old.exe 2>&1); c=$?; [ $c = 78 ] && grep -q "ALL RIGHT" <<<"$said" && echo "::notice title=32 bit::$(grep -a million <<<"$said")" || wrong old $c <<<"$said"
           said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || wrong all $c <<<"$said"
@@ -200,7 +200,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq $(grep -v '^#' os-bases/scratch/apt.d/exe.list) g++-mingw-w64-x86-64 mesa-vulkan-drivers libvulkan-dev libegl1 glslang-tools >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq $(grep -v '^#' os-bases/scratch/apt.d/exe.list) libxkbcommon-dev g++-mingw-w64-x86-64 mesa-vulkan-drivers libvulkan-dev libegl1 glslang-tools >/dev/null
       - name: The part
         run: |
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
@@ -228,10 +228,10 @@ jobs:
           cd os-bases/scratch/exe; cargo build --release > /tmp/b.log 2>&1 || { echo "::error title=The build::$(grep -A11 '^error' /tmp/b.log | one)"; exit 1; }; r=$PWD/target/release/brackhorn-exe; t=$PWD/tests
           bash tests/graphics/make.sh /tmp/g > /tmp/m.log 2>&1; cd /tmp/g; export DXVK_LOG_PATH=none BRACKHORN_SPACE=/tmp/space
           echo "::notice title=The built-in Proton's .dlls still need::$(for d in /usr/share/brackhorn/windows/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3600)"
-          for p in d3d11 d3d9 d3d12; do said=$(timeout 120 env VKD3D_SHADER_CACHE_PATH=0 $r $p.exe 2>&1); c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said"; then echo "::notice title=$p::all right"
+          for p in d3d11 d3d9 d3d12; do said=$(timeout 120 env VKD3D_SHADER_CACHE_PATH=0 $r $p.exe 2>&1); c=$?; if [ $c = 77 ] && grep -aq "ALL RIGHT" <<<"$said"; then echo "::notice title=$p::all right"
           # Found and begun, and then it wants something of Windows' that we don't have yet: said by name, and no fault of the part's. Anything else is, and so is one of Direct3D's own.
-          elif [ $c = 120 ] && gap=$(grep -o "doesn't have yet: .*" <<<"$said") && ! grep -qiE "d3d[0-9]|dxgi" <<<"$gap"; then echo "::warning title=$p finds the built-in Proton's .dlls, but draws nothing yet::$gap"
-          else bad="$bad $p"; echo "::error title=$p ended with $c::$(grep -a -v '^info' <<<"$said" | tr -d '\r' | tail -n 40 | one)"; echo; fi; done
+          elif [ $c = 120 ] && gap=$(grep -ao "doesn't have yet: .*" <<<"$said") && ! grep -qiE "d3d[0-9]|dxgi" <<<"$gap"; then echo "::warning title=$p finds the built-in Proton's .dlls, but draws nothing yet::$gap"
+          else bad="$bad $p"; echo "::error title=$p ended with $c::$(tr -d "\r" <<<"$said" | tail -n 25 | cut -c1-300 | one)"; echo; fi; done
           # (no sound system here: it's enough that XAudio2 is found and says there's nothing to play on)
           for g in x86_64 i686; do $g-w64-mingw32-gcc -O2 -o s-$g.exe $t/sound.c -lole32 -lwinmm -ldsound -ldxguid -luuid; said=$(timeout 30 $r s-$g.exe xa27 440 0.1 2>&1); grep -q "0 devices" <<<"$said" || { bad="$bad xaudio-$g"; echo "::error title=XAudio2, $g::$(one <<<"$said")"; echo; }; done
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
@@ -244,7 +244,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb mesa-vulkan-drivers libvulkan-dev libegl1 libgl1-mesa-dri glslang-tools zstd >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb libxkbcommon-dev mesa-vulkan-drivers libvulkan-dev libegl1 libgl1-mesa-dri glslang-tools zstd >/dev/null
       - name: Build
         run: |
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
@@ -282,3 +282,27 @@ jobs:
           if [ "$GITHUB_REF_NAME" = hearth/exe-graphics ]; then git init -q; git config user.name Dragongamer9; git config user.email Dragongamer9@users.noreply.github.com; git add -A; git commit -qm "What Windows programs drew"; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-graphics-out; fi
           echo "::notice title=Drawn right::$good"
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+
+  # Programs with windows, used as a person does on a desktop without a screen, and pictured.
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 libxkbcommon-dev fonts-inter fonts-liberation fonts-noto-core fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 >/dev/null
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/exe/target, key: "exe-windows-${{ github.sha }}", restore-keys: "exe-windows-" }
+      - name: Build
+        run: |
+          mkdir -p /tmp/out; cd os-bases/scratch/exe; cargo build --release > /tmp/out/build.txt 2>&1 || { echo "::error title=Windows, the build::$(grep -A8 '^error' /tmp/out/build.txt | head -c 3000 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+      - name: Programs with windows
+        run: |
+          cd os-bases/scratch/exe; cargo build --release --example hand > /tmp/h.log 2>&1 || { cp /tmp/h.log /tmp/out/hand.txt; echo "::error title=The tests' hand::$(grep -A6 '^error' /tmp/h.log | head -c 3000 | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+          bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out > /tmp/out/said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=Windows::all right" || { echo "::error title=Programs with windows::$(tail -c 3000 /tmp/out/said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+      # Pictures and logs, to be looked at: on a branch of their own, which holds only the newest.
+      - name: Out
+        if: ${{ always() && github.ref == 'refs/heads/hearth/exe-windows' }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-windows-out

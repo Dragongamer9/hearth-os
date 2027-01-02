@@ -638,9 +638,12 @@ impl Shell {
         if folder.as_ref().is_some_and(|f| !path::real(f).is_dir()) { return wrong("The system cannot find the path specified.") }
         let (name, _) = first(rest);
         let (p, l) = if self.own(rest).is_some() { (path::real(PLACE), format!("{PLACE} /s /c \"{rest}\"")) } else {
-            match self.program(&name) { Some(p) => (p, rest.to_string()), None => { wrong(&if name.contains("://") { format!("'{name}' can't be opened from here yet.") } else { format!("The system cannot find the file {name}.") }); return 9059 } }
+            match self.program(&name) {
+                Some(p) if p.extension().is_some_and(|e| ["exe", "com", "bat", "cmd"].iter().any(|x| e.eq_ignore_ascii_case(x))) => (p, rest.to_string()),
+                // (a page, a folder or a document: the desktop knows what opens it)
+                _ => return match unsafe { crate::shell::open(&name, "", "") } { n if n > 32 => 0, 2 => { wrong(&format!("The system cannot find the file {name}.")); 9059 } _ => wrong(&format!("Nothing here opens {name}.")) },
+            }
         };
-        if !is_batch(&p) && !is_it(&p) && !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("com")) { return wrong(&format!("'{name}' isn't a program, and documents can't be opened from here yet.")) }
         self.start(&p, &l, folder.as_deref(), wait, !here && !wait)
     }
 }

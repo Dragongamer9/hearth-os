@@ -1,0 +1,323 @@
+"""Uses programs with windows as a person does, on a desktop without a screen (sway), and pictures them.
+use.py RUNNER HAND FOLDER OUT   FOLDER: where the .exe files are; OUT: where the pictures go."""
+import json, os, subprocess, sys, time
+
+runner, hand, folder, out = sys.argv[1:5]
+wrong = []
+
+
+def sway(*a):
+    return json.loads(subprocess.run(["swaymsg", "-r", *a], capture_output=True, text=True).stdout or "null")
+
+
+class Hand:
+    def __init__(self, w, h):
+        self.p = subprocess.Popen([hand, str(w), str(h)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+
+    def __call__(self, *lines):
+        for l in lines:
+            self.p.stdin.write(l + "\n")
+            self.p.stdin.flush()
+            self.p.stdout.readline()
+        time.sleep(0.15)
+
+
+def windows(t=None, seen=None):
+    """Every window: its name, where its inside is, and whether it has the keys."""
+    t = t or sway("-t", "get_tree")
+    seen = [] if seen is None else seen
+    if t.get("pid") and t.get("type") in ("con", "floating_con") and t.get("app_id") is not None:
+        r, i = t["rect"], t["window_rect"]
+        seen.append({"name": t["name"], "app": t["app_id"], "x": r["x"] + i["x"], "y": r["y"] + i["y"], "w": i["width"], "h": i["height"], "on": t["focused"], "id": t["id"]})
+    for c in t.get("nodes", []) + t.get("floating_nodes", []):
+        windows(c, seen)
+    return seen
+
+
+def shot(name):
+    time.sleep(0.25)
+    subprocess.run(["grim", f"{out}/{name}.png"], check=False)
+
+
+def seen(x, y, w, h):
+    """What's on the screen there: a function that says a dot's red, green and blue."""
+    b = subprocess.run(["grim", "-t", "ppm", "-g", f"{x},{y} {w}x{h}", "-"], capture_output=True).stdout
+    _, size, _, dots = b.split(b"\n", 3)
+    n = int(size.split()[0])
+    return lambda i, j: tuple(dots[(j * n + i) * 3:(j * n + i) * 3 + 3])
+
+
+def triangle(p, x, y, w, h):
+    """The tests' triangle fills that part of the screen: red at the top, green at the right, blue at the left, on dark grey."""
+    at = seen(x, y, w, h)
+    for i, j in ((3, 3), (w - 4, 3), (3, h - 4), (w - 4, h - 4)):
+        if any(abs(c - 51) > 2 for c in at(i, j)):
+            p.bad(f"the corner {i} {j} of {w} x {h} is {at(i, j)}")
+    for most, i, j in ((0, w // 2, h * 30 // 100), (1, w * 70 // 100, h * 72 // 100), (2, w * 30 // 100, h * 72 // 100)):
+        c = at(i, j)
+        if c[most] < 150 or any(c[k] > 90 for k in range(3) if k != most):
+            p.bad(f"{i} {j} of {w} x {h} is {c}")
+
+
+class Program:
+    def __init__(self, exe, *args, **env):
+        self.exe, self.log = exe, open(f"{out}/{os.path.splitext(os.path.basename(exe))[0]}.txt", "w+")
+        self.p = subprocess.Popen([runner, exe, *args], stdout=self.log, stderr=self.log, cwd=folder, env={**os.environ, **env})
+
+    def said(self):
+        with open(self.log.name, errors="replace") as f:
+            return f.read()
+
+    def window(self, name, wait=8):
+        end = time.time() + wait
+        while time.time() < end:
+            for w in windows():
+                if name in (w["name"] or ""):
+                    time.sleep(0.2)
+                    return next((x for x in windows() if x["id"] == w["id"]), w)
+            if self.p.poll() is not None:
+                break
+            time.sleep(0.1)
+        self.bad(f"no window named {name!r}; there are {[w['name'] for w in windows()]}")
+        return None
+
+    def gone(self, name, wait=4):
+        end = time.time() + wait
+        while time.time() < end:
+            if not any(name in (w["name"] or "") for w in windows()):
+                return
+            time.sleep(0.1)
+        self.bad(f"{name!r} is still there")
+
+    def says(self, what, wait=3):
+        end = time.time() + wait
+        while time.time() < end:
+            if what in self.said():
+                return True
+            time.sleep(0.05)
+        self.bad(f"never said {what!r}")
+        return False
+
+    def bad(self, why):
+        line = sys._getframe(2).f_lineno
+        wrong.append(f"{os.path.basename(self.exe)}, line {line}: {why}. Its last words: {self.said()[-400:]!r}")
+        print("WRONG", wrong[-1], flush=True)
+
+    def end(self, code=0, wait=5):
+        try:
+            c = self.p.wait(wait)
+        except subprocess.TimeoutExpired:
+            self.bad("it didn't end")
+            self.p.kill()
+            return
+        if c != code:
+            self.bad(f"ended with {c}, not {code}")
+
+
+def first():
+    p = Program("first.exe")
+    time.sleep(0.9)
+    shot("first")
+    p.says("ALL RIGHT")
+    p.end()
+
+
+def draw(h):
+    p = Program("draw.exe")
+    p.says("ALL RIGHT")
+    w = p.window("Drawing")
+    if w:
+        shot("draw")
+        if (w["w"], w["h"]) != (660, 350):
+            p.bad(f"it's {w['w']} x {w['h']}")
+        sway(f"[con_id={w['id']}]", "kill")
+    p.end()
+
+
+def sketcher(h):
+    p = Program("sketcher.exe")
+    w = p.window("River house.skt - Sketcher")
+    if not w:
+        p.p.kill()
+        return
+    x, y = w["x"], w["y"]
+    bar = 32
+    shot("sketcher")
+    h(f"move {x + 500} {y + 300}", "click")
+    p.says(f"press 500 {300 - bar}")
+    p.says(f"let go 500 {300 - bar}")
+    h("wheel 1")
+    p.says("wheel -120")
+    h("text aB")
+    p.says("char 97\nchar 66")
+    # the menu with the mouse, as on the approved picture
+    h(f"move {x + 30} {y + 16}", "click", "wait 100", f"move {x + 120} {y + 50}", f"move {x + 120} {y + 32 + 5 + 32 * 3 + 16}", "wait 150")
+    shot("menu")
+    h(f"move {x + 125} {y + 16}", "wait 150", f"move {x + 180} {y + 32 + 5 + 32 + 9 + 16}", "wait 400")
+    shot("menu-view")
+    h("key esc", "key esc", "key esc", "wait 100")
+    # with the keys: Alt V G
+    h("key alt+v", "wait 200", "key g")
+    p.says("command 120 0")
+    h("key ctrl+g")
+    p.says("command 120 1")
+    shot("no-grid-and-back")
+    # a list that drops down
+    h(f"move {x + 300} {y + bar + 22}", "click", "wait 200", f"move {x + 300} {y + bar + 130}", "wait 100")
+    shot("drop-down")
+    h("click")
+    p.says("command 301 1")
+    h(f"move {x + 400} {y + bar + 22}", "click")
+    p.says("command 302 0")
+    shot("after-check")
+    # the other button's menu
+    h(f"move {x + 600} {y + 200}", "right", "wait 200")
+    shot("menu-here")
+    h(f"move {x + 640} {y + 205 + 16}", "click")
+    p.says("picked 401")
+    # a dialog, typed in
+    h("key alt+d", "wait 200", "key s", "wait 300")
+    d = p.window("Drawing settings")
+    if d:
+        shot("dialog")
+        h("text Mill", "key tab", "key ctrl+end", "key enter", "text and a dog", "wait 100", "key alt+c", "key down", "key tab", "key down", "key tab", "key right", "key tab", "key space", "key tab", "text pass", "wait 200")
+        shot("dialog-typed")
+        h("key enter")
+        p.says("settings name=Mill notes=Two windows//A red door//and a dog color=Roof green layer=2 corner=2 green=0 secret=pass")
+        p.says("ended 1")
+        p.gone("Drawing settings")
+    h("key alt+d", "wait 200", "key s", "wait 300", "key esc")
+    p.says("ended 2")
+    # boxes that ask
+    h("key ctrl+n", "wait 400")
+    if p.window("Sketcher"):
+        shot("question")
+        h("key n")
+        p.says("answer 7")
+    h("key alt+h", "wait 200", "key a", "wait 300")
+    a = p.window("About Sketcher")
+    if a:
+        shot("about")
+        h(f"move {a['x'] + a['w'] - 60} {a['y'] + a['h'] - 36}", "click")
+        p.says("answer 2")
+    # bigger, and back
+    sway(f"[con_id={w['id']}]", "resize set 900 600")
+    time.sleep(0.5)
+    shot("smaller")
+    w = p.window("River house.skt - Sketcher")
+    if w:
+        p.says(f"size {w['w']} {w['h'] - bar}")
+        sway(f"[con_id={w['id']}]", "kill")
+    p.says("close")
+    p.end(7)
+
+
+def puttygen(h):
+    """PuTTY's key maker: a real program, as its maker publishes it."""
+    if not os.path.exists(f"{folder}/real/puttygen.exe"):
+        return
+    p = Program(f"{folder}/real/puttygen.exe")
+    w = p.window("PuTTY Key Generator")
+    if not w:
+        p.p.kill()
+        return
+    shot("puttygen")
+    h("key alt+g", "wait 200")
+    h(*[f"move {w['x'] + 60 + i * 37 % 500} {w['y'] + 70 + i * 23 % 120}" for i in range(620)])
+    time.sleep(5)
+    shot("puttygen-key")
+    sway(f"[con_id={w['id']}]", "kill")
+    time.sleep(0.5)
+    shot("puttygen-closing")
+    h("key enter")
+    p.end()
+
+
+def putty(h):
+    if not os.path.exists(f"{folder}/real/putty.exe"):
+        return
+    p = Program(f"{folder}/real/putty.exe")
+    w = p.window("PuTTY Configuration")
+    if w:
+        shot("putty")
+        h(f"move {w['x'] + 60} {w['y'] + 90}", "click", "wait 200", "key down", "key down", "wait 200")
+        shot("putty-other")
+        h("key esc")
+    p.end(0)
+    # and talking to somebody: what comes is shown, what's typed arrives
+    import socket, threading
+    there = socket.socket()
+    there.bind(("127.0.0.1", 0))
+    there.listen(1)
+    got = []
+
+    def other():
+        c, _ = there.accept()
+        c.sendall(b"Welcome to the other side.\r\n\x1b[1;32mgreen\x1b[0m \x1b[1;33myellow\x1b[0m \x1b[44m blue \x1b[0m \x1b[4munderlined\x1b[0m\r\n\xe2\x94\x8c\xe2\x94\x80\xe2\x94\x80\xe2\x94\x90 caf\xc3\xa9\r\n$ ")
+        while True:
+            b = c.recv(100)
+            if not b:
+                return
+            got.append(b)
+            c.sendall(b)
+
+    threading.Thread(target=other, daemon=True).start()
+    p = Program(f"{folder}/real/putty.exe", "-raw", "127.0.0.1", "-P", str(there.getsockname()[1]))
+    w = p.window("PuTTY")
+    if w:
+        h("text echo hello", "key enter", "wait 500")
+        shot("putty-connected")
+        # one cursor, and none left where it was
+        at = seen(w["x"], w["y"], w["w"], w["h"])
+        n = sum(at(i, j) == (0, 255, 0) for i in range(w["w"]) for j in range(w["h"]))
+        if not 60 <= n <= 160:
+            p.bad(f"{n} dots are as green as a cursor: one has about 120")
+        if b"echo hello" not in b"".join(got):
+            p.bad(f"what was typed didn't arrive: {got}")
+        sway(f"[con_id={w['id']}]", "kill")
+        time.sleep(0.6)
+        shot("putty-closing")
+        h("key enter")
+    p.end(0)
+
+
+def game(h, kind, name):
+    """Pictures of the graphics card's, in a window with a menu: seen from outside, moved, made bigger, with a menu over them."""
+    p = Program("game.exe", kind, BRACKHORN_DLLS=f"{folder}/dlls", DXVK_LOG_PATH="none")
+    w = p.window(name, 30)
+    if not w:
+        p.p.kill()
+        return
+    # (where its pictures are in the window)
+    inside = lambda w: (w["x"] + 20, w["y"] + 52, w["w"] - 160, w["h"] - 72) if kind == "gl" else (w["x"], w["y"] + 32, w["w"], w["h"] - 32)
+    if p.says("drawing", 30):
+        time.sleep(0.3)
+        shot(f"game-{kind}")
+        triangle(p, *inside(w))
+        x, y, _, _ = inside(w)
+        h(f"move {x + 50} {y + 60}", "click")
+        p.says("press 50 60 in " + ("its part" if kind == "gl" else "it"))
+        h("text a")
+        p.says("char 97")
+        h(f"move {w['x'] + 30} {w['y'] + 16}", "click", "wait 300")
+        shot(f"game-{kind}-menu")
+        h("key esc", "key esc")
+        sway(f"[con_id={w['id']}]", "resize set 900 620")
+        time.sleep(1)
+        w = p.window(name)
+        if w:
+            shot(f"game-{kind}-bigger")
+            triangle(p, *inside(w))
+            h("key alt+g", "wait 200", "key x")
+            p.says("command 9")
+    p.says("ALL RIGHT", 8)
+    p.end(77)
+
+
+os.makedirs(out, exist_ok=True)
+h = Hand(1280, 800)
+for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+    t()
+open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
+print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")
+sys.exit(1 if wrong else 0)

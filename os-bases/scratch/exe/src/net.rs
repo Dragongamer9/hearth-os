@@ -60,7 +60,8 @@ const WRITE: u32 = facts::FD_WRITE;
 const COME: u32 = facts::FD_ACCEPT;
 const THERE: u32 = facts::FD_CONNECT;
 const GONE: u32 = facts::FD_CLOSE;
-struct Look { socket: Handle, event: Handle, want: u32, had: u32, said: u32, errors: [i32; 10], listens: bool, joined: bool }
+/// `to`: a window that wants it as a message instead (WSAAsyncSelect).
+struct Look { socket: Handle, event: Handle, to: Option<(Handle, u32)>, want: u32, had: u32, said: u32, errors: [i32; 10], listens: bool, joined: bool }
 static LOOKS: Mutex<Vec<Look>> = Mutex::new(Vec::new());
 /// The program has read, written or taken somebody: that can be said again.
 fn again(s: Handle, what: u32) { if let Ok(mut l) = LOOKS.lock() { for x in l.iter_mut().filter(|x| x.socket == s) { x.had &= !what; } } }
@@ -88,11 +89,29 @@ fn looker() {
                 l.had |= fresh;
                 l.said |= fresh;
                 if fresh & THERE != 0 { l.errors[4] = error; }
-                sync::set(l.event);
+                match l.to { Some((h, m)) => for bit in (0..10).map(|i| 1u32 << i).filter(|b| fresh & b != 0) { if crate::user::exists(h) { crate::user::msg::post(h, m, l.socket, (bit | if bit == THERE { error as u32 } else { 0 } << 16) as isize); } }, None => { sync::set(l.event); } }
             }
         }
         std::thread::sleep(Duration::from_millis(4));
     }
+}
+
+/// From now on what happens to a socket is said, one way or the other.
+unsafe fn look_at(s: Handle, event: Handle, to: Option<(Handle, u32)>, want: u32) -> i32 {
+    let Some(d) = fd(s) else { return -1 };
+    let f = libc::fcntl(d, libc::F_GETFL);
+    libc::fcntl(d, libc::F_SETFL, f | libc::O_NONBLOCK);
+    let mut all = LOOKS.lock().unwrap();
+    all.retain(|l| l.socket != s);
+    if want == 0 { return 0 }
+    let (mut listens, mut n) = (0i32, 4u32);
+    libc::getsockopt(d, libc::SOL_SOCKET, libc::SO_ACCEPTCONN, &mut listens as *mut _ as _, &mut n);
+    let (mut a, mut k) = ([0u8; 128], 128u32);
+    let joined = libc::getpeername(d, a.as_mut_ptr() as _, &mut k) == 0;
+    all.push(Look { socket: s, event, to, want, had: 0, said: 0, errors: [0; 10], listens: listens != 0, joined });
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| { std::thread::spawn(looker); });
+    0
 }
 
 /// What was asked about a name, in the way Windows keeps it (addrinfo), each piece in memory of its own.
@@ -302,22 +321,8 @@ win! {
     fn WSASetEvent(h: Handle) -> i32 { sync::SetEvent(h) }
     fn WSAResetEvent(h: Handle) -> i32 { sync::ResetEvent(h) }
     fn WSAWaitForMultipleEvents(n: u32, h: *const Handle, every: i32, ms: u32, alert: i32) -> u32 { sync::WaitForMultipleObjectsEx(n, h, every, ms, alert) }
-    fn WSAEventSelect(s: Handle, event: Handle, want: u32) -> i32 {
-        let Some(d) = fd(s) else { return -1 };
-        let f = libc::fcntl(d, libc::F_GETFL);
-        libc::fcntl(d, libc::F_SETFL, f | libc::O_NONBLOCK);
-        let mut all = LOOKS.lock().unwrap();
-        all.retain(|l| l.socket != s);
-        if event == 0 || want == 0 { return 0 }
-        let (mut listens, mut n) = (0i32, 4u32);
-        libc::getsockopt(d, libc::SOL_SOCKET, libc::SO_ACCEPTCONN, &mut listens as *mut _ as _, &mut n);
-        let (mut a, mut k) = ([0u8; 128], 128u32);
-        let joined = libc::getpeername(d, a.as_mut_ptr() as _, &mut k) == 0;
-        all.push(Look { socket: s, event, want, had: 0, said: 0, errors: [0; 10], listens: listens != 0, joined });
-        static ONCE: std::sync::Once = std::sync::Once::new();
-        ONCE.call_once(|| { std::thread::spawn(looker); });
-        0
-    }
+    fn WSAEventSelect(s: Handle, event: Handle, want: u32) -> i32 { look_at(s, event, None, if event == 0 { 0 } else { want }) }
+    fn WSAAsyncSelect(s: Handle, h: Handle, m: u32, want: i32) -> i32 { look_at(s, 0, Some((h, m)), want as u32) }
     fn WSAEnumNetworkEvents(s: Handle, event: Handle, to: *mut i32) -> i32 { if fd(s).is_none() { return -1 } let mut all = LOOKS.lock().unwrap(); std::ptr::write_bytes(to, 0, 11); if let Some(l) = all.iter_mut().find(|l| l.socket == s) { *to = l.said as i32; for (i, e) in l.errors.iter().enumerate() { *to.add(1 + i) = *e; } l.said = 0; l.errors = [0; 10]; } if event != 0 { sync::ResetEvent(event); } 0 }
 
     fn getaddrinfo(n: *const u8, s: *const u8, h: *const i32, to: *mut usize) -> i32 { ask((!n.is_null()).then(|| narrow(n)), (!s.is_null()).then(|| narrow(s)), h, to, false) }
