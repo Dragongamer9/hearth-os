@@ -133,7 +133,6 @@ impl User {
 pub fn class_with(proc: Proc) -> Option<String> { us(|u| u.classes.iter().find(|c| c.ours && c.proc == proc).map(|c| c.name.clone())) }
 pub fn class_is(h: usize, name: &str) -> bool { w(h, |w| w.class.ours && (w.class.name == name || name == "Edit" && rich::is(&w.class.name))).unwrap_or(false) }
 pub fn seen(h: usize) -> bool { us(|u| u.seen(h)) }
-pub fn takes_files(h: usize) -> bool { let mut all = Vec::new(); us(|u| u.tree(h, &mut all)); all.iter().any(|h| drop::takes(*h)) || us(|u| { let mut all = Vec::new(); u.tree(h, &mut all); all.iter().any(|h| u.wins[h].ex & WS_EX_ACCEPTFILES != 0) }) }
 
 /// How much of a window its frame takes on each side: left, top, right, bottom. The title bar is the desktop's, but it counts.
 pub fn frame(style: u32, ex: u32, menu: bool) -> Rect {

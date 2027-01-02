@@ -225,7 +225,10 @@ pub fn text_in(dc: usize, t: &str, r: &mut Rect, f: u32) -> i32 {
             let y = top + i as i32 * high;
             if f & FREE == 0 && y >= r.b && i > 0 { break }
             let within = (f & FREE == 0).then_some(&*r);
-            if !clear { let b = Rect::new(x, y, x + n, y + font.height()); s.solid(within.map_or(b, |w| b.and(w)), paper); }
+            let b = Rect::new(x, y, x + n, y + font.height());
+            let b = within.map_or(b, |w| b.and(w));
+            if !clear { s.solid(b, paper); }
+            let ink = look::ink_on(s, b, ink, (!clear).then_some(paper));
             for (u, at) in &v { font.draw(s, x + at, y + font.up, &font.laid(u, 0), ink, within); }
             let count = l.chars().count();
             if let Some(k) = under.filter(|k| *k >= before && *k < before + count && f & HIDE == 0 && input::cues()) {

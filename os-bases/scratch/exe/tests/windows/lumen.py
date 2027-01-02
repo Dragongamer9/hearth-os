@@ -1,88 +1,8 @@
-"""Windows programs on Brackhorn's own desktop, used as a person does: their place on the bar, their title bars, moving and snapping them, and the desktop's
-own window to save. lumen.py RUNNER FOLDER OUT"""
-import glob, json, os, re, socket, subprocess, sys, threading, time
+"""Windows programs on Brackhorn's own desktop, used as a person does: their place on the bar, their title bars, moving and snapping them, the desktop's
+own window to save, copying and pasting, windows to see through, and icons beside the clock. lumen.py RUNNER FOLDER OUT"""
+import glob, os, re, shlex, shutil, socket, subprocess, threading, time
 
-runner, folder, out = sys.argv[1:4]
-run, home, wrong = os.environ["XDG_RUNTIME_DIR"], os.environ["HOME"], []
-W, H = 1920, 1080
-
-
-def check(name, ok, more=""):
-    print("ok   " if ok else "WRONG", name, "" if ok else f"· {more}", flush=True)
-    if not ok:
-        wrong.append(name)
-
-
-def until(f, wait=10):
-    end = time.time() + wait
-    while time.time() < end:
-        v = f()
-        if v:
-            return v
-        time.sleep(0.1)
-    return f()
-
-
-def x(*a):
-    return subprocess.run(["xdotool", *map(str, a)], capture_output=True, text=True).stdout
-
-
-def shot(name):
-    time.sleep(0.7)
-    subprocess.run(["import", "-window", "root", f"{out}/{name}.png"])
-
-
-log = open(f"{out}/lumen-desktop.txt", "w")
-desk = subprocess.Popen(["brackhorn", "--nested"], stdout=log, stderr=log)
-line = until(lambda: next(iter(glob.glob(f"{run}/brackhorn-*.settings")), None), 30)
-if not line:
-    print("the desktop didn't start")
-    sys.exit(1)
-time.sleep(3)
-me = x("search", "--onlyvisible", "--name", ".").split()[-1]
-x("windowmove", me, 0, 0, "windowsize", me, W, H)
-time.sleep(1.5)
-x("windowfocus", me)
-env = dict(os.environ, WAYLAND_DISPLAY=re.search(r"brackhorn-(.+)\.settings$", line)[1])
-env.pop("DISPLAY")
-subprocess.run(["dbus-update-activation-environment", *[f"{k}={env[k]}" for k in ("WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_RUNTIME_DIR", "HOME", "PATH")]])
-portal = subprocess.Popen(["/usr/libexec/xdg-desktop-portal", "-v"], env=env, stdout=open(f"{out}/lumen-portal.txt", "w"), stderr=subprocess.STDOUT)
-
-
-def windows(app=""):
-    s = socket.socket(socket.AF_UNIX)
-    s.settimeout(5)
-    s.connect(line)
-    s.sendall(b'{"windows": true}\n')
-    v = json.loads(s.makefile().readline())
-    s.close()
-    return [w for w in v["windows"] if app in w["app"]]
-
-
-def one(app, title="", wait=15):
-    return until(lambda: next((w for w in windows(app) if title in w["title"] and w["rect"]), None), wait)
-
-
-def start(name, *a):
-    f = open(f"{out}/lumen-{name}.txt", "w+")
-    return subprocess.Popen(a, env=env, cwd=folder, stdout=f, stderr=f)
-
-
-def said(name):
-    return open(f"{out}/lumen-{name}.txt", errors="replace").read()
-
-
-def drag(a, b, c, d, hold=None):
-    x("mousemove", a, b, "mousedown", 1)
-    for i in range(1, 21):
-        x("mousemove", int(a + (c - a) * i / 20), int(b + (d - b) * i / 20))
-        time.sleep(0.03)
-    time.sleep(0.3)
-    if hold:
-        shot(hold)
-    x("mouseup", 1)
-    time.sleep(1)
-
+from lumen_desk import check, desk, drag, end, env, home, one, out, portal, runner, said, shot, start, until, windows, x
 
 files = start("files", "brackhorn-files", f"{home}/Documents")
 check("Files is there", one("files"))
@@ -149,6 +69,42 @@ if s:
             check("a file that's picked arrives", until(lambda: "open 1 River house.skt" in said("sketcher"), 6), said("sketcher")[-300:])
     else:
         x("key", "Escape")
+
+# copying and pasting, with programs that aren't Windows'
+c = start("paste", runner, "paste.exe")
+v = one("windows.paste", "Copy and paste")
+check("the one that copies is there", v, windows())
+if v:
+    x("mousemove", v["rect"][0] + 200, v["rect"][1] + 150, "click", 1)
+    wl = lambda *a, **k: subprocess.run(["timeout", "5", *a], env=env, capture_output=True, **k).stdout
+    key = lambda c: (x("key", c), time.sleep(0.6))
+    def last(what):
+        x("key", "v")
+        return until(lambda: next((l for l in reversed(said("paste").splitlines()) if l.startswith(what)), None), 3)
+    key("c")
+    got = wl("wl-paste", "-n").decode()
+    check("a text from it", got == "From Windows: caf\u00e9\nsecond line", repr(got))
+    key("f")
+    got = wl("wl-paste", "-n", "-t", "text/uri-list").decode()
+    check("files from it", got.strip() == f"file://{home}/Documents/River%20house.skt", repr(got))
+    key("i")
+    open(f"{out}/lumen-copied.png", "wb").write(wl("wl-paste", "-n", "-t", "image/png"))
+    got = subprocess.run(["convert", f"{out}/lumen-copied.png", "-format", "%wx%h %[hex:p{2,2}] %[hex:p{57,2}]", "info:"], capture_output=True, text=True).stdout
+    check("a picture from it", got == "60x40 005AC8 C82800", repr(got))
+    give = lambda data, *a: (subprocess.Popen(["wl-copy", *a], env=env, stdin=subprocess.PIPE).communicate(data), time.sleep(0.6), x("mousemove", v["rect"][0] + 200, v["rect"][1] + 150, "click", 1), time.sleep(0.3))
+    news = said("paste").count("new")
+    give("From outside: na\u00efve\nand more".encode())
+    check("a text into it", last("text") == "text From outside: na\u00efve^$and more", said("paste")[-300:])
+    check("and it was told there's something new", said("paste").count("new") > news, said("paste"))
+    give(f"file://{home}/Documents/Trip%20plan.txt\r\n".encode(), "-t", "text/uri-list")
+    got = last("files") or ""
+    check("files into it", got.startswith("files 1 ") and got.endswith("Trip plan.txt there"), said("paste")[-300:])
+    subprocess.run(["convert", "-size", "50x30", "xc:#3060c0", "-alpha", "set", "-region", "10x30+40+0", "-alpha", "transparent", f"{out}/lumen-give.png"])
+    give(open(f"{out}/lumen-give.png", "rb").read(), "-t", "image/png")
+    check("a picture into it", last("picture") == "picture 50 30 c06030 ffffff png 1", said("paste")[-300:])
+    shot("lumen-paste")
+c.kill()
+time.sleep(0.5)
 
 # a real one, talking to somebody
 there = socket.create_server(("127.0.0.1", 0))
@@ -262,7 +218,6 @@ i.kill()
 
 def entries(name):
     """What's in Start with that name: the file, and the words it's started with."""
-    import shlex
     for f in sorted(glob.glob(f"{home}/.local/share/applications/brackhorn-windows-*.desktop")):
         t = open(f).read()
         if re.search(rf"^Name={re.escape(name)}\b", t, re.M):
@@ -320,10 +275,6 @@ for exe, name, title in (("putty-setup.exe", "PuTTY", "PuTTY Configuration"), ("
         for v in windows("brackhorn-programs"):
             x("key", "Escape")
     check(f"{name}: and it ends", until(lambda: k.poll() is not None, 10), windows())
-import shutil
 for f in glob.glob(f"{home}/.local/share/brackhorn/windows/*.log"):
     shutil.copy(f, f"{out}/start-{os.path.basename(f)}.txt")
-for k in (p, q, files, portal, desk):
-    k.kill()
-print("ALL RIGHT" if not wrong else "WRONG: " + ", ".join(wrong))
-sys.exit(1 if wrong else 0)
+end(p, q, files)

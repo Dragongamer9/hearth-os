@@ -9,7 +9,7 @@ use xkbcommon::xkb;
 // (the desktop's own library is looked for when it's needed: a PC without a desktop still runs programs without windows)
 use wayland_backend as _;
 
-use super::{layer::{dress, Veil}, msg::{self, Raw}};
+use super::{drop::Way, layer::{dress, Veil}, msg::{self, Raw}};
 use crate::gdi::{draw::Bits, region::Rect};
 
 /// A window of the desktop's, as both sides see it.
@@ -44,6 +44,8 @@ pub enum Do {
     Cursor(Cursor), Copy(Vec<String>), Paste(String, mpsc::Sender<Option<Vec<u8>>>), Beep, Game(usize, mpsc::Sender<usize>),
     /// something's dragged out of the window the mouse was pressed in: the forms it has, what may happen to it, and who hears how it goes
     Drag(Vec<String>, u32, mpsc::Sender<super::drop::Said>), LetGo,
+    /// What's dragged over here: in which form it's wanted and what would happen to it; its bytes; and that it was taken, or not, once it was let go.
+    Would(Option<String>, u32), Take(String, mpsc::Sender<Option<Vec<u8>>>), Took(bool),
     /// What the mouse may do over a window, and where in it it is, as the program counts.
     Hold(usize, (i32, i32), Want),
 }
@@ -123,7 +125,7 @@ struct St {
     cursor_surface: Option<wl_surface::WlSurface>, cursor_buf: Option<Buf>, cursor: Cursor,
     ctx: xkb::Context, keys: Option<xkb::State>, compose: Option<xkb::compose::State>, rate: (i32, i32), again: Option<(u32, Instant)>,
     pins: Option<ZwpPointerConstraintsV1>, ways: Option<ZwpRelativePointerManagerV1>, way: Option<ZwpRelativePointerV1>, pin: Option<(usize, Pin)>, still: bool, left: [f64; 4],
-    offers: Vec<(wl_data_offer::WlDataOffer, Vec<String>)>, selection: Option<wl_data_offer::WlDataOffer>, source: Option<wl_data_source::WlDataSource>, drag: Option<(wl_data_offer::WlDataOffer, usize, f64, f64)>, dragged: Option<(wl_data_source::WlDataSource, mpsc::Sender<super::drop::Said>)>,
+    offers: Vec<(wl_data_offer::WlDataOffer, Vec<String>, u32)>, selection: Option<wl_data_offer::WlDataOffer>, source: Option<wl_data_source::WlDataSource>, drag: Option<(wl_data_offer::WlDataOffer, usize, u32)>, fallen: Option<wl_data_offer::WlDataOffer>, dragged: Option<(wl_data_source::WlDataSource, mpsc::Sender<super::drop::Said>)>,
 }
 
 /// How much room a shadow has around a menu, at 100 %.
@@ -321,12 +323,24 @@ impl St {
                 let s = m.create_data_source(&self.qh, ());
                 for n in names { s.offer(n); }
                 let mut can = wl_data_device_manager::DndAction::empty();
-                if may & 1 != 0 { can |= wl_data_device_manager::DndAction::Copy; }
+                if may & 5 != 0 { can |= wl_data_device_manager::DndAction::Copy; }
                 if may & 2 != 0 { can |= wl_data_device_manager::DndAction::Move; }
                 if s.version() >= 3 { s.set_actions(can); }
                 d.start_drag(Some(&s), &from, None, self.pressed);
                 if let Some((o, _)) = self.dragged.replace((s, to)) { o.destroy(); }
             }
+            Do::Would(mime, what) => if let Some((o, _, serial)) = &self.drag {
+                o.accept(*serial, mime);
+                let a = if what & 5 != 0 { wl_data_device_manager::DndAction::Copy } else if what & 2 != 0 { wl_data_device_manager::DndAction::Move } else { wl_data_device_manager::DndAction::None };
+                if o.version() >= 3 { o.set_actions(a, a); }
+            },
+            Do::Take(mime, to) => match self.fallen.as_ref().or(self.drag.as_ref().map(|d| &d.0)) { Some(o) => receive(o, mime, move |v| { let _ = to.send(v); }), None => { let _ = to.send(None); } },
+            Do::Took(yes) => if let Some(o) = self.fallen.take() {
+                // (to say so about something that isn't taken is a mistake the desktop ends a program for)
+                if yes && o.version() >= 3 { o.finish(); }
+                self.offers.retain(|x| x.0 != o);
+                o.destroy();
+            },
             Do::LetGo => if let Some((s, _)) = self.dragged.take() { s.destroy(); },
             Do::Beep => {}
             Do::Hold(h, at, want) => self.hold(h, at, want),
@@ -395,6 +409,10 @@ impl St {
         let mut all = Vec::new();
         for code in 1..100u32 { for level in 0..2 { if let Some(c) = m.key_get_syms_by_level(xkb::Keycode::new(code + 8), 0, level).first().and_then(|s| s.key_char()) { if !c.is_control() { all.push((c, code, level == 1)); } } } }
         *LETTERS.lock().unwrap() = all;
+    }
+    /// Something dragged is over a window, here in it.
+    fn carried(&mut self, h: usize, x: f64, y: f64) {
+        if let Some(s) = self.of(h) { let (k, e) = (s.top.scale.load(Relaxed) as f64 / 120.0, if s.top.shadow.load(Relaxed) { SHADOW } else { 0 } as f64); msg::raw(h, Raw::Drag(Way::At(((x - e) * k).floor() as i32, ((y - e) * k).floor() as i32))); }
     }
     fn moved(&mut self, hwnd: usize, x: f64, y: f64) {
         self.at = (x, y);
@@ -496,7 +514,7 @@ fn run(rx: mpsc::Receiver<Do>, bell: i32, told: mpsc::Sender<Info>) {
     let mut q = conn.new_event_queue::<St>();
     let qh = q.handle();
     let _registry = conn.display().get_registry(&qh, ());
-    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, keyboard: None, finger: None, shaper: None, device: None, outputs: HashMap::new(), subs: None, games: Vec::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, pins: None, ways: None, way: None, pin: None, still: false, left: [0.0; 4], offers: Vec::new(), selection: None, source: None, drag: None, dragged: None };
+    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, keyboard: None, finger: None, shaper: None, device: None, outputs: HashMap::new(), subs: None, games: Vec::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, pins: None, ways: None, way: None, pin: None, still: false, left: [0.0; 4], offers: Vec::new(), selection: None, source: None, drag: None, fallen: None, dragged: None };
     if q.roundtrip(&mut st).is_err() || st.compositor.is_none() || st.base.is_none() { return }
     if let Some(m) = &st.outs { for (n, (o, _)) in &st.outputs { m.get_xdg_output(o, &qh, *n); } }
     if let (Some(m), Some(s)) = (&st.datas, &st.seat) { st.device = Some(m.get_data_device(s, &qh, ())); }
@@ -723,33 +741,30 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for St {
     }
 }
 
-const FILES: &str = "text/uri-list";
 impl Dispatch<wl_data_device::WlDataDevice, ()> for St {
     fn event(st: &mut Self, _: &wl_data_device::WlDataDevice, e: wl_data_device::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         match e {
-            wl_data_device::Event::DataOffer { id } => st.offers.push((id, Vec::new())),
+            wl_data_device::Event::DataOffer { id } => st.offers.push((id, Vec::new(), 1)),
             wl_data_device::Event::Selection { id } => {
                 let names = id.as_ref().and_then(|i| st.offers.iter().find(|o| o.0 == *i)).map(|o| o.1.clone()).unwrap_or_default();
-                st.offers.retain(|o| { let keep = Some(&o.0) == id.as_ref() || st.drag.as_ref().is_some_and(|d| d.0 == o.0); if !keep { o.0.destroy(); } keep });
+                st.offers.retain(|o| { let keep = Some(&o.0) == id.as_ref() || st.drag.as_ref().is_some_and(|d| d.0 == o.0) || st.fallen.as_ref() == Some(&o.0); if !keep { o.0.destroy(); } keep });
                 st.selection = id;
                 *OFFERED.lock().unwrap() = names;
                 if !OURS.load(SeqCst) { COPIED.fetch_add(1, SeqCst); msg::to_all(Raw::Copied); }
             }
             wl_data_device::Event::Enter { serial, surface, x, y, id: Some(id) } => {
                 let h = st.on(&surface);
-                let files = st.offers.iter().any(|o| o.0 == id && o.1.iter().any(|m| m == FILES)) && super::takes_files(h);
-                id.accept(serial, files.then(|| FILES.to_string()));
-                if id.version() >= 3 { let a = if files { wl_data_device_manager::DndAction::Copy } else { wl_data_device_manager::DndAction::None }; id.set_actions(a, a); }
-                if files { st.drag = Some((id, h, x, y)); }
+                let (names, may) = st.offers.iter().find(|o| o.0 == id).map(|o| (o.1.clone(), o.2)).unwrap_or_default();
+                st.drag = Some((id, h, serial));
+                msg::raw(h, Raw::Drag(Way::In(names, may, st.dragged.is_some())));
+                st.carried(h, x, y);
             }
-            wl_data_device::Event::Motion { x, y, .. } => if let Some(d) = &mut st.drag { (d.2, d.3) = (x, y); },
-            wl_data_device::Event::Leave => { if let Some(d) = st.drag.take() { st.offers.retain(|o| o.0 != d.0); d.0.destroy(); } }
-            wl_data_device::Event::Drop => if let Some((o, h, x, y)) = st.drag.take() {
-                let k = st.of(h).map_or(1.0, |s| s.top.scale.load(Relaxed) as f64 / 120.0);
-                receive(&o, FILES.into(), move |v| if let Some(v) = v { msg::raw(h, Raw::Files(((x * k) as i32, (y * k) as i32), from_list(&String::from_utf8_lossy(&v)))); });
-                if o.version() >= 3 { o.finish(); }
-                st.offers.retain(|x| x.0 != o);
-                o.destroy();
+            wl_data_device::Event::Motion { x, y, .. } => if let Some(h) = st.drag.as_ref().map(|d| d.1) { st.carried(h, x, y); },
+            wl_data_device::Event::Leave => if let Some((o, h, _)) = st.drag.take() { st.offers.retain(|x| x.0 != o); o.destroy(); msg::raw(h, Raw::Drag(Way::Out)); },
+            // (it stays until the program has taken what it wants of it)
+            wl_data_device::Event::Drop => if let Some((o, h, _)) = st.drag.take() {
+                if let Some(o) = st.fallen.replace(o) { st.offers.retain(|x| x.0 != o); o.destroy(); }
+                msg::raw(h, Raw::Drag(Way::Fell));
             },
             _ => {}
         }
@@ -766,7 +781,14 @@ pub fn from_list(t: &str) -> Vec<std::path::PathBuf> {
     }).collect()
 }
 impl Dispatch<wl_data_offer::WlDataOffer, ()> for St {
-    fn event(st: &mut Self, o: &wl_data_offer::WlDataOffer, e: wl_data_offer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) { if let wl_data_offer::Event::Offer { mime_type } = e { if let Some(x) = st.offers.iter_mut().find(|x| x.0 == *o) { x.1.push(mime_type); } } }
+    fn event(st: &mut Self, o: &wl_data_offer::WlDataOffer, e: wl_data_offer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        let Some(x) = st.offers.iter_mut().find(|x| x.0 == *o) else { return };
+        match e {
+            wl_data_offer::Event::Offer { mime_type } => x.1.push(mime_type),
+            wl_data_offer::Event::SourceActions { source_actions: WEnum::Value(a) } => x.2 = a.contains(wl_data_device_manager::DndAction::Copy) as u32 | (a.contains(wl_data_device_manager::DndAction::Move) as u32) << 1,
+            _ => {}
+        }
+    }
 }
 impl Dispatch<wl_data_source::WlDataSource, ()> for St {
     fn event(st: &mut Self, s: &wl_data_source::WlDataSource, e: wl_data_source::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {

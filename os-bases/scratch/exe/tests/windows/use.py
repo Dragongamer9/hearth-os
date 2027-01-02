@@ -59,6 +59,13 @@ def triangle(p, x, y, w, h):
             p.bad(f"{i} {j} of {w} x {h} is {c}")
 
 
+def until(what, wait=20):
+    end = time.time() + wait
+    while time.time() < end and not what():
+        time.sleep(0.05)
+    return what()
+
+
 class Program:
     def __init__(self, exe, *args, **env):
         self.exe, self.log = exe, open(f"{out}/{os.path.splitext(os.path.basename(exe))[0]}.txt", "w+")
@@ -518,13 +525,6 @@ def putty(h):
     p.end(0)
 
 
-def until(what, wait=20):
-    end = time.time() + wait
-    while time.time() < end and not what():
-        time.sleep(0.1)
-    return what()
-
-
 def links(space):
     """The shortcuts an installer wrote into the program's own place: what the desktop's Start gets is made out of these by brackhorn-programs."""
     return sorted(f"{d[len(space) + 1:]}/{f}" for d, _, fs in os.walk(space) for f in fs if f.endswith(".lnk"))
@@ -563,19 +563,34 @@ def props():
 
 
 def dragging(h):
-    """A file that's dragged out of a program, through the desktop, and into one."""
+    """Things dragged out of a program, through the desktop, and into one: what's over a part of it is told all the way, and what falls arrives once."""
     p = Program("drag.exe")
     w = p.window("Dragging")
     if w and p.says("ready"):
-        x, y = w["x"], w["y"] + 130
-        h(f"move {x + 80} {y}", "down", "wait 250", *[f"move {x + 80 + i * 27} {y + i}" for i in range(11)], "wait 250")
+        def go(a, b, *more):
+            said = len(p.said())
+            h(f"move {w['x'] + a[0]} {w['y'] + a[1]}", "wait 60", "down", "wait 200", *[f"move {w['x'] + a[0] + (b[0] - a[0]) * i // 10} {w['y'] + a[1] + (b[1] - a[1]) * i // 10}" for i in range(11)], "wait 250", *more)
+            return lambda *all: [x for x in all if not until(lambda: x in p.said()[said:], 5) and not p.bad(f"{x!r} is missing")]
+        file, text, note, taker, lower = (110, 45), (110, 125), (110, 205), (355, 75), (355, 190)
+        says = go(file, taker)
+        says("enter files may 3 keys 1", "over, where the mouse is")
+        if "drop" in p.said():
+            p.bad("it was let go too early")
         shot("dragging")
         h("up")
-        p.says("ALL RIGHT", 6)
-        p.says("dragged 40100 effect 1, looked 1, asked 1")
+        says("drop, keys 0", "file C:\\dragged \u00e9.txt with dragged", "dragged 40100 effect 1, looked 1, asked 1, button 0")
+        go(text, taker, "up")("enter text may 3", "text Dragged text, caf\u00e9^$and its second line", "dragged 40100 effect 2, looked 1, asked 1")
+        go(note, taker, "up")("enter ours may 4", "note ours alone", "dragged 40100 effect 4")
+        go(file, lower, "up")("message with 1, in the field", "file C:\\dragged \u00e9.txt with dragged", "dragged 40100 effect 1")
+        # over it and away again
+        says = go(file, taker)
+        says("enter files")
+        h(*[f"move {w['x'] + 355 - i * 24} {w['y'] + 75}" for i in range(11)], "wait 200", "up")
+        says("leave", "dragged 40101 effect 0, looked 1, asked 0")
+        sway(f"[con_id={w['id']}]", "kill")
+        p.says("revoked 0 80040100")
         if "WRONG" in p.said():
             p.bad("it says so itself")
-        sway(f"[con_id={w['id']}]", "kill")
     p.end()
 
 

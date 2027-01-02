@@ -279,7 +279,9 @@ unsafe fn text_out(h: usize, x: i32, y: i32, flags: u32, r: *const Rect, t: &[u1
     on(h, |d, s| {
         if flags & 2 != 0 { if let Some(r) = within { s.solid(r, swap(d.paper)); } }
         else if !d.clear && f.asked.turn == 0 { let r = Rect::new(px, py - f.up, px + width, py + f.down); s.solid(if flags & 4 != 0 { within.map_or(r, |w| r.and(&w)) } else { r }, swap(d.paper)); }
-        f.draw(s, px, py, &all, swap(d.ink), within.as_ref().filter(|_| flags & 4 != 0));
+        let box_ = Rect::new(px, py - f.up, px + width, py + f.down);
+        let ink = look::ink_on(s, within.filter(|_| flags & 4 != 0).map_or(box_, |w| box_.and(&w)), swap(d.ink), (flags & 2 != 0 || !d.clear && f.asked.turn == 0).then(|| swap(d.paper)));
+        f.draw(s, px, py, &all, ink, within.as_ref().filter(|_| flags & 4 != 0));
     });
     if d.align & 1 != 0 { let by = (width as f64 / d.kx()) as i32; with(h, (), |d| match d.align & 6 { 0 => d.at.x += by, 2 => d.at.x -= by, _ => {} }); }
     1
