@@ -67,7 +67,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 gdb mesa-vulkan-drivers libvulkan-dev glslang-tools zstd >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gdb mesa-vulkan-drivers libvulkan-dev glslang-tools zstd >/dev/null
       - name: Build
         run: |
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
