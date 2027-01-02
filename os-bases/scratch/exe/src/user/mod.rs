@@ -201,10 +201,13 @@ pub unsafe fn create(mut c: Create) -> usize {
     if !child { us(|u| if let Some(w) = u.wins.get_mut(&h) { w.top = Some(Top::new(h, w.thread, w.rect.w(), w.rect.h() - w.cap)); }); }
     if msg::send(h, WM_CREATE, 0, &cs as *const Cs as isize) == -1 { if exists(h) { destroy(h, true); } return 0 }
     if !exists(h) { return 0 }
-    let s = size_of(h, false);
-    msg::send(h, WM_SIZE, 0, pack(s.r, s.b));
-    let p = if child { w(h, |w| Point { x: w.rect.l + w.inner.l, y: w.rect.t + w.inner.t }).unwrap_or_default() } else { origin(h) };
-    msg::send(h, WM_MOVE, 0, pack(p.x, p.y));
+    // (one of the desktop's hears how big it is when it's first shown: many keep what they need for that only after this)
+    if child {
+        let s = size_of(h, false);
+        msg::send(h, WM_SIZE, 0, pack(s.r, s.b));
+        let p = w(h, |w| Point { x: w.rect.l + w.inner.l, y: w.rect.t + w.inner.t }).unwrap_or_default();
+        msg::send(h, WM_MOVE, 0, pack(p.x, p.y));
+    }
     if child && c.ex & WS_EX_NOPARENTNOTIFY == 0 { msg::send(c.parent, WM_PARENTNOTIFY, WM_CREATE as usize | (menu & 0xffff) << 16, h as isize); }
     if c.style & WS_VISIBLE != 0 { show(h, if c.style & WS_MAXIMIZE != 0 { 3 } else if c.style & WS_MINIMIZE != 0 { 2 } else if child || c.ex & WS_EX_NOACTIVATE != 0 { 8 } else { 5 }); }
     if exists(h) { h } else { 0 }

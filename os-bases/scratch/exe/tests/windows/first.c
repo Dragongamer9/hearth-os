@@ -56,6 +56,6 @@ int main(void) {
     PostMessageA(h, WM_APP + 9, 1, 0); CHECK(PeekMessageA(&m, h, WM_APP + 9, WM_APP + 9, PM_NOREMOVE) && m.wParam == 1); CHECK(PeekMessageA(&m, h, WM_APP + 9, WM_APP + 9, PM_REMOVE)); CHECK(!PeekMessageA(&m, h, WM_APP + 9, WM_APP + 9, PM_REMOVE));
     CHECK(SetTimer(h, 5, 400, 0)); int got; while ((got = GetMessageA(&m, 0, 0, 0)) > 0) { TranslateMessage(&m); DispatchMessageA(&m); }
     CHECK(got == 0 && m.wParam == 5 && ticks == 3 && posted == 3 && !IsWindow(h) && !IsWindow(i));
-    printf("%s\n", order); CHECK(!strncmp(order, "nccreate create size show active focus paint", 44) && strstr(order, "destroy ncdestroy"));
+    printf("%s\n", order); CHECK(!strncmp(order, "nccreate create show active focus size paint", 44) && strstr(order, "destroy ncdestroy"));
     printf(wrong ? "%d WRONG\n" : "ALL RIGHT\n", wrong); return wrong ? 1 : 0;
 }
