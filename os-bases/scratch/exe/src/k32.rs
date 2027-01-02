@@ -587,6 +587,7 @@ win! {
     fn IsWow64Process(h: Handle, r: *mut i32) -> i32 { *r = 0; 1 }
     fn GetActiveProcessorCount(g: u16) -> u32 { std::thread::available_parallelism().map_or(1, |n| n.get() as u32) }
     fn GetProcessAffinityMask(h: Handle, a: *mut usize, b: *mut usize) -> i32 { let n = std::thread::available_parallelism().map_or(1, |n| n.get()).min(63); *a = (1 << n) - 1; *b = *a; 1 }
+    fn GetComputerNameA(to: *mut u8, n: *mut u32) -> i32 { let v = env_get("COMPUTERNAME").unwrap_or_default(); let r = put(v.as_bytes(), to, *n as usize); *n = r; (r as usize == v.len()) as i32 }
     fn GetComputerNameW(to: *mut u16, n: *mut u32) -> i32 { let v = w(&env_get("COMPUTERNAME").unwrap_or_default()); let r = put(&v, to, *n as usize); *n = r; (r as usize == v.len()) as i32 }
     fn GetSystemDirectoryW(to: *mut u16, n: u32) -> u32 { put(&w("C:\\Windows\\System32"), to, n as usize) }
     fn GetSystemDirectoryA(to: *mut u8, n: u32) -> u32 { put(b"C:\\Windows\\System32", to, n as usize) }

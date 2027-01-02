@@ -624,14 +624,14 @@ def wizard(h, exe, name, title, file, env, most=14):
     if not p.window(title, 20):
         shot(f"{name}-nothing")
         clear()
-        import glob
-        for t in glob.glob(env["BRACKHORN_SPACE"] + "/AppData/Local/Temp/*/*.tmp"):
-            print(os.path.basename(t), "needs:", subprocess.run([runner, "--can", t], capture_output=True, text=True).stdout.replace("\n", " "))
         with open(f"{out}/{name}-calls.txt", "w") as f:
             subprocess.run(["timeout", "6", runner, exe], stdout=f, stderr=f, cwd=folder, env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "1"})
         p.p.kill()
         clear()
         return None
+    import glob
+    for t in glob.glob(env["BRACKHORN_SPACE"] + "/AppData/Local/Temp/*/*.tmp"):
+        print(os.path.basename(t), "needs:", subprocess.run([runner, "--can", t], capture_output=True, text=True).stdout.replace("\n", " "))
     for i in range(most):
         time.sleep(0.9)
         if p.p.poll() is not None:
