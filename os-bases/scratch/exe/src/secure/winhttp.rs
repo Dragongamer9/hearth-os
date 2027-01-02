@@ -1,5 +1,5 @@
 //! winhttp.dll: how services, updaters and newer programs ask a server for something. A program can wait for each step, or go on and be called when it's done.
-use std::sync::{atomic::Ordering::SeqCst, Arc};
+use std::sync::Arc;
 
 use super::{certs, http::{self, fault, Fault, Through}, net::{self, no, Hand, Set, What}, room::{self, text_w, Is}};
 use crate::{facts::*, old, win::*};

@@ -59,6 +59,8 @@ static void surroundings(void) {
     CHECK(GetEnvironmentVariableA("Path", b, 0) > 9); CHECK(_snprintf(0, 0, "%d", 12345) == 5 && _snprintf(b, 3, "%d", 12345) == -1);
 }
 
+static DWORD WINAPI shout(void *h) { static char big[300000]; for (int i = 0; i < 300000; i++) big[i] = i * 7; DWORD n; return WriteFile(h, big, 300000, &n, 0) && n == 300000; }
+
 static void pipes(void) {
     char b[100] = {0}; DWORD n; OVERLAPPED o = {0}; o.hEvent = CreateEventA(0, TRUE, FALSE, 0);
     HANDLE s = CreateNamedPipeA("\\\\.\\pipe\\brackhorn test", PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE, 1, 512, 512, 0, 0); CHECK(s != INVALID_HANDLE_VALUE);
@@ -70,6 +72,14 @@ static void pipes(void) {
     // asked for and then not wanted any more
     HANDLE r, w; CHECK(ReadFile(s, b, 4, 0, &o) || GetOverlappedResult(s, &o, &n, TRUE)); CHECK(!ReadFile(s, b, 9, 0, &o) && CancelIoEx(s, &o)); CHECK(!GetOverlappedResult(s, &o, &n, TRUE) && GetLastError() == ERROR_OPERATION_ABORTED);
     CloseHandle(c); CHECK(!ReadFile(s, b, 9, &n, &o) && (GetLastError() == ERROR_BROKEN_PIPE || (!GetOverlappedResult(s, &o, &n, TRUE) && GetLastError() == ERROR_BROKEN_PIPE))); CloseHandle(s);
+    // each message by itself: too long for the room, looked at, with nothing in it, and asked and answered at once
+    const char *name = "\\\\.\\pipe\\brackhorn words"; s = CreateNamedPipeA(name, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE, 2, 512, 512, 0, 0); CHECK(s != INVALID_HANDLE_VALUE); CHECK(CreateNamedPipeA(name, PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE, 2, 0, 0, 0, 0) == INVALID_HANDLE_VALUE);
+    c = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0); CHECK(c != INVALID_HANDLE_VALUE); CHECK(WriteFile(c, "first one", 9, &n, 0) && n == 9 && WriteFile(c, "", 0, &n, 0) && WriteFile(c, "third", 5, &n, 0)); CHECK(!ConnectNamedPipe(s, 0) && GetLastError() == ERROR_PIPE_CONNECTED);
+    DWORD left; memset(b, 0, 100); CHECK(PeekNamedPipe(s, b, 5, &n, &there, &left) && n == 5 && there == 14 && left == 4); SAME(b, "first"); memset(b, 0, 100); CHECK(!ReadFile(s, b, 5, &n, 0) && GetLastError() == ERROR_MORE_DATA && n == 5); CHECK(ReadFile(s, b + 5, 90, &n, 0) && n == 4); SAME(b, "first one"); CHECK(ReadFile(s, b, 99, &n, 0) && n == 0); memset(b, 0, 100); CHECK(ReadFile(s, b, 99, &n, 0) && n == 5); SAME(b, "third");
+    ResetEvent(o.hEvent); CHECK(!ReadFile(s, b, 3, 0, &o) && GetLastError() == ERROR_IO_PENDING); CHECK(WriteFile(c, "later", 5, &n, 0)); CHECK(!GetOverlappedResult(s, &o, &n, TRUE) && GetLastError() == ERROR_MORE_DATA && n == 3); CHECK(ReadFile(s, b + 3, 9, 0, &o) || GetOverlappedResult(s, &o, &n, TRUE)); CHECK(!memcmp(b, "later", 5));
+    DWORD how = PIPE_READMODE_MESSAGE, kind; CHECK(!TransactNamedPipe(c, "x", 1, b, 9, &n, 0) && GetLastError() == ERROR_BAD_PIPE); CHECK(SetNamedPipeHandleState(c, &how, 0, 0) && GetNamedPipeInfo(s, &kind, 0, 0, 0) && kind == (PIPE_SERVER_END | PIPE_TYPE_MESSAGE)); CHECK(WriteFile(s, "answer", 6, &n, 0)); memset(b, 0, 100); CHECK(TransactNamedPipe(c, "ask", 3, b, 99, &n, 0) && n == 6); SAME(b, "answer"); memset(b, 0, 100); CHECK((ReadFile(s, b, 99, &n, &o) || GetOverlappedResult(s, &o, &n, TRUE)) && n == 3); SAME(b, "ask");
+    static char big[300000], back[300000]; for (int i = 0; i < 300000; i++) big[i] = i * 7; HANDLE wt = CreateThread(0, 0, shout, (void *)c, 0, 0); DWORD all = 0; BOOL done = FALSE; while (!done && all < 300000) { DWORD k = 0; OVERLAPPED q = {0}; q.hEvent = o.hEvent; done = ReadFile(s, back + all, 70000, 0, &q) || GetLastError() == ERROR_IO_PENDING; done = GetOverlappedResult(s, &q, &k, TRUE); if (!done && GetLastError() != ERROR_MORE_DATA) break; all += k; } CHECK(done && all == 300000 && !memcmp(big, back, 300000)); WaitForSingleObject(wt, INFINITE); CloseHandle(wt);
+    CloseHandle(c); CHECK(!ReadFile(s, b, 9, &n, 0) && GetLastError() == ERROR_BROKEN_PIPE); CloseHandle(s);
     // what's done is said at a port
     HANDLE p = CreateIoCompletionPort(INVALID_HANDLE_VALUE, 0, 0, 0); ULONG_PTR key; OVERLAPPED *which; CHECK(PostQueuedCompletionStatus(p, 5, 6, &o)); CHECK(GetQueuedCompletionStatus(p, &n, &key, &which, 0) && n == 5 && key == 6 && which == &o); CHECK(!GetQueuedCompletionStatus(p, &n, &key, &which, 20) && GetLastError() == WAIT_TIMEOUT && !which); CloseHandle(p);
     // one that's read while another thread is still about to write
@@ -109,6 +119,8 @@ static void prompt(void) {
     CHECK(system(0) == 1 && system("exit 3010") == 3010); FILE *f = fopen("said.bat", "wb"); fputs("@echo %~n0-%~1-%MINE%\r\n@exit /b 300\r\n", f); fclose(f);
     SetEnvironmentVariableA("MINE", "/x"); CHECK(system("said.bat \"a b\" > said.txt") == 300); char b[60] = {0}; f = fopen("said.txt", "rb"); CHECK(f && fgets(b, 59, f)); if (f) fclose(f); SAME(b, "said-a b-/x\r\n");
     STARTUPINFOA si = {sizeof si}; PROCESS_INFORMATION pi; char line[] = "said.bat q"; DWORD c = 0; CHECK(CreateProcessA(0, line, 0, 0, FALSE, 0, 0, 0, &si, &pi)); WaitForSingleObject(pi.hProcess, 9000); CHECK(GetExitCodeProcess(pi.hProcess, &c) && c == 300); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    // another program as a file: read from, and written to
+    char o[100] = {0}; f = _popen("echo hi there& exit 7", "rt"); CHECK(f && fgets(o, 99, f)); SAME(o, "hi there\n"); CHECK(f && !fgets(o, 99, f) && _pclose(f) == 7); f = _popen("findstr /n b > heard.txt", "w"); CHECK(f && fputs("abc\nxyz\n", f) >= 0 && _pclose(f) == 0); f = fopen("heard.txt", "r"); memset(o, 0, 100); CHECK(f && fgets(o, 99, f)); SAME(o, "1:abc\n"); if (f) fclose(f); DeleteFileA("heard.txt");
     char where[MAX_PATH]; CHECK(GetEnvironmentVariableA("ComSpec", where, MAX_PATH) && GetFileAttributesA(where) != INVALID_FILE_ATTRIBUTES); DeleteFileA("said.bat"); DeleteFileA("said.txt");
 }
 
