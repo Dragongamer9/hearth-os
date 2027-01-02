@@ -4,6 +4,7 @@
 pub mod afd;
 mod certs;
 mod http;
+mod keep;
 mod net;
 mod room;
 mod sspi;
@@ -18,7 +19,7 @@ use rustls::{client::danger::{HandshakeSignatureValid, ServerCertVerified, Serve
 use crate::facts::*;
 use trust::{Ask, Found, Revoked, Roots};
 
-const PARTS: [(fn(&str) -> Option<usize>, fn(&str) -> Option<crate::win::Sig>); 5] = [(sspi::find, sspi::sig), (certs::find, certs::sig), (winhttp::find, winhttp::sig), (wininet::find, wininet::sig), (afd::find, afd::sig)];
+const PARTS: [(fn(&str) -> Option<usize>, fn(&str) -> Option<crate::win::Sig>); 6] = [(keep::find, keep::sig), (sspi::find, sspi::sig), (certs::find, certs::sig), (winhttp::find, winhttp::sig), (wininet::find, wininet::sig), (afd::find, afd::sig)];
 pub fn find(n: &str) -> Option<usize> { PARTS.iter().find_map(|p| p.0(n)) }
 pub fn sig(n: &str) -> Option<crate::win::Sig> { PARTS.iter().find_map(|p| p.1(n)) }
 

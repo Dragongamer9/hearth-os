@@ -122,9 +122,59 @@ start "" /wait /b small.exe > nul
 call :same "%ERRORLEVEL%" "9" start
 not_a_program 2>nul
 call :same "%ERRORLEVEL%" "9009" nobody
-findstr x nul 2> e.txt
+robocopy x y 2> e.txt
 set /p e=<e.txt
-call :same "%e:~0,9%" "'findstr'" not_yet
+call :same "%e:~0,10%" "'robocopy'" not_yet
+rem the small programs beside it
+echo one two> f.txt
+echo Three x3>> f.txt
+echo c:\dir>> f.txt
+findstr two f.txt > o.txt & set /p o=<o.txt
+call :same "%o%" "one two" findstr
+findstr /in "nothing three" f.txt > o.txt & set /p o=<o.txt
+call :same "%o%" "2:Three x3" findstr_words
+findstr /r /c:"^[a-z]* two$" f.txt > o.txt & set /p o=<o.txt
+call :same "%o%" "one two" findstr_pattern
+type f.txt | findstr /x "c:\\dir" > o.txt & set /p o=<o.txt
+call :same "%o%" "c:\dir" findstr_whole
+findstr /m /c:"one two" *.txt | findstr /b f.txt > o.txt & set /p o=<o.txt
+call :same "%o%" "f.txt" findstr_names
+findstr nowhere f.txt && call :bad findstr_none
+for /f %%n in ('type f.txt ^| find /v /c ""') do set r=%%n
+call :same "%r%" "3" find_count
+for /f "tokens=3" %%n in ('find /c "e" f.txt') do set r=%%n
+call :same "%r%" "2" find_in_file
+find /i "THREE" < f.txt > o.txt & set /p o=<o.txt
+call :same "%o%" "Three x3" find
+where small > o.txt & set /p o=<o.txt
+call :same "%o%" "%small%" where
+where nothing_at_all 2>nul && call :bad where_none
+md from\sub\empty & echo a> from\a.txt& echo b> from\sub\b.txt
+xcopy from to /e /i /q >nul
+call :same "%ERRORLEVEL%" "0" xcopy
+if not exist to\sub\b.txt call :bad xcopy_deep
+if not exist to\sub\empty\nul call :bad xcopy_empty
+echo f| xcopy from\a.txt new.txt >nul
+if not exist new.txt call :bad xcopy_asks
+echo changed> from\a.txt
+xcopy from\*.txt to /y /s > nul & set /p o=<to\a.txt
+call :same "%o%" "changed" xcopy_over
+xcopy from from\in /s /i >nul 2>&1
+call :same "%ERRORLEVEL%" "4" xcopy_cyclic
+xcopy nothing.txt to >nul 2>&1
+call :same "%ERRORLEVEL%" "4" xcopy_none
+timeout /t 0 /nobreak >nul || call :bad timeout
+set k=HKCU\Software\Tried here
+reg add "%k%" /v Name /d "a b" /f >nul && reg add "%k%\Under" /v N /t REG_DWORD /d 31 /f >nul || call :bad reg_add
+for /f "tokens=2*" %%a in ('reg query "%k%" /v name ^| findstr REG_SZ') do set r=%%a %%b
+call :same "%r%" "REG_SZ a b" reg_query
+for /f "tokens=3" %%a in ('reg query "%k%" /s ^| find "REG_DWORD"') do set r=%%a
+call :same "%r%" "0x1f" reg_number
+reg export "%k%" kept.reg /y >nul && reg delete "%k%" /f >nul || call :bad reg_export
+reg query "%k%" >nul 2>&1 && call :bad reg_gone
+reg import kept.reg >nul & reg query "%k%\Under" /v N >nul || call :bad reg_import
+reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v ProductName | find "Windows" >nul || call :bad reg_windows
+tasklist /nh /fi "imagename eq tasklist.exe" | find /i "tasklist.exe" >nul || call :bad tasklist
 goto over
 call :bad went_on
 :over

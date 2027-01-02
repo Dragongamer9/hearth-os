@@ -56,6 +56,8 @@ fn everybody() -> Vec<Shot> {
     all.sort_by_key(|s| s.pid);
     all
 }
+/// What runs, for tasklist: its name, its number and how much memory it has, in KB.
+pub fn tasks() -> Vec<(String, u32, u64)> { everybody().into_iter().map(|s| { let kb = std::fs::read_to_string(format!("/proc/{}/status", s.pid)).ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("VmRSS:")?.trim().split(' ').next()?.parse().ok())).unwrap_or(0); (s.name, s.pid, kb) }).collect() }
 // PROCESSENTRY32: size 0, use 4, id 8, heap 16, module 24, threads 28, from 32, priority 36, flags 40, name 44 (from the heap on 8 less in 32 bit)
 unsafe fn shot(h: Handle, to: *mut u8, begin: bool, wide_ones: bool) -> i32 {
     let r = other(h, |s: &Shots| {

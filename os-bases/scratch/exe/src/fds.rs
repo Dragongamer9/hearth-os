@@ -31,7 +31,7 @@ fn number(e: u32) -> i32 { match e { err::NOT_FOUND | err::PATH => libc::ENOENT,
 fn wrong<T>(e: u32) -> Result<T, i32> { set_errno(number(e)); Err(number(e)) }
 
 /// Some of it, as it is. The end of a pipe is an end like any other.
-pub fn take(n: i32, b: &mut [u8]) -> Result<usize, i32> { let Some(h) = handle(n) else { return wrong(err::HANDLE) }; match unsafe { file::read(h, b.as_mut_ptr(), b.len(), std::ptr::null_mut()) } { Ok(k) => Ok(k), Err(err::PIPE) => Ok(0), Err(e) => wrong(e) } }
+pub fn take(n: i32, b: &mut [u8]) -> Result<usize, i32> { let Some(h) = handle(n) else { return wrong(err::HANDLE) }; match unsafe { file::read(h, b.as_mut_ptr(), b.len(), std::ptr::null_mut()) } { Ok(k) => Ok(k), Err(err::PIPE) => Ok(0), Err(crate::facts::ERROR_MORE_DATA) => Ok(b.len()), Err(e) => wrong(e) } }
 pub fn put(n: i32, b: &[u8]) -> Result<usize, i32> { let Some(h) = handle(n) else { return wrong(err::HANDLE) }; unsafe { file::write(h, b.as_ptr(), b.len(), std::ptr::null_mut()) }.or_else(wrong) }
 pub fn seek(n: i32, by: i64, from: i32) -> Result<i64, i32> { let Some(h) = handle(n) else { return wrong(err::HANDLE) }; let mut to = 0; if unsafe { file::SetFilePointerEx(h, by, &mut to, from as u32) } != 0 { Ok(to) } else { set_errno(libc::ESPIPE); Err(libc::ESPIPE) } }
 pub fn close(n: i32) -> i32 { let Some(f) = all(|a| a.get_mut(n as usize).and_then(Option::take)) else { set_errno(libc::EBADF); return -1 }; if (0..3).contains(&n) && file::three()[n as usize] == f.h { file::set_three(n as usize, 0); } k32::close(f.h); 0 }
@@ -114,6 +114,32 @@ unsafe fn spawn(mode: i32, name: &str, args: Vec<String>, env: Option<Vec<String
 /// `system`: a line for the command prompt, and what it ended with.
 pub unsafe fn shell(line: &str) -> i32 { spawn(0, crate::cmd::PLACE, vec![format!("{} /c {line}", crate::cmd::PLACE)], None) as i32 }
 
+/// Programs that are read from or written to like a file (_popen), until they're closed.
+static OTHERS: Mutex<Vec<(usize, Handle)>> = Mutex::new(Vec::new());
+unsafe fn popen(line: &str, mode: &str) -> usize {
+    let reads = match mode.trim_start().chars().next() { Some('r') => true, Some('w') => false, _ => { set_errno(libc::EINVAL); return 0 } };
+    crt::flush_all();
+    let (mut r, mut wr) = (0, 0);
+    if file::CreatePipe(&mut r, &mut wr, 0, 0) == 0 { set_errno(libc::EMFILE); return 0 }
+    let (ours, theirs) = if reads { (r, wr) } else { (wr, r) };
+    let mut std = file::three();
+    std[reads as usize] = theirs;
+    // (STARTUPINFO as our own 64 bit one has it: with its own three files)
+    let mut si = [0u64; 13];
+    (&raw mut si as *mut u8).add(60).cast::<u32>().write_unaligned(0x100);
+    for (i, h) in std.iter().enumerate() { si[10 + i] = *h as u64; }
+    let ended = |t: &str| -> Vec<u16> { w(t).into_iter().chain([0]).collect() };
+    let (app, line) = (ended(crate::cmd::PLACE), ended(&format!("{} /c {line}", crate::cmd::PLACE)));
+    let mut pi = [0usize; 3];
+    let ok = k32::CreateProcessW(app.as_ptr(), line.as_ptr(), 0, 0, 0, 0, std::ptr::null(), std::ptr::null(), si.as_ptr() as _, pi.as_mut_ptr());
+    k32::close(theirs);
+    if ok == 0 { k32::close(ours); set_errno(number(last_error())); return 0 }
+    k32::close(pi[1]);
+    let f = crt::of_fd(add(ours, as_text(0)), mode);
+    OTHERS.lock().unwrap().push((f, pi[0]));
+    f
+}
+
 pub unsafe fn listed(mode: i32, name: usize, args: usize, look: bool) -> isize { let n = narrow(name as _); spawn(mode, &if look { along(&n) } else { n }, list(args), None) }
 
 win! {
@@ -149,6 +175,19 @@ win! {
     fn _fstat64(n: i32, to: *mut u8) -> i32 { fstat(n, to, true) }
     fn _fstat64i32(n: i32, to: *mut u8) -> i32 { fstat(n, to, false) }
     fn _fstati64(n: i32, to: *mut u8) -> i32 { fstat(n, to, true) }
+    fn _popen(line: *const u8, mode: *const u8) -> usize { popen(&narrow(line), &narrow(mode)) }
+    fn _wpopen(line: *const u16, mode: *const u16) -> usize { popen(&wide(line), &wide(mode)) }
+    fn _pclose(f: usize) -> i32 {
+        let p = { let mut o = OTHERS.lock().unwrap(); o.iter().position(|x| x.0 == f).map(|i| o.swap_remove(i).1) };
+        let Some(p) = p else { set_errno(libc::EBADF); return -1 };
+        // (closed first: one that reads from us ends when there's no more to come)
+        crt::fclose(f);
+        let mut c = 0;
+        crate::sync::wait(&[p], false, u32::MAX);
+        k32::GetExitCodeProcess(p, &mut c);
+        k32::close(p);
+        c as i32
+    }
     fn _fdopen(n: i32, m: *const u8) -> usize { crt::of_fd(n, &narrow(m)) }
     fn _wfdopen(n: i32, m: *const u16) -> usize { crt::of_fd(n, &wide(m)) }
     fn _filbuf(f: usize) -> i32 { crt::fgetc(f) }

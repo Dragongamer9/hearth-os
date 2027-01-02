@@ -14,9 +14,12 @@ pub struct Open {
     /// Where it's said that they're done.
     pub port: Mutex<Option<(Arc<later::Port>, usize)>>,
     pub pipe: Option<later::Pipe>,
+    /// It's one end of a pipe with a name; and whether that one keeps each message apart.
+    pub named: bool,
+    pub words: Option<later::Words>,
     pub looks: Mutex<Option<Arc<later::Looks>>>,
 }
-impl Open { pub fn of(file: File, path: PathBuf) -> Open { Open { file, path, append: false, gone_after: AtomicBool::new(false), link: false, conin: false, later: false, port: Mutex::new(None), pipe: None, looks: Mutex::new(None) } }
+impl Open { pub fn of(file: File, path: PathBuf) -> Open { Open { file, path, append: false, gone_after: AtomicBool::new(false), link: false, conin: false, later: false, port: Mutex::new(None), pipe: None, named: false, words: None, looks: Mutex::new(None) } }
     pub fn but(mut self, f: impl FnOnce(&mut Open)) -> Open { f(&mut self); self }
 }
 impl Open { pub fn screen(&self) -> bool { unsafe { libc::isatty(self.file.as_raw_fd()) == 1 } } }
@@ -39,7 +42,7 @@ pub fn leave(all: &[Handle], c: &mut std::process::Command, kept: &mut Vec<File>
     use std::os::unix::process::CommandExt;
     let (mut said, mut fds) = (Vec::new(), Vec::new());
     for h in all {
-        let (f, kind, size, prot) = match k32::get(*h).as_deref() { Some(Thing::File(o)) => (o.file.try_clone().ok(), 'f', 0, 0), Some(Thing::Map(m)) => (m.file.as_ref().and_then(|f| f.try_clone().ok()), 'm', m.size, m.prot), _ => (None, ' ', 0, 0) };
+        let (f, kind, size, prot) = match k32::get(*h).as_deref() { Some(Thing::File(o)) => { let (kind, size, how) = match &o.words { Some(w) => { let (left, by) = w.state(); ('w', left, by) } None => (if o.named { 'n' } else { 'f' }, 0, 0) }; (o.file.try_clone().ok(), kind, size, how) } Some(Thing::Map(m)) => (m.file.as_ref().and_then(|f| f.try_clone().ok()), 'm', m.size, m.prot), _ => (None, ' ', 0, 0) };
         let Some(f) = f else { continue };
         said.push(format!("{h}:{}:{kind}:{size}:{prot}", f.as_raw_fd()));
         fds.push(f.as_raw_fd());
@@ -56,7 +59,7 @@ pub fn left_to_us() -> Vec<(Handle, Thing)> {
         let (h, fd): (usize, RawFd) = (p.first()?.parse().ok()?, p.get(1)?.parse().ok()?);
         if h < 16 || h % 4 != 0 || h > 1 << 20 || unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } != 0 { return None }
         let file = unsafe { File::from_raw_fd(fd) };
-        Some((h, if p.get(2) == Some(&"m") { Thing::Map(Map { file: Some(file), size: p.get(3)?.parse().ok()?, prot: p.get(4)?.parse().ok()? }) } else { Thing::File(Open::of(file, PathBuf::new())) }))
+        Some((h, if p.get(2) == Some(&"m") { Thing::Map(Map { file: Some(file), size: p.get(3)?.parse().ok()?, prot: p.get(4)?.parse().ok()? }) } else { let kind = p.get(2).copied().unwrap_or("f"); let words = if kind == "w" { Some(later::Words::with(p.get(3)?.parse().ok()?, p.get(4)?.parse().ok()?)) } else { None }; Thing::File(Open::of(file, PathBuf::new()).but(|o| { o.named = kind != "f"; o.words = words; })) }))
     }).collect()
 }
 
@@ -190,7 +193,7 @@ pub fn space(n: &str) -> Option<(u64, u64)> { unsafe {
     Some((s.f_bavail * s.f_frsize, s.f_blocks * s.f_frsize))
 } }
 
-fn is_pipe(f: &Open) -> bool { f.pipe.is_some() || f.file.metadata().is_ok_and(|m| m.mode() & libc::S_IFMT == libc::S_IFIFO) }
+fn is_pipe(f: &Open) -> bool { f.pipe.is_some() || f.named || f.file.metadata().is_ok_and(|m| m.mode() & libc::S_IFMT == libc::S_IFIFO) }
 /// What ReadFile and the library's reading come to: how much, or what went wrong.
 pub unsafe fn read(h: Handle, to: *mut u8, n: usize, o: *mut Over) -> Result<usize, u32> {
     let t = k32::get(h);
@@ -198,6 +201,14 @@ pub unsafe fn read(h: Handle, to: *mut u8, n: usize, o: *mut Over) -> Result<usi
     later::connected(f, false)?;
     if f.screen() { crate::console::by_lines(); }
     let pipe = is_pipe(f);
+    if let Some(w) = &f.words {
+        let b = std::slice::from_raw_parts_mut(if to.is_null() { std::ptr::NonNull::dangling().as_ptr() } else { to }, if to.is_null() { 0 } else { n });
+        if !f.later || o.is_null() { let k = w.read(&f.file, b, None)?; did(f, o, k); return Ok(k) }
+        // (what was read of a longer one is said along with that there's more)
+        later::expect(o, n);
+        let (t, to, n) = (t.clone(), b.as_mut_ptr() as usize, b.len());
+        return later::begin(f, o, move |stop| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; later::connected(f, true)?; let Some(w) = &f.words else { return Err(err::HANDLE) }; w.read(&f.file, std::slice::from_raw_parts_mut(to as *mut u8, n), Some(stop)) })
+    }
     if pipe && f.later && !o.is_null() { let (t, to) = (t.clone(), to as usize); return later::begin(f, o, move |stop| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; later::connected(f, true)?; later::until(&f.file, libc::POLLIN, stop)?; some(&f.file, to, n, None, true) }) }
     let k = some(&f.file, to as usize, n, at(o).filter(|_| f.file.metadata().is_ok_and(|m| m.is_file())), pipe)?;
     if k == 0 && n > 0 && !o.is_null() && !pipe { return Err(facts::ERROR_HANDLE_EOF) }
@@ -213,6 +224,12 @@ pub unsafe fn write(h: Handle, from: *const u8, n: usize, o: *mut Over) -> Resul
     let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) };
     later::connected(f, false)?;
     let pipe = is_pipe(f);
+    if let Some(w) = &f.words {
+        let b = if from.is_null() { &[][..] } else { std::slice::from_raw_parts(from, n) };
+        if !f.later || o.is_null() { w.write(&f.file, b)?; did(f, o, n); return Ok(n) }
+        let (t, from, n) = (t.clone(), b.as_ptr() as usize, b.len());
+        return later::begin(f, o, move |_| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; let Some(w) = &f.words else { return Err(err::HANDLE) }; w.write(&f.file, std::slice::from_raw_parts(from as *const u8, n)).map(|_| n) })
+    }
     if pipe && f.later && !o.is_null() { let (t, from) = (t.clone(), from as usize); return later::begin(f, o, move |_| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; (&f.file).write_all(std::slice::from_raw_parts(from as *const u8, n)).map(|_| n).map_err(|e| from_io(&e)) }) }
     let b = std::slice::from_raw_parts(from, n);
     if f.append { let _ = (&f.file).seek(SeekFrom::End(0)); }
@@ -226,7 +243,7 @@ win! {
     fn CreateFileA(n: *const u8, access: u32, share: u32, sec: usize, how: u32, flags: u32, like: Handle) -> Handle { k32::with_sec(open(&narrow(n), access, how, flags), sec) }
     fn ReadFile(h: Handle, to: *mut u8, n: u32, got: *mut u32, o: *mut Over) -> i32 {
         if !got.is_null() { *got = 0; }
-        match read(h, to, n as usize, o) { Ok(k) => { if !got.is_null() { *got = k as u32; } 1 } Err(e) => { set_error(e); 0 } }
+        match read(h, to, n as usize, o) { Ok(k) => { if !got.is_null() { *got = k as u32; } 1 } Err(e) => { if e == facts::ERROR_MORE_DATA && !got.is_null() { *got = n; } set_error(e); 0 } }
     }
     fn WriteFile(h: Handle, from: *const u8, n: u32, put: *mut u32, o: *mut Over) -> i32 {
         if !put.is_null() { *put = 0; }
@@ -310,6 +327,7 @@ win! {
     }
     fn PeekNamedPipe(h: Handle, to: *mut u8, n: u32, got: *mut u32, there: *mut u32, left: *mut u32) -> i32 { with(h, 0, |f| {
         if let Err(e) = later::connected(f, false) { set_error(e); return 0 }
+        if let Some(w) = &f.words { let b = if to.is_null() { &mut [][..] } else { std::slice::from_raw_parts_mut(to, n as usize) }; return match w.peek(&f.file, b) { Ok(v) => { for (p, v) in [(got, v[0]), (there, v[1]), (left, v[2])] { if !p.is_null() { *p = v as u32; } } 1 } Err(e) => { set_error(e); 0 } } }
         let mut k: i32 = 0;
         let fd = f.file.as_raw_fd();
         if libc::ioctl(fd, libc::FIONREAD, &mut k) != 0 { set_error(err::HANDLE); return 0 }
