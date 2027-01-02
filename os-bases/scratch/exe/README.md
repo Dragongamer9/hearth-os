@@ -60,7 +60,8 @@ only from Microsoft's own words and from sources under a free license, and never
   against it, for 64 and 32 bit. What each function does: its page on learn.microsoft.com.
 - What that crate doesn't have: the seven errors of DirectSound and the numbers of DirectInput's properties, from Microsoft's own dsound.h and dinput.h (only the numbers:
   those files are under the Windows SDK's license, and nothing of them is here). XAudio2 2.7: SharpDX (MIT). Functions asked for by number: oleaut32 from pefile (MIT), dsound
-  from DirectX-Wrappers (zlib), two of XInput's from SDL (zlib).
+  from DirectX-Wrappers (zlib), XInput's 100 and 108 from SDL (zlib), and xinput1_3's 2 to 8 from the list of exports of
+  nefarius' DsHidMini (BSD-3-Clause, `XInputBridge/XInput.def`), which stands in for that .dll. Microsoft's own .dlls aren't opened for this: their license only speaks of installing and using them, and forbids taking them apart.
 - **Vulkan and OpenGL**: Khronos' own lists (above).
 
 A new fact goes into the lists at the top of `tools/windows.py`, and the file is made again.

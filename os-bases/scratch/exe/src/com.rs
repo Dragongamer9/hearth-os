@@ -219,11 +219,13 @@ pub fn place(of: &str, part: &str) -> usize { facts::STRUCTS.iter().find(|s| s.0
 pub const ONLY_64: &[&str] = &[];
 
 /// The names of the ones asked for by number: what these .dlls' own libraries do. (oleaut32's as pefile lists them, MIT; dsound's from
-/// elishacloud's DirectX-Wrappers, zlib; XInput's two from SDL, zlib: for its others nobody we may read says the number)
+/// elishacloud's DirectX-Wrappers, zlib; XInput's 100 and 108 from SDL, zlib; xinput1_3's 2 to 8 from
+/// nefarius' DsHidMini, BSD-3-Clause, which stands in for that very .dll. What the others of its kind give the same numbers to, nobody we may read says)
 pub fn numbered(dll: &str, n: u16) -> Option<&'static str> {
     let all: &[(u16, &str)] = match dll {
         "oleaut32" => &[(2, "SysAllocString"), (3, "SysReAllocString"), (4, "SysAllocStringLen"), (5, "SysReAllocStringLen"), (6, "SysFreeString"), (7, "SysStringLen"), (8, "VariantInit"), (9, "VariantClear"), (10, "VariantCopy"), (11, "VariantCopyInd"), (12, "VariantChangeType"), (15, "SafeArrayCreate"), (16, "SafeArrayDestroy"), (17, "SafeArrayGetDim"), (18, "SafeArrayGetElemsize"), (19, "SafeArrayGetUBound"), (20, "SafeArrayGetLBound"), (21, "SafeArrayLock"), (22, "SafeArrayUnlock"), (23, "SafeArrayAccessData"), (24, "SafeArrayUnaccessData"), (25, "SafeArrayGetElement"), (26, "SafeArrayPutElement"), (149, "SysStringByteLen"), (150, "SysAllocStringByteLen"), (200, "GetErrorInfo"), (201, "SetErrorInfo"), (411, "SafeArrayCreateVector")],
         "dsound" => &[(1, "DirectSoundCreate"), (2, "DirectSoundEnumerateA"), (3, "DirectSoundEnumerateW"), (6, "DirectSoundCaptureCreate"), (7, "DirectSoundCaptureEnumerateA"), (8, "DirectSoundCaptureEnumerateW"), (9, "GetDeviceID"), (11, "DirectSoundCreate8"), (12, "DirectSoundCaptureCreate8")],
+        "xinput1_3" if n < 100 => &[(2, "XInputGetState"), (3, "XInputSetState"), (4, "XInputGetCapabilities"), (5, "XInputEnable"), (6, "XInputGetDSoundAudioDeviceGuids"), (7, "XInputGetBatteryInformation"), (8, "XInputGetKeystroke")],
         "xinput1_1" | "xinput1_2" | "xinput1_3" | "xinput1_4" | "xinput9_1_0" => &[(100, "XInputGetStateEx"), (108, "XInputGetCapabilitiesEx")],
         _ => &[],
     };
