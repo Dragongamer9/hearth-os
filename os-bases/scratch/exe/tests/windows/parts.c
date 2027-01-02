@@ -32,7 +32,7 @@ static LRESULT CALLBACK over(HWND h, UINT m, WPARAM a, LPARAM b) {
 static LRESULT CALLBACK listproc(HWND h, UINT m, WPARAM a, LPARAM b) { if (m == WM_APP) return 21; return CallWindowProcW(of_list, h, m, a, b); }
 static LRESULT CALLBACK more(HWND h, UINT m, WPARAM a, LPARAM b, UINT_PTR id, DWORD_PTR data) { if (m == WM_APP + 2) return id * 100 + data; if (m == WM_SETTEXT) { CHECK(!wcscmp((WCHAR *)b, L"over the top")); filtered++; } return DefSubclassProc(h, m, a, b); }
 static LRESULT CALLBACK cbt(int code, WPARAM a, LPARAM b) { if (code == HCBT_CREATEWND) { CBT_CREATEWNDW *c = (void *)b; CHECK(c->lpcs->cx == 33 || c->lpcs->cx == 44); hooked++; if (c->lpcs->cx == 44) return 1; } return CallNextHookEx(0, code, a, b); }
-static LRESULT CALLBACK gets(int code, WPARAM a, LPARAM b) { MSG *m = (void *)b; if (m->message == WM_APP + 5) { CHECK(m->wParam == 3 && m->hwnd == top); m->wParam = 4; } return CallNextHookEx(0, code, a, b); }
+static LRESULT CALLBACK taken(int code, WPARAM a, LPARAM b) { MSG *m = (void *)b; if (m->message == WM_APP + 5) { CHECK(m->wParam == 3 && m->hwnd == top); m->wParam = 4; } return CallNextHookEx(0, code, a, b); }
 static INT_PTR CALLBACK dlg(HWND h, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_INITDIALOG) { CHECK(b == 55); SetWindowLongPtrW(h, DWLP_USER, 66); CHECK(GetWindowLongPtrW(h, DWLP_DLGPROC) == (LONG_PTR)dlg); return TRUE; }
     if (m == WM_APP) { CHECK(GetWindowLongPtrW(h, DWLP_USER) == 66); SetWindowLongPtrW(h, DWLP_MSGRESULT, -7); return TRUE; }
@@ -81,7 +81,7 @@ int main(void) {
 
     printf("hooks\n");
     HHOOK hk = SetWindowsHookExW(WH_CBT, cbt, 0, GetCurrentThreadId()); own = CreateWindowExW(0, L"STATIC", 0, WS_CHILD, 0, 0, 33, 5, top, 0, inst, 0); CHECK(own && hooked == 1); CHECK(!CreateWindowExW(0, L"STATIC", 0, WS_CHILD, 0, 0, 44, 5, top, 0, inst, 0) && hooked == 2); UnhookWindowsHookEx(hk);
-    hk = SetWindowsHookExW(WH_GETMESSAGE, gets, 0, GetCurrentThreadId()); PostMessageW(top, WM_APP + 5, 3, 0); MSG g; CHECK(PeekMessageW(&g, top, WM_APP + 5, WM_APP + 5, PM_REMOVE) && g.wParam == 4); UnhookWindowsHookEx(hk);
+    hk = SetWindowsHookExW(WH_GETMESSAGE, taken, 0, GetCurrentThreadId()); PostMessageW(top, WM_APP + 5, 3, 0); MSG g; CHECK(PeekMessageW(&g, top, WM_APP + 5, WM_APP + 5, PM_REMOVE) && g.wParam == 4); UnhookWindowsHookEx(hk);
 
     printf("a dialog made in memory\n");
     WORD tpl[40] = {0}; DLGTEMPLATE *dt = (void *)tpl; dt->style = WS_POPUP | WS_CAPTION; dt->cx = 100; dt->cy = 50; HWND dh = CreateDialogIndirectParamW(inst, dt, top, dlg, 55); CHECK(dh && SendMessageW(dh, WM_APP, 0, 0) == -7 && (DLGPROC)GetWindowLongPtrW(dh, DWLP_DLGPROC) == dlg); DestroyWindow(dh);
