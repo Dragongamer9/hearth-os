@@ -172,10 +172,11 @@ impl St {
                 let round = s.top.round.load(Relaxed) > 0 || edge > 0;
                 if let Some(f) = Buf::new(&shm, &qh, w, h, s.top.hwnd, round) { s.bufs.push(f); k = Some(s.bufs.len() - 1); }
             }
-            let Some(f) = k.and_then(|k| s.bufs.get_mut(k)) else { continue };
+            let Some(k) = k else { continue };
+            if ack != 0 { s.agree(ack); } else if s.serial != 0 { let n = s.serial; s.agree(n); }
+            let f = &mut s.bufs[k];
             f.fill(&b, edge, s.top.round.load(Relaxed) as f32, scale);
             f.busy = true;
-            if ack != 0 { s.agree(ack); } else if s.serial != 0 { let n = s.serial; s.agree(n); }
             s.serial = 0;
             let log = |v: i32| (v as f64 / scale).round().max(1.0) as i32;
             let (lw, lh) = match s.told { Some(t) if ((t.0 as f64 * scale).round() as i32 - b.w).abs() <= 1 && ((t.1 as f64 * scale).round() as i32 - b.h).abs() <= 1 => t, _ => (log(b.w), log(b.h)) };
