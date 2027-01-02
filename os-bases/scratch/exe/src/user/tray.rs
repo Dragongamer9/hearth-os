@@ -188,13 +188,14 @@ unsafe fn read(p: *const u8, two: bool) -> Given {
     let q = |o: usize| (p.add(o) as *const usize).read_unaligned();
     let size = d(0) as usize;
     let z = if two { 2 } else { 1 };
-    let t = |o: usize, n: usize| { if o + n * z > size { return String::new() } if two { let v: Vec<u16> = (0..n).map(|i| (p.add(o + i * 2) as *const u16).read_unaligned()).take_while(|c| *c != 0).collect(); String::from_utf16_lossy(&v) } else { let v: Vec<u8> = (0..n).map(|i| *p.add(o + i)).take_while(|c| *c != 0).collect(); String::from_utf8_lossy(&v).into_owned() } };
-    // (the oldest one ends after a tip of 64 letters)
+    let old = size < 40 + 128 * z;
+    let t = |o: usize, n: usize| { if old && o != 40 { return String::new() } if two { let v: Vec<u16> = (0..n).map(|i| (p.add(o + i * 2) as *const u16).read_unaligned()).take_while(|c| *c != 0).collect(); String::from_utf16_lossy(&v) } else { let v: Vec<u8> = (0..n).map(|i| *p.add(o + i)).take_while(|c| *c != 0).collect(); String::from_utf8_lossy(&v).into_owned() } };
+    // (the oldest one ends after a tip of 64 letters; all later ones have the rest. How big it says it is differs for a 32 bit program, and is less)
     let state = 40 + 128 * z;
-    let d2 = |o: usize| if o + 4 <= size { d(o) } else { 0 };
+    let d2 = |o: usize| if old { 0 } else { d(o) };
     let info = state + 8;
     let version = info + 256 * z;
-    Given { h: q(8), id: d(16), flags: d(20), call: d(24), icon: q(32), tip: if size < state { t(40, 64) } else { t(40, 128) }, state: d2(state), mask: d2(state + 4), info: t(info, 256), version: d2(version), head: t(version + 4, 64), kind: d2(version + 4 + 64 * z) }
+    Given { h: q(8), id: d(16), flags: d(20), call: d(24), icon: q(32), tip: if old { t(40, 64) } else { t(40, 128) }, state: d2(state), mask: d2(state + 4), info: t(info, 256), version: d2(version), head: t(version + 4, 64), kind: d2(version + 4 + 64 * z) }
 }
 unsafe fn notify(what: u32, p: *const u8, two: bool) -> i32 {
     if p.is_null() { return 0 }

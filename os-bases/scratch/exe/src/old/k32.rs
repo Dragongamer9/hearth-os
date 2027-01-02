@@ -19,23 +19,6 @@ pub const NOT_YET: &[&str] = &[
     "_Gettnames", "_W_Gettnames",
 ];
 
-/// Functions of the parts others make (windows, registry, network) that were looked through: nothing in them is another size in a 32 bit program, or the
-/// types say so. Add one here only after checking its structs; one with a struct that differs gets its own version in a file here.
-// (numbers, handles, texts, and RECT and POINT, which are the same in both. Windows themselves aren't here yet: WNDCLASS, MSG, CREATESTRUCT and what
-// messages carry are another size in a 32 bit program)
-pub const LOOKED_THROUGH: &[&str] = &[
-    "GetClientRect", "GetForegroundWindow", "GetWindowRect", "IsWindow", "MonitorFromWindow", "OffsetRect", "SetProcessDPIAware", "SetRect", "SetRectEmpty",
-    "CopyRect", "InflateRect", "IntersectRect", "UnionRect", "SubtractRect", "PtInRect", "IsRectEmpty", "EqualRect", "GetDesktopWindow",
-    "SetForegroundWindow", "GetActiveWindow", "SetActiveWindow", "GetFocus", "SetFocus", "GetCapture", "SetCapture", "ReleaseCapture", "IsWindowVisible",
-    "IsWindowEnabled", "IsWindowUnicode", "IsIconic", "IsZoomed", "IsChild", "GetParent", "GetAncestor", "GetWindow", "GetTopWindow",
-    "ClientToScreen", "ScreenToClient", "MapWindowPoints", "AdjustWindowRect", "AdjustWindowRectEx", "GetKeyState", "GetAsyncKeyState", "GetKeyboardState", "GetCursorPos",
-    "SetCursorPos", "ShowCursor", "GetDC", "GetDCEx", "GetWindowDC", "ReleaseDC", "InvalidateRect", "ValidateRect", "GetSysColor",
-    "GetSysColorBrush", "GetDoubleClickTime", "FindWindowA", "FindWindowW", "GetWindowThreadProcessId", "MapVirtualKeyA", "MapVirtualKeyW", "CreateCompatibleDC", "CreateCompatibleBitmap",
-    "CreateBitmap", "CreateSolidBrush", "DeleteDC", "DeleteObject", "SelectObject", "GetStockObject", "BitBlt", "StretchBlt", "PatBlt",
-    "FillRect", "SetBkColor", "SetTextColor", "SetBkMode", "GetPixel", "SetPixel", "SetStretchBltMode", "GetDeviceCaps", "GetMessageTime",
-    "GetMessagePos", "GetQueueStatus", "PostQuitMessage",
-];
-
 pub fn raw(n: &str) -> Option<(Raw, u32)> {
     Some(match n {
         // (these swap in the program's own memory, and are asked for very often)

@@ -16,7 +16,7 @@ ROOT = os.path.join(sys.argv[1], 'src/Windows/Win32')
 FILES = ['Foundation', 'Graphics/Direct3D', 'Devices/HumanInterfaceDevice', 'Devices/FunctionDiscovery', 'Media', 'Media/Audio', 'Media/Audio/DirectSound', 'Media/Audio/Endpoints', 'Media/Audio/XAudio2',
          'Media/KernelStreaming', 'Media/Multimedia', 'System/Com', 'System/Com/StructuredStorage', 'System/Variant', 'UI/Input/XboxController', 'UI/Shell/PropertiesSystem',
          'Networking/WinSock', 'Security', 'Security/Authorization', 'Storage/FileSystem', 'System/Console', 'System/Diagnostics/ToolHelp', 'System/IO', 'System/Ioctl', 'System/JobObjects', 'System/Pipes', 'System/Registry',
-         'System/SystemInformation', 'System/SystemServices', 'System/Threading', 'System/Time', 'UI/Shell']
+         'System/SystemInformation', 'System/SystemServices', 'System/Threading', 'System/Time', 'UI/Shell', 'UI/WindowsAndMessaging']
 TEXT = {f: open(os.path.join(ROOT, f, 'mod.rs'), encoding='utf-8').read() for f in FILES}
 ALL = '\n'.join(TEXT.values())
 
@@ -25,7 +25,7 @@ IAudioRenderClient IAudioCaptureClient IAudioClock IAudioClock2 IAudioStreamVolu
 IAudioEndpointVolumeCallback IAudioSessionControl IAudioSessionControl2 IAudioSessionEvents IAudioSessionManager IAudioSessionManager2 IAudioSessionEnumerator
 IDirectSound IDirectSound8 IDirectSoundBuffer IDirectSoundBuffer8 IDirectSoundNotify IDirectSound3DBuffer IDirectSound3DListener IDirectSoundCapture IDirectSoundCaptureBuffer
 IDirectSoundCaptureBuffer8 IXAudio2 IXAudio2Voice IXAudio2SourceVoice IXAudio2SubmixVoice IXAudio2MasteringVoice IXAudio2VoiceCallback IXAudio2EngineCallback IXAPO IXAPOParameters
-IDirectInput8A IDirectInput8W IDirectInputDevice8A IDirectInputDevice8W'''.split()
+IDirectInput8A IDirectInput8W IDirectInputDevice8A IDirectInputDevice8W IShellLinkW IShellLinkA IPersistFile IPersist'''.split()
 # the ones of the program's that we call: where each function is in its list
 CALLED = ['IMMNotificationClient', 'IAudioEndpointVolumeCallback', 'IAudioSessionEvents', 'IXAudio2VoiceCallback', 'IXAudio2EngineCallback', 'IXAPO', 'IXAPOParameters', 'IClassFactory']
 STRUCTS = '''WAVEFORMATEX WAVEFORMATEXTENSIBLE WAVEHDR MMTIME WAVEOUTCAPSA WAVEOUTCAPSW WAVEINCAPSA WAVEINCAPSW MMIOINFO MMCKINFO JOYINFO JOYINFOEX JOYCAPSA JOYCAPSW TIMECAPS
@@ -67,7 +67,7 @@ DIERR_DEVICENOTREG
 XINPUT_GAMEPAD_DPAD_UP XINPUT_GAMEPAD_DPAD_DOWN XINPUT_GAMEPAD_DPAD_LEFT XINPUT_GAMEPAD_DPAD_RIGHT XINPUT_GAMEPAD_START XINPUT_GAMEPAD_BACK XINPUT_GAMEPAD_LEFT_THUMB XINPUT_GAMEPAD_RIGHT_THUMB
 XINPUT_GAMEPAD_LEFT_SHOULDER XINPUT_GAMEPAD_RIGHT_SHOULDER XINPUT_GAMEPAD_A XINPUT_GAMEPAD_B XINPUT_GAMEPAD_X XINPUT_GAMEPAD_Y XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE
 XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE XINPUT_GAMEPAD_TRIGGER_THRESHOLD XINPUT_DEVTYPE_GAMEPAD XINPUT_DEVSUBTYPE_GAMEPAD XINPUT_CAPS_FFB_SUPPORTED XINPUT_CAPS_WIRELESS XINPUT_FLAG_GAMEPAD
-XINPUT_KEYSTROKE_KEYDOWN XINPUT_KEYSTROKE_KEYUP XUSER_INDEX_ANY XUSER_MAX_COUNT BATTERY_DEVTYPE_GAMEPAD BATTERY_TYPE_DISCONNECTED BATTERY_TYPE_WIRED BATTERY_TYPE_UNKNOWN BATTERY_LEVEL_EMPTY
+ShellLink XINPUT_KEYSTROKE_KEYDOWN XINPUT_KEYSTROKE_KEYUP XUSER_INDEX_ANY XUSER_MAX_COUNT BATTERY_DEVTYPE_GAMEPAD BATTERY_TYPE_DISCONNECTED BATTERY_TYPE_WIRED BATTERY_TYPE_UNKNOWN BATTERY_LEVEL_EMPTY
 BATTERY_LEVEL_LOW BATTERY_LEVEL_MEDIUM BATTERY_LEVEL_FULL VK_PAD_A VK_PAD_B VK_PAD_X VK_PAD_Y VK_PAD_RSHOULDER VK_PAD_LSHOULDER VK_PAD_LTRIGGER VK_PAD_RTRIGGER VK_PAD_DPAD_UP VK_PAD_DPAD_DOWN
 VK_PAD_DPAD_LEFT VK_PAD_DPAD_RIGHT VK_PAD_START VK_PAD_BACK VK_PAD_LTHUMB_PRESS VK_PAD_RTHUMB_PRESS VK_PAD_LTHUMB_UP VK_PAD_LTHUMB_DOWN VK_PAD_LTHUMB_RIGHT VK_PAD_LTHUMB_LEFT VK_PAD_LTHUMB_UPLEFT
 VK_PAD_LTHUMB_UPRIGHT VK_PAD_LTHUMB_DOWNRIGHT VK_PAD_LTHUMB_DOWNLEFT VK_PAD_RTHUMB_UP ERROR_BAD_ARGUMENTS ERROR_DEVICE_NOT_CONNECTED ERROR_EMPTY

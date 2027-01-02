@@ -1,21 +1,25 @@
 #!/bin/bash
-# run.sh RUNNER HAND OUT   makes the programs, starts a desktop without a screen and uses them on it
-r=$1; hand=$2; out=$3; here=$(cd "$(dirname "$0")" && pwd); w=/tmp/windows; mkdir -p $w "$out"; g=x86_64-w64-mingw32; cd "$here"
-$g-gcc -O2 -o $w/first.exe first.c -lgdi32 && $g-gcc -O2 -o $w/draw.exe draw.c -lgdi32 -lmsimg32 && $g-windres sketcher.rc $w/sketcher.o && $g-gcc -O2 -mwindows -o $w/sketcher.exe sketcher.c $w/sketcher.o -lcomctl32 -lcomdlg32 -lgdi32 || exit 2
+# run.sh RUNNER HAND OUT [32]   makes the programs (for 32 bit Windows when that's said), starts a desktop without a screen and uses them on it
+r=$1; hand=$2; out=$3; here=$(cd "$(dirname "$0")" && pwd); w=/tmp/windows$4; mkdir -p $w "$out"; g=x86_64-w64-mingw32; x=x64; site=w64; [ "$4" != 32 ] || { g=i686-w64-mingw32; x=x32; site=w32; }; cd "$here"
+$g-gcc -O2 -o $w/first.exe first.c -lgdi32 && $g-gcc -O2 -o $w/draw.exe draw.c -lgdi32 -lmsimg32 && $g-gcc -O2 -o $w/parts.exe parts.c -lcomctl32 -lgdi32 && $g-windres sketcher.rc $w/sketcher.o && $g-gcc -O2 -mwindows -o $w/sketcher.exe sketcher.c $w/sketcher.o -lcomctl32 -lcomdlg32 -lgdi32 || exit 2
 $g-gcc -O2 -w -o $w/veil.exe veil.c -lgdi32 && $g-gcc -O2 -w -o $w/tray.exe tray.c -lgdi32 -lshell32 || exit 2
 python3 -I ../graphics/shaders.py $w/shaders.h && $g-gcc -O2 -w -I$w -o $w/game.exe game.c -ld3d11 -ldxgi -lopengl32 -lgdi32 || exit 2
 # DXVK's finished .dlls (zlib license), unchanged, as in the graphics job.
-mkdir -p $w/dlls; ( cd $w && curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/ ) || exit 2
-for p in first draw sketcher; do echo "$p: $($r --can $w/$p.exe | tr '\n' ' ')"; done
+mkdir -p $w/dlls; ( cd $w && curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/$x/*.dll dlls/ ) || exit 2
+for p in first draw parts sketcher; do echo "$p: $($r --can $w/$p.exe | tr '\n' ' ')"; done
 # Real programs, as their makers publish them. (a site that doesn't answer stops nothing)
 mkdir -p $w/real; cd $w/real
 get() { [ -s "$1" ] || curl -fsSL --retry 2 -m 60 -o "$1" "$2" || { rm -f "$1"; echo "$1 couldn't be had: $2"; return 1; }; }
 needs() { echo "$1 needs: $($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}')"; }
-for p in puttygen putty pageant; do get $p.exe https://the.earth.li/~sgtatham/putty/latest/w64/$p.exe && needs $p $p.exe; done
+for p in puttygen putty pageant; do get $p.exe https://the.earth.li/~sgtatham/putty/latest/$site/$p.exe && needs $p $p.exe; done
+if [ "$4" = 32 ]; then
+get 7z-setup.exe https://github.com/ip7z/7zip/releases/download/24.09/7z2409.exe && needs 7z-setup 7z-setup.exe
+else
 get notepad2.zip https://github.com/XhmikosR/notepad2-mod/releases/download/4.2.25.998/Notepad2-mod.4.2.25.998_x64.zip && unzip -qo notepad2.zip -d notepad2 && needs notepad2 "$(find notepad2 -iname 'notepad2*.exe' | head -1)"
 get winmerge.zip https://github.com/WinMerge/winmerge/releases/download/v2.16.44/winmerge-2.16.44-x64-exe.zip && unzip -qo winmerge.zip -d winmerge && needs winmerge "$(find winmerge -name WinMergeU.exe | head -1)"
 get everything.zip https://www.voidtools.com/Everything-1.4.1.1026.x64.zip && unzip -qo everything.zip -d everything && needs everything everything/Everything.exe
 get rufus.exe https://github.com/pbatard/rufus/releases/download/v4.5/rufus-4.5p.exe && needs rufus rufus.exe
+fi
 cd "$here"
 export XDG_RUNTIME_DIR=/tmp/runtime; mkdir -p -m 700 $XDG_RUNTIME_DIR; rm -rf "$HOME/.local/share/brackhorn/windows"
 cat > $w/sway.conf <<'C'
