@@ -291,11 +291,11 @@ impl Server {
 /// Tells whoever waits for an event of the program's. (from threads that aren't the program's own: they have no last error)
 pub fn tell(h: Handle) { if let Some(Thing::Event { on, .. }) = k32::get(h).as_deref() { *on.lock().unwrap() = true; sync::ring(); } }
 
-struct Ring { data: VecDeque<u8>, gone: u64, last: u64, lost: bool, grabbed: u64 }
+struct Ring { data: VecDeque<u8>, gone: u64, ended: u64, last: u64, lost: bool, grabbed: u64 }
 pub struct Inner {
     server: &'static Server, pub format: Format, pub frames: usize, each: u32, record: bool, from_play: bool, device: Option<String>,
     stream: AtomicUsize, ring: Mutex<Ring>, started: AtomicBool, event: AtomicUsize, gains: Mutex<Vec<f32>>, peak: AtomicU64, target: AtomicUsize,
-    until: Mutex<Option<Instant>>, closed: AtomicBool, broken: Mutex<Option<Instant>>, late: Mutex<(u32, Option<Instant>, Option<Instant>)>, moved: Condvar,
+    until: Mutex<Option<Instant>>, closed: AtomicBool, broken: Mutex<Option<Instant>>, late: Mutex<(u32, Option<Instant>, Option<Instant>)>, end: Mutex<Option<Instant>>, moved: Condvar, stuck: Mutex<(u64, u32)>,
 }
 /// One stream, to play or to record. When it's dropped, what was given to the system already is still heard.
 pub struct Stream(Arc<Inner>);
@@ -311,7 +311,7 @@ impl Stream {
         let server = server()?;
         // The system's own part: three steps of the program's, and 30 ms are enough for a PC that's busy.
         let target = (each as usize * 3).clamp(format.rate as usize / 100, format.rate as usize / 10) * format.frame();
-        let i = Arc::new(Inner { server, format, frames, each, record, from_play, device, stream: AtomicUsize::new(0), ring: Mutex::new(Ring { data: VecDeque::with_capacity(frames * format.frame()), gone: 0, last: 0, lost: false, grabbed: 0 }), started: AtomicBool::new(false), event: AtomicUsize::new(0), gains: Mutex::new(vec![1.0; format.channels as usize]), peak: AtomicU64::new(0), target: AtomicUsize::new(target), until: Mutex::new(None), closed: AtomicBool::new(false), broken: Mutex::new(None), late: Mutex::new((0, None, None)), moved: Condvar::new() });
+        let i = Arc::new(Inner { server, format, frames, each, record, from_play, device, stream: AtomicUsize::new(0), ring: Mutex::new(Ring { data: VecDeque::with_capacity(frames * format.frame()), gone: 0, ended: 0, last: 0, lost: false, grabbed: 0 }), started: AtomicBool::new(false), event: AtomicUsize::new(0), gains: Mutex::new(vec![1.0; format.channels as usize]), peak: AtomicU64::new(0), target: AtomicUsize::new(target), until: Mutex::new(None), closed: AtomicBool::new(false), broken: Mutex::new(None), late: Mutex::new((0, None, None)), end: Mutex::new(None), moved: Condvar::new(), stuck: Mutex::new((0, 0)) });
         if !unsafe { i.open() } { return None }
         server.live.lock().unwrap().push(Arc::downgrade(&i));
         Some(Stream(i))
@@ -324,6 +324,9 @@ impl Stream {
             let _l = i.server.lock();
             i.pump();
             i.cork(false);
+            // (counted from now: until here it stood still)
+            i.ring.lock().unwrap().ended = 0;
+            i.until_heard();
         }
         let mut b = i.server.busy.0.lock().unwrap();
         if !b.iter().any(|x| Arc::ptr_eq(x, i)) { b.push(i.clone()); }
@@ -410,8 +413,11 @@ impl Inner {
             left -= k;
         }
         drop(g);
+        if room > 0 { self.until_heard(); }
         self.moved.notify_all();
     }
+    /// When all there is has been handed on: from when on all of it was heard. (what the system says of its delay never gets to nothing)
+    unsafe fn until_heard(&self) { let g = self.ring.lock().unwrap(); if !g.data.is_empty() { *self.end.lock().unwrap() = None; } else if g.gone > g.ended { let n = g.gone; drop(g); let d = self.delay(); *self.end.lock().unwrap() = Some(Instant::now() + d + Duration::from_millis(10)); self.ring.lock().unwrap().ended = n; } }
     /// The program's own loudness for each channel, and how loud it was.
     fn louder(&self, b: &mut [u8]) {
         let g = self.gains.lock().unwrap();
@@ -464,6 +470,15 @@ impl Inner {
         if let Some(n) = self.ready() { let a = Attr { most: u32::MAX, target: t as u32, before: self.format.frame() as u32, ask: (t / 3 / self.format.frame() * self.format.frame()) as u32, piece: u32::MAX }; self.server.forget((self.server.lib.stream_set_buffer_attr)(n, &a, 0, std::ptr::null_mut())); }
     }
 
+    /// Says so in the log when the system takes nothing for long although there's something.
+    unsafe fn look(&self) {
+        let (gone, more) = { let g = self.ring.lock().unwrap(); (g.gone, !g.data.is_empty()) };
+        let mut s = self.stuck.lock().unwrap();
+        if s.0 != gone || !more { *s = (gone, 0); return }
+        s.1 += 1;
+        if s.1 == 20 && std::env::var_os("BRACKHORN_EXE_LOG").is_some() { if let Some(n) = self.ready() { eprintln!("the sound system takes nothing: it has room for {}, {:?} until it's heard, {} went", (self.server.lib.stream_writable_size)(n) as isize, self.delay(), gone); } }
+    }
+
     /// Every so often while it runs. False: it needs no more of this.
     fn tick(&self, up: bool) -> bool {
         unsafe {
@@ -481,7 +496,7 @@ impl Inner {
                 drop(g);
                 self.moved.notify_all();
                 if up { self.shut(); if self.open() && self.started.load(SeqCst) { let _l = self.server.lock(); self.pump(); self.cork(false); *b = None; } }
-            } else { *b = None; if self.started.load(SeqCst) && !self.record { let _l = self.server.lock(); self.pump(); } }
+            } else { *b = None; if self.started.load(SeqCst) && !self.record { let _l = self.server.lock(); self.pump(); self.look(); } }
         }
         if self.started.load(SeqCst) { if !self.record { tell(self.event.load(SeqCst)); } return true }
         let done = self.until.lock().unwrap().is_none_or(|t| t <= Instant::now());
@@ -544,7 +559,8 @@ impl Inner {
             if let Some(n) = self.ready() { self.server.forget((self.server.lib.stream_flush)(n, 0, std::ptr::null_mut())); }
             let mut g = self.ring.lock().unwrap();
             g.data.clear();
-            (g.gone, g.last, g.grabbed, g.lost) = (0, 0, 0, false);
+            (g.gone, g.ended, g.last, g.grabbed, g.lost) = (0, 0, 0, 0, false);
+            *self.end.lock().unwrap() = None;
         }
         self.moved.notify_all();
     }
@@ -563,7 +579,8 @@ impl Inner {
         let d = self.delay();
         let mut g = self.ring.lock().unwrap();
         let late = (d.as_nanos() as u64 * self.format.rate as u64 / 1_000_000_000) as u64;
-        let at = (g.gone / self.format.frame() as u64).saturating_sub(late);
+        let over = g.data.is_empty() && self.end.lock().unwrap().is_some_and(|e| e <= Instant::now());
+        let at = (g.gone / self.format.frame() as u64).saturating_sub(if over { 0 } else { late });
         g.last = g.last.max(at);
         g.last
     }

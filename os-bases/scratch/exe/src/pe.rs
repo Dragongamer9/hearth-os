@@ -1,8 +1,10 @@
-//! Windows' program files (PE32+, 64 bit): read, put in memory and connected, as "PE Format" in Microsoft's documentation says.
+//! Windows' program files (PE32+, 64 bit, and PE32, 32 bit): read, put in memory and connected, as "PE Format" in Microsoft's documentation says.
 
 use std::{collections::HashMap, path::{Path, PathBuf}, sync::Mutex};
 
-pub struct Pe { data: Vec<u8>, opt: usize, sections: Vec<Section>, pub base: u64, pub size: usize, pub entry: u32, pub stack: usize, pub dll: bool }
+pub struct Pe { data: Vec<u8>, opt: usize, sections: Vec<Section>, pub base: u64, pub size: usize, pub entry: u32, pub stack: usize, pub dll: bool, /// 32 bit
+    pub old: bool, /// one that can use all four GB
+    pub far: bool }
 struct Section { at: usize, size: usize, from: usize, len: usize, flags: u32 }
 
 fn part<const N: usize>(d: &[u8], o: usize) -> Option<[u8; N]> { d.get(o..o.checked_add(N)?)?.try_into().ok() }
@@ -24,15 +26,15 @@ impl Pe {
         let pe = u32_at(&data, 0x3c).ok_or_else(bad)? as usize;
         if data.get(pe..).and_then(|d| d.get(..4)) != Some(b"PE\0\0") { return Err("it's a program for DOS or for very old Windows".into()) }
         let opt = pe + 24;
-        match (u16_at(&data, pe + 4), u16_at(&data, opt)) {
-            (Some(0x8664), Some(0x20b)) => {}
-            (Some(0x14c), _) => return Err("it's a 32 bit program, which our own runner can't do yet".into()),
+        let old = match (u16_at(&data, pe + 4), u16_at(&data, opt)) {
+            (Some(0x8664), Some(0x20b)) => false,
+            (Some(0x14c), Some(0x10b)) => true,
             (Some(0xaa64), _) => return Err("it's for PCs with an ARM processor".into()),
             _ => return Err(bad()),
-        }
+        };
         let two = |o| u16_at(&data, o).ok_or_else(bad);
         let four = |o| u32_at(&data, o).ok_or_else(bad);
-        let eight = |o| u64_at(&data, o).ok_or_else(bad);
+        let long = |o| if old { u32_at(&data, o).map(u64::from) } else { u64_at(&data, o) }.ok_or_else(bad);
         let size = (four(opt + 56)? as usize).next_multiple_of(4096);
         if size == 0 || size > 1 << 31 { return Err(bad()) }
         let table = opt + two(pe + 20)? as usize;
@@ -45,14 +47,19 @@ impl Pe {
             if at.checked_add(all).is_none_or(|e| e > size) || (len > 0 && from > data.len()) { return Err(bad()) }
             sections.push(Section { at, size: all, from, len: len.min(all).min(data.len().saturating_sub(from)), flags });
         }
-        Ok(Pe { base: eight(opt + 24)?, size, entry: four(opt + 16)?, stack: eight(opt + 72)? as usize, dll: two(pe + 22)? & 0x2000 != 0, opt, sections, data })
+        Ok(Pe { old, far: two(pe + 22)? & 0x20 != 0, base: long(opt + if old { 28 } else { 24 })?, size, entry: four(opt + 16)?, stack: long(opt + 72)? as usize, dll: two(pe + 22)? & 0x2000 != 0, opt, sections, data })
     }
 
     fn dir(&self, n: usize) -> (usize, usize) {
-        if u32_at(&self.data, self.opt + 108).unwrap_or(0) as usize <= n { return (0, 0) }
-        let o = self.opt + 112 + n * 8;
+        let at = self.opt + if self.old { 92 } else { 108 };
+        if u32_at(&self.data, at).unwrap_or(0) as usize <= n { return (0, 0) }
+        let o = at + 4 + n * 8;
         (u32_at(&self.data, o).unwrap_or(0) as usize, u32_at(&self.data, o + 4).unwrap_or(0) as usize)
     }
+
+    /// How long an address is in it, and one that's in it.
+    fn long(&self) -> usize { if self.old { 4 } else { 8 } }
+    fn long_at(&self, m: &[u8], o: usize) -> Option<u64> { if self.old { u32_at(m, o).map(u64::from) } else { u64_at(m, o) } }
 
     /// The program the way it is in memory.
     fn image(&self) -> Vec<u8> {
@@ -71,9 +78,10 @@ impl Pe {
             if name == 0 || first == 0 { break }
             let from = if names == 0 { first } else { names } as usize;
             let mut all = Vec::new();
+            let long = self.long();
             for i in 0.. {
-                let Some(v) = u64_at(m, from + i * 8).filter(|v| *v != 0) else { break };
-                all.push((if v >> 63 == 1 { Asked::Number(v as u16) } else { Asked::Name(text(m, v as usize + 2)) }, first as usize + i * 8));
+                let Some(v) = self.long_at(m, from + i * long).filter(|v| *v != 0) else { break };
+                all.push((if v >> (long * 8 - 1) == 1 { Asked::Number(v as u16) } else { Asked::Name(text(m, v as usize + 2)) }, first as usize + i * long));
             }
             out.push((text(m, name as usize), all));
             d += 20;
@@ -95,11 +103,12 @@ const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcrunt
 fn is_ours(dll: &str) -> bool { dll.starts_with("api-ms-win-") || matches!(dll, "kernelbase" | "msvcrt") || OURS.contains(&dll) }
 
 fn ours(name: &str) -> Option<usize> {
-    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::com::find(name)).or_else(|| crate::sound::find(name)).or_else(|| crate::pad::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
+    if crate::old::on() { return crate::old::stub(name) }
+    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::com::find(name)).or_else(|| crate::sound::find(name)).or_else(|| crate::pad::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
 }
 
 /// One that's asked for by its number in that .dll.
-fn by_number(dll: &str, n: u16) -> Option<usize> { ours(crate::com::numbered(dll, n)?) }
+fn by_number(dll: &str, n: u16) -> Option<usize> { ours(crate::old::by_number(dll, n)?) }
 
 /// The program's own .dll beside it, or else a finished one of somebody else's that sits on top of ours (the folder BRACKHORN_DLLS names).
 pub fn beside(folder: &Path, dll: &str) -> Option<PathBuf> {
@@ -119,7 +128,7 @@ pub fn missing(file: &Path) -> Result<Vec<(String, String)>, String> {
             let d = plain(&dll);
             if let Some(own) = (!is_ours(&d)).then(|| beside(f.parent().unwrap_or(Path::new(".")), &d)).flatten() { todo.push(own); continue }
             for (a, _) in asked {
-                if !(match &a { Asked::Name(n) => ours(n), Asked::Number(n) => by_number(&d, *n) }).is_some() { out.push((d.clone(), a.said())); }
+                if !(if pe.old { crate::old::has(&d, &a) } else { match &a { Asked::Name(n) => ours(n), Asked::Number(n) => by_number(&d, *n) }.is_some() }) { out.push((d.clone(), a.said())); }
             }
         }
         seen.push(f);
@@ -168,7 +177,7 @@ pub fn address(base: usize, a: &Asked) -> Option<usize> {
     let found = {
         let m = MODULES.lock().unwrap();
         let m = m.iter().find(|m| m.base == base)?;
-        match a { Asked::Name(n) => m.names.get(n), Asked::Number(n) => m.numbers.get(&(*n as u32)) }.copied()
+        match a { Asked::Name(n) => m.names.get(n).or_else(|| crate::old::on().then(|| m.names.iter().find(|x| crate::old::undecorated(x.0) == crate::old::undecorated(n)).map(|x| x.1)).flatten()), Asked::Number(n) => m.numbers.get(&(*n as u32)) }.copied()
     };
     found
 }
@@ -179,6 +188,7 @@ const PAGE: usize = 4096;
 pub fn load(file: &Path, new: &mut Vec<usize>) -> Result<usize, String> {
     if let Some(m) = MODULES.lock().unwrap().iter().find(|m| m.path == file) { return Ok(m.base) }
     let pe = Pe::read(std::fs::read(file).map_err(|e| e.to_string())?)?;
+    if pe.old != crate::old::on() { return Err(format!("it's for {} bit programs, and this is another kind", if pe.old { 32 } else { 64 })) }
     let mut m = pe.image();
     let rw = libc::PROT_READ | libc::PROT_WRITE;
     let how = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS;
@@ -231,21 +241,22 @@ pub fn load(file: &Path, new: &mut Vec<usize>) -> Result<usize, String> {
     let (t, _) = pe.dir(9);
     let tls = (t != 0).then(|| {
         static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let v = |o| u64_at(&m, t + o).unwrap_or(0);
+        let long = pe.long();
+        let v = |n| pe.long_at(&m, t + n * long).unwrap_or(0);
         let index = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let (from, to, place, calls, zeros) = (v(0), v(8), inner(v(16)), v(24) as usize, u32_at(&m, t + 32).unwrap_or(0) as usize);
+        let (from, to, place, calls, zeros) = (v(0), v(1), inner(v(2)), v(3) as usize, u32_at(&m, t + 4 * long).unwrap_or(0) as usize);
         (Tls { from: from as usize, len: to.saturating_sub(from) as usize, zeros, index, calls }, place)
     });
     let tls = tls.map(|(t, place)| { if let Some(s) = m.get_mut(place..place + 4) { s.copy_from_slice(&t.index.to_le_bytes()); } t });
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    MODULES.lock().unwrap().push(Module { base, size: pe.size, name, path: file.into(), entry: if pe.entry == 0 { 0 } else { base + pe.entry as usize }, stack: pe.stack, dll: pe.dll, names, numbers, tls, notes: { let (at, n) = pe.dir(3); if at == 0 { (0, 0) } else { (base + at, n / 12) } } });
+    MODULES.lock().unwrap().push(Module { base, size: pe.size, name, path: file.into(), entry: if pe.entry == 0 { 0 } else { crate::old::back(base + pe.entry as usize) }, stack: pe.stack, dll: pe.dll, names, numbers, tls, notes: { let (at, n) = pe.dir(3); if at == 0 || pe.old { (0, 0) } else { (base + at, n / 12) } } });
     // What it asks for, its own .dlls first put in memory themselves.
     for (dll, asked) in pe.imports(&m) {
         let d = plain(&dll);
         let from = match beside(file.parent().unwrap_or(Path::new(".")), &d).filter(|_| !is_ours(&d)) { Some(own) => Some(load(&own, new).map_err(|e| format!("{dll}: {e}"))?), None => is_ours(&d).then(|| our_page(&d)) };
         for (a, place) in asked {
             let to = from.and_then(|b| address(b, &a)).filter(|a| *a != 0).unwrap_or_else(|| not_here(&dll, &a.said()));
-            if let Some(s) = m.get_mut(place..place + 8) { s.copy_from_slice(&(to as u64).to_le_bytes()); }
+            if let Some(s) = m.get_mut(place..place + pe.long()) { s.copy_from_slice(&(to as u64).to_le_bytes()[..pe.long()]); }
         }
     }
     for (number, to) in onwards {
@@ -283,7 +294,8 @@ pub unsafe fn tell(only: Option<&[usize]>, why: u32) {
     for (base, entry, calls, dll) in all {
         if calls != 0 {
             let mut c = calls as *const usize;
-            while *c != 0 { let f: extern "win64" fn(usize, u32, usize) = std::mem::transmute(*c); f(base, why, 0); c = c.add(1); }
+            if crate::old::on() { let mut c = calls as *const u32; while *c != 0 { let f: extern "win64" fn(usize, u32, usize) = std::mem::transmute(crate::old::back(*c as usize)); f(base, why, 0); c = c.add(1); } }
+            else { while *c != 0 { let f: extern "win64" fn(usize, u32, usize) = std::mem::transmute(*c); f(base, why, 0); c = c.add(1); } }
         }
         if dll && entry != 0 { let f: extern "win64" fn(usize, u32, usize) -> i32 = std::mem::transmute(entry); f(base, why, 0); }
     }
@@ -291,6 +303,7 @@ pub unsafe fn tell(only: Option<&[usize]>, why: u32) {
 
 /// An address for what isn't here: whoever calls it is told what it was, by name.
 fn not_here(dll: &str, name: &str) -> usize {
+    if crate::old::on() { return crate::old::not_here(dll, name) }
     static ROOM: Mutex<(usize, usize)> = Mutex::new((0, 65536));      // (where it is, how much of it is used)
     let what = Box::leak(Box::new(format!("{name} ({dll})"))) as *const String as u64;
     let mut r = ROOM.lock().unwrap();
@@ -325,7 +338,9 @@ mod tests {
         d[0x3c] = 0x80;
         d[0x80..0x84].copy_from_slice(b"PE\0\0");
         d[0x84..0x86].copy_from_slice(&0x14cu16.to_le_bytes());
-        assert!(Pe::read(d.clone()).is_err_and(|e| e.contains("32 bit")));
+        assert!(Pe::read(d.clone()).is_err());
+        d[0x98..0x9a].copy_from_slice(&0x10bu16.to_le_bytes());
+        for n in 0..d.len() { assert!(Pe::read(d[..n].to_vec()).is_err()); }
         // cut anywhere, it never goes past the end
         d[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
         d[0x86] = 9;

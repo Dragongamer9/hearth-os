@@ -3,7 +3,7 @@
 use std::{collections::VecDeque, sync::{atomic::{AtomicBool, AtomicU32, Ordering::*}, Arc, Condvar, Mutex}, time::{Duration, Instant}};
 
 use super::{format, pulse::{self, tell, Device, Format, Stream}};
-use crate::{com, k32, path, run, win::*};
+use crate::{com::{self, long, word}, k32, old, path, run, win::*};
 
 const BAD_DEVICE: u32 = 2;
 const BAD_HANDLE: u32 = 5;
@@ -15,8 +15,17 @@ const BAD_FORMAT: u32 = 32;
 const STILL: u32 = 33;
 const NOT_PREPARED: u32 = 34;
 
-#[repr(C)]
-pub struct Header { data: usize, len: u32, recorded: u32, user: usize, flags: u32, loops: u32, next: usize, more: usize }
+/// A WAVEHDR of the program's: where the sound is, how long, how much was recorded, a word of its own, flags, how often around.
+#[derive(Clone, Copy)]
+struct Wh(usize);
+impl Wh {
+    unsafe fn data(self) -> usize { word(self.0) }
+    fn four(self, n: usize) -> *mut u32 { (self.0 + long() + n) as *mut u32 }
+    unsafe fn len(self) -> usize { *self.four(0) as usize }
+    fn recorded(self) -> *mut u32 { self.four(4) }
+    fn flags(self) -> *mut u32 { self.four(8 + long()) }
+    unsafe fn loops(self) -> u32 { *self.four(12 + long()) }
+}
 const DONE: u32 = 1;
 const PREPARED: u32 = 2;
 const LOOP: u32 = 4;
@@ -69,6 +78,7 @@ unsafe fn open(out: *mut Handle, id: u32, p: *const u8, to: usize, with: usize, 
     if !matches!(how, 0 | 0x1_0000 | 0x2_0000 | 0x3_0000 | 0x5_0000) { return BAD_FLAG }
     let each = f.rate.div_ceil(100);
     let name = d.filter(|_| id != 0).map(|d| d.name.clone());
+    let to = if how == 0x3_0000 { old::back(to) } else { to };
     let Some(stream) = Stream::new(f, each as usize * if record { 100 } else { 3 }, each, record, false, name) else { return 4 };
     let l = Arc::new(Line { stream, q: Mutex::default(), more: Condvar::new(), tell: Tell { how, to, with }, h: Mutex::new(0), record, n: id, volume: AtomicU32::new(u32::MAX) });
     let h = { let mut a = LINES.lock().unwrap(); let i = a.iter().position(Option::is_none).unwrap_or(a.len()); if i == a.len() { a.push(Some(l.clone())); } else { a[i] = Some(l.clone()); } FIRST + i * 16 };
@@ -84,8 +94,8 @@ unsafe fn open(out: *mut Handle, id: u32, p: *const u8, to: usize, with: usize, 
 impl Line {
     /// Gives a block back to the program. Nothing is locked: it may give the next one from inside this.
     unsafe fn back(&self, b: usize) {
-        let x = b as *mut Header;
-        (*x).flags = (*x).flags & !QUEUED | DONE;
+        let f = Wh(b).flags();
+        *f = *f & !QUEUED | DONE;
         self.tell.say(*self.h.lock().unwrap(), if self.record { 0x3c0 } else { 0x3bd }, b);
     }
     /// Gives the system what it has room for, and says which blocks are finished.
@@ -93,17 +103,17 @@ impl Line {
         let mut q = self.q.lock().unwrap();
         let frame = self.stream.format.frame();
         while q.next < q.blocks.len() {
-            let (i, h) = (q.next, &*(q.blocks[q.next].at as *const Header));
-            if h.flags & LOOP != 0 && q.back.is_none() && q.done == 0 { q.back = Some((i, h.loops.max(1))); }
-            let len = h.len as usize / frame * frame;
-            let b = std::slice::from_raw_parts((h.data + q.done) as *const u8, len - q.done.min(len));
+            let (i, h) = (q.next, Wh(q.blocks[q.next].at));
+            if *h.flags() & LOOP != 0 && q.back.is_none() && q.done == 0 { q.back = Some((i, h.loops().max(1))); }
+            let len = h.len() / frame * frame;
+            let b = std::slice::from_raw_parts((h.data() + q.done) as *const u8, len - q.done.min(len));
             let n = if b.is_empty() { 0 } else { self.stream.write(b) * frame };
             q.done += n;
             q.sent += n as u64;
             if q.done < len { break }
             q.done = 0;
             // Around again, or on: whatever was played before this point is finished when it has been heard.
-            if h.flags & LOOP_END != 0 { if let Some((from, times)) = q.back { if times > 1 { q.back = Some((from, times - 1)); q.next = from; continue } q.back = None; } }
+            if *h.flags() & LOOP_END != 0 { if let Some((from, times)) = q.back { if times > 1 { q.back = Some((from, times - 1)); q.next = from; continue } q.back = None; } }
             q.next += 1;
             if q.back.is_none() { let (end, n) = (q.sent, q.next); for b in q.blocks.iter_mut().take(n) { b.end.get_or_insert(end); } }
         }
@@ -154,27 +164,28 @@ unsafe extern "win64" fn recording(me: usize) -> u32 {
             let mut q = l.q.lock().unwrap();
             let Some(b) = q.blocks.front() else { continue };
             if q.paused { continue }
-            let (at, h) = (b.at, &mut *(b.at as *mut Header));
-            let (data, _, _) = l.stream.read((h.len as usize - q.done) / frame);
-            std::ptr::copy_nonoverlapping(data.as_ptr(), (h.data + q.done) as *mut u8, data.len());
+            let (at, h) = (b.at, Wh(b.at));
+            let (data, _, _) = l.stream.read((h.len() - q.done) / frame);
+            std::ptr::copy_nonoverlapping(data.as_ptr(), (h.data() + q.done) as *mut u8, data.len());
             q.done += data.len();
             q.sent += data.len() as u64;
-            h.recorded = q.done as u32;
-            (h.len as usize - q.done < frame).then(|| { q.blocks.pop_front(); q.done = 0; at })
+            *h.recorded() = q.done as u32;
+            (h.len() - q.done < frame).then(|| { q.blocks.pop_front(); q.done = 0; at })
         };
         if let Some(b) = full { l.back(b); }
     }
 }
 
-unsafe fn prepare(h: *mut Header, n: u32) -> u32 { if h.is_null() || (n as usize) < 32 { return BAD_PARAMETER } (*h).flags = (*h).flags & !DONE | PREPARED; 0 }
-unsafe fn unprepare(h: *mut Header) -> u32 { if h.is_null() { return BAD_PARAMETER } if (*h).flags & QUEUED != 0 { return STILL } (*h).flags &= !PREPARED; 0 }
-unsafe fn give(l: &Line, h: *mut Header) -> u32 {
-    if h.is_null() { return BAD_PARAMETER }
-    if (*h).flags & PREPARED == 0 { return NOT_PREPARED }
-    if (*h).flags & QUEUED != 0 { return STILL }
-    (*h).flags = (*h).flags & !DONE | QUEUED;
-    if l.record { (*h).recorded = 0; }
-    l.q.lock().unwrap().blocks.push_back(Block { at: h as usize, end: None });
+unsafe fn prepare(h: usize, n: u32) -> u32 { if h == 0 || (n as usize) < 24 + long() { return BAD_PARAMETER } let f = Wh(h).flags(); *f = *f & !DONE | PREPARED; 0 }
+unsafe fn unprepare(h: usize) -> u32 { if h == 0 { return BAD_PARAMETER } let f = Wh(h).flags(); if *f & QUEUED != 0 { return STILL } *f &= !PREPARED; 0 }
+unsafe fn give(l: &Line, h: usize) -> u32 {
+    if h == 0 { return BAD_PARAMETER }
+    let f = Wh(h).flags();
+    if *f & PREPARED == 0 { return NOT_PREPARED }
+    if *f & QUEUED != 0 { return STILL }
+    *f = *f & !DONE | QUEUED;
+    if l.record { *Wh(h).recorded() = 0; }
+    l.q.lock().unwrap().blocks.push_back(Block { at: h, end: None });
     l.more.notify_all();
     0
 }
@@ -293,8 +304,8 @@ pub struct Chunk { id: u32, size: u32, kind: u32, data: u32, flags: u32 }
 pub struct Info { flags: u32, way: u32, f: usize, error: u32, task: usize, size: i32, buffer: usize, next: usize, end: usize, end_write: usize, at: i32, disk: i32, more: [u32; 3], x: [u32; 2], h: usize }
 unsafe fn open_riff(name: String, i: *mut Info, flags: u32) -> Handle {
     let mem = u32::from_le_bytes(*b"MEM ");
-    let b = if name.is_empty() && !i.is_null() && (*i).way == mem && (*i).buffer != 0 { Some(std::slice::from_raw_parts((*i).buffer as *const u8, (*i).size.max(0) as usize).to_vec()) } else if flags & 0x1003 != 0 { None } else { std::fs::read(path::real(&name)).ok() };
-    let Some(b) = b else { if !i.is_null() { (*i).error = 257; } return 0 };
+    let b = if name.is_empty() && !i.is_null() && *(i as *const u32).add(1) == mem && word(i as usize + if long() == 4 { 24 } else { 40 }) != 0 { let n = *((i as usize + if long() == 4 { 20 } else { 32 }) as *const i32); Some(std::slice::from_raw_parts(word(i as usize + if long() == 4 { 24 } else { 40 }) as *const u8, n.max(0) as usize).to_vec()) } else if flags & 0x1003 != 0 { None } else { std::fs::read(path::real(&name)).ok() };
+    let Some(b) = b else { if !i.is_null() { *((i as usize + if long() == 4 { 12 } else { 16 }) as *mut u16) = 257; } return 0 };
     let mut r = RIFFS.lock().unwrap();
     r.push(Some(Box::new(Riff { b, at: 0 })));
     r.len() * 16
@@ -334,9 +345,9 @@ win! {
     fn waveOutGetDevCapsA(id: usize, out: *mut u8, n: u32) -> u32 { about(id, out, n, false, false) }
     fn waveOutOpen(out: *mut Handle, id: u32, p: *const u8, to: usize, with: usize, flags: u32) -> u32 { open(out, id, p, to, with, flags, false) }
     fn waveOutClose(h: Handle) -> u32 { shut(h, false) }
-    fn waveOutPrepareHeader(h: Handle, b: *mut Header, n: u32) -> u32 { if line(h, false).is_none() { BAD_HANDLE } else { prepare(b, n) } }
-    fn waveOutUnprepareHeader(h: Handle, b: *mut Header, n: u32) -> u32 { if line(h, false).is_none() { BAD_HANDLE } else { unprepare(b) } }
-    fn waveOutWrite(h: Handle, b: *mut Header, n: u32) -> u32 { match line(h, false) { Some(l) => give(&l, b), None => BAD_HANDLE } }
+    fn waveOutPrepareHeader(h: Handle, b: usize, n: u32) -> u32 { if line(h, false).is_none() { BAD_HANDLE } else { prepare(b, n) } }
+    fn waveOutUnprepareHeader(h: Handle, b: usize, n: u32) -> u32 { if line(h, false).is_none() { BAD_HANDLE } else { unprepare(b) } }
+    fn waveOutWrite(h: Handle, b: usize, n: u32) -> u32 { match line(h, false) { Some(l) => give(&l, b), None => BAD_HANDLE } }
     fn waveOutPause(h: Handle) -> u32 { let Some(l) = line(h, false) else { return BAD_HANDLE }; l.q.lock().unwrap().paused = true; l.stream.stop(); 0 }
     fn waveOutRestart(h: Handle) -> u32 { let Some(l) = line(h, false) else { return BAD_HANDLE }; l.q.lock().unwrap().paused = false; l.more.notify_all(); 0 }
     fn waveOutReset(h: Handle) -> u32 {
@@ -376,9 +387,9 @@ win! {
     fn waveInGetDevCapsA(id: usize, out: *mut u8, n: u32) -> u32 { about(id, out, n, true, false) }
     fn waveInOpen(out: *mut Handle, id: u32, p: *const u8, to: usize, with: usize, flags: u32) -> u32 { let r = open(out, id, p, to, with, flags, true); if r == 0 && flags & 1 == 0 { if let Some(l) = line(*out, true) { l.q.lock().unwrap().paused = true; } } r }
     fn waveInClose(h: Handle) -> u32 { shut(h, true) }
-    fn waveInPrepareHeader(h: Handle, b: *mut Header, n: u32) -> u32 { if line(h, true).is_none() { BAD_HANDLE } else { prepare(b, n) } }
-    fn waveInUnprepareHeader(h: Handle, b: *mut Header, n: u32) -> u32 { if line(h, true).is_none() { BAD_HANDLE } else { unprepare(b) } }
-    fn waveInAddBuffer(h: Handle, b: *mut Header, n: u32) -> u32 { match line(h, true) { Some(l) => give(&l, b), None => BAD_HANDLE } }
+    fn waveInPrepareHeader(h: Handle, b: usize, n: u32) -> u32 { if line(h, true).is_none() { BAD_HANDLE } else { prepare(b, n) } }
+    fn waveInUnprepareHeader(h: Handle, b: usize, n: u32) -> u32 { if line(h, true).is_none() { BAD_HANDLE } else { unprepare(b) } }
+    fn waveInAddBuffer(h: Handle, b: usize, n: u32) -> u32 { match line(h, true) { Some(l) => give(&l, b), None => BAD_HANDLE } }
     fn waveInStart(h: Handle) -> u32 { let Some(l) = line(h, true) else { return BAD_HANDLE }; l.stream.start(); l.q.lock().unwrap().paused = false; l.more.notify_all(); 0 }
     fn waveInStop(h: Handle) -> u32 {
         let Some(l) = line(h, true) else { return BAD_HANDLE };
@@ -444,7 +455,7 @@ win! {
         if ms == 0 || f == 0 { return 0 }
         let id = NEXT.fetch_add(1, SeqCst);
         let off = Arc::new((Mutex::new(false), Condvar::new()));
-        let b = Box::into_raw(Box::new(Beat { id, every: Duration::from_millis(ms as u64), again: flags & 1 != 0, how: flags & 0x30, f, with, off: off.clone() })) as usize;
+        let b = Box::into_raw(Box::new(Beat { id, every: Duration::from_millis(ms as u64), again: flags & 1 != 0, how: flags & 0x30, f: if flags & 0x30 == 0 { old::back(f) } else { f }, with, off: off.clone() })) as usize;
         TIMERS.lock().unwrap().push(Timer { id, off });
         if run::thread(beating as *const () as usize, b, 0, |_| {}, |_| {}).is_err() { TIMERS.lock().unwrap().retain(|t| t.id != id); drop(Box::from_raw(b as *mut Beat)); return 0 }
         id

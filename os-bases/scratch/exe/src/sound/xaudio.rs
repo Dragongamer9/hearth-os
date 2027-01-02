@@ -8,6 +8,7 @@ use super::pulse;
 use crate::{com::*, pe::{self, Asked}, run};
 
 fn place() -> Option<PathBuf> {
+    if crate::old::on() { return None }
     let beside = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.parent()?.join("share/brackhorn/windows")));
     std::env::var_os("BRACKHORN_DLLS").map(PathBuf::from).into_iter().chain(beside).chain([PathBuf::from("/usr/share/brackhorn/windows")]).map(|d| d.join("FAudio.dll")).find(|f| f.is_file())
 }

@@ -1,14 +1,16 @@
 //! Controllers as Linux has them (evdev): found, plugged in and out, read, and shaken. `xinput.rs` and `dinput.rs` show them to programs.
 //! Whoever sits at the PC may read game controllers without being root; keyboards and mice nobody may read this way, and we don't try.
 
-use std::{fs::File, io::Write, os::{fd::AsRawFd, unix::fs::{MetadataExt, OpenOptionsExt}}, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{collections::VecDeque, fs::File, io::Write, os::{fd::AsRawFd, unix::fs::{MetadataExt, OpenOptionsExt}}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
+mod dinput;
 pub mod xinput;
 
 use crate::com::{Guid, Maker};
 
-pub fn class(c: &Guid) -> Option<Maker> { None }
-pub fn find(name: &str) -> Option<usize> { xinput::find(name) }
+pub fn class(c: &Guid) -> Option<Maker> { dinput::class(c) }
+pub fn find(name: &str) -> Option<usize> { xinput::find(name).or_else(|| dinput::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { xinput::sig(name).or_else(|| dinput::sig(name)) }
 
 /// How far an axis goes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,7 +33,10 @@ impl State {
     }
 }
 
-pub struct Inner { file: File, pub state: State, effect: i16, shaken: (u16, u16), pub changes: u32, pub gone: bool }
+/// One change: how many there were before it, when (ms), and what Linux said.
+#[derive(Clone, Copy)]
+pub struct Change { pub n: u64, pub when: u32, pub kind: u16, pub code: u16, pub value: i32 }
+pub struct Inner { log: VecDeque<Change>, told: u64, file: File, pub state: State, effect: i16, shaken: (u16, u16), pub changes: u32, pub gone: bool }
 pub struct Pad { pub path: String, pub name: String, pub bus: u16, pub vendor: u16, pub product: u16, pub keys: Vec<u16>, pub axes: Vec<Axis>, pub shakes: bool, pub gamepad: bool, pub slot: usize, sys: String, inner: Mutex<Inner> }
 
 fn ask(read: bool, n: u32, size: usize) -> libc::c_ulong { ((if read { 2u32 } else { 1 }) << 30 | (size as u32) << 16 | 0x45 << 8 | n) as libc::c_ulong }
@@ -57,7 +62,7 @@ impl Pad {
             let mut state = State::default();
             let axes = codes.into_iter().map(|c| { let mut a = [0i32; 6]; libc::ioctl(fd, ask(true, 0x40 + c as u32, 24), a.as_mut_ptr()); state.axes[c as usize] = a[0]; Axis { code: c, least: a[1], most: a[2] } }).collect();
             let shakes = writes && listed(&bits(fd, 0x35)).any(|e| e == 0x50);
-            let p = Pad { sys: format!("/sys/class/input/{}/device/device", path.rsplit('/').next().unwrap_or("")), path, name: String::from_utf8_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(0)]).into_owned(), bus: id[0], vendor: id[1], product: id[2], keys: keys.into_iter().filter(|k| *k >= 0x100).collect(), axes, shakes, gamepad, slot: usize::MAX, inner: Mutex::new(Inner { file, state, effect: -1, shaken: (0, 0), changes: 1, gone: false }) };
+            let p = Pad { sys: format!("/sys/class/input/{}/device/device", path.rsplit('/').next().unwrap_or("")), path, name: String::from_utf8_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(0)]).into_owned(), bus: id[0], vendor: id[1], product: id[2], keys: keys.into_iter().filter(|k| *k >= 0x100).collect(), axes, shakes, gamepad, slot: usize::MAX, inner: Mutex::new(Inner { log: VecDeque::new(), told: 0, file, state, effect: -1, shaken: (0, 0), changes: 1, gone: false }) };
             p.again(&mut p.inner.lock().unwrap());
             Found::Pad(Box::new(p))
         }
@@ -68,8 +73,10 @@ impl Pad {
         libc::ioctl(fd, ask(true, 0x18, 96), i.state.keys.as_mut_ptr());
         for a in &self.axes { let mut v = [0i32; 6]; if libc::ioctl(fd, ask(true, 0x40 + a.code as u32, 24), v.as_mut_ptr()) >= 0 { i.state.axes[a.code as usize] = v[0]; } }
     }
-    /// How it is now, and how often it has changed. None: it's unplugged. `each` hears of every single change.
-    pub fn now(&self, mut each: impl FnMut(u16, u16, i32)) -> Option<(State, u32)> {
+    /// Everything since the change numbered `from`, as far as it's still known, and the number the next one gets. Several can read along this way.
+    pub fn since(&self, from: u64) -> (Vec<Change>, u64) { let i = self.inner.lock().unwrap(); (i.log.iter().filter(|c| c.n >= from).copied().collect(), i.told) }
+    /// How it is now, and how often it has changed. None: it's unplugged.
+    pub fn now(&self) -> Option<(State, u32)> {
         let mut i = self.inner.lock().unwrap();
         if i.gone { return None }
         #[repr(C)]
@@ -81,7 +88,7 @@ impl Pad {
             if n <= 0 { if n < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ENODEV) { i.gone = true; return None } break }
             for e in &b[..n as usize / size_of::<Event>()] {
                 if !i.state.take(e.kind, e.code, e.value) { unsafe { self.again(&mut i); } }
-                if matches!(e.kind, 1 | 3) { i.changes = i.changes.wrapping_add(1); each(e.kind, e.code, e.value); }
+                if matches!(e.kind, 1 | 3) { i.changes = i.changes.wrapping_add(1); let c = Change { n: i.told, when: unsafe { crate::k32::GetTickCount() }, kind: e.kind, code: e.code, value: e.value }; i.told += 1; if i.log.len() >= 1024 { i.log.pop_front(); } i.log.push_back(c); }
             }
         }
         Some((i.state.clone(), i.changes))
@@ -115,7 +122,7 @@ impl Pad {
 
 #[cfg(test)]
 impl Pad {
-    fn test(vendor: u16, axes: Vec<Axis>) -> Pad { Pad { path: String::new(), name: "test".into(), bus: 3, vendor, product: 1, keys: Vec::new(), axes, shakes: false, gamepad: true, slot: 0, sys: String::new(), inner: Mutex::new(Inner { file: File::open("/dev/null").unwrap(), state: State::default(), effect: -1, shaken: (0, 0), changes: 0, gone: false }) } }
+    fn test(vendor: u16, axes: Vec<Axis>) -> Pad { Pad { path: String::new(), name: "test".into(), bus: 3, vendor, product: 1, keys: Vec::new(), axes, shakes: false, gamepad: true, slot: 0, sys: String::new(), inner: Mutex::new(Inner { log: VecDeque::new(), told: 0, file: File::open("/dev/null").unwrap(), state: State::default(), effect: -1, shaken: (0, 0), changes: 0, gone: false }) } }
 }
 
 struct Known { all: Vec<Arc<Pad>>, others: Vec<(String, i64, i64)>, looked: Option<Instant> }
@@ -130,7 +137,7 @@ pub fn all() -> Vec<Arc<Pad>> {
         let there: Vec<(String, i64, i64)> = std::fs::read_dir("/dev/input").into_iter().flatten().flatten().filter_map(|e| { let n = e.file_name().into_string().ok()?; let m = n.starts_with("event").then(|| e.metadata().ok())??; Some((n, m.ctime(), m.ctime_nsec())) }).collect();
         // (one that left while nobody asked, and another that has its name now)
         let was = k.all.clone();
-        for p in &was { if p.now(|_, _, _| {}).is_none() { k.all.retain(|x| !Arc::ptr_eq(x, p)); } }
+        for p in &was { if p.now().is_none() { k.all.retain(|x| !Arc::ptr_eq(x, p)); } }
         k.others.retain(|o| there.contains(o));
         let mut new: Vec<_> = there.into_iter().filter(|t| !k.others.contains(t) && !k.all.iter().any(|p| p.path.ends_with(&format!("/{}", t.0)))).collect();
         new.sort_by_key(|t| t.0[5..].parse::<u32>().unwrap_or(0));

@@ -3,7 +3,7 @@
 use std::sync::{atomic::{AtomicBool, Ordering::*}, Mutex, Once, OnceLock};
 
 use super::{format, id_of, pulse::{self, Device, Format, Kind, Stream}, written};
-use crate::{com::{self, *}, k32, run, win::*};
+use crate::{com::{self, *}, k32, ole::{self, Variant}, run, win::*};
 
 const ENUMERATOR: Guid = guid("BCDE0395-E52F-467C-8E3D-C4579291692E");
 pub fn class(c: &Guid) -> Option<Maker> { (*c == ENUMERATOR).then_some(enumerator as Maker) }
@@ -110,8 +110,8 @@ impl Facts {
 face! { FACTS for Facts: [guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")] {
     fn GetCount(me, n: *mut u32) -> Hr { *n = KEYS.len() as u32; OK }
     fn GetAt(me, i: u32, k: *mut Key) -> Hr { match KEYS.get(i as usize) { Some(x) => { *k = *x; OK } None => ARGUMENT } }
-    fn GetValue(me, k: *const Key, out: *mut Variant) -> Hr { if k.is_null() || out.is_null() { return POINTER } *out = me.value(&*k); OK }
-    fn SetValue(me, k: *const Key, v: *const Variant) -> Hr { bad(0x8003_0005) }
+    fn GetValue(me, k: *const Key, out: *mut u8) -> Hr { if k.is_null() || out.is_null() { return POINTER } ole::set(out, &me.value(&*k)); OK }
+    fn SetValue(me, k: *const Key, v: *const u8) -> Hr { bad(0x8003_0005) }
     fn Commit(me) -> Hr { OK }
 } }
 

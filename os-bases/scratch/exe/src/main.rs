@@ -11,6 +11,8 @@ mod gdi;
 mod k32;
 mod more;
 mod net;
+mod old;
+mod ole;
 mod pad;
 mod path;
 mod pe;

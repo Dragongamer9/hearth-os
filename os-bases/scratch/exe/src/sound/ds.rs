@@ -91,9 +91,9 @@ fn in_space(t: &Three, e: &Ear, silent_far: bool) -> ([f32; 2], f32, f32) {
 fn amount(v: i32) -> f32 { if v <= -10000 { 0.0 } else { 10f32.powf(v.min(0) as f32 / 2000.0) } }
 
 /// A place in a sound the program wants to hear of (the last number there is: its end), and the event for it.
-#[repr(C)]
 #[derive(Clone, Copy)]
 struct Mark(u32, Handle);
+unsafe fn marks(n: u32, p: *const u8) -> Vec<Mark> { (0..n as usize).map(|i| { let a = p as usize + i * 2 * long(); Mark(*(a as *const u32), word(a + long())) }).collect() }
 struct State { plays: bool, again: bool, at: f64, since: f64, speed: f64, rate: u32, volume: i32, pan: i32, three: Three, marks: Vec<Mark>, ends: Option<u64> }
 struct Sound { card: Arc<Card>, memory: Arc<Memory>, format: Mutex<Format>, flags: u32, first: bool, st: Mutex<State> }
 
@@ -122,17 +122,18 @@ impl Card {
                 // (a sound that goes while we look at it says so itself: nothing may be locked then)
                 let all: Vec<Arc<Sound>> = { let mut a = self.all.lock().unwrap(); a.retain(|w| w.strong_count() > 0); a.iter().filter_map(Weak::upgrade).collect() };
                 let p: Vec<_> = all.into_iter().filter(|s| s.st.lock().unwrap().plays).collect();
-                if !p.is_empty() || !self.due.lock().unwrap().is_empty() { break p }
+                let heard = s.heard();
+                self.due.lock().unwrap().retain(|d| d.0 > heard || { tell(d.1); false });
+                if !p.is_empty() { break p }
+                // Nothing plays any more: first all of it is heard, then it's quiet here.
+                if s.running() && (s.waiting() > 0 || heard < *self.mixed.lock().unwrap() || !self.due.lock().unwrap().is_empty()) { std::thread::sleep(Duration::from_millis(3)); continue }
                 s.stop();
                 let mut n = self.rang.lock().unwrap();
                 while *n == seen { n = self.more.wait(n).unwrap(); }
             };
             s.start();
             // (only when all we gave is on its way: the less lies here, the sooner a sound is heard)
-            let free = s.wait(1, Duration::from_millis(4));
-            let heard = s.heard();
-            self.due.lock().unwrap().retain(|d| d.0 > heard || { tell(d.1); false });
-            if !free || playing.is_empty() { if playing.is_empty() { std::thread::sleep(Duration::from_millis(2)); } continue }
+            if !s.wait(1, Duration::from_millis(4)) { continue }
             room.fill(0.0);
             {
                 let ear = *self.ear.lock().unwrap();
@@ -258,8 +259,9 @@ face! { SOUNDS for Sounds: [SOUND[0], SOUND[1]] {
         if d.is_null() || out.is_null() { return ARGUMENT }
         *out = 0;
         let c = card!(me);
-        let (size, flags, len, p) = (*d, *d.add(1), *d.add(2) as usize, *(d.add(4) as *const usize) as *const u8);
-        if size != 24 && size != 40 { return ARGUMENT }
+        let (size, flags, len, p) = (*d as usize, *d.add(1), *d.add(2) as usize, word(d.add(4) as usize) as *const u8);
+        // (with or without the id for how it sounds in space)
+        if size != 16 + long() && size != 32 + long() { return ARGUMENT }
         if flags & 1 != 0 {
             if len != 0 || !p.is_null() { return ARGUMENT }
             let f = Format { kind: Kind::S16, rate: 48000, channels: 2, mask: 0 };
@@ -369,9 +371,9 @@ face! { BUFFER for Buffer: [guid("279AFA85-4981-11CE-A521-0020AF0BE560"), guid("
 } }
 
 face! { MARKS for Buffer: [guid("B0210783-89CD-11D0-AF08-00A0C925CD16")] {
-    fn SetNotificationPositions(me, n: u32, p: *const Mark) -> Hr {
+    fn SetNotificationPositions(me, n: u32, p: *const u8) -> Hr {
         if n > 0 && p.is_null() { return ARGUMENT }
-        let all: Vec<_> = (0..n as usize).map(|i| *p.add(i)).collect();
+        let all = marks(n, p);
         if all.iter().any(|m| m.0 != u32::MAX && m.0 as usize >= me.0.memory.len) { return ARGUMENT }
         let mut g = me.0.st.lock().unwrap();
         if g.plays { return NOT_THIS }
@@ -426,7 +428,7 @@ face! { RECORDER for Recorder: [RECORD] {
         if d.is_null() || out.is_null() { return ARGUMENT }
         *out = 0;
         let Some(name) = me.device.get() else { return NOT_BEGUN };
-        let (len, p) = (*d.add(2) as usize, *(d.add(4) as *const usize) as *const u8);
+        let (len, p) = (*d.add(2) as usize, word(d.add(4) as usize) as *const u8);
         let Some(f) = format(p) else { return BAD_FORMAT };
         if len < f.frame() || len > 0x0fff_ffff { return ARGUMENT }
         let Some(stream) = Stream::new(f, f.rate as usize, f.rate.div_ceil(100), true, false, name.clone()) else { return NO_DRIVER };
@@ -488,11 +490,11 @@ face! { TAKE for Take: [guid("B0210782-89CD-11D0-AF08-00A0C925CD16"), guid("0099
     fn GetFXStatus(me, n: u32, v: *mut u32) -> Hr { NOT_THIS }
 } }
 face! { TAKE_MARKS for Take: [guid("B0210783-89CD-11D0-AF08-00A0C925CD16")] {
-    fn SetNotificationPositions(me, n: u32, p: *const Mark) -> Hr { if n > 0 && p.is_null() { return ARGUMENT } me.0.st.lock().unwrap().marks = (0..n as usize).map(|i| *p.add(i)).collect(); OK }
+    fn SetNotificationPositions(me, n: u32, p: *const u8) -> Hr { if n > 0 && p.is_null() { return ARGUMENT } me.0.st.lock().unwrap().marks = marks(n, p); OK }
 } }
 
 /// Tells a program which devices there are, the usual one first and without an id. It stops when the program has seen enough.
-unsafe fn list(record: bool, wide: bool, f: usize, with: usize) -> Hr {
+unsafe fn list(record: bool, wide: bool, f: Back, with: usize) -> Hr {
     if f == 0 { return ARGUMENT }
     let f: extern "win64" fn(*const Guid, usize, usize, usize) -> i32 = std::mem::transmute(f);
     let all: Vec<Device> = pulse::server().map(|s| s.devices().all).unwrap_or_default().into_iter().filter(|d| d.record == record).collect();
@@ -518,12 +520,12 @@ unsafe fn begin_record(g: *const Guid, out: *mut usize) -> Hr {
 win! {
     fn DirectSoundCreate(g: *const Guid, out: *mut usize, outer: usize) -> Hr { begin(g, &SOUND[0], out) }
     fn DirectSoundCreate8(g: *const Guid, out: *mut usize, outer: usize) -> Hr { begin(g, &SOUND[1], out) }
-    fn DirectSoundEnumerateA(f: usize, with: usize) -> Hr { list(false, false, f, with) }
-    fn DirectSoundEnumerateW(f: usize, with: usize) -> Hr { list(false, true, f, with) }
+    fn DirectSoundEnumerateA(f: Back, with: usize) -> Hr { list(false, false, f, with) }
+    fn DirectSoundEnumerateW(f: Back, with: usize) -> Hr { list(false, true, f, with) }
     fn DirectSoundCaptureCreate(g: *const Guid, out: *mut usize, outer: usize) -> Hr { begin_record(g, out) }
     fn DirectSoundCaptureCreate8(g: *const Guid, out: *mut usize, outer: usize) -> Hr { begin_record(g, out) }
-    fn DirectSoundCaptureEnumerateA(f: usize, with: usize) -> Hr { list(true, false, f, with) }
-    fn DirectSoundCaptureEnumerateW(f: usize, with: usize) -> Hr { list(true, true, f, with) }
+    fn DirectSoundCaptureEnumerateA(f: Back, with: usize) -> Hr { list(true, false, f, with) }
+    fn DirectSoundCaptureEnumerateW(f: Back, with: usize) -> Hr { list(true, true, f, with) }
     fn GetDeviceID(g: *const Guid, out: *mut Guid) -> Hr {
         if g.is_null() || out.is_null() { return ARGUMENT }
         *out = *g;

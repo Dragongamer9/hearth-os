@@ -36,7 +36,7 @@ pub fn shown(p: &Pad, s: &State) -> Gamepad {
 /// The state, with the button in the middle only for those who know of it.
 fn state(n: u32, guide: bool) -> Result<(u32, Gamepad), u32> {
     if n > 3 { return Err(160) }
-    let (p, (s, k)) = pad(n).and_then(|p| { let s = p.now(|_, _, _| {})?; Some((p, s)) }).ok_or(NOT_THERE)?;
+    let (p, (s, k)) = pad(n).and_then(|p| { let s = p.now()?; Some((p, s)) }).ok_or(NOT_THERE)?;
     if !ON.load(SeqCst) { return Ok((k, Gamepad::default())) }
     let mut g = shown(&p, &s);
     if !guide { g.buttons &= !0x400; }
@@ -59,8 +59,8 @@ fn keys(g: &Gamepad) -> Vec<(u16, bool)> {
 static SAID: Mutex<[Vec<u16>; 4]> = Mutex::new([const { Vec::new() }; 4]);
 
 win! {
-    fn XInputGetState(n: u32, out: *mut (u32, Gamepad)) -> u32 { if out.is_null() { return 160 } match state(n, false) { Ok((k, g)) => { *(out as *mut u32) = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
-    fn XInputGetStateEx(n: u32, out: *mut (u32, Gamepad)) -> u32 { if out.is_null() { return 160 } match state(n, true) { Ok((k, g)) => { *(out as *mut u32) = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
+    fn XInputGetState(n: u32, out: *mut u32) -> u32 { if out.is_null() { return 160 } match state(n, false) { Ok((k, g)) => { *out = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
+    fn XInputGetStateEx(n: u32, out: *mut u32) -> u32 { if out.is_null() { return 160 } match state(n, true) { Ok((k, g)) => { *out = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
     fn XInputSetState(n: u32, v: *const [u16; 2]) -> u32 { if n > 3 || v.is_null() { return 160 } let Some(p) = pad(n) else { return NOT_THERE }; let [a, b] = if ON.load(SeqCst) { *v } else { [0, 0] }; if p.shake(a, b) { 0 } else { NOT_THERE } }
     fn XInputEnable(on: i32) { ON.store(on != 0, SeqCst); if on == 0 { for p in all() { p.shake(0, 0); } } }
     fn XInputGetCapabilities(n: u32, flags: u32, out: *mut u8) -> u32 {

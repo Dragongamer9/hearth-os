@@ -19,9 +19,9 @@
 //! The program's own objects are called with `ask!(object, number in the list, (types) -> type, values)`, and kept with `Theirs::keep(object)`.
 //! A class that `CoCreateInstance` should know: one line in `ours()` below.
 
-use std::{ops::Deref, sync::{atomic::{AtomicU32, Ordering::*}, Mutex}};
+use std::{ops::Deref, sync::{atomic::{AtomicU32, Ordering::*}, Mutex, OnceLock}};
 
-use crate::{k32, pe::{self, Asked}, win::*};
+use crate::{k32, old, pe::{self, Asked}, win::*};
 
 pub type Hr = i32;
 pub const OK: Hr = 0;
@@ -71,7 +71,18 @@ const ICLASSFACTORY: Guid = guid("00000001-0000-0000-C000-000000000046");
 const IMALLOC: Guid = guid("00000002-0000-0000-C000-000000000046");
 
 // ---- objects of ours
-pub struct Table { pub ids: &'static [Guid], pub calls: &'static [*const ()] }
+/// What a function takes and gives, each type's name and size: a 32 bit program is connected by that (old/mod.rs).
+pub type Types = (&'static [(&'static str, usize)], &'static [(&'static str, usize)]);
+pub struct Table { pub ids: &'static [Guid], pub calls: &'static [*const ()], pub types: &'static [Types], pub low: OnceLock<usize> }
+impl Table {
+    /// The list as this program reads it: a 32 bit one gets one of 4 byte addresses.
+    fn at(&self) -> *const *const () {
+        if !old::on() { return self.calls.as_ptr() }
+        *self.low.get_or_init(|| old::table(&self.calls.iter().zip(self.types).map(|(c, t)| Sig { at: *c as usize, takes: t.0, gives: t.1 }).collect::<Vec<_>>())) as _
+    }
+}
+pub const ASK: Types = (&[("usize", 8), ("usize", 8), ("*mut usize", 8)], &[("Hr", 4)]);
+pub const HOLD: Types = (&[("usize", 8)], &[("u32", 4)]);
 // (addresses of functions, which never change)
 unsafe impl Sync for Table {}
 
@@ -112,7 +123,7 @@ unsafe fn gone<T>(h: *const Head) { drop(Box::from_raw(h as *mut Object<T>)); }
 
 pub fn make<T: Sync + Send + 'static, const N: usize>(is: T, tables: [&'static Table; N]) -> Own<T> {
     const { assert!(N > 0 && N <= FACES) };
-    let b = Box::into_raw(Box::new(Object { head: Head { refs: AtomicU32::new(1), faces: std::array::from_fn(|i| Face { calls: tables.get(i).map_or(std::ptr::null(), |t| t.calls.as_ptr()), of: std::ptr::null() }), tables: std::array::from_fn(|i| tables.get(i).copied()), gone: gone::<T> }, is }));
+    let b = Box::into_raw(Box::new(Object { head: Head { refs: AtomicU32::new(1), faces: std::array::from_fn(|i| Face { calls: tables.get(i).map_or(std::ptr::null(), |t| t.at()), of: std::ptr::null() }), tables: std::array::from_fn(|i| tables.get(i).copied()), gone: gone::<T> }, is }));
     unsafe { for f in &mut (*b).head.faces { f.of = b as *const Head; } }
     Own(b)
 }
@@ -122,7 +133,7 @@ pub unsafe fn hand<T: Sync + Send + 'static, const N: usize>(is: T, tables: [&'s
 /// The object behind what a function got first.
 pub unsafe fn object<'a, T>(this: *const Face) -> &'a Object<T> { &*((*this).of as *const Object<T>) }
 /// Whether an object a program hands us is one of ours with this list.
-pub unsafe fn is_ours(p: usize, t: &Table) -> bool { p != 0 && *(p as *const usize) == t.calls.as_ptr() as usize }
+pub unsafe fn is_ours(p: usize, t: &Table) -> bool { p != 0 && word(p) == t.at() as usize }
 
 pub unsafe extern "win64" fn query(this: *const Face, iid: *const Guid, out: *mut usize) -> Hr {
     if out.is_null() || iid.is_null() { return POINTER }
@@ -138,22 +149,29 @@ pub unsafe extern "win64" fn add(this: *const Face) -> u32 { (*(*this).of).refs.
 pub unsafe extern "win64" fn release(this: *const Face) -> u32 { let_go((*this).of) }
 
 macro_rules! face {
-    (bare $name:ident for $t:ty: [$($id:expr),*] { $( fn $n:ident($me:ident $(, $a:ident: $ty:ty)* $(,)?) $(-> $r:ty)? $b:block )* }) => { face!(@ [] $name $t [$($id),*] $( fn $n($me $(, $a: $ty)*) $(-> $r)? $b )*); };
-    ($name:ident for $t:ty: [$($id:expr),*] { $( fn $n:ident($me:ident $(, $a:ident: $ty:ty)* $(,)?) $(-> $r:ty)? $b:block )* }) => { face!(@ [crate::com::query as *const (), crate::com::add as *const (), crate::com::release as *const (),] $name $t [$($id),*] $( fn $n($me $(, $a: $ty)*) $(-> $r)? $b )*); };
-    (@ [$($first:tt)*] $name:ident $t:ty [$($id:expr),*] $( fn $n:ident($me:ident $(, $a:ident: $ty:ty)*) $(-> $r:ty)? $b:block )*) => {
+    (bare $name:ident for $t:ty: [$($id:expr),*] { $( fn $n:ident($me:ident $(, $a:ident: $ty:ty)* $(,)?) $(-> $r:ty)? $b:block )* }) => { face!(@ [] [] $name $t [$($id),*] $( fn $n($me $(, $a: $ty)*) $(-> $r)? $b )*); };
+    ($name:ident for $t:ty: [$($id:expr),*] { $( fn $n:ident($me:ident $(, $a:ident: $ty:ty)* $(,)?) $(-> $r:ty)? $b:block )* }) => { face!(@ [crate::com::query as *const (), crate::com::add as *const (), crate::com::release as *const (),] [crate::com::ASK, crate::com::HOLD, crate::com::HOLD,] $name $t [$($id),*] $( fn $n($me $(, $a: $ty)*) $(-> $r)? $b )*); };
+    (@ [$($first:tt)*] [$($types:tt)*] $name:ident $t:ty [$($id:expr),*] $( fn $n:ident($me:ident $(, $a:ident: $ty:ty)*) $(-> $r:ty)? $b:block )*) => {
         #[allow(non_snake_case, unused_variables)]
         pub static $name: crate::com::Table = {
             $( unsafe extern "win64" fn $n(this: *const crate::com::Face $(, $a: $ty)*) $(-> $r)? { let $me = crate::com::object::<$t>(this); $b } )*
-            crate::com::Table { ids: &[$($id),*], calls: &[$($first)* $($n as *const (),)*] }
+            crate::com::Table { ids: &[$($id),*], calls: &[$($first)* $($n as *const (),)*], types: &[$($types)* $((&[("usize", 8) $(, (stringify!($ty), size_of::<$ty>()))*], &[$((stringify!($r), size_of::<$r>()))?]),)*], low: std::sync::OnceLock::new() }
         };
     };
 }
 
 // ---- objects of the program's
+/// An address the program keeps: 4 bytes in a 32 bit one.
+pub unsafe fn word(at: usize) -> usize { if old::on() { *(at as *const u32) as usize } else { *(at as *const usize) } }
+pub unsafe fn set_word(at: usize, v: usize) { if old::on() { *(at as *mut u32) = v as u32 } else { *(at as *mut usize) = v } }
+/// How long one is.
+pub fn long() -> usize { if old::on() { 4 } else { 8 } }
+/// One of an object's functions, to be called from here (with at most eight things of 4 bytes each, in a 32 bit program).
+pub unsafe fn method(o: usize, n: usize) -> usize { old::back(word(word(o) + n * long())) }
 macro_rules! ask {
     ($p:expr, $n:expr, ($($t:ty),*) $(-> $r:ty)?, $($a:expr),*) => {{
         let p: usize = $p;
-        let f: unsafe extern "win64" fn(usize $(, $t)*) $(-> $r)? = std::mem::transmute(*(*(p as *const *const usize)).add($n));
+        let f: unsafe extern "win64" fn(usize $(, $t)*) $(-> $r)? = std::mem::transmute(crate::com::method(p, $n));
         f(p $(, $a)*)
     }};
 }
@@ -172,8 +190,10 @@ pub unsafe fn keep(n: usize) -> usize { k32::HeapAlloc(k32::HEAP, 0, n.max(1)) }
 pub unsafe fn keep_bytes(b: &[u8]) -> usize { let p = keep(b.len()); if p != 0 { std::ptr::copy_nonoverlapping(b.as_ptr(), p as *mut u8, b.len()); } p }
 pub unsafe fn keep_text(t: &str) -> usize { let mut v = w(t); v.push(0); let p = keep(v.len() * 2); if p != 0 { std::ptr::copy_nonoverlapping(v.as_ptr(), p as *mut u16, v.len()); } p }
 
-/// A function of another part of ours or of a .dll in memory, when it's there.
-pub fn function(dll: &str, name: &str) -> Option<usize> { pe::address(pe::handle(dll)?, &Asked::Name(name.into())).filter(|a| *a != 0) }
+/// A function of another part of ours or of a .dll in memory, when it's there: to be called from here.
+pub fn function(dll: &str, name: &str) -> Option<usize> { pe::address(pe::handle(dll)?, &Asked::Name(name.into())).filter(|a| *a != 0).map(old::back) }
+/// The ones whose lists or structs a 32 bit program has differently and that aren't done for it.
+pub const ONLY_64: &[&str] = &["mmioGetInfo", "mmioSetInfo", "mmioAdvance"];
 
 /// The names of the ones asked for by number: what these .dlls' own libraries do.
 pub fn numbered(dll: &str, n: u16) -> Option<&'static str> {
@@ -236,7 +256,7 @@ unsafe fn class_object(class: &Guid, iid: *const Guid, out: *mut usize) -> Hr {
     path.push(0);
     let h = k32::LoadLibraryW(path.as_ptr());
     if h == 0 { return bad(0x8007_0000 | last_error()) }
-    let Some(f) = pe::address(h, &Asked::Name("DllGetClassObject".into())).filter(|a| *a != 0) else { return bad(0x8004_01f9) };
+    let Some(f) = pe::address(h, &Asked::Name("DllGetClassObject".into())).filter(|a| *a != 0).map(old::back) else { return bad(0x8004_01f9) };
     let f: extern "win64" fn(*const Guid, *const Guid, *mut usize) -> Hr = std::mem::transmute(f);
     f(class, iid, out)
 }
@@ -265,125 +285,6 @@ face! { MALLOC for Malloc: [IMALLOC] {
     fn HeapMinimize(me) { }
 } }
 
-// ---- texts that know their length (BSTR: it's in the 4 bytes before, in bytes) and values of any kind (VARIANT: its kind, and 8 bytes on what it is)
-unsafe fn text(from: *const u8, n: usize) -> usize {
-    let p = k32::HeapAlloc(k32::HEAP, 0, n + 16 + 2);
-    if p == 0 { return 0 }
-    *((p + 12) as *mut u32) = n as u32;
-    if from.is_null() { std::ptr::write_bytes((p + 16) as *mut u8, 0, n); } else { std::ptr::copy_nonoverlapping(from, (p + 16) as *mut u8, n); }
-    ((p + 16 + n) as *mut u16).write_unaligned(0);
-    p + 16
-}
-unsafe fn bytes(t: usize) -> usize { if t == 0 { 0 } else { *((t - 4) as *const u32) as usize } }
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Variant { pub kind: u16, pub rest: [u16; 3], pub value: usize, pub more: usize }
-mod vt { pub const I2: u16 = 2; pub const I4: u16 = 3; pub const R4: u16 = 4; pub const R8: u16 = 5; pub const BSTR: u16 = 8; pub const DISPATCH: u16 = 9; pub const ERROR: u16 = 10; pub const BOOL: u16 = 11; pub const VARIANT: u16 = 12; pub const UNKNOWN: u16 = 13; pub const ARRAY: u16 = 0x2000; pub const BYREF: u16 = 0x4000; }
-const WRONG_KIND: Hr = bad(0x8002_0008);
-const CANT_BE: Hr = bad(0x8002_0005);
-fn plain(kind: u16) -> bool { matches!(kind, 0..=7 | 10 | 11 | 14 | 16..=23) }
-unsafe fn empty(v: *mut Variant) -> Hr {
-    let k = (*v).kind;
-    if k & vt::BYREF != 0 || plain(k) {}
-    else if k & vt::ARRAY != 0 { let r = SafeArrayDestroy((*v).value as _); if r != 0 { return r } }
-    else if k == vt::BSTR { SysFreeString((*v).value); }
-    else if k == vt::UNKNOWN || k == vt::DISPATCH { if (*v).value != 0 { ask!((*v).value, 2, () -> u32,); } }
-    else { return WRONG_KIND }
-    (*v).kind = 0;
-    OK
-}
-unsafe fn copied(v: &Variant) -> Result<Variant, Hr> {
-    let (k, mut n) = (v.kind, *v);
-    if k & vt::BYREF != 0 || plain(k) {}
-    else if k & vt::ARRAY != 0 { n.value = array_copy(v.value as _)? as usize; }
-    else if k == vt::BSTR { n.value = if v.value == 0 { 0 } else { text(v.value as _, bytes(v.value)) }; }
-    else if k == vt::UNKNOWN || k == vt::DISPATCH { if v.value != 0 { ask!(v.value, 1, () -> u32,); } }
-    else { return Err(WRONG_KIND) }
-    Ok(n)
-}
-enum Is { Whole(i128), Broken(f64), Text(String), Truth(bool) }
-unsafe fn read(v: &Variant) -> Option<Is> {
-    let n = v.value;
-    Some(match v.kind { 0 => Is::Whole(0), vt::I2 => Is::Whole(n as i16 as i128), vt::I4 | vt::ERROR | 22 => Is::Whole(n as i32 as i128), vt::R4 => Is::Broken(f32::from_bits(n as u32) as f64), vt::R8 => Is::Broken(f64::from_bits(n as u64)), vt::BSTR => Is::Text(String::from_utf16_lossy(std::slice::from_raw_parts(if n == 0 { 2 as *const u16 } else { n as _ }, bytes(n) / 2))), vt::BOOL => Is::Truth(n as i16 != 0), 16 => Is::Whole(n as i8 as i128), 17 => Is::Whole(n as u8 as i128), 18 => Is::Whole(n as u16 as i128), 19 | 23 => Is::Whole(n as u32 as i128), 20 => Is::Whole(n as i64 as i128), 21 => Is::Whole(n as u64 as i128), _ => return None })
-}
-/// Half goes to the even one, as COM rounds.
-fn whole(f: f64) -> i128 { f.round_ties_even() as i128 }
-unsafe fn turned(v: &Variant, kind: u16, flags: u16) -> Result<Variant, Hr> {
-    if v.kind == kind { return copied(v) }
-    let mut out = Variant { kind, rest: [0; 3], value: 0, more: 0 };
-    let Some(is) = read(v) else { return Err(CANT_BE) };
-    let number = |is: &Is| match is { Is::Whole(n) => Some(*n as f64), Is::Broken(f) => Some(*f), Is::Truth(b) => Some(if *b { -1.0 } else { 0.0 }), Is::Text(t) => t.trim().parse().ok() };
-    let exact = |is: &Is| match is { Is::Whole(n) => Some(*n), Is::Text(t) => t.trim().parse().ok().or_else(|| t.trim().parse().ok().map(whole)), i => number(i).map(whole) };
-    let fits = |lo: i128, hi: i128| -> Result<usize, Hr> { let n = exact(&is).ok_or(CANT_BE)?; if n < lo || n > hi { Err(bad(0x8002_000a)) } else { Ok(n as usize) } };
-    out.value = match kind {
-        vt::I2 => fits(i16::MIN as _, i16::MAX as _)?, vt::I4 | 22 => fits(i32::MIN as _, i32::MAX as _)?, 16 => fits(-128, 127)?, 17 => fits(0, 255)?, 18 => fits(0, 65535)?, 19 | 23 => fits(0, u32::MAX as _)?, 20 => fits(i64::MIN as _, i64::MAX as _)?, 21 => fits(0, u64::MAX as _)?,
-        vt::R4 => (number(&is).ok_or(CANT_BE)? as f32).to_bits() as usize,
-        vt::R8 => number(&is).ok_or(CANT_BE)?.to_bits() as usize,
-        vt::BOOL => { let b = match &is { Is::Text(t) if t.trim().eq_ignore_ascii_case("true") => true, Is::Text(t) if t.trim().eq_ignore_ascii_case("false") => false, i => number(i).ok_or(CANT_BE)? != 0.0 }; if b { 0xffff } else { 0 } }
-        vt::BSTR => { let t = match &is { Is::Whole(n) => n.to_string(), Is::Broken(f) => f.to_string(), Is::Truth(b) => if flags & 2 != 0 { if *b { "True" } else { "False" }.into() } else if *b { "-1".into() } else { "0".into() }, Is::Text(t) => t.clone() }; if v.kind == 0 { text(std::ptr::null(), 0) } else { let t = w(&t); text(t.as_ptr() as _, t.len() * 2) } }
-        _ => return Err(CANT_BE),
-    };
-    Ok(out)
-}
-
-/// How many things an array has in one direction, and the number of the first.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Bound(u32, i32);
-/// SAFEARRAY: 16 bytes before it we keep what kind is in it, as Windows does.
-#[repr(C)]
-pub struct Array { dims: u16, flags: u16, each: u32, locks: u32, data: usize, bounds: [Bound; 1] }
-unsafe fn bounds(a: *const Array) -> &'static [Bound] { std::slice::from_raw_parts((*a).bounds.as_ptr(), (*a).dims as usize) }
-unsafe fn many(a: *const Array) -> usize { bounds(a).iter().map(|b| b.0 as usize).product() }
-unsafe fn array_kind(a: *const Array) -> u16 { *((a as usize - 4) as *const u32) as u16 }
-unsafe fn array(kind: u16, b: &[Bound]) -> *mut Array {
-    let each = match kind { 16 | 17 => 1, 2 | 11 | 18 => 2, 3 | 4 | 10 | 19 | 22 | 23 => 4, 5 | 6 | 7 | 8 | 9 | 13 | 20 | 21 => 8, 14 => 16, 12 => 24, _ => return std::ptr::null_mut() };
-    if b.is_empty() || b.len() > 60 { return std::ptr::null_mut() }
-    let Some(all) = b.iter().try_fold(each as usize, |n, b| n.checked_mul(b.0 as usize)) else { return std::ptr::null_mut() };
-    let data = k32::HeapAlloc(k32::HEAP, 8, all.max(1));
-    if data == 0 { return std::ptr::null_mut() }
-    let a = (k32::HeapAlloc(k32::HEAP, 8, 16 + size_of::<Array>() + b.len() * 8) + 16) as *mut Array;
-    *((a as usize - 4) as *mut u32) = kind as u32;
-    ((*a).dims, (*a).each, (*a).data) = (b.len() as u16, each, data);
-    (*a).flags = 0x80 | match kind { vt::BSTR => 0x100, vt::UNKNOWN => 0x200, vt::DISPATCH => 0x400, vt::VARIANT => 0x800, _ => 0 };
-    std::ptr::copy_nonoverlapping(b.as_ptr(), (*a).bounds.as_mut_ptr(), b.len());
-    a
-}
-/// One thing of an array, as the value it is.
-unsafe fn one_copy(kind: u16, from: usize, to: usize) -> Hr {
-    match kind {
-        vt::VARIANT => match copied(&*(from as *const Variant)) { Ok(v) => *(to as *mut Variant) = v, Err(e) => return e },
-        vt::BSTR => { let t = *(from as *const usize); *(to as *mut usize) = if t == 0 { 0 } else { text(t as _, bytes(t)) }; }
-        _ => { let o = *(from as *const usize); if o != 0 { ask!(o, 1, () -> u32,); } *(to as *mut usize) = o; }
-    }
-    OK
-}
-unsafe fn one_gone(kind: u16, at: usize) {
-    match kind { vt::VARIANT => { empty(at as _); } vt::BSTR => SysFreeString(*(at as *const usize)), _ => { let o = *(at as *const usize); if o != 0 { ask!(o, 2, () -> u32,); } } }
-}
-fn held(kind: u16) -> bool { matches!(kind, vt::BSTR | vt::UNKNOWN | vt::DISPATCH | vt::VARIANT) }
-unsafe fn array_copy(a: *const Array) -> Result<*mut Array, Hr> {
-    if a.is_null() { return Ok(std::ptr::null_mut()) }
-    let (kind, each) = (array_kind(a), (*a).each as usize);
-    let n = array(kind, bounds(a));
-    if n.is_null() { return Err(MEMORY) }
-    if held(kind) { for i in 0..many(a) { one_copy(kind, (*a).data + i * each, (*n).data + i * each); } } else { std::ptr::copy_nonoverlapping((*a).data as *const u8, (*n).data as *mut u8, many(a) * each); }
-    Ok(n)
-}
-unsafe fn place(a: *const Array, at: *const i32) -> Option<usize> {
-    // (the last dimension is kept first, and the program's list is the other way round)
-    let (b, mut i, mut by) = (bounds(a), 0usize, 1usize);
-    for d in 0..b.len() {
-        let Bound(n, low) = b[b.len() - 1 - d];
-        let x = (*at.add(d) as i64 - low as i64) as usize;
-        if x >= n as usize { return None }
-        i += x * by;
-        by *= n as usize;
-    }
-    Some((*a).data + i * (*a).each as usize)
-}
-
 win! {
     fn CoInitializeEx(x: usize, how: u32) -> Hr {
         let (way, n) = WAY.get();
@@ -408,12 +309,18 @@ win! {
     }
     fn CoGetClassObject(class: *const Guid, kind: u32, server: usize, iid: *const Guid, out: *mut usize) -> Hr { class_object(&*class, iid, out) }
     fn CoCreateInstance(class: *const Guid, outer: usize, kind: u32, iid: *const Guid, out: *mut usize) -> Hr { create(&*class, outer, iid, out) }
-    fn CoCreateInstanceEx(class: *const Guid, outer: usize, kind: u32, server: usize, n: u32, all: *mut [usize; 3]) -> Hr {
-        // (each: the id, where its face goes, how that one went)
+    fn CoCreateInstanceEx(class: *const Guid, outer: usize, kind: u32, server: usize, n: u32, all: *mut u8) -> Hr {
+        // (each: where the id is, where its face goes, how that one went)
         let mut first = 0;
         let r = create(&*class, outer, &IUNKNOWN, &mut first);
         let mut good = 0;
-        for i in 0..n as usize { let m = &mut *all.add(i); m[1] = 0; let q = if r < 0 { r } else { ask!(first, 0, (*const Guid, *mut usize) -> Hr, m[0] as _, &mut m[1]) }; *(&mut m[2] as *mut usize as *mut i32) = q; good += (q >= 0) as u32; }
+        for i in 0..n as usize {
+            let (m, mut f) = (all as usize + i * 3 * long(), 0usize);
+            let q = if r < 0 { r } else { ask!(first, 0, (*const Guid, *mut usize) -> Hr, word(m) as _, &mut f) };
+            set_word(m + long(), f);
+            *((m + 2 * long()) as *mut i32) = q;
+            good += (q >= 0) as u32;
+        }
         if r < 0 { return r }
         ask!(first, 2, () -> u32,);
         if good == n { OK } else if good == 0 { NO_FACE } else { 0x8_0012 }
@@ -428,8 +335,9 @@ win! {
     }
     fn CoRevokeClassObject(number: u32) -> Hr { let gone = { let mut r = REGISTERED.lock().unwrap(); r.iter().position(|x| x.number == number).map(|i| r.remove(i)) }; if gone.is_some() { OK } else { ARGUMENT } }
     fn CoFreeUnusedLibraries() { }
-    fn CoWaitForMultipleHandles(flags: u32, ms: u32, n: u32, h: *const Handle, which: *mut u32) -> Hr {
-        let r = crate::sync::WaitForMultipleObjects(n, h, (flags & 1) as i32, ms);
+    fn CoWaitForMultipleHandles(flags: u32, ms: u32, n: u32, h: *const u8, which: *mut u32) -> Hr {
+        let all: Vec<Handle> = (0..n as usize).map(|i| word(h as usize + i * long())).collect();
+        let r = crate::sync::wait(&all, flags & 1 != 0, ms);
         *which = r;
         match r { 258 => bad(0x8001_0115), u32::MAX => bad(0x8007_0000 | last_error()), _ => OK }
     }
@@ -447,84 +355,6 @@ win! {
     fn CLSIDFromProgID(t: *const u16, out: *mut Guid) -> Hr { let r = CLSIDFromString(t, out); if r < 0 { NO_CLASS } else { r } }
     fn IIDFromString(t: *const u16, out: *mut Guid) -> Hr { *out = Guid::default(); if t.is_null() { return OK } match parsed(&wide(t)) { Some(g) => { *out = g; OK } None => bad(0x8007_0057) } }
     fn IsEqualGUID(a: *const Guid, b: *const Guid) -> i32 { (*a == *b) as i32 }
-    fn PropVariantClear(p: *mut Variant) -> Hr {
-        if p.is_null() { return OK }
-        let k = (*p).kind;
-        let list = |f: &dyn Fn(usize)| { let (n, at) = ((*p).value as u32 as usize, (*p).more); for i in 0..n { f(at + i * 8); } CoTaskMemFree(at); };
-        match k {
-            30 | 31 | 72 => CoTaskMemFree((*p).value),
-            65 | 70 => CoTaskMemFree((*p).more),
-            66..=69 => { if (*p).value != 0 { ask!((*p).value, 2, () -> u32,); } }
-            k if k & 0x1000 != 0 => match k & 0xfff { 30 | 31 => list(&|a| CoTaskMemFree(*(a as *const usize))), 8 => list(&|a| SysFreeString(*(a as *const usize))), k if plain(k) || k == 64 || k == 72 => CoTaskMemFree((*p).more), _ => return bad(0x8003_0057) },
-            64 => {}
-            _ => { let r = empty(p); if r < 0 { return bad(0x8003_0057) } }
-        }
-        std::ptr::write_bytes(p, 0, 1);
-        OK
-    }
-    fn PropVariantCopy(to: *mut Variant, from: *const Variant) -> Hr {
-        let mut n = *from;
-        match n.kind {
-            64 => {}
-            31 => n.value = keep_text(&wide(n.value as _)),
-            30 => { let t = narrow(n.value as _); let mut b = t.into_bytes(); b.push(0); n.value = keep_bytes(&b); }
-            72 => n.value = keep_bytes(std::slice::from_raw_parts(n.value as *const u8, 16)),
-            65 => n.more = keep_bytes(std::slice::from_raw_parts(n.more as *const u8, n.value as u32 as usize)),
-            _ => match copied(&n) { Ok(v) => n = v, Err(_) => return bad(0x8003_0057) },
-        }
-        *to = n;
-        OK
-    }
-
-    fn SysAllocString(t: *const u16) -> usize { if t.is_null() { 0 } else { text(t as _, k32::lstrlenW(t) as usize * 2) } }
-    fn SysAllocStringLen(t: *const u16, n: u32) -> usize { text(t as _, n as usize * 2) }
-    fn SysAllocStringByteLen(t: *const u8, n: u32) -> usize { text(t, n as usize) }
-    fn SysFreeString(t: usize) { if t != 0 { k32::HeapFree(k32::HEAP, 0, t - 16); } }
-    fn SysStringLen(t: usize) -> u32 { bytes(t) as u32 / 2 }
-    fn SysStringByteLen(t: usize) -> u32 { bytes(t) as u32 }
-    fn SysReAllocString(p: *mut usize, t: *const u16) -> i32 { let n = SysAllocString(t); SysFreeString(*p); *p = n; (n != 0) as i32 }
-    fn SysReAllocStringLen(p: *mut usize, t: *const u16, n: u32) -> i32 { let n = SysAllocStringLen(t, n); SysFreeString(*p); *p = n; (n != 0) as i32 }
-    fn VariantInit(v: *mut Variant) { (*v).kind = 0 }
-    fn VariantClear(v: *mut Variant) -> Hr { empty(v) }
-    fn VariantCopy(to: *mut Variant, from: *const Variant) -> Hr { if to as usize == from as usize { return OK } match copied(&*from) { Ok(n) => { let r = empty(to); if r < 0 { return r } *to = n; OK } Err(e) => e } }
-    fn VariantCopyInd(to: *mut Variant, from: *const Variant) -> Hr {
-        let f = &*from;
-        if f.kind & vt::BYREF == 0 { return VariantCopy(to, from) }
-        let k = f.kind & !vt::BYREF;
-        let inner = if k == vt::VARIANT { *(f.value as *const Variant) } else { let n = match k { 16 | 17 => 1, 2 | 11 | 18 => 2, 3 | 4 | 10 | 19 | 22 | 23 => 4, _ => 8 }; let mut v = Variant { kind: k, rest: [0; 3], value: 0, more: 0 }; std::ptr::copy_nonoverlapping(f.value as *const u8, &mut v.value as *mut usize as *mut u8, n); v };
-        VariantCopy(to, &inner)
-    }
-    fn VariantChangeType(to: *mut Variant, from: *const Variant, flags: u16, kind: u16) -> Hr { match turned(&*from, kind, flags) { Ok(n) => { let r = empty(to); if r < 0 { return r } *to = n; OK } Err(e) => e } }
-    fn VariantChangeTypeEx(to: *mut Variant, from: *const Variant, lang: u32, flags: u16, kind: u16) -> Hr { VariantChangeType(to, from, flags, kind) }
-    fn SafeArrayCreate(kind: u16, n: u32, b: *const Bound) -> *mut Array { let mut b: Vec<_> = std::slice::from_raw_parts(b, n as usize).to_vec(); b.reverse(); array(kind, &b) }
-    fn SafeArrayCreateVector(kind: u16, low: i32, n: u32) -> *mut Array { array(kind, &[Bound(n, low)]) }
-    fn SafeArrayDestroy(a: *mut Array) -> Hr {
-        if a.is_null() { return OK }
-        if (*a).locks > 0 { return bad(0x8002_000d) }
-        let k = array_kind(a);
-        if held(k) { for i in 0..many(a) { one_gone(k, (*a).data + i * (*a).each as usize); } }
-        k32::HeapFree(k32::HEAP, 0, (*a).data);
-        k32::HeapFree(k32::HEAP, 0, a as usize - 16);
-        OK
-    }
-    fn SafeArrayCopy(a: *const Array, out: *mut *mut Array) -> Hr { match array_copy(a) { Ok(n) => { *out = n; OK } Err(e) => e } }
-    fn SafeArrayGetDim(a: *const Array) -> u32 { if a.is_null() { 0 } else { (*a).dims as u32 } }
-    fn SafeArrayGetElemsize(a: *const Array) -> u32 { if a.is_null() { 0 } else { (*a).each } }
-    fn SafeArrayGetVartype(a: *const Array, k: *mut u16) -> Hr { if a.is_null() { return ARGUMENT } *k = array_kind(a); OK }
-    fn SafeArrayGetLBound(a: *const Array, d: u32, out: *mut i32) -> Hr { if a.is_null() { return ARGUMENT } let b = bounds(a); if d == 0 || d as usize > b.len() { return bad(0x8002_000b) } *out = b[b.len() - d as usize].1; OK }
-    fn SafeArrayGetUBound(a: *const Array, d: u32, out: *mut i32) -> Hr { if a.is_null() { return ARGUMENT } let b = bounds(a); if d == 0 || d as usize > b.len() { return bad(0x8002_000b) } let x = b[b.len() - d as usize]; *out = x.1 + x.0 as i32 - 1; OK }
-    fn SafeArrayLock(a: *mut Array) -> Hr { if a.is_null() { return ARGUMENT } (*a).locks += 1; OK }
-    fn SafeArrayUnlock(a: *mut Array) -> Hr { if a.is_null() || (*a).locks == 0 { return ARGUMENT } (*a).locks -= 1; OK }
-    fn SafeArrayAccessData(a: *mut Array, out: *mut usize) -> Hr { let r = SafeArrayLock(a); if r == OK { *out = (*a).data; } r }
-    fn SafeArrayUnaccessData(a: *mut Array) -> Hr { SafeArrayUnlock(a) }
-    fn SafeArrayGetElement(a: *const Array, at: *const i32, out: usize) -> Hr { if a.is_null() { return ARGUMENT } let Some(p) = place(a, at) else { return bad(0x8002_000b) }; let k = array_kind(a); if held(k) { one_copy(k, p, out) } else { std::ptr::copy_nonoverlapping(p as *const u8, out as *mut u8, (*a).each as usize); OK } }
-    fn SafeArrayPutElement(a: *mut Array, at: *const i32, v: usize) -> Hr {
-        if a.is_null() { return ARGUMENT }
-        let Some(p) = place(a, at) else { return bad(0x8002_000b) };
-        let k = array_kind(a);
-        // (texts and objects are handed over as they are, not as the address of where they are)
-        if held(k) { one_gone(k, p); if k == vt::VARIANT { one_copy(k, v, p) } else { one_copy(k, &v as *const usize as usize, p) } } else { std::ptr::copy_nonoverlapping(v as *const u8, p as *mut u8, (*a).each as usize); OK }
-    }
     fn SetErrorInfo(x: u32, e: usize) -> Hr { if e != 0 { ask!(e, 1, () -> u32,); } let was = LAST.replace(e); if was != 0 { ask!(was, 2, () -> u32,); } OK }
     fn GetErrorInfo(x: u32, out: *mut usize) -> Hr { *out = LAST.replace(0); if *out == 0 { NO } else { OK } }
 }
