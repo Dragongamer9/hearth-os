@@ -37,6 +37,23 @@ unsafe fn wrong() -> usize { if let Some(f) = crate::crt::find("_errno") { let f
 static FILES: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
 fn files() -> *mut sync::Section { FILES.as_ptr() as _ }
 
+/// The C library's: their caller takes what it gave off the stack. (a 32 bit program's other functions do that themselves)
+pub const CALLER_CLEANS: &[&str] = &["mbrtowc", "mbrlen", "wcrtomb", "iswctype", "strxfrm", "wcsxfrm", "wcscoll", "wcsftime", "__timezone", "__daylight", "__tzname", "_lock_file", "_unlock_file", "_crt_at_quick_exit", "fmaxf", "fminf", "lroundf"];
+
+/// The C library's numbers of the time zone, where a 32 bit program reaches them too: seconds, whether there's a summer time, and two names.
+fn zone() -> usize {
+    static Z: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *Z.get_or_init(|| unsafe {
+        libc::tzset();
+        let p = crate::com::Low::room(32);
+        (*(p.at() as *mut i32), *((p.at() + 4) as *mut i32)) = (timezone as i32, daylight);
+        for i in 0..2 { let t = narrow(tzname[i]); let l = crate::com::Low::room(t.len() + 1); put(t.as_bytes(), l.at() as *mut u8, t.len() + 1); crate::com::set_word(p.at() + 8 + i * crate::com::long(), l.at()); std::mem::forget(l); }
+        let at = p.at();
+        std::mem::forget(p);
+        at
+    })
+}
+
 win! {
     fn mbrtowc(to: *mut u16, t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize { letter(to, t, n, kept) }
     fn mbrlen(t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize { letter(std::ptr::null_mut(), t, n, kept) }
@@ -62,9 +79,9 @@ win! {
         if v.len() + 1 > n { return 0 }
         put(&v, to, n) as usize
     }
-    fn __timezone() -> *mut i32 { static mut Z: i32 = 0; libc::tzset(); Z = timezone as i32; &raw mut Z }
-    fn __daylight() -> *const i32 { libc::tzset(); &raw const daylight }
-    fn __tzname() -> *const *mut u8 { libc::tzset(); &raw const tzname as _ }
+    fn __timezone() -> usize { zone() }
+    fn __daylight() -> usize { zone() + 4 }
+    fn __tzname() -> usize { zone() + 8 }
     fn _lock_file(f: usize) { sync::EnterCriticalSection(files()) }
     fn _unlock_file(f: usize) { sync::LeaveCriticalSection(files()) }
     fn _crt_at_quick_exit(f: usize) -> i32 { -1 }

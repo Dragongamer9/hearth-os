@@ -206,6 +206,9 @@ fn kind(name: &str, size: usize) -> Kind {
 /// What's an address of an address all the same, although it isn't written so: which argument.
 const OUT: &[(&str, usize)] = &[("strtol", 1), ("strtoul", 1), ("strtoll", 1), ("strtoull", 1), ("_strtoi64", 1), ("_strtoui64", 1), ("strtod", 1), ("strtok_s", 2)];
 
+/// One of ours with up to sixteen arguments, as 64 bit programs call it.
+pub unsafe fn ours(f: usize, a: *const u64, x: *mut u64) -> u64 { bh_ours(f, a, x) }
+
 pub type Raw = unsafe fn(&mut Regs);
 #[derive(Clone)]
 enum Way {
@@ -213,6 +216,8 @@ enum Way {
     Same { sig: Sig, takes: Vec<Kind>, own_stack: bool },
     /// one that needs the registers, and how many bytes it takes off the stack
     Raw(Raw, u32),
+    /// one of many that one function does, with what that needs to know which
+    With(unsafe fn(&mut Regs, usize), usize, u32),
     /// no function but something to read
     Data(usize),
     Missing(String),
@@ -247,6 +252,10 @@ fn way(name: &str) -> Option<Way> {
         // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
         .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
         .or_else(|| same(name, crate::crt::sig(name), false))
+        // (games' pictures: Vulkan's structures are written over by lists of their own)
+        .or_else(|| crate::vulkan::narrowed(name).or_else(|| crate::opengl::narrowed(name)).map(|(what, n)| Way::With(crate::vulkan::small::go, what, n)))
+        .or_else(|| same(name, crate::opengl::sig(name).or_else(|| crate::screens::sig(name)).or_else(|| crate::d3d10::sig(name)), true))
+        .or_else(|| same(name, crate::games::sig(name), !crate::games::CALLER_CLEANS.contains(&name)))
 }
 
 /// Old programs often ask by number.
@@ -299,6 +308,7 @@ unsafe extern "C" fn go(r: *mut Regs) -> u32 {
     run::teb_u32(0x68, Some(*t.add(0x34 / 4)));
     let pop = match &s.way {
         Way::Raw(f, n) => { f(r); *n }
+        Way::With(f, what, n) => { f(r, *what); *n }
         Way::Same { sig, takes, own_stack } => { let n = pass_on(r, s, sig, takes); if *own_stack { n } else { 0 } }
         Way::Missing(w) => run::asked_for(w),
         Way::Data(_) => 0,
