@@ -10,8 +10,11 @@ from pc import Pc, check, fails, say  # noqa: E402
 DISK, VARS, TWO = sys.argv[1:4]
 pc = Pc('windows', ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + VARS], [DISK, TWO], memory=6144, plain=True)
 if check('it starts from its drive', pc.listen()) and check('the first page is on the screen', pc.until('[ -e /run/hearth/started-ok ] && ls /run/user/*/hearth-greeter-ready', 150)):
-    say(pc.run('mkdir -p /run/windows && mount -o ro /dev/vdb /run/windows && ls /run/windows; id hearth; mkdir -p /home/hearth && chown hearth: /home/hearth; ls -ld /home/hearth')[0])
-    said, code = pc.run("timeout -k 3 280 su -s /bin/sh -c 'HOME=/home/hearth USER=hearth PATH=/usr/bin:/bin python3 /run/windows/inside.py' hearth", 300)
+    # (the system puts the second drive in by itself, as it does a person's)
+    check('the second drive is there', pc.until('ls /run/media/*/*/inside.py', 60), pc.run('mount | grep vdb; ls -l /run/media /run/media/*')[0])
+    at = os.path.dirname(pc.run('ls /run/media/*/*/inside.py')[0].split('\n')[0]) or '/nowhere'
+    say(at, '·', pc.run('mkdir -p /home/hearth && chown hearth: /home/hearth; id hearth; command -v hearth-winapps')[0])
+    said, code = pc.run("timeout -k 3 280 su -s /bin/sh -c 'HOME=/home/hearth USER=hearth PATH=/usr/bin:/bin python3 \"%s/inside.py\"' hearth" % at, 300)
     for line in said.split('\n'):
         say('  ' + line[:700])
     check('a person used both', code == 0 and 'ALL RIGHT' in said, 'ended with %s' % code)
