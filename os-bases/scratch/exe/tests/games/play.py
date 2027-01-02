@@ -39,6 +39,9 @@ def differ(a, b):
     return sum(max(abs(p - q) for p, q in zip(x, y)) > 24 for x, y in zip(a, b)) / max(len(a), 1)
 
 
+SMALL = {"BRACKHORN_DLLS": f"{folder}/dlls32"}
+
+
 class Game:
     def __init__(self, name, exe, title, *args, **env):
         self.name, self.log, self.shots = name, open(f"{out}/{name}.txt", "w+"), 0
@@ -121,8 +124,12 @@ def played(g, h, ammo):
         g.bad("it ended by itself")
 
 
-def doom(h):
-    g = Game("chocolate-doom", "choc64/chocolate-doom.exe", "Chocolate Doom", "-iwad", "freedoom1.wad", "-window", "-geometry", "960x720")
+def doom32(h):
+    doom(h, "chocolate-doom-32-bit", "choc32", **SMALL)
+
+
+def doom(h, name="chocolate-doom", folder="choc64", **env):
+    g = Game(name, f"{folder}/chocolate-doom.exe", "Chocolate Doom", "-iwad", "freedoom1.wad", "-window", "-geometry", "960x720", **env)
     if g.w:
         h(f"move {g.w[0] + g.w[2] // 2} {g.w[1] + g.w[3] // 2}")
         end = time.time() + 15
@@ -153,6 +160,7 @@ def gzdoom(h):
 
 LINUX = {"LD_LIBRARY_PATH": f"{folder}/sdl/lib", "SDL_VIDEODRIVER": "wayland"}
 DEMO = ["-iwad", f"{folder}/wads/freedoom1.wad", "-window", "-geometry", "960x720", "-nosound", "-nogui", "-timedemo", "demo1"]
+HERE32 = [runner, f"{folder}/choc32/chocolate-doom.exe", *DEMO]
 HERE, THERE = [runner, f"{folder}/choc64/chocolate-doom.exe", *DEMO], [f"{folder}/doom-build/src/chocolate-doom", *DEMO]
 
 
@@ -178,8 +186,9 @@ def timed():
     """What a picture costs, here and on Linux, the same game with the same SDL drawing the same way, one after the other so the PC's moods are shared."""
     cases = [(f"Doom, {how}, {who}", cmd, {**env, "SDL_RENDER_DRIVER": how}) for how in ("opengl", "software") for who, cmd, env in (("here", HERE, {}), ("Linux", THERE, LINUX))]
     cases.append(("Doom, Direct3D 9 by DXVK, here", HERE, {"SDL_RENDER_DRIVER": "direct3d"}))
+    cases += [(f"Doom, {how}, here in 32 bit", HERE32, {**SMALL, "SDL_RENDER_DRIVER": d}) for how, d in (("opengl", "opengl"), ("software", "software"), ("Direct3D 9 by DXVK", "direct3d"))]
     lib = next((os.path.dirname(f"{d}/x") for d, _, f in os.walk(f"{folder}/native") if "libdxvk_d3d9.so" in f and "32" not in d), "")
-    cases += [("only pictures, DXVK, here", [runner, f"{folder}/pictures.exe"], {}), ("only pictures, DXVK, Linux", [f"{folder}/pictures-linux"], {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"})]
+    cases += [("only pictures, DXVK, here", [runner, f"{folder}/pictures.exe"], {}), ("only pictures, DXVK, Linux", [f"{folder}/pictures-linux"], {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"}), ("only pictures, DXVK, here in 32 bit", [runner, f"{folder}/pictures32.exe"], SMALL)]
     got = {c[0]: [] for c in cases}
     for _ in range(3):
         for name, cmd, env in cases:
@@ -207,7 +216,7 @@ def timed():
 h = Hand()
 # (ones in `later` don't play yet: what stops them is said, and isn't a mistake)
 later = (gzdoom,)
-for play in (doom, gzdoom):
+for play in (doom, doom32, gzdoom):
     before = len(wrong)
     try:
         play(h)

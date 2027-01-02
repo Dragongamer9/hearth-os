@@ -14,6 +14,8 @@ int main(void) {
 #ifndef _WIN64
     HAD(LONG, WINAPI, k, InterlockedIncrement, LONG *)
 #endif
+    HAD(void *, __cdecl, m, memcpy, void *, const void *, size_t) HAD(size_t, __cdecl, m, strlen, const char *)
+    SRWLOCK s = SRWLOCK_INIT; CONDITION_VARIABLE v0 = CONDITION_VARIABLE_INIT; static char from[4096], to[4096]; memset(from, 'a', 200);
     InitializeCriticalSection(&lock); slot = TlsAlloc(); TlsSetValue(slot, (void *)77); LONG c = 0;
     printf("TIMES %d bit, ns each: ", (int)sizeof(void *) * 8);
     COST("GetACP()", N, got += GetACP_()); COST("lstrlenA(1)", N, got += lstrlenA_("four")); COST("MulDiv(3)", N, got += MulDiv_(i, 3, 2)); COST("memchr(3, an address back)", N, got += memchr_("four", 'r', 4) != 0);
@@ -22,6 +24,7 @@ int main(void) {
 #ifndef _WIN64
     COST("InterlockedIncrement", N, got += InterlockedIncrement_(&c));
 #endif
+    COST("memcpy(16)", N, memcpy_(to, from, 16)); COST("memcpy(200)", N, memcpy_(to, from, 200)); COST("memcpy(4096)", N, memcpy_(to, from, 4096)); COST("strlen(200)", N, got += strlen_(from)); COST("Acquire and ReleaseSRWLockExclusive", N, AcquireSRWLockExclusive(&s); ReleaseSRWLockExclusive(&s)); COST("WakeAllConditionVariable", N, WakeAllConditionVariable(&v0));
     COST("GetTickCount", N, got += GetTickCount_());
     static int v[1000]; asked = 0; double best = 1e9; for (int r = 0; r < 200; r++) { for (int i = 0; i < 1000; i++) v[i] = i * 7919 % 1000; asked = 0; double t = now(); qsort(v, 1000, 4, before); t = (now() - t) / asked; if (t < best) best = t; } for (int i = 0; i < 1000; i++) if (v[i] != i) { printf("not sorted\n"); return 1; }
     printf("calling back (qsort) %.1f\n", best);

@@ -84,22 +84,45 @@ unsafe fn exit(s: *mut Section) {
 }
 unsafe fn begin(s: *mut Section) { s.write(Section { debug: 0, lock: AtomicU32::new(0), times: 0, owner: AtomicUsize::new(0), rest: [0; 2] }) }
 
-// An SRWLOCK: 0 free, MAX one that writes, else how many read.
-const WRITES: u32 = u32::MAX;
+// An SRWLOCK: 0 free, the top bit one that writes, else how many read. The bit below says that somebody may be waiting: who lets go asks Linux to wake them only
+// then, because asking costs a hundred times what the lock does. (old/quick.rs has the same for 32 bit programs)
+const WRITES: u32 = 1 << 31;
+const WAITED: u32 = 1 << 30;
 unsafe fn write_lock(l: *const AtomicU32, only_try: bool) -> bool {
-    loop { match (*l).compare_exchange(0, WRITES, Acquire, Relaxed) { Ok(_) => return true, Err(_) if only_try => return false, Err(v) => { nap(&*l, v, None); } } }
-}
-unsafe fn read_lock(l: *const AtomicU32, only_try: bool) -> bool {
+    let l = &*l;
+    if l.compare_exchange(0, WRITES, Acquire, Relaxed).is_ok() { return true }
+    let mut spins = if only_try { 0 } else { 100 };
     loop {
-        let v = (*l).load(Relaxed);
-        if v == WRITES { if only_try { return false } nap(&*l, v, None); continue }
-        if (*l).compare_exchange(v, v + 1, Acquire, Relaxed).is_ok() { return true }
+        let v = l.load(Relaxed);
+        if v & !WAITED == 0 { if l.compare_exchange(v, v | WRITES, Acquire, Relaxed).is_ok() { return true } continue }
+        if only_try { return false }
+        if spins > 0 { spins -= 1; std::hint::spin_loop(); continue }
+        if v & WAITED != 0 || l.compare_exchange(v, v | WAITED, Relaxed, Relaxed).is_ok() { nap(l, v | WAITED, None); }
     }
 }
-unsafe fn read_unlock(l: *const AtomicU32) { if (*l).fetch_sub(1, Release) == 1 { wake(l, i32::MAX); } }
-unsafe fn write_unlock(l: *const AtomicU32) { (*l).store(0, Release); wake(l, i32::MAX); }
+unsafe fn read_lock(l: *const AtomicU32, only_try: bool) -> bool {
+    let l = &*l;
+    loop {
+        let v = l.load(Relaxed);
+        if v & WRITES == 0 { if l.compare_exchange(v, v + 1, Acquire, Relaxed).is_ok() { return true } continue }
+        if only_try { return false }
+        if v & WAITED != 0 || l.compare_exchange(v, v | WAITED, Relaxed, Relaxed).is_ok() { nap(l, v | WAITED, None); }
+    }
+}
+unsafe fn read_unlock(l: *const AtomicU32) { let l = &*l; if l.fetch_sub(1, Release) == WAITED | 1 && l.compare_exchange(WAITED, 0, Relaxed, Relaxed).is_ok() { wake(l, i32::MAX); } }
+unsafe fn write_unlock(l: *const AtomicU32) { if (*l).swap(0, Release) & WAITED != 0 { wake(l, i32::MAX); } }
 
-/// A condition variable counts: waiting is until it has counted on.
+/// A condition variable counts in twos, and waiting is until it has counted on. Its lowest bit says that somebody waited since it was last woken whole:
+/// without it nobody has to be woken. Said while the lock is still held, so no waking is missed.
+pub unsafe fn will_wait(c: *const AtomicU32) -> u32 { (*c).fetch_or(1, SeqCst) | 1 }
+unsafe fn woken(c: *const AtomicU32, all: bool) {
+    let c = &*c;
+    let mut v = c.load(SeqCst);
+    while v & 1 != 0 {
+        let n = if all { v.wrapping_add(2) & !1 } else { v.wrapping_add(2) };
+        match c.compare_exchange(v, n, SeqCst, SeqCst) { Ok(_) => { wake(c, if all { i32::MAX } else { 1 }); return } Err(w) => v = w }
+    }
+}
 pub unsafe fn until_woken(c: *const AtomicU32, was: u32, ms: u32) -> i32 { if nap(&*c, was, Some(ms)) { 1 } else { set_error(err::TIMEOUT); 0 } }
 
 fn event(by_hand: bool, on: bool, name: String) -> Handle { k32::named(name, || Thing::Event { by_hand, on: Mutex::new(on) }) }
@@ -122,11 +145,11 @@ win! {
     fn TryAcquireSRWLockShared(l: *const AtomicU32) -> u8 { read_lock(l, true) as u8 }
     fn ReleaseSRWLockShared(l: *const AtomicU32) { read_unlock(l) }
     fn InitializeConditionVariable(c: *mut usize) { *c = 0 }
-    fn WakeConditionVariable(c: *const AtomicU32) { (*c).fetch_add(1, SeqCst); wake(c, 1) }
-    fn WakeAllConditionVariable(c: *const AtomicU32) { (*c).fetch_add(1, SeqCst); wake(c, i32::MAX) }
-    fn SleepConditionVariableCS(c: *const AtomicU32, s: *mut Section, ms: u32) -> i32 { let was = (*c).load(SeqCst); exit(s); let r = until_woken(c, was, ms); enter(s, false); r }
+    fn WakeConditionVariable(c: *const AtomicU32) { woken(c, false) }
+    fn WakeAllConditionVariable(c: *const AtomicU32) { woken(c, true) }
+    fn SleepConditionVariableCS(c: *const AtomicU32, s: *mut Section, ms: u32) -> i32 { let was = will_wait(c); exit(s); let r = until_woken(c, was, ms); enter(s, false); r }
     fn SleepConditionVariableSRW(c: *const AtomicU32, l: *const AtomicU32, ms: u32, flags: u32) -> i32 {
-        let was = (*c).load(SeqCst);
+        let was = will_wait(c);
         if flags & 1 != 0 { read_unlock(l) } else { write_unlock(l) }
         let r = until_woken(c, was, ms);
         if flags & 1 != 0 { read_lock(l, false); } else { write_lock(l, false); }

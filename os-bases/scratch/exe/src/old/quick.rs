@@ -162,6 +162,48 @@ here! {
         "push ecx", "push edx", "mov ecx, dword ptr [esp+12]", "mov edx, dword ptr [esp+16]", "mov eax, dword ptr [esp+20]", "lock cmpxchg dword ptr [ecx], edx", "pop edx", "pop ecx", "ret 12"]
     // (every (int) of a number with a point, in what Microsoft's compilers made until about 2005)
     "_ftol" bh_h14 bh_e14: ["sub esp, 8", "fisttp qword ptr [esp]", "pop eax", "pop edx", "ret"]
+    // Locks for reading and writing that nobody waits for, and waking when nobody waits: as in sync.rs.
+    "AcquireSRWLockExclusive" bh_h15 bh_e15: ["push ecx", "push edx", "mov ecx, dword ptr [esp+12]", "xor eax, eax", "mov edx, 0x80000000", "lock cmpxchg dword ptr [ecx], edx", "pop edx", "pop ecx", "jne bh_e15", "ret 4"]
+    "ReleaseSRWLockExclusive" bh_h16 bh_e16: ["push ecx", "push edx", "mov ecx, dword ptr [esp+12]", "mov eax, 0x80000000", "xor edx, edx", "lock cmpxchg dword ptr [ecx], edx", "pop edx", "pop ecx", "jne bh_e16", "ret 4"]
+    "TryAcquireSRWLockExclusive" bh_h17 bh_e17: ["push ecx", "push edx", "mov ecx, dword ptr [esp+12]", "xor eax, eax", "mov edx, 0x80000000", "lock cmpxchg dword ptr [ecx], edx", "pop edx", "pop ecx", "jne bh_e17", "mov eax, 1", "ret 4"]
+    "AcquireSRWLockShared" bh_h18 bh_e18: ["push ecx", "push edx", "mov ecx, dword ptr [esp+12]", "mov eax, dword ptr [ecx]", "test eax, 0xc0000000", "jnz bh_18a", "lea edx, [eax+1]", "lock cmpxchg dword ptr [ecx], edx", "bh_18a:", "pop edx", "pop ecx", "jne bh_e18", "ret 4"]
+    "ReleaseSRWLockShared" bh_h19 bh_e19: ["push ecx", "push edx", "mov ecx, dword ptr [esp+12]", "mov eax, dword ptr [ecx]", "test eax, 0xc0000000", "jnz bh_19a", "lea edx, [eax-1]", "lock cmpxchg dword ptr [ecx], edx", "bh_19a:", "pop edx", "pop ecx", "jne bh_e19", "ret 4"]
+    "WakeConditionVariable" bh_h20 bh_e20: ["mov eax, dword ptr [esp+4]", "test byte ptr [eax], 1", "jnz bh_e20", "ret 4"]
+    "WakeAllConditionVariable" bh_h21 bh_e21: ["mov eax, dword ptr [esp+4]", "test byte ptr [eax], 1", "jnz bh_e21", "ret 4"]
+    // Memory and texts. What's short goes by its two ends, which may overlap; what's long the processor does itself.
+    "memcpy" bh_h22 bh_e22: [
+        "push esi", "push edi", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+16]", "mov ecx, dword ptr [esp+20]", "mov eax, edi", "cmp ecx, 16", "jb bh_22s", "cmp ecx, 32", "ja bh_22l",
+        "movups xmm0, xmmword ptr [esi]", "movups xmm1, xmmword ptr [esi+ecx-16]", "movups xmmword ptr [edi], xmm0", "movups xmmword ptr [edi+ecx-16], xmm1", "pop edi", "pop esi", "ret",
+        "bh_22l:", "mov edx, edi", "sub edx, esi", "cmp edx, ecx", "jb bh_22b", "cmp ecx, 1024", "jae bh_22r",
+        "movups xmm2, xmmword ptr [esi+ecx-16]", "lea edx, [edi+ecx-16]",
+        "bh_22f:", "movups xmm0, xmmword ptr [esi]", "movups xmmword ptr [edi], xmm0", "add esi, 16", "add edi, 16", "cmp edi, edx", "jb bh_22f", "movups xmmword ptr [edx], xmm2", "pop edi", "pop esi", "ret",
+        "bh_22r:", "rep movsb", "pop edi", "pop esi", "ret",
+        // (where it goes begins inside what it comes from: from the end)
+        "bh_22b:", "movups xmm2, xmmword ptr [esi]",
+        "bh_22c:", "movups xmm0, xmmword ptr [esi+ecx-16]", "movups xmmword ptr [edi+ecx-16], xmm0", "sub ecx, 16", "cmp ecx, 16", "ja bh_22c", "movups xmmword ptr [edi], xmm2", "pop edi", "pop esi", "ret",
+        "bh_22s:", "cmp ecx, 8", "jb bh_22t", "movq xmm0, qword ptr [esi]", "movq xmm1, qword ptr [esi+ecx-8]", "movq qword ptr [edi], xmm0", "movq qword ptr [edi+ecx-8], xmm1", "pop edi", "pop esi", "ret",
+        "bh_22t:", "cmp ecx, 4", "jb bh_22u", "mov edx, dword ptr [esi]", "mov esi, dword ptr [esi+ecx-4]", "mov dword ptr [edi], edx", "mov dword ptr [edi+ecx-4], esi", "pop edi", "pop esi", "ret",
+        "bh_22u:", "cmp ecx, 1", "jb bh_22z", "movzx edx, byte ptr [esi]", "je bh_22o", "movzx edx, word ptr [esi]", "movzx esi, byte ptr [esi+ecx-1]", "mov word ptr [edi], dx", "mov edx, esi", "mov byte ptr [edi+ecx-1], dl", "pop edi", "pop esi", "ret",
+        "bh_22o:", "mov byte ptr [edi], dl", "bh_22z:", "pop edi", "pop esi", "ret"]
+    "memset" bh_h23 bh_e23: [
+        "push edi", "mov edi, dword ptr [esp+8]", "movzx eax, byte ptr [esp+12]", "mov ecx, dword ptr [esp+16]", "imul eax, eax, 0x01010101", "cmp ecx, 16", "jb bh_23s", "cmp ecx, 1024", "jae bh_23r",
+        "movd xmm0, eax", "pshufd xmm0, xmm0, 0", "lea edx, [edi+ecx-16]",
+        "bh_23f:", "movups xmmword ptr [edi], xmm0", "add edi, 16", "cmp edi, edx", "jb bh_23f", "movups xmmword ptr [edx], xmm0", "jmp bh_23z",
+        "bh_23r:", "rep stosb", "jmp bh_23z",
+        "bh_23s:", "cmp ecx, 4", "jb bh_23t", "mov dword ptr [edi], eax", "mov dword ptr [edi+ecx-4], eax", "cmp ecx, 8", "jbe bh_23z", "mov dword ptr [edi+4], eax", "mov dword ptr [edi+ecx-8], eax", "jmp bh_23z",
+        "bh_23t:", "test ecx, ecx", "jz bh_23z", "mov byte ptr [edi+ecx-1], al", "dec ecx", "jz bh_23z", "mov word ptr [edi], ax", "cmp ecx, 1", "jne bh_23z", "mov byte ptr [edi], al",
+        "bh_23z:", "mov eax, dword ptr [esp+8]", "pop edi", "ret"]
+    // (read in whole sixteens, which never reach into memory that isn't there)
+    "strlen" bh_h24 bh_e24: [
+        "mov ecx, dword ptr [esp+4]", "mov eax, ecx", "and eax, -16", "pxor xmm0, xmm0", "movdqa xmm1, xmmword ptr [eax]", "pcmpeqb xmm1, xmm0", "pmovmskb edx, xmm1", "and ecx, 15", "shr edx, cl", "test edx, edx", "jnz bh_24a",
+        "bh_24b:", "add eax, 16", "movdqa xmm1, xmmword ptr [eax]", "pcmpeqb xmm1, xmm0", "pmovmskb edx, xmm1", "test edx, edx", "jz bh_24b", "bsf edx, edx", "add eax, edx", "sub eax, dword ptr [esp+4]", "ret",
+        "bh_24a:", "bsf eax, edx", "ret"]
+    "strcmp" bh_h25 bh_e25: [
+        "push ebx", "mov ecx, dword ptr [esp+8]", "mov edx, dword ptr [esp+12]",
+        "bh_25a:", "movzx eax, byte ptr [ecx]", "movzx ebx, byte ptr [edx]", "cmp eax, ebx", "jne bh_25b", "inc ecx", "inc edx", "test eax, eax", "jnz bh_25a", "pop ebx", "ret",
+        "bh_25b:", "sbb eax, eax", "or eax, 1", "pop ebx", "ret"]
+    "toupper" bh_h26 bh_e26: ["mov eax, dword ptr [esp+4]", "lea ecx, [eax-97]", "cmp ecx, 26", "jae bh_26a", "sub eax, 32", "bh_26a:", "ret"]
+    "tolower" bh_h27 bh_e27: ["mov eax, dword ptr [esp+4]", "lea ecx, [eax-65]", "cmp ecx, 26", "jae bh_27a", "add eax, 32", "bh_27a:", "ret"]
 }
 
 /// The room for it all: a place of that many bytes, or none when it's full (then it goes the general way).
@@ -172,7 +214,9 @@ fn place(first: usize, size: usize, n: usize) -> Option<usize> {
 }
 /// A short way for it, if there is one: where the program calls it. `general`: the way it goes otherwise.
 pub unsafe fn way(s: &Stub, general: usize, first: usize, size: usize, a: &Around) -> Option<usize> {
-    if let Some(h) = here(super::crt::also(super::undecorated(&s.name))) {
+    // (memmove is the same one: ours takes care of what overlaps)
+    let name = match super::crt::also(super::undecorated(&s.name)) { "memmove" => "memcpy", n => n };
+    if let Some(h) = here(name) {
         let at = place(first, size, h.len() + 5)?;
         std::ptr::copy_nonoverlapping(h.as_ptr(), at as *mut u8, h.len());
         let end = at + h.len();

@@ -147,7 +147,7 @@ win! {
     fn EnterCriticalSection(s: *mut Section) { enter(s, false); }
     fn TryEnterCriticalSection(s: *mut Section) -> i32 { enter(s, true) as i32 }
     fn LeaveCriticalSection(s: *mut Section) { exit(s) }
-    fn SleepConditionVariableCS(c: *const AtomicU32, s: *mut Section, ms: u32) -> i32 { let was = (*c).load(SeqCst); exit(s); let r = sync::until_woken(c, was, ms); enter(s, false); r }
+    fn SleepConditionVariableCS(c: *const AtomicU32, s: *mut Section, ms: u32) -> i32 { let was = sync::will_wait(c); exit(s); let r = sync::until_woken(c, was, ms); enter(s, false); r }
 
     // SLIST_HEADER is 8 bytes here: the first one, how many, and a count that changes each time.
     fn InitializeSListHead(h: *mut u64) { *h = 0 }

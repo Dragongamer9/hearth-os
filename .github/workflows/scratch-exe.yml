@@ -124,8 +124,8 @@ jobs:
           $g-gcc -O2 -o text.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/text.c -lws2_32 -ladvapi32 -lsynchronization; rm -rf space; said=$(timeout 60 $r text.exe 2>&1); c=$?; [ $c = 76 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong text $c <<<"$said"; $r --can text.exe | one | sed 's/^/::error title=32 bit text.exe asks for::/'; echo; }
           t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests/class.c; $g-gcc -O2 -shared -DDLL -Wl,--kill-at -o class.dll $t -luuid && $g-gcc -O2 -o class.exe $t -lole32 -luuid; said=$(BRACKHORN_EXE_LOG=1 timeout 20 $r class.exe 2>&1); c=$?; [ $c = 75 ] || wrong class $c <<<"$said"
           # What a call costs, in both kinds of program, and what each part of the switch does.
-          t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests; x86_64-w64-mingw32-gcc -O2 -w -o calls64.exe $t/calls.c && $g-gcc -O2 -w -o calls32.exe $t/calls.c || bad="$bad build-calls"
-          for p in calls64 calls32; do timeout 60 $r $p.exe > $p.txt 2>&1; c=$?; [ $c = 77 ] || wrong $p $c < $p.txt; done; (cd $t/.. && cargo test --release what_a_switch_costs -- --ignored --nocapture 2>/dev/null | grep COSTS) > costs.txt
+          t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests; x86_64-w64-mingw32-gcc -O2 -w -o calls64.exe $t/calls.c && $g-gcc -O2 -w -o calls32.exe $t/calls.c && x86_64-w64-mingw32-gcc -O2 -w -fno-builtin -o locks64.exe $t/locks.c && $g-gcc -O2 -w -fno-builtin -o locks32.exe $t/locks.c || bad="$bad build-calls"
+          for p in locks64 locks32 locks64 locks32 calls64 calls32; do timeout 120 $r $p.exe > $p.txt 2>&1; c=$?; [ $c = 77 ] || wrong $p $c < $p.txt; done; (cd $t/.. && cargo test --release what_a_switch_costs -- --ignored --nocapture 2>/dev/null | grep COSTS) > costs.txt
           echo "::notice title=What a call costs::$(cat calls64.txt calls32.txt costs.txt | one)"
           n=0; for i in $(seq 1 20); do timeout 60 $r old.exe > again.txt 2>&1; [ $? = 78 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || wrong "old again, $n of 20" 1 < bad.txt
           # A stack without an end, a system that only gives what it has, and a program that can use all four GB.
@@ -354,7 +354,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev fonts-inter fonts-liberation fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 pulseaudio pulseaudio-utils gdb g++-mingw-w64-x86-64 cmake libwayland-dev wayland-protocols libegl-dev libgl-dev libgles-dev libsdl2-dev libsdl2-mixer-dev libsdl2-net-dev libsamplerate0-dev libpng-dev libfluidsynth-dev linux-tools-common linux-tools-azure linux-tools-$(uname -r) >/dev/null && sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev fonts-inter fonts-liberation fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 pulseaudio pulseaudio-utils gdb g++-mingw-w64-x86-64 g++-mingw-w64-i686 cmake libwayland-dev wayland-protocols libegl-dev libgl-dev libgles-dev libsdl2-dev libsdl2-mixer-dev libsdl2-net-dev libsamplerate0-dev libpng-dev libfluidsynth-dev linux-tools-common linux-tools-azure linux-tools-$(uname -r) >/dev/null && sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
       - uses: actions/cache@v4
         with: { path: os-bases/scratch/exe/target, key: "exe-games-${{ github.sha }}", restore-keys: "exe-games-" }
       - name: Play
