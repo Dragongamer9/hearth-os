@@ -142,7 +142,9 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
 extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
         let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
-        let ip = g[libc::REG_RIP as usize] as usize;
+        let mut ip = g[libc::REG_RIP as usize] as usize;
+        // (it called something that's nowhere: what counts is who did, and that's where it's said and handled)
+        if ip < 65536 { let sp = g[libc::REG_RSP as usize]; ip = *(sp as *const usize); g[libc::REG_RIP as usize] = ip as i64; g[libc::REG_RSP as usize] = sp + 8; }
         let addr = (*info).si_addr() as u64;
         let (code, count, one) = match sig { libc::SIGSEGV | libc::SIGBUS => (0xc000_0005, 2, (g[libc::REG_ERR as usize] >> 1 & 1) as u64), libc::SIGILL => (0xc000_001d, 0, 0), _ => (0xc000_0094, 0, 0) };
         let mut r = unwind::Record { code, flags: 0, next: 0, at: ip as u64, count, info: [0; 15] };

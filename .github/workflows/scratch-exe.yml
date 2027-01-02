@@ -88,9 +88,7 @@ jobs:
           for d in dlls/*.dll; do needs $(basename $d) $d; done
           # A program that doesn't end: where it is.
           try() { n=$1; shift; timeout 120 "$@" > $n.txt 2>&1; c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" $n.txt; then echo "::notice title=$n::$(grep -v '^info' $n.txt | one)"; else bad="$bad $n"; echo "::error title=$n ended with $c::$(grep -v '^info' $n.txt | tail -n 60 | one)"
-            if [ $c = 124 ]; then "$@" > /dev/null 2>&1 & p=$!; sleep 15; echo "::error title=$n, where it hangs::$(sudo gdb -batch -nx -p $p -ex 'thread apply all bt 12' 2>&1 | grep '^#\|^Thread' | one)"; sudo kill -9 $p; fi
-            # One that stopped: who called what wasn't there, and which .dll that is in.
-            if [ $c = 5 ]; then echo "::error title=$n, where it stopped::$(gdb -batch -nx -ex 'handle SIGSEGV stop' -ex run -ex 'x/40ga $rsp' -ex 'info registers' -ex 'info proc mappings' --args "$@" 2>&1 | grep -v '^info\|^\[\|/usr/lib\|^warning' | tail -n 150 | one)"; fi; fi; }
+            if [ $c = 124 ]; then "$@" > /dev/null 2>&1 & p=$!; sleep 15; echo "::error title=$n, where it hangs::$(sudo gdb -batch -nx -p $p -ex 'thread apply all bt 12' 2>&1 | grep '^#\|^Thread' | one)"; sudo kill -9 $p; fi; fi; }
           try linux ./vk-linux linux.png
           try vulkan $r vk.exe
           try d3d11 $r d3d11.exe

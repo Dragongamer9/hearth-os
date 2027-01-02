@@ -34,10 +34,10 @@ int main(void) {
     ID3D11DeviceContext_VSSetShader(c, vs, 0, 0); ID3D11DeviceContext_PSSetShader(c, ps, 0, 0); ID3D11DeviceContext_PSSetConstantBuffers(c, 0, 1, &cb); ID3D11DeviceContext_Draw(c, 3, 0);
     ID3D11DeviceContext_CopyResource(c, (ID3D11Resource *)back, (ID3D11Resource *)t);
     D3D11_MAPPED_SUBRESOURCE m; OK(ID3D11DeviceContext_Map(c, (ID3D11Resource *)back, 0, D3D11_MAP_READ, 0, &m));
-    picture("d3d11.png", m.pData, W, H, m.RowPitch, 0); triangle_is_right(m.pData, W, H, m.RowPitch, 0);
+    printf("drawn\n"); fflush(stdout); picture("d3d11.png", m.pData, W, H, m.RowPitch, 0); triangle_is_right(m.pData, W, H, m.RowPitch, 0);
     ID3D11DeviceContext_Unmap(c, (ID3D11Resource *)back, 0);
     ID3D11Buffer_Release(vb); ID3D11Buffer_Release(cb); ID3D11InputLayout_Release(l); ID3D11VertexShader_Release(vs); ID3D11PixelShader_Release(ps); ID3D11RenderTargetView_Release(rt); ID3D11Texture2D_Release(t); ID3D11Texture2D_Release(back);
-    ID3D11DeviceContext_ClearState(c); ID3D11DeviceContext_Flush(c); ID3D11DeviceContext_Release(c); ULONG left = ID3D11Device_Release(d); IS(left == 0, "%lu", left); IDXGIOutput_Release(o); IDXGIAdapter1_Release(ad); IDXGIFactory1_Release(fac);
+    printf("let go\n"); fflush(stdout); ID3D11DeviceContext_ClearState(c); ID3D11DeviceContext_Flush(c); ID3D11DeviceContext_Release(c); ULONG left = ID3D11Device_Release(d); IS(left == 0, "%lu", left); IDXGIOutput_Release(o); IDXGIAdapter1_Release(ad); IDXGIFactory1_Release(fac);
     printf("%s\n", wrong ? "NOT RIGHT" : "ALL RIGHT"); fflush(stdout);
     return wrong ? 1 : 77;
 }
