@@ -13,7 +13,9 @@ fn counting() -> bool { static C: OnceLock<bool> = OnceLock::new(); *C.get_or_in
 /// When the program ends: what was called most.
 pub fn counted() {
     if std::env::var_os("BRACKHORN_EXE_TRACE").is_some_and(|v| v == "map") {
-        let t: String = crate::pe::where_all().windows(2).map(|w| format!("{:x} {:x} {}\n", w[0].0, w[1].0 - w[0].0, w[0].1)).collect();
+        let mut all = crate::pe::where_all();
+        if let Some((p, n)) = crate::old::low_code() { all.extend([(p, "[ours] in 32 bit".to_string()), (p + n, "[nothing] ".into())]); all.sort(); }
+        let t: String = all.windows(2).map(|w| format!("{:x} {:x} {}\n", w[0].0, w[1].0 - w[0].0, w[0].1)).collect();
         let _ = std::fs::write(format!("/tmp/perf-{}.map", std::process::id()), t);
     }
     if !on() || !counting() { return }

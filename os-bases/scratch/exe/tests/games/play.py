@@ -189,11 +189,14 @@ def timed():
     cases += [(f"Doom, {how}, here in 32 bit", HERE32, {**SMALL, "SDL_RENDER_DRIVER": d}) for how, d in (("opengl", "opengl"), ("software", "software"), ("Direct3D 9 by DXVK", "direct3d"))]
     lib = next((os.path.dirname(f"{d}/x") for d, _, f in os.walk(f"{folder}/native") if "libdxvk_d3d9.so" in f and "32" not in d), "")
     native = {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"}
-    for what, how in (("only pictures", []), ("5000 draws", ["200", "5000"])):
+    for what, how in (("only pictures", []), ("5000 draws", ["150", "5000"]), ("5000 draws outside", ["150", "5000", "away"])):
         cases += [(f"{what}, DXVK, here", [runner, f"{folder}/pictures.exe", *how], {}), (f"{what}, DXVK, Linux", [f"{folder}/pictures-linux", *how], native), (f"{what}, DXVK, here in 32 bit", [runner, f"{folder}/pictures32.exe", *how], SMALL)]
     got = {c[0]: [] for c in cases}
-    for _ in range(3):
+    for n in range(9):
         for name, cmd, env in cases:
+            # (what's measured most closely is tried most often: other people's work on the same PC comes and goes)
+            if n > 2 and "draws" not in name:
+                continue
             ms, busy, t = once(cmd, env)
             got[name].append((ms, busy) if ms else None)
             if not ms:
@@ -201,7 +204,7 @@ def timed():
     for name, v in got.items():
         v = sorted(x for x in v if x)
         if v:
-            print(f"TIMED {name}: {v[0][0]:.2f} ms a picture ({', '.join(f'{x[0]:.2f}' for x in v)}), the processor {v[0][1]:.2f} ms", flush=True)
+            print(f"TIMED {name}: {v[0][0]:.2f} ms a picture ({', '.join(f'{x[0]:.2f}' for x in v)}), the processor {min(x[1] for x in v):.2f} ms, in the middle {sorted(x[1] for x in v)[len(v) // 2]:.2f}", flush=True)
     for l in once(HERE, {"BRACKHORN_EXE_TRACE": "count"})[2].splitlines():
         if l.startswith("COUNTED"):
             print(l)
@@ -209,6 +212,10 @@ def timed():
     for name, cmd, env in cases:
         f = f"/tmp/perf.{abs(hash(name))}"
         r = subprocess.run(["perf", "record", "-q", "-e", "cpu-clock", "-F", "999", "-o", f, "--", *cmd], env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "map"}, capture_output=True, text=True, errors="replace")
+        if "Linux" not in name:
+            p = subprocess.run(["perf", "report", "-i", f, "--stdio", "--percent-limit", "0", "--sort", "dso,sym"], capture_output=True, text=True, errors="replace")
+            ours = [(float(l.split("%")[0]), " ".join(l.split("%")[1].split())) for l in p.stdout.splitlines() if "%" in l and not l.startswith("#") and (l.split("%")[1].split()[0] == "brackhorn-exe" or "[ours]" in l)]
+            print(f"OURS {name}: {sum(o[0] for o in ours):.2f}% of the processor's time is in our own code. " + ", ".join(f"{s} {n}%" for n, s in sorted(ours, reverse=True)[:5]), flush=True)
         with open(f"{out}/where-{name.replace(', ', '-').replace(' ', '-')}.txt", "w") as o:
             for by in ("comm,dso", "dso,sym"):
                 p = subprocess.run(["perf", "report", "-i", f, "--stdio", "--percent-limit", "0.4", "--sort", by], capture_output=True, text=True, errors="replace")

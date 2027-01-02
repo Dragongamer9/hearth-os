@@ -316,6 +316,110 @@ def look(h):
     p.end(77)
 
 
+def lists(h):
+    """A list with columns, tabs and a row of buttons, used with the mouse and the keys."""
+    p = Program("lists.exe")
+    w = p.window("Sketches", 15)
+    if not w:
+        p.p.kill()
+        return
+    p.says("checked")
+    if "WRONG" in p.said():
+        p.bad("its own checks: " + " / ".join(l for l in p.said().splitlines() if "WRONG" in l))
+    x, y = w["x"], w["y"]
+    shot("lists")
+    # where the list begins: under the buttons, the tabs and the names of its columns
+    list_x, row = x + 14, 24
+    first = None
+    at = seen(x, y, w["w"], w["h"])
+    # (a row's own picture tells where the rows are: the first one, sorted by name, is a sketch: blue)
+    for j in range(60, 300):
+        if any(at(i, j)[2] > 150 and at(i, j)[0] < 90 for i in range(20, 90)):
+            first = j + 7
+            break
+    if first is None:
+        p.bad("no row with its picture")
+        sway(f"[con_id={w['id']}]", "kill")
+        p.end(77)
+        return
+    line = lambda k: y + first + round(k * size)
+    # (how high a row is: to the next blue one)
+    size = 24
+    h(f"move {list_x + 120} {y + first}", "click", "wait 150")
+    p.says("picked 0")
+    shot("lists-picked")
+    # (the names of the columns are still there when only the list was painted again)
+    names = seen(list_x, y + first - 36, 200, 20)
+    if not any(max(names(i, j)) > 110 for i in range(4, 60) for j in range(20)):
+        p.bad("the columns' names are gone")
+    h("hold shift", "key down", "key down", "let shift", "wait 150")
+    p.says("picked 1")
+    p.says("picked 2")
+    h("key down", "wait 100")
+    p.says("left 0")
+    p.says("picked 3")
+    h("text bu", "wait 150")
+    p.says("picked 1")
+    h(f"move {list_x + 120} {y + first}", "twice", "wait 150")
+    p.says("open 0")
+    h("right", "wait 100")
+    p.says("right 0")
+    # its check, then the names of the columns: a click sorts
+    h(f"move {list_x + 13} {y + first}", "click", "wait 150")
+    p.says("check 0 1")
+    h(f"move {list_x + 300} {y + first - 26}", "wait 100", "click", "wait 150")
+    p.says("sorted by 1 up")
+    h("click", "wait 150")
+    p.says("sorted by 1 down, first Kitchen.skt")
+    shot("lists-by-size")
+    # wider, by its edge; then to another place
+    h(f"move {list_x + 260} {y + first - 26}", "down", f"move {list_x + 280} {y + first - 26}", f"move {list_x + 320} {y + first - 26}", "up", "wait 150")
+    h(f"move {list_x + 380} {y + first - 26}", "down", f"move {list_x + 300} {y + first - 26}", f"move {list_x + 60} {y + first - 26}", "wait 100")
+    p.says("column 0 is 320 wide")
+    shot("lists-moving")
+    h("up", "wait 150")
+    p.says("column 1 to 0")
+    shot("lists-moved")
+    h(f"move {list_x + 60} {y + first - 26}", "down", f"move {list_x + 200} {y + first - 26}", f"move {list_x + 440} {y + first - 26}", "up", "wait 150")
+    p.says("column 1 to 1")
+    # a name written where it stands
+    h(f"move {list_x + 120} {y + first}", "click", "wait 900", "click", "wait 900")
+    shot("lists-renaming")
+    h("text Big kitchen", "key enter", "wait 150")
+    p.says("renamed Big kitchen")
+    # a tip, then the other views
+    h(f"move {x + 30} {y + 20}", "wait 900")
+    shot("lists-tip")
+    h("click", "wait 100")
+    p.says("command 10")
+    bar_end = None
+    for i in range(w["w"] - 1, 0, -1):
+        # (the last button is where the row's last lines are)
+        if any(max(at(i, j)) > 150 for j in range(10, 30)):
+            bar_end = i
+            break
+    step = 32
+    for name, k in (("small", 0), ("icons", 1), ("list", 2), ("details", 3)):
+        h(f"move {x + bar_end - 6 - k * step} {y + 20}", "click", f"move {x + 400} {y + w['h'] - 60}", "wait 250")
+        shot(f"lists-{name}")
+    p.says("command 23")
+    p.says("command 22")
+    p.says("command 21")
+    p.says("command 20")
+    # the other pages
+    h(f"move {x + 160} {y + 62}", "click", "wait 250")
+    p.says("tab 1")
+    shot("lists-million")
+    h(f"move {x + 300} {y + 250}", "click", "key end", "wait 250")
+    shot("lists-million-end")
+    sway(f"[con_id={w['id']}]", "resize set 420 400")
+    time.sleep(0.5)
+    shot("lists-small-window")
+    sway(f"[con_id={w['id']}]", "kill")
+    p.says("ALL RIGHT")
+    p.end(77)
+
+
 def puttygen(h):
     """PuTTY's key maker: a real program, as its maker publishes it."""
     if not os.path.exists(f"{folder}/real/puttygen.exe"):
@@ -335,6 +439,35 @@ def puttygen(h):
     shot("puttygen-closing")
     h("key enter")
     p.end()
+
+
+def veil(h):
+    """Windows one sees through, on the test desktop's brown: what's seen in the middle and in the corner, and where the mouse stops."""
+    brown = (0x2a, 0x1a, 0x18)
+    mix = lambda c, a: tuple(round(c[i] * a / 255 + brown[i] * (255 - a) / 255) for i in range(3))
+    blue = (0, 120, 200)
+    for kind, middle, corner, stops in (("half", mix((200, 0, 0), 128), mix((200, 0, 0), 128), "both"), ("hole", brown, blue, "corner"), ("disc", mix((255, 255, 255), 200), brown, "middle"), ("shape", blue, brown, "middle")):
+        h("move 20 20")                     # (the arrow of the one before would be on the picture)
+        p = Program("veil.exe", kind)
+        w = p.window(f"See-through {kind}")
+        if not w:
+            p.p.kill()
+            continue
+        p.says(f"{kind} 1")
+        p.says({"half": "before 0", "hole": "after 1 ff00 0 1", "disc": "and not both 0", "shape": "shape 1"}[kind])
+        shot(f"veil-{kind}")
+        at = seen(w["x"], w["y"], w["w"], w["h"])
+        for name, want, x, y in (("middle", middle, w["w"] // 2, w["h"] // 2), ("corner", corner, 6, 6)):
+            got = at(x, y)
+            if any(abs(a - b) > 3 for a, b in zip(got, want)):
+                p.bad(f"{kind}: the {name} is {got}, not {want}")
+            before = p.said().count("press")
+            h(f"move {w['x'] + x} {w['y'] + y}", "click", "wait 150")
+            if (p.said().count("press") > before) != (stops in (name, "both")):
+                p.bad(f"{kind}: a click on the {name} {'did not arrive' if stops in (name, 'both') else 'did not go through'}")
+        sway(f"[con_id={w['id']}]", "focus")
+        h("wait 200", "text x")
+        p.end(7)
 
 
 def putty(h):
@@ -508,7 +641,7 @@ def rich():
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, rich, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: puttygen(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, rich, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

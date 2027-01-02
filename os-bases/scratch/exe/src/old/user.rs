@@ -205,6 +205,7 @@ static TAKE: &[(&[&str], usize, &Shape)] = &[
     (&["CreateIconIndirect"], 0, &ICONINFO), (&["GetIconInfo"], 1, &ICONINFO), (&["MessageBoxIndirectA", "MessageBoxIndirectW"], 0, &MSGBOXPARAMSW), (&["ImageList_GetImageInfo"], 2, &IMAGEINFO),
     (&["CreateBrushIndirect"], 0, &LOGBRUSH), (&["ExtCreatePen"], 2, &LOGBRUSH), (&["CreateBitmapIndirect"], 0, &BITMAP), (&["GetCharacterPlacementW"], 4, &GCP_RESULTSW),
     (&["GetOpenFileNameA", "GetOpenFileNameW", "GetSaveFileNameA", "GetSaveFileNameW"], 0, &OPENFILENAMEW), (&["SHBrowseForFolderA", "SHBrowseForFolderW"], 0, &BROWSEINFOW), (&["ShellExecuteExA", "ShellExecuteExW"], 0, &SHELLEXECUTEINFOW),
+    (&["Shell_NotifyIconA"], 1, &NOTIFYICONDATAA), (&["Shell_NotifyIconW"], 1, &NOTIFYICONDATAW), (&["UpdateLayeredWindowIndirect"], 1, &UPDATELAYEREDWINDOWINFO),
 ];
 pub fn takes(name: &str) -> Option<(usize, &'static Shape)> { TAKE.iter().find(|t| t.0.contains(&name)).map(|t| (t.1, t.2)) }
 /// Arguments that are a handle but may be a small number below 0: a window that goes before or after all others, or no parent at all.

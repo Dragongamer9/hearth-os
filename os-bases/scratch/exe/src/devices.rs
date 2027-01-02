@@ -1,12 +1,15 @@
 //! What games ask about devices before they play: what's plugged in, the screen's colors, old music devices, and not to sleep. Where
 //! there's nothing behind it yet it says no the way Windows does, and games go on without it or another way: none of these says yes and does nothing.
 
-use crate::{k32, win::*};
+use crate::{k32, sync, win::*};
 
 const NOT_SUPPORTED: u32 = 50;
 const NO_MORE: u32 = 259;
 /// MMSYSERR_BADDEVICEID: there's no such device. (none of these are: see midiOutGetNumDevs in sound/wave.rs)
 const NO_DEVICE: u32 = 2;
+const NO_HANDLE: u32 = 5;
+/// Whether a handle is this very program.
+unsafe fn own(h: Handle) -> bool { let yes = h == BAD || k32::GetProcessId(h) == std::process::id(); if !yes { set_error(NOT_SUPPORTED); } yes }
 
 win! {
     // Being told of what's plugged in (controllers are looked for again by XInput and DirectInput themselves).
@@ -60,4 +63,59 @@ win! {
     fn midiInGetDevCapsW(n: usize, to: usize, size: u32) -> u32 { NO_DEVICE }
     fn midiOutGetErrorTextA(e: u32, to: *mut u8, n: u32) -> u32 { put(b"There's no such music device.", to, n as usize); 0 }
     fn midiOutGetErrorTextW(e: u32, to: *mut u16, n: u32) -> u32 { put(&w("There's no such music device."), to, n as usize); 0 }
+    // (nothing was ever opened, so there's nothing these could be asked of)
+    fn midiOutPrepareHeader(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiOutUnprepareHeader(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiOutLongMsg(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiStreamOut(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiStreamProperty(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiInPrepareHeader(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiInUnprepareHeader(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiInAddBuffer(h: usize, p: usize, n: u32) -> u32 { NO_HANDLE }
+    fn midiOutReset(h: usize) -> u32 { NO_HANDLE }
+    fn midiOutClose(h: usize) -> u32 { NO_HANDLE }
+    fn midiStreamClose(h: usize) -> u32 { NO_HANDLE }
+    fn midiStreamPause(h: usize) -> u32 { NO_HANDLE }
+    fn midiStreamRestart(h: usize) -> u32 { NO_HANDLE }
+    fn midiStreamStop(h: usize) -> u32 { NO_HANDLE }
+    fn midiInReset(h: usize) -> u32 { NO_HANDLE }
+    fn midiInClose(h: usize) -> u32 { NO_HANDLE }
+    fn midiInStart(h: usize) -> u32 { NO_HANDLE }
+    fn midiInStop(h: usize) -> u32 { NO_HANDLE }
+    fn midiOutShortMsg(h: usize, m: u32) -> u32 { NO_HANDLE }
+    fn midiOutSetVolume(h: usize, v: u32) -> u32 { NO_HANDLE }
+    fn midiOutGetVolume(h: usize, v: *mut u32) -> u32 { NO_HANDLE }
+    // (a CD in its drive that plays music by itself: MCIERR_DEVICE_NOT_INSTALLED)
+    fn mciSendCommandW(d: u32, m: u32, how: usize, p: usize) -> u32 { 306 }
+    fn mciSendCommandA(d: u32, m: u32, how: usize, p: usize) -> u32 { 306 }
+
+    // Memory of a program: only its own.
+    fn VirtualAllocEx(h: Handle, at: usize, size: usize, how: u32, p: u32) -> usize { if own(h) { k32::VirtualAlloc(at, size, how, p) } else { 0 } }
+    fn VirtualFreeEx(h: Handle, at: usize, size: usize, how: u32) -> i32 { if own(h) { k32::VirtualFree(at, size, how) } else { 0 } }
+    fn VirtualProtectEx(h: Handle, at: usize, size: usize, p: u32, was: *mut u32) -> i32 { if own(h) { k32::VirtualProtect(at, size, p, was) } else { 0 } }
+    // GROUP_AFFINITY: which processors, and of which group (there's only the first)
+    fn SetThreadGroupAffinity(h: Handle, new: *const usize, was: *mut usize) -> i32 {
+        if *(new.add(1) as *const u16) != 0 { set_error(err::PARAMETER); return 0 }
+        let old = crate::more::SetThreadAffinityMask(h, *new);
+        if old != 0 && !was.is_null() { *was = old; std::ptr::write_bytes(was.add(1) as *mut u8, 0, 12); }
+        (old != 0) as i32
+    }
+    fn SignalObjectAndWait(a: Handle, b: Handle, ms: u32, alert: i32) -> u32 {
+        if sync::SetEvent(a) == 0 && sync::ReleaseSemaphore(a, 1, std::ptr::null_mut()) == 0 && sync::ReleaseMutex(a) == 0 { return u32::MAX }
+        sync::WaitForSingleObjectEx(b, ms, alert)
+    }
+    fn SymGetLineFromAddr64(h: Handle, at: u64, off: *mut u32, line: usize) -> i32 { set_error(err::HANDLE); 0 }
+    fn SymGetSymFromAddr64(h: Handle, at: u64, off: *mut u64, sym: usize) -> i32 { set_error(err::HANDLE); 0 }
+    // MODULEINFO: where it is, how big, and where it begins
+    fn GetModuleInformation(h: Handle, m: usize, to: *mut u32, n: u32) -> i32 {
+        let Some((base, _)) = crate::pe::module_at(m).filter(|x| x.0 == m && own(h)) else { set_error(err::HANDLE); return 0 };
+        let head = base + *((base + 0x3c) as *const u32) as usize;
+        let (begin, size) = (*((head + 0x28) as *const u32), *((head + 0x50) as *const u32));
+        let begin = if begin == 0 { 0 } else { base + begin as usize };
+        let short = crate::old::on();
+        if (n as usize) < if short { 12 } else { 24 } { set_error(err::ROOM); return 0 }
+        if short { *(to as *mut [u32; 3]) = [base as u32, size, begin as u32]; } else { *(to as *mut [usize; 3]) = [base, size as usize, begin]; }
+        1
+    }
+    fn K32GetModuleInformation(h: Handle, m: usize, to: *mut u32, n: u32) -> i32 { GetModuleInformation(h, m, to, n) }
 }

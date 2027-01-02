@@ -127,6 +127,8 @@ const FIRST: usize = 65536;
 /// and the short ways (quick.rs), which are longer
 const QUICK: usize = 4 << 20;
 static CODE: AtomicUsize = AtomicUsize::new(0);
+/// Where that is, and how long.
+pub fn low_code() -> Option<(usize, usize)> { let p = CODE.load(Relaxed); (p != 0).then_some((p, FIRST + 2 * PIECES + QUICK)) }
 fn low(f: unsafe extern "C" fn()) -> usize { CODE.load(Relaxed) + (f as *const () as usize - bh_low as *const () as usize) }
 
 fn code() {
@@ -267,6 +269,7 @@ fn way(name: &str) -> Option<Way> {
         .or_else(|| user::way(name))
         // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
         .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
+        .or_else(|| same(name, crate::secure::sig(name), true))
         .or_else(|| same(name, crate::crt::sig(name), false))
         .or_else(|| same(name, crate::games::sig(name).or_else(|| crate::devices::sig(name)), !crate::games::CALLER_CLEANS.contains(&name)))
         .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::fds::sig(name).or_else(|| crate::crt_more::sig(name)), false) })
