@@ -1,0 +1,16 @@
+# Is grim's source still the one that was recorded? The archive its site gives now, beside the tag in its own repository. Changes nothing.
+name: Brackhorn OS, a look at a source
+on: { push: { branches: ['hearth/source-look'], paths: ['.github/workflows/source-look.yml'] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    steps:
+      - shell: bash
+        run: |
+          u=https://gitlab.freedesktop.org/emersion/grim
+          curl -fsSL -o a.tgz "$u/-/archive/v1.5.0/grim-v1.5.0.tar.gz"; git clone -q "$u" g; cd g; c=$(git rev-parse 'v1.5.0^{commit}'); echo "the tag's commit: $c"
+          for p in grim-v1.5.0/ "grim-v1.5.0-$c/"; do for l in 6 9 1; do echo "packed here, $p level $l: $(git archive --format=tar --prefix=$p v1.5.0 | gzip -n -$l | sha256sum)"; done; echo "packed by git: $(git archive --format=tar.gz --prefix=$p v1.5.0 | sha256sum)"; done
+          echo "the tar inside, here: $(git archive --format=tar --prefix=grim-v1.5.0/ v1.5.0 | sha256sum); theirs: $(gzip -dc ../a.tgz | sha256sum)"
+          cd ..; mkdir x y; tar xf a.tgz -C x; git -C g archive --format=tar --prefix=$(ls x)/ v1.5.0 | tar x -C y; diff -r x y && echo "SAME FILES AS THE TAG" || echo "NOT THE SAME FILES"; tar tvf a.tgz | head -4
+          git -C g log -3 --format='%H %an %ad %s' v1.5.0; git -C g tag -v v1.5.0 2>&1 | head -12
