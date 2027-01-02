@@ -725,7 +725,7 @@ win! {
     fn GetOutlineTextMetricsW(h: usize, n: u32, to: *mut u8) -> u32 { 0 }
     fn GetOutlineTextMetricsA(h: usize, n: u32, to: *mut u8) -> u32 { 0 }
     fn UpdateColors(h: usize) -> i32 { 1 }
-    /// GCP_RESULTS: the letters 8, their order 16, how far each moves 24, where each begins 32, kinds 40, glyphs 48, how many 56, how many fit 60.
+    // GCP_RESULTS: the letters 8, their order 16, how far each moves 24, where each begins 32, kinds 40, glyphs 48, how many 56, how many fit 60.
     fn GetCharacterPlacementW(h: usize, t: *const u16, n: i32, most: i32, r: *mut u8, f: u32) -> u32 {
         let Some(d) = dc(h) else { return 0 };
         let all = font_in(&d).laid(slice(t, n), d.extra);
