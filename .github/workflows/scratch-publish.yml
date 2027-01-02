@@ -43,6 +43,7 @@ jobs:
         run: |
           tag="scratch-$WHAT-$VER"; url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"; echo "TAG=$tag" >> "$GITHUB_ENV"
           git fetch -q --depth=1 origin store && git show FETCH_HEAD:catalog.json > catalog.json
+          [ "$WHAT" != system ] || { sudo apt-get install -y -qq systemd-ukify systemd-boot-efi >/dev/null; export WITH_START=1; }
           os-bases/scratch/publish/make.sh "$WHAT" "$VER" out "$url" send catalog.json "$NOTES"
           echo "::notice title=Ready::$tag: $(ls -la send | awk 'NR>3{print $9, $5}' | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4

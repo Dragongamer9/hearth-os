@@ -10,6 +10,11 @@ IFS='|' read -ra notes <<<"${7:-}"
 if [ "$what" = system ]; then
   . "$here/../pack.sh"
   sudo mksquashfs "$out/root" "$t/system.sqfs" -all-root "${squash[@]}" -noappend -quiet && sudo chown "$(id -u)" "$t/system.sqfs"
+  # WITH_START=1: also the start for PCs that come from Hearth OS without a USB stick, made for exactly this system.
+  if [ -n "${WITH_START:-}" ]; then
+    HEARTH_REAL=1 SYSTEM="$t/system.sqfs" SYSTEM_VERSION="$ver" "$here/../disk.sh" "$out" "$t/stick.img" 'good=a' empty 'hearth.installer=1'
+    TARGET_DIR="$t/target" "$here/../step/step.sh" "$t/stick.img" "$t/system.sqfs" "$t/start.efi"; rm -f "$t/stick.img"; export START_EFI="$t/start.efi"
+  fi
   u=-; [ -f "$out/ucode.img" ] && u="$out/ucode.img"
   python3 "$here/publish.py" system "$ver" "$t/system.sqfs" "$out/bzImage" "$u" "$url" "$send" "${notes[@]}"
 else

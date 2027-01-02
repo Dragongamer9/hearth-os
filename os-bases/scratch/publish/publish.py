@@ -63,6 +63,9 @@ def system(version, image, kernel, ucode, url, out, *notes):
     files = {'system.sqfs': pieces(image, 'system.sqfs', url, out), 'linux.efi': pieces(kernel, 'linux.efi', url, out)}
     if ucode != '-':
         files['ucode.img'] = pieces(ucode, 'ucode.img', url, out)
+    # (how a PC with Hearth OS gets this one without a USB stick: ../step)
+    if os.environ.get('START_EFI'):
+        files['start.efi'] = pieces(os.environ['START_EFI'], 'start.efi', url, out)
     return {'systems': [{'name': 'Brackhorn', 'version': version, 'os': 'scratch', 'notes': list(notes), 'files': files}]}
 
 

@@ -3,6 +3,7 @@
 //!   hearth-move look [--read-all]   JSON: what's there and what a move would be. Changes nothing (on Debian too)
 //!   hearth-move run                 {"disk", "id", "uuid"} from `look` on stdin, from the USB stick; "stage: {json}" lines, then
 //!                                   "result: {json}" or "error: ..."
+//!   hearth-move get DIR [--offer]   on Debian: Brackhorn from the Store's signed list into DIR (--offer: only says what there is; --from FOLDER: from there)
 //!   hearth-move ready DIR           without a stick, on Debian: what was downloaded to DIR (start.efi and the system's pieces, {"files": [...]} on stdin) is
 //!                                   made ready, and the next start (one) is the setup's
 //!   hearth-move asked | unready     on Debian: is that asked for, and how did it go | all of it taken out again
@@ -31,6 +32,29 @@ fn told(args: &[String]) -> Result<Value, String> {
     serde_json::from_str(&t).map_err(|_| "the plan can't be read".into())
 }
 
+/// Brackhorn for a PC without a stick: what the Store's signed list offers, or all of it into a folder.
+fn get(args: &[String]) -> Result<Value, String> {
+    use hearth_init::update::{self, From};
+    let folder = args.iter().position(|a| a == "--from").and_then(|i| args.get(i + 1)).map(std::path::PathBuf::from);
+    let at = folder.clone().unwrap_or_else(|| "/run/hearth".into());
+    let list = at.join("catalog.json");
+    if folder.is_none() {
+        std::fs::create_dir_all(&at).map_err(|e| e.to_string())?;
+        for end in ["", ".sig"] {
+            let (url, to) = (format!("https://hearthos.fun/store/catalog.json{end}"), format!("{}{end}", list.display()));
+            let ok = std::process::Command::new("curl").args(["-fsSL", "--proto", "=https", "--connect-timeout", "20", "--max-filesize", "4000000", "-o", &to, &url]).status().is_ok_and(|s| s.success());
+            if !ok {
+                return Err("the Store's list couldn't be got: check the internet connection and try again".into());
+            }
+        }
+    }
+    let text = std::fs::read(&list).map_err(|e| format!("the Store's list can't be read: {e}"))?;
+    let sig = std::fs::read_to_string(format!("{}.sig", list.display())).map_err(|_| "the Store's list has no signature")?;
+    let key = std::fs::read_to_string(update::KEY).ok().and_then(|t| update::read_key(&t)).ok_or("this PC has no key to check downloads with")?;
+    let dir = args.get(1).filter(|d| !d.starts_with("--")).ok_or("into which folder?")?;
+    moving::memory::get(std::path::Path::new(dir), &text, &sig, &key, &folder.map_or(From::Web, From::Folder), !args.iter().any(|a| a == "--offer"))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let did = hearth_init::did::begin("move", &args, &["look", "status", "changed", "list", "sure", "asked"], &[]);
@@ -50,6 +74,7 @@ fn main() {
         Some("finish") => hearth_init::finish::run(),
         Some("changed") => moving::changed().map(|v| println!("{v}")),
         Some("run") => told(&args).and_then(|v| moving::run(&v)).map(|r| println!("result: {r}")),
+        Some("get") => get(&args).map(|r| println!("result: {r}")),
         Some("ready") => told(&args).and_then(|v| moving::memory::ready(std::path::Path::new(args.get(1).map_or("", String::as_str)), &v)).map(|r| println!("result: {r}")),
         Some("unready") => moving::memory::unready().map(|r| println!("result: {r}")),
         Some("asked") => moving::memory::asked().map(|v| println!("{v}")),

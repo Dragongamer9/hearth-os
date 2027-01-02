@@ -143,21 +143,26 @@ pub const LOADER_ID: &str = "hearth-boot";
 
 impl System {
     pub fn from_json(v: &Value) -> Option<System> {
-        let sum = |v: &Value| Some((v["size"].as_u64().filter(|n| *n > 0)?, v["sha256"].as_str().map(str::to_lowercase).filter(|s| s.len() == 64)?));
         let mut files = Vec::new();
         for name in SYSTEM_FILES {
             let f = &v["files"][name];
             if f.is_null() && name == "ucode.img" {
                 continue;
             }
-            let (size, sha256) = sum(f)?;
-            let pieces: Vec<Piece> = f["pieces"].as_array()?.iter().map(|p| sum(p).and_then(|(size, sha256)| Some(Piece { url: p["url"].as_str()?.into(), size, sha256 }))).collect::<Option<_>>()?;
-            // the pieces are the file, no more and no less
-            (pieces.iter().try_fold(0u64, |n, p| n.checked_add(p.size)) == Some(size)).then_some(())?;
-            files.push(Whole { name, size, sha256, pieces });
+            files.push(Self::whole(f, name)?);
         }
         let version = v["version"].as_str().filter(|x| layers::safe(x))?.to_string();
         Some(System { name: v["name"].as_str().unwrap_or("Brackhorn").into(), version, notes: strings(&v["notes"]), files })
+    }
+
+    /// One file, in its pieces.
+    pub fn whole(f: &Value, name: &'static str) -> Option<Whole> {
+        let sum = |v: &Value| Some((v["size"].as_u64().filter(|n| *n > 0)?, v["sha256"].as_str().map(str::to_lowercase).filter(|s| s.len() == 64)?));
+        let (size, sha256) = sum(f)?;
+        let pieces: Vec<Piece> = f["pieces"].as_array()?.iter().map(|p| sum(p).and_then(|(size, sha256)| Some(Piece { url: p["url"].as_str()?.into(), size, sha256 }))).collect::<Option<_>>()?;
+        // the pieces are the file, no more and no less
+        (pieces.iter().try_fold(0u64, |n, p| n.checked_add(p.size)) == Some(size)).then_some(())?;
+        Some(Whole { name, size, sha256, pieces })
     }
 
     pub fn size(&self) -> u64 {

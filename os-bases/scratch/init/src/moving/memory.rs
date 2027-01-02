@@ -83,6 +83,36 @@ fn own() -> R<Old> {
     }
 }
 
+/// The newest Brackhorn in the Store's list that can be set up without a stick: its system and its start.
+pub fn offered(list: &Value) -> Option<(crate::update::System, crate::update::Whole)> {
+    let all = list["systems"].as_array().into_iter().flatten().filter_map(|v| {
+        let s = crate::update::System::from_json(v)?;
+        Some((crate::update::System::whole(&v["files"][START], START)?, s))
+    });
+    all.reduce(|a, b| if crate::layers::newer(&b.1.version, &a.1.version) { b } else { a }).map(|(start, s)| (s, start))
+}
+
+/// Gets it into `dir`, going on from what's there. The list is looked at first: only what Brackhorn's own key signed is ever got. `{"offer": ...}` is said without `go`.
+pub fn get(dir: &Path, text: &[u8], sig: &str, key: &[u8; 32], from: &crate::update::From, go: bool) -> R<Value> {
+    let list = crate::update::read_list(text, sig, key)?;
+    let Some((s, start)) = offered(&list) else { return Ok(json!({"offer": null})) };
+    let sys = s.files.iter().find(|f| f.name == "system.sqfs").ok_or("the list has no system in it")?;
+    let all = sys.size + start.size;
+    let said = json!({"offer": {"version": s.version, "notes": s.notes, "size": all}, "files": ["system.sqfs"]});
+    if !go {
+        return Ok(said);
+    }
+    std::fs::create_dir_all(dir).map_err(e2s)?;
+    // (what's left of another version's isn't gone on with: every piece is known by its number)
+    let tell = |n: u64| stage("download", n as f64 * 100.0 / all as f64, "Downloading Brackhorn");
+    let mut before = 0;
+    for w in [&start, sys] {
+        crate::update::get_whole(dir, w, from, &mut |n| tell(before + n))?;
+        before += w.size;
+    }
+    Ok(said)
+}
+
 /// The PC's memory, in bytes.
 fn memory() -> u64 {
     std::fs::read_to_string("/proc/meminfo").ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("MemTotal:")?.split_whitespace().next()?.parse::<u64>().ok())).unwrap_or(0) << 10
@@ -244,6 +274,36 @@ mod tests {
         assert!(is_setup(&line("\\EFI\\brackhorn-setup\\start.efi")));
         assert!(!is_setup(&line("\\EFI\\debian\\shimx64.efi")));
         assert!(!is_setup(&line("\\EFI\\Hearth\\hearth-boot.efi")));
+    }
+
+    #[test]
+    fn the_newest_that_can_start_from_memory_is_offered_and_got_whole() {
+        let d = std::env::temp_dir().join(format!("hearth-get-{}", std::process::id()));
+        let (here, to) = (d.join("here"), d.join("to"));
+        std::fs::create_dir_all(&here).unwrap();
+        let file = |n: &str, t: &str| {
+            std::fs::write(here.join(n), t).unwrap();
+            let sum = crate::layers::sha256_of(&here.join(n)).unwrap();
+            json!({"size": t.len(), "sha256": sum, "pieces": [{"url": format!("https://example.invalid/{n}"), "size": t.len(), "sha256": sum}]})
+        };
+        let (sys, k, start) = (file("s", "the system"), file("k", "the kernel"), file("e", "the start"));
+        let one = |v: &str, start: Value| json!({"version": v, "os": "scratch", "files": {"system.sqfs": sys, "linux.efi": k, "start.efi": start}});
+        let list = json!({"systems": [one("1.0.3", start.clone()), one("1.0.10", start), one("1.0.11", Value::Null)]});
+        assert_eq!(offered(&list).unwrap().0.version, "1.0.10", "never one that can't be started this way");
+        let key = ed25519_dalek::SigningKey::from_bytes(&[7; 32]);
+        let text = list.to_string();
+        let sig: String = ed25519_dalek::Signer::sign(&key, text.as_bytes()).to_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        let (public, from) = (key.verifying_key().to_bytes(), crate::update::From::Folder(here.clone()));
+        assert_eq!(get(&to, text.as_bytes(), &sig, &public, &from, false).unwrap()["offer"]["version"], "1.0.10");
+        assert!(!to.exists(), "only asked");
+        get(&to, text.as_bytes(), &sig, &public, &from, true).unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("start.efi")).unwrap(), "the start");
+        assert_eq!(std::fs::read_to_string(to.join("system.sqfs")).unwrap(), "the system");
+        assert!(get(&to, b"{}", &sig, &public, &from, true).is_err(), "a list somebody changed");
+        std::fs::write(here.join("s"), "changed!!!").unwrap();
+        std::fs::remove_dir_all(&to).unwrap();
+        assert!(get(&to, text.as_bytes(), &sig, &public, &from, true).is_err(), "a file somebody changed");
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]
