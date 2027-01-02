@@ -1,0 +1,13 @@
+name: desk-look
+on: { push: { branches: ['hearth/desk-look'] } }
+permissions: { contents: write, actions: read }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'pictures', path: got, run-id: 53298352939, repository: Brackhorn/Desktop, github-token: '${{ github.token }}' }
+      - env: { T: '${{ github.token }}' }
+        run: |
+          cd got; find . -type f -size +6M -delete; git init -q -b out; git add -A; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Results [skip ci]"
+          git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" out:refs/heads/hearth/desk-look-out
