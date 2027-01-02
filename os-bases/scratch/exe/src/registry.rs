@@ -1,9 +1,8 @@
-//! The registry: what programs write down about themselves. Each program space has its own, in one file anybody can read (registry.json). It's
-//! written whole and put in place at once, the one before it is kept beside it (.bak), and a file that couldn't be read is never written over.
+//! The registry: what programs write down about themselves. Each program space has its own, in two files anybody can read, written the way Windows'
+//! own .reg files are: registry/user.reg is the person's part (HKEY_CURRENT_USER), registry/machine.reg the rest. Each is written whole and put in place
+//! at once, the one before it is kept (registry/before), and one that couldn't be read is put aside (registry/damaged), never written over.
 
 use std::{collections::BTreeMap, os::{fd::AsRawFd, unix::fs::MetadataExt}, path::{Path, PathBuf}, sync::Mutex};
-
-use serde_json::{json, Map, Value};
 
 use crate::{access, k32, path, win::*};
 
@@ -29,37 +28,51 @@ impl Key {
 fn bytes(t: &str) -> Vec<u8> { t.encode_utf16().chain([0]).flat_map(|c| c.to_le_bytes()).collect() }
 fn letters(d: &[u8]) -> Vec<u16> { d.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect() }
 
-// ---- the file: every key by its whole name, and its values the way a person would write them
-fn said(v: &Is) -> Value {
-    let t = letters(&v.data);
-    let text = String::from_utf16(&t).ok().filter(|_| v.data.len() % 2 == 0);
-    match (v.kind, text) {
-        (1, Some(t)) if t.ends_with('\0') && !t[..t.len() - 1].contains('\0') => return json!(t[..t.len() - 1]),
-        (2, Some(t)) if t.ends_with('\0') && !t[..t.len() - 1].contains('\0') => return json!({ "with names in %": t[..t.len() - 1] }),
-        (7, Some(t)) if t.ends_with("\0\0") && !t[..t.len() - 2].split('\0').any(str::is_empty) => return json!(t[..t.len() - 2].split('\0').collect::<Vec<_>>()),
-        (4, _) if v.data.len() == 4 => return json!(u32::from_le_bytes(v.data[..].try_into().unwrap())),
-        (11, _) if v.data.len() == 8 => return json!({ "big number": u64::from_le_bytes(v.data[..].try_into().unwrap()) }),
+// ---- the files
+const HEAD: &str = "Windows Registry Editor Version 5.00";
+fn quoted(t: &str) -> String { format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")) }
+fn said(v: &Is) -> String {
+    match v.kind {
+        1 if v.data.len() % 2 == 0 => if let Ok(t) = String::from_utf16(&letters(&v.data)) { if let Some(t) = t.strip_suffix('\0').filter(|t| !t.contains(char::is_control)) { return quoted(t) } },
+        4 if v.data.len() == 4 => return format!("dword:{:08x}", u32::from_le_bytes(v.data[..].try_into().unwrap())),
         _ => {}
     }
-    json!({ "kind": v.kind, "bytes": v.data.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" ") })
+    let b = v.data.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>();
+    // (long ones go on in the next line after a \, as Windows writes them)
+    let b = b.chunks(25).map(|c| c.join(",")).collect::<Vec<_>>().join(",\\\n  ");
+    if v.kind == 3 { format!("hex:{b}") } else { format!("hex({:x}):{b}", v.kind) }
 }
-fn read(v: &Value) -> Option<(u32, Vec<u8>)> {
-    Some(match v {
-        Value::String(t) => (1, bytes(t)),
-        Value::Number(n) => (4, u32::try_from(n.as_u64()?).ok()?.to_le_bytes().into()),
-        Value::Array(a) => (7, { let mut d: Vec<u8> = a.iter().map(|t| t.as_str().map(bytes)).collect::<Option<Vec<_>>>()?.concat(); d.extend([0, 0]); d }),
-        Value::Object(o) => if let Some(t) = o.get("with names in %") { (2, bytes(t.as_str()?)) } else if let Some(n) = o.get("big number") { (11, n.as_u64()?.to_le_bytes().into()) } else { (o.get("kind")?.as_u64()? as u32, o.get("bytes")?.as_str()?.split_whitespace().map(|b| u8::from_str_radix(b, 16).ok()).collect::<Option<_>>()?) },
-        _ => return None,
-    })
-}
-fn write_out(k: &Key, name: &str, out: &mut Map<String, Value>) {
-    if !name.is_empty() && (k.keys.is_empty() || !k.values.is_empty()) { out.insert(name.into(), Value::Object(k.values.values().map(|v| (v.name.clone(), said(v))).collect())); }
+fn write_out(k: &Key, name: &str, out: &mut String) {
+    if !name.is_empty() && (k.keys.is_empty() || !k.values.is_empty()) {
+        out.push_str(&format!("\n[{name}]\n"));
+        for v in k.values.values() { out.push_str(&format!("{}={}\n", if v.name.is_empty() { "@".into() } else { quoted(&v.name) }, said(v))); }
+    }
     for s in k.keys.values() { write_out(s, &if name.is_empty() { s.name.clone() } else { format!("{name}\\{}", s.name) }, out); }
 }
+/// A text between "s, and what comes after it.
+fn unquoted(t: &str) -> Option<(String, &str)> {
+    let t = t.strip_prefix('"')?;
+    let (mut o, mut c) = (String::new(), t.char_indices());
+    while let Some((i, x)) = c.next() { match x { '"' => return Some((o, &t[i + 1..])), '\\' => o.push(c.next()?.1), x => o.push(x) } }
+    None
+}
+fn value(t: &str) -> Option<(u32, Vec<u8>)> {
+    if t.starts_with('"') { let (t, rest) = unquoted(t)?; return rest.trim().is_empty().then(|| (1, bytes(&t))) }
+    if let Some(n) = t.strip_prefix("dword:") { return Some((4, u32::from_str_radix(n.trim(), 16).ok()?.to_le_bytes().into())) }
+    let (kind, b) = if let Some(b) = t.strip_prefix("hex:") { (3, b) } else { let (k, b) = t.strip_prefix("hex(")?.split_once("):")?; (u32::from_str_radix(k, 16).ok()?, b) };
+    Some((kind, b.split(',').map(str::trim).filter(|b| !b.is_empty()).map(|b| u8::from_str_radix(b, 16).ok()).collect::<Option<_>>()?))
+}
 fn read_in(t: &str) -> Option<Key> {
-    let v: Value = serde_json::from_str(t).ok()?;
-    let mut all = Key::default();
-    for (k, vals) in v.as_object()? { let key = all.make(k); for (n, v) in vals.as_object()? { let (kind, data) = read(v)?; key.put(n, kind, data); } }
+    let t = t.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace("\\\n", "");
+    let mut lines = t.lines();
+    if lines.next()? != HEAD { return None }
+    let (mut all, mut at) = (Key::default(), None::<String>);
+    for l in lines.map(str::trim).filter(|l| !l.is_empty() && !l.starts_with(';')) {
+        if let Some(k) = l.strip_prefix('[') { let k = k.strip_suffix(']')?; all.make(k); at = Some(k.into()); continue }
+        let (name, rest) = if let Some(r) = l.strip_prefix('@') { (String::new(), r) } else { unquoted(l)? };
+        let (kind, data) = value(rest.trim_start().strip_prefix('=')?.trim_start())?;
+        all.make(at.as_ref()?).put(&name, kind, data);
+    }
     Some(all)
 }
 
@@ -82,57 +95,78 @@ fn usual(all: &mut Key) {
     for (n, v) in [("CurrentMajorVersionNumber", 10u32), ("CurrentMinorVersionNumber", 0), ("UBR", 0)] { if !nt.values.contains_key(&n.to_lowercase()) { nt.put(n, 4, v.to_le_bytes().into()); } }
 }
 
-struct Kept { all: Key, seen: Option<(u64, u64, i64, i64)>, save: bool }
+type Stamp = Option<(u64, u64, i64, i64)>;
+struct Kept { all: Key, seen: [Stamp; 2], save: bool }
 static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
-fn file() -> PathBuf { path::real("C:\\").parent().unwrap_or(Path::new("/")).join("registry.json") }
-fn stamp(f: &Path) -> Option<(u64, u64, i64, i64)> { std::fs::metadata(f).ok().map(|m| (m.ino(), m.len(), m.mtime(), m.mtime_nsec())) }
+fn folder() -> PathBuf { path::real("C:\\").parent().unwrap_or(Path::new("/")).join("registry") }
+const FILES: [&str; 2] = ["user.reg", "machine.reg"];
+fn stamp(f: &Path) -> Stamp { std::fs::metadata(f).ok().map(|m| (m.ino(), m.len(), m.mtime(), m.mtime_nsec())) }
+fn stamps() -> [Stamp; 2] { FILES.map(|n| stamp(&folder().join(n))) }
 
-fn load(f: &Path) -> (Key, bool) {
+/// (what isn't the registry itself is in folders of its own: whoever reads user*.reg finds only the one that counts)
+fn before(d: &Path, n: &str) -> PathBuf { d.join("before").join(n) }
+fn load(d: &Path, n: &str) -> (Key, bool) {
+    let old = || std::fs::read_to_string(before(d, n).with_extension("reg.bak")).ok().and_then(|t| read_in(&t)).unwrap_or_default();
     // (bytes that aren't a text are a damaged file too)
-    match std::fs::read(f).map(|b| String::from_utf8(b).unwrap_or_default()) {
+    match std::fs::read(d.join(n)).map(|b| String::from_utf8(b).unwrap_or_default()) {
         Ok(t) => if let Some(k) = read_in(&t) { (k, true) } else {
             // (damaged: it's put aside as it is, and the one before it is used)
-            let aside = (1..1000).map(|i| f.with_file_name(format!("registry.damaged-{i}.json"))).find(|p| !p.exists());
-            let moved = aside.is_some_and(|a| std::fs::rename(f, a).is_ok());
-            match std::fs::read_to_string(f.with_extension("json.bak")).ok().and_then(|t| read_in(&t)) { Some(k) => (k, moved), None => (Key::default(), moved) }
+            let _ = std::fs::create_dir_all(d.join("damaged"));
+            let aside = (1..1000).map(|i| d.join("damaged").join(format!("{i}-{n}"))).find(|p| !p.exists());
+            let moved = aside.is_some_and(|a| std::fs::rename(d.join(n), a).is_ok());
+            (old(), moved)
         },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (std::fs::read_to_string(f.with_extension("json.bak")).ok().and_then(|t| read_in(&t)).unwrap_or_default(), true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (old(), true),
         Err(_) => (Key::default(), false),
     }
 }
-fn save(f: &Path, all: &Key) -> std::io::Result<()> {
-    let mut m = Map::new();
-    write_out(all, "", &mut m);
-    let new = f.with_extension(format!("json.new{}", std::process::id()));
-    let out = std::fs::File::create(&new)?;
-    serde_json::to_writer_pretty(std::io::BufWriter::new(&out), &Value::Object(m))?;
+fn save(d: &Path, n: &str, t: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(d.join("before"))?;
+    let (f, new) = (d.join(n), before(d, n).with_extension(format!("reg.new{}", std::process::id())));
+    let mut out = std::fs::File::create(&new)?;
+    std::io::Write::write_all(&mut out, t.as_bytes())?;
     out.sync_all()?;
-    if f.exists() { let b = f.with_extension("json.bak"); let _ = std::fs::remove_file(&b); let _ = std::fs::hard_link(f, &b).or_else(|_| std::fs::copy(f, &b).map(|_| ())); }
+    if f.exists() { let b = before(d, n).with_extension("reg.bak"); let _ = std::fs::remove_file(&b); let _ = std::fs::hard_link(&f, &b).or_else(|_| std::fs::copy(&f, &b).map(|_| ())); }
     std::fs::rename(&new, f)
+}
+/// The person's part, or the rest, as it's written down.
+fn part(all: &Key, mine: bool) -> String {
+    let mut t = format!("{HEAD}\n");
+    for k in all.keys.values().filter(|k| (k.name == USER) == mine) { write_out(k, &k.name, &mut t); }
+    t
 }
 /// What's there now, also when another program of the same space has changed it.
 fn with<T>(f: impl FnOnce(&mut Kept) -> T) -> T {
     let mut k = KEPT.lock().unwrap();
-    let p = file();
-    if k.as_ref().is_none_or(|k| k.seen != stamp(&p)) { let (mut all, save) = load(&p); usual(&mut all); *k = Some(Kept { all, seen: stamp(&p), save }); }
+    if k.as_ref().is_none_or(|k| k.seen != stamps()) {
+        let ((mut all, a), (rest, b)) = (load(&folder(), FILES[0]), load(&folder(), FILES[1]));
+        all.keys.extend(rest.keys.into_iter().filter(|k| k.1.name != USER));
+        usual(&mut all);
+        *k = Some(Kept { all, seen: stamps(), save: a && b });
+    }
     f(k.as_mut().unwrap())
 }
 /// Changes it, one program at a time. What can't be kept isn't said to be.
 fn change(f: impl FnOnce(&mut Key) -> u32) -> u32 {
-    let p = file();
-    let lock = std::fs::File::create(p.with_extension("lock"));
+    let d = folder();
+    let _ = std::fs::create_dir_all(d.join("before"));
+    let lock = std::fs::File::create(d.join("before/lock"));
     if let Ok(l) = &lock { unsafe { libc::flock(l.as_raw_fd(), libc::LOCK_EX); } }
     with(|k| {
         if !k.save { return 1015 }
-        let before = k.all.clone();
+        let was = k.all.clone();
         let r = f(&mut k.all);
-        if r != 0 { k.all = before; return r }
-        if k.all == before { return 0 }
-        if save(&p, &k.all).is_err() { k.all = before; return 1019 }
-        k.seen = stamp(&p);
+        if r != 0 { k.all = was; return r }
+        for (i, n) in FILES.into_iter().enumerate() {
+            let t = part(&k.all, i == 0);
+            if (t != part(&was, i == 0) || k.seen[i].is_none()) && save(&d, n, &t).is_err() { k.all = was; k.seen = [None; 2]; return 1016 }
+        }
+        k.seen = stamps();
         0
     })
 }
+/// A name that can't be written down in such a file.
+fn odd(n: &str) -> bool { n.contains(|c: char| c == '\n' || c == '\r' || c == '\0') }
 
 // ---- keys that are open
 static OPEN: Mutex<Vec<Option<String>>> = Mutex::new(Vec::new());
@@ -169,7 +203,7 @@ unsafe fn create(h: usize, sub: &str, to: *mut usize, was: *mut u32) -> u32 {
     let Some(n) = name_of(h) else { return err::HANDLE };
     let p = join(&n, sub);
     let there = there(h, sub).is_ok();
-    if !there { if !p.contains('\\') { return err::PARAMETER } let e = change(|all| { let w = place(all, &p); all.make(&w); 0 }); if e != 0 { return e } }
+    if !there { if !p.contains('\\') || odd(&p) { return err::PARAMETER } let e = change(|all| { let w = place(all, &p); all.make(&w); 0 }); if e != 0 { return e } }
     *to = give(p);
     if !was.is_null() { *was = if there { 2 } else { 1 }; }
     0
@@ -188,7 +222,7 @@ unsafe fn out(v: &Is, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut
 }
 unsafe fn query(h: usize, n: &str, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut u32) -> u32 { match look(h, "") { Ok(k) => match k.values.get(&n.to_lowercase()) { Some(v) => out(v, narrow_ones, kind, to, room), None => err::NOT_FOUND }, Err(e) => e } }
 unsafe fn given(from: *const u8, n: u32, kind: u32, narrow_ones: bool) -> Vec<u8> { if from.is_null() { return Vec::new() } let b = std::slice::from_raw_parts(from, n as usize); if narrow_ones && matches!(kind, 1 | 2 | 7) { String::from_utf8_lossy(b).encode_utf16().flat_map(|c| c.to_le_bytes()).collect() } else { b.to_vec() } }
-fn set(h: usize, sub: &str, n: &str, kind: u32, data: Vec<u8>) -> u32 { let Some(p) = name_of(h) else { return err::HANDLE }; let p = join(&p, sub); change(|all| { let w = place(all, &p); if sub.is_empty() && all.at(&w).is_none() { return 1018 } all.make(&w).put(n, kind, data); 0 }) }
+fn set(h: usize, sub: &str, n: &str, kind: u32, data: Vec<u8>) -> u32 { if odd(n) || odd(sub) { return err::PARAMETER } let Some(p) = name_of(h) else { return err::HANDLE }; let p = join(&p, sub); change(|all| { let w = place(all, &p); if sub.is_empty() && all.at(&w).is_none() { return 1018 } all.make(&w).put(n, kind, data); 0 }) }
 fn remove_value(h: usize, sub: &str, n: &str) -> u32 { let p = match there(h, sub) { Ok(p) => p, Err(e) => return e }; change(|all| { for w in places(&p) { if all.at_mut(&w).is_some_and(|k| k.values.remove(&n.to_lowercase()).is_some()) { return 0 } } err::NOT_FOUND }) }
 fn remove_key(h: usize, sub: &str, whole: bool) -> u32 {
     let p = match there(h, sub) { Ok(p) => p, Err(e) => return e };
@@ -214,7 +248,7 @@ unsafe fn info(h: usize, wide_ones: bool, p: [*mut u32; 6], time: *mut u64) -> u
     let len = |t: &str| if wide_ones { t.encode_utf16().count() } else { t.len() };
     let v = [k.keys.len(), k.keys.values().map(|k| len(&k.name)).max().unwrap_or(0), 0, k.values.len(), k.values.values().map(|v| len(&v.name)).max().unwrap_or(0), k.values.values().map(|v| v.data.len()).max().unwrap_or(0)];
     for (p, v) in p.into_iter().zip(v) { if !p.is_null() { *p = v as u32; } }
-    if !time.is_null() { time.write_unaligned(std::fs::metadata(file()).and_then(|m| m.modified()).map_or(k32::TO_1970, k32::filetime)); }
+    if !time.is_null() { time.write_unaligned(std::fs::metadata(folder().join(FILES[0])).and_then(|m| m.modified()).map_or(k32::TO_1970, k32::filetime)); }
     0
 }
 unsafe fn nth_key(h: usize, i: u32) -> Result<String, u32> { look(h, "").and_then(|k| k.keys.values().nth(i as usize).map(|k| k.name.clone()).ok_or(259)) }
@@ -265,6 +299,8 @@ win! {
 mod tests {
     use super::*;
 
+    fn x_long(k: &mut Key) { k.make("HKEY_CURRENT_USER\\Software\\[odd] \"key\"").put("a\\b\"", 3, (0..=255).collect()); }
+
     #[test]
     fn what_is_written_is_read_again() {
         let mut k = Key::default();
@@ -280,10 +316,12 @@ mod tests {
         x.put("odd", 1, vec![65]);
         x.put("cut", 1, vec![65, 0]);
         k.make("HKEY_CURRENT_USER\\Software\\Empty");
-        let mut m = Map::new();
-        write_out(&k, "", &mut m);
-        assert_eq!(read_in(&serde_json::to_string_pretty(&m).unwrap()), Some(k));
-        assert!(read_in("{\"a\": ").is_none() && read_in("{\"a\": {\"b\": true}}").is_none());
+        x_long(&mut k);
+        let t = part(&k, true);
+        assert!(t.contains("[HKEY_CURRENT_USER\\Software\\Me]\n@=\"the one without a name\"\n") && t.contains("\"n\"=dword:00000007"), "{t}");
+        assert_eq!(read_in(&t), Some(k.clone()));
+        assert_eq!(read_in(&t.replace('\n', "\r\n")), Some(k));
+        for bad in ["", "[a]", &format!("{HEAD}\n[a"), &format!("{HEAD}\n[a]\n\"b"), &format!("{HEAD}\n\"b\"=\"c\""), &format!("{HEAD}\n[a]\n\"b\"=dword:x")] { assert!(read_in(bad).is_none(), "{bad}"); }
     }
 
     #[test]
@@ -300,17 +338,17 @@ mod tests {
     fn a_damaged_file_is_put_aside_and_the_one_before_is_used() {
         let d = std::env::temp_dir().join(format!("brackhorn-registry-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        let f = d.join("registry.json");
+        let n = "user.reg";
         let mut a = Key::default();
-        a.make("R\\One");
-        save(&f, &a).unwrap();
-        a.make("R\\Two");
-        save(&f, &a).unwrap();
-        assert!(load(&f).0 == a);
-        std::fs::write(&f, "{ half").unwrap();
-        let (k, save_it) = load(&f);
-        assert!(save_it && k.at("R\\One").is_some() && k.at("R\\Two").is_none());
-        assert_eq!(std::fs::read_to_string(d.join("registry.damaged-1.json")).unwrap(), "{ half");
+        a.make("HKEY_CURRENT_USER\\One");
+        save(&d, n, &part(&a, true)).unwrap();
+        a.make("HKEY_CURRENT_USER\\Two");
+        save(&d, n, &part(&a, true)).unwrap();
+        assert!(load(&d, n).0 == a);
+        std::fs::write(d.join(n), "[half").unwrap();
+        let (k, save_it) = load(&d, n);
+        assert!(save_it && k.at("HKEY_CURRENT_USER\\One").is_some() && k.at("HKEY_CURRENT_USER\\Two").is_none());
+        assert_eq!(std::fs::read_to_string(d.join("damaged/1-user.reg")).unwrap(), "[half");
         std::fs::remove_dir_all(d).unwrap();
     }
 }

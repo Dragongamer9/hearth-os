@@ -5,9 +5,12 @@ use std::{arch::{asm, global_asm}, collections::HashMap, os::unix::process::Comm
 
 use crate::{pe::{self, Asked}, run, win::*};
 
+#[cfg(test)]
+mod cost;
 mod crt;
 mod cpp;
 mod k32;
+pub mod quick;
 pub mod seh;
 
 static ON: AtomicBool = AtomicBool::new(false);
@@ -47,7 +50,7 @@ global_asm!(
     "mov esp, esp", "lea rsp, [rsp-48]",
     "mov [rsp], edi", "mov [rsp+4], esi", "mov [rsp+8], ebp", "mov [rsp+12], ebx", "mov [rsp+16], edx", "mov [rsp+20], ecx", "mov [rsp+24], eax",
     "pushfq", "pop rax", "mov [rsp+28], eax", "mov dword ptr [rsp+40], 0",
-    "mov r11, qword ptr fs:[0x1c00]", "mov r10, qword ptr fs:[0x1c08]", "wrfsbase r11", "wrgsbase r10",
+    "mov r11, qword ptr fs:[0x1c00]", "mov r10, qword ptr fs:[0x1c08]", "wrfsbase r11", "rdgsbase r9", "cmp r9, r10", "je bh_gs1", "wrgsbase r10", "bh_gs1:",
     "cld", "mov rbx, rsp", "mov rdi, rsp", "and rsp, -16",
     "call qword ptr [rip + bh_go_to]",
     "mov rsp, rbx", "mov eax, eax",
@@ -75,13 +78,14 @@ global_asm!(
     // (however many it takes off the stack itself, it comes back between here and 32 further on: so the way home is found at the next 64 before that)
     "mov [rsp+56], rbx",
     "mov esi, [rip + bh_pad_at]", "mov [rsp-4], esi", "mov [rsp-8], eax",
-    "mov rsi, qword ptr gs:[0x2800]", "wrfsbase rsi",
+    // (the last error is in both blocks: a program looks at its own, also while we call it)
+    "mov rsi, qword ptr gs:[0x2800]", "mov edi, dword ptr gs:[0x68]", "mov [rsi+0x34], edi", "wrfsbase rsi",
     "mov ebp, r11d", "mov ecx, r10d", "lea rsp, [rsp-8]",
     ".byte 0xff, 0x2d", ".long bh_ret_to - bh_far2", "bh_far2:",
     ".p2align 4", ".globl bh_pad64", "bh_pad64:",
     "mov esp, esp", "and rsp, -64",
-    "mov r11, qword ptr fs:[0x1c00]", "mov r10, qword ptr fs:[0x1c08]", "wrfsbase r11", "wrgsbase r10", "cld",
-    "mov rsp, [rsp+56]",
+    "mov r11, qword ptr fs:[0x1c00]", "mov r10, qword ptr fs:[0x1c08]", "mov r8d, dword ptr fs:[0x34]", "wrfsbase r11", "rdgsbase r9", "cmp r9, r10", "je bh_gs2", "wrgsbase r10", "bh_gs2:", "cld",
+    "mov [r10+0x68], r8d", "mov rsp, [rsp+56]",
     "movaps xmm6, [rsp]", "movaps xmm7, [rsp+16]", "movaps xmm8, [rsp+32]", "movaps xmm9, [rsp+48]", "movaps xmm10, [rsp+64]", "movaps xmm11, [rsp+80]",
     "movaps xmm12, [rsp+96]", "movaps xmm13, [rsp+112]", "movaps xmm14, [rsp+128]", "movaps xmm15, [rsp+144]",
     "add rsp, 168", "pop r15", "pop r14", "pop r13", "pop r12", "pop rdi", "pop rsi", "pop rbx", "pop rbp", "movsxd rax, eax", "ret",
@@ -115,15 +119,17 @@ pub struct Full { pub edi: u32, pub esi: u32, pub ebp: u32, pub ebx: u32, pub ed
 pub unsafe fn full(f: &Full) -> ! { bh_full(f) }
 pub fn crash_entry() -> usize { bh_crash as *const () as usize }
 
-// ---- the room below 4 GB for code: the above, then a piece for each function of ours, then one for each of the program's
+// ---- the room below 4 GB for code: the above, then a piece for each function of ours, one for each of the program's, and the short ways
 const PIECES: usize = 1 << 20;
 const FIRST: usize = 65536;
+/// and the short ways (quick.rs), which are longer
+const QUICK: usize = 4 << 20;
 static CODE: AtomicUsize = AtomicUsize::new(0);
 fn low(f: unsafe extern "C" fn()) -> usize { CODE.load(Relaxed) + (f as *const () as usize - bh_low as *const () as usize) }
 
 fn code() {
     unsafe {
-        let n = FIRST + 2 * PIECES;
+        let n = FIRST + 2 * PIECES + QUICK;
         let p = libc::mmap(std::ptr::null_mut(), n, libc::PROT_READ | libc::PROT_WRITE | libc::PROT_EXEC, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE, -1, 0);
         if p == libc::MAP_FAILED || p as usize + n > 1 << 32 { cant("there's no room for it below 4 GB") }
         let p = p as usize;
@@ -290,7 +296,18 @@ fn new_stub(name: String, way: Way) -> usize {
     let s = s as usize;
     if s >> 32 != 0 { cant("our own memory isn't where it should be") }
     unsafe { piece(at, 0x68, s as u32, low(bh_in)); }
-    at
+    let around = quick::Around { ret_to: low(bh_ret_to), backs: CODE.load(Relaxed) + FIRST + PIECES, backs_len: PIECES as u32, slow: looked_at as *const () as usize };
+    unsafe { quick::way(&*(s as *const Stub), at, CODE.load(Relaxed) + FIRST + 2 * PIECES, QUICK, &around) }.unwrap_or(at)
+}
+/// An address that a short way can't just hand on.
+unsafe extern "win64" fn looked_at(v: u64, s: *const Stub) -> u32 { address(&*s, v) }
+/// An address for the program. One it couldn't reach would be a wrong one: better to say so.
+unsafe fn address(s: &Stub, v: u64) -> u32 {
+    let v = front(v);
+    if v >> 32 == 0 || v as i64 == v as i32 as i64 { v as u32 } else if crt::TEXTS.contains(&s.name.as_str()) { crt::low_text(v as usize) } else {
+        eprintln!("our own {} gave a 32 bit program an address above 4 GB ({v:#x})", s.name);
+        run::end(121)
+    }
 }
 /// The address a 32 bit program gets for a function of ours.
 pub fn stub(name: &str) -> Option<usize> {
@@ -345,14 +362,7 @@ unsafe fn pass_on(r: &mut Regs, s: &Stub, sig: &Sig, takes: &[Kind]) -> u32 {
             (_, 1) => r.eax = v as u8 as u32,
             (_, 2) => r.eax = v as u16 as u32,
             (_, 4) => r.eax = v as u32,
-            _ => {
-                let v = front(v);
-                // An address the program couldn't reach would be a wrong one: better to say so.
-                r.eax = if v >> 32 == 0 || v as i64 == v as i32 as i64 { v as u32 } else if crt::TEXTS.contains(&s.name.as_str()) { crt::low_text(v as usize) } else {
-                    eprintln!("our own {} gave a 32 bit program an address above 4 GB ({v:#x})", s.name);
-                    run::end(121)
-                };
-            }
+            _ => r.eax = address(s, v),
         }
     }
     at as u32 * 4

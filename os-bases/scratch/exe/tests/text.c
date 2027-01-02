@@ -54,6 +54,11 @@ static void numbers(void) {
     t = fopen("out.txt", "r+"); CHECK(t && fileno(t) > 2); ungetc('x', t); CHECK(fgetc(t) == 'x' && fgetc(t) == 'h'); fclose(t); CHECK(!_unlink("out.txt") && !_unlink("numbers.txt"));
 }
 
+static void surroundings(void) {
+    char b[10]; CHECK(_putenv("BRACK=one") == 0 && !strcmp(getenv("brack"), "one")); int n = 0, found = 0; for (char **e = _environ; *e; e++) { n++; found += !strcmp(*e, "BRACK=one"); } CHECK(found == 1); CHECK(!_putenv("BRACK=") && !getenv("BRACK")); int m = 0; for (char **e = _environ; *e; e++) m++; CHECK(m == n - 1);
+    CHECK(GetEnvironmentVariableA("Path", b, 0) > 9); CHECK(_snprintf(0, 0, "%d", 12345) == 5 && _snprintf(b, 3, "%d", 12345) == -1);
+}
+
 static void pipes(void) {
     char b[100] = {0}; DWORD n; OVERLAPPED o = {0}; o.hEvent = CreateEventA(0, TRUE, FALSE, 0);
     HANDLE s = CreateNamedPipeA("\\\\.\\pipe\\brackhorn test", PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE, 1, 512, 512, 0, 0); CHECK(s != INVALID_HANDLE_VALUE);
@@ -114,7 +119,7 @@ static void folders(void) {
     CHECK(h != INVALID_HANDLE_VALUE && ReadDirectoryChangesW(h, b, sizeof b, TRUE, FILE_NOTIFY_CHANGE_FILE_NAME, 0, &o, 0)); CHECK(WaitForSingleObject(o.hEvent, 20) == WAIT_TIMEOUT); CloseHandle(CreateFileA("looked at\\new.txt", GENERIC_WRITE, 0, 0, CREATE_NEW, 0, 0));
     CHECK(WaitForSingleObject(o.hEvent, 3000) == WAIT_OBJECT_0 && GetOverlappedResult(h, &o, &n, FALSE)); FILE_NOTIFY_INFORMATION *f = (void *)b; CHECK(n && f->Action == FILE_ACTION_ADDED && f->FileNameLength == 14 && !memcmp(f->FileName, L"new.txt", 14)); CloseHandle(h);
     CHECK(CreateHardLinkA("looked at\\same.txt", "looked at\\new.txt", 0)); CHECK(CreateSymbolicLinkA("looked at\\link.txt", "new.txt", 0)); WIN32_FIND_DATAA d; h = FindFirstFileA("looked at\\link.txt", &d); CHECK(h != INVALID_HANDLE_VALUE && (d.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && d.dwReserved0 == IO_REPARSE_TAG_SYMLINK); FindClose(h);
-    h = CreateFileA("looked at\\same.txt", GENERIC_READ | DELETE, 7, 0, OPEN_EXISTING, 0, 0); FILE_STANDARD_INFO s; CHECK(GetFileInformationByHandleEx(h, FileStandardInfo, &s, sizeof s) && s.NumberOfLinks == 2 && !s.Directory); FILE_DISPOSITION_INFO g = {TRUE}; CHECK(SetFileInformationByHandle(h, FileDispositionInfo, &g, sizeof g)); CloseHandle(h); CHECK(GetFileAttributesA("looked at\\same.txt") == INVALID_FILE_ATTRIBUTES);
+    h = CreateFileA("looked at\\same.txt", GENERIC_READ | DELETE, 7, 0, OPEN_EXISTING, 0, 0); FILE_STANDARD_INFO s; CHECK(GetFileInformationByHandleEx(h, FileStandardInfo, &s, sizeof s) && s.NumberOfLinks == 2 && !s.Directory); char rb[200] = {0}; FILE_RENAME_INFO *ri = (void *)rb; ri->FileNameLength = 30; memcpy(ri->FileName, L"looked at\\moved", 30); CHECK(SetFileInformationByHandle(h, FileRenameInfo, ri, sizeof rb) && GetFileAttributesA("looked at\\moved") != INVALID_FILE_ATTRIBUTES && MoveFileA("looked at\\moved", "looked at\\same.txt")); FILE_DISPOSITION_INFO g = {TRUE}; CHECK(SetFileInformationByHandle(h, FileDispositionInfo, &g, sizeof g)); CloseHandle(h); CHECK(GetFileAttributesA("looked at\\same.txt") == INVALID_FILE_ATTRIBUTES);
     CHECK(DeleteFileA("looked at\\link.txt") && GetFileAttributesA("looked at\\new.txt") != INVALID_FILE_ATTRIBUTES && DeleteFileA("looked at\\new.txt") && RemoveDirectoryA("looked at"));
     CHECK(GetVolumeInformationA("C:\\", 0, 0, 0, &n, 0, b, 100) && n == 255); SAME(b, "NTFS"); CHECK(GetVolumeNameForVolumeMountPointW(L"C:\\", w, 100) && !wcsncmp(w, L"\\\\?\\Volume{", 11)); WCHAR v[100]; h = FindFirstVolumeW(v, 100); CHECK(h != INVALID_HANDLE_VALUE && !wcscmp(v, w)); CHECK(FindNextVolumeW(h, v, 100)); CHECK(!({ while (FindNextVolumeW(h, v, 100)); 0; }) && GetLastError() == ERROR_NO_MORE_FILES); FindVolumeClose(h);
 }
@@ -125,6 +130,7 @@ int main(int argc, char **argv) {
     setvbuf(stdout, 0, _IONBF, 0);
     printf("registry\n"); registry();
     printf("numbers\n"); numbers();
+    printf("surroundings\n"); surroundings();
     printf("pipes\n"); pipes();
     printf("network\n"); network();
     printf("others\n"); others();

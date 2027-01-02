@@ -114,12 +114,15 @@ pub unsafe fn say(f: usize, b: Vec<u8>) -> i32 { let n = b.len() as i32; if on(f
 /// Into a program's own room. `old`: the old way, which doesn't end a text that just fits, and says -1 for one that doesn't.
 pub unsafe fn into8(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
     let to = to as *mut u8;
+    // (no room at all and nowhere to put it: only how long it is is asked)
+    if to.is_null() && room == 0 { return b.len() as i32 }
     if b.len() < room { std::ptr::copy_nonoverlapping(b.as_ptr(), to, b.len()); *to.add(b.len()) = 0; return b.len() as i32 }
     if !to.is_null() && room > 0 { let n = if old { room } else { room - 1 }; std::ptr::copy_nonoverlapping(b.as_ptr(), to, n.min(b.len())); if !old { *to.add(room - 1) = 0; } }
     if old && b.len() == room { b.len() as i32 } else if old { -1 } else { b.len() as i32 }
 }
 pub unsafe fn into16(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
     let (v, to) = (w(&String::from_utf8_lossy(b)), to as *mut u16);
+    if to.is_null() && room == 0 { return v.len() as i32 }
     if v.len() < room { std::ptr::copy_nonoverlapping(v.as_ptr(), to, v.len()); *to.add(v.len()) = 0; return v.len() as i32 }
     if !to.is_null() && room > 0 { std::ptr::copy_nonoverlapping(v.as_ptr(), to, room - 1); *to.add(room - 1) = 0; }
     if old { -1 } else { v.len() as i32 }
@@ -168,9 +171,9 @@ extern "C" { fn brackhorn_setjmp(); fn brackhorn_longjmp(); }
 
 /// What isn't a function one can look up by its own name: the above, and things programs read straight from the library.
 pub fn other(n: &str) -> Option<usize> {
-    static mut WORDS: [usize; 8] = [0; 8];
+    static mut WORDS: [usize; 9] = [0; 9];
     static LOW: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    let words = if crate::old::on() { *LOW.get_or_init(|| Box::leak(Box::new([0usize; 8])).as_mut_ptr() as usize) } else { &raw mut WORDS as usize };
+    let words = if crate::old::on() { *LOW.get_or_init(|| Box::leak(Box::new([0usize; 9])).as_mut_ptr() as usize) } else { &raw mut WORDS as usize };
     let word = |i: usize| words + i * 8;
     match n {
         "_setjmp" | "_setjmpex" | "__intrinsic_setjmp" | "__intrinsic_setjmpex" => Some(brackhorn_setjmp as *const () as usize),
@@ -182,7 +185,9 @@ pub fn other(n: &str) -> Option<usize> {
         "__initenv" => Some(word(4)),
         "__winitenv" => Some(word(5)),
         "_iob" => { streams(|_| ()); Some(three()) }
-        "_environ" => { unsafe { *(word(6) as *mut usize) = if run::ABOUT.get().is_some() { lists().env } else { 0 }; } Some(word(6)) }
+        // (these two change when the program changes its surroundings, so they're only filled once)
+        "_environ" => { unsafe { let p = word(6) as *mut usize; if *p == 0 && run::ABOUT.get().is_some() { *p = lists().env; } } Some(word(6)) }
+        "_wenviron" => { unsafe { let p = word(8) as *mut usize; if *p == 0 && run::ABOUT.get().is_some() { *p = lists().wenv; } } Some(word(8)) }
         "__argv" => { unsafe { *(word(7) as *mut usize) = if run::ABOUT.get().is_some() { lists().argv } else { 0 }; } Some(word(7)) }
         _ => find_many(n),
     }
@@ -198,6 +203,35 @@ pub fn lists() -> &'static Kept {
         let env: Vec<String> = k32::env_all().iter().map(|(k, v)| format!("{k}={v}")).collect();
         Kept { argc: args.len() as i32, argv: list(args.iter().map(|a| keep_a(a) as usize).collect()), wargv: list(args.iter().map(|a| keep_w(a) as usize).collect()), env: list(env.iter().map(|a| keep_a(a) as usize).collect()), wenv: list(env.iter().map(|a| keep_w(a) as usize).collect()) }
     })
+}
+/// What the program changes in its surroundings with the library is changed in the library's own lists too (_environ), right where they are: programs go through them.
+pub fn put_env(k: &str, v: Option<String>) {
+    static ROOM: Mutex<[usize; 2]> = Mutex::new([0; 2]);
+    let long = if crate::old::on() { 4 } else { 8 };
+    let get = |p: usize, i: usize| unsafe { if long == 4 { *(p as *const u32).add(i) as usize } else { *(p as *const usize).add(i) } };
+    let set = |p: usize, i: usize, v: usize| unsafe { if long == 4 { *(p as *mut u32).add(i) = v as u32 } else { *(p as *mut usize).add(i) = v } };
+    let mut room = ROOM.lock().unwrap();
+    for (i, name) in ["_environ", "_wenviron"].into_iter().enumerate() {
+        let Some(place) = other(name) else { continue };
+        let at = unsafe { *(place as *const usize) };
+        if at == 0 { continue }
+        let n = (0..).take_while(|i| get(at, *i) != 0).count();
+        let said = |p: usize| unsafe { if i == 0 { narrow(p as _) } else { wide(p as _) } };
+        let there = (0..n).find(|i| said(get(at, *i)).split_once('=').is_some_and(|x| x.0.eq_ignore_ascii_case(k)));
+        let new = v.as_ref().map(|v| { let t = format!("{k}={v}"); if i == 0 { keep_a(&t) as usize } else { keep_w(&t) as usize } });
+        match (there, new) {
+            (Some(j), Some(t)) => set(at, j, t),
+            (Some(j), None) => for j in j..n { set(at, j, get(at, j + 1)); },
+            (None, Some(t)) => {
+                let mut at = at;
+                if n + 2 > room[i] { let to = unsafe { libc::calloc(n * 2 + 32, long) } as usize; for j in 0..n { set(to, j, get(at, j)); } room[i] = n * 2 + 32; at = to; unsafe { *(place as *mut usize) = to; } }
+                set(at, n, t);
+                set(at, n + 1, 0);
+            }
+            (None, None) => {}
+        }
+    }
+    k32::env_set(k, v);
 }
 fn place(v: usize) -> usize { Box::leak(Box::new(v)) as *mut usize as usize }
 
@@ -281,8 +315,8 @@ mod main {
     fn __p___argc() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| place(lists().argc as usize)) }
     fn __p___argv() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| place(lists().argv)) }
     fn __p___wargv() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| place(lists().wargv)) }
-    fn __p__environ() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| place(lists().env)) }
-    fn __p__wenviron() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| place(lists().wenv)) }
+    fn __p__environ() -> usize { other("_environ").unwrap_or(0) }
+    fn __p__wenviron() -> usize { other("_wenviron").unwrap_or(0) }
     fn __p__fmode() -> usize { other("_fmode").unwrap_or(0) }
     fn __p__commode() -> usize { other("_commode").unwrap_or(0) }
     fn __p__acmdln() -> usize { other("_acmdln").unwrap_or(0) }
@@ -536,8 +570,8 @@ mod main {
 
     fn getenv(k: *const u8) -> *const u8 { static SAID: Mutex<Vec<(String, String, usize)>> = Mutex::new(Vec::new()); let k = narrow(k); let Some(v) = k32::env_get(&k) else { return std::ptr::null() }; let mut s = SAID.lock().unwrap(); if let Some(x) = s.iter().find(|x| x.0 == k && x.1 == v) { return x.2 as _ } let p = keep_a(&v); s.push((k, v, p as usize)); p }
     fn _wgetenv(k: *const u16) -> *const u16 { k32::env_get(&wide(k)).map_or(std::ptr::null(), |v| keep_w(&v) as _) }
-    fn _putenv(t: *const u8) -> i32 { let t = narrow(t); match t.split_once('=') { Some((k, v)) => { k32::env_set(k, (!v.is_empty()).then(|| v.to_string())); 0 } None => -1 } }
-    fn _putenv_s(k: *const u8, v: *const u8) -> i32 { let v = narrow(v); k32::env_set(&narrow(k), (!v.is_empty()).then_some(v)); 0 }
+    fn _putenv(t: *const u8) -> i32 { let t = narrow(t); match t.split_once('=') { Some((k, v)) => { put_env(k, (!v.is_empty()).then(|| v.to_string())); 0 } None => -1 } }
+    fn _putenv_s(k: *const u8, v: *const u8) -> i32 { let v = narrow(v); put_env(&narrow(k), (!v.is_empty()).then_some(v)); 0 }
 
     fn _hypot(x: f64, y: f64) -> f64 { super::m::hypot(x, y) }
     fn _copysign(x: f64, y: f64) -> f64 { super::m::copysign(x, y) }
