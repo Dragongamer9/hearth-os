@@ -104,7 +104,8 @@ if check('the Sketcher opens', pc.until('grep -qx open %s/sketcher.log' % ROOMS,
     time.sleep(3)
     n = shot('1-sketcher')
     check('its window is on the screen, with its name and its menu', n > 8 and pc.shows('River house') and pc.shows('Drawing', 'Snap to grid'), pc.words)
-    check('the desktop knows it as the program it is', pc.run('grep -c "brackhorn-windows-sketcher" /home/chris/.local/state/brackhorn/brackhorn.log %s/sketcher.json' % ROOMS)[0] != '' and record('sketcher').get('way') == 'ours', record('sketcher'))
+    there = asked('sketcher')
+    check('the desktop knows it as the program it is', any('"app": "brackhorn-windows-sketcher"' in w for w in there) and record('sketcher').get('way') == 'ours', there)
     pc.key('ctrl-g')
     says('sketcher', 'command 120 1')
     p = pc.find('Snap to grid')
@@ -118,6 +119,11 @@ if check('the Sketcher opens', pc.until('grep -qx open %s/sketcher.log' % ROOMS,
     says('sketcher', 'dialog 42')
     time.sleep(1)
     shot('3-dialog')
+    for _ in range(3):
+        if pc.shows('River blue', 'Brick red', 'A red door'):
+            break
+        say('not on that picture yet: ' + str(asked('drawing')))
+        shot('3-dialog')
     check('its second window is there', pc.shows('River blue', 'Brick red', 'Layer', 'A red door'), pc.words)
     pc.key('esc')
     says('sketcher', 'ended 2')
@@ -142,7 +148,9 @@ else:
     there = asked('goes-on')
     # (it's small: the desktop itself says that it's there, and in front)
     check('its window is on the screen, in front', any('"front": true' in w and '"title": "Goes on"' in w for w in there), '%s; %s' % (there, log('goes-on')))
-    say('who opens a window of its own: ' + pc.run('grep -rnI "zenity\\|[Ss]plash" /usr/share/hearth/proton/GE-*/protonfixes /usr/share/hearth/proton/GE-*/proton --include=*.py --include=proton | sed "s|.*/protonfixes/||" | cut -c1-170 | head -24')[0].replace('\n', ' ¦ ')[:3000])
+    check('the desktop knows it as the program it is', any('"app": "brackhorn-windows-goes-on"' in w for w in there), there)
+    others = pc.run('grep -a "window mapped" /home/chris/.local/state/brackhorn/brackhorn.log | grep -c ProtonFixes')[0].strip()
+    check('no window of its helpers was seen', others == '0', others)
     pc.key('ret')
     check('and it closes', pc.until('! pgrep -f goes-on.exe', 30), pc.run('pgrep -af goes-on')[0])
     said = pc.run('cat /home/chris/Tools/goes-on.txt')[0]
