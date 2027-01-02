@@ -1,7 +1,7 @@
 //! What a program that only prints text asks for from the .dlls for windows and objects. It's looked for last: once the parts for those have one of
 //! these themselves, theirs is the one that's used.
 
-use crate::{k32, path, win::*};
+use crate::{path, win::*};
 
 unsafe fn upper(p: *mut u16, n: usize, up: bool) { let v = w(&{ let t = String::from_utf16_lossy(std::slice::from_raw_parts(p, n)); if up { t.to_uppercase() } else { t.to_lowercase() } }); if v.len() == n { std::ptr::copy_nonoverlapping(v.as_ptr(), p, n); } else { for i in 0..n { let c = *p.add(i); *p.add(i) = if up { crate::crt::towupper(c) } else { crate::crt::towlower(c) }; } } }
 const ONE: usize = 65536;

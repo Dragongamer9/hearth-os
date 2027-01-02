@@ -223,7 +223,7 @@ win! {
     fn CancelIo(h: Handle) -> i32 { CancelIoEx(h, 0); 1 }
     // (read at once, and said the next time the program waits in a way that lets it be called)
     fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
-    fn WriteFileEx(h: Handle, from: *const u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::write(h, from, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
+    fn WriteFileEx(h: Handle, what: *const u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::write(h, what, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
     fn QueueUserAPC(f: Back, thread: Handle, with: usize) -> u32 { let id = k32::GetThreadId(thread); if id == run::teb_u32(0x48, None) { CALLS.with(|c| c.borrow_mut().push_back((f, [with, 0, 0]))); } else { FOR_OTHERS.lock().unwrap().push((id, f, with)); sync::ring(); } 1 }
 
     fn CreateIoCompletionPort(h: Handle, port: Handle, key: usize, threads: u32) -> Handle {
