@@ -82,7 +82,7 @@ fn usual(all: &mut Key) {
     let me = format!("C:\\Users\\{}", path::places().user);
     let pc = k32::env_get("COMPUTERNAME").unwrap_or_default();
     for k in ["HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"] { for (n, v) in [("ProductName", "Windows 11 Pro"), ("CurrentVersion", "6.3"), ("CurrentBuild", "22631"), ("CurrentBuildNumber", "22631"), ("DisplayVersion", "23H2"), ("ReleaseId", "2009"), ("EditionID", "Professional"), ("InstallationType", "Client"), ("SystemRoot", "C:\\Windows")] { t(k, n, v); } }
-    for (n, v) in [("ProgramFilesDir", "C:\\Program Files"), ("ProgramFilesDir (x86)", "C:\\Program Files (x86)"), ("ProgramW6432Dir", "C:\\Program Files"), ("CommonFilesDir", "C:\\Program Files\\Common Files"), ("ProgramFilesPath", "C:\\Program Files")] { t("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion", n, v); }
+    for (n, v) in [("ProgramFilesDir", "C:\\Program Files"), ("ProgramFilesDir (x86)", "C:\\Program Files (x86)"), ("ProgramW6432Dir", "C:\\Program Files"), ("CommonFilesDir", "C:\\Program Files\\Common Files"), ("CommonFilesDir (x86)", "C:\\Program Files (x86)\\Common Files"), ("ProgramFilesPath", "C:\\Program Files")] { t("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion", n, v); }
     for (n, v) in [("AppData", "\\AppData\\Roaming"), ("Local AppData", "\\AppData\\Local"), ("Desktop", "\\Desktop"), ("Personal", "\\Documents"), ("My Pictures", "\\Pictures"), ("My Music", "\\Music"), ("My Video", "\\Videos"), ("{374DE290-123F-4565-9164-39C4925E467B}", "\\Downloads"), ("Start Menu", "\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu"), ("Programs", "\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs")] { for k in ["Shell Folders", "User Shell Folders"] { t(&format!("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\{k}"), n, &format!("{me}{v}")); } }
     for (n, v) in [("Common AppData", "C:\\ProgramData"), ("Common Desktop", "C:\\Users\\Public\\Desktop"), ("Common Documents", "C:\\Users\\Public\\Documents")] { t("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders", n, v); }
     t("HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ComputerName", "ComputerName", &pc);
@@ -220,7 +220,13 @@ unsafe fn out(v: &Is, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut
     std::ptr::copy_nonoverlapping(d.as_ptr(), to, d.len());
     0
 }
-unsafe fn query(h: usize, n: &str, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut u32) -> u32 { match look(h, "") { Ok(k) => match k.values.get(&n.to_lowercase()) { Some(v) => out(v, narrow_ones, kind, to, room), None => err::NOT_FOUND }, Err(e) => e } }
+/// A value's name as it's kept. Two say something else to a 32 bit program, as on a 64 bit Windows: where programs like it are put.
+fn here(n: &str, has: impl Fn(&str) -> bool) -> String {
+    let n = n.to_lowercase();
+    if crate::old::on() && matches!(n.as_str(), "programfilesdir" | "commonfilesdir") { let x = format!("{n} (x86)"); if has(&x) { return x } }
+    n
+}
+unsafe fn query(h: usize, n: &str, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut u32) -> u32 { match look(h, "") { Ok(k) => match k.values.get(&here(n, |n| k.values.contains_key(n))) { Some(v) => out(v, narrow_ones, kind, to, room), None => err::NOT_FOUND }, Err(e) => e } }
 unsafe fn given(from: *const u8, n: u32, kind: u32, narrow_ones: bool) -> Vec<u8> { if from.is_null() { return Vec::new() } let b = std::slice::from_raw_parts(from, n as usize); if narrow_ones && matches!(kind, 1 | 2 | 7) { String::from_utf8_lossy(b).encode_utf16().flat_map(|c| c.to_le_bytes()).collect() } else { b.to_vec() } }
 fn set(h: usize, sub: &str, n: &str, kind: u32, data: Vec<u8>) -> u32 { if odd(n) || odd(sub) { return err::PARAMETER } let Some(p) = name_of(h) else { return err::HANDLE }; let p = join(&p, sub); change(|all| { let w = place(all, &p); if sub.is_empty() && all.at(&w).is_none() { return 1018 } all.make(&w).put(n, kind, data); 0 }) }
 fn remove_value(h: usize, sub: &str, n: &str) -> u32 { let p = match there(h, sub) { Ok(p) => p, Err(e) => return e }; change(|all| { for w in places(&p) { if all.at_mut(&w).is_some_and(|k| k.values.remove(&n.to_lowercase()).is_some()) { return 0 } } err::NOT_FOUND }) }
@@ -231,7 +237,7 @@ fn remove_key(h: usize, sub: &str, whole: bool) -> u32 {
 }
 unsafe fn get(h: usize, sub: &str, n: &str, flags: u32, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut u32) -> u32 {
     let k = match look(h, sub) { Ok(k) => k, Err(e) => return e };
-    let Some(v) = k.values.get(&n.to_lowercase()) else { return err::NOT_FOUND };
+    let Some(v) = k.values.get(&here(n, |n| k.values.contains_key(n))) else { return err::NOT_FOUND };
     let mut v = v.clone();
     let asked = flags & 0xffff;
     if v.kind == 2 && flags & 0x1000_0000 == 0 { let t = String::from_utf16_lossy(&letters(&v.data)); v.data = bytes(&k32::expanded(t.trim_end_matches('\0'))); v.kind = 1; }

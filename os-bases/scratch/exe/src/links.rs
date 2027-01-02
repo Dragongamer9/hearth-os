@@ -4,9 +4,8 @@
 
 use std::{path::{Path, PathBuf}, sync::Mutex};
 
-use crate::{com::{self, Guid, Hr, Maker, ARGUMENT, FAIL, NO, NOT_FOUND, OK, POINTER}, facts::{IID_IPersistFile, IID_IShellLinkA, IID_IShellLinkW, ShellLink}, path, user::{convert::put_most, res}, win::*};
+use crate::{com::{self, Guid, Hr, Maker, ARGUMENT, FAIL, NO, NOT_FOUND, OK, POINTER}, facts::{IID_IPersist, IID_IPersistFile, IID_IShellLinkA, IID_IShellLinkW, ShellLink}, path, user::{convert::put_most, res}, win::*};
 
-const IPERSIST: Guid = com::guid("0000010c-0000-0000-C000-000000000046");
 
 #[derive(Clone, Default, PartialEq, Debug)]
 struct Link { to: String, said: String, folder: String, with: String, icon: String, number: i32, show: u32, keys: u16 }
@@ -140,7 +139,7 @@ macro_rules! link_face { ($name:ident, $id:ident, $c:ty, $text:ident, $give:iden
 } } } }
 link_face!(WIDE, IID_IShellLinkW, u16, wide, out_w);
 link_face!(NARROW, IID_IShellLinkA, u8, narrow, out_a);
-face! { FILE for Shortcut: [IID_IPersistFile, IPERSIST] {
+face! { FILE for Shortcut: [IID_IPersistFile, IID_IPersist] {
     fn GetClassID(me, id: *mut Guid) -> Hr { *id = ShellLink; OK }
     fn IsDirty(me) -> Hr { if me.file.lock().unwrap().1 { OK } else { NO } }
     fn Load(me, t: *const u16, how: u32) -> Hr {
