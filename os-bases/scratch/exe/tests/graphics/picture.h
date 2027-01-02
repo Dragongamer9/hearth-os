@@ -9,7 +9,7 @@ static int wrong;
 static unsigned crc_of(const unsigned char *p, size_t n) { unsigned c = ~0u; for (size_t i = 0; i < n; i++) { c ^= p[i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xedb88320u : 0); } return ~c; }
 static void big(unsigned char *p, unsigned v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
 static void chunk(FILE *f, const char *kind, const unsigned char *p, unsigned n) {
-    unsigned char *b = malloc(n + 12);
+    unsigned char *b = (unsigned char *)malloc(n + 12);
     big(b, n); memcpy(b + 4, kind, 4); if (n) memcpy(b + 8, p, n); big(b + 8 + n, crc_of(b + 4, n + 4));
     fwrite(b, 1, n + 12, f); free(b);
 }
@@ -18,7 +18,7 @@ static void picture(const char *name, const unsigned char *p, int w, int h, int 
     MUST(f, "%s", name);
     unsigned char head[13] = {0}; big(head, w); big(head + 4, h); head[8] = 8; head[9] = 2;
     unsigned line = w * 3 + 1, a = 1, b = 0, at = 2;
-    unsigned char *z = malloc((line + 5) * h + 6);
+    unsigned char *z = (unsigned char *)malloc((line + 5) * h + 6);
     z[0] = 0x78; z[1] = 1;
     for (int y = 0; y < h; y++) {
         z[at++] = y == h - 1; z[at++] = line; z[at++] = line >> 8; z[at++] = ~line; z[at++] = ~line >> 8;
