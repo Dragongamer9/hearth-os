@@ -28,7 +28,7 @@ still portal
 # the start-up picture is ended by its name (init/src/early.rs, hearth-login)
 run hearth-splash
 run hearth-login
-# the log's tests, and whoever looks for somebody's session
+# whoever looks for somebody's session by its program
 run hearth-session
 # the Store looks for the running session (hosts/hearth-ui/apps/store/src/signin_live.rs)
 run nimbus-session
