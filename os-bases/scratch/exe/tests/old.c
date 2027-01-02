@@ -100,7 +100,7 @@ int main(void) {
     CHECK(WaitForMultipleObjects(16, th, TRUE, 60000) == WAIT_OBJECT_0); for (int i = 0; i < 16; i++) { GetExitCodeThread(th[i], &n); CHECK(n == (DWORD)i + 1); CloseHandle(th[i]); } CHECK(bad == 0 && sorted == 6400);
 
     int good = 0; for (int i = 0; i < 3000; i++) { HANDLE h = (HANDLE)_beginthreadex(0, 0, brief, (void *)(INT_PTR)i, 0, 0); if (WaitForSingleObject(h, 20000) == WAIT_OBJECT_0 && GetExitCodeThread(h, &n) && n == (DWORD)i * 2) good++; CloseHandle(h); } CHECK(good == 3000);
-    DWORD t0 = GetTickCount(); for (int i = 0; i < 1000000; i++) SetLastError(i); printf("a million calls: %lu ms\n", GetTickCount() - t0);
+    DWORD t0 = GetTickCount(); for (int i = 0; i < 1000000; i++) n += GetACP(); CHECK(n); printf("a million calls into 64 bit and back: %lu ms\n", GetTickCount() - t0);
 
     printf("errors\n");
     DWORD list = fs(0);
