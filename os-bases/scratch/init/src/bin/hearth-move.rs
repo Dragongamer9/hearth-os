@@ -3,6 +3,10 @@
 //!   hearth-move look [--read-all]   JSON: what's there and what a move would be. Changes nothing (on Debian too)
 //!   hearth-move run                 {"disk", "id", "uuid"} from `look` on stdin, from the USB stick; "stage: {json}" lines, then
 //!                                   "result: {json}" or "error: ..."
+//!   hearth-move ready DIR           without a stick, on Debian: what was downloaded to DIR (start.efi and the system's pieces, {"files": [...]} on stdin) is
+//!                                   made ready, and the next start (one) is the setup's
+//!   hearth-move asked | unready     on Debian: is that asked for, and how did it go | all of it taken out again
+//!   hearth-move step                in that one start: the move
 //!   hearth-move undo                the same on stdin, from the stick or from Debian: all of it taken out again
 //!   hearth-move keep | back         in the new Hearth: it starts first from now on | the one from before does again
 //!   hearth-move clear [--for-good]  Hearth OS on Debian is taken off this PC, people's folders stay; without --for-good only whether it can be
@@ -29,7 +33,7 @@ fn told(args: &[String]) -> Result<Value, String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let did = hearth_init::did::begin("move", &args, &["look", "status", "changed", "list", "sure"], &[]);
+    let did = hearth_init::did::begin("move", &args, &["look", "status", "changed", "list", "sure", "asked"], &[]);
     let r = match args.first().map(String::as_str) {
         Some("look") => {
             println!("{}", moving::look(args.iter().any(|a| a == "--read-all")));
@@ -46,6 +50,10 @@ fn main() {
         Some("finish") => hearth_init::finish::run(),
         Some("changed") => moving::changed().map(|v| println!("{v}")),
         Some("run") => told(&args).and_then(|v| moving::run(&v)).map(|r| println!("result: {r}")),
+        Some("ready") => told(&args).and_then(|v| moving::memory::ready(std::path::Path::new(args.get(1).map_or("", String::as_str)), &v)).map(|r| println!("result: {r}")),
+        Some("unready") => moving::memory::unready().map(|r| println!("result: {r}")),
+        Some("asked") => moving::memory::asked().map(|v| println!("{v}")),
+        Some("step") => moving::memory::step().map(|r| println!("result: {r}")),
         Some("undo") => told(&args).and_then(|v| moving::undo(&v)).map(|r| println!("result: {r}")),
         Some("restore") => moving::restore(args.get(1).map_or("", String::as_str)).map(|r| println!("result: {r}")),
         Some("clear") => moving::clear(args.iter().any(|a| a == "--for-good")).map(|r| println!("result: {r}")),
@@ -56,7 +64,7 @@ fn main() {
         }
         Some("keep") => moving::put_first(true).map(|r| println!("result: {r}")),
         Some("back") => moving::put_first(false).map(|r| println!("result: {r}")),
-        _ => Err("hearth-move look [--read-all] | run | undo | keep | back | clear [--for-good] | status | changed | restore PERSON/FILE".into()),
+        _ => Err("hearth-move look [--read-all] | run | ready DIR | asked | unready | step | undo | keep | back | clear [--for-good] | status | changed | restore PERSON/FILE".into()),
     };
     did.end(&r);
     if let Err(e) = r {

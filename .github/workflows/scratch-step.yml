@@ -1,0 +1,38 @@
+# From Hearth OS to Brackhorn without a USB stick (os-bases/scratch/step, tests.d/98): this branch's programs in the system of a finished run (RUN). Nothing is published.
+name: Brackhorn OS, moving without a stick
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/step-try']
+    paths: ['os-bases/scratch/step/**', 'os-bases/scratch/init/**', 'os-bases/scratch/tests.d/98-*', '.github/workflows/scratch-step.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-step, cancel-in-progress: true }
+env: { RUN: "53171277575", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1; sudo apt-get install -y -qq musl-tools >/dev/null
+          c=0; for d in step init; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir t moving > t.log 2>&1 || c=1; [ $d = init ] || cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir t >> t.log 2>&1 || c=1
+            grep -aE '^(error|warning: unused)|^ *-->|panicked|test result|^ +\||^ *= ' t.log | head -60 | cut -c1-240 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::$([ $c = 0 ] && echo notice || echo error) title=$d::/"; echo; done; exit $c
+  move:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: The system of a finished run, with this branch's own programs in it
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > s.log 2>&1 && bash os-bases/scratch/install/todays-programs.sh out >> s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
+      - name: In virtual PCs
+        run: |
+          c=0; bash os-bases/scratch/tests.d/98-without-a-stick.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
+          [ $c = 1 ] || { echo "::notice title=Without a stick::$(tail -1 m.log)"; exit 0; }
+          grep -aE 'FAILED|STOPPED|WRONG|NOT RIGHT' m.log | head -12 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=What was wrong::/'; echo
+          tail -70 m.log | cut -c1-320 > e; split -C 3600 -d e e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=Log $f::/"; echo; done; exit 1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: step-logs, path: 'out/install-test/*.txt', retention-days: 7, if-no-files-found: ignore }
+# try 1

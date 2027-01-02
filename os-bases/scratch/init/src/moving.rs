@@ -37,6 +37,9 @@ const SYSTEMS: u64 = 9 * GIB;
 /// What Debian's file system keeps free after that.
 const LEFT: u64 = 10 * GIB;
 
+/// Without a USB stick: the setup starts from the drive, in memory.
+pub mod memory;
+
 const AT: &str = "/run/hearth/move";
 /// At the top of the btrfs, where neither system looks: the picture of the home folders from before, and how the drive was.
 const OURS: &str = ".hearth-move";
@@ -1057,8 +1060,9 @@ fn make_sure_of(o: &Old) -> R<bool> {
     let esp = o.table.parts().into_iter().find(|p| p.kind == gpt::ESP && !p.name.starts_with("HEARTH-")).ok_or("the start-up partition of Hearth OS on Debian can't be found")?;
     let id = gpt::guid(&esp.id).ok_or("its number can't be read")?;
     let ours: Vec<u16> = o.table.parts().iter().filter(|p| p.kind == gpt::ESP && p.name.starts_with("HEARTH-")).filter_map(|p| gpt::guid(&p.id)).flat_map(|i| install::entries_on(&i)).collect();
-    let (theirs, order) = (install::entries_on(&id), install::boot_order());
     let option = |n: u16| install::firmware_get(&format!("Boot{n:04X}")).unwrap_or_default();
+    // (the setup's own line, when it's there, is on that partition too and starts only once)
+    let (theirs, order) = (install::entries_on(&id).into_iter().filter(|n| !memory::is_setup(&option(*n))).collect::<Vec<_>>(), install::boot_order());
     // (a line can be switched off: the first bit)
     if theirs.iter().any(|n| order.contains(n) && option(*n).first().is_some_and(|b| b & 1 == 1)) {
         return Ok(false);
