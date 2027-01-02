@@ -28,6 +28,7 @@ SAYS = [
     (r'(^|/)decky-hearth-sync/main\.py$', r'OLD_PLUGIN', 'the folder a plugin had before'),
     (r'(^|/)(hearth-rs/(src/main\.rs|src/gamemode\.rs|tauri\.conf\.json)|hearth-core/src/bridge\.rs)$', r'MAIN_TITLE|\.title\(|productName|window_named', "Game Mode's window is found by this title"),
     (r'(^|/)(sortdl\.rs|hearth_files_sortdl\.py|FilesSortDownloads\.qml|hearth-files|hearth_model_store\.py|hearth_printers\.py|hearth-files-rs/src/files\.rs|hearth-link/src/storage\.rs)$', '', "folders people have, and backups' names for them"),
+    (r'(^|/)ui/index\.html$', r'Screenshots › Hearth', "the screenshots' folder"),
     (r'(^|/)(init/src/(install|main)\.rs|hearth-takeover)$', r'EFI|APPDATA|AppData|type=', "the start partition's folder, saved in the PC's firmware; a partition's own name; a test's folder"),
     (r'(^|/)hearth-server-apps$', r"'default': 'Hearth'|# Settings", "a game server's world is saved under its name: another default would open an empty one"),
     (r'(^|/)hearth-gaming/src/organizer/', r'installedBy', "written in mods' own files"),

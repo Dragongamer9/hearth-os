@@ -27,7 +27,7 @@ READ = [(re.compile(r'''(["']-a["'], ?["'])Hearth(["'])'''), r'\1Brackhorn\2'), 
 
 # Files where "Hearth" alone in quotes is only read: a label, a name that stands in for a missing one, a row's title. What's saved and compared there is
 # the small word ("hearth"), which stays.
-SHOWN = re.compile(r"""(^|/)osk/hearth-osk\.js$|^hosts/hearthfetch/src/
+SHOWN = re.compile(r"""(^|/)osk/hearth-osk\.js$|^ui/(index\.html|installer-looks\.js|installer\.html|mantel\.html)$|^hosts/hearthfetch/src/
  |^hosts/hearth-(connect/src/(daemon|lib)|nearby/src/lib|photos/src/system|link/src/(discovery|family|pair|remote_settings|state))\.rs$
  |^hosts/hearth-(disks/ui/index\.html|gaming/ui/mods\.js|tools/ui/logs\.html)$
  |^hosts/hearth-ui/src/(app|studio|studio_model)\.rs$
@@ -43,6 +43,7 @@ SHOWN = re.compile(r"""(^|/)osk/hearth-osk\.js$|^hosts/hearthfetch/src/
 # longer there is told.
 THERE = [
     ('hosts/linux/desktop/labwc/autostart', 'notify-send -u critical "Hearth"', 'notify-send -u critical "Brackhorn"'),
+    ('ui/index.html', 'Screenshots › ${APP}', 'Screenshots › Hearth'),     # (the folder is called that)
     ('hosts/linux/desktop/labwc/menu.xml', 'label="Hearth"', 'label="Brackhorn"'),
     ('hosts/hearth-core/src/desktop_icons.rs', 'with Hearth\\nIcon', 'with Brackhorn\\nIcon'),
     ('hosts/linux/desktop/shell/hearth-winapps', 'through Hearth\\n', 'through Brackhorn\\n'),
