@@ -122,9 +122,9 @@ start "" /wait /b small.exe > nul
 call :same "%ERRORLEVEL%" "9" start
 not_a_program 2>nul
 call :same "%ERRORLEVEL%" "9009" nobody
-robocopy x y 2> e.txt
+powershell x 2> e.txt
 set /p e=<e.txt
-call :same "%e:~0,10%" "'robocopy'" not_yet
+call :same "%e:~0,12%" "'powershell'" not_yet
 rem the small programs beside it
 echo one two> f.txt
 echo Three x3>> f.txt
@@ -175,6 +175,47 @@ reg query "%k%" >nul 2>&1 && call :bad reg_gone
 reg import kept.reg >nul & reg query "%k%\Under" /v N >nul || call :bad reg_import
 reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v ProductName | find "Windows" >nul || call :bad reg_windows
 tasklist /nh /fi "imagename eq tasklist.exe" | find /i "tasklist.exe" >nul || call :bad tasklist
+(echo b2& echo A3& echo c1)> s.txt
+sort s.txt /o o.txt & set /p o=<o.txt
+call :same "%o%" "A3" sort
+sort /r < s.txt > o.txt & set /p o=<o.txt
+call :same "%o%" "c1" sort_back
+sort /+2 s.txt > o.txt & set /p o=<o.txt
+call :same "%o%" "c1" sort_from
+type s.txt | more +2 > o.txt & set /p o=<o.txt
+call :same "%o%" "c1" more
+attrib +r s.txt & attrib s.txt | findstr /c:" R " >nul || call :bad attrib
+del s.txt 2>nul & if not exist s.txt call :bad attrib_keeps
+attrib -r s.txt & del s.txt & if exist s.txt call :bad attrib_off
+attrib nowhere.txt >nul 2>&1 && call :bad attrib_none
+echo n| choice /m "Well" >nul
+call :same "%ERRORLEVEL%" "2" choice
+choice /c abc /t 0 /d c /n >nul
+call :same "%ERRORLEVEL%" "3" choice_time
+md robo\sub & echo one> robo\1.txt& echo two> robo\sub\2.log
+robocopy robo copied /e > nul
+call :same "%ERRORLEVEL%" "1" robocopy
+if not exist copied\sub\2.log call :bad robocopy_deep
+robocopy robo copied /e > nul
+call :same "%ERRORLEVEL%" "0" robocopy_again
+echo more> copied\extra.txt& echo kept> copied\kept.ini
+robocopy robo copied /mir /xf *.ini > o.txt
+call :same "%ERRORLEVEL%" "2" robocopy_mirror
+if exist copied\extra.txt call :bad robocopy_takes
+if not exist copied\kept.ini call :bad robocopy_leaves
+robocopy nowhere copied /mir > nul 2>&1
+call :same "%ERRORLEVEL%" "16" robocopy_none
+if not exist copied\1.txt call :bad robocopy_empties
+robocopy robo robo\in /e > nul 2>&1
+call :same "%ERRORLEVEL%" "16" robocopy_in_itself
+robocopy robo taken *.txt /mov > nul
+if exist robo\1.txt call :bad robocopy_moves
+start "" /b cmd /c "timeout /t 30 /nobreak >nul"
+timeout /t 2 /nobreak >nul
+taskkill /im timeout.exe >nul 2>&1 && call :bad taskkill_asks
+taskkill /f /im timeout.exe | find "SUCCESS" >nul || call :bad taskkill
+taskkill /f /im timeout.exe >nul 2>&1
+call :same "%ERRORLEVEL%" "128" taskkill_none
 goto over
 call :bad went_on
 :over

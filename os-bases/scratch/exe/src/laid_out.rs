@@ -51,6 +51,8 @@ fn what_we_write_by_hand_is_where_microsoft_has_it() {
         ("RTL_USER_PROCESS_PARAMETERS", &[("ImagePathName", (96, 56)), ("CommandLine", (112, 64))]),
         ("UNICODE_STRING", &[("MaximumLength", both(2)), ("Buffer", (8, 4)), ("", (16, 8))]),
         ("STARTUPINFOW", &[("dwFlags", (60, 44)), ("wShowWindow", (64, 48)), ("hStdInput", (80, 56)), ("hStdOutput", (88, 60)), ("hStdError", (96, 64)), ("", (104, 68))]),
+        // (the registers of a stopped thread: halt.rs has the one for 64 bit, old/seh.rs the other)
+        ("WOW64_CONTEXT", &[("Dr0", both(4)), ("FloatSave", both(0x1c)), ("SegGs", both(0x8c)), ("Edi", both(0x9c)), ("Eax", both(0xb0)), ("Ebp", both(0xb4)), ("Eip", both(0xb8)), ("EFlags", both(0xc0)), ("Esp", both(0xc4)), ("ExtendedRegisters", both(0xcc)), ("", both(716))]),
         ("PROCESS_INFORMATION", &[("hThread", (8, 4)), ("dwProcessId", (16, 8)), ("dwThreadId", (20, 12)), ("", (24, 16))]),
     ] {
         let f = STRUCTS.iter().find(|f| f.0 == s).unwrap_or_else(|| panic!("{s} isn't in facts.rs"));
@@ -60,4 +62,13 @@ fn what_we_write_by_hand_is_where_microsoft_has_it() {
             assert_eq!((is.0 as usize, is.1 as usize), *want, "{s}.{p}");
         }
     }
+}
+
+#[test]
+fn the_registers_are_where_microsoft_has_them() {
+    let f = STRUCTS.iter().find(|f| f.0 == "CONTEXT").unwrap();
+    for (p, want) in [("ContextFlags", 0x30), ("MxCsr", 0x34), ("SegCs", 0x38), ("SegDs", 0x3a), ("SegEs", 0x3c), ("SegFs", 0x3e), ("SegGs", 0x40), ("SegSs", 0x42), ("EFlags", 0x44), ("Dr0", 0x48), ("Dr7", 0x70), ("Rax", 0x78), ("Rcx", 0x80), ("Rdx", 0x88), ("Rbx", 0x90), ("Rsp", 0x98), ("Rbp", 0xa0), ("Rsi", 0xa8), ("Rdi", 0xb0), ("R8", 0xb8), ("R9", 0xc0), ("R10", 0xc8), ("R11", 0xd0), ("R12", 0xd8), ("R13", 0xe0), ("R14", 0xe8), ("R15", 0xf0), ("Rip", 0xf8), ("Anonymous", 0x100)] {
+        assert_eq!(f.3.iter().find(|x| x.0 == p).unwrap().1, want, "{p}");
+    }
+    assert_eq!(f.1, 1232);
 }

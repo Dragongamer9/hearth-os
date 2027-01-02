@@ -58,6 +58,10 @@ fn everybody() -> Vec<Shot> {
 }
 /// What runs, for tasklist: its name, its number and how much memory it has, in KB.
 pub fn tasks() -> Vec<(String, u32, u64)> { everybody().into_iter().map(|s| { let kb = std::fs::read_to_string(format!("/proc/{}/status", s.pid)).ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("VmRSS:")?.trim().split(' ').next()?.parse().ok())).unwrap_or(0); (s.name, s.pid, kb) }).collect() }
+/// Each one and who started it.
+pub fn parents() -> Vec<(u32, u32)> { everybody().into_iter().map(|s| (s.pid, s.from)).collect() }
+/// Ends one of ours at once. Who started us from outside isn't ours to end.
+pub fn kill(pid: u32) -> bool { ours(pid) && unsafe { libc::kill(pid as i32, libc::SIGKILL) == 0 } }
 // PROCESSENTRY32: size 0, use 4, id 8, heap 16, module 24, threads 28, from 32, priority 36, flags 40, name 44 (from the heap on 8 less in 32 bit)
 unsafe fn shot(h: Handle, to: *mut u8, begin: bool, wide_ones: bool) -> i32 {
     let r = other(h, |s: &Shots| {
@@ -132,7 +136,7 @@ impl Job {
             me.bell.notify_all();
         }));
     }
-    fn wait(&self, off: bool) { if off { self.off.store(1, SeqCst); } let mut g = self.going.lock().unwrap(); while *g > 0 { g = self.bell.wait(g).unwrap(); } self.off.store(0, SeqCst); }
+    fn wait(&self, off: bool) { if off { self.off.store(1, SeqCst); } let mut g = self.going.lock().unwrap(); while *g > 0 { g = crate::halt::rests(|| self.bell.wait(g).unwrap()); } self.off.store(0, SeqCst); }
 }
 
 // ---- drives
@@ -248,6 +252,14 @@ win! {
     fn CreateWaitableTimerExW(sec: usize, name: *const u16, flags: u32, access: u32) -> Handle { timer(flags & 1 != 0, wide(name)) }
     fn CreateWaitableTimerW(sec: usize, by_hand: i32, name: *const u16) -> Handle { timer(by_hand != 0, wide(name)) }
     fn CreateWaitableTimerA(sec: usize, by_hand: i32, name: *const u8) -> Handle { timer(by_hand != 0, narrow(name)) }
+    fn SetProcessPriorityBoost(h: Handle, off: i32) -> i32 { 1 }
+    // (waiting for oneself is how programs made with Go sleep for less than a millisecond)
+    fn NtWaitForSingleObject(h: Handle, alert: u8, at: *const i64) -> i32 {
+        if alert != 0 && crate::later::called() { return 0xc0 }
+        let left = (!at.is_null()).then(|| until(at.read_unaligned()));
+        if let (true, Some(t)) = (h == usize::MAX, left) { if t.is_zero() { std::thread::yield_now(); } else { crate::halt::rests(|| std::thread::sleep(t)); } return 0x102 }
+        match crate::sync::wait(&[h], false, left.map_or(u32::MAX, |t| t.as_nanos().div_ceil(1_000_000).min(u32::MAX as u128 - 1) as u32)) { u32::MAX => 0xc000_0008u32 as i32, n => n as i32 }
+    }
     fn SetWaitableTimer(h: Handle, at: *const i64, every: i32, f: usize, with: usize, wake: i32) -> i32 { if f != 0 { set_error(facts::ERROR_NOT_SUPPORTED); return 0 } other(h, |t: &Timer| { *t.at.lock().unwrap() = Some(Instant::now() + until(at.read_unaligned())); t.every.store(every.max(0) as u32, SeqCst); sync::ring(); }).is_some() as i32 }
     fn SetWaitableTimerEx(h: Handle, at: *const i64, every: i32, f: usize, with: usize, why: usize, late: u32) -> i32 { SetWaitableTimer(h, at, every, f, with, 0) }
     fn CancelWaitableTimer(h: Handle) -> i32 { other(h, |t: &Timer| *t.at.lock().unwrap() = None).is_some() as i32 }

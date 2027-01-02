@@ -6,7 +6,7 @@ use crate::{facts, path, pe::{self, Asked}, run, win::*};
 
 pub const HEAP: usize = 0x10_0000;
 
-pub struct Thread { pub ended: Mutex<Option<u32>>, pub id: AtomicU32, gate: (Mutex<u32>, std::sync::Condvar) }
+pub struct Thread { pub ended: Mutex<Option<u32>>, pub id: AtomicU32, pub halt: crate::halt::Halt }
 pub struct Program { child: Mutex<std::process::Child>, code: Mutex<Option<u32>>, whole: Option<std::fs::File>, id: u32, began: SystemTime, used: Mutex<[u64; 2]>, paused: Mutex<bool> }
 impl Program {
     /// (asked of Linux ourselves, because it says how long it worked only once: here)
@@ -21,6 +21,8 @@ impl Program {
     }
     /// Goes on, when it was told to wait. Gives how often it had been told.
     pub fn go_on(&self) -> u32 { let was = std::mem::replace(&mut *self.paused.lock().unwrap(), false); if was && !self.ended() { unsafe { libc::kill(self.id as i32, libc::SIGCONT); } } was as u32 }
+    /// Stands until it's told to go on.
+    pub fn hold(&self) -> u32 { if self.ended() { set_error(err::DENIED); return u32::MAX } let was = std::mem::replace(&mut *self.paused.lock().unwrap(), true); if !was { unsafe { libc::kill(self.id as i32, libc::SIGSTOP); } } was as u32 }
     pub fn stop(&self) { if !self.ended() { let _ = self.child.lock().unwrap().kill(); } }
     /// How long it worked, in the system and by itself, in tenths of a microsecond.
     pub fn used(&self) -> [u64; 2] { self.ended(); *self.used.lock().unwrap() }
@@ -380,7 +382,7 @@ win! {
     fn SetLastError(e: u32) { set_error(e) }
     fn CloseHandle(h: Handle) -> i32 { if h >= BAD - 5 || close(h) { 1 } else { set_error(err::HANDLE); 0 } }
     fn DuplicateHandle(from: Handle, h: Handle, to: Handle, out: *mut Handle, access: u32, inherit: i32, how: u32) -> i32 {
-        let t = match get(h) { Some(t) => t, None if h == BAD => crate::system::ourselves(), None if h >= BAD - 5 => { *out = h; return 1 } None => { set_error(err::HANDLE); return 0 } };
+        let t = match get(h) { Some(t) => t, None if h == BAD => crate::system::ourselves(), None if h == BAD - 1 => Arc::new(Thing::Thread(crate::halt::mine())), None if h >= BAD - 5 => { *out = h; return 1 } None => { set_error(err::HANDLE); return 0 } };
         if how & 1 != 0 { close(h); }
         if !out.is_null() { *out = give(t); leave_to(*out, inherit != 0); }
         1
@@ -409,21 +411,20 @@ win! {
     fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut usize) -> i32 { start_program(narrow(app), narrow(line), narrow(dir), env_block(env), std_of(si), inherit != 0, flags & 4 != 0, out) }
 
     fn CreateThread(sec: usize, stack: usize, f: Back, with: usize, flags: u32, id: *mut u32) -> Handle {
-        let t = Arc::new(Thread { ended: Mutex::new(None), id: AtomicU32::new(0), gate: (Mutex::new((flags & 4 != 0) as u32), std::sync::Condvar::new()) });
+        let t = Arc::new(Thread { ended: Mutex::new(None), id: AtomicU32::new(0), halt: crate::halt::Halt::new(flags & 4 != 0) });
         let (a, b) = (t.clone(), t.clone());
         let (tx, rx) = std::sync::mpsc::channel();
         let r = run::thread(f, with, stack, move |id| {
             a.id.store(id, SeqCst);
             let _ = tx.send(());
-            let mut g = a.gate.0.lock().unwrap();
-            while *g > 0 { g = a.gate.1.wait(g).unwrap(); }
-        }, move |code| { *b.ended.lock().unwrap() = Some(code); crate::sync::ring(); });
+            crate::halt::begins(&a);
+        }, move |code| { crate::halt::ends(); *b.ended.lock().unwrap() = Some(code); crate::sync::ring(); });
         if let Err(e) = r { set_error(from_io(&e)); return 0 }
         let _ = rx.recv();
         if !id.is_null() { *id = t.id.load(SeqCst); }
         add(Thing::Thread(t))
     }
-    fn ResumeThread(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Thread(t)) => { let mut g = t.gate.0.lock().unwrap(); let was = *g; *g = was.saturating_sub(1); t.gate.1.notify_all(); was } Some(Thing::Program(p)) => p.go_on(), _ => { set_error(err::HANDLE); u32::MAX } } }
+    fn ResumeThread(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Thread(t)) => crate::halt::resume(t), Some(Thing::Program(p)) => p.go_on(), _ => { set_error(err::HANDLE); u32::MAX } } }
     fn NtResumeProcess(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Program(p)) => { p.go_on(); 0 } _ => 0xc000_0008 } }
     fn ExitThread(code: u32) { run::leave(code) }
     fn GetExitCodeThread(h: Handle, c: *mut u32) -> i32 { *c = match get(h).as_deref() { Some(Thing::Thread(t)) => t.ended.lock().unwrap().unwrap_or(259), _ => 259 }; 1 }
@@ -433,7 +434,7 @@ win! {
     fn SetPriorityClass(h: Handle, c: u32) -> i32 { 1 }
     fn SetThreadStackGuarantee(n: *mut u32) -> i32 { 1 }
     fn SwitchToThread() -> i32 { std::thread::yield_now(); 1 }
-    fn Sleep(ms: u32) { if ms == 0 { std::thread::yield_now() } else if ms == u32::MAX { loop { std::thread::park() } } else { std::thread::sleep(Duration::from_millis(ms as u64)) } }
+    fn Sleep(ms: u32) { if ms == 0 { std::thread::yield_now() } else if ms == u32::MAX { crate::halt::rests(|| loop { std::thread::park() }) } else { std::thread::sleep(Duration::from_millis(ms as u64)) } }
     fn SleepEx(ms: u32, alert: i32) -> u32 { if alert != 0 && crate::later::called() { return 192 } Sleep(ms); 0 }
 
     fn TlsAlloc() -> u32 { let mut t = TLS.lock().unwrap(); let i = t.iter().position(|x| !x).unwrap_or(t.len()); if i == t.len() { t.push(true); } else { t[i] = true; } drop(t); TlsSetValue(i as u32, 0); i as u32 }
@@ -569,6 +570,9 @@ win! {
     fn GetVersionExW(p: *mut u32) -> i32 { *p.add(1) = 10; *p.add(2) = 0; *p.add(3) = 22631; *p.add(4) = 2; *(p.add(5) as *mut u16) = 0; 1 }
     fn GetVersionExA(p: *mut u32) -> i32 { *p.add(1) = 10; *p.add(2) = 0; *p.add(3) = 22631; *p.add(4) = 2; *(p.add(5) as *mut u8) = 0; 1 }
     fn RtlGetVersion(p: *mut u32) -> i32 { GetVersionExW(p); 0 }
+    // (what programs made with Go ask for; the number of the build says in its highest bits that it's a finished one)
+    fn RtlGetNtVersionNumbers(a: *mut u32, b: *mut u32, build: *mut u32) { for (p, v) in [(a, 10), (b, 0), (build, 0xf000_0000 | 22631)] { if !p.is_null() { p.write_unaligned(v); } } }
+    fn RtlGetCurrentPeb() -> usize { if crate::old::on() { crate::old::peb() } else { run::peb() } }
     fn VerifyVersionInfoW(p: usize, t: u32, m: u64) -> i32 { 1 }
     fn VerSetConditionMask(m: u64, t: u32, c: u8) -> u64 { m | 1 << t.min(63) }
     fn GetSystemInfo(p: *mut u8) {

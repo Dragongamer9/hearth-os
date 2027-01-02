@@ -36,6 +36,15 @@ fn in_words(b: &[u8; 128], port: bool) -> Option<String> {
 }
 
 /// Which setting: Windows' two numbers to Linux'. None for one there's nothing like.
+/// Until one of them has something, or the time is over: also when the thread was stopped meanwhile.
+fn poll(p: &mut [libc::pollfd], ms: i32) -> i32 {
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(ms.max(0) as u64);
+    loop {
+        let left = if ms < 0 { -1 } else { end.saturating_duration_since(std::time::Instant::now()).as_millis() as i32 };
+        let r = unsafe { libc::poll(p.as_mut_ptr(), p.len() as _, left) };
+        if r >= 0 || std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted { return r }
+    }
+}
 fn setting(level: i32, name: i32) -> Option<(i32, i32)> {
     // (the numbers of the protocols are the internet's own, the same everywhere)
     const IP: u32 = libc::IPPROTO_IP as u32;
@@ -300,7 +309,7 @@ win! {
         for (v, what) in &all { for s in v { let Some(d) = fd(*s) else { return -1 }; p.push(libc::pollfd { fd: d, events: *what, revents: 0 }); } }
         if p.is_empty() { set_error(BAD_ARG); return -1 }
         let ms = if t.is_null() { -1 } else { ((*t)[0] as i64 * 1000 + ((*t)[1] as i64 + 999) / 1000).clamp(0, i32::MAX as i64) as i32 };
-        if libc::poll(p.as_mut_ptr(), p.len() as _, ms) < 0 { set_error(said()); return -1 }
+        if poll(&mut p, ms) < 0 { set_error(said()); return -1 }
         let (mut i, mut count, mut out) = (0, 0, Vec::new());
         for (k, (v, _)) in all.iter().enumerate() { let mut yes = Vec::new(); for s in v { let r = p[i].revents; i += 1; if match k { 0 => r & (libc::POLLIN | libc::POLLRDHUP | libc::POLLHUP | libc::POLLERR), 1 => if r & libc::POLLERR != 0 { 0 } else { r & libc::POLLOUT }, _ => r & (libc::POLLPRI | libc::POLLERR) } != 0 { yes.push(*s); } } count += yes.len() as i32; out.push(yes); }
         for (p, v) in [r, wr, e].into_iter().zip(&out) { back(p, v); }
@@ -311,7 +320,7 @@ win! {
         // (WSAPOLLFD: the socket, what's wanted, what's there)
         let (mut v, long) = (Vec::new(), if old() { 4 } else { 8 });
         for i in 0..n as usize { let q = p.add(i * long * 2); let want = *(q.add(long) as *const u16); let d = match k32::get(long_at(q as usize, 0)).as_deref() { Some(Thing::File(f)) => f.file.as_raw_fd(), _ => -1 }; v.push(libc::pollfd { fd: d, events: if want & 0x300 != 0 { libc::POLLIN } else { 0 } | if want & 0x10 != 0 { libc::POLLOUT } else { 0 }, revents: 0 }); }
-        let r = or_bad(libc::poll(v.as_mut_ptr(), v.len() as _, ms) as isize);
+        let r = or_bad(poll(&mut v, ms) as isize);
         for (i, x) in v.iter().enumerate() { *(p.add(i * long * 2 + long + 2) as *mut u16) = if x.fd < 0 { 4 } else { (if x.revents & libc::POLLIN != 0 { 0x100 } else { 0 }) | if x.revents & libc::POLLOUT != 0 { 0x10 } else { 0 } | if x.revents & libc::POLLERR != 0 { 1 } else { 0 } | if x.revents & libc::POLLHUP != 0 { 2 } else { 0 } }; }
         r
     }

@@ -1,12 +1,12 @@
 //! Small programs that come with Windows beside its command prompt, and that .bat files and installers count on: where, xcopy, timeout, reg and tasklist.
-//! Each is a file in System32 that stands for it, as cmd.exe is. (findstr and find are in search.rs)
+//! Each is a file in System32 that stands for it, as cmd.exe is. (findstr and find are in search.rs, taskkill, sort and the others in more.rs)
 use std::{collections::HashSet, path::{Path, PathBuf}, time::{Duration, Instant}};
 
 use super::{files, line, pieces, screen, sum, wrong, yes};
 use crate::{k32, path, registry, system};
 
-pub const ALL: &[&str] = &["findstr", "find", "where", "xcopy", "timeout", "reg", "tasklist", "msiexec"];
-pub fn run(name: &str, rest: &str) -> u32 { match name { "findstr" => super::search::findstr(rest), "find" => super::search::find(rest), "where" => where_(rest), "xcopy" => xcopy(rest), "timeout" => timeout(rest), "reg" => reg(rest), "tasklist" => tasklist(rest), "msiexec" => crate::msi::exec(rest), _ => 1 } }
+pub const ALL: &[&str] = &["findstr", "find", "where", "xcopy", "timeout", "reg", "tasklist", "msiexec", "taskkill", "sort", "more", "attrib", "choice", "robocopy"];
+pub fn run(name: &str, rest: &str) -> u32 { match name { "findstr" => super::search::findstr(rest), "find" => super::search::find(rest), "where" => where_(rest), "xcopy" => xcopy(rest), "timeout" => timeout(rest), "reg" => reg(rest), "tasklist" => tasklist(rest), "msiexec" => crate::msi::exec(rest), "taskkill" => super::more::taskkill(rest), "sort" => super::more::sort(rest), "more" => super::more::more(rest), "attrib" => super::more::attrib(rest), "choice" => super::more::choice(rest), "robocopy" => super::more::robocopy(rest), _ => 1 } }
 
 /// What's said, in larger pieces: a program that says a thousand lines isn't a thousand trips.
 #[derive(Default)]
@@ -106,7 +106,7 @@ fn xcopy(rest: &str) -> u32 {
     if c.failed && !c.go_on { 5 } else if c.done == 0 && !c.no_files { if c.failed { 5 } else { 0 } } else { 0 }
 }
 /// The part of it that's there already, as it really is.
-fn nearest(p: &Path) -> Option<PathBuf> { p.ancestors().find_map(|a| std::fs::canonicalize(a).ok().map(|r| p.strip_prefix(a).map_or(r.clone(), |rest| r.join(rest)))) }
+pub fn nearest(p: &Path) -> Option<PathBuf> { p.ancestors().find_map(|a| std::fs::canonicalize(a).ok().map(|r| p.strip_prefix(a).map_or(r.clone(), |rest| r.join(rest)))) }
 impl Copy {
     fn folder(&mut self, from: &Path, shown: &str, mask: &str, to: &Path, folder: bool) {
         // (a link can lead back to where we came from: each folder only once)
@@ -144,7 +144,7 @@ impl Copy {
         match files::one_copy(p, goal, false) { Ok(()) => { self.done += 1; if !self.keep && locked(goal) { free(goal); } } Err(e) => self.fail(said, &files::why(&e)) }
     }
 }
-fn free(p: &Path) { use std::os::unix::fs::PermissionsExt; if let Ok(m) = std::fs::metadata(p) { let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(m.permissions().mode() | 0o200)); } }
+pub fn free(p: &Path) { use std::os::unix::fs::PermissionsExt; if let Ok(m) = std::fs::metadata(p) { let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(m.permissions().mode() | 0o200)); } }
 
 // ---- timeout
 fn timeout(rest: &str) -> u32 {
@@ -276,6 +276,17 @@ fn reg(rest: &str) -> u32 {
 }
 
 // ---- tasklist
+/// Only those that a filter of tasklist's and taskkill's wants: "imagename eq x*". False: it can't be understood.
+pub fn chosen(all: &mut Vec<(String, u32, u64)>, f: &str) -> bool {
+    let p: Vec<&str> = f.split_whitespace().collect();
+    if p.len() < 3 { return false }
+    let (what, op, v) = (p[0].to_lowercase(), p[1].to_lowercase(), p[2..].join(" "));
+    let number = |x: u64| -> Option<bool> { let n: u64 = v.parse().ok()?; Some(match op.as_str() { "eq" => x == n, "ne" => x != n, "gt" => x > n, "lt" => x < n, "ge" => x >= n, "le" => x <= n, _ => return None }) };
+    let text = |t: &str| -> Option<bool> { let yes = crate::file::fits(t, &v); match op.as_str() { "eq" => Some(yes), "ne" => Some(!yes), _ => None } };
+    let mut odd = false;
+    all.retain(|t| match what.as_str() { "imagename" => text(&t.0), "pid" => number(t.1 as u64), "memusage" => number(t.2), "session" => number(1), "sessionname" => text("Console"), "status" => text("running"), "username" => text(&path::places().user), _ => None }.unwrap_or_else(|| { odd = true; false }));
+    !odd
+}
 fn tasklist(rest: &str) -> u32 {
     let (mut how, mut heads, mut all) = ("table".to_string(), true, system::tasks());
     let mut w = pieces(rest).into_iter();
@@ -284,18 +295,7 @@ fn tasklist(rest: &str) -> u32 {
             "/nh" => heads = false,
             "/v" => {}
             "/fo" => { how = w.next().unwrap_or_default().to_lowercase(); if !matches!(how.as_str(), "table" | "csv" | "list") { wrong("ERROR: Invalid argument/option - value expected for '/FO'."); return 1 } }
-            "/fi" => {
-                let f = w.next().unwrap_or_default();
-                let p: Vec<&str> = f.split_whitespace().collect();
-                let bad = || { wrong("ERROR: The search filter cannot be recognized."); 1 };
-                if p.len() < 3 { return bad() }
-                let (what, op, v) = (p[0].to_lowercase(), p[1].to_lowercase(), p[2..].join(" "));
-                let number = |x: u64| -> Option<bool> { let n: u64 = v.parse().ok()?; Some(match op.as_str() { "eq" => x == n, "ne" => x != n, "gt" => x > n, "lt" => x < n, "ge" => x >= n, "le" => x <= n, _ => return None }) };
-                let text = |t: &str| -> Option<bool> { let yes = crate::file::fits(t, &v); match op.as_str() { "eq" => Some(yes), "ne" => Some(!yes), _ => None } };
-                let mut odd = false;
-                all.retain(|t| match what.as_str() { "imagename" => text(&t.0), "pid" => number(t.1 as u64), "memusage" => number(t.2), "session" => number(1), "sessionname" => text("Console"), "status" => text("running"), "username" => text(&path::places().user), _ => None }.unwrap_or_else(|| { odd = true; false }));
-                if odd { return bad() }
-            }
+            "/fi" => if !chosen(&mut all, &w.next().unwrap_or_default()) { wrong("ERROR: The search filter cannot be recognized."); return 1 },
             "/svc" | "/m" | "/s" | "/u" | "/p" | "/apps" => { wrong(&format!("ERROR: {} isn't here yet.", a.to_uppercase())); return 1 }
             _ => { wrong(&format!("ERROR: Invalid argument/option - '{a}'.\r\nType \"TASKLIST /?\" for usage.")); return 1 }
         }

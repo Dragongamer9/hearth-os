@@ -16,7 +16,7 @@ ROOT = os.path.join(sys.argv[1], 'src/Windows/Win32')
 FILES = ['Foundation', 'Graphics/Direct3D', 'Devices/HumanInterfaceDevice', 'Devices/FunctionDiscovery', 'Media', 'Media/Audio', 'Media/Audio/DirectSound', 'Media/Audio/Endpoints', 'Media/Audio/XAudio2',
          'Media/KernelStreaming', 'Media/Multimedia', 'System/Com', 'System/Com/StructuredStorage', 'System/Variant', 'UI/Input/XboxController', 'UI/Shell/PropertiesSystem',
          'Networking/WinSock', 'Security', 'Security/Authorization', 'Storage/FileSystem', 'System/Console', 'System/Diagnostics/ToolHelp', 'System/IO', 'System/Ioctl', 'System/JobObjects', 'System/Pipes', 'System/Registry',
-         'System/SystemInformation', 'System/SystemServices', 'System/Threading', 'System/Time', 'UI/Shell', '../Wdk/Graphics/Direct3D', 'Graphics/Gdi', 'UI/Controls', 'UI/Controls/Dialogs', 'UI/Shell/Common', 'Graphics/Printing', 'Storage/Xps', 'UI/Input', 'UI/WindowsAndMessaging', 'Security/Authentication/Identity', 'Security/Credentials', 'Security/Cryptography', 'Networking/WinHttp', 'Networking/WinInet', 'System/Com/Urlmon', 'System/WindowsProgramming']
+         'System/SystemInformation', 'System/SystemServices', 'System/Threading', 'System/Time', 'UI/Shell', '../Wdk/Graphics/Direct3D', 'Graphics/Gdi', 'UI/Controls', 'UI/Controls/Dialogs', 'UI/Shell/Common', 'Graphics/Printing', 'Storage/Xps', 'UI/Input', 'UI/WindowsAndMessaging', 'Security/Authentication/Identity', 'Security/Credentials', 'Security/Cryptography', 'Networking/WinHttp', 'Networking/WinInet', 'System/Com/Urlmon', 'System/WindowsProgramming', 'System/Diagnostics/Debug', 'System/Kernel']
 TEXT = {f: open(os.path.join(ROOT, f, 'mod.rs'), encoding='utf-8').read() for f in FILES}
 ALL = '\n'.join(TEXT.values())
 
@@ -52,7 +52,8 @@ HTTPSPolicyCallbackData INTERNET_ASYNC_RESULT INTERNET_BUFFERSW INTERNET_PER_CON
 INTERNET_PROXY_INFO SCHANNEL_CRED SCH_CREDENTIALS SecBuffer SecBufferDesc SecPkgContext_ApplicationProtocol SecPkgContext_CipherInfo
 SecPkgContext_ConnectionInfo SecPkgContext_Sizes SecPkgContext_StreamSizes SecPkgInfoW SecurityFunctionTableW TLS_PARAMETERS URL_COMPONENTS URL_COMPONENTSW
 WINHTTP_ASYNC_RESULT WINHTTP_CURRENT_USER_IE_PROXY_CONFIG WINHTTP_PROXY_INFO
-CRYPTPROTECT_PROMPTSTRUCT'''.split()
+CRYPTPROTECT_PROMPTSTRUCT
+CONTEXT WOW64_CONTEXT'''.split()
 CONSTANTS = '''MM_MOM_OPEN MM_MOM_CLOSE MM_MOM_DONE MM_MOM_POSITIONCB MIDIERR_UNPREPARED MIDIERR_STILLPLAYING MIDIERR_NODEVICE MIDIERR_INVALIDSETUP MIDIERR_NOMAP MOD_SWSYNTH MIDICAPS_VOLUME MIDICAPS_LRVOLUME MIDICAPS_CACHE MIDICAPS_STREAM
 MHDR_DONE MHDR_PREPARED MHDR_INQUEUE MHDR_ISSTRM MIDIPROP_SET MIDIPROP_GET MIDIPROP_TIMEDIV MIDIPROP_TEMPO TIME_TICKS TIME_MIDI MEVT_F_CALLBACK
 GUID_ConstantForce GUID_RampForce GUID_Square GUID_Sine GUID_Triangle GUID_SawtoothUp GUID_SawtoothDown GUID_Spring GUID_Damper GUID_Inertia GUID_Friction DIEFT_ALL DIEFT_CONSTANTFORCE DIEFT_RAMPFORCE DIEFT_PERIODIC DIEFT_CONDITION DIEFT_FFATTACK
@@ -60,6 +61,8 @@ DIEFT_FFFADE DIEP_DURATION DIEP_GAIN DIEP_AXES DIEP_DIRECTION DIEP_ENVELOPE DIEP
 DIEFF_OBJECTOFFSETS DIEFF_CARTESIAN DIEFF_POLAR DIEFF_SPHERICAL DIES_SOLO DIES_NODOWNLOAD DIEGES_PLAYING DIEGES_EMULATED DISFFC_RESET DISFFC_STOPALL DISFFC_PAUSE DISFFC_CONTINUE DISFFC_SETACTUATORSON DISFFC_SETACTUATORSOFF DIGFFS_EMPTY DIGFFS_STOPPED
 DIGFFS_PAUSED DIGFFS_ACTUATORSON DIGFFS_ACTUATORSOFF DIGFFS_POWERON DIDC_FORCEFEEDBACK DIDC_FFATTACK DIDC_FFFADE DIDC_STARTDELAY DIDC_DEADBAND DIDOI_FFACTUATOR DIDFT_FFACTUATOR DIERR_NOTDOWNLOADED DIERR_NOTEXCLUSIVEACQUIRED DIERR_INCOMPLETEEFFECT
 DIERR_EFFECTPLAYING DIERR_UNPLUGGED
+S_OK S_FALSE E_NOTIMPL E_NOINTERFACE E_POINTER E_FAIL E_INVALIDARG E_OUTOFMEMORY REGDB_E_CLASSNOTREG CLASS_E_NOAGGREGATION CO_E_CLASSSTRING CO_E_NOTINITIALIZED RPC_E_CHANGED_MODE
+CRYPTPROTECT_PROMPTSTRUCT
 S_OK S_FALSE E_NOTIMPL E_NOINTERFACE E_POINTER E_FAIL E_INVALIDARG E_OUTOFMEMORY REGDB_E_CLASSNOTREG CLASS_E_NOAGGREGATION CO_E_CLASSSTRING CO_E_NOTINITIALIZED RPC_E_CHANGED_MODE
 RPC_S_CALLPENDING CO_S_NOTALLINTERFACES CO_E_ERRORINDLL STG_E_ACCESSDENIED STG_E_INVALIDPARAMETER DISP_E_BADVARTYPE DISP_E_TYPEMISMATCH DISP_E_BADINDEX DISP_E_OVERFLOW DISP_E_ARRAYISLOCKED
 AUDCLNT_E_NOT_INITIALIZED AUDCLNT_E_ALREADY_INITIALIZED AUDCLNT_E_WRONG_ENDPOINT_TYPE AUDCLNT_E_DEVICE_INVALIDATED AUDCLNT_E_NOT_STOPPED AUDCLNT_E_BUFFER_TOO_LARGE
@@ -370,7 +373,8 @@ for s in dict.fromkeys(STRUCTS):
     except SystemExit as e:
         bad.append(str(e))
         continue
-    print('    ("%s", %d, %d, &[%s]),' % (s, a, b, ', '.join('("%s", %d, %d)' % (f, p, dict(y)[f]) for f, p in x)))
+    # (a part that only the 64 bit one has, like CONTEXT's Rax, stands at 0 for 32 bit)
+    print('    ("%s", %d, %d, &[%s]),' % (s, a, b, ', '.join('("%s", %d, %d)' % (f, p, dict(y).get(f, 0)) for f, p in x)))
 print('];')
 # The controls' own numbers: everything Microsoft's names begin with one of these. All of them as 32 bits: a notice's number is one below 0.
 UI = '''LVS_ LVIF_ LVIS_ LVCF_ LVCFMT_ LVNI_ LVHT_ LVIR_ LVSIL_ LVSCW_ LVSICF_ LVFI_ LVN_ LVM_ LV_VIEW_ HDS_ HDI_ HDF_ HHT_ HDN_ HDM_ TCS_ TCIF_ TCIS_ TCHT_ TCN_ TCM_ TBSTYLE_ BTNS_ TBSTATE_ TBIF_ TBN_

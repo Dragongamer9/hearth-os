@@ -6,6 +6,7 @@
 //! programs of their own beside it (findstr, xcopy, reg…), that stand in System32 the same way.
 
 mod files;
+mod more;
 mod read;
 mod search;
 mod sum;
@@ -105,7 +106,7 @@ fn short_clock(m: &libc::tm) -> String { format!("{:02}:{:02} {}", (m.tm_hour + 
 
 const OURS: &[&str] = &["echo", "set", "goto", "call", "exit", "shift", "setlocal", "endlocal", "cd", "chdir", "pushd", "popd", "copy", "move", "del", "erase", "ren", "rename", "md", "mkdir", "rd", "rmdir", "type", "dir", "cls", "ver", "title", "pause", "path", "prompt", "rem", "date", "time", "start", "break", "color", "mklink", "chcp"];
 /// Programs that come with Windows and that .bat files count on: said by name, so that it's clear what's missing.
-const WINDOWS_OWN: &[&str] = &["assoc", "attrib", "certutil", "choice", "cscript", "expand", "fc", "ftype", "icacls", "ipconfig", "more", "net", "netsh", "ping", "powershell", "regedit", "regsvr32", "robocopy", "rundll32", "sc", "schtasks", "sort", "takeown", "taskkill", "tree", "verify", "vol", "whoami", "wmic", "wscript"];
+const WINDOWS_OWN: &[&str] = &["assoc", "attrib", "certutil", "choice", "cscript", "expand", "fc", "ftype", "icacls", "ipconfig", "more", "net", "netsh", "ping", "powershell", "regedit", "regsvr32", "robocopy", "rundll32", "sc", "schtasks", "sort", "takeown", "taskkill", "tree", "verify", "vol", "whoami", "wmic", "wscript", "msiexec"];
 
 /// Takes over from the runner: never comes back.
 pub fn start(file: &Path, args: &[String]) -> ! {
@@ -669,8 +670,8 @@ impl Shell {
 
 /// Whether it's a program with windows: the command prompt doesn't wait for those while somebody types.
 fn has_windows(p: &Path) -> bool { use std::os::unix::fs::FileExt; let Ok(f) = std::fs::File::open(p) else { return false }; let (mut a, mut b) = ([0u8; 4], [0u8; 2]); f.read_exact_at(&mut a, 0x3c).is_ok() && f.read_exact_at(&mut b, u32::from_le_bytes(a) as u64 + 0x5c).is_ok() && b == [2, 0] }
-/// Any key: also one that isn't Enter.
-fn key() { unsafe { let mut was: libc::termios = std::mem::zeroed(); let there = libc::tcgetattr(0, &mut was) == 0; if there { let mut t = was; t.c_lflag &= !(libc::ICANON | libc::ECHO); libc::tcsetattr(0, libc::TCSANOW, &t); } let mut b = 0u8; libc::read(0, &raw mut b as _, 1); if there { libc::tcsetattr(0, libc::TCSANOW, &was); } } }
+/// Any key: also one that isn't Enter. None: there's nobody to press one.
+fn key() -> Option<u8> { unsafe { let mut was: libc::termios = std::mem::zeroed(); let there = libc::tcgetattr(0, &mut was) == 0; if there { let mut t = was; t.c_lflag &= !(libc::ICANON | libc::ECHO); libc::tcsetattr(0, libc::TCSANOW, &t); } let mut b = 0u8; let n = libc::read(0, &raw mut b as _, 1); if there { libc::tcsetattr(0, libc::TCSANOW, &was); } (n == 1).then_some(b) } }
 
 /// How `for /f` takes a line apart.
 struct Lines { end: Option<char>, skip: usize, cuts: Vec<char>, want: Vec<usize>, and_rest: bool, back: bool }

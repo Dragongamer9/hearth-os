@@ -26,7 +26,7 @@ Ellison, zlib license).
   a text program wants of the .dlls for windows, used only while nothing else has it.
 - `cmd/`: the command prompt, our own: .bat and .cmd files, `cmd /c …`, and the C library's `system`. Where Windows has cmd.exe a small file stands for it. What it can: everything
   of the language (set, if, for, call, goto, setlocal, pipes, files in place of the screen) and copy, move, del, ren, md, rd, type, dir, mklink, start and the small ones. Beside it, each standing in System32 the
-  same way, are programs of our own for findstr, find, where, xcopy, timeout, reg and tasklist. The others that come with Windows (robocopy, taskkill, sort, powershell…) aren't here yet, and it says so by name.
+  same way, are programs of our own for findstr, find, where, xcopy, timeout, reg, tasklist, taskkill, sort, more, attrib, choice and robocopy. The others that come with Windows (powershell, schtasks, icacls…) aren't here yet, and it says so by name.
   `rd /s` and `del *` refuse a whole drive and your own folder.
 - `secure/`: HTTPS by Windows' own functions. `sspi.rs` is schannel, `certs.rs` crypt32, `winhttp.rs` and `wininet.rs` those two and urlmon's downloads, on `http.rs`. The secret part is rustls (Apache-2.0
   OR ISC OR MIT) with ring, the check of certificates rustls-webpki (ISC), against the system's own list (`/etc/ssl/certs/ca-certificates.crt`; SSL_CERT_FILE names another). One that isn't in order is refused; what a program says it
@@ -37,6 +37,9 @@ Ellison, zlib license).
   **It doesn't help against** anything that runs as you, another program included: it can read the key as well. Nor against whoever has the PC's admin password, or the whole folder or disk with the key in it, a backup
   too, unless the disk itself is encrypted. On Windows the key also hangs on your password; here it doesn't. What one program space keeps can't be opened in another, and without `keys/yours` it can't be opened at all: a key file
   that's damaged is left as it is and never made anew. A program that wants the person asked each time is told that isn't here.
+- `halt.rs`: SuspendThread, GetThreadContext and SetThreadContext, which programs made with Go, Mono or a collector of their own need. A thread is only stopped in the program's own code, or where it waits for something
+  and holds nothing: in the middle of our code it could hold a lock that everybody else needs. Its registers can be looked at anywhere, but while it's in our code they're ours, and it can't be sent elsewhere then
+  (that's refused). Stopping where memory is touched (the processor's own traps) isn't here.
 - `trace.rs`: with `BRACKHORN_EXE_TRACE=1` each of our functions a 64 bit program calls is written down with what it's given: the quickest way to find what
   goes wrong. `=count` only counts them, `=map` tells `perf` what's where. `BRACKHORN_EXE_LOG=1` says what couldn't be opened, and the registers when it stops. `BRACKHORN_DLLS` is a folder with others' finished .dlls.
 

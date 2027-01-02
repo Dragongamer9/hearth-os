@@ -44,7 +44,7 @@ pub fn teb() -> usize { let v: usize; unsafe { asm!("mov {0}, gs:[0x30]", out(re
 fn room(n: usize) -> usize { unsafe { libc::mmap(std::ptr::null_mut(), n, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0) as usize } }
 unsafe fn set<T>(at: usize, v: T) { (at as *mut T).write_unaligned(v) }
 
-fn peb() -> usize {
+pub fn peb() -> usize {
     static P: OnceLock<usize> = OnceLock::new();
     *P.get_or_init(|| room(8192))
 }
@@ -154,6 +154,7 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
 pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
         let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
+        if sig == libc::SIGSEGV && crate::shared::touched((*info).si_addr() as usize, g[libc::REG_ERR as usize] & 2 != 0) { return }
         let mut ip = g[libc::REG_RIP as usize] as usize;
         // (it called something that's nowhere: what counts is who did, and that's where it's said and handled)
         if ip < 65536 && !crate::old::on() { let sp = g[libc::REG_RSP as usize]; ip = *(sp as *const usize); g[libc::REG_RIP as usize] = ip as i64; g[libc::REG_RSP as usize] = sp + 8; }
@@ -284,6 +285,7 @@ pub fn start(file: &Path, args: &[String]) -> ! { start_with(file, args, None) }
 pub fn start_with(file: &Path, args: &[String], then: Option<unsafe fn(usize) -> u32>) -> ! {
     crate::old::begin(file);
     let mut args = args.to_vec();
+    unsafe { crate::shared::set_up(); }
     path::set_up(file);
     with_code();
     crate::old::surroundings();
@@ -306,6 +308,7 @@ pub fn start_with(file: &Path, args: &[String], then: Option<unsafe fn(usize) ->
             a.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
             libc::sigaction(sig, &a, std::ptr::null_mut());
         }
+        crate::halt::set_up();
         let mut new = Vec::new();
         let base = match pe::load(&file, &mut new) { Ok(b) => b, Err(e) => { say(&format!("{}: {e}", name())); libc::_exit(126) } };
         let p = peb();
