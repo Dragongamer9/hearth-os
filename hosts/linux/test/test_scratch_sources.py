@@ -136,6 +136,16 @@ class Sources(unittest.TestCase):
         for line in ('brackhorn-desktop-crates source brackhorn-desktop', 'hearth-quiet      here hosts/hearth-quiet'):
             self.assertIn(line, text.splitlines())
 
+    def test_how_the_groundwork_is_built_is_written_down_too(self):
+        """A change to how a source is fetched built all of the groundwork anew, and an update was hours late (Jan 1, 2027)."""
+        import re
+        at = pathlib.Path(__file__).resolve().parents[3] / 'os-bases/scratch'
+
+        def builds(f):
+            t = re.sub(r'(?ms)^fetch\(\) \{.*?^\}\n', '', (at / f).read_text())
+            return [x for x in t.splitlines() if x.strip() and not x.lstrip().startswith('#') and not x.lstrip().startswith('stamp=')]
+        self.assertEqual(builds('cbase.sh'), builds('recipes/built-by.sh'), 'built differently: copy cbase.sh to recipes/built-by.sh (everything is built anew then)')
+
 
 if __name__ == '__main__':
     unittest.main()

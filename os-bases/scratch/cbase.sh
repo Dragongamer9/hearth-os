@@ -93,8 +93,10 @@ fetch() { # url sha256 -> unpacked folder
 
 while read -r name version url sha build args; do
   case "$name" in ''|'#'*) continue ;; esac
-  # Kept from an earlier run only when its recipe line (and this script) are the same.
-  stamp="$sys/.built-$name-$version-$(printf '%s\n' "$name $version $url $sha $build $args" | cat - "$here/cbase.sh" $(ls "$here/recipes/patches/$name.sh" "$here/recipes/build.d/$build.sh" 2>/dev/null) | sha1sum | cut -c1-10)"
+  # Kept from an earlier run only when its recipe line and how it's built are the same. How: recipes/built-by.sh, this script as it was when
+  # they were built. A change here that builds something differently has to go there too (then everything is built anew: hours); one that only
+  # fetches or says things differently doesn't.
+  stamp="$sys/.built-$name-$version-$(printf '%s\n' "$name $version $url $sha $build $args" | cat - "$here/recipes/built-by.sh" $(ls "$here/recipes/patches/$name.sh" "$here/recipes/build.d/$build.sh" 2>/dev/null) | sha1sum | cut -c1-10)"
   [ -f "$stamp" ] && { echo "$name $version: kept from before"; continue; }
   echo "::group::$name $version"
   if [ "$build" = kernel ]; then
