@@ -123,6 +123,7 @@ if check('the Sketcher opens', pc.until('grep -qx open %s/sketcher.log' % ROOMS,
         if pc.shows('River blue', 'Brick red', 'A red door'):
             break
         say('not on that picture yet: ' + str(asked('drawing')))
+        say('the desktop draws it: ' + me('timeout 20 grim -t ppm -g "740,360 420x340" /tmp/d.ppm; tail -c +16 /tmp/d.ppm | od -An -v -tu1 -w3 | sort | uniq -c | sort -rn | head -4').replace('\n', ' ¦ '))
         shot('3-dialog')
     check('its second window is there', pc.shows('River blue', 'Brick red', 'Layer', 'A red door'), pc.words)
     pc.key('esc')
@@ -149,6 +150,8 @@ else:
     # (it's small: the desktop itself says that it's there, and in front)
     check('its window is on the screen, in front', any('"front": true' in w and '"title": "Goes on"' in w for w in there), '%s; %s' % (there, log('goes-on')))
     check('the desktop knows it as the program it is', any('"app": "brackhorn-windows-goes-on"' in w for w in there), there)
+    if fails:
+        say('its name, in what runs: ' + me('for p in $(pgrep -f "goes-on|wineserver|bwrap"); do echo "$p of $(cut -d\\  -f4 /proc/$p/stat): $(head -c 60 /proc/$p/cmdline | tr \\\\0 \\  ): $(tr \\\\0 \\\\n < /proc/$p/environ 2>&1 | grep -a "BRACKHORN_APP_ID\\|denied")"; done')[:2500].replace('\n', ' ¦ '))
     others = pc.run('grep -a "window mapped" /home/chris/.local/state/brackhorn/brackhorn.log | grep -c ProtonFixes')[0].strip()
     check('no window of its helpers was seen', others == '0', others)
     pc.key('ret')
