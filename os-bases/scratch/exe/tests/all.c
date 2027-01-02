@@ -25,6 +25,16 @@ static void last(void) { printf("the end\n"); }
 
 // (gcc has no __try: what it has is the same thing underneath)
 static int tidied = 0;
+#ifdef __i386__
+// (32 bit: a list on the stack that begins at fs:[0])
+static EXCEPTION_DISPOSITION __cdecl __attribute__((used)) ours(struct _EXCEPTION_RECORD *r, void *frame, struct _CONTEXT *c, void *d) {
+    if (r->ExceptionFlags & 6) { tidied++; return ExceptionContinueSearch; }
+    if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->ExceptionInformation[1] == 16) { c->Eax = (DWORD)&tidied; tidied += 2; return ExceptionContinueExecution; }
+    return ExceptionContinueSearch;
+}
+int fixed(void);
+asm(".text\n.globl _fixed\n_fixed:\npushl $_ours\npushl %fs:0\nmovl %esp, %fs:0\nmovl $16, %eax\nmovl (%eax), %eax\nincl %eax\npopl %fs:0\naddl $4, %esp\nret\n");
+#else
 static EXCEPTION_DISPOSITION __attribute__((used)) ours(struct _EXCEPTION_RECORD *r, void *frame, struct _CONTEXT *c, void *d) {
     if (r->ExceptionFlags & 6) { tidied++; return ExceptionContinueSearch; }
     if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) { c->Rax = (DWORD64)&tidied; tidied += 2; return ExceptionContinueExecution; }
@@ -32,6 +42,7 @@ static EXCEPTION_DISPOSITION __attribute__((used)) ours(struct _EXCEPTION_RECORD
 }
 int fixed(void);
 asm(".text\n.globl fixed\n.def fixed; .scl 2; .type 32; .endef\n.seh_proc fixed\nfixed:\nsubq $40, %rsp\n.seh_stackalloc 40\n.seh_endprologue\n.seh_handler ours, @except, @unwind\nmovq $16, %rax\nmovl (%rax), %eax\nincl %eax\naddq $40, %rsp\nret\n.seh_endproc\n");
+#endif
 static int caught(void) { return fixed(); }
 
 int main(int argc, char **argv) {

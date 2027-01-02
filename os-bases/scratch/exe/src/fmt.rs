@@ -5,7 +5,14 @@ fn number(f: &[u16], i: &mut usize) -> Option<i32> { let s = *i; let mut n = 0i3
 /// `wide_ones`: for wprintf, where %s is a wide text and %S isn't. Gives UTF-8.
 pub unsafe fn format(f: &[u16], mut args: *const u64, wide_ones: bool) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
-    let mut next = || { let v = *args; args = args.add(1); v };
+    // (a 32 bit program's arguments are 4 bytes each, and 8 only when what's in them is)
+    let old = crate::old::on();
+    let mut next = |big: bool| {
+        if !old { let v = *args; args = args.add(1); return v }
+        let v = if big { args.read_unaligned() } else { *(args as *const u32) as u64 };
+        args = (args as *const u32).add(1 + big as usize) as _;
+        v
+    };
     let (mut i, mut plain) = (0, 0);
     let text = |t: &[u16]| String::from_utf16_lossy(t).into_bytes();
     while i < f.len() {
@@ -14,12 +21,12 @@ pub unsafe fn format(f: &[u16], mut args: *const u64, wide_ones: bool) -> Vec<u8
         i += 1;
         let (mut left, mut plus, mut blank, mut other, mut zero) = (false, false, false, false, false);
         while i < f.len() { match f[i] as u8 { b'-' => left = true, b'+' => plus = true, b' ' => blank = true, b'#' => other = true, b'0' => zero = true, b'\'' => {} _ => break } i += 1; }
-        let mut width = if f.get(i) == Some(&(b'*' as u16)) { i += 1; next() as i32 } else { number(f, &mut i).unwrap_or(0) };
+        let mut width = if f.get(i) == Some(&(b'*' as u16)) { i += 1; next(false) as i32 } else { number(f, &mut i).unwrap_or(0) };
         if width < 0 { left = true; width = width.saturating_neg(); }
         let mut precision = None;
-        if f.get(i) == Some(&(b'.' as u16)) { i += 1; precision = if f.get(i) == Some(&(b'*' as u16)) { i += 1; Some(next() as i32).filter(|p| *p >= 0) } else { Some(number(f, &mut i).unwrap_or(0)) }; }
+        if f.get(i) == Some(&(b'.' as u16)) { i += 1; precision = if f.get(i) == Some(&(b'*' as u16)) { i += 1; Some(next(false) as i32).filter(|p| *p >= 0) } else { Some(number(f, &mut i).unwrap_or(0)) }; }
         let rest: String = f[i..].iter().take(3).map(|c| *c as u8 as char).collect();
-        let (size, skip) = if rest.starts_with("I64") || rest.starts_with("ll") { (8, if rest.starts_with('I') { 3 } else { 2 }) } else if rest.starts_with("I32") { (4, 3) } else if rest.starts_with("hh") { (1, 2) } else if rest.starts_with('h') { (2, 1) } else if rest.starts_with(['z', 't', 'j', 'I']) { (8, 1) } else if rest.starts_with(['l', 'w']) { (3, 1) } else if rest.starts_with('L') { (0, 1) } else { (0, 0) };
+        let (size, skip) = if rest.starts_with("I64") || rest.starts_with("ll") { (8, if rest.starts_with('I') { 3 } else { 2 }) } else if rest.starts_with("I32") { (4, 3) } else if rest.starts_with("hh") { (1, 2) } else if rest.starts_with('h') { (2, 1) } else if rest.starts_with(['z', 't', 'I']) { (if old { 4 } else { 8 }, 1) } else if rest.starts_with('j') { (8, 1) } else if rest.starts_with(['l', 'w']) { (3, 1) } else if rest.starts_with('L') { (0, 1) } else { (0, 0) };
         i += skip;
         let Some(kind) = f.get(i).map(|c| *c as u8) else { plain = i; break };
         i += 1;
@@ -30,28 +37,28 @@ pub unsafe fn format(f: &[u16], mut args: *const u64, wide_ones: bool) -> Vec<u8
         match kind {
             b'%' => { out.push(b'%'); continue }
             b'd' | b'i' => {
-                let v = next();
+                let v = next(size == 8);
                 let v = match size { 8 => v as i64, 2 => v as i16 as i64, 1 => v as i8 as i64, _ => v as i32 as i64 };
                 sign = if v < 0 { "-" } else if plus { "+" } else if blank { " " } else { "" }.into();
                 body = if v == 0 && precision == Some(0) { Vec::new() } else { v.unsigned_abs().to_string().into_bytes() };
                 digits = true;
             }
             b'u' | b'x' | b'X' | b'o' | b'p' => {
-                let v = next();
+                let v = next(size == 8);
                 let v = match size { 8 => v, 2 => v as u16 as u64, 1 => v as u8 as u64, _ if kind == b'p' => v, _ => v as u32 as u64 };
-                if kind == b'p' { precision = Some(16); }
+                if kind == b'p' { precision = Some(if old { 8 } else { 16 }); }
                 body = match kind { b'u' => v.to_string(), b'x' => format!("{v:x}"), b'o' => format!("{v:o}"), _ => format!("{v:X}") }.into_bytes();
                 if v == 0 && precision == Some(0) { body.clear(); }
                 if other && v != 0 { match kind { b'x' => sign = "0x".into(), b'X' => sign = "0X".into(), b'o' => body.insert(0, b'0'), _ => {} } }
                 digits = true;
             }
             b'c' | b'C' => {
-                let v = next();
+                let v = next(false);
                 let w = (kind == b'c') == wide_ones || size == 3;
                 body = if w && size != 2 { text(&[v as u16]) } else { vec![v as u8] };
             }
             b's' | b'S' => {
-                let p = next();
+                let p = next(false);
                 let w = size == 3 || (size != 2 && (kind == b's') == wide_ones);
                 let most = precision.map_or(usize::MAX, |p| p as usize);
                 body = if p == 0 { b"(null)"[..most.min(6)].to_vec() } else if w {
@@ -65,7 +72,7 @@ pub unsafe fn format(f: &[u16], mut args: *const u64, wide_ones: bool) -> Vec<u8
                 };
             }
             b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A' => {
-                let v = f64::from_bits(next());
+                let v = f64::from_bits(next(true));
                 sign = if v.is_sign_negative() { "-" } else if plus { "+" } else if blank { " " } else { "" }.into();
                 let how = format!("%{}.*{}\0", if other { "#" } else { "" }, kind as char);
                 let mut b = [0u8; 512];
@@ -74,7 +81,7 @@ pub unsafe fn format(f: &[u16], mut args: *const u64, wide_ones: bool) -> Vec<u8
                 if !v.is_finite() { zero = false; }
                 precision = None;
             }
-            b'n' => { *(next() as *mut i32) = out.len() as i32; continue }
+            b'n' => { *(next(false) as *mut i32) = out.len() as i32; continue }
             _ => { out.push(kind); continue }
         }
         if digits && let_zero(precision, body.len()) > 0 { let n = let_zero(precision, body.len()); body.splice(0..0, std::iter::repeat_n(b'0', n)); }
