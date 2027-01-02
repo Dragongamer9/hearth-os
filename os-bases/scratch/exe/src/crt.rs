@@ -63,13 +63,15 @@ pub fn flush_all() { if let Ok(mut s) = STREAMS.try_lock() { if let Some(a) = s.
 
 /// Programs made with mingw lock a file themselves: behind each FILE that isn't one of the first three is a CRITICAL_SECTION (its _FILEX), empty at first.
 fn add(s: Stream) -> usize { let p = Box::leak(Box::new([0usize; 16])) as *mut [usize; 16] as usize; unsafe { shown(p, &s); } streams(|a| a.push((p, s))); p }
+/// ("b" and "t" say it; with neither it's how the program wants it for all)
+fn lines(mode: &str) -> bool { !mode.contains('b') && (mode.contains('t') || fds::as_text(0)) }
 fn open_stream(name: &str, mode: &str) -> usize {
     let more = if mode.contains('+') { 2 } else { 1 };
     let how = match mode.trim_start().chars().next() { Some('r') => more & 2, Some('w') => more | 0x300, Some('a') => more | 0x108, _ => { set_errno(libc::EINVAL); return 0 } };
     if path::real(name).is_dir() { set_errno(libc::EACCES); return 0 }
-    match fds::open(name, how | if mode.contains('x') { 0x400 } else { 0 } | 0x8000) { -1 => 0, fd => add(new_stream(fd, !mode.contains('b'), false)) }
+    match fds::open(name, how | if mode.contains('x') { 0x400 } else { 0 } | 0x8000) { -1 => 0, fd => add(new_stream(fd, lines(mode), false)) }
 }
-pub fn of_fd(fd: i32, mode: &str) -> usize { if fds::handle(fd).is_none() { set_errno(libc::EBADF); return 0 } add(new_stream(fd, !mode.contains('b'), false)) }
+pub fn of_fd(fd: i32, mode: &str) -> usize { if fds::handle(fd).is_none() { set_errno(libc::EBADF); return 0 } add(new_stream(fd, lines(mode), false)) }
 /// The same FILE for another file (freopen). "NUL" and the like are what programs without a window of text ask for.
 pub fn again(f: usize, name: &str, mode: &str) -> usize {
     let new = open_stream(name, mode);
@@ -288,7 +290,6 @@ mod main {
     fn _get_narrow_winmain_command_line() -> usize { k32::GetCommandLineA() as usize }
     fn __set_app_type(t: i32) {}
     fn _set_app_type(t: i32) {}
-    fn _set_fmode(m: i32) -> i32 { 0 }
     fn _set_new_mode(m: i32) -> i32 { 0 }
     fn _set_invalid_parameter_handler(f: usize) -> usize { 0 }
     fn _configthreadlocale(m: i32) -> i32 { 1 }

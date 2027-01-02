@@ -189,7 +189,7 @@ pub fn env() -> Vec<(String, String)> {
     for (k, v) in std::env::vars_os() {
         let (k, v) = (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned());
         // (a Linux path means nothing to it)
-        if !e.iter().any(|x| x.0.eq_ignore_ascii_case(&k)) && !v.starts_with('/') && !k.starts_with("XDG_") && !matches!(k.as_str(), "HOME" | "PWD" | "OLDPWD" | "SHELL" | "_") { e.push((k, v)); }
+        if !e.iter().any(|x| x.0.eq_ignore_ascii_case(&k)) && !v.starts_with('/') && !k.starts_with("XDG_") && !k.starts_with("BRACKHORN_") && !matches!(k.as_str(), "HOME" | "PWD" | "OLDPWD" | "SHELL" | "_") { e.push((k, v)); }
     }
     e
 }
@@ -252,7 +252,7 @@ unsafe fn start_program(app: String, line: String, folder: String, env: Option<V
     if !file.is_file() { set_error(err::NOT_FOUND); return 0 }
     let Ok(me) = std::env::current_exe() else { set_error(err::NOT_FOUND); return 0 };
     let mut c = std::process::Command::new(me);
-    c.arg(&file).args(args.iter().skip(1));
+    c.arg(&file).args(args.iter().skip(1)).env(run::LINE, &line).env_remove(crate::file::LEFT);
     if let Ok(s) = std::env::var("BRACKHORN_SPACE") { c.env("BRACKHORN_SPACE", s); } else { c.env("BRACKHORN_SPACE", path::real("C:\\").parent().unwrap_or(std::path::Path::new("/"))); }
     for (k, v) in env.unwrap_or_else(env_all) { if !k.is_empty() && !k.contains(['=', '\0']) && !k.eq_ignore_ascii_case("path") && !v.contains('\0') { c.env(k, v); } }
     if !folder.is_empty() { c.current_dir(path::real(&folder)); }

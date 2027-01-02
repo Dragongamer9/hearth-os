@@ -217,13 +217,17 @@ pub fn apart(line: &str) -> Vec<String> {
     out
 }
 
+/// Where the line of a program that's started from here is.
+pub const LINE: &str = "BRACKHORN_LINE";
 pub fn start(file: &Path, args: &[String]) -> ! {
     crate::old::begin(file);
     let mut args = args.to_vec();
     path::set_up(file);
     crate::old::surroundings();
     args[0] = path::show(file);
-    let line = line(&args);
+    // (one that another program here started has the very line that one wrote: its first word can be anything)
+    let line = match std::env::var(LINE) { Ok(l) if !l.is_empty() => { args = apart(&l); l } _ => line(&args) };
+    std::env::remove_var(LINE);
     let _ = ABOUT.set(About { file: file.into(), args, line });
     let file = file.to_path_buf();
     let stack = std::fs::read(&file).ok().and_then(|d| pe::Pe::read(d).ok()).map_or(0, |p| p.stack);

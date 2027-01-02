@@ -34,7 +34,7 @@ pub fn three() -> [Handle; 3] { [0, 1, 2].map(|i| THREE[i].load(SeqCst)) }
 pub fn set_three(i: usize, h: Handle) { THREE[i].store(h, SeqCst); }
 
 /// Files, pipes and shared memory that a program lets the next one have: said as "handle:file:kind:size:how" in its surroundings.
-const LEFT: &str = "BRACKHORN_LEFT";
+pub const LEFT: &str = "BRACKHORN_LEFT";
 pub fn leave(all: &[Handle], c: &mut std::process::Command, kept: &mut Vec<File>) {
     use std::os::unix::process::CommandExt;
     let (mut said, mut fds) = (Vec::new(), Vec::new());

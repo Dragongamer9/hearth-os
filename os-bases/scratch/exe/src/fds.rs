@@ -22,6 +22,8 @@ pub fn seek(n: i32, by: i64, from: i32) -> Result<i64, i32> { let Some(h) = hand
 pub fn close(n: i32) -> i32 { let Some(f) = all(|a| a.get_mut(n as usize).and_then(Option::take)) else { set_errno(libc::EBADF); return -1 }; if (0..3).contains(&n) && file::three()[n as usize] == f.h { file::set_three(n as usize, 0); } k32::close(f.h); 0 }
 
 /// _open's own way to say how: 1 writes, 2 both, 8 at the end, 0x100 makes it, 0x200 empties it, 0x400 only when it's new, 0x8000 as it is.
+/// Whether the lines of a file end as texts do: as it's said (0x4000, 0x8000), or else the way the program wants it for all (_fmode).
+pub fn as_text(how: i32) -> bool { match how & 0xc000 { 0x8000 => false, 0x4000 => true, _ => crt::other("_fmode").is_none_or(|p| unsafe { *(p as *const i32) } & 0x8000 == 0) } }
 pub fn open(name: &str, how: i32) -> i32 {
     let (at_end, writes) = (how & 8 != 0, how & 3 != 0);
     let access = if how & 1 == 0 { 0x8000_0000 } else { 0 } | if at_end && writes { 4 } else if writes { 0x4000_0000 } else { 0 };
@@ -29,7 +31,7 @@ pub fn open(name: &str, how: i32) -> i32 {
     let h = file::open(name, access, make, if how & 0x40 != 0 { 0x0400_0000 } else { 0 });
     if h == BAD { set_errno(number(last_error())); return -1 }
     k32::leave_to(h, how & 0x80 == 0);
-    add(h, how & 0x8000 == 0)
+    add(h, as_text(how))
 }
 unsafe fn dup(a: i32, b: Option<i32>) -> i32 {
     let Some((h, text)) = all(|l| l.get(a as usize)?.as_ref().map(|f| (f.h, f.text))) else { set_errno(libc::EBADF); return -1 };
@@ -94,6 +96,8 @@ unsafe fn spawn(mode: i32, name: &str, args: Vec<String>, env: Option<Vec<String
 pub unsafe fn listed(mode: i32, name: usize, args: usize, look: bool) -> isize { let n = narrow(name as _); spawn(mode, &if look { along(&n) } else { n }, list(args), None) }
 
 win! {
+    fn _set_fmode(m: i32) -> i32 { *(crt::other("_fmode").unwrap_or(0) as *mut i32) = m; 0 }
+    fn _get_fmode(p: *mut i32) -> i32 { *p = *(crt::other("_fmode").unwrap_or(0) as *const i32); 0 }
     fn _isatty(n: i32) -> i32 { if handle(n).is_none() { set_errno(libc::EBADF); } if screen(n) { 64 } else { 0 } }
     fn _setmode(n: i32, m: i32) -> i32 { let text = m & 0x8000 == 0; let Some(was) = all(|a| a.get_mut(n as usize)?.as_mut().map(|f| std::mem::replace(&mut f.text, text))) else { set_errno(libc::EBADF); return -1 }; crt::text(n, text); if was { 0x4000 } else { 0x8000 } }
     fn _get_osfhandle(n: i32) -> isize { match handle(n) { Some(h) => h as isize, None => { set_errno(libc::EBADF); -1 } } }
@@ -110,7 +114,7 @@ win! {
     fn _creat(n: *const u8, mode: i32) -> i32 { open(&narrow(n), 0x301) }
     fn _dup(n: i32) -> i32 { dup(n, None) }
     fn _dup2(a: i32, b: i32) -> i32 { dup(a, Some(b)) }
-    fn _pipe(to: *mut i32, size: u32, how: i32) -> i32 { let (mut r, mut w) = (0, 0); if file::CreatePipe(&mut r, &mut w, 0, size) == 0 { set_errno(libc::EMFILE); return -1 } for h in [r, w] { k32::leave_to(h, how & 0x80 == 0); } *to = add(r, how & 0x8000 == 0); *to.add(1) = add(w, how & 0x8000 == 0); 0 }
+    fn _pipe(to: *mut i32, size: u32, how: i32) -> i32 { let (mut r, mut w) = (0, 0); if file::CreatePipe(&mut r, &mut w, 0, size) == 0 { set_errno(libc::EMFILE); return -1 } for h in [r, w] { k32::leave_to(h, how & 0x80 == 0); } *to = add(r, as_text(how)); *to.add(1) = add(w, as_text(how)); 0 }
     fn _lseeki64(n: i32, by: i64, from: i32) -> i64 { seek(n, by, from).unwrap_or(-1) }
     fn _lseek(n: i32, by: i32, from: i32) -> i32 { seek(n, by as i64, from).unwrap_or(-1) as i32 }
     fn _telli64(n: i32) -> i64 { seek(n, 0, 1).unwrap_or(-1) }

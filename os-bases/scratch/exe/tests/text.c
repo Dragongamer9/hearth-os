@@ -17,7 +17,7 @@ static int wrong = 0;
 #define CHECK(x) do { SetLastError(0); if (!(x)) { wrong++; printf("WRONG line %d: %s (error %lu)\n", __LINE__, #x, GetLastError()); } } while (0)
 #define SAME(a, b) CHECK(!strcmp(a, b))
 static volatile LONG worked = 0;
-static void CALLBACK job(PTP_CALLBACK_INSTANCE i, void *w, PTP_WORK p) { InterlockedIncrement(&worked); *(volatile LONG *)w += 0; }
+static void CALLBACK job(PTP_CALLBACK_INSTANCE i, void *w, PTP_WORK p) { InterlockedIncrement((volatile LONG *)w); }
 static void CALLBACK tick(PTP_CALLBACK_INSTANCE i, void *w, PTP_TIMER t) { SetEvent((HANDLE)w); }
 static void CALLBACK called(ULONG_PTR v) { worked = (LONG)v; }
 static DWORD WINAPI later(void *h) { Sleep(60); DWORD n; WriteFile((HANDLE)h, "slow", 4, &n, 0); return 0; }
