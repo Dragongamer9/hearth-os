@@ -60,6 +60,11 @@ jobs:
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || wrong plus $c <<<"$said"
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || wrong throw $c <<<"$said"
           n=0; for i in $(seq 1 20); do timeout 60 $r old.exe > again.txt 2>&1; [ $? = 78 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || wrong "old again, $n of 20" 1 < bad.txt
+          # A stack without an end, a system that only gives what it has, and a program that can use all four GB.
+          said=$(ulimit -s unlimited; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 42 ] || wrong "switch with an endless stack" $c <<<"$said"
+          said=$(ulimit -v 4000000; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 126 ] && grep -q "can't run here" <<<"$said" || wrong "switch with too few addresses" $c <<<"$said"
+          m=$(cat /proc/sys/vm/overcommit_memory); sudo sysctl -q vm.overcommit_memory=2 && { said=$(timeout 60 $r switch.exe 2>&1); c=$?; sudo sysctl -q vm.overcommit_memory=$m; [ $c = 42 ] || wrong "switch where memory is counted" $c <<<"$said"; }
+          mkdir -p far && cp twice.dll small.exe far/ && $g-gcc -O2 -Wl,--large-address-aware -o far/all.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/all.c -L$w -ltwice && said=$(timeout 30 $r far/all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || wrong "all in four GB" $c <<<"$said"
           # The way Microsoft's compilers do errors: clang writes the same tables. (only where there's a clang)
           if command -v clang >/dev/null; then
             t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests
@@ -82,4 +87,5 @@ jobs:
             timeout 120 $r 7zr.exe x x.7z -oout -y > x.txt 2>&1; c=$?; [ $c = 0 ] && diff -r in out/in > d.txt 2>&1 || { bad="$bad unpack"; echo "::error title=7zr unpacking ended with $c::$(cat x.txt d.txt 2>/dev/null | one)"; echo; }
             [ -n "$bad" ] || echo "::notice title=7zr.exe (32 bit)::packed and unpacked $(du -sh in | cut -f1), everything the same: $(grep -i 'archive size' a.txt | tail -1)"
           else echo "::notice title=7zr.exe::the site doesn't answer: not tried"; fi
+          curl -fsSL -m 60 -o setup.exe https://www.7-zip.org/a/7z2301.exe && echo "::notice title=7-Zip's own 32 bit installer still needs::$($r --can setup.exe 2>&1 | head -90 | tr '\n' ',')"
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
