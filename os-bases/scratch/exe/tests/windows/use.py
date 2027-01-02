@@ -590,6 +590,18 @@ def installer(h):
     q = subprocess.run([runner, f"{there}/7z.exe", "x", "words.7z"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
     if r.returncode or q.returncode or open(f"{folder}/words.txt").read() != open(f"{folder}/was.txt").read():
         p.bad(f"the 7z.exe it installed: {r.stdout[-300:]} {r.stderr[-300:]} {q.stdout[-300:]} {q.stderr[-300:]}")
+    # its own window
+    q = Program(f"{there}/7zFM.exe", f"{folder}/words.7z", **env)
+    if q.window("words.7z", 10):
+        time.sleep(1)
+        shot("7zfm")
+        for w in windows():
+            sway(f"[con_id={w['id']}]", "kill")
+        q.end(0)
+    else:
+        shot("7zfm-nothing")
+        q.p.kill()
+        clear()
     # and off again (it copies itself somewhere else first, so that it can take itself away)
     u = Program(f"{there}/Uninstall.exe", **env)
     if not until(lambda: any("7-Zip" in (w["name"] or "") for w in windows()), 10):
@@ -612,6 +624,9 @@ def wizard(h, exe, name, title, file, env, most=14):
     if not p.window(title, 20):
         shot(f"{name}-nothing")
         clear()
+        import glob
+        for t in glob.glob(env["BRACKHORN_SPACE"] + "/AppData/Local/Temp/*/*.tmp"):
+            print(os.path.basename(t), "needs:", subprocess.run([runner, "--can", t], capture_output=True, text=True).stdout.replace("\n", " "))
         with open(f"{out}/{name}-calls.txt", "w") as f:
             subprocess.run(["timeout", "6", runner, exe], stdout=f, stderr=f, cwd=folder, env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "1"})
         p.p.kill()
@@ -671,7 +686,7 @@ def nsis(h):
     space = f"{folder}/nsis"
     env = {"BRACKHORN_SPACE": space, "BRACKHORN_EXE_LOG": "1"}
     there = f"{space}/C/Program Files (x86)/NSIS"
-    p = wizard(h, exe, "nsis", "NSIS", f"{there}/uninst-nsis.exe", {**env, "BRACKHORN_EXE_TRACE": "1"})
+    p = wizard(h, exe, "nsis", "NSIS", f"{there}/uninst-nsis.exe", env)
     if not p:
         return
     print("NSIS' shortcuts:", links(space))
@@ -683,7 +698,8 @@ def nsis(h):
     if q.window("NSIS", 10):
         shot("nsis-used")
         clear()
-    q.end(0)
+    # (closed without picking anything: a menu that's made with NSIS says 1 then)
+    q.end(1)
     r = subprocess.run([runner, f"{there}/makensis.exe", "small.nsi"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
     if r.returncode or not os.path.exists(f"{folder}/small-setup.exe"):
         p.bad(f"its makensis ended with {r.returncode}: {r.stdout[-600:]} {r.stderr[-600:]}")

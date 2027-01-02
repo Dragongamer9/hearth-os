@@ -242,6 +242,7 @@ win! {
     fn ExtractIconExW(f: *const u16, n: i32, big: *mut u8, small: *mut u8, many: u32) -> u32 { icons(&wide(f), n, big, small, many, crate::com::long()) }
     fn ExtractIconExA(f: *const u8, n: i32, big: *mut u8, small: *mut u8, many: u32) -> u32 { icons(&narrow(f), n, big, small, many, crate::com::long()) }
     fn ExtractIconW(m: usize, f: *const u16, n: u32) -> usize { let p = path::real(&path::whole(&wide(f))); if n == u32::MAX { return res::pictures_in(&p) } res::picture_of(&p, n as i32, look::scaled(32)).map_or(0, res::from_bits) }
+    fn ExtractIconA(m: usize, f: *const u8, n: u32) -> usize { let p = path::real(&path::whole(&narrow(f))); if n == u32::MAX { return res::pictures_in(&p) } res::picture_of(&p, n as i32, look::scaled(32)).map_or(0, res::from_bits) }
     fn ShellExecuteExW(p: *mut u8) -> i32 { execute(p, true) }
     fn ShellExecuteExA(p: *mut u8) -> i32 { execute(p, false) }
     fn SHGetSpecialFolderPathW(h: usize, to: *mut u16, k: i32, make: i32) -> i32 { match crate::last::folder(k as u32 & 0xff, 0) { Some(t) => { if make != 0 { let _ = fs::create_dir_all(path::real(&t)); } put_most(&w(&t), to, 260, true); 1 } None => 0 } }

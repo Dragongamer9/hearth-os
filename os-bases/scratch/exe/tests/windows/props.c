@@ -39,8 +39,8 @@ static void CALLBACK tick(HWND h, UINT m, UINT_PTR id, DWORD now) {
     case 5: GetWindowTextW(GetDlgItem(pages[1], 5), t, 60); CHECK(!wcscmp(t, L"Something")); puts("look again"); fflush(stdout); break;
     case 6: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_OK, 0); CHECK(applied == 3 && ended == 2); break;
     case 101: CHECK(!tabs && IsWindowEnabled(GetDlgItem(sheet, 0x3024)) && !IsWindowEnabled(GetDlgItem(sheet, 0x3023))); puts("look wizard"); fflush(stdout); break;
-    case 102: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_NEXT, 0); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[1] && IsWindowVisible(GetDlgItem(sheet, 0x3025))); break;
-    case 103: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_BACK, 0); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[0]); break;
+    case 102: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_NEXT, 0); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[1]); break;
+    case 103: CHECK(IsWindowVisible(GetDlgItem(sheet, 0x3025)) && !IsWindowVisible(GetDlgItem(sheet, 0x3024))); SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_BACK, 0); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[0]); break;
     case 104: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_NEXT, 0); SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_FINISH, 0); break;
     case 201: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_CANCEL, 0); break;
     }

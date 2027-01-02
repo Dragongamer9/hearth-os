@@ -188,6 +188,9 @@ pub unsafe fn is_for(d: usize, m: &Msg) -> bool {
     if !exists(d) || m.h == 0 { return false }
     if m.h != d && !us(|u| { let mut x = m.h; while let Some(w) = u.wins.get(&x) { if x == d { return true } if !w.child() { return false } x = w.parent; } false }) { return false }
     if msg::hook_filter(0, m) { return true }
+    // (a page in another dialog: Enter, Escape and Tab are the whole one's)
+    let mut d = d;
+    while let Some(p) = w(d, |w| (w.child() && (w.ex & WS_EX_CONTROLPARENT != 0 || w.style & 0x400 != 0)).then_some(w.parent)).flatten().filter(|p| is(*p)) { d = p; }
     let code = |m: &Msg| msg::send(m.h, WM_GETDLGCODE, m.a, m as *const Msg as isize) as u32;
     match m.m {
         WM_KEYDOWN => {
