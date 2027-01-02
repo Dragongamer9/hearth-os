@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p l/vulkan/implicit_layer.d x; sed "s#/usr/lib/brackhorn/memory#$PWD/p#" os-bases/scratch/memory/layer/memory-layer.json > l/vulkan/implicit_layer.d/m.json
           echo "{\"file_format_version\": \"1.2.0\", \"layer\": {\"name\": \"VK_LAYER_TEST_pretend\", \"type\": \"GLOBAL\", \"library_path\": \"$PWD/p/libpretend_card.so\", \"api_version\": \"1.4.0\", \"implementation_version\": \"1\", \"description\": \"x\"}}" > x/p.json
-          export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json VK_ADD_LAYER_PATH=$PWD/x VK_INSTANCE_LAYERS=VK_LAYER_TEST_pretend PRETEND_CARD_MB=512 XDG_DATA_HOME=$PWD/l
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)" VK_ADD_LAYER_PATH=$PWD/x VK_INSTANCE_LAYERS=VK_LAYER_TEST_pretend PRETEND_CARD_MB=512 XDG_DATA_HOME=$PWD/l
           on='BRACKHORN_GAME_MEMORY=1 BRACKHORN_GAME_MEMORY_SET={"on":true,"sharedGb":2,"keepGb":2}'; bad=0
           t() { local want=$1 has="$2"; shift 2; c=0; "$@" > o 2>&1 || c=$?; echo "[$c] $*" | cut -c1-90 >> r; cat o >> r; [ $c = "$want" ] && grep -qE "$has" o || { bad=1; echo "^^^ WRONG: wanted $want and $has" >> r; }; }
           t 1 'told no at' p/memory-try pool 1024

@@ -10,8 +10,8 @@ if [ ! -x "$t/memory-try" ]; then
   mkdir -p "$t/pretend"; cargo build --release --manifest-path "$here/memory/Cargo.toml" -p memory-try -p pretend-card --target-dir "$out/target-try" >/dev/null 2>&1 || fail "the test's programs"
   cp "$out/target-try/release/memory-try" "$t/"; cp "$out/target-try/release/libpretend_card.so" "$t/pretend/"
 fi
-if [ ! -d "$t/lvp64" ]; then
-  "$here/games/tests/lavapipe.sh" "$out" "$t" >/dev/null; rm -rf "$t/lvp32"; sed -i 's#/run/games/t#/run/test#' "$t/lvp64/lvp.json"
+if [ "${ONLY_PART:-2}" = 2 ] && [ ! -d "$t/lvp64" ]; then
+  bash "$here/games/tests/lavapipe.sh" "$out" "$t" >/dev/null; rm -rf "$t/lvp32"; sed -i 's#/run/games/t#/run/test#' "$t/lvp64/lvp.json"
 fi
 echo '{"file_format_version": "1.2.0", "layer": {"name": "VK_LAYER_TEST_pretend", "type": "GLOBAL", "library_path": "./libpretend_card.so", "api_version": "1.4.0", "implementation_version": "1", "description": "a pretend card"}}' > "$t/pretend/pretend.json"
 printf 'mkdir -p /run/test && mount -o ro /dev/vdb /run/test && exec bash /run/test/run.sh\n' > "$w/mem-check"
