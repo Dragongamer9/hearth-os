@@ -1,0 +1,2 @@
+7-Zip 24.09 · ours · 2027-01-02 12:48:41 · /tmp/person/.local/share/brackhorn/windows/7-zip/C/Program Files (x86)/7-Zip/7zFM.exe
+The program asked for something our runner doesn't have yet: ComboBoxEx32 (a kind of window)

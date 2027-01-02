@@ -1,0 +1,8 @@
+NSIS 3.10 · ours · 2027-01-02 12:48:28 · /tmp/person/.local/share/brackhorn/windows/nsis/C/Program Files (x86)/NSIS/NSIS.exe
+C:\Windows\System32\SETUPAPI.dll isn't here
+C:\Windows\System32\APPHELP.dll isn't here
+C:\Windows\System32\PROPSYS.dll isn't here
+C:\Windows\System32\CRYPTBASE.dll isn't here
+C:\Windows\System32\OLEACC.dll isn't here
+C:\Windows\System32\CLBCATQ.dll isn't here
+C:\Windows\System32\NTMARTA.dll isn't here

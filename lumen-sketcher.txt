@@ -1,0 +1,14 @@
+size 1060 630
+open
+size 960 966
+size 1060 630
+size 1920 966
+size 1060 630
+command 104 0
+save 1 River house 2.skt
+command 102 1
+open 0 
+command 102 1
+open 1 River house.skt
+close
+the end

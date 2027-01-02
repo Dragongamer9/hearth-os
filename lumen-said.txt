@@ -1,0 +1,98 @@
+dbus-daemon[9580]: [session uid=1001 pid=9580] Activating service name='org.freedesktop.portal.Documents' requested by ':1.6' (uid=1001 pid=9626 comm="/usr/libexec/xdg-desktop-portal -v" label="unconfined")
+dbus-daemon[9580]: [session uid=1001 pid=9580] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.7' (uid=1001 pid=9638 comm="/usr/libexec/xdg-document-portal" label="unconfined")
+dbus-daemon[9580]: [session uid=1001 pid=9580] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[9580]: [session uid=1001 pid=9580] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+dbus-daemon[9580]: [session uid=1001 pid=9580] Activating service name='org.freedesktop.impl.portal.desktop.brackhorn' requested by ':1.6' (uid=1001 pid=9626 comm="/usr/libexec/xdg-desktop-portal -v" label="unconfined")
+dbus-daemon[9580]: [session uid=1001 pid=9580] Successfully activated service 'org.freedesktop.impl.portal.desktop.brackhorn'
+ok    Files is there 
+ok    Sketcher is there 
+ok    icons/hicolor/64x64/apps/windows.sketcher.png was put down 
+ok    applications/windows.sketcher.desktop was put down 
+[Desktop Entry]
+Type=Application
+Name=Sketcher, a drawing program
+Exec=brackhorn-exe "/tmp/windows/sketcher.exe"
+Icon=windows.sketcher
+NoDisplay=true
+
+ok    it's moved by its title bar 
+ok    it takes the left half 
+ok    and the program knows how big it is 
+ok    and is as big as before when it's taken off 
+ok    maximized 
+ok    and back 
+ok    the desktop's window to save is there 
+ok    and its answer arrives 
+ok    its window to open is there 
+ok    calling it off is an answer too 
+ok    a file that's picked arrives 
+ok    PuTTY is there 
+ok    PuTTY stands where it was put 
+ok    its question is there 
+ok    and it's gone 
+ok    without a fault 
+ok    the title bar closes Sketcher 
+ok    half is there 
+ok    hole is there 
+ok    disc is there 
+ok    shape is there 
+ok    its icon is taken, once 
+ok    and it has no window yet 
+ok    a right click arrives 
+ok    closing its menu is an answer too 
+ok    a line of its menu 
+ok    what it says is taken 
+ok    a line of the menu in the menu 
+ok    and the new icon is taken 
+ok    a left click opens its window 
+ok    and both clicks were the right ones 
+ok    it ends from its menu 
+ok    and takes its icon away 
+ok    putty-setup.exe: PuTTY is in Start 
+[Desktop Entry]
+Type=Application
+Name=PuTTY
+Comment=From Simon Tatham. Made for Windows.
+Exec="/tmp/desk-bin/brackhorn-programs" --run putty %f
+Icon=brackhorn-windows-putty
+Terminal=false
+StartupWMClass=brackhorn-windows-putty
+X-Brackhorn-Windows=putty
+MimeType=application/x-windows-program-ppk;
+
+ok    PuTTY: Start opens it through brackhorn-programs 
+ok    PuTTY: and it is there 
+PuTTY → PuTTY Configuration
+ok    PuTTY: and it ends 
+ok    nsis-setup.exe: NSIS is in Start 
+[Desktop Entry]
+Type=Application
+Name=NSIS
+Comment=From Nullsoft and Contributors. Made for Windows.
+Exec="/tmp/desk-bin/brackhorn-programs" --run nsis %f
+Icon=brackhorn-windows-nsis
+Terminal=false
+StartupWMClass=brackhorn-windows-nsis
+X-Brackhorn-Windows=nsis
+
+ok    NSIS: Start opens it through brackhorn-programs 
+ok    NSIS: and it is there 
+NSIS → NSIS Menu
+ok    NSIS: and it ends 
+ok    7z-setup.exe: 7-Zip File Manager is in Start 
+[Desktop Entry]
+Type=Application
+Name=7-Zip File Manager
+Comment=From Igor Pavlov. Made for Windows.
+Exec="/tmp/desk-bin/brackhorn-programs" --run 7-zip %f
+Icon=brackhorn-windows-7-zip
+Terminal=false
+StartupWMClass=brackhorn-windows-7-zip
+X-Brackhorn-Windows=7-zip
+
+ok    7-Zip File Manager: Start opens it through brackhorn-programs 
+ok    7-Zip File Manager: and something comes 
+7-Zip File Manager → 7-Zip
+ok    7-Zip File Manager: and it ends 
+ALL RIGHT

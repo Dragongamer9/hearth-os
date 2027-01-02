@@ -1,0 +1,2 @@
+PuTTY 0.67 · ours · 2027-01-02 12:48:07 · /tmp/person/.local/share/brackhorn/windows/putty/C/Program Files (x86)/PuTTY/putty.exe
+C:\Windows\System32\hhctrl.ocx isn't here

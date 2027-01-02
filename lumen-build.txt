@@ -1,0 +1,823 @@
+    Updating crates.io index
+    Updating git repository `https://github.com/Smithay/smithay.git`
+ Downloading crates ...
+  Downloaded ab_glyph v0.2.32
+  Downloaded iana-time-zone v0.1.65
+  Downloaded icu_locale_core v2.4.0
+  Downloaded libseat-sys v0.2.0
+  Downloaded libudev-sys v0.1.4
+  Downloaded libseat v0.2.4
+  Downloaded jobserver v0.1.35
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded io-lifetimes v1.0.11
+  Downloaded itoa v1.0.18
+  Downloaded lazy_static v1.5.1
+  Downloaded keyboard-types v0.8.3
+  Downloaded potential_utf v0.1.6
+  Downloaded adler2 v2.0.1
+  Downloaded libloading v0.8.9
+  Downloaded paste v1.0.15
+  Downloaded log v0.4.34
+  Downloaded pin-project-lite v0.2.17
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded profiling-procmacros v1.0.18
+  Downloaded scoped-tls v1.0.1
+  Downloaded icu_collections v2.4.0
+  Downloaded infer v0.22.0
+  Downloaded lofty_attr v0.13.0
+  Downloaded matchers v0.2.0
+  Downloaded pico-args v0.5.0
+  Downloaded quick-error v2.0.1
+  Downloaded ahash v0.8.12
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded owned_ttf_parser v0.25.1
+  Downloaded percent-encoding v2.3.2
+  Downloaded zvariant_utils v4.2.0
+  Downloaded serde_json v1.0.154
+  Downloaded ogg_pager v0.7.2
+  Downloaded as-raw-xcb-connection v1.0.1
+  Downloaded crc32fast v1.5.3
+  Downloaded idna_adapter v1.2.2
+  Downloaded num-conv v0.2.2
+  Downloaded parking v2.2.1
+  Downloaded polycool v0.4.0
+  Downloaded powerfmt v0.2.1
+  Downloaded profiling v1.0.18
+  Downloaded scopeguard v1.2.0
+  Downloaded async-broadcast v0.7.2
+  Downloaded atomic-waker v1.1.2
+  Downloaded calloop-wayland-source v0.4.1
+  Downloaded imagesize v0.15.0
+  Downloaded raw-window-handle v0.6.2
+  Downloaded rustversion v1.0.23
+  Downloaded serde_repr v0.1.21
+  Downloaded zune-core v0.5.3
+  Downloaded arrayref v0.3.9
+  Downloaded lzxd v0.2.7
+  Downloaded md-5 v0.11.0
+  Downloaded memmap2 v0.9.12
+  Downloaded nu-ansi-term v0.50.3
+  Downloaded objc2-encode v4.1.0
+  Downloaded ordered-stream v0.2.0
+  Downloaded piper v0.2.5
+  Downloaded pkg-config v0.3.34
+  Downloaded proc-macro2 v1.0.107
+  Downloaded quote v1.0.47
+  Downloaded rand_core v0.10.1
+  Downloaded zmij v1.0.23
+  Downloaded block-buffer v0.12.1
+  Downloaded float-cmp v0.9.0
+  Downloaded litemap v0.8.3
+  Downloaded once_cell v1.21.4
+  Downloaded rgb v0.8.53
+  Downloaded roxmltree v0.21.2
+  Downloaded serde_derive v1.0.229
+  Downloaded shlex v2.0.1
+  Downloaded simdutf8 v0.1.5
+  Downloaded smol_str v0.3.7
+  Downloaded svgtypes v0.16.1
+  Downloaded thiserror v2.0.21
+  Downloaded thiserror-impl v2.0.21
+  Downloaded zopfli v0.8.4
+  Downloaded aho-corasick v1.1.5
+  Downloaded async-executor v1.14.0
+  Downloaded async-signal v0.2.14
+  Downloaded async-task v4.7.1
+  Downloaded async-trait v0.1.92
+  Downloaded block2 v0.6.2
+  Downloaded blocking v1.7.0
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded chacha20 v0.10.2
+  Downloaded color_quant v1.1.0
+  Downloaded crypto-common v0.2.2
+  Downloaded deranged v0.5.9
+  Downloaded equivalent v1.0.3
+  Downloaded gethostname v1.1.0
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded icu_provider v2.4.0
+  Downloaded input v0.10.0
+  Downloaded miniz_oxide v0.8.9
+  Downloaded miniz_oxide v0.9.1
+  Downloaded msi v0.11.1
+  Downloaded num-traits v0.2.19
+  Downloaded polling v3.11.0
+  Downloaded qoi v0.4.1
+  Downloaded resvg v0.49.0
+  Downloaded roxmltree v0.20.0
+  Downloaded serde v1.0.229
+  Downloaded serde_core v1.0.229
+  Downloaded wayland-cursor v0.31.14
+  Downloaded wayland-sys v0.31.11
+  Downloaded zerotrie v0.2.5
+  Downloaded arrayvec v0.7.8
+  Downloaded byteorder-lite v0.1.0
+  Downloaded cfg-if v1.0.5
+  Downloaded cfg_aliases v0.2.2
+  Downloaded concurrent-queue v2.5.0
+  Downloaded cpufeatures v0.3.1
+  Downloaded dlib v0.5.3
+  Downloaded downcast-rs v1.2.1
+  Downloaded dpi v0.1.2
+  Downloaded drm-ffi v0.9.1
+  Downloaded drm-fourcc v2.2.0
+  Downloaded drm-sys v0.8.1
+  Downloaded endi v1.1.1
+  Downloaded errno v0.3.14
+  Downloaded event-listener-strategy v0.5.4
+  Downloaded fastrand v2.5.0
+  Downloaded find-msvc-tools v0.1.15
+  Downloaded fnv v1.0.7
+  Downloaded font-types v0.12.7
+  Downloaded form_urlencoded v1.2.2
+  Downloaded futures-core v0.3.34
+  Downloaded futures-io v0.3.34
+  Downloaded gbm v0.18.0
+  Downloaded icu_properties v2.4.0
+  Downloaded image-webp v0.2.4
+  Downloaded indexmap v2.14.2
+  Downloaded kurbo v0.13.1
+  Downloaded material-colors v0.5.0
+  Downloaded memchr v2.8.3
+  Downloaded png v0.18.1
+  Downloaded rand v0.10.3
+  Downloaded reis v0.7.1
+  Downloaded simplecss v0.2.2
+  Downloaded udev v0.9.3
+  Downloaded unicode-bidi v0.3.18
+  Downloaded web-time v1.1.0
+  Downloaded weezl v0.1.12
+  Downloaded winit-common v0.31.0-beta.3
+  Downloaded zbus_names v4.3.5
+  Downloaded zcheapstr v1.1.0
+  Downloaded zip v6.0.0
+  Downloaded zvariant_derive v5.15.1
+  Downloaded appendlist v1.4.0
+  Downloaded async-channel v2.5.0
+  Downloaded async-lock v3.4.2
+  Downloaded async-process v2.5.0
+  Downloaded async-recursion v1.2.0
+  Downloaded autocfg v1.5.1
+  Downloaded base64 v0.23.1
+  Downloaded byteorder v1.5.0
+  Downloaded cab v0.6.0
+  Downloaded const-oid v0.10.2
+  Downloaded core_detect v1.0.0
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded cursor-icon v1.2.0
+  Downloaded data-encoding v2.11.1
+  Downloaded data-url v0.3.2
+  Downloaded digest v0.11.3
+  Downloaded displaydoc v0.2.7
+  Downloaded enumflags2 v0.7.12
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded event-listener v5.4.2
+  Downloaded fax v0.2.7
+  Downloaded fdeflate v0.3.7
+  Downloaded foldhash v0.2.0
+  Downloaded fontconfig-parser v0.5.8
+  Downloaded futures-lite v2.6.1
+  Downloaded gbm-sys v0.4.0
+  Downloaded gif v0.14.2
+  Downloaded gl_generator v0.14.0
+  Downloaded idna v1.1.0
+  Downloaded objc2-core-foundation v0.3.2
+  Downloaded signal-hook-registry v1.4.8
+  Downloaded slab v0.4.12
+  Downloaded tiny-skia-path v0.12.0
+  Downloaded typenum v1.20.1
+  Downloaded yoke v0.8.4
+  Downloaded async-io v2.6.0
+  Downloaded bitflags v2.13.2
+  Downloaded bytemuck v1.25.2
+  Downloaded bytes v1.12.1
+  Downloaded cfb v0.14.0
+  Downloaded dispatch2 v0.3.1
+  Downloaded drm v0.14.1
+  Downloaded euclid v0.22.14
+  Downloaded getrandom v0.3.4
+  Downloaded getrandom v0.4.3
+  Downloaded half v2.7.1
+  Downloaded icu_properties_data v2.4.0
+  Downloaded moxcms v0.8.1
+  Downloaded portable-atomic v1.15.0
+  Downloaded quick-xml v0.41.0
+  Downloaded slotmap v1.1.1
+  Downloaded synstructure v0.14.0
+  Downloaded tempfile v3.27.0
+  Downloaded thread_local v1.1.10
+  Downloaded time-core v0.1.9
+  Downloaded tinystr v0.8.5
+  Downloaded utf8_iter v1.0.4
+  Downloaded wayland-csd-frame v0.3.0
+  Downloaded borsh v1.8.1
+  Downloaded bumpalo v3.20.3
+  Downloaded calloop v0.14.5
+  Downloaded cc v1.10.0
+  Downloaded cfb v0.16.0
+  Downloaded flate2 v1.1.10
+  Downloaded fontdb v0.24.0
+  Downloaded hex v0.4.3
+  Downloaded hybrid-array v0.4.15
+  Downloaded lofty v0.25.4
+  Downloaded objc2 v0.6.5
+  Downloaded siphasher v1.0.4
+  Downloaded tiny-skia v0.12.0
+  Downloaded tracing-subscriber v0.3.23
+  Downloaded ttf-parser v0.25.1
+  Downloaded version_check v0.9.5
+  Downloaded wayland-egl v0.32.11
+  Downloaded hashbrown v0.17.1
+  Downloaded icu_normalizer v2.4.0
+  Downloaded image v0.25.10
+  Downloaded serde_spanned v1.1.2
+  Downloaded sharded-slab v0.1.7
+  Downloaded tiff v0.11.3
+  Downloaded uuid v1.29.0
+  Downloaded wayland-backend v0.3.17
+  Downloaded wayland-client v0.31.15
+  Downloaded chrono v0.4.45
+  Downloaded objc2-foundation v0.3.2
+  Downloaded regex-syntax v0.8.11
+  Downloaded rustix v0.38.44
+  Downloaded signal-hook v0.4.5
+  Downloaded simd-adler32 v0.3.10
+  Downloaded smallvec v1.16.4
+  Downloaded zerocopy v0.8.63
+  Downloaded harfrust v0.12.0
+  Downloaded rustix v1.1.5
+  Downloaded sha2 v0.11.1
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded strict-num v0.1.1
+  Downloaded tracing v0.1.44
+  Downloaded syn v3.0.9
+  Downloaded time v0.3.55
+  Downloaded toml_datetime v1.1.2+spec-1.1.0
+  Downloaded toml_writer v1.1.3+spec-1.1.0
+  Downloaded zune-jpeg v0.5.15
+  Downloaded encoding_rs v0.8.42
+  Downloaded khronos_api v3.1.0
+  Downloaded skrifa v0.44.0
+  Downloaded smithay-client-toolkit v0.21.1
+  Downloaded tinyvec v1.13.3
+  Downloaded toml v1.1.8+spec-1.1.0
+  Downloaded toml_parser v1.1.5+spec-1.1.0
+  Downloaded tracing-attributes v0.1.31
+  Downloaded tracing-core v0.1.36
+  Downloaded tracing-log v0.2.0
+  Downloaded unicode-ident v1.0.27
+  Downloaded unicode-script v0.5.8
+  Downloaded winit v0.31.0-beta.3
+  Downloaded xcursor v0.3.11
+  Downloaded xmlwriter v0.1.0
+  Downloaded zbus_macros v5.19.0
+  Downloaded zvariant v5.15.1
+  Downloaded glam v0.33.12
+  Downloaded read-fonts v0.41.0
+  Downloaded regex-automata v0.4.18
+  Downloaded toml_edit v0.25.17+spec-1.1.0
+  Downloaded x11-dl v2.21.0
+  Downloaded xkbcommon v0.8.0
+  Downloaded xkbcommon-dl v0.4.2
+  Downloaded yoke-derive v0.8.4
+  Downloaded zerocopy-derive v0.8.63
+  Downloaded libc v0.2.191
+  Downloaded xkeysym v0.2.1
+  Downloaded input-sys v1.19.0
+  Downloaded syn v2.0.119
+  Downloaded unicode-vo v0.1.0
+  Downloaded url v2.5.8
+  Downloaded wayland-protocols-misc v0.3.12
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded wayland-scanner v0.31.11
+  Downloaded pxfm v0.1.30
+  Downloaded wayland-protocols-experimental v20251230.0.3
+  Downloaded writeable v0.6.4
+  Downloaded x11rb v0.13.2
+  Downloaded wayland-protocols v0.32.13
+  Downloaded usvg v0.49.0
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded wayland-server v0.31.14
+  Downloaded winit-wayland v0.31.0-beta.3
+  Downloaded winit-core v0.31.0-beta.3
+  Downloaded zerovec v0.11.9
+  Downloaded winit-x11 v0.31.0-beta.3
+  Downloaded xkbcommon v0.9.0
+  Downloaded zbus v5.19.0
+  Downloaded winnow v1.0.4
+  Downloaded xml-rs v0.8.29
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded zerofrom v0.1.8
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded zeroize v1.9.1
+  Downloaded linux-raw-sys v0.9.4
+  Downloaded zerovec-derive v0.11.7
+  Downloaded zlib-rs v0.6.8
+  Downloaded linux-raw-sys v0.12.1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling bitflags v2.13.2
+   Compiling once_cell v1.21.4
+   Compiling pkg-config v0.3.34
+   Compiling libc v0.2.191
+   Compiling log v0.4.34
+   Compiling rustix v1.1.5
+   Compiling linux-raw-sys v0.12.1
+   Compiling smallvec v1.16.4
+   Compiling pin-project-lite v0.2.17
+   Compiling libloading v0.8.9
+   Compiling syn v3.0.9
+   Compiling syn v2.0.119
+   Compiling serde_core v1.0.229
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling cc v1.10.0
+   Compiling dlib v0.5.3
+   Compiling wayland-sys v0.31.11
+   Compiling synstructure v0.14.0
+   Compiling wayland-backend v0.3.17
+   Compiling bytemuck_derive v1.12.1
+   Compiling serde v1.0.229
+   Compiling downcast-rs v1.2.1
+   Compiling scoped-tls v1.0.1
+   Compiling zerofrom-derive v0.1.8
+   Compiling tracing-core v0.1.36
+   Compiling bytemuck v1.25.2
+   Compiling simd-adler32 v0.3.10
+   Compiling memchr v2.8.3
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling quick-xml v0.41.0
+   Compiling serde_derive v1.0.229
+   Compiling tracing-attributes v0.1.31
+   Compiling crc32fast v1.5.3
+   Compiling stable_deref_trait v1.2.1
+   Compiling yoke v0.8.4
+   Compiling wayland-scanner v0.31.11
+   Compiling polling v3.11.0
+   Compiling tracing v0.1.44
+   Compiling autocfg v1.5.1
+   Compiling adler2 v2.0.1
+   Compiling wayland-client v0.31.15
+   Compiling zerovec-derive v0.11.7
+   Compiling memmap2 v0.9.12
+   Compiling miniz_oxide v0.9.1
+   Compiling zerovec v0.11.9
+   Compiling displaydoc v0.2.7
+   Compiling version_check v0.9.5
+   Compiling zlib-rs v0.6.8
+   Compiling wayland-server v0.31.14
+   Compiling xkeysym v0.2.1
+   Compiling wayland-protocols v0.32.13
+   Compiling flate2 v1.1.10
+   Compiling tinystr v0.8.5
+   Compiling litemap v0.8.3
+   Compiling cursor-icon v1.2.0
+   Compiling writeable v0.6.4
+   Compiling parking v2.2.1
+   Compiling icu_locale_core v2.4.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling calloop v0.14.5
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling arrayvec v0.7.8
+   Compiling xcursor v0.3.11
+   Compiling utf8_iter v1.0.4
+   Compiling winnow v1.0.4
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling slotmap v1.1.1
+   Compiling font-types v0.12.7
+   Compiling enumflags2_derive v0.7.12
+   Compiling futures-core v0.3.34
+   Compiling crossbeam-utils v0.8.23
+   Compiling float-cmp v0.9.0
+   Compiling thiserror v2.0.21
+   Compiling hashbrown v0.17.1
+   Compiling zerocopy v0.8.63
+   Compiling fastrand v2.5.0
+   Compiling rustversion v1.0.23
+   Compiling equivalent v1.0.3
+   Compiling strict-num v0.1.1
+   Compiling read-fonts v0.41.0
+   Compiling indexmap v2.14.2
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling num-traits v0.2.19
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling thiserror-impl v2.0.21
+   Compiling uuid v1.29.0
+   Compiling zerocopy-derive v0.8.63
+   Compiling smithay-client-toolkit v0.21.1
+   Compiling zmij v1.0.23
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling arrayref v0.3.9
+   Compiling roxmltree v0.20.0
+   Compiling fontconfig-parser v0.5.8
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling wayland-protocols-experimental v20251230.0.3
+   Compiling wayland-protocols-misc v0.3.12
+   Compiling tiny-skia-path v0.12.0
+   Compiling toml_edit v0.25.17+spec-1.1.0
+   Compiling png v0.18.1
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling wayland-cursor v0.31.14
+   Compiling calloop-wayland-source v0.4.1
+   Compiling wayland-csd-frame v0.3.0
+   Compiling xkbcommon v0.8.0
+   Compiling serde_json v1.0.154
+   Compiling futures-io v0.3.34
+   Compiling tinyvec v1.13.3
+   Compiling typenum v1.20.1
+   Compiling fontdb v0.24.0
+   Compiling hybrid-array v0.4.15
+   Compiling encoding_rs v0.8.42
+   Compiling concurrent-queue v2.5.0
+   Compiling idna_adapter v1.2.2
+   Compiling proc-macro-crate v3.5.0
+   Compiling skrifa v0.44.0
+   Compiling zvariant_utils v4.2.0
+   Compiling event-listener v5.4.2
+   Compiling errno v0.3.14
+   Compiling percent-encoding v2.3.2
+   Compiling quick-error v2.0.1
+   Compiling itoa v1.0.18
+   Compiling ttf-parser v0.25.1
+   Compiling zune-core v0.5.3
+   Compiling weezl v0.1.12
+   Compiling cpufeatures v0.3.1
+   Compiling zune-jpeg v0.5.15
+   Compiling owned_ttf_parser v0.25.1
+   Compiling form_urlencoded v1.2.2
+   Compiling event-listener-strategy v0.5.4
+   Compiling zvariant_derive v5.15.1
+   Compiling idna v1.1.0
+   Compiling futures-lite v2.6.1
+   Compiling tiny-skia v0.12.0
+   Compiling x11-dl v2.21.0
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling web-time v1.1.0
+   Compiling scopeguard v1.2.0
+   Compiling byteorder v1.5.0
+   Compiling fnv v1.0.7
+   Compiling simdutf8 v0.1.5
+   Compiling drm-sys v0.8.1
+   Compiling core_detect v1.0.0
+   Compiling byteorder-lite v0.1.0
+   Compiling color_quant v1.1.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling image-webp v0.2.4
+   Compiling gif v0.14.2
+   Compiling ab_glyph v0.2.32
+   Compiling url v2.5.8
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling half v2.7.1
+   Compiling enumflags2 v0.7.12
+   Compiling polycool v0.4.0
+   Compiling async-io v2.6.0
+   Compiling serde_spanned v1.1.2
+   Compiling keyboard-types v0.8.3
+   Compiling linux-raw-sys v0.9.4
+   Compiling fax v0.2.7
+   Compiling rustix v0.38.44
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling const-oid v0.10.2
+   Compiling smol_str v0.3.7
+   Compiling raw-window-handle v0.6.2
+   Compiling iana-time-zone v0.1.65
+   Compiling dpi v0.1.2
+   Compiling khronos_api v3.1.0
+   Compiling drm-fourcc v2.2.0
+   Compiling siphasher v1.0.4
+   Compiling pxfm v0.1.30
+   Compiling slab v0.4.12
+   Compiling winit-core v0.31.0-beta.3
+   Compiling chrono v0.4.45
+   Compiling digest v0.11.3
+   Compiling toml v1.1.8+spec-1.1.0
+   Compiling tiff v0.11.3
+   Compiling moxcms v0.8.1
+   Compiling kurbo v0.13.1
+   Compiling brackhorn-ui v0.1.0 (/tmp/desk/crates/brackhorn-ui)
+   Compiling signal-hook-registry v1.4.8
+   Compiling zcheapstr v1.1.0
+   Compiling xkbcommon-dl v0.4.2
+   Compiling qoi v0.4.1
+   Compiling libudev-sys v0.1.4
+   Compiling powerfmt v0.2.1
+   Compiling rand_core v0.10.1
+   Compiling time-core v0.1.9
+   Compiling getrandom v0.4.3
+   Compiling endi v1.1.1
+   Compiling deranged v0.5.9
+   Compiling async-task v4.7.1
+   Compiling num-conv v0.2.2
+   Compiling io-lifetimes v1.0.11
+   Compiling linux-raw-sys v0.4.15
+   Compiling time v0.3.55
+   Compiling zvariant v5.15.1
+   Compiling image v0.25.10
+   Compiling winit-common v0.31.0-beta.3
+   Compiling svgtypes v0.16.1
+   Compiling drm-ffi v0.9.1
+   Compiling cfb v0.16.0
+   Compiling async-channel v2.5.0
+   Compiling harfrust v0.12.0
+   Compiling roxmltree v0.21.2
+   Compiling gethostname v1.1.0
+   Compiling libseat-sys v0.2.0
+   Compiling simplecss v0.2.2
+   Compiling atomic-waker v1.1.2
+   Compiling lzxd v0.2.7
+   Compiling xml-rs v0.8.29
+   Compiling getrandom v0.3.4
+   Compiling unicode-bidi v0.3.18
+   Compiling gbm-sys v0.4.0
+   Compiling data-url v0.3.2
+   Compiling unicode-script v0.5.8
+   Compiling unicode-vo v0.1.0
+   Compiling xmlwriter v0.1.0
+   Compiling x11rb-protocol v0.13.2
+   Compiling cfg_aliases v0.2.2
+   Compiling base64 v0.23.1
+   Compiling as-raw-xcb-connection v1.0.1
+   Compiling pico-args v0.5.0
+   Compiling imagesize v0.15.0
+   Compiling paste v1.0.15
+   Compiling input-sys v1.19.0
+   Compiling usvg v0.49.0
+   Compiling winit v0.31.0-beta.3
+   Compiling gl_generator v0.14.0
+   Compiling cab v0.6.0
+   Compiling piper v0.2.5
+   Compiling msi v0.11.1
+   Compiling x11rb v0.13.2
+   Compiling async-signal v0.2.14
+   Compiling drm v0.14.1
+   Compiling zbus_names v4.3.5
+   Compiling brackhorn-app v0.1.0 (/tmp/desk/crates/brackhorn-app)
+   Compiling sha2 v0.11.1
+   Compiling async-lock v3.4.2
+   Compiling wayland-protocols-plasma v0.3.12
+   Compiling ahash v0.8.12
+   Compiling rgb v0.8.53
+   Compiling regex-syntax v0.8.11
+   Compiling portable-atomic v1.15.0
+   Compiling bumpalo v3.20.3
+   Compiling libseat v0.2.4
+   Compiling foldhash v0.2.0
+   Compiling zopfli v0.8.4
+   Compiling winit-wayland v0.31.0-beta.3
+   Compiling regex-automata v0.4.18
+   Compiling resvg v0.49.0
+   Compiling brackhorn-programs v0.1.0 (/tmp/desk/apps/programs)
+   Compiling async-process v2.5.0
+   Compiling zbus_macros v5.19.0
+   Compiling udev v0.9.3
+   Compiling winit-x11 v0.31.0-beta.3
+   Compiling blocking v1.7.0
+   Compiling smithay v0.7.0 (https://github.com/Smithay/smithay.git?rev=24647fc8d00131eb7f388efed26e35ea316b0018#24647fc8)
+   Compiling async-executor v1.14.0
+   Compiling chacha20 v0.10.2
+   Compiling cfb v0.14.0
+   Compiling ogg_pager v0.7.2
+   Compiling async-broadcast v0.7.2
+   Compiling ordered-stream v0.2.0
+   Compiling serde_repr v0.1.21
+   Compiling async-trait v0.1.92
+   Compiling async-recursion v1.2.0
+   Compiling lofty_attr v0.13.0
+   Compiling profiling-procmacros v1.0.18
+   Compiling signal-hook v0.4.5
+   Compiling data-encoding v2.11.1
+   Compiling lazy_static v1.5.1
+   Compiling hex v0.4.3
+   Compiling zbus v5.19.0
+   Compiling lofty v0.25.4
+   Compiling sharded-slab v0.1.7
+   Compiling profiling v1.0.18
+   Compiling infer v0.22.0
+   Compiling rand v0.10.3
+   Compiling input v0.10.0
+   Compiling gbm v0.18.0
+   Compiling matchers v0.2.0
+   Compiling zip v6.0.0
+   Compiling tempfile v3.27.0
+   Compiling md-5 v0.11.0
+   Compiling reis v0.7.1
+   Compiling xkbcommon v0.9.0
+   Compiling wayland-egl v0.32.11
+   Compiling tracing-log v0.2.0
+   Compiling thread_local v1.1.10
+   Compiling appendlist v1.4.0
+   Compiling glam v0.33.12
+   Compiling nu-ansi-term v0.50.3
+   Compiling tracing-subscriber v0.3.23
+   Compiling material-colors v0.5.0
+   Compiling smithay-drm-extras v0.1.0 (https://github.com/Smithay/smithay.git?rev=24647fc8d00131eb7f388efed26e35ea316b0018#24647fc8)
+   Compiling zeroize v1.9.1
+   Compiling brackhorn-files v0.1.0 (/tmp/desk/apps/files)
+warning: unused import: `Field`
+  --> apps/files/src/desk.rs:15:82
+   |
+15 | use crate::{App, MenuCmd, kind::{self, Kind}, model::{self, Entry}, thumbs, ui::{Field, Grid, Hit, Menu, MenuItem}};
+   |                                                                                  ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling brackhorn-picker v0.1.0 (/tmp/desk/apps/picker)
+warning: unused import: `WaylandSurface`
+  --> apps/files/src/main.rs:65:9
+   |
+65 |         WaylandSurface,
+   |         ^^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> apps/files/src/thumbs.rs:310:13
+    |
+310 |     let mut f = archive.by_name(name).ok()?;
+    |         ----^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `hidden` is never read
+  --> apps/files/src/model.rs:24:9
+   |
+17 | pub struct Entry {
+   |            ----- field in this struct
+...
+24 |     pub hidden: bool,
+   |         ^^^^^^
+   |
+   = note: `Entry` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `drives` is never used
+   --> apps/files/src/model.rs:191:8
+    |
+191 | pub fn drives() -> Vec<(String, PathBuf)> {
+    |        ^^^^^^
+
+warning: function `paste` is never used
+   --> apps/files/src/model.rs:368:8
+    |
+368 | pub fn paste(paths: Vec<PathBuf>, dest: PathBuf, cut: bool, done: impl FnOnce(Vec<(PathBuf, PathBuf)>, Result<(), String>) + Send +...
+    |        ^^^^^
+
+   Compiling brackhorn-portal v0.1.0 (/tmp/desk/apps/portal)
+warning: `brackhorn-files` (bin "brackhorn-files") generated 6 warnings (run `cargo fix --bin "brackhorn-files" -p brackhorn-files` to apply 2 suggestions)
+   Compiling brackhorn v0.1.0 (/tmp/desk)
+warning: unused imports: `AsFd` and `Instant`
+  --> src/flyouts.rs:7:15
+   |
+ 7 |     os::{fd::{AsFd, OwnedFd}, unix::fs::OpenOptionsExt},
+   |               ^^^^
+...
+10 |     time::{Duration, Instant},
+   |                      ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `window_app_id`
+  --> src/flyouts/peek.rs:15:29
+   |
+15 | use crate::{handlers::xdg::{window_app_id, window_title}, render::{BrackhornElement, strip_id, window_clip, window_elements}, state:...
+   |                             ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> src/osk.rs:360:17
+    |
+360 | ...   let mut text = |c: &mut Canvas, t: &str, size: f32, col: Color| { c.text(f, t, cx, cy, size, Weight::Medium, Align::Center, c...
+    |           ----^^^^
+    |           |
+    |           help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `edid` is never read
+  --> src/backend/udev.rs:87:5
+   |
+79 | struct Surface {
+   |        ------- field in this struct
+...
+87 |     edid: EdidInfo,
+   |     ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Pq` is never constructed
+ --> src/color_protocol.rs:8:5
+  |
+6 | pub enum Transfer {
+  |          -------- variant in this enum
+7 |     Srgb,
+8 |     Pq,
+  |     ^^
+  |
+  = note: `Transfer` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: constant `DEFAULT_CONFIG` is never used
+   --> src/config.rs:709:7
+    |
+709 | const DEFAULT_CONFIG: &str = include_str!("../config/default.toml");
+    |       ^^^^^^^^^^^^^^
+
+warning: function `ensure_config_file` is never used
+   --> src/config.rs:712:8
+    |
+712 | pub fn ensure_config_file() {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `prepare_theme` is never used
+   --> src/cursor.rs:168:4
+    |
+168 | fn prepare_theme(size: u32) -> std::io::Result<()> {
+    |    ^^^^^^^^^^^^^
+
+warning: constant `NAME` is never used
+  --> src/cursor/theme.rs:10:11
+   |
+10 | pub const NAME: &str = "Brackhorn";
+   |           ^^^^
+
+warning: constant `OWNERSHIP_MARKER` is never used
+  --> src/cursor/theme.rs:11:11
+   |
+11 | pub const OWNERSHIP_MARKER: &str = ".brackhorn-owned-cursor-theme";
+   |           ^^^^^^^^^^^^^^^^
+
+warning: constant `SIZES` is never used
+  --> src/cursor/theme.rs:12:11
+   |
+12 | pub const SIZES: &[u32] = &[16, 20, 24, 28, 30, 32, 36, 40, 42, 48, 56, 60, 64, 72, 80, 96, 128];
+   |           ^^^^^
+
+warning: constant `ICONS` is never used
+  --> src/cursor/theme.rs:13:11
+   |
+13 | pub const ICONS: &[CursorIcon] = &[
+   |           ^^^^^
+
+warning: function `aliases` is never used
+   --> src/cursor/theme.rs:144:8
+    |
+144 | pub fn aliases() -> BTreeMap<&'static str, &'static str> {
+    |        ^^^^^^^
+
+warning: function `encode` is never used
+   --> src/cursor/theme.rs:181:8
+    |
+181 | pub fn encode(images: &[Image]) -> Vec<u8> {
+    |        ^^^^^^
+
+warning: function `export` is never used
+   --> src/cursor/theme.rs:201:8
+    |
+201 | pub fn export(directory: &Path, sizes: &[u32]) -> io::Result<()> {
+    |        ^^^^^^
+
+warning: variant `Nothing` is never constructed
+  --> src/flyouts.rs:41:252
+   |
+41 | enum Spot { Peek(usize), PeekClose(usize), Tray(usize), Link(links::Tap), Month(i32), Clock, Mute, Volume, App(u64), AppMute(u64), Outputs, Output(String), SoundSettings, Song(&'static str), Clip(usize), Pin(usize), Clear, Group(usize), Emoji(usize), Nothing }
+   |      ---- variant in this enum                                                                                                                                                                                                                             ^^^^^^^
+   |
+   = note: `Spot` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `area` is never read
+  --> src/screenshot.rs:27:30
+   |
+27 | struct Long { path: PathBuf, area: Rectangle<i32, Logical>, shots: Vec<image::RgbaImage> }
+   |        ----                  ^^^^
+   |        |
+   |        field in this struct
+
+warning: field `1` is never read
+  --> src/talk.rs:34:64
+   |
+34 | enum Is { #[default] Off, Hears(Hearing), Writes, Says(String, Instant) }
+   |                                                   ----         ^^^^^^^
+   |                                                   |
+   |                                                   field in this variant
+   |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+34 - enum Is { #[default] Off, Hears(Hearing), Writes, Says(String, Instant) }
+34 + enum Is { #[default] Off, Hears(Hearing), Writes, Says(String, ()) }
+   |
+
+warning: function `emphasized_decelerate` is never used
+    --> src/ui/mod.rs:1165:8
+     |
+1165 | pub fn emphasized_decelerate(t: f64) -> f64 {
+     |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: `brackhorn` (bin "brackhorn") generated 19 warnings (run `cargo fix --bin "brackhorn" -p brackhorn` to apply 3 suggestions)
+    Finished `release` profile [optimized] target(s) in 3m 26s
