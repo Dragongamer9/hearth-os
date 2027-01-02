@@ -191,7 +191,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq $(grep -v '^#' os-bases/scratch/apt.d/exe.list) g++-mingw-w64-x86-64 mesa-vulkan-drivers libvulkan-dev libegl1 glslang-tools >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq $(grep -v '^#' os-bases/scratch/apt.d/exe.list) libxkbcommon-dev g++-mingw-w64-x86-64 mesa-vulkan-drivers libvulkan-dev libegl1 glslang-tools >/dev/null
       - name: The part
         run: |
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
