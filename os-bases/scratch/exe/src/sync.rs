@@ -8,7 +8,7 @@ use crate::{k32::{self, Thing}, run, win::*};
 static BELL: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
 pub fn ring() { *BELL.0.lock().unwrap() += 1; BELL.1.notify_all(); }
 
-fn me() -> u32 { run::teb_u32(0x48, None) }
+pub fn me() -> u32 { run::teb_u32(0x48, None) }
 
 /// Whether it can be had now, and takes it when it's one that's taken.
 fn ready(t: &Thing, take: bool) -> bool {
@@ -40,12 +40,12 @@ pub fn wait(all: &[Handle], every: bool, ms: u32) -> u32 {
     }
 }
 
-fn nap(a: &AtomicU32, was: u32, ms: Option<u32>) -> bool {
+pub fn nap(a: &AtomicU32, was: u32, ms: Option<u32>) -> bool {
     let t = ms.filter(|m| *m != u32::MAX).map(|m| libc::timespec { tv_sec: (m / 1000) as _, tv_nsec: (m % 1000) as i64 * 1_000_000 });
     let r = unsafe { libc::syscall(libc::SYS_futex, a as *const _, libc::FUTEX_WAIT | libc::FUTEX_PRIVATE_FLAG, was, t.as_ref().map_or(std::ptr::null(), |t| t as *const _)) };
     !(r == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ETIMEDOUT))
 }
-fn wake(a: *const AtomicU32, n: i32) { unsafe { libc::syscall(libc::SYS_futex, a, libc::FUTEX_WAKE | libc::FUTEX_PRIVATE_FLAG, n); } }
+pub fn wake(a: *const AtomicU32, n: i32) { unsafe { libc::syscall(libc::SYS_futex, a, libc::FUTEX_WAKE | libc::FUTEX_PRIVATE_FLAG, n); } }
 
 /// CRITICAL_SECTION as its header shows it: how often (0xc) and who (0x10). Our own word is where its lock count is.
 #[repr(C)]
@@ -55,10 +55,11 @@ unsafe fn enter(s: *mut Section, only_try: bool) -> bool {
     let s = &mut *s;
     let me = me() as usize;
     if s.owner.load(Relaxed) == me { s.times += 1; return true }
-    if s.lock.compare_exchange(0, 1, Acquire, Relaxed).is_err() {
+    // (one that's written down ready made begins with -1, as Windows counts: that's free too)
+    if s.lock.compare_exchange(0, 1, Acquire, Relaxed).is_err() && s.lock.compare_exchange(u32::MAX, 1, Acquire, Relaxed).is_err() {
         if only_try { return false }
         for _ in 0..100 { if s.lock.load(Relaxed) == 0 { break } std::hint::spin_loop(); }
-        while s.lock.swap(2, Acquire) != 0 { nap(&s.lock, 2, None); }
+        while !matches!(s.lock.swap(2, Acquire), 0 | u32::MAX) { nap(&s.lock, 2, None); }
     }
     s.owner.store(me, Relaxed);
     s.times = 1;
@@ -89,7 +90,7 @@ unsafe fn read_unlock(l: *const AtomicU32) { if (*l).fetch_sub(1, Release) == 1 
 unsafe fn write_unlock(l: *const AtomicU32) { (*l).store(0, Release); wake(l, i32::MAX); }
 
 /// A condition variable counts: waiting is until it has counted on.
-unsafe fn until_woken(c: *const AtomicU32, was: u32, ms: u32) -> i32 { if nap(&*c, was, Some(ms)) { 1 } else { set_error(err::TIMEOUT); 0 } }
+pub unsafe fn until_woken(c: *const AtomicU32, was: u32, ms: u32) -> i32 { if nap(&*c, was, Some(ms)) { 1 } else { set_error(err::TIMEOUT); 0 } }
 
 fn event(by_hand: bool, on: bool, name: String) -> Handle { k32::named(name, || Thing::Event { by_hand, on: Mutex::new(on) }) }
 fn lock(mine: bool, name: String) -> Handle { k32::named(name, || Thing::Lock(Mutex::new(if mine { (me(), 1) } else { (0, 0) }))) }

@@ -25,6 +25,16 @@ static void last(void) { printf("the end\n"); }
 
 // (gcc has no __try: what it has is the same thing underneath)
 static int tidied = 0;
+#ifdef __i386__
+// (32 bit: a list on the stack that begins at fs:[0])
+static EXCEPTION_DISPOSITION __cdecl __attribute__((used)) ours(struct _EXCEPTION_RECORD *r, void *frame, struct _CONTEXT *c, void *d) {
+    if (r->ExceptionFlags & 6) { tidied++; return ExceptionContinueSearch; }
+    if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->ExceptionInformation[1] == 16) { c->Eax = (DWORD)&tidied; tidied += 2; return ExceptionContinueExecution; }
+    return ExceptionContinueSearch;
+}
+int fixed(void);
+asm(".text\n.globl _fixed\n_fixed:\npushl $_ours\npushl %fs:0\nmovl %esp, %fs:0\nmovl $16, %eax\nmovl (%eax), %eax\nincl %eax\npopl %fs:0\naddl $4, %esp\nret\n");
+#else
 static EXCEPTION_DISPOSITION __attribute__((used)) ours(struct _EXCEPTION_RECORD *r, void *frame, struct _CONTEXT *c, void *d) {
     if (r->ExceptionFlags & 6) { tidied++; return ExceptionContinueSearch; }
     if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) { c->Rax = (DWORD64)&tidied; tidied += 2; return ExceptionContinueExecution; }
@@ -32,6 +42,7 @@ static EXCEPTION_DISPOSITION __attribute__((used)) ours(struct _EXCEPTION_RECORD
 }
 int fixed(void);
 asm(".text\n.globl fixed\n.def fixed; .scl 2; .type 32; .endef\n.seh_proc fixed\nfixed:\nsubq $40, %rsp\n.seh_stackalloc 40\n.seh_endprologue\n.seh_handler ours, @except, @unwind\nmovq $16, %rax\nmovl (%rax), %eax\nincl %eax\naddq $40, %rsp\nret\n.seh_endproc\n");
+#endif
 static int caught(void) { return fixed(); }
 
 int main(int argc, char **argv) {
@@ -85,7 +96,9 @@ int main(int argc, char **argv) {
     printf("threads\n");
     InitializeCriticalSection(&lock); go = CreateEventA(0, TRUE, FALSE, 0); HANDLE th[4]; DWORD sum = 0;
     for (INT_PTR i = 0; i < 4; i++) th[i] = CreateThread(0, 0, work, (LPVOID)i, 0, 0);
-    CHECK(WaitForSingleObject(th[0], 20) == WAIT_TIMEOUT); SetEvent(go); CHECK(WaitForMultipleObjects(4, th, TRUE, 20000) == WAIT_OBJECT_0);
+    CHECK(WaitForSingleObject(th[0], 20) == WAIT_TIMEOUT);
+    { ULONGLONG made, over, kern, mine = 0, its = 1, now; FILETIME f; for (volatile int i = 0; mine < 1000000 && i < 2000000000; i++) if (!(i & 0xfffff)) CHECK(GetThreadTimes(GetCurrentThread(), (FILETIME *)&made, (FILETIME *)&over, (FILETIME *)&kern, (FILETIME *)&mine)); GetSystemTimeAsFileTime(&f); now = *(ULONGLONG *)&f; CHECK(mine >= 1000000 && made < now && now - made < 6000000000ull); CHECK(GetThreadTimes(th[0], (FILETIME *)&made, (FILETIME *)&over, (FILETIME *)&kern, (FILETIME *)&its) && its < 500000 && made < now); CHECK(!GetThreadTimes(go, (FILETIME *)&made, (FILETIME *)&over, (FILETIME *)&kern, (FILETIME *)&its)); }
+    SetEvent(go); CHECK(WaitForMultipleObjects(4, th, TRUE, 20000) == WAIT_OBJECT_0);
     for (int i = 0; i < 4; i++) { GetExitCodeThread(th[i], &n); sum += n; CloseHandle(th[i]); }
     CHECK(count == 40000 && own == 7 && sum == 7 + 8 + 9 + 33);
     HANDLE s = CreateSemaphoreA(0, 1, 2, 0); CHECK(WaitForSingleObject(s, 0) == WAIT_OBJECT_0 && WaitForSingleObject(s, 0) == WAIT_TIMEOUT && ReleaseSemaphore(s, 2, 0) && !ReleaseSemaphore(s, 1, 0));

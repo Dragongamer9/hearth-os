@@ -48,6 +48,11 @@ fn close(h: Handle) -> bool {
     let gone = THINGS.lock().unwrap().get_mut((h / 4).wrapping_sub(1)).filter(|_| h % 4 == 0).and_then(Option::take);
     gone.is_some()
 }
+/// One with that name that somebody has open, or nothing.
+pub fn known(name: &str) -> Handle {
+    let t = NAMED.lock().unwrap().iter().find(|x| x.0 == name).and_then(|x| x.1.upgrade());
+    match t { Some(t) => give(t), None => { set_error(err::NOT_FOUND); 0 } }
+}
 /// One with a name is the same one for everybody in this program who knows the name.
 pub fn named(name: String, make: impl FnOnce() -> Thing) -> Handle {
     set_error(0);
@@ -112,7 +117,8 @@ unsafe fn alloc(at: usize, size: usize, how: u32, p: u32) -> usize {
 /// A piece of the heap: 16 bytes before it say how long it is.
 unsafe fn heap(size: usize, zero: bool) -> usize {
     let Some(all) = size.checked_add(16) else { return 0 };
-    let p = if zero { libc::calloc(1, all) } else { libc::malloc(all) } as *mut usize;
+    let mut p = if zero { libc::calloc(1, all) } else { libc::malloc(all) } as *mut usize;
+    if crate::old::on() && p as usize >> 32 != 0 { p = crate::old::malloc(all) as _; if zero && !p.is_null() { std::ptr::write_bytes(p as *mut u8, 0, all); } }
     if p.is_null() { set_error(err::MEMORY); return 0 }
     *p = size;
     p as usize + 16
@@ -199,6 +205,7 @@ unsafe fn open_module(name: &str) -> usize {
     for p in places {
         if p.is_file() { return match run::later(&p) { Ok(b) => b, Err(e) => { run::not_found(&format!("{with}: {e}")); 0 } } }
     }
+    if let Some(p) = pe::beside(&by, &with) { return match run::later(&p) { Ok(b) => b, Err(e) => { run::not_found(&format!("{with}: {e}")); 0 } } }
     run::not_found(&format!("{with} isn't here"));
     0
 }
@@ -333,7 +340,7 @@ win! {
     fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut usize) -> i32 { start_program(wide(app), wide(line), wide(dir), if flags & 0x400 != 0 { env_block(env) } else { env_block(env as *const u8) }, std_of(si), out) }
     fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut usize) -> i32 { start_program(narrow(app), narrow(line), narrow(dir), env_block(env), std_of(si), out) }
 
-    fn CreateThread(sec: usize, stack: usize, f: usize, with: usize, flags: u32, id: *mut u32) -> Handle {
+    fn CreateThread(sec: usize, stack: usize, f: Back, with: usize, flags: u32, id: *mut u32) -> Handle {
         let t = Arc::new(Thread { ended: Mutex::new(None), id: AtomicU32::new(0), gate: (Mutex::new((flags & 4 != 0) as u32), std::sync::Condvar::new()) });
         let (a, b) = (t.clone(), t.clone());
         let (tx, rx) = std::sync::mpsc::channel();
@@ -452,6 +459,18 @@ win! {
         libc::getrusage(libc::RUSAGE_SELF, &mut r);
         let t = |v: libc::timeval| (v.tv_sec * 10_000_000 + v.tv_usec * 10) as u64;
         (*a, *b, *k, *u) = (filetime(SystemTime::now() - since_start(libc::CLOCK_PROCESS_CPUTIME_ID)), 0, t(r.ru_stime), t(r.ru_utime));
+        1
+    }
+    // Linux counts per thread in clock ticks, which is as fine as Windows' own count. A thread that's over has no count left here, and we say so.
+    fn GetThreadTimes(h: Handle, made: *mut u64, ended: *mut u64, kernel: *mut u64, user: *mut u64) -> i32 {
+        let id = match get(h).as_deref() { Some(Thing::Thread(t)) => t.id.load(SeqCst), _ if h == GetCurrentThread() => GetCurrentThreadId(), _ => 0 };
+        let line = std::fs::read_to_string(format!("/proc/self/task/{id}/stat")).unwrap_or_default();
+        // (the thread's name comes second, in brackets, and may hold anything: what's counted starts after the last one)
+        let all: Vec<u64> = line.rsplit(')').next().unwrap_or("").split_whitespace().map(|x| x.parse().unwrap_or(0)).collect();
+        if all.len() < 20 { set_error(err::HANDLE); return 0; }
+        let t = |ticks: u64| ticks * 10_000_000 / libc::sysconf(libc::_SC_CLK_TCK) as u64;
+        let age = (since_start(libc::CLOCK_BOOTTIME).as_nanos() as u64 / 100).saturating_sub(t(all[19]));
+        (*made, *ended, *kernel, *user) = (filetime(SystemTime::now()) - age, 0, t(all[12]), t(all[11]));
         1
     }
 
@@ -593,7 +612,7 @@ win! {
     fn GetConsoleOutputCP() -> u32 { 65001 }
     fn SetConsoleCP(p: u32) -> i32 { 1 }
     fn SetConsoleOutputCP(p: u32) -> i32 { 1 }
-    fn SetConsoleCtrlHandler(f: usize, on: i32) -> i32 { let mut e = ENDS.lock().unwrap(); e.push(f); 1 }
+    fn SetConsoleCtrlHandler(f: Back, on: i32) -> i32 { let mut e = ENDS.lock().unwrap(); e.push(f); 1 }
     fn SetConsoleTitleW(t: *const u16) -> i32 { 1 }
     fn SetConsoleTitleA(t: *const u8) -> i32 { 1 }
     fn GetConsoleWindow() -> Handle { 0 }

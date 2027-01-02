@@ -7,6 +7,12 @@ function's page). No Windows files, no leaked Windows code, and no code of Wine'
 - `pe.rs`: reads an .exe or .dll, puts it in memory, fixes its addresses, and connects each function it asks for to ours.
 - `run.rs`: what a program finds around it when it starts (its thread's block, its process's), threads, and how it ends.
 - `path.rs`: C:\, D:\ and Z:\. Your own folder is the real one; Program Files, Windows and AppData are the program's own, in its space.
+- `old/`: 32 bit programs (below). `com.rs`: COM's objects, and how to make one (its first lines say how). `ole.rs`: oleaut32's texts, values and lists.
+- `sound/`: WASAPI, waveOut, DirectSound and XAudio2, all through PulseAudio's library when it's there. `pad/`: controllers, for XInput and DirectInput.
+- `others/`: how finished parts of others are built, unchanged, each with its license: FAudio (XAudio2's mixing).
+- `vulkan.rs`, `opengl.rs`: vulkan-1.dll and opengl32.dll, handed to Linux' own with each call turned around. Their lists of functions (`calls.rs`) are
+  made by `tools/vulkan.py` and `tools/opengl.py` from Khronos' own (Apache-2.0 OR MIT, Apache-2.0). `screens.rs`: monitors and display modes.
+  `games.rs`: small things Direct3D's .dlls ask for.
 - `k32.rs` and the files beside it: kernel32. `crt.rs`: the C library most programs use (msvcrt and the newer ucrt).
 
     brackhorn-exe PROGRAM.exe ARGS…        runs it
@@ -24,3 +30,68 @@ function's page). No Windows files, no leaked Windows code, and no code of Wine'
 What isn't here yet isn't pretended: a program that asks for it is told so by name, and Brackhorn opens that one another way.
 
 Order: programs that only print text (now), windows and menus, installers, sound and pictures, games.
+
+## Pictures for games
+
+Direct3D 8 to 11 is DXVK's finished .dlls (zlib license), Direct3D 12 vkd3d-proton's (LGPL-2.1): unchanged, in the folder `BRACKHORN_DLLS` names, never
+in the repo. They run on our core like a program's own .dll and draw through our vulkan-1.dll. `tests/graphics` draws the same triangle with Vulkan,
+OpenGL and Direct3D 8 to 12, in 64 and in 32 bit, reads it back and checks it; the pictures go to the branch hearth/exe-graphics-out. `d3d10.rs` is the
+front door of Direct3D 10 (making a device), which DXVK leaves to others; effects and making shaders of their text aren't there.
+
+**In 32 bit** nearly every structure of Vulkan's is another size, because of the addresses in it. `vulkan/narrow.rs` lists each one's two layouts and what
+each function takes, made from Khronos' list by `tools/vulkan.py` too; `vulkan/small.rs` writes them over by it, on the way in and back. The tests hold the
+list against Khronos' own header, for both kinds of compiler. OpenGL needs that only for a few lists of addresses. Not offered in 32 bit: video decoding and
+encoding, and VK_EXT_debug_report (VK_EXT_debug_utils is there).
+*The card's memory* has to be where the program reaches it. Mostly it is by itself, since nothing above is free. When a driver puts it further up all the
+same, it's told where (VK_EXT_map_memory_placed); one that can't be told gives the program VK_ERROR_MEMORY_MAP_FAILED, and it's said in words: a game then
+most likely won't start. All of a program's memory and what it sees of the card's share its 2 or 4 GB, as on Windows.
+
+**A window.** Until somebody says what Wayland knows it by, what's drawn for it is seen by nobody. Four small functions say it, all giving `None` now:
+`surface_of` and `size_of_window` (vulkan.rs), `desktop` and `window_of` (opengl.rs). They want libwayland's own pointers (wl_display, wl_surface), which
+wayland-client only has with its `system` feature. What comes after them for Wayland is written but hasn't been tried yet.
+
+## Where the facts come from
+
+What a program has to find (each interface's id, the order of its functions, where things are in a struct, the numbers) is a fact about Windows. Such facts are taken
+only from Microsoft's own words and from sources under a free license, and never from Wine's or mingw's files:
+
+- **Sound, controllers and COM** (`com.rs`, `ole.rs`, `sound/`, `pad/`): `src/facts.rs`, written by `tools/windows.py` from Microsoft's `windows` crate 0.101.0 (MIT OR
+  Apache-2.0), which Microsoft makes from its metadata of Windows. Two tests in `com.rs` hold every list of functions we give a program, and every struct we read by hand,
+  against it, for 64 and 32 bit. What each function does: its page on learn.microsoft.com.
+- What that crate doesn't have: the seven errors of DirectSound and the numbers of DirectInput's properties, from Microsoft's own dsound.h and dinput.h (only the numbers:
+  those files are under the Windows SDK's license, and nothing of them is here). XAudio2 2.7: SharpDX (MIT). Functions asked for by number: oleaut32 from pefile (MIT), dsound
+  from DirectX-Wrappers (zlib), two of XInput's from SDL (zlib).
+- **Vulkan and OpenGL**: Khronos' own lists (above).
+
+A new fact goes into the lists at the top of `tools/windows.py`, and the file is made again.
+
+## 32 bit programs
+
+Most installers and many older programs are 32 bit. Brackhorn has no 32 bit Linux libraries and needs none: a 64 bit process may run 32 bit code, by a far
+jump to another code segment (0x23, and 0x33 back), which Linux always has. So it's one process, with our functions in 64 bit and the program in 32.
+
+**Memory.** Everything the program gets to see must be below 4 GB (below 2 GB, unless the program says it can use more). Before anything else,
+`old::begin` takes all free addresses above that, with nothing behind them, and uses up what the C library has left there. From then on every piece of memory
+(stacks, malloc, mmap, Rust's own, whatever a library asks for) is low, because there's nowhere else: nobody has to think of it. An address that is high all
+the same (something inside our own program or Linux' libraries) is noticed when a function gives it back, and said by the function's name.
+
+**Registers.** At each switch `fs` changes: Linux keeps each thread's own things there in 64 bit, Windows its thread block in 32 bit. Only where it points
+changes, which the processor does itself (`wrfsbase`: PCs since about 2012, Linux since 5.9), not what's in it. `gs` always points at the 64 bit thread
+block, and is set again on each way in, in case the program changed it. `ds`, `es`, `fs`, `gs` get 0x2b once per thread. The stack is the same one for both.
+Signals wait for the first thread, which never runs the program's code; an error of the processor's goes through `bh_crash`, which sets `fs` right first.
+
+**The program calls us.** Each function it asks for is ten bytes of 32 bit code: a number, and on to the one place that switches. There `go` takes the
+arguments off the 32 bit stack by what the function's types say (`win!` also writes those down: `sig`), and calls the same function 64 bit programs get:
+- up to 4 bytes, `usize` and addresses: 4 bytes; `u64`, `i64` and `f64`: 8. `Handle` and `isize` keep their sign, so -1 stays -1.
+- `*mut usize`, `*mut Handle`, `*mut *mut T` (where an address goes): ours writes 8 bytes, so it gets a place of its own and 4 are passed on.
+- `Back`, and `extern "win64" fn`: a function of the program's. It's made one that any code of ours can call. **Write `Back`, not `usize`, for those.**
+- `*const Handle`, `*const usize`, and a name it doesn't know: it can't tell, so that function isn't there until it has its own version.
+
+A struct that differs can't be seen in the types. So a function with one gets its own version in `old/`, which goes first; and from the parts made for
+64 bit by others (console, registry, net, user, gdi, shell) only what's in `LOOKED_THROUGH` (old/k32.rs) is used: look at the function's structs, then add it.
+
+**We call the program** (`back`, `call`): the other way round. However many bytes it takes off the stack, the way home is found again, so nobody has to know.
+**Errors** are a list on the stack that begins at fs:[0] (`old/seh.rs`), also for `__try` and for C++ made by Microsoft's compilers (`old/cpp.rs`).
+
+What can stand in the way: a processor or Linux without `wrfsbase`, a system that forbids memory that's written and run, a limit on addresses
+(`ulimit -v`). Each is said in words. A program that puts something in `fs` itself (`mov fs, ax`) loses its thread block: no ordinary one does.

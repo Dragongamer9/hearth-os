@@ -69,6 +69,7 @@ unsafe fn make_teb() {
     set(t + 0x60, peb());
     // (gs is free on Linux: threads here use fs)
     libc::syscall(libc::SYS_arch_prctl, 0x1001usize, t);
+    if crate::old::on() { crate::old::make_teb(t, low, high); }
 }
 
 /// What each module keeps per thread, for this one: also after a .dll came later.
@@ -76,8 +77,18 @@ pub unsafe fn thread_rooms() {
     let all = *((teb() + 0x58) as *const usize) as *mut usize;
     for (n, p) in pe::thread_room() {
         let p0 = all.add(n as usize);
-        if n < 512 && *p0 == 0 { *p0 = p; } else { libc::free(p as _); }
+        if n < 512 && *p0 == 0 { *p0 = p; crate::old::thread_room(n as usize, p); } else { libc::free(p as _); }
     }
+}
+
+/// A thread that isn't the program's (a graphics driver has its own) is about to call something in it: it gets what every thread there has.
+pub unsafe fn at_home() {
+    // (asked of Linux once for each thread: a driver can ask for memory a million times a second)
+    thread_local! { static HOME: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    if HOME.with(|h| h.replace(true)) { return }
+    let mut block = 0usize;
+    libc::syscall(libc::SYS_arch_prctl, 0x1004usize, &mut block);
+    if block == 0 { make_teb(); thread_rooms(); pe::tell(None, 2); }
 }
 
 /// Runs something of the program's in this thread, and gives what it ended with.
@@ -108,6 +119,7 @@ pub fn thread(what: usize, with: usize, stack: usize, started: impl FnOnce(u32) 
         let code = inside(what, with);
         pe::tell(None, 3);
         ended(code);
+        crate::old::thread_over();
     }).map(|_| ())
 }
 
@@ -129,10 +141,12 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
     unsafe { libc::_exit(r.code as i32) }
 }
 
-extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
+pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
         let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
-        let ip = g[libc::REG_RIP as usize] as usize;
+        let mut ip = g[libc::REG_RIP as usize] as usize;
+        // (it called something that's nowhere: what counts is who did, and that's where it's said and handled)
+        if ip < 65536 && !crate::old::on() { let sp = g[libc::REG_RSP as usize]; ip = *(sp as *const usize); g[libc::REG_RIP as usize] = ip as i64; g[libc::REG_RSP as usize] = sp + 8; }
         let addr = (*info).si_addr() as u64;
         let (code, count, one) = match sig { libc::SIGSEGV | libc::SIGBUS => (0xc000_0005, 2, (g[libc::REG_ERR as usize] >> 1 & 1) as u64), libc::SIGILL => (0xc000_001d, 0, 0), _ => (0xc000_0094, 0, 0) };
         let mut r = unwind::Record { code, flags: 0, next: 0, at: ip as u64, count, info: [0; 15] };
@@ -200,8 +214,10 @@ pub fn apart(line: &str) -> Vec<String> {
 }
 
 pub fn start(file: &Path, args: &[String]) -> ! {
+    crate::old::begin(file);
     let mut args = args.to_vec();
     path::set_up(file);
+    crate::old::surroundings();
     args[0] = path::show(file);
     let line = line(&args);
     let _ = ABOUT.set(About { file: file.into(), args, line });
@@ -212,9 +228,9 @@ pub fn start(file: &Path, args: &[String]) -> ! {
         static mut OTHER: [u8; 65536] = [0; 65536];
         let s = libc::stack_t { ss_sp: &raw mut OTHER as _, ss_flags: 0, ss_size: 65536 };
         libc::sigaltstack(&s, std::ptr::null_mut());
-        for sig in [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE] {
+        for sig in [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE].into_iter().chain(crate::old::on().then_some(libc::SIGTRAP)) {
             let mut a: libc::sigaction = std::mem::zeroed();
-            a.sa_sigaction = crashed as *const () as usize;
+            a.sa_sigaction = if crate::old::on() { crate::old::crash_entry() } else { crashed as *const () as usize };
             a.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
             libc::sigaction(sig, &a, std::ptr::null_mut());
         }
@@ -227,6 +243,7 @@ pub fn start(file: &Path, args: &[String]) -> ! {
         set(p + 0x11c, 0u32);
         set(p + 0x120, 22631u16);
         set(p + 0x124, 2u32);
+        crate::old::process(base);
         thread_rooms();
         pe::tell(Some(&new), 1);
         let entry = pe::MODULES.lock().unwrap().iter().find(|m| m.base == base).map_or(0, |m| m.entry);

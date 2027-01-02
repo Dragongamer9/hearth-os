@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['hearth/exe-*']
-    paths: ['os-bases/scratch/exe/**', '.github/workflows/scratch-exe.yml']
+    paths: ['os-bases/scratch/exe/**', 'os-bases/scratch/parts.d/42-windows-programs.sh', '.github/workflows/scratch-exe.yml']
 permissions: { contents: read }
 concurrency: { group: "scratch-exe-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -13,8 +13,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gdb >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb >/dev/null
       - name: Build and its own tests
+        id: build
         run: |
           say() { grep -A11 '^error\|panicked at\|FAILED\|^warning: unused' "$1" | head -c 28000 | split -C 3400 -d - /tmp/p.; for p in $(ls /tmp/p.* 2>/dev/null | head -9); do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' "$p" | sed 's/^/::error title=Windows programs::/'; echo; done; }
           cd os-bases/scratch/exe
@@ -28,15 +29,207 @@ jobs:
           $g-gcc -O2 -shared -o /tmp/w/twice.dll twice.c -Wl,--out-implib,/tmp/w/libtwice.a; for p in small missing crash; do $g-gcc -O2 -o /tmp/w/$p.exe $p.c; done
           $g-gcc -O2 -o /tmp/w/all.exe all.c -L/tmp/w -ltwice; $g-g++ -O2 -static -o /tmp/w/plus.exe plus.cpp
           cd /tmp/w
-          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { LOUD=1 timeout 5 $r all.exe one "two words" 'say "hi"' 2>&1 | tail -3 | one | sed 's/^/::error title=Where it hangs::/'; echo; }; }
-          n=0; for i in $(seq 1 30); do timeout 20 $r all.exe one "two words" 'say "hi"' > again.txt 2>&1; [ $? = 77 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || { bad="$bad again"; echo "::error title=all.exe again: $n of 30 went wrong::$(one < bad.txt)"; }
+          # (what one run left behind isn't the next one's: every space begins empty)
+          fresh() { rm -rf "$HOME/.local/share/brackhorn/windows"; }
+          # Where a program that doesn't end is: every thread's place in our runner.
+          where() { "$@" > hang.txt 2>&1 & p=$!; sleep 6; if kill -0 $p 2>/dev/null; then { tail -n 3 hang.txt; for t in /proc/$p/task/*; do echo "$(basename $t) $(cut -d' ' -f3 $t/stat) $(sudo cat $t/wchan) $(sudo cat $t/syscall)"; done; sudo gdb -batch -nx -p $p -ex 'set width 250' -ex 'thread apply all bt 25' -ex 'thread apply all info registers rip rsp rcx rdx rax' -ex 'thread apply all x/6i $rip' 2>&1 | grep -v '^\[New\|^warning\|debuginfod'; } > w.txt; sudo kill -9 $p; echo "::error title=Where it hangs::$(one < w.txt)"; echo; fi; wait $p 2>/dev/null; }
+          fresh
+          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }
+          n=0; for i in $(seq 1 30); do fresh; timeout 20 $r all.exe one "two words" 'say "hi"' > again.txt 2>&1; [ $? = 77 ] || { n=$((n+1)); cp again.txt bad.txt; [ $n -gt 2 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }; done; [ $n = 0 ] || { bad="$bad again"; echo "::error title=all.exe again: $n of 30 went wrong::$(one < bad.txt)"; }
+          # (new memory is full of rubbish here: what counts on it being empty is found at once, not now and then)
+          fresh; said=$(MALLOC_PERTURB_=165 timeout 20 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || { bad="$bad rubbish"; echo "::error title=all.exe with rubbish in new memory ended with $c::$(one <<<"$said")"; fresh; export MALLOC_PERTURB_=165; where $r all.exe one "two words" 'say "hi"'; unset MALLOC_PERTURB_; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
           said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
           $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
           said=$(timeout 20 $r crash.exe 2>&1); [ $? = 5 ] && grep -q "before" <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || { bad="$bad crash"; echo "::error title=crash.exe::$(one <<<"$said")"; }
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || { bad="$bad plus"; echo "::error title=plus.exe ended with $c::$(one <<<"$said")"; $r --can plus.exe | one | sed 's/^/::error title=plus.exe asks for::/'; echo; }
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || { bad="$bad throw"; echo "::error title=C++ that throws ended with $c::$(one <<<"$said")"; }
-          # Programs people really use: what they'd still need. (only looked at here; a site that doesn't answer stops nothing)
-          for u in https://frippery.org/files/busybox/busybox64.exe https://www.7-zip.org/a/7zr.exe; do curl -fsSL -m 60 -o real.exe "$u" || continue; echo "::notice title=$(basename $u) still needs::$($r --can real.exe 2>&1 | head -90 | tr '\n' ',')"; done
+          # Programs people really use, as their makers publish them. (a site that doesn't answer stops nothing)
+          get() { [ -s "$1" ] || curl -fsSL --retry 2 -m 90 -o "$1" "$2" || { rm -f "$1"; echo "::notice title=$1 couldn't be had::$2"; return 1; }; }
+          needs() { echo "::notice title=$1 still needs::$($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"; }
+          mkdir -p /tmp/real && cd /tmp/real
+          get busybox64.exe https://frippery.org/files/busybox/busybox64.exe && needs busybox busybox64.exe
+          get rg.zip https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-x86_64-pc-windows-msvc.zip && unzip -qoj rg.zip '*/rg.exe' && needs ripgrep rg.exe
+          get fd.zip https://github.com/sharkdp/fd/releases/download/v10.2.0/fd-v10.2.0-x86_64-pc-windows-msvc.zip && unzip -qoj fd.zip '*/fd.exe' && needs fd fd.exe
+          get 7z.7z https://github.com/ip7z/7zip/releases/download/24.09/7z2409-extra.7z && 7z e -y -o7z 7z.7z 'x64/*' >/dev/null && ls 7z && needs 7za 7z/7za.exe
+          get jq.exe https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe && needs jq jq.exe
+          get cmake.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip && unzip -qoj cmake.zip ninja.exe && needs ninja ninja.exe
+          # Wine's own finished .dlls (LGPL-2.1-or-later), unchanged, out of Ubuntu's package: some sit on top of ours. Nothing of them is kept in the repo.
+          (mkdir -p /tmp/wine && cd /tmp/wine && apt-get download libwine >/dev/null 2>&1 && dpkg -x libwine_*.deb . && rm -f *.deb); W=/tmp/wine/usr/lib/x86_64-linux-gnu/wine/x86_64-windows; ls $W | wc -l
+          for d in msvcp140 msvcp140_1 msvcp140_2 msvcp140_atomic_wait concrt140 msvcp_win; do [ -f $W/$d.dll ] && needs $d $W/$d.dll; done
+          cd /tmp/w
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
-# try 1
+      - name: 32 bit programs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set +e; cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; mkdir -p /tmp/w32 && cd tests; export BRACKHORN_SPACE=/tmp/w32/space; g=i686-w64-mingw32; bad=""; w=/tmp/w32
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          wrong() { bad="$bad $1"; echo "::error title=32 bit, $1 ended with $2::$(one)"; echo; }
+          $g-gcc -O1 -nostdlib -Wl,-e,_start -o $w/switch.exe switch.c -lkernel32
+          $g-gcc -O2 -shared -o $w/twice.dll twice.c -Wl,--out-implib,$w/libtwice.a; for p in small missing crash old; do $g-gcc -O2 -o $w/$p.exe $p.c || bad="$bad build-$p"; done
+          $g-gcc -O2 -o $w/all.exe all.c -L$w -ltwice || bad="$bad build-all"; $g-g++ -O2 -static -o $w/plus.exe plus.cpp || bad="$bad build-plus"
+          cd $w
+          said=$(timeout 20 $r switch.exe 2>&1); c=$?; if [ $c = 42 ] && [ "$said" = switched ]; then echo "::notice title=32 bit::the switch works"; else wrong switch $c <<<"$said"; timeout 60 gdb -batch -ex run -ex bt -ex 'info registers' -ex 'x/6i $pc' --args $r switch.exe 2>&1 | tail -50 | one | sed 's/^/::error title=Where the switch stops::/'; echo; fi
+          for p in small missing crash old all plus; do $r --can $p.exe > can.txt 2>&1 || echo "::notice title=32 bit $p.exe asks for::$(one < can.txt)"; done
+          said=$(timeout 20 $r small.exe é 2>&1); c=$?; [ $c = 9 ] && [ "$said" = "small: é" ] || wrong small $c <<<"$said"
+          said=$(timeout 20 $r missing.exe 2>&1); c=$?; [ $c = 120 ] && grep -qi "MessageBoxA.*(USER32.dll)" <<<"$said" || wrong missing $c <<<"$said"
+          said=$(timeout 20 $r crash.exe 2>&1); c=$?; [ $c = 5 ] && grep -q before <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || wrong crash $c <<<"$said"
+          said=$(timeout 60 $r old.exe 2>&1); c=$?; [ $c = 78 ] && grep -q "ALL RIGHT" <<<"$said" && echo "::notice title=32 bit::$(grep -a million <<<"$said")" || wrong old $c <<<"$said"
+          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || wrong all $c <<<"$said"
+          said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || wrong plus $c <<<"$said"
+          said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || wrong throw $c <<<"$said"
+          n=0; for i in $(seq 1 20); do timeout 60 $r old.exe > again.txt 2>&1; [ $? = 78 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || wrong "old again, $n of 20" 1 < bad.txt
+          # A stack without an end, a system that only gives what it has, and a program that can use all four GB.
+          said=$(ulimit -s unlimited; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 42 ] || wrong "switch with an endless stack" $c <<<"$said"
+          said=$(ulimit -v 4000000; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 126 ] && grep -q "can't run here" <<<"$said" || wrong "switch with too few addresses" $c <<<"$said"
+          m=$(cat /proc/sys/vm/overcommit_memory); sudo sysctl -q vm.overcommit_memory=2 && { said=$(timeout 60 $r switch.exe 2>&1); c=$?; sudo sysctl -q vm.overcommit_memory=$m; [ $c = 42 ] || wrong "switch where memory is counted" $c <<<"$said"; }
+          mkdir -p far && cp twice.dll small.exe far/ && $g-gcc -O2 -Wl,--large-address-aware -o far/all.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/all.c -L$w -ltwice && said=$(timeout 30 $r far/all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || wrong "all in four GB" $c <<<"$said"
+          # The way Microsoft's compilers do errors: clang writes the same tables. (only where there's a clang)
+          if command -v clang >/dev/null; then
+            t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests
+            clang --target=i686-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -fno-addrsig -c -o msvc.o $t/msvc.cpp > c.txt 2>&1 && $g-gcc -s -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1 || wrong "building msvc" 1 < c.txt
+            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; { BRACKHORN_EXE_LOG=1 timeout 20 $r msvc.exe 2>&1 | tail -4; $g-objdump -d msvc.exe | cut -f1,3 | tr -s ' ' | grep -v '^$\|nop' | head -330; } > d.txt; split -C 3300 d.txt d.; for p in $(ls d.a? | head -1); do one < $p | sed 's/^/::error title=msvc.exe is::/'; echo; done; }; }
+          else echo "::notice title=32 bit::no clang here: errors as Microsoft's compilers make them weren't tried"; fi
+          [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+      - name: Real published 32 bit programs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; mkdir -p /tmp/real/in/deep && cd /tmp/real; bad=""
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          curl -fsSL -m 60 -o busybox.exe https://frippery.org/files/busybox/busybox.exe && echo "::notice title=busybox.exe (32 bit) still needs::$($r --can busybox.exe 2>&1 | head -90 | tr '\n' ',')" || echo "::notice title=busybox.exe::the site doesn't answer"
+          if curl -fsSL -m 60 -o 7zr.exe https://www.7-zip.org/a/7zr.exe; then
+            $r --can 7zr.exe > needs.txt 2>&1 || echo "::notice title=7zr.exe still needs::$(head -90 needs.txt | tr '\n' ',')"
+            cp /usr/bin/bash /usr/bin/git in/; seq 1 300000 > in/deep/numbers.txt; echo "é" > "in/deep/with é.txt"; : > in/empty
+            timeout 120 $r 7zr.exe a -mx=5 x.7z in > a.txt 2>&1; c=$?; [ $c = 0 ] && [ -s x.7z ] || { bad="$bad pack"; echo "::error title=7zr packing ended with $c::$(one < a.txt)"; echo; }
+            command -v 7z >/dev/null && [ -s x.7z ] && { 7z t x.7z > t.txt 2>&1 || { bad="$bad test"; echo "::error title=7-Zip for Linux says of what it packed::$(one < t.txt)"; echo; }; }
+            timeout 120 $r 7zr.exe x x.7z -oout -y > x.txt 2>&1; c=$?; [ $c = 0 ] && diff -r in out/in > d.txt 2>&1 || { bad="$bad unpack"; echo "::error title=7zr unpacking ended with $c::$(cat x.txt d.txt 2>/dev/null | one)"; echo; }
+            [ -n "$bad" ] || echo "::notice title=7zr.exe (32 bit)::packed and unpacked $(du -sh in | cut -f1), everything the same: $(grep -i 'archive size' a.txt | tail -1)"
+          else echo "::notice title=7zr.exe::the site doesn't answer: not tried"; fi
+          curl -fsSL -m 60 -o setup.exe https://www.7-zip.org/a/7z2301.exe && echo "::notice title=7-Zip's own 32 bit installer still needs::$($r --can setup.exe 2>&1 | head -90 | tr '\n' ',')"
+          [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+      # A tone played each way Windows has, recorded where speakers would be, and looked at: on PulseAudio, and on PipeWire as the system has it. Then a controller that isn't there.
+      - name: Sound and controllers
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set +e; cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; t=$PWD/tests; export BRACKHORN_SPACE=/tmp/s/space; g=x86_64-w64-mingw32; mkdir -p /tmp/s && cd /tmp/s; bad=""; one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3600; }
+          sudo apt-get install -y -qq pulseaudio pulseaudio-utils pipewire pipewire-pulse wireplumber dbus-x11 >/dev/null 2>&1
+          bash $t/../others/faudio.sh /tmp/s/dlls > fa.txt 2>&1 || { bad="$bad faudio"; echo "::error title=FAudio::$(tail -n 30 fa.txt | one)"; echo; }; export BRACKHORN_DLLS=/tmp/s/dlls
+          for w in x86_64 i686; do g=$w-w64-mingw32; d=/tmp/s/$w; mkdir -p $d; { $g-gcc -O2 -o $d/sound.exe $t/sound.c -lole32 -lwinmm -ldsound -ldxguid -luuid && $g-gcc -O2 -o $d/com.exe $t/com.c -lole32 -loleaut32 -luuid && $g-gcc -O2 -o $d/pad.exe $t/pad.c -lxinput1_3 -ldinput8 -ldxguid -lwinmm; } > gcc.txt 2>&1 || { echo "::error title=The tests' own, $w::$(grep -A4 'error\|undefined' gcc.txt | one)"; exit 1; }; done
+          for p in x86_64/sound x86_64/com x86_64/pad dlls/FAudio dlls/FAudio32 i686/sound i686/com i686/pad; do f=$p.exe; [ -f $f ] || f=$p.dll; n=$($r --can $f 2>&1); [ $? = 0 ] || echo "::notice title=$p still needs::$(one <<<"$n")"; done
+          for w in x86_64 i686; do said=$(BRACKHORN_EXE_LOG=1 timeout 20 $r $w/com.exe 2>&1); [ $? = 0 ] || { bad="$bad com-$w"; echo "::error title=COM, $w::$(one <<<"$said")"; echo; }; done
+          tone() { parec -d null.monitor --format=s16le --rate=48000 --channels=2 --latency-msec=30 > $1.raw & q=$!; sleep 0.5; n=$(wc -l < sys.txt); said=$(BRACKHORN_EXE_LOG=1 timeout 20 $r ${4:-x86_64}/sound.exe $1 $2 $3 2>&1); c=$?; sleep 0.6; kill $q; wait $q 2>/dev/null; h=$(python3 $t/heard.py $1.raw $2 $3 2>&1); d=$?; echo "$1: $said"; echo "$h" >> all.txt; [ $c = 0 ] && [ $d = 0 ] || { bad="$bad $s-$1"; printf '%s %s (ended with %s): %s\n  %s\n' "$1" "$4" $c "$said" "$h" >> wrong.txt; [ $s = pipewire ] || tail -n +$n sys.txt | grep -i 'underrun\|requested\|latency\|rewind\|minreq\|tlength' | cut -c1-150 | head -60 > log-$1.txt; }; }
+          export XDG_RUNTIME_DIR=/tmp/rt PULSE_LATENCY_MSEC=; unset PULSE_LATENCY_MSEC
+          for s in pulseaudio pipewire; do
+            rm -rf /tmp/rt; mkdir -m 700 /tmp/rt; : > all.txt; : > wrong.txt; pids=""
+            # (no sound system at all: a program still starts, and is told there is none)
+            [ $s = pipewire ] || { said=$(timeout 20 $r x86_64/sound.exe timers 2>&1); [ $? = 0 ] || echo "timers: $said" >> wrong.txt; echo "$said" >> all.txt; said=$(timeout 20 $r x86_64/sound.exe play 440 0.2 2>&1); [ $? = 1 ] && grep -q "WRONG" <<<"$said" || echo "without a sound system: $said" >> wrong.txt; }
+            if [ $s = pulseaudio ]; then pulseaudio -n -vvv --log-time --daemonize=no --exit-idle-time=-1 -L module-native-protocol-unix -L module-always-sink > sys.txt 2>&1 & pids=$!
+            else eval $(dbus-launch --sh-syntax); pipewire > sys.txt 2>&1 & pids=$!; sleep 1; wireplumber >> sys.txt 2>&1 & pids="$pids $!"; pipewire-pulse >> sys.txt 2>&1 & pids="$pids $!"; fi
+            for i in $(seq 1 40); do pactl info >/dev/null 2>&1 && break; sleep 0.25; done
+            pactl load-module module-null-sink sink_name=null rate=48000 sink_properties=device.description=Speakers >/dev/null; pactl load-module module-null-sink sink_name=two rate=48000 sink_properties=device.description=Headphones >/dev/null; pactl set-default-sink null
+            # (a quiet sound all the time: without one PulseAudio's stand-in for speakers writes two seconds ahead, and nothing new is heard until those are over)
+            for o in null two; do pacat -d $o --latency-msec=10 --raw /dev/zero 2>/dev/null & pids="$pids $!"; done; sleep 2.5
+            tone event 440 1.5; tone timed 500 1.5; tone quick 550 1.5; tone wave 600 1.5; tone play 650 1; tone ds 700 1.5; tone dsloop 750 1.5; tone xa29 800 1.5; tone xa27 850 1.5
+            for k in "event 450" "timed 510" "wave 610" "play 660" "ds 710" "dsloop 760" "xa29 810" "xa27 860"; do tone $k 1.5 i686; done
+            # heard by another program of ours
+            $r x86_64/sound.exe event 900 3 >/dev/null 2>&1 & q=$!; sleep 0.8; said=$(timeout 20 $r x86_64/sound.exe hear 900 1.5 2>&1); [ $? = 0 ] && h=$(python3 $t/heard.py heard.raw 900 1.5) && echo "$h" >> all.txt || { bad="$bad $s-hear"; printf 'hear: %s\n  %s\n' "$said" "$h" >> wrong.txt; }
+            n=$(pactl list sink-inputs | grep -c 'application.name = "sound"'); [ $n = 1 ] || { bad="$bad $s-name"; echo "its name in the list: $(pactl list sink-inputs | grep application)" >> wrong.txt; }; wait $q
+            # headphones are plugged in, and the speakers are gone
+            parec -d two.monitor --format=s16le --rate=48000 --channels=2 --latency-msec=30 > moved.raw & q=$!; timeout 20 $r x86_64/sound.exe event 950 4 > moved.txt 2>&1 & p=$!; sleep 1.2; pactl set-default-sink two; sleep 0.3; pactl unload-module $(pactl list short modules | awk '/sink_name=null/{print $1}'); wait $p; c=$?; sleep 0.5; kill $q; h=$(python3 $t/heard.py moved.raw 950 +1.5 2>&1); d=$?; echo "moved $h" >> all.txt
+            [ $c = 0 ] && [ $d = 0 ] || { bad="$bad $s-moved"; printf 'moved (ended with %s): %s\n  %s\n' $c "$(cat moved.txt)" "$h" >> wrong.txt; }
+            kill $pids; wait $pids 2>/dev/null
+            echo "::notice title=Sound on $s::$(one < all.txt)"; echo; [ ! -s wrong.txt ] || { bad="$bad $s"; echo "::error title=Sound on $s::$(one < wrong.txt)"; echo; }; for l in $(ls log-*.txt 2>/dev/null | head -2); do echo "::error title=What the sound system said, $l::$(one < $l)"; echo; done
+          done
+          sudo modprobe uinput 2>/dev/null; [ -e /dev/uinput ] || echo "::notice title=Controllers::this machine has no uinput: only what real ones said was tried"
+          [ ! -e /dev/uinput ] || for w in x86_64 i686; do said=$(sudo env HOME=$HOME BRACKHORN_SPACE=/tmp/s/root timeout 60 python3 $t/pad.py $r $w/pad.exe 2>&1); c=$?; echo "::$([ $c = 0 ] && echo notice || echo error) title=A controller, $w ($c)::$(one <<<"$said")"; echo; [ $c = 0 ] || bad="$bad pad-$w"; done
+          [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+
+  # The finished parts of others as they come into the system (parts.d/42-windows-programs.sh), on an empty one with only the built-in Proton's Direct3D in it.
+  system:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq $(grep -v '^#' os-bases/scratch/apt.d/exe.list) g++-mingw-w64-x86-64 mesa-vulkan-drivers libvulkan-dev libegl1 glslang-tools >/dev/null
+      - name: The part
+        run: |
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          here=$PWD/os-bases/scratch; mkdir -p /tmp/o/root/usr/share/hearth/proton /tmp/o/downloads; conf() { sed -n "s/^$1 = //p" $here/games/versions.conf; }; v=$(conf proton.version)
+          curl -fsSL --retry 5 -o /tmp/p.tgz "$(conf proton.url)" && echo "$(conf proton.sha256)  /tmp/p.tgz" | sha256sum -c - && tar tzf /tmp/p.tgz > /tmp/p.txt
+          echo "::notice title=In the built-in Proton::$(grep -iE 'dxvk|vkd3d' /tmp/p.txt | head -60 | one)"; echo
+          tar xzf /tmp/p.tgz -C /tmp/o/root/usr/share/hearth/proton --wildcards '*/files/lib/wine/dxvk/*' '*/files/lib/wine/vkd3d-proton/*' || true; rm /tmp/p.tgz
+          cat > /tmp/part.sh <<X
+          set -euo pipefail; here=$here; out=/tmp/o; root=/tmp/o/root; sys=/tmp/o/none
+          . $here/parts.d/42-windows-programs.sh
+          X
+          for n in 1 2; do s=$SECONDS; bash /tmp/part.sh > /tmp/part.log 2>&1 || { echo "::error title=The part::$(tail -n 30 /tmp/part.log | one)"; exit 1; }; grep '^::' /tmp/part.log; echo "::notice title=The part, time $n::$((SECONDS - s)) seconds"; done
+          (cd /tmp/o/root/usr/share/brackhorn/windows; ls -lR; ls *LICENSE*) ; [ $(ls /tmp/o/root/usr/share/brackhorn/windows/*LICENSE.txt | wc -l) = 3 ]
+          # Its source and license, the way the whole system's are collected.
+          python3 -B $here/sources/sources.py wrong > w.txt || true; ! grep -q . w.txt || { echo "::error title=Sources::$(one < w.txt)"; exit 1; }
+          python3 -B - > l.txt 2>&1 <<X || { echo "::error title=Its license::$(one < l.txt)"; exit 1; }
+          import sys; sys.path.insert(0, '$here/sources'); import sources as s, os
+          p = next(p for p in s.parts() if p.name == 'faudio'); os.makedirs('/tmp/f', exist_ok=True); t = s.texts(s.fetch(p, '/tmp/f')[0]); print('::notice title=Its license::%s, %s, looks like %s' % (s.licenses()['faudio'][0], [n for n, _ in t], s.guess(t))); assert t and 'Zlib' in s.guess(t)
+          X
+          cat l.txt
+      - name: Programs find them there by themselves
+        run: |
+          set +e; bad=""; one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          sudo mkdir -p /usr/share/brackhorn && sudo ln -sfn /tmp/o/root/usr/share/brackhorn/windows /usr/share/brackhorn/windows
+          cd os-bases/scratch/exe; cargo build --release > /tmp/b.log 2>&1 || { echo "::error title=The build::$(grep -A11 '^error' /tmp/b.log | one)"; exit 1; }; r=$PWD/target/release/brackhorn-exe; t=$PWD/tests
+          bash tests/graphics/make.sh /tmp/g > /tmp/m.log 2>&1; cd /tmp/g; export DXVK_LOG_PATH=none BRACKHORN_SPACE=/tmp/space
+          echo "::notice title=The built-in Proton's .dlls still need::$(for d in /usr/share/brackhorn/windows/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3600)"
+          for p in d3d11 d3d9 d3d12; do said=$(timeout 120 env VKD3D_SHADER_CACHE_PATH=0 $r $p.exe 2>&1); c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said"; then echo "::notice title=$p::all right"
+          # Found and begun, and then it wants something of Windows' that we don't have yet: said by name, and no fault of the part's. Anything else is, and so is one of Direct3D's own.
+          elif [ $c = 120 ] && gap=$(grep -o "doesn't have yet: .*" <<<"$said") && ! grep -qiE "d3d|dxgi" <<<"$gap"; then echo "::warning title=$p finds the built-in Proton's .dlls, but draws nothing yet::$gap"
+          else bad="$bad $p"; echo "::error title=$p ended with $c::$(grep -v '^info' <<<"$said" | tail -n 40 | one)"; echo; fi; done
+          # (no sound system here: it's enough that XAudio2 is found and says there's nothing to play on)
+          for g in x86_64 i686; do $g-w64-mingw32-gcc -O2 -o s-$g.exe $t/sound.c -lole32 -lwinmm -ldsound -ldxguid -luuid; said=$(timeout 30 $r s-$g.exe xa27 440 0.1 2>&1); grep -q "0 devices" <<<"$said" || { bad="$bad xaudio-$g"; echo "::error title=XAudio2, $g::$(one <<<"$said")"; echo; }; done
+          [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+
+  # Pictures for games: Vulkan through our own vulkan-1.dll, and Direct3D through DXVK's finished .dlls on top of it, drawn without a graphics card.
+  graphics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb mesa-vulkan-drivers libvulkan-dev libegl1 libgl1-mesa-dri glslang-tools zstd >/dev/null
+      - name: Build
+        run: |
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          cd os-bases/scratch/exe
+          cargo build --release > /tmp/b.log 2>&1 || { echo "::error title=Graphics, the build::$(grep -A11 '^error' /tmp/b.log | one)"; exit 1; }
+          grep -A6 '^warning: [^`]' /tmp/b.log | grep -v 'generated' | one | sed 's/^/::notice title=Graphics, warnings::/'; echo
+          bash tests/graphics/make.sh /tmp/g > /tmp/m.log 2>&1 || { echo "::error title=Graphics, its programs::$(tail -n 40 /tmp/m.log | one)"; exit 1; }
+      - name: Pictures
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; cd /tmp/g; bad=""; good=""
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          # Other people's finished .dlls, unchanged and never kept in the repo: DXVK (zlib license), vkd3d-proton (LGPL-2.1).
+          curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/ && cp dxvk-*/x32/*.dll 32/dlls/ || { echo "::error title=DXVK::couldn't be had"; exit 1; }
+          curl -fsSL --retry 3 -o vkd3d.tzst https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v2.14.1/vkd3d-proton-2.14.1.tar.zst && echo "ac70ccfe01d610b51ca67a0a44e4f24f5da29c665facc0c2faf47e0818d23168  vkd3d.tzst" | sha256sum -c && tar --zstd -xf vkd3d.tzst && cp vkd3d-proton-*/x64/*.dll dlls/ && cp vkd3d-proton-*/x86/*.dll 32/dlls/
+          export BRACKHORN_DLLS=/tmp/g/dlls DXVK_LOG_PATH=none DXVK_NO_VR=1
+          # (GitHub shows ten notes of each kind at most: all of these are one)
+          echo "::notice title=Direct3D's .dlls still need::$(for d in dlls/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"
+          # A program that doesn't end: where it is.
+          try() { n=$1; shift; timeout 120 "$@" > $n.txt 2>&1; c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" $n.txt; then good="$good $n"; else bad="$bad $n"; echo "::error title=$n ended with $c::$(grep -v '^info' $n.txt | tail -n 60 | one)"
+            if [ $c = 124 ]; then "$@" > /dev/null 2>&1 & p=$!; sleep 15; echo "::error title=$n, where it hangs::$(sudo gdb -batch -nx -p $p -ex 'thread apply all bt 12' 2>&1 | grep '^#\|^Thread' | one)"; sudo kill -9 $p; fi; fi; }
+          try linux ./vk-linux linux.png
+          # (the last one's shader cache wants _fdopen, which comes with the registry and the rest of the C library: till then it's told to do without)
+          export VKD3D_SHADER_CACHE_PATH=0
+          all="vulkan:vk opengl:gl d3d8:d3d8 d3d9:d3d9 d3d10:d3d10 d3d11:d3d11 d3d12:d3d12"
+          for p in $all; do try ${p%%:*} $r ${p##*:}.exe; done
+          # The same programs in 32 bit, with the same .dlls in 32 bit.
+          cd 32; export BRACKHORN_DLLS=/tmp/g/32/dlls
+          echo "::notice title=32 bit, Direct3D's .dlls still need::$(for d in dlls/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"
+          for p in $all; do try 32-${p%%:*} $r ${p##*:}.exe; done
+          # A driver whose memory is far above what the program reaches: it's told where to put it, or it can't be, and then that's said.
+          mkdir -p far; for p in vk d3d11 d3d9; do cp $p.exe far/; (cd far; VK_ADD_LAYER_PATH=/tmp/g/far VK_INSTANCE_LAYERS=VK_LAYER_TEST_far timeout 120 $r $p.exe > ../far-$p.txt 2>&1); c=$?; [ $c = 77 ] && grep -q "far: told where" far-$p.txt && good="$good 32-far-$p" || { bad="$bad 32-far-$p"; echo "::error title=32 bit, $p with memory far up, ended with $c::$(grep -v '^info' far-$p.txt | tail -n 40 | one)"; }; done
+          (cd far; FAR_DEAF=1 VK_ADD_LAYER_PATH=/tmp/g/far VK_INSTANCE_LAYERS=VK_LAYER_TEST_far timeout 120 $r vk.exe > ../far-deaf.txt 2>&1); c=$?; [ $c = 1 ] && grep -q "out of a 32 bit program's reach" far-deaf.txt && grep -q "gave -5" far-deaf.txt && good="$good 32-far-and-deaf" || { bad="$bad 32-far-and-deaf"; echo "::error title=32 bit, memory far up and can't be moved, ended with $c::$(one < far-deaf.txt)"; }
+          for f in *.png; do mv $f ../32-$f; done; mv *.txt ..; cd ..
+          echo "::notice title=How long calls take::$(grep -h TIMES linux.txt vulkan.txt 32-vulkan.txt | one)"
+          mkdir out; mv *.png *.txt out/; cd out; ls -l
+          if [ "$GITHUB_REF_NAME" = hearth/exe-graphics ]; then git init -q; git config user.name Dragongamer9; git config user.email Dragongamer9@users.noreply.github.com; git add -A; git commit -qm "What Windows programs drew"; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-graphics-out; fi
+          echo "::notice title=Drawn right::$good"
+          [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }

@@ -11,4 +11,6 @@ firebox-pixman   0.46.4  https://gitlab.freedesktop.org/pixman/pixman/-/archive/
 firebox-libdrm   2.4.134 https://gitlab.freedesktop.org/mesa/drm/-/archive/libdrm-2.4.134/drm-libdrm-2.4.134.tar.gz tag
 firebox-libxkbcommon 1.11.0 https://github.com/xkbcommon/libxkbcommon/archive/xkbcommon-1.11.0.tar.gz tag
 firebox-libliftoff 0.5.0 https://gitlab.freedesktop.org/emersion/libliftoff/-/archive/v0.5.0/libliftoff-v0.5.0.tar.gz tag
+# XAudio2's mixing for Windows programs (exe/others/faudio.sh, parts.d/42-windows-programs.sh)
+faudio           27.01   https://github.com/FNA-XNA/FAudio/archive/refs/tags/27.01.tar.gz 5f3e597d6df6738da06d1bf4b3166a5ee085608e9c9bb4b6e8a9bea3f82cdfa9
 dictionary-en    4.0.0   https://registry.npmjs.org/dictionary-en/-/dictionary-en-4.0.0.tgz 160cba5e6c0230d43d70b0c929e498566ff2c3c4bcf840318d98ce28e31ee756

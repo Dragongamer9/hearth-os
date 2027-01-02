@@ -8,6 +8,7 @@ https://github.com/mtkennerly/ludusavi/releases/download/v0.32.1/ludusavi-v0.32.
 https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-linux-amd64.zip the Hearth Store's, got from its maker by the person's own PC when they ask for it
 https://github.com/syncthing/syncthing/releases/download/v2.2.0/syncthing-linux-amd64-v2.2.0.tar.gz the Hearth Store's, got from its maker by the person's own PC when they ask for it
 https://pkgs.tailscale.com/stable/tailscale_1.106.6_amd64.tgz the Hearth Store's, got from its maker by the person's own PC when they ask for it
+https://static.crates.io/crates/windows/windows-0.101.0.crate only read for facts about Windows by exe/tools/windows.py, by hand; nothing of it is in the system
 https://x/t.tgz a test's pretend address
 https://example.invalid/bad.tar.gz a test's pretend address
 https://github.com/Dragongamer9/hearth-os/releases/download/developer-tools-1.0.1/developer-tools-1.0.1.tar.gz the Developer tools, got by the person's own PC when they ask for them; their parts and where each is from are in devtools/SOURCES, inside it
