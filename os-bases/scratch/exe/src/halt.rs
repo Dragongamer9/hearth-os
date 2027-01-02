@@ -6,7 +6,7 @@
 //!
 //! One that calls us all the time would hardly ever be found in its own code. A 32 bit thread stands at the door when it goes back (`door`). A 64 bit one has no
 //! door: the processor tells us after each of its steps where it is, until it's back in the program's code (`stepped`).
-use std::{cell::{Cell, RefCell}, sync::{atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicUsize, Ordering::SeqCst}, Arc, Mutex, Weak}, time::{Duration, Instant}};
+use std::{cell::{Cell, RefCell}, sync::{atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64, AtomicUsize, Ordering::SeqCst}, Arc, Mutex, Weak}, time::{Duration, Instant}};
 
 use crate::{facts::*, k32::{self, Thing, Thread}, old, win::*};
 
@@ -24,6 +24,8 @@ pub struct Halt {
     /// It should go step by step when it can't stop, and how many steps it still may.
     slowly: AtomicBool,
     steps: AtomicU32,
+    /// It's to end when it goes on: with what, and 1 above that.
+    over: AtomicU64,
 }
 impl Halt { pub fn new(stopped: bool) -> Halt { if stopped { old::asked(1); } Halt { count: AtomicU32::new(stopped as u32), ..Halt::default() } } }
 
@@ -36,6 +38,7 @@ thread_local! {
     static HERE: Cell<bool> = const { Cell::new(false) };
     /// Only a look at its own registers: where they go.
     static LOOK: Cell<usize> = const { Cell::new(0) };
+    static KILLED: Cell<Option<u32>> = const { Cell::new(None) };
 }
 static ALL: Mutex<Vec<Weak<Thread>>> = Mutex::new(Vec::new());
 
@@ -56,6 +59,8 @@ pub fn mine() -> Arc<Thread> {
     begins(&t);
     t
 }
+/// What another thread ended this one with, if one did.
+pub fn killed() -> Option<u32> { KILLED.with(|k| k.get()) }
 fn here() { HERE.with(|h| h.set(true)); call(unsafe { libc::syscall(libc::SYS_gettid) } as u32); HERE.with(|h| h.set(false)); }
 
 /// On the way back to the program: one that was told to stop and couldn't in the middle of our code stands here.
@@ -136,6 +141,17 @@ unsafe fn stand(h: &Halt, ctx: *mut libc::c_void, ours: bool) {
         // (told to stop again before it had gone on: who asked may have seen it standing)
         if h.count.load(SeqCst) == 0 { break }
     }
+    let over = h.over.load(SeqCst);
+    if over != 0 {
+        // (out of the signal and of everything around it at once. It stood where it holds nothing, and the signal is for the next one to hear again)
+        KILLED.with(|k| k.set(Some(over as u32)));
+        if crate::run::way_out() != 0 {
+            libc::pthread_sigmask(libc::SIG_SETMASK, &(*(ctx as *const libc::ucontext_t)).uc_sigmask, std::ptr::null_mut());
+            RESTS.with(|r| r.set(false));
+            HERE.with(|r| r.set(false));
+            crate::run::leave(over as u32)
+        }
+    }
 }
 /// The processor's own flag for telling after each step, and after how many it's given up (some of our work, like drawing, is millions long).
 const STEP: i64 = 0x100;
@@ -195,7 +211,7 @@ pub fn resume(t: &Thread) -> u32 { go_on(&t.halt) }
 
 /// A thread's registers, as Linux has them.
 #[repr(C, align(16))]
-pub struct Seen { pub regs: [i64; 23], pub maths: [u32; 128] }
+pub struct Seen { pub regs: [i64; 23], pub maths: [u32; 128], pub ours: bool }
 unsafe fn copy(u: *const libc::ucontext_t, to: *mut Seen) {
     (*to).regs = (*u).uc_mcontext.gregs;
     // (behind the registers themselves, 416 bytes, Linux keeps notes of its own)
@@ -206,11 +222,12 @@ fn thread(h: Handle) -> Option<Arc<Thing>> { if h == BAD - 1 { return Some(Arc::
 pub unsafe fn seen(h: Handle) -> Option<Seen> {
     let t = thread(h)?;
     let Thing::Thread(t) = &*t else { set_error(ERROR_NOT_SUPPORTED); return None };
-    let mut s = Seen { regs: [0; 23], maths: [0; 128] };
+    let mut s = Seen { regs: [0; 23], maths: [0; 128], ours: false };
     if t.id.load(SeqCst) == crate::sync::me() { LOOK.with(|l| l.set(&raw mut s as usize)); call(crate::sync::me()); return Some(s) }
     // (one that's running is stopped for the look: what it says would be nothing otherwise)
     if let Err(e) = stop(t) { set_error(e); return None }
     copy(t.halt.at.load(SeqCst) as *const libc::ucontext_t, &mut s);
+    s.ours = t.halt.ours.load(SeqCst);
     go_on(&t.halt);
     Some(s)
 }
@@ -222,7 +239,7 @@ pub unsafe fn change(h: Handle, f: impl FnOnce(&mut Seen)) -> i32 {
     if let Err(e) = stop(t) { set_error(e); return 0 }
     let u = t.halt.at.load(SeqCst) as *mut libc::ucontext_t;
     let ours = t.halt.ours.load(SeqCst);
-    let mut s = Seen { regs: [0; 23], maths: [0; 128] };
+    let mut s = Seen { regs: [0; 23], maths: [0; 128], ours: false };
     copy(u, &mut s);
     let was = s.regs;
     f(&mut s);
@@ -270,10 +287,24 @@ win! {
         if want & 4 != 0 { for (o, v) in [(0x3a, 0x2b), (0x3c, 0x2b), (0x3e, 0x53), (0x40, 0x2b)] { two(o, v); } }
         if want & 8 != 0 { std::ptr::copy_nonoverlapping(s.maths.as_ptr() as *const u8, c.add(0x100), 512); (c.add(0x34) as *mut u32).write_unaligned(s.maths[6]); }
         if want & 16 != 0 { for i in 0..6 { put(0x48 + i * 8, 0); } }
+        // (CONTEXT_EXCEPTION_REQUEST: who asks, .NET above all, wants to know whether it's in the middle of something of the system's, where its registers say little)
+        if want & 0x4000_0000 != 0 { *(c.add(FLAGS) as *mut u32) = want & !0x1800_0000 | 0x8000_0000 | if s.ours { 0x1000_0000 } else { 0 }; }
+        1
+    }
+    fn TerminateThread(h: Handle, code: u32) -> i32 {
+        let Some(t) = thread(h) else { return 0 };
+        let Thing::Thread(t) = &*t else { set_error(err::HANDLE); return 0 };
+        if t.id.load(SeqCst) == crate::sync::me() { KILLED.with(|k| k.set(Some(code))); crate::run::leave(code) }
+        if t.ended.lock().unwrap().is_some() { return 1 }
+        if let Err(e) = stop(t) { if t.ended.lock().unwrap().is_some() { return 1 } set_error(e); return 0 }
+        t.halt.over.store(1 << 32 | code as u64, SeqCst);
+        // (however often others told it to stop: it doesn't matter to one that's ending)
+        while go_on(&t.halt) > 1 {}
         1
     }
     fn SetThreadContext(h: Handle, c: *const u8) -> i32 {
         let want = *(c.add(FLAGS) as *const u32);
+        if h == BAD - 1 { crate::unwind::go_on(c as *const crate::unwind::Context) }
         let of = |o: usize| (c.add(o) as *const i64).read_unaligned();
         // (stopping where memory is touched isn't here: better said than never done)
         if want & 16 != 0 && (0..6).any(|i| of(0x48 + i * 8) != 0) { set_error(ERROR_NOT_SUPPORTED); return 0 }

@@ -86,6 +86,8 @@ pub unsafe fn shown(s: &crate::halt::Seen, to: *mut u32) {
     // (the last part is the whole of the math registers, as newer programs ask for them)
     for (bit, from, n) in [(1, EBP, 6), (2, EDI, 6), (4, 0x8c, 4), (8, 0x1c, 28), (16, 4, 6), (32, MATHS, 128)] { if want & bit != 0 { std::ptr::copy_nonoverlapping(c.0.as_ptr().add(from / 4), to.add(from / 4), n); } }
 }
+/// A thread that gives itself other registers.
+pub unsafe fn go_on(c: *const u32) -> ! { (*(c as *const Context)).go() }
 pub unsafe fn traps(c: *const u32) -> bool { *c & 16 != 0 && (1..7).any(|i| *c.add(i) != 0) }
 pub unsafe fn wanted(c: *const u32, s: &mut crate::halt::Seen) {
     let (want, of) = (*c, |o: usize| *c.add(o / 4) as i64);

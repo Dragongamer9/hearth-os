@@ -99,10 +99,9 @@ pub unsafe fn inside(what: usize, with: usize) -> u32 {
     brackhorn_enter(what, with, p)
 }
 
-pub unsafe fn leave(code: u32) -> ! {
-    let out = OUT.with(|o| *(o.get() as *const usize));
-    brackhorn_leave(out, code)
-}
+/// Where this thread's way out is, or 0 when it hasn't come to the program yet.
+pub fn way_out() -> usize { OUT.with(|o| if o.get() == 0 { 0 } else { unsafe { *(o.get() as *const usize) } }) }
+pub unsafe fn leave(code: u32) -> ! { brackhorn_leave(way_out(), code) }
 
 pub fn end(code: u32) -> ! {
     crate::crt::flush_all();
@@ -116,10 +115,11 @@ pub fn thread(what: usize, with: usize, stack: usize, started: impl FnOnce(u32) 
     std::thread::Builder::new().stack_size(stack.max(2 << 20)).spawn(move || unsafe {
         make_teb();
         started(libc::syscall(libc::SYS_gettid) as u32);
-        thread_rooms();
-        pe::tell(None, 2);
-        let code = inside(what, with);
-        pe::tell(None, 3);
+        // (one that another ended isn't told of by anybody: no .dll hears of it)
+        let code = match crate::halt::killed() {
+            Some(c) => c,
+            None => { thread_rooms(); pe::tell(None, 2); let c = inside(what, with); if crate::halt::killed().is_none() { pe::tell(None, 3); } c }
+        };
         ended(code);
         crate::old::thread_over();
     }).map(|_| ())

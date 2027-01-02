@@ -103,6 +103,7 @@ fn good(c: &Context) -> bool { let (low, high) = stack(); let s = c.at(RSP); s >
 // asked about are kept here, with how far down the stack that was: who comes to our code from inside goes on from there.
 thread_local! { static ASKED: std::cell::RefCell<Vec<(u64, Box<Context>)>> = const { std::cell::RefCell::new(Vec::new()) }; }
 /// The program goes on there; what was deeper on the stack is over.
+pub unsafe fn go_on(c: *const Context) -> ! { resume(c) }
 unsafe fn resume(c: *const Context) -> ! { let sp = (*c).at(RSP); ASKED.with(|a| a.borrow_mut().retain(|x| x.0 >= sp)); brackhorn_restore(c) }
 unsafe fn asking(h: Handler, r: *mut Record, frame: u64, c: *mut Context, d: *mut Dispatch) -> i32 {
     let here = &d as *const _ as u64;

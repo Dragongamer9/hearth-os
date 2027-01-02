@@ -136,7 +136,7 @@ win! {
     }
 
     fn GetThreadContext(h: Handle, c: *mut u8) -> i32 { match crate::halt::seen(h) { Some(s) => { seh::shown(&s, c as _); 1 } None => 0 } }
-    fn SetThreadContext(h: Handle, c: *const u8) -> i32 { if seh::traps(c as _) { set_error(crate::facts::ERROR_NOT_SUPPORTED); return 0 } crate::halt::change(h, |s| seh::wanted(c as _, s)) }
+    fn SetThreadContext(h: Handle, c: *const u8) -> i32 { if h == BAD - 1 { seh::go_on(c as _) } if seh::traps(c as _) { set_error(crate::facts::ERROR_NOT_SUPPORTED); return 0 } crate::halt::change(h, |s| seh::wanted(c as _, s)) }
     fn WaitForMultipleObjects(n: u32, h: *const u32, every: i32, ms: u32) -> u32 { sync::wait(&handles(h, n), every != 0, ms) }
     fn WaitForMultipleObjectsEx(n: u32, h: *const u32, every: i32, ms: u32, alert: i32) -> u32 { if alert != 0 && crate::later::called() { return 192 } sync::wait(&handles(h, n), every != 0, ms) }
 
