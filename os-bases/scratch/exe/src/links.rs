@@ -165,7 +165,7 @@ face! { FILE for Shortcut: [IID_IPersistFile, IID_IPersist] {
 unsafe fn make(iid: *const Guid, out: *mut usize) -> Hr { com::hand(Shortcut { is: Mutex::new(Link::default()), file: Mutex::new((String::new(), false)) }, [&WIDE, &NARROW, &FILE], iid, out) }
 pub fn class(c: &Guid) -> Option<Maker> { (*c == ShellLink).then_some(make as Maker) }
 #[cfg(test)]
-pub fn tables() -> Vec<(&'static [&'static str], &'static com::Table)> { vec![(&[], &WIDE), (&[], &NARROW), (&[], &FILE)].into_iter().chain(crate::user::drop::tables()).collect() }
+pub fn tables() -> Vec<(&'static [&'static str], &'static com::Table)> { let mut v: Vec<(&'static [&'static str], &'static com::Table)> = vec![(&[], &WIDE), (&[], &NARROW), (&[], &FILE)]; v.extend(crate::user::drop::tables()); v }
 
 // ---- lists of ids (ITEMIDLIST): what's in them is whoever made them's own business. Ours have one thing in them, a path, and then the empty one that ends them.
 const OURS: [u8; 4] = *b"BHpa";
