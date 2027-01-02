@@ -1,0 +1,78 @@
+chocolate-doom.exe needs: advapi32: RegLoadMUIStringW  | imm32: ImmGetCandidateListW ImmGetIMEFileNameA ImmSetCompositionStringW  | iphlpapi: GetAdaptersInfo  | kernel32: EnumResourceLanguagesA EnumSystemLocalesA GetComputerNameA GetSystemTimeAdjustment GetThreadContext Module32FirstW Module32NextW SetThreadContext SuspendThread TerminateThread  | ole32: CoGetInterfaceAndReleaseStream CoMarshalInterThreadInterfaceInStream  | setupapi: CM_Get_Device_IDA CM_Get_Parent CM_Locate_DevNodeA SetupDiGetDeviceInterfaceAlias SetupDiGetDeviceInterfaceDetailA SetupDiGetDeviceInterfaceDetailW SetupDiGetDeviceRegistryPropertyA SetupDiGetDeviceRegistryPropertyW SetupDiOpenDeviceInterfaceRegKey  | shlwapi: PathCombineW PathIsUNCW  | winmm: midiInGetErrorTextA  | ws2_32: WSADuplicateSocketW 
+chocolate-doom.exe needs: advapi32: RegLoadMUIStringW  | imm32: ImmGetCandidateListW ImmGetIMEFileNameA ImmSetCompositionStringW  | iphlpapi: GetAdaptersInfo  | kernel32: EnumResourceLanguagesA EnumSystemLocalesA GetComputerNameA GetSystemTimeAdjustment GetThreadContext Module32FirstW Module32NextW SetThreadContext SuspendThread TerminateThread  | ole32: CoGetInterfaceAndReleaseStream CoMarshalInterThreadInterfaceInStream  | setupapi: CM_Get_Device_IDA CM_Get_Parent CM_Locate_DevNodeA SetupDiGetDeviceInterfaceAlias SetupDiGetDeviceInterfaceDetailA SetupDiGetDeviceInterfaceDetailW SetupDiGetDeviceRegistryPropertyA SetupDiGetDeviceRegistryPropertyW SetupDiOpenDeviceInterfaceRegKey  | shlwapi: PathCombineW PathIsUNCW  | winmm: midiInGetErrorTextA  | ws2_32: WSADuplicateSocketW 
+gzdoom.exe needs: comctl32: #345 
+libsndfile-1.dll needs: everything: it 
+openal32.dll needs: kernel32: GetSystemTimeAdjustment GetThreadContext SetThreadContext SuspendThread 
+zmusic.dll needs: everything: it 
+chocolate-doom: the mouse turns the player (0.195 of the picture)
+chocolate-doom: sound for 12.3 s of 13.7, 0.32 at the loudest
+chocolate-doom-32-bit: the mouse turns the player (0.189 of the picture)
+chocolate-doom-32-bit: sound for 13.4 s of 13.7, 0.32 at the loudest
+WRONG gzdoom: walked: only 0.000 of the picture is another one. Ended: None. Its last words: libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+WRONG gzdoom: turned: only 0.000 of the picture is another one. Ended: None. Its last words: libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+WRONG gzdoom: turned-back: only 0.000 of the picture is another one. Ended: None. Its last words: libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+WRONG gzdoom: a shot took no ammunition. Ended: None. Its last words: libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+gzdoom: the mouse does not turn the player (0.000 of the picture)
+gzdoom: sound for 10.2 s of 12.6, 0.40 at the loudest
+NOT YET gzdoom
+TIMED Doom, opengl, here: 3.46 ms a picture (3.46, 3.46, 3.48), the processor 10.19 ms, in the middle 10.20
+TIMED Doom, opengl, Linux: 3.42 ms a picture (3.42, 3.46, 3.49), the processor 10.13 ms, in the middle 10.23
+TIMED Doom, software, here: 1.18 ms a picture (1.18, 1.18, 1.19), the processor 1.06 ms, in the middle 1.06
+TIMED Doom, software, Linux: 3.43 ms a picture (3.43, 3.44, 3.46), the processor 10.15 ms, in the middle 10.17
+TIMED Doom, Direct3D 9 by DXVK, here: 5.15 ms a picture (5.15, 5.17, 5.21), the processor 16.98 ms, in the middle 17.02
+TIMED Doom, opengl, here in 32 bit: 3.45 ms a picture (3.45, 3.46, 3.49), the processor 10.14 ms, in the middle 10.18
+TIMED Doom, software, here in 32 bit: 1.20 ms a picture (1.20, 1.21, 1.21), the processor 1.09 ms, in the middle 1.09
+TIMED Doom, Direct3D 9 by DXVK, here in 32 bit: 5.17 ms a picture (5.17, 5.20, 5.26), the processor 16.99 ms, in the middle 17.14
+TIMED only pictures, DXVK, here: 4.20 ms a picture (4.20, 4.22, 4.23), the processor 16.09 ms, in the middle 16.11
+TIMED only pictures, DXVK, Linux: 4.18 ms a picture (4.18, 4.21, 4.22), the processor 15.96 ms, in the middle 16.10
+TIMED only pictures, DXVK, here in 32 bit: 4.22 ms a picture (4.22, 4.24, 4.25), the processor 16.08 ms, in the middle 16.16
+TIMED 5000 draws, DXVK, here: 42.42 ms a picture (42.42, 43.85, 76.64), the processor 98.87 ms, in the middle 103.13
+TIMED 5000 draws, DXVK, Linux: 45.01 ms a picture (45.01, 82.81, 84.05), the processor 103.00 ms, in the middle 164.75
+TIMED 5000 draws, DXVK, here in 32 bit: 42.08 ms a picture (42.08, 42.18, 42.77), the processor 108.50 ms, in the middle 108.87
+TIMED 5000 draws outside, DXVK, here: 9.04 ms a picture (9.04, 9.21, 9.21, 9.23, 9.27, 9.41, 9.42), the processor 28.80 ms, in the middle 29.93
+TIMED 5000 draws outside, DXVK, Linux: 9.02 ms a picture (9.02, 9.09, 9.21, 9.21, 9.25, 9.27, 9.47), the processor 28.60 ms, in the middle 29.53
+TIMED 5000 draws outside, DXVK, here in 32 bit: 16.52 ms a picture (16.52, 16.60, 16.70, 16.73, 16.91, 16.92, 17.04), the processor 46.00 ms, in the middle 47.87
+COUNTED 3313698 calls of 310 functions: memcpy 953069, AcquireSRWLockExclusive 430184, ReleaseSRWLockExclusive 430178, toupper 172127, _strnicmp 145007, strcmp 125054, WakeAllConditionVariable 85882, GetCurrentThreadId 85692, memset 84493, QueryPerformanceCounter 81952, vkCmdPipelineBarrier2 64413, SleepConditionVariableSRW 37255, memmove 34055, memcmp 31234, WakeConditionVariable 28640, vkCmdSetViewportWithCount 28626, vkCmdSetScissorWithCount 28626, vkCmdEndRendering 28626, vkCmdBeginRendering 28626, malloc 26334, free 25821, vkBeginCommandBuffer 21476, vkEndCommandBuffer 21475, vkQueueSubmit2 21472, vkUpdateDescriptorSets 21469, vkCmdPushConstants 21469, vkCmdDraw 21469, vkCmdBindPipeline 21469, vkCmdBindDescriptorSets 21469, vkWaitSemaphores 14314, vkResetCommandPool 14313, vkCmdSetFrontFace 14312, vkCmdSetCullMode 14312, vkCmdBindVertexBuffers2 14312, PeekMessageW 14241, GetTickCount 14240, strlen 12361, strncpy 7437, GetClientRect 7173, vkQueuePresentKHR 7157, vkCmdCopyBufferToImage2 7157, vkAcquireNextImageKHR 7157, vkWaitForFences 7152, vkResetFences 7152, strchr 5206, isspace 4027, _stricmp 2185, fseek 2116, fread 2114, strxfrm 1753, Sleep 1032, ___lc_codepage_func 768, MultiByteToWideChar 574, putchar 319, calloc 275, WideCharToMultiByte 264, vkGetDeviceProcAddr 228, __stdio_common_vsprintf 170, MapVirtualKeyW 117, strstr 111
+OURS Doom, Direct3D 9 by DXVK, here: 0.06% of the processor's time is in our own code. brackhorn-exe [.] brackhorn_exe::sync::AcquireSRWLockExclusive 0.02%, brackhorn-exe [.] brackhorn_exe::user::desk::run 0.01%, brackhorn-exe [.] brackhorn_exe::sync::SleepConditionVariableSRW 0.01%, brackhorn-exe [.] brackhorn_exe::sync::ReleaseSRWLockExclusive 0.01%, brackhorn-exe [.] <brackhorn_exe::user::desk::St>::show 0.01%
+OURS Doom, Direct3D 9 by DXVK, here in 32 bit: 0.34% of the processor's time is in our own code. [JIT] tid 19881 [.] [ours] in 32 bit 0.24%, brackhorn-exe [.] brackhorn_exe::vulkan::small::go 0.03%, brackhorn-exe [.] brackhorn_exe::vulkan::small::widen_one 0.02%, brackhorn-exe [.] brackhorn_exe::sync::SleepConditionVariableSRW 0.02%, brackhorn-exe [.] brackhorn_exe::user::msg::next 0.01%
+OURS 5000 draws, DXVK, here: 0.35% of the processor's time is in our own code. brackhorn-exe [.] brackhorn_exe::sync::ReleaseSRWLockExclusive 0.12%, brackhorn-exe [.] brackhorn_exe::sync::AcquireSRWLockExclusive 0.12%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdDraw 0.02%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdBindDescriptorSets 0.02%, brackhorn-exe [.] brackhorn_exe::vulkan::outgrown 0.01%
+OURS 5000 draws, DXVK, here in 32 bit: 3.96% of the processor's time is in our own code. [JIT] tid 20042 [.] [ours] in 32 bit 3.52%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdBindDescriptorSets 0.1%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdDraw 0.07%, brackhorn-exe [.] brackhorn_exe::vulkan::small::go 0.06%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkUpdateDescriptorSetWithTemplate 0.05%
+OURS 5000 draws outside, DXVK, here: 1.13% of the processor's time is in our own code. brackhorn-exe [.] brackhorn_exe::sync::AcquireSRWLockExclusive 0.48%, brackhorn-exe [.] brackhorn_exe::sync::ReleaseSRWLockExclusive 0.34%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdBindDescriptorSets 0.09%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkUpdateDescriptorSets 0.07%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdDraw 0.07%
+OURS 5000 draws outside, DXVK, here in 32 bit: 8.03% of the processor's time is in our own code. [JIT] tid 20136 [.] [ours] in 32 bit 7.39%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkUpdateDescriptorSetWithTemplate 0.2%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdDraw 0.11%, brackhorn-exe [.] brackhorn_exe::vulkan::calls::turned::vkCmdBindDescriptorSets 0.08%, brackhorn-exe [.] brackhorn_exe::vulkan::small::go 0.05%
+ALL RIGHT

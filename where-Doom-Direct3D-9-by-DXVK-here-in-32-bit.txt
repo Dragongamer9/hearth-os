@@ -1,0 +1,39 @@
+Doom, Direct3D 9 by DXVK, here in 32 bit by comm,dso
+    22.48%  llvmpipe-0     [JIT] tid 19881                 
+    22.30%  llvmpipe-1     [JIT] tid 19881                 
+    21.53%  llvmpipe-2     [JIT] tid 19881                 
+    20.88%  llvmpipe-3     [JIT] tid 19881                 
+     1.67%  brackhorn-exe  [JIT] tid 19881                 
+     1.60%  llvmpipe-1     libvulkan_lvp.so                
+     1.57%  llvmpipe-0     libvulkan_lvp.so                
+     1.55%  llvmpipe-2     libvulkan_lvp.so                
+     1.45%  llvmpipe-3     libvulkan_lvp.so                
+     0.96%  brackhorn-exe  libvulkan_lvp.so                
+     0.93%  brackhorn-exe  [kernel.kallsyms]               
+     0.66%  brackhorn-exe  libc.so.6                       
+9C7D683E3C50}
+winevulkan.dll isn't here
+wineopenxr.dll isn't here
+DEHACKED:549: warning: Cheat sequence longer than supported by Vanilla dehacked
+warn:  DXVK: No state cache file found
+timed 7117 gametics in 1371 realtics (181.688549 fps)
+
+nobody has the class {529A9E6B-6587-4F23-AB9E-9C7D683E3C50}
+
+
+Doom, Direct3D 9 by DXVK, here in 32 bit by dso,sym
+    87.20%  [JIT] tid 19881                   [.] [nothing] 
+     1.12%  libvulkan_lvp.so                  [.] 0x00000000001bda3c
+     0.94%  [kernel.kallsyms]                 [k] _raw_spin_unlock_irqrestore
+     0.89%  [JIT] tid 19881                   [.] [chocolate-doom.exe] 
+     0.74%  [kernel.kallsyms]                 [k] finish_task_switch.isra.0
+9C7D683E3C50}
+winevulkan.dll isn't here
+wineopenxr.dll isn't here
+DEHACKED:549: warning: Cheat sequence longer than supported by Vanilla dehacked
+warn:  DXVK: No state cache file found
+timed 7117 gametics in 1371 realtics (181.688549 fps)
+
+nobody has the class {529A9E6B-6587-4F23-AB9E-9C7D683E3C50}
+
+

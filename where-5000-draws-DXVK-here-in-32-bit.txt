@@ -1,0 +1,54 @@
+5000 draws, DXVK, here in 32 bit by comm,dso
+    45.12%  brackhorn-exe  libvulkan_lvp.so           
+    17.71%  brackhorn-exe  libc.so.6                  
+    13.68%  brackhorn-exe  [JIT] tid 20042            
+     7.15%  brackhorn-exe  [kernel.kallsyms]          
+     3.26%  llvmpipe-0     [JIT] tid 20042            
+     3.15%  llvmpipe-2     [JIT] tid 20042            
+     3.05%  llvmpipe-1     [JIT] tid 20042            
+     3.03%  llvmpipe-3     [JIT] tid 20042            
+     0.46%  llvmpipe-0     libvulkan_lvp.so           
+     0.45%  llvmpipe-3     libvulkan_lvp.so           
+     0.43%  brackhorn-exe  brackhorn-exe              
+winevulkan.dll isn't here
+wineopenxr.dll isn't here
+warn:  DXVK: No state cache file found
+
+
+5000 draws, DXVK, here in 32 bit by dso,sym
+    13.67%  [JIT] tid 20042              [.] [nothing] 
+     8.94%  [JIT] tid 20042              [.] [d3d9.dll] Direct3DCreate9On12Ex
+     7.59%  libc.so.6                    [.] __memmove_avx512_unaligned_erms
+     6.06%  libvulkan_lvp.so             [.] 0x00000000003a1508
+     5.62%  libvulkan_lvp.so             [.] 0x00000000003a150c
+     5.22%  libvulkan_lvp.so             [.] 0x00000000003a1511
+     3.52%  [JIT] tid 20042              [.] [ours] in 32 bit
+     2.72%  libvulkan_lvp.so             [.] 0x00000000003a14f4
+     2.49%  libc.so.6                    [.] malloc
+     2.06%  libc.so.6                    [.] _int_malloc
+     1.93%  [kernel.kallsyms]            [k] _raw_spin_unlock_irqrestore
+     1.53%  libvulkan_lvp.so             [.] 0x00000000003a1098
+     1.43%  libvulkan_lvp.so             [.] 0x00000000000ea7f3
+     1.41%  libvulkan_lvp.so             [.] 0x00000000003a109c
+     1.37%  libvulkan_lvp.so             [.] 0x000000000038effb
+     1.25%  libvulkan_lvp.so             [.] 0x00000000003a10a1
+     1.14%  [kernel.kallsyms]            [k] finish_task_switch.isra.0
+     1.01%  libc.so.6                    [.] pthread_mutex_lock@@GLIBC_2.2.5
+     0.97%  libc.so.6                    [.] _int_free
+     0.93%  libc.so.6                    [.] unlink_chunk.isra.0
+     0.79%  libc.so.6                    [.] pthread_mutex_unlock@@GLIBC_2.2.5
+     0.78%  libvulkan_lvp.so             [.] 0x00000000003c5cf3
+     0.71%  libvulkan_lvp.so             [.] 0x00000000000f19d9
+     0.67%  libvulkan_lvp.so             [.] 0x00000000003b7002
+     0.63%  libc.so.6                    [.] malloc_consolidate
+     0.60%  libvulkan_lvp.so             [.] 0x00000000003a10e7
+     0.57%  libvulkan_lvp.so             [.] 0x000000000038ef17
+     0.56%  libvulkan_lvp.so             [.] 0x00000000000f1402
+     0.48%  [kernel.kallsyms]            [k] do_user_addr_fault
+     0.47%  libvulkan_lvp.so             [.] 0x00000000003a2824
+     0.44%  libvulkan_lvp.so             [.] 0x00000000003a14f8
+winevulkan.dll isn't here
+wineopenxr.dll isn't here
+warn:  DXVK: No state cache file found
+
+
