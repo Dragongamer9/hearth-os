@@ -7,7 +7,9 @@ function's page). No Windows files, no leaked Windows code, and no code of Wine'
 - `pe.rs`: reads an .exe or .dll, puts it in memory, fixes its addresses, and connects each function it asks for to ours.
 - `run.rs`: what a program finds around it when it starts (its thread's block, its process's), threads, and how it ends.
 - `path.rs`: C:\, D:\ and Z:\. Your own folder is the real one; Program Files, Windows and AppData are the program's own, in its space.
-- `old/`: 32 bit programs (below). `ole.rs`: oleaut32's texts and values.
+- `old/`: 32 bit programs (below). `com.rs`: COM's objects, and how to make one (its first lines say how). `ole.rs`: oleaut32's texts, values and lists.
+- `sound/`: WASAPI, waveOut, DirectSound and XAudio2, all through PulseAudio's library when it's there. `pad/`: controllers, for XInput and DirectInput.
+- `others/`: how finished parts of others are built, unchanged, each with its license: FAudio (XAudio2's mixing).
 - `vulkan.rs`, `opengl.rs`: vulkan-1.dll and opengl32.dll, handed to Linux' own with each call turned around. Their lists of functions (`calls.rs`) are
   made by `tools/vulkan.py` and `tools/opengl.py` from Khronos' own (Apache-2.0 OR MIT, Apache-2.0). `screens.rs`: monitors and display modes.
   `games.rs`: small things Direct3D's .dlls ask for.

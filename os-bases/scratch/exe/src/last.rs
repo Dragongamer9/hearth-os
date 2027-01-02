@@ -46,10 +46,7 @@ win! {
     fn IsCharAlphaNumericW(c: u16) -> i32 { crate::crt::iswalnum(c) }
     fn IsCharAlphaW(c: u16) -> i32 { crate::crt::iswalpha(c) }
 
-    fn CoTaskMemAlloc(n: usize) -> usize { libc::malloc(n.max(1)) as usize }
-    fn CoTaskMemRealloc(p: usize, n: usize) -> usize { libc::realloc(p as _, n.max(1)) as usize }
-    fn CoTaskMemFree(p: usize) { libc::free(p as _) }
-    fn SHGetKnownFolderPath(id: *const u32, f: u32, token: Handle, to: *mut *mut u16) -> i32 { match folder(u32::MAX, *id) { Some(t) => { let _ = std::fs::create_dir_all(path::real(&t)); let v = w(&t); let p = CoTaskMemAlloc(v.len() * 2 + 2) as *mut u16; put(&v, p, v.len() + 1); *to = p; 0 } None => { *to = std::ptr::null_mut(); 0x8007_0002u32 as i32 } } }
+    fn SHGetKnownFolderPath(id: *const u32, f: u32, token: Handle, to: *mut *mut u16) -> i32 { match folder(u32::MAX, *id) { Some(t) => { let _ = std::fs::create_dir_all(path::real(&t)); let v = w(&t); let p = crate::com::CoTaskMemAlloc(v.len() * 2 + 2) as *mut u16; put(&v, p, v.len() + 1); *to = p; 0 } None => { *to = std::ptr::null_mut(); 0x8007_0002u32 as i32 } } }
     fn SHGetFolderPathW(h: Handle, n: u32, token: Handle, f: u32, to: *mut u16) -> i32 { match folder(n & 0xff, 0) { Some(t) => { let _ = std::fs::create_dir_all(path::real(&t)); put(&w(&t), to, 260); 0 } None => 0x8007_0057u32 as i32 } }
     fn SHGetFolderPathA(h: Handle, n: u32, token: Handle, f: u32, to: *mut u8) -> i32 { match folder(n & 0xff, 0) { Some(t) => { let _ = std::fs::create_dir_all(path::real(&t)); put(t.as_bytes(), to, 260); 0 } None => 0x8007_0057u32 as i32 } }
     fn PathIsRelativeA(p: *const u8) -> i32 { let t = narrow(p); !(t.starts_with(['\\', '/']) || t.as_bytes().get(1) == Some(&b':')) as i32 }

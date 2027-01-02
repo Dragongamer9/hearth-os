@@ -222,7 +222,7 @@ type Compare = extern "win64" fn(*const u8, *const u8) -> i32;
 const TM: usize = 36;
 pub unsafe fn tm(t: i64, local: bool, to: *mut u8) { let mut m: libc::tm = std::mem::zeroed(); if local { libc::localtime_r(&t, &mut m); } else { libc::gmtime_r(&t, &mut m); } std::ptr::copy_nonoverlapping(&m as *const _ as *const u8, to, TM); }
 pub unsafe fn from_tm(p: *const u8) -> libc::tm { let mut m: libc::tm = std::mem::zeroed(); std::ptr::copy_nonoverlapping(p, &mut m as *mut _ as *mut u8, TM); m }
-pub unsafe fn my_tm() -> *mut u8 { thread_local! { static T: std::cell::Cell<[u8; 40]> = const { std::cell::Cell::new([0; 40]) }; } T.with(|t| t.as_ptr() as *mut u8) }
+pub unsafe fn my_tm() -> *mut u8 { thread_local! { static T: std::cell::UnsafeCell<[u32; 10]> = const { std::cell::UnsafeCell::new([0; 10]) }; } T.with(|t| t.get() as *mut u8) }
 
 static RANDOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 unsafe fn pos(f: usize) -> i64 { on(f, -1, |s| { s.flush(); match fds::seek(s.fd, 0, 1) { Ok(p) => p - (s.inp.len() - s.at) as i64, Err(_) => -1 } }) }

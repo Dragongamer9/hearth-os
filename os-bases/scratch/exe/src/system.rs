@@ -172,7 +172,7 @@ fn pattern(how: &str, p: &k32::Parts) -> String {
         let n = c[i..].iter().take_while(|x| **x == c[i]).count();
         let two = |v: u16| if n > 1 { format!("{v:02}") } else { v.to_string() };
         let (day, month) = (DAYS[p[2] as usize % 7], MONTHS[(p[1] as usize + 11) % 12]);
-        o += &match (c[i], n) { ('y', 1 | 2) => two(p[0] % 100), ('y', _) => format!("{:04}", p[0]), ('M', 1 | 2) => two(p[1]), ('M', 3) => month[..3].into(), ('M', _) => month.into(), ('d', 1 | 2) => two(p[3]), ('d', 3) => day[..3].into(), ('d', _) => day.into(), ('h', _) => two((p[4] + 11) % 12 + 1), ('H', _) => two(p[4]), ('m', _) => two(p[5]), ('s', _) => two(p[6]), ('t', n) => if p[4] < 12 { "AM" } else { "PM" }[..n.min(2)].into(), (x, n) => x.to_string().repeat(n) };
+        o += &match (c[i], n) { ('y', 1 | 2) => two(p[0] % 100), ('y', _) => format!("{:04}", p[0]), ('M', 1 | 2) => two(p[1]), ('M', 3) => month[..3].into(), ('M', _) => month.into(), ('d', 1 | 2) => two(p[3]), ('d', 3) => day[..3].into(), ('d', _) => day.into(), ('h', _) => two((p[4] + 11) % 12 + 1), ('H', _) => two(p[4]), ('m', _) => two(p[5]), ('s', _) => two(p[6]), ('t', n) => (if p[4] < 12 { "AM" } else { "PM" })[..n.min(2)].into(), (x, n) => x.to_string().repeat(n) };
         i += n;
     }
     o

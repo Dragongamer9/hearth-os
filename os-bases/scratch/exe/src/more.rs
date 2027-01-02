@@ -22,6 +22,8 @@ win! {
     fn InterlockedPopEntrySList(h: usize) -> usize { let _l = LISTS.lock().unwrap(); let e = long_at(h); if e != 0 { set_long(h, long_at(e)); set_long(h + second(), long_at(h + second()) - 1); } e }
     fn InterlockedFlushSList(h: usize) -> usize { let _l = LISTS.lock().unwrap(); let e = long_at(h); set_long(h, 0); set_long(h + second(), 0); e }
     fn QueryDepthSList(h: usize) -> u16 { let _l = LISTS.lock().unwrap(); long_at(h + second()) as u16 }
+    fn lstrcpynA(to: *mut u8, t: *const u8, n: i32) -> *mut u8 { if n > 0 { let k = libc::strnlen(t as _, n as usize - 1); std::ptr::copy(t, to, k); *to.add(k) = 0; } to }
+    fn lstrcpynW(to: *mut u16, t: *const u16, n: i32) -> *mut u16 { if n > 0 { let mut k = 0; while k < n as usize - 1 && *t.add(k) != 0 { k += 1; } std::ptr::copy(t, to, k); *to.add(k) = 0; } to }
     fn InitializeSListHead(h: *mut u64) { *h = 0; *h.add(1) = 0 }
     fn SystemFunction036(p: usize, n: u32) -> u8 { (libc::getrandom(p as _, n as usize, 0) == n as isize) as u8 }
     fn BCryptGenRandom(a: usize, p: usize, n: u32, f: u32) -> i32 { let mut done = 0; while done < n as usize { let r = libc::getrandom((p + done) as _, (n as usize - done).min(256), 0); if r <= 0 { return -1 } done += r as usize; } 0 }
