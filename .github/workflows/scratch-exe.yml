@@ -46,7 +46,7 @@ jobs:
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || { bad="$bad throw"; echo "::error title=C++ that throws ended with $c::$(one <<<"$said")"; }
           # Programs people really use, as their makers publish them. (a site that doesn't answer stops nothing)
           get() { [ -s "$1" ] || curl -fsSL --retry 2 -m 90 -o "$1" "$2" || { rm -f "$1"; echo "::notice title=$1 couldn't be had::$2"; return 1; }; }
-          needs() { echo "::notice title=$1 still needs::$($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"; }
+          needs() { "$r" --can "$2" >/dev/null 2>&1 || echo "::notice title=$1 still needs::$($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"; }
           mkdir -p /tmp/real && cd /tmp/real
           get busybox64.exe https://frippery.org/files/busybox/busybox64.exe && needs busybox busybox64.exe
           get rg.zip https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-x86_64-pc-windows-msvc.zip && unzip -qoj rg.zip '*/rg.exe' && needs ripgrep rg.exe
@@ -55,19 +55,21 @@ jobs:
           get jq.exe https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe && needs jq jq.exe
           get cmake.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip && unzip -qoj cmake.zip ninja.exe && needs ninja ninja.exe
           # And used: each does its real work here, and what it says is checked.
-          try() { t=$1; want=$2; shift 2; out=$(timeout 60 "$@" 2>&1 < ${IN:-/dev/null}); c=$?; if [ $c = ${OK:-0} ] && grep -qE -- "$want" <<<"$out"; then good="$good $t,"; else bad="$bad $t"; echo "::error title=$t ended with $c::$(tail -c 1500 <<<"$out" | one)"; fi; }
-          good=""; rm -rf d && mkdir -p d/in && printf 'one\nneedle here\nthree\n' > d/a.txt && printf 'nothing\n' > d/in/b.txt && printf 'a needle\n' > d/in/c.log && head -c 300000 /dev/urandom > d/in/rand.bin && seq 1 50000 > d/in/many.txt && ln -sf a.txt d/link.txt
+          try() { t=$1; want=$2; shift 2; out=$(timeout 60 "$@" 2>&1 < ${IN:-/dev/null}); c=$?; if [ $c = ${OK:-0} ] && grep -qE -- "$want" <<<"$out"; then good="$good $t,"; else bad="$bad $t"; { echo "== $t ended with $c"; tail -c ${TAIL:-900} <<<"$out"; } >> wrong.txt; fi; }
+          good=""; rm -rf d wrong.txt && mkdir -p d/in && printf 'one\nneedle here\nthree\n' > d/a.txt && printf 'nothing\n' > d/in/b.txt && printf 'a needle\n' > d/in/c.log && head -c 300000 /dev/urandom > d/in/rand.bin && seq 1 50000 > d/in/many.txt && ln -sf a.txt d/link.txt
           if [ -f rg.exe ]; then
             try rg-version '^ripgrep 14' $r rg.exe --version; try rg-finds 'a.txt:2:needle here' $r rg.exe --no-heading -n needle d; try rg-finds-in 'in.c.log:1:a needle' $r rg.exe --no-heading -n needle d; try rg-counts '^5$' $r rg.exe -c '^4999[0-4]$' d/in/many.txt; try rg-files 'many.txt' $r rg.exe --files d; OK=1 try rg-none '^$' $r rg.exe no-such-thing-at-all d; printf 'x\nneedle\n' > in.txt; IN=in.txt try rg-stdin '^2:needle' $r rg.exe -n needle -; try rg-threads 'needle' $r rg.exe -j4 --no-mmap needle d; fi
-          if [ -f fd.exe ]; then try fd-version '^fd 10' $r fd.exe --version; try fd-finds 'c.log' $r fd.exe -e log . d; try fd-types 'in' $r fd.exe -t d . d; try fd-exec 'small: .*c.log' $r fd.exe -e log . d -x 'Z:\tmp\w\small.exe' || true; fi
+          if [ -f fd.exe ]; then try fd-version '^fd 10' $r fd.exe --version; try fd-finds 'c.log' $r fd.exe -e log . d; try fd-types 'in' $r fd.exe -t d . d; OK=1 try fd-exec 'small: .*c.log' $r fd.exe -e log . d -x 'Z:\tmp\w\small.exe'; fi
           if [ -f 7z/7za.exe ]; then
             try 7za-help '7-Zip' $r 7z/7za.exe; try 7za-packs 'Everything is Ok' $r 7z/7za.exe a -bd o.7z d; try 7za-lists 'many.txt' $r 7z/7za.exe l o.7z; rm -rf x; try 7za-unpacks 'Everything is Ok' $r 7z/7za.exe x -bd -ox o.7z; diff -r d/in x/d/in && diff d/a.txt x/d/a.txt && good="$good 7za-same," || { bad="$bad 7za-same"; echo "::error title=7za::what came out isn't what went in"; }
-            try 7za-zips 'Everything is Ok' $r 7z/7za.exe a -bd -tzip o.zip d/in; unzip -tq o.zip || { bad="$bad 7za-zip"; echo "::error title=7za::its .zip can't be read here"; }; OK=2 try 7za-damaged 'rror' $r 7z/7za.exe t d/in/rand.bin; fi
+            try 7za-zips 'Everything is Ok' $r 7z/7za.exe a -bd -tzip o.zip d/in; unzip -tq o.zip || { bad="$bad 7za-zip"; echo "::error title=7za::its .zip can't be read here"; }; OK=2 try 7za-damaged 'ERROR' $r 7z/7za.exe t d/in/rand.bin; fi
           if [ -f busybox64.exe ]; then b="$r busybox64.exe"; try bb 'BusyBox v' $b; try bb-echo '^hi there$' $b echo hi there; try bb-ls 'many.txt' $b ls d/in; try bb-grep 'needle here' $b grep -r needle d; try bb-sha "$(sha256sum < d/in/rand.bin | cut -c1-64)" $b sha256sum d/in/rand.bin; try bb-sh '^3 C' $b sh -c 'echo $((1+2)) C'; try bb-pipe '^ *50000' $b sh -c 'cat d/in/many.txt | wc -l'; try bb-sub '^<x y>$' $b sh -c 'a=$(echo x y); echo "<$a>"'; try bb-file 'two' $b sh -c 'echo one > d/new.txt; echo two >> d/new.txt; cat d/new.txt'; try bb-awk '^10$' $b sh -c 'seq 1 4 | awk "{s+=\$1} END {print s}"'; try bb-tar 'many.txt' $b sh -c 'tar cf t.tar d/in && tar tf t.tar'; try bb-gzip 'same' $b sh -c 'gzip -c d/in/many.txt > m.gz && gunzip -c m.gz | cmp - d/in/many.txt && echo same'; try bb-ps 'busybox' $b ps
             (cd d && exec python3 -m http.server 8765 >/dev/null 2>&1) & web=$!; sleep 1; try bb-wget 'needle here' $b wget -q -O - http://127.0.0.1:8765/a.txt; kill $web; fi
           if [ -f jq.exe ]; then echo '{"a":[1,2,{"b":"é"}]}' > j.json; try jq '^"é"$' $r jq.exe '.a[2].b' j.json; IN=j.json try jq-stdin '^3$' $r jq.exe '.a|length'; try jq-math '^1.41421' $r jq.exe -n '2|sqrt'; fi
           if [ -f ninja.exe ]; then mkdir -p n && printf 'rule s\n  command = Z:\\tmp\\w\\small.exe $out\nbuild one: s\nbuild two: s one\n' | sed 's/small.exe/small.exe/' > n/build.ninja; OK=1 try ninja 'small: one' $r ninja.exe -C n; fi
           echo "::notice title=Real programs that work::$good"
+          # (GitHub shows ten things at most, of 4000 letters each)
+          [ ! -s wrong.txt ] || { rm -f wrong.p*; split -C 3300 wrong.txt wrong.p; for f in $(ls wrong.p* | head -6); do echo "::error title=Real programs::$(one < $f)"; echo; done; }
           # Wine's own finished .dlls (LGPL-2.1-or-later), unchanged, out of Ubuntu's package: some sit on top of ours. Nothing of them is kept in the repo.
           (mkdir -p /tmp/wine && cd /tmp/wine && apt-get download libwine >/dev/null 2>&1 && dpkg -x libwine_*.deb . && rm -f *.deb); W=/tmp/wine/usr/lib/x86_64-linux-gnu/wine/x86_64-windows; ls $W | wc -l
           for d in msvcp140 msvcp140_1 msvcp140_2 msvcp140_atomic_wait concrt140 msvcp_win; do [ -f $W/$d.dll ] && needs $d $W/$d.dll; done

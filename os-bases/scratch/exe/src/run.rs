@@ -162,6 +162,20 @@ pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::
     }
 }
 
+/// RTL_USER_PROCESS_PARAMETERS, which the process' block leads to: that its addresses are real ones (8), its three files, its own path and its line.
+pub unsafe fn parameters(old: bool) -> usize {
+    let (p, long) = (room(4096), if old { 4 } else { 8 });
+    let put = |at: usize, v: usize| if old { set(p + at, v as u32) } else { set(p + at, v) };
+    let text = |at: usize, t: &str| { let n = w(t).len() * 2; set(p + at, n as u16); set(p + at + 2, n as u16 + 2); put(at + long, keep_w(t) as usize); };
+    set(p, 4096u32);
+    set(p + 4, 4096u32);
+    set(p + 8, 1u32);
+    for (i, h) in crate::file::three().into_iter().enumerate() { put(if old { 0x18 } else { 0x20 } + i * long, h); }
+    text(if old { 0x38 } else { 0x60 }, &path::show(&about().file));
+    text(if old { 0x40 } else { 0x70 }, &about().line);
+    p
+}
+
 /// The line Windows would have started it with.
 pub fn line(args: &[String]) -> String {
     args.iter().map(|a| {
@@ -233,6 +247,7 @@ pub fn start(file: &Path, args: &[String]) -> ! {
         set(p + 0x11c, 0u32);
         set(p + 0x120, 22631u16);
         set(p + 0x124, 2u32);
+        set(p + 0x20, parameters(false));
         crate::old::process(base);
         thread_rooms();
         pe::tell(Some(&new), 1);

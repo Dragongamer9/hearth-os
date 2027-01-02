@@ -240,6 +240,7 @@ mod rest {
         fn vswprintf_s(to: Text, n: usize, f: Text, a: Args) -> i32 { crt::into16(to, n, &fmt::format(&crt::a16(f), a, true), false) }
         fn vwprintf(f: Text, a: Args) -> i32 { crt::vfwprintf(crt::__acrt_iob_func(1), f, a) }
 
+        fn terminate() { crt::abort() }
         fn _invalid_parameter_noinfo() {}
         fn _invalid_parameter_noinfo_noreturn() { crt::abort() }
         fn _invalid_parameter(a: usize, b: usize, c: usize, d: u32, e: usize) {}

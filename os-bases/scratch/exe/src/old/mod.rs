@@ -453,6 +453,7 @@ pub unsafe fn process(base: usize) {
     if !on() { return }
     let p = peb();
     set(p + 0x08, base as u32);
+    set(p + 0x10, run::parameters(true) as u32);
     set(p + 0x18, crate::k32::HEAP as u32);
     set(p + 0x64, std::thread::available_parallelism().map_or(1, |n| n.get()).min(32) as u32);
     set(p + 0xa4, 10u32);
