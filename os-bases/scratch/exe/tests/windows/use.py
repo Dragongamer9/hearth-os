@@ -239,6 +239,7 @@ def veil(h):
     mix = lambda c, a: tuple(round(c[i] * a / 255 + brown[i] * (255 - a) / 255) for i in range(3))
     blue = (0, 120, 200)
     for kind, middle, corner, stops in (("half", mix((200, 0, 0), 128), mix((200, 0, 0), 128), "both"), ("hole", brown, blue, "corner"), ("disc", mix((255, 255, 255), 200), brown, "middle"), ("shape", blue, brown, "middle")):
+        h("move 20 20")                     # (the arrow of the one before would be on the picture)
         p = Program("veil.exe", kind)
         w = p.window(f"See-through {kind}")
         if not w:
