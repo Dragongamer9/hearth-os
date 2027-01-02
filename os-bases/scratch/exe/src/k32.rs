@@ -185,7 +185,7 @@ fn expanded(t: &str) -> String {
 static TLS: Mutex<Vec<bool>> = Mutex::new(Vec::new());
 static LATE: Mutex<Vec<Option<usize>>> = Mutex::new(Vec::new());
 thread_local! { static MORE: std::cell::RefCell<HashMap<u32, usize>> = std::cell::RefCell::new(HashMap::new()); static FLS: std::cell::RefCell<HashMap<u32, usize>> = std::cell::RefCell::new(HashMap::new()); }
-unsafe fn slot(n: u32) -> *mut usize { (run::teb() + 0x1480) as *mut usize }
+unsafe fn slot() -> *mut usize { (run::teb() + 0x1480) as *mut usize }
 static ALONE: AtomicUsize = AtomicUsize::new(0);
 
 fn module(name: &str) -> usize {
@@ -365,8 +365,8 @@ win! {
 
     fn TlsAlloc() -> u32 { let mut t = TLS.lock().unwrap(); let i = t.iter().position(|x| !x).unwrap_or(t.len()); if i == t.len() { t.push(true); } else { t[i] = true; } drop(t); TlsSetValue(i as u32, 0); i as u32 }
     fn TlsFree(n: u32) -> i32 { match TLS.lock().unwrap().get_mut(n as usize) { Some(x) => { *x = false; 1 } None => { set_error(err::PARAMETER); 0 } } }
-    fn TlsGetValue(n: u32) -> usize { set_error(0); if n < 64 { *slot(n).add(n as usize) } else { MORE.with(|m| m.borrow().get(&n).copied().unwrap_or(0)) } }
-    fn TlsSetValue(n: u32, v: usize) -> i32 { if n < 64 { *slot(n).add(n as usize) = v; } else { MORE.with(|m| m.borrow_mut().insert(n, v)); } 1 }
+    fn TlsGetValue(n: u32) -> usize { set_error(0); if n < 64 { *slot().add(n as usize) } else { MORE.with(|m| m.borrow().get(&n).copied().unwrap_or(0)) } }
+    fn TlsSetValue(n: u32, v: usize) -> i32 { if n < 64 { *slot().add(n as usize) = v; } else { MORE.with(|m| m.borrow_mut().insert(n, v)); } 1 }
     fn FlsAlloc(f: usize) -> u32 { let mut t = LATE.lock().unwrap(); t.push(Some(f)); t.len() as u32 - 1 }
     fn FlsFree(n: u32) -> i32 { 1 }
     fn FlsGetValue(n: u32) -> usize { set_error(0); FLS.with(|m| m.borrow().get(&n).copied().unwrap_or(0)) }

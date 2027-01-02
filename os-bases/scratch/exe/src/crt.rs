@@ -225,7 +225,7 @@ maths! { sin sin, cos cos, tan tan, asin asin, acos acos, atan atan, sinh sinh, 
 mod mf { extern "C" { pub fn sinf(x: f32) -> f32; pub fn cosf(x: f32) -> f32; pub fn tanf(x: f32) -> f32; pub fn sqrtf(x: f32) -> f32; pub fn floorf(x: f32) -> f32; pub fn ceilf(x: f32) -> f32; pub fn expf(x: f32) -> f32; pub fn logf(x: f32) -> f32; pub fn powf(x: f32, y: f32) -> f32; pub fn fmodf(x: f32, y: f32) -> f32; pub fn roundf(x: f32) -> f32; pub fn atan2f(x: f32, y: f32) -> f32; } }
 
 pub fn find(n: &str) -> Option<usize> { main::find(n).or_else(|| maths::find(n)) }
-pub use main::*;
+use main::*;
 mod main {
     use super::*;
     win! {
@@ -490,7 +490,7 @@ mod main {
     fn time(p: *mut i64) -> i64 { let t = libc::time(std::ptr::null_mut()); if !p.is_null() { *p = t; } t }
     fn _time64(p: *mut i64) -> i64 { time(p) }
     fn _time32(p: *mut i32) -> i32 { let t = libc::time(std::ptr::null_mut()) as i32; if !p.is_null() { *p = t; } t }
-    fn clock() -> i32 { (libc::clock() / 1000) as i32 }
+    fn clock() -> i32 { { let mut t: libc::timespec = std::mem::zeroed(); libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut t); (t.tv_sec * 1000 + t.tv_nsec / 1_000_000) as i32 } }
     fn difftime(a: i64, b: i64) -> f64 { (a - b) as f64 }
     fn _difftime64(a: i64, b: i64) -> f64 { (a - b) as f64 }
     fn localtime(t: *const i64) -> *mut u8 { tm(*t, true, my_tm()); my_tm() }
