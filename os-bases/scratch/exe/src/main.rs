@@ -2,7 +2,13 @@
 #[macro_use]
 mod win;
 mod console;
+mod access;
+mod cpp;
 mod crt;
+mod crt_more;
+mod fds;
+mod last;
+mod later;
 mod file;
 mod fmt;
 mod gdi;
@@ -15,6 +21,7 @@ mod registry;
 mod run;
 mod shell;
 mod sync;
+mod system;
 mod unwind;
 mod user;
 

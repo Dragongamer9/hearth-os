@@ -95,6 +95,7 @@ pub unsafe fn leave(code: u32) -> ! {
 
 pub fn end(code: u32) -> ! {
     crate::crt::flush_all();
+    crate::console::put_back();
     unsafe { libc::_exit(code as i32) }
 }
 
@@ -122,9 +123,10 @@ fn say(t: &str) { let t = format!("{t}\n"); unsafe { libc::write(2, t.as_ptr() a
 
 /// An error nobody took: said in words, and where in the program.
 pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
-    let what = match r.code { 0xc000_0005 => format!("it used memory at {:#x} that isn't there", r.info[1]), 0xc000_001d => "it ran something this processor doesn't know".into(), 0xc000_0094 => "it divided by zero".into(), c => format!("error {c:#x}") };
+    let what = match r.code { 0xc000_0005 => format!("it used memory at {:#x} that isn't there", r.info[1]), 0xc000_001d => "it ran something this processor doesn't know".into(), 0xc000_0094 => "it divided by zero".into(), c => unsafe { crate::cpp::said(r) }.unwrap_or_else(|| format!("error {c:#x}")) };
     let at = pe::MODULES.try_lock().ok().and_then(|m| m.iter().find(|m| ip >= m.base && ip < m.base + m.size).map(|m| format!("{}+{:#x}", m.name, ip - m.base))).unwrap_or_else(|| format!("{ip:#x}, in our runner"));
     crate::crt::flush_all();
+    crate::console::put_back();
     say(&format!("{} stopped working: {what} ({at})", name()));
     unsafe { libc::_exit(r.code as i32) }
 }

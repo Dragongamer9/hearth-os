@@ -25,14 +25,40 @@ pub enum Thing {
     Count(Mutex<(i32, i32)>),
     Thread(Arc<Thread>),
     Program(Program),
+    Other(Box<dyn Other>),
+}
+/// What only one part knows more about: a timer, a queue, a list of programs.
+pub trait Other: std::any::Any + Send + Sync {
+    fn ready(&self, _take: bool) -> bool { true }
+    /// When nobody rings for it: how soon it's worth looking again.
+    fn again(&self) -> Option<Duration> { None }
+}
+/// The one behind a handle, when it's of that kind.
+pub fn other<T: Other, R>(h: Handle, f: impl FnOnce(&T) -> R) -> Option<R> {
+    let t = get(h);
+    if let Some(Thing::Other(o)) = t.as_deref() { if let Some(x) = (&**o as &dyn std::any::Any).downcast_ref::<T>() { return Some(f(x)) } }
+    set_error(err::HANDLE);
+    None
 }
 
 static THINGS: Mutex<Vec<Option<Arc<Thing>>>> = Mutex::new(Vec::new());
 static NAMED: Mutex<Vec<(String, std::sync::Weak<Thing>)>> = Mutex::new(Vec::new());
 
-fn give(t: Arc<Thing>) -> Handle {
+/// The first three are what it was started with; after them what the program that started it lets it have, under the same numbers.
+fn first(all: &mut Vec<Option<Arc<Thing>>>) {
+    if !all.is_empty() { return }
+    all.extend(crate::file::standard().map(|f| Some(Arc::new(Thing::File(f)))));
+    for (h, t) in crate::file::left_to_us() { let i = h / 4 - 1; if i >= all.len() { all.resize(i + 1, None); } all[i] = Some(Arc::new(t)); LEFT.lock().unwrap().push(h); }
+}
+/// The ones a program that's started from here gets too.
+static LEFT: Mutex<Vec<Handle>> = Mutex::new(Vec::new());
+pub fn leave_to(h: Handle, yes: bool) { let mut l = LEFT.lock().unwrap(); l.retain(|x| *x != h); if yes { l.push(h); } }
+/// SECURITY_ATTRIBUTES says whether it's for those too.
+pub unsafe fn with_sec(h: Handle, sec: usize) -> Handle { if sec != 0 && h != 0 && h != BAD && *((sec + 16) as *const i32) != 0 { leave_to(h, true); } h }
+
+pub fn give(t: Arc<Thing>) -> Handle {
     let mut all = THINGS.lock().unwrap();
-    if all.is_empty() { all.extend(crate::file::standard().map(|f| Some(Arc::new(Thing::File(f))))); }
+    first(&mut all);
     let i = all.iter().skip(3).position(Option::is_none).map_or(all.len(), |i| i + 3);
     if i == all.len() { all.push(Some(t)); } else { all[i] = Some(t); }
     (i + 1) * 4
@@ -40,11 +66,12 @@ fn give(t: Arc<Thing>) -> Handle {
 pub fn add(t: Thing) -> Handle { give(Arc::new(t)) }
 pub fn get(h: Handle) -> Option<Arc<Thing>> {
     let mut all = THINGS.lock().unwrap();
-    if all.is_empty() { all.extend(crate::file::standard().map(|f| Some(Arc::new(Thing::File(f))))); }
+    first(&mut all);
     if h == 0 || h % 4 != 0 { return None }
     all.get(h / 4 - 1)?.clone()
 }
-fn close(h: Handle) -> bool {
+pub fn close(h: Handle) -> bool {
+    leave_to(h, false);
     let gone = THINGS.lock().unwrap().get_mut((h / 4).wrapping_sub(1)).filter(|_| h % 4 == 0).and_then(Option::take);
     gone.is_some()
 }
@@ -59,6 +86,9 @@ pub fn named(name: String, make: impl FnOnce() -> Thing) -> Handle {
     n.push((name, Arc::downgrade(&t)));
     give(t)
 }
+
+/// The one of that name that's there already.
+pub fn known(name: &str) -> Handle { let t = NAMED.lock().unwrap().iter().find(|x| x.0 == name).and_then(|x| x.1.upgrade()); match t { Some(t) => give(t), None => { set_error(err::NOT_FOUND); 0 } } }
 
 // ---- memory
 fn prot(p: u32) -> i32 {
@@ -172,7 +202,7 @@ pub fn env_set(k: &str, v: Option<String>) {
     let at = e.iter().position(|x| x.0.eq_ignore_ascii_case(k));
     match (at, v) { (Some(i), Some(v)) => e[i].1 = v, (Some(i), None) => { e.remove(i); } (None, Some(v)) => e.push((k.into(), v)), _ => {} }
 }
-fn expanded(t: &str) -> String {
+pub fn expanded(t: &str) -> String {
     let (mut out, mut rest) = (String::new(), t);
     while let Some(i) = rest.find('%') {
         let Some(j) = rest[i + 1..].find('%') else { break };
@@ -214,7 +244,7 @@ unsafe fn function(h: usize, name: *const u8) -> usize {
 }
 
 /// Another program: a Windows one the way this one runs, in the same space.
-unsafe fn start_program(app: String, line: String, folder: String, env: Option<Vec<(String, String)>>, std: Option<[Handle; 3]>, out: *mut usize) -> i32 {
+unsafe fn start_program(app: String, line: String, folder: String, env: Option<Vec<(String, String)>>, std: Option<[Handle; 3]>, inherit: bool, out: *mut usize) -> i32 {
     let args = run::apart(&line);
     let program = if app.is_empty() { args.first().cloned().unwrap_or_default() } else { app };
     let mut file = path::real(&program);
@@ -226,10 +256,12 @@ unsafe fn start_program(app: String, line: String, folder: String, env: Option<V
     if let Ok(s) = std::env::var("BRACKHORN_SPACE") { c.env("BRACKHORN_SPACE", s); } else { c.env("BRACKHORN_SPACE", path::real("C:\\").parent().unwrap_or(std::path::Path::new("/"))); }
     for (k, v) in env.unwrap_or_else(env_all) { if !k.is_empty() && !k.contains(['=', '\0']) && !k.eq_ignore_ascii_case("path") && !v.contains('\0') { c.env(k, v); } }
     if !folder.is_empty() { c.current_dir(path::real(&folder)); }
-    if let Some(h) = std {
-        let io = |h: Handle| match get(h).as_deref() { Some(Thing::File(f)) => f.file.try_clone().map(std::process::Stdio::from).unwrap_or_else(|_| std::process::Stdio::null()), _ => std::process::Stdio::null() };
-        c.stdin(io(h[0])).stdout(io(h[1])).stderr(io(h[2]));
-    }
+    let h = std.unwrap_or_else(crate::file::three);
+    let io = |h: Handle| match get(h).as_deref() { Some(Thing::File(f)) => f.file.try_clone().map(std::process::Stdio::from).unwrap_or_else(|_| std::process::Stdio::null()), _ => std::process::Stdio::null() };
+    c.stdin(io(h[0])).stdout(io(h[1])).stderr(io(h[2]));
+    let mut kept = Vec::new();
+    let left = LEFT.lock().unwrap().clone();
+    if inherit { crate::file::leave(&left, &mut c, &mut kept); }
     match c.spawn() {
         Ok(child) => {
             let id = child.id();
@@ -258,8 +290,6 @@ unsafe fn env_block<T: Copy + Into<u32>>(p: *const T) -> Option<Vec<(String, Str
 /// The three files a program is started with, when it's started with its own.
 unsafe fn std_of(si: *const u8) -> Option<[Handle; 3]> { (*(si.add(60) as *const u32) & 0x100 != 0).then(|| [*(si.add(80) as *const usize), *(si.add(88) as *const usize), *(si.add(96) as *const usize)]) }
 
-static ENDS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
-
 /// How long a text is when it's said with -1, its end included.
 unsafe fn len_of<T: Copy + PartialEq + Default>(p: *const T, n: i32) -> usize { if n >= 0 { return n as usize } let mut i = 0; while *p.add(i) != T::default() { i += 1; } i + 1 }
 /// A text in another way of writing it: UTF-8 is what we have for every "ANSI" one, apart from the old Western one.
@@ -278,7 +308,7 @@ fn kinds(c: u16) -> u16 {
 }
 /// What went wrong, in words.
 pub fn words(e: u32) -> String {
-    match e { 0 => "The operation completed successfully.", 2 => "The system cannot find the file specified.", 3 => "The system cannot find the path specified.", 5 => "Access is denied.", 6 => "The handle is invalid.", 8 => "Not enough memory resources are available to process this command.", 32 => "The process cannot access the file because it is being used by another process.", 80 => "The file exists.", 87 => "The parameter is incorrect.", 109 => "The pipe has been ended.", 112 => "There is not enough space on the disk.", 126 => "The specified module could not be found.", 127 => "The specified procedure could not be found.", 145 => "The directory is not empty.", 183 => "Cannot create a file when that file already exists.", 267 => "The directory name is invalid.", _ => return format!("Error {e}.") }.into()
+    match e { 0 => "The operation completed successfully.", 2 => "The system cannot find the file specified.", 3 => "The system cannot find the path specified.", 5 => "Access is denied.", 6 => "The handle is invalid.", 8 => "Not enough memory resources are available to process this command.", 32 => "The process cannot access the file because it is being used by another process.", 80 => "The file exists.", 87 => "The parameter is incorrect.", 109 => "The pipe has been ended.", 112 => "There is not enough space on the disk.", 126 => "The specified module could not be found.", 127 => "The specified procedure could not be found.", 38 => "Reached the end of the file.", 50 => "The request is not supported.", 145 => "The directory is not empty.", 183 => "Cannot create a file when that file already exists.", 267 => "The directory name is invalid.", _ => return format!("Error {e}.") }.into()
 }
 unsafe fn message(flags: u32, from: *const u16, id: u32, args: *const usize) -> Option<String> {
     let t = if flags & 0x400 != 0 { wide(from) } else if flags & 0x1000 != 0 { words(id) + "\r\n" } else { set_error(317); return None };
@@ -306,20 +336,20 @@ win! {
     fn SetLastError(e: u32) { set_error(e) }
     fn CloseHandle(h: Handle) -> i32 { if h >= BAD - 5 || close(h) { 1 } else { set_error(err::HANDLE); 0 } }
     fn DuplicateHandle(from: Handle, h: Handle, to: Handle, out: *mut Handle, access: u32, inherit: i32, how: u32) -> i32 {
-        let t = match get(h) { Some(t) => t, None if h >= BAD - 5 => { *out = h; return 1 } None => { set_error(err::HANDLE); return 0 } };
+        let t = match get(h) { Some(t) => t, None if h == BAD => crate::system::ourselves(), None if h >= BAD - 5 => { *out = h; return 1 } None => { set_error(err::HANDLE); return 0 } };
         if how & 1 != 0 { close(h); }
-        if !out.is_null() { *out = give(t); }
+        if !out.is_null() { *out = give(t); leave_to(*out, inherit != 0); }
         1
     }
-    fn GetHandleInformation(h: Handle, f: *mut u32) -> i32 { *f = 0; get(h).is_some() as i32 }
-    fn SetHandleInformation(h: Handle, mask: u32, f: u32) -> i32 { 1 }
+    fn GetHandleInformation(h: Handle, f: *mut u32) -> i32 { *f = LEFT.lock().unwrap().contains(&h) as u32; get(h).is_some() as i32 }
+    fn SetHandleInformation(h: Handle, mask: u32, f: u32) -> i32 { if get(h).is_none() { set_error(err::HANDLE); return 0 } if mask & 1 != 0 { leave_to(h, f & 1 != 0); } 1 }
 
     fn ExitProcess(code: u32) { run::end(code) }
-    fn TerminateProcess(h: Handle, code: u32) -> i32 { match get(h).as_deref() { Some(Thing::Program(p)) => { let _ = p.child.lock().unwrap().kill(); 1 } _ => run::end(code) } }
-    fn GetExitCodeProcess(h: Handle, c: *mut u32) -> i32 { *c = match get(h).as_deref() { Some(Thing::Program(p)) => if p.ended() { p.code.lock().unwrap().unwrap_or(0) } else { 259 }, _ => 259 }; 1 }
+    fn TerminateProcess(h: Handle, code: u32) -> i32 { match get(h).as_deref() { Some(Thing::Program(p)) => { let _ = p.child.lock().unwrap().kill(); 1 } Some(_) => crate::system::stop(h), None if h == BAD => run::end(code), None => { set_error(err::HANDLE); 0 } } }
+    fn GetExitCodeProcess(h: Handle, c: *mut u32) -> i32 { *c = match get(h).as_deref() { Some(Thing::Program(p)) => if p.ended() { p.code.lock().unwrap().unwrap_or(0) } else { 259 }, Some(_) => crate::system::ended_with(h), _ => 259 }; 1 }
     fn GetCurrentProcess() -> Handle { BAD }
     fn GetCurrentProcessId() -> u32 { std::process::id() }
-    fn GetProcessId(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Program(p)) => p.id, _ => std::process::id() } }
+    fn GetProcessId(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Program(p)) => p.id, Some(_) => crate::system::id_of(h), _ => std::process::id() } }
     fn GetCurrentThread() -> Handle { BAD - 1 }
     fn GetCurrentThreadId() -> u32 { run::teb_u32(0x48, None) }
     fn GetThreadId(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Thread(t)) => t.id.load(SeqCst), _ => run::teb_u32(0x48, None) } }
@@ -331,8 +361,8 @@ win! {
     fn DebugBreak() { run::end(0x8000_0003) }
     fn OutputDebugStringA(t: *const u8) {}
     fn OutputDebugStringW(t: *const u16) {}
-    fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut usize) -> i32 { start_program(wide(app), wide(line), wide(dir), if flags & 0x400 != 0 { env_block(env) } else { env_block(env as *const u8) }, std_of(si), out) }
-    fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut usize) -> i32 { start_program(narrow(app), narrow(line), narrow(dir), env_block(env), std_of(si), out) }
+    fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut usize) -> i32 { start_program(wide(app), wide(line), wide(dir), if flags & 0x400 != 0 { env_block(env) } else { env_block(env as *const u8) }, std_of(si), inherit != 0, out) }
+    fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut usize) -> i32 { start_program(narrow(app), narrow(line), narrow(dir), env_block(env), std_of(si), inherit != 0, out) }
 
     fn CreateThread(sec: usize, stack: usize, f: usize, with: usize, flags: u32, id: *mut u32) -> Handle {
         let t = Arc::new(Thread { ended: Mutex::new(None), id: AtomicU32::new(0), gate: (Mutex::new((flags & 4 != 0) as u32), std::sync::Condvar::new()) });
@@ -359,7 +389,7 @@ win! {
     fn SetThreadStackGuarantee(n: *mut u32) -> i32 { 1 }
     fn SwitchToThread() -> i32 { std::thread::yield_now(); 1 }
     fn Sleep(ms: u32) { if ms == 0 { std::thread::yield_now() } else if ms == u32::MAX { loop { std::thread::park() } } else { std::thread::sleep(Duration::from_millis(ms as u64)) } }
-    fn SleepEx(ms: u32, alert: i32) -> u32 { Sleep(ms); 0 }
+    fn SleepEx(ms: u32, alert: i32) -> u32 { if alert != 0 && crate::later::called() { return 192 } Sleep(ms); 0 }
 
     fn TlsAlloc() -> u32 { let mut t = TLS.lock().unwrap(); let i = t.iter().position(|x| !x).unwrap_or(t.len()); if i == t.len() { t.push(true); } else { t[i] = true; } drop(t); TlsSetValue(i as u32, 0); i as u32 }
     fn TlsFree(n: u32) -> i32 { match TLS.lock().unwrap().get_mut(n as usize) { Some(x) => { *x = false; 1 } None => { set_error(err::PARAMETER); 0 } } }
@@ -435,15 +465,7 @@ win! {
     fn SystemTimeToFileTime(p: *const Parts, t: *mut u64) -> i32 { t.write_unaligned(joined(&*p)); 1 }
     fn FileTimeToLocalFileTime(a: *const u64, b: *mut u64) -> i32 { b.write_unaligned(joined(&split(true, a.read_unaligned()))); 1 }
     fn SystemTimeToTzSpecificLocalTime(z: usize, a: *const Parts, b: *mut Parts) -> i32 { *b = split(true, joined(&*a)); 1 }
-    fn GetTimeZoneInformation(z: *mut u8) -> u32 {
-        std::ptr::write_bytes(z, 0, 172);
-        let t = libc::time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        *(z as *mut i32) = -(tm.tm_gmtoff / 60) as i32 + if tm.tm_isdst > 0 { 60 } else { 0 };
-        *(z.add(168) as *mut i32) = -60;
-        if tm.tm_isdst > 0 { 2 } else { 1 }
-    }
+    fn GetTimeZoneInformation(z: *mut u8) -> u32 { crate::system::zone(None, z) }
     fn QueryPerformanceCounter(c: *mut i64) -> i32 { *c = since_start(libc::CLOCK_MONOTONIC).as_nanos() as i64 / 100; 1 }
     fn QueryPerformanceFrequency(c: *mut i64) -> i32 { *c = 10_000_000; 1 }
     fn GetTickCount() -> u32 { since_start(libc::CLOCK_BOOTTIME).as_millis() as u32 }
@@ -458,7 +480,7 @@ win! {
 
     fn GetCommandLineW() -> *const u16 { static P: AtomicUsize = AtomicUsize::new(0); if P.load(SeqCst) == 0 { P.store(keep_w(&run::about().line) as usize, SeqCst); } P.load(SeqCst) as _ }
     fn GetCommandLineA() -> *const u8 { static P: AtomicUsize = AtomicUsize::new(0); if P.load(SeqCst) == 0 { P.store(keep_a(&run::about().line) as usize, SeqCst); } P.load(SeqCst) as _ }
-    fn GetStartupInfoW(p: *mut u8) { std::ptr::write_bytes(p, 0, 104); *(p as *mut u32) = 104; for i in 0..3 { *(p.add(80 + i * 8) as *mut usize) = (i + 1) * 4; } }
+    fn GetStartupInfoW(p: *mut u8) { std::ptr::write_bytes(p, 0, 104); *(p as *mut u32) = 104; for (i, h) in crate::file::three().into_iter().enumerate() { *(p.add(80 + i * 8) as *mut usize) = h; } }
     fn GetStartupInfoA(p: *mut u8) { GetStartupInfoW(p) }
     fn GetEnvironmentVariableW(k: *const u16, to: *mut u16, n: u32) -> u32 { match env_get(&wide(k)) { Some(v) => { set_error(0); put(&w(&v), to, n as usize) } None => { set_error(err::NO_ENV); 0 } } }
     fn GetEnvironmentVariableA(k: *const u8, to: *mut u8, n: u32) -> u32 { match env_get(&narrow(k)) { Some(v) => { set_error(0); put(v.as_bytes(), to, n as usize) } None => { set_error(err::NO_ENV); 0 } } }
@@ -587,52 +609,4 @@ win! {
     fn lstrcatW(to: *mut u16, t: *const u16) -> *mut u16 { std::ptr::copy(t, to.add(len_of(to, -1) - 1), len_of(t, -1)); to }
     fn MulDiv(a: i32, b: i32, c: i32) -> i32 { if c == 0 { return -1 } let p = a as i64 * b as i64; let h = c as i64 / 2; ((if (p < 0) == (c < 0) { p + h } else { p - h }) / c as i64) as i32 }
     fn Beep(a: u32, b: u32) -> i32 { 1 }
-
-    fn GetConsoleMode(h: Handle, m: *mut u32) -> i32 { match get(h).as_deref() { Some(Thing::File(f)) if f.screen() => { *m = if h == 4 { 0x1f7 } else { 7 }; 1 } _ => { set_error(err::HANDLE); 0 } } }
-    fn SetConsoleMode(h: Handle, m: u32) -> i32 { match get(h).as_deref() { Some(Thing::File(f)) if f.screen() => 1, _ => { set_error(err::HANDLE); 0 } } }
-    fn GetConsoleCP() -> u32 { 65001 }
-    fn GetConsoleOutputCP() -> u32 { 65001 }
-    fn SetConsoleCP(p: u32) -> i32 { 1 }
-    fn SetConsoleOutputCP(p: u32) -> i32 { 1 }
-    fn SetConsoleCtrlHandler(f: usize, on: i32) -> i32 { let mut e = ENDS.lock().unwrap(); e.push(f); 1 }
-    fn SetConsoleTitleW(t: *const u16) -> i32 { 1 }
-    fn SetConsoleTitleA(t: *const u8) -> i32 { 1 }
-    fn GetConsoleWindow() -> Handle { 0 }
-    fn AllocConsole() -> i32 { 1 }
-    fn FreeConsole() -> i32 { 1 }
-    fn AttachConsole(p: u32) -> i32 { set_error(err::DENIED); 0 }
-    fn SetConsoleTextAttribute(h: Handle, a: u16) -> i32 {
-        // (the same eight colors, in the order Linux counts them)
-        if let Some(Thing::File(f)) = get(h).as_deref() { if f.screen() {
-            let c = |n: u16| (n & 1) << 2 | n & 2 | (n & 4) >> 2;
-            let t = if a & 0xff == 7 { "\x1b[0m".to_string() } else { format!("\x1b[0;{};{}m", c(a) + if a & 8 != 0 { 90 } else { 30 }, if a & 0xf0 == 0 { 49 } else { c(a >> 4) + if a & 0x80 != 0 { 100 } else { 40 } }) };
-            let _ = std::io::Write::write_all(&mut &f.file, t.as_bytes());
-        } }
-        1
-    }
-    fn GetConsoleScreenBufferInfo(h: Handle, p: *mut i16) -> i32 {
-        let Some(t) = get(h) else { set_error(err::HANDLE); return 0 };
-        let Thing::File(f) = &*t else { set_error(err::HANDLE); return 0 };
-        let mut s: libc::winsize = std::mem::zeroed();
-        if libc::ioctl(std::os::fd::AsRawFd::as_raw_fd(&f.file), libc::TIOCGWINSZ, &mut s) != 0 { set_error(err::HANDLE); return 0 }
-        let (x, y) = (s.ws_col.max(1) as i16, s.ws_row.max(1) as i16);
-        for (i, v) in [x, y, 0, 0, 7, 0, 0, x - 1, y - 1, x, y].into_iter().enumerate() { *p.add(i) = v; }
-        1
-    }
-    fn WriteConsoleW(h: Handle, t: *const u16, n: u32, done: *mut u32, x: usize) -> i32 {
-        let Some(Thing::File(f)) = get(h).as_deref().map(|t| t as *const Thing).map(|t| &*t) else { set_error(err::HANDLE); return 0 };
-        let s = String::from_utf16_lossy(std::slice::from_raw_parts(t, n as usize));
-        if !done.is_null() { *done = n; }
-        ok(std::io::Write::write_all(&mut &f.file, s.as_bytes()))
-    }
-    fn WriteConsoleA(h: Handle, t: *const u8, n: u32, done: *mut u32, x: usize) -> i32 { crate::file::WriteFile(h, t, n, done, std::ptr::null_mut()) }
-    fn ReadConsoleW(h: Handle, to: *mut u16, n: u32, done: *mut u32, x: usize) -> i32 {
-        let mut l = String::new();
-        if let Err(e) = std::io::stdin().read_line(&mut l) { set_error(from_io(&e)); return 0 }
-        let v = w(&l.replace('\n', "\r\n"));
-        let m = v.len().min(n as usize);
-        std::ptr::copy_nonoverlapping(v.as_ptr(), to, m);
-        *done = m as u32;
-        1
-    }
 }

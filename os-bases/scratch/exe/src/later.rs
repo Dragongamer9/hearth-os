@@ -1,0 +1,288 @@
+//! What goes on after it was asked for: reads and writes that are waited for later, where it's said that they're done, pipes with a name, and
+//! folders that are watched.
+
+use std::{cell::RefCell, collections::{HashMap, VecDeque}, fs::File, os::{fd::{AsRawFd, FromRawFd, OwnedFd, RawFd}, linux::net::SocketAddrExt, unix::net::{SocketAddr, UnixListener, UnixStream}}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, Ordering::SeqCst}, Arc, Condvar, Mutex, Weak}, time::{Duration, Instant}};
+
+use crate::{file::{self, Open}, k32::{self, Other, Thing}, run, sync, win::*};
+
+// ---- an OVERLAPPED: how it went (0), how much (8), from where (16), the event that's set (24)
+const GOING_ON: usize = 0x103;
+const WRONG: usize = 0xc007_0000;
+static ON_THE_WAY: Mutex<Vec<(usize, usize, Arc<AtomicBool>)>> = Mutex::new(Vec::new());
+
+/// It's done: written down, the event set, and said at the port.
+pub unsafe fn done(o: *mut usize, r: Result<usize, u32>, port: Option<(Arc<Port>, usize)>) {
+    let (n, e) = match r { Ok(n) => (n, 0), Err(e) => (0, e) };
+    let event = *o.add(3);
+    *o.add(1) = n;
+    std::sync::atomic::fence(SeqCst);
+    (o as *mut u64).write_volatile(if e == 0 { 0 } else { (WRONG | e as usize) as u64 });
+    if event & !1 != 0 { sync::set(event & !1); }
+    sync::ring();
+    if let (Some((p, key)), 0) = (port, event & 1) { p.say(n as u32, key, o as usize, e); }
+}
+/// Goes on in a thread of our own, which isn't one of the program's: nothing in `f` may ask for the last error.
+pub unsafe fn begin(f: &Open, o: *mut usize, what: impl FnOnce(&AtomicBool) -> Result<usize, u32> + Send + 'static) -> Result<usize, u32> {
+    (o as *mut u64).write_volatile(GOING_ON as u64);
+    let event = *o.add(3) & !1;
+    if event != 0 { sync::ResetEvent(event); }
+    let (stop, at, port) = (Arc::new(AtomicBool::new(false)), o as usize, f.port.lock().unwrap().clone());
+    ON_THE_WAY.lock().unwrap().push((at, f as *const Open as usize, stop.clone()));
+    std::thread::spawn(move || {
+        let r = what(&stop);
+        ON_THE_WAY.lock().unwrap().retain(|x| !Arc::ptr_eq(&x.2, &stop));
+        unsafe { done(at as *mut usize, r, port) }
+    });
+    Err(997)
+}
+/// Until there's something to read, or it's called off.
+pub fn until(f: &File, what: i16, stop: &AtomicBool) -> Result<(), u32> {
+    loop {
+        if stop.load(SeqCst) { return Err(995) }
+        let mut p = libc::pollfd { fd: f.as_raw_fd(), events: what, revents: 0 };
+        if unsafe { libc::poll(&mut p, 1, 50) } != 0 { return Ok(()) }
+    }
+}
+
+// ---- functions of the program's that it wants called when it waits
+thread_local! { static CALLS: RefCell<VecDeque<(usize, [usize; 3])>> = const { RefCell::new(VecDeque::new()) }; }
+static FOR_OTHERS: Mutex<Vec<(u32, usize, usize)>> = Mutex::new(Vec::new());
+pub fn called() -> bool {
+    let me = run::teb_u32(0x48, None);
+    { let mut o = FOR_OTHERS.lock().unwrap(); let (mine, rest): (Vec<_>, Vec<_>) = o.drain(..).partition(|x| x.0 == me); *o = rest; CALLS.with(|c| c.borrow_mut().extend(mine.into_iter().map(|m| (m.1, [m.2, 0, 0])))); }
+    let mut any = false;
+    while let Some((f, a)) = CALLS.with(|c| c.borrow_mut().pop_front()) { any = true; let f: extern "win64" fn(usize, usize, usize) = unsafe { std::mem::transmute(f) }; f(a[0], a[1], a[2]); }
+    any
+}
+
+// ---- ports
+pub struct Port { said: Mutex<VecDeque<(u32, usize, usize, u32)>>, bell: Condvar }
+impl Port {
+    fn say(&self, n: u32, key: usize, o: usize, e: u32) { self.said.lock().unwrap().push_back((n, key, o, e)); self.bell.notify_one(); }
+    fn next(&self, ms: u32) -> Option<(u32, usize, usize, u32)> {
+        let end = (ms != u32::MAX).then(|| Instant::now() + Duration::from_millis(ms as u64));
+        let mut s = self.said.lock().unwrap();
+        loop {
+            if let Some(x) = s.pop_front() { return Some(x) }
+            s = match end { None => self.bell.wait(s).unwrap(), Some(e) => { let left = e.saturating_duration_since(Instant::now()); if left.is_zero() { return None } self.bell.wait_timeout(s, left).unwrap().0 } };
+        }
+    }
+}
+struct IsPort(Arc<Port>);
+impl Other for IsPort {}
+
+// ---- pipes with a name: Linux's sockets without a place in the file system, which are gone by themselves with who made them
+pub struct Pipe { listen: Arc<Listen>, there: Mutex<bool> }
+struct Listen(UnixListener);
+static PIPES: Mutex<Option<HashMap<String, Weak<Listen>>>> = Mutex::new(None);
+
+pub fn pipe_name(n: &str) -> Option<String> { let n = n.replace('/', "\\"); let l = n.to_lowercase(); l.strip_prefix("\\\\.\\pipe\\").or_else(|| l.strip_prefix("\\\\?\\pipe\\")).map(String::from) }
+fn place(n: &str) -> Option<SocketAddr> {
+    let me = unsafe { libc::getuid() };
+    // (a name can be longer than a socket's: then it's shortened to a number that stands for it)
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for b in n.bytes() { h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3); }
+    SocketAddr::from_abstract_name(if n.len() < 70 { format!("brackhorn-pipe-{me}-{n}") } else { format!("brackhorn-pipe-{me}-{}~{h:x}", n.chars().take(12).collect::<String>()) }).ok()
+}
+/// Whether who's at the other end of it is you: others on this PC have nothing to do here.
+fn mine(fd: RawFd) -> bool { let mut c = libc::ucred { pid: 0, uid: u32::MAX, gid: 0 }; let mut n = size_of::<libc::ucred>() as u32; unsafe { libc::getsockopt(fd, libc::SOL_SOCKET, libc::SO_PEERCRED, &mut c as *mut _ as _, &mut n) == 0 && c.uid == libc::getuid() } }
+
+pub fn open_pipe(n: &str, flags: u32) -> Handle {
+    let Some(a) = place(n) else { set_error(err::NOT_FOUND); return BAD };
+    match UnixStream::connect_addr(&a) {
+        Ok(s) if mine(s.as_raw_fd()) => k32::add(Thing::File(Open { later: flags & 0x4000_0000 != 0, ..Open::of(File::from(OwnedFd::from(s)), PathBuf::new()) })),
+        Ok(_) => { set_error(err::DENIED); BAD }
+        Err(_) => { set_error(err::NOT_FOUND); BAD }
+    }
+}
+fn make_pipe(name: &str, open: u32, mode: u32, sec: usize) -> Handle {
+    let Some(n) = pipe_name(name) else { set_error(123); return BAD };
+    // (ones that keep each message apart aren't here)
+    if mode & 6 != 0 { set_error(50); return BAD }
+    let mut all = PIPES.lock().unwrap();
+    let all = all.get_or_insert_with(HashMap::new);
+    let there = all.get(&n).and_then(Weak::upgrade);
+    if there.is_some() && open & 0x8_0000 != 0 { set_error(err::DENIED); return BAD }
+    let listen = match there { Some(l) => l, None => {
+        let l = match place(&n).ok_or(()).and_then(|a| UnixListener::bind_addr(&a).map_err(|_| ())) { Ok(l) => l, Err(()) => { set_error(err::DENIED); return BAD } };
+        let _ = l.set_nonblocking(true);
+        let l = Arc::new(Listen(l));
+        all.insert(n, Arc::downgrade(&l));
+        l
+    } };
+    let Ok(nothing) = File::open("/dev/null") else { set_error(err::MEMORY); return BAD };
+    unsafe { k32::with_sec(k32::add(Thing::File(Open { later: open & 0x4000_0000 != 0, pipe: Some(Pipe { listen, there: Mutex::new(false) }), ..Open::of(nothing, PathBuf::new()) })), sec) }
+}
+/// Takes who has come to the pipe, when nobody has been taken yet. `wait`: there will be somebody.
+pub fn connected(f: &Open, wait: bool) -> Result<(), u32> { match &f.pipe { None => Ok(()), Some(p) => take(f, p, if wait { None } else { Some(&AtomicBool::new(true)) }) } }
+fn take(f: &Open, p: &Pipe, stop: Option<&AtomicBool>) -> Result<(), u32> {
+    let mut there = p.there.lock().unwrap();
+    while !*there {
+        match p.listen.0.accept() {
+            // (the pipe's own number stays: who has come is put in its place)
+            Ok((s, _)) if mine(s.as_raw_fd()) => { let _ = s.set_nonblocking(false); unsafe { libc::dup3(s.as_raw_fd(), f.file.as_raw_fd(), libc::O_CLOEXEC); } *there = true; }
+            Ok(_) => {}
+            Err(_) if stop.is_some_and(|s| s.load(SeqCst)) => return Err(536),
+            Err(_) => { let mut q = libc::pollfd { fd: p.listen.0.as_raw_fd(), events: libc::POLLIN, revents: 0 }; unsafe { libc::poll(&mut q, 1, 50); } }
+        }
+    }
+    Ok(())
+}
+
+// ---- folders that are watched
+pub struct Looks { fd: File, places: Mutex<HashMap<i32, String>>, left: Mutex<Vec<u8>>, deep: bool, what: u32 }
+impl Looks {
+    fn new(p: &Path, deep: bool, filter: u32) -> Option<Looks> {
+        let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
+        if fd < 0 { return None }
+        let mut what = 0;
+        if filter & 3 != 0 { what |= libc::IN_CREATE | libc::IN_DELETE | libc::IN_MOVE; }
+        if filter & 0x18 != 0 { what |= libc::IN_MODIFY; }
+        if filter & 0x104 != 0 { what |= libc::IN_ATTRIB; }
+        if filter & 0x20 != 0 { what |= libc::IN_ACCESS; }
+        let l = Looks { fd: unsafe { File::from_raw_fd(fd) }, places: Mutex::new(HashMap::new()), left: Mutex::new(Vec::new()), deep, what };
+        l.add(p, "");
+        let any = !l.places.lock().unwrap().is_empty();
+        any.then_some(l)
+    }
+    fn add(&self, p: &Path, name: &str) {
+        let Ok(c) = std::ffi::CString::new(p.as_os_str().as_encoded_bytes()) else { return };
+        // (new folders are always looked for: what happens in them later counts too)
+        let n = unsafe { libc::inotify_add_watch(self.fd.as_raw_fd(), c.as_ptr(), self.what | libc::IN_ONLYDIR | if self.deep { libc::IN_CREATE | libc::IN_MOVED_TO } else { 0 }) };
+        if n < 0 { return }
+        self.places.lock().unwrap().insert(n, name.into());
+        if self.deep { for e in std::fs::read_dir(p).into_iter().flatten().flatten() { if e.file_type().is_ok_and(|t| t.is_dir()) { self.add(&e.path(), &format!("{name}{}\\", e.file_name().to_string_lossy())); } } }
+    }
+    /// The next ones, as FILE_NOTIFY_INFORMATION has them. None that fit, when there were more than there's room for.
+    unsafe fn read(&self, root: &Path, to: usize, room: usize, stop: &AtomicBool) -> Result<usize, u32> {
+        loop {
+            let mut b = std::mem::take(&mut *self.left.lock().unwrap());
+            if b.is_empty() { until(&self.fd, libc::POLLIN, stop)?; b = vec![0; 65536]; let n = libc::read(self.fd.as_raw_fd(), b.as_mut_ptr() as _, b.len()); if n <= 0 { return Err(err::HANDLE) } b.truncate(n as usize); }
+            let (mut at, mut out, mut last) = (0, Vec::<u8>::new(), None::<usize>);
+            while at + 16 <= b.len() {
+                let four = |o: usize| u32::from_le_bytes(b[at + o..at + o + 4].try_into().unwrap());
+                let (wd, mask, len) = (four(0) as i32, four(4), four(12) as usize);
+                let raw = &b[at + 16..at + 16 + len];
+                let name = String::from_utf8_lossy(&raw[..raw.iter().position(|c| *c == 0).unwrap_or(len)]).into_owned();
+                at += 16 + len;
+                if mask & libc::IN_Q_OVERFLOW != 0 { return Ok(0) }
+                let Some(folder) = self.places.lock().unwrap().get(&wd).cloned() else { continue };
+                let whole = format!("{folder}{name}");
+                if self.deep && mask & libc::IN_ISDIR != 0 && mask & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0 { self.add(&root.join(whole.replace('\\', "/")), &format!("{whole}\\")); }
+                if mask & self.what == 0 || name.is_empty() { continue }
+                let action: u32 = if mask & libc::IN_CREATE != 0 { 1 } else if mask & libc::IN_DELETE != 0 { 2 } else if mask & libc::IN_MOVED_FROM != 0 { 4 } else if mask & libc::IN_MOVED_TO != 0 { 5 } else { 3 };
+                let name: Vec<u8> = w(&whole).iter().flat_map(|c| c.to_le_bytes()).collect();
+                let begins = out.len().next_multiple_of(4);
+                if begins + 12 + name.len() > room { return Ok(0) }
+                if let Some(l) = last { out[l..l + 4].copy_from_slice(&((begins - l) as u32).to_le_bytes()); }
+                out.resize(begins, 0);
+                out.extend([0; 4]);
+                out.extend(action.to_le_bytes());
+                out.extend((name.len() as u32).to_le_bytes());
+                out.extend(name);
+                last = Some(begins);
+            }
+            if !out.is_empty() { std::ptr::copy_nonoverlapping(out.as_ptr(), to as *mut u8, out.len()); return Ok(out.len()) }
+        }
+    }
+}
+
+unsafe fn ex(h: Handle, n: u32, o: *mut usize, f: usize, r: Result<usize, u32>) -> i32 {
+    match r { Ok(k) => { CALLS.with(|c| c.borrow_mut().push_back((f, [0, k, o as usize]))); 1 } Err(e @ (err::PIPE | 38)) => { CALLS.with(|c| c.borrow_mut().push_back((f, [e as usize, 0, o as usize]))); 1 } Err(e) => { set_error(e); 0 } }
+}
+
+win! {
+    fn GetOverlappedResult(h: Handle, o: *mut usize, n: *mut u32, wait: i32) -> i32 { GetOverlappedResultEx(h, o, n, if wait != 0 { u32::MAX } else { 0 }, 0) }
+    fn GetOverlappedResultEx(h: Handle, o: *mut usize, n: *mut u32, ms: u32, alert: i32) -> i32 {
+        let t = Instant::now();
+        loop {
+            let s = (o as *const u64).read_volatile() as usize;
+            if s != GOING_ON { *n = *o.add(1) as u32; if s != 0 { set_error(if s & 0xffff_0000 == WRONG { s as u32 & 0xffff } else { RtlNtStatusToDosError(s as u32) }); return 0 } return 1 }
+            if ms != u32::MAX && t.elapsed().as_millis() as u32 >= ms { set_error(if ms == 0 { 996 } else { 258 }); return 0 }
+            sync::listen(20);
+        }
+    }
+    fn CancelIoEx(h: Handle, o: usize) -> i32 {
+        let t = k32::get(h);
+        let Some(Thing::File(f)) = t.as_deref() else { set_error(err::HANDLE); return 0 };
+        let mut any = 0;
+        for x in ON_THE_WAY.lock().unwrap().iter().filter(|x| x.1 == f as *const Open as usize && (o == 0 || x.0 == o)) { x.2.store(true, SeqCst); any = 1; }
+        if any == 0 { set_error(1168); }
+        any
+    }
+    fn CancelIo(h: Handle) -> i32 { CancelIoEx(h, 0); 1 }
+    // (read at once, and said the next time the program waits in a way that lets it be called)
+    fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(h, n, o, f, r) }
+    fn WriteFileEx(h: Handle, from: *const u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::write(h, from, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(h, n, o, f, r) }
+    fn QueueUserAPC(f: usize, thread: Handle, with: usize) -> u32 { let id = k32::GetThreadId(thread); if id == run::teb_u32(0x48, None) { CALLS.with(|c| c.borrow_mut().push_back((f, [with, 0, 0]))); } else { FOR_OTHERS.lock().unwrap().push((id, f, with)); sync::ring(); } 1 }
+
+    fn CreateIoCompletionPort(h: Handle, port: Handle, key: usize, threads: u32) -> Handle {
+        let p = if port != 0 { match k32::other(port, |p: &IsPort| p.0.clone()) { Some(p) => p, None => return 0 } } else { Arc::new(Port { said: Mutex::new(VecDeque::new()), bell: Condvar::new() }) };
+        if h != BAD { let t = k32::get(h); let Some(Thing::File(f)) = t.as_deref() else { set_error(err::HANDLE); return 0 }; *f.port.lock().unwrap() = Some((p.clone(), key)); }
+        if port != 0 { port } else { k32::add(Thing::Other(Box::new(IsPort(p)))) }
+    }
+    fn PostQueuedCompletionStatus(port: Handle, n: u32, key: usize, o: usize) -> i32 { k32::other(port, |p: &IsPort| p.0.say(n, key, o, 0)).is_some() as i32 }
+    fn GetQueuedCompletionStatus(port: Handle, n: *mut u32, key: *mut usize, o: *mut usize, ms: u32) -> i32 {
+        let Some(p) = k32::other(port, |p: &IsPort| p.0.clone()) else { *o = 0; return 0 };
+        let Some((k, ke, at, e)) = p.next(ms) else { *o = 0; set_error(258); return 0 };
+        (*n, *key, *o) = (k, ke, at);
+        if e != 0 { set_error(e); return 0 }
+        1
+    }
+    fn GetQueuedCompletionStatusEx(port: Handle, to: *mut usize, room: u32, had: *mut u32, ms: u32, alert: i32) -> i32 {
+        let Some(p) = k32::other(port, |p: &IsPort| p.0.clone()) else { return 0 };
+        *had = 0;
+        let mut wait = ms;
+        while *had < room { let Some((k, key, at, e)) = p.next(wait) else { break }; let t = to.add(*had as usize * 4); *t = key; *t.add(1) = at; *t.add(2) = if e == 0 { 0 } else { WRONG | e as usize }; *t.add(3) = k as usize; *had += 1; wait = 0; }
+        if *had == 0 { set_error(258); return 0 }
+        1
+    }
+
+    fn CreateNamedPipeW(n: *const u16, open: u32, mode: u32, most: u32, a: u32, b: u32, ms: u32, sec: usize) -> Handle { make_pipe(&wide(n), open, mode, sec) }
+    fn CreateNamedPipeA(n: *const u8, open: u32, mode: u32, most: u32, a: u32, b: u32, ms: u32, sec: usize) -> Handle { make_pipe(&narrow(n), open, mode, sec) }
+    fn ConnectNamedPipe(h: Handle, o: *mut usize) -> i32 {
+        let t = k32::get(h);
+        let Some((f, p)) = (match t.as_deref() { Some(Thing::File(f)) => f.pipe.as_ref().map(|p| (f, p)), _ => None }) else { set_error(err::HANDLE); return 0 };
+        if connected(f, false).is_ok() { set_error(535); return 0 }
+        if !f.later || o.is_null() { return match take(f, p, None) { Ok(()) => 1, Err(e) => { set_error(e); 0 } } }
+        let t = t.clone();
+        if let Err(e) = begin(f, o, move |stop| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; while connected(f, false).is_err() { if stop.load(SeqCst) { return Err(995) } let Some(p) = &f.pipe else { break }; let mut q = libc::pollfd { fd: p.listen.0.as_raw_fd(), events: libc::POLLIN, revents: 0 }; libc::poll(&mut q, 1, 50); } Ok(0) }) { set_error(e); }
+        0
+    }
+    fn DisconnectNamedPipe(h: Handle) -> i32 { file::with(h, 0, |f| { let Some(p) = &f.pipe else { set_error(err::HANDLE); return 0 }; let mut t = p.there.lock().unwrap(); if *t { if let Ok(n) = File::open("/dev/null") { libc::shutdown(f.file.as_raw_fd(), libc::SHUT_RDWR); libc::dup3(n.as_raw_fd(), f.file.as_raw_fd(), libc::O_CLOEXEC); } *t = false; } 1 }) }
+    fn WaitNamedPipeW(n: *const u16, ms: u32) -> i32 {
+        let Some(a) = pipe_name(&wide(n)).and_then(|n| place(&n)) else { set_error(err::NOT_FOUND); return 0 };
+        let name = format!("@{}", String::from_utf8_lossy(a.as_abstract_name().unwrap_or_default()));
+        if std::fs::read_to_string("/proc/net/unix").is_ok_and(|t| t.lines().any(|l| l.ends_with(&name))) { 1 } else { set_error(err::NOT_FOUND); 0 }
+    }
+    fn SetNamedPipeHandleState(h: Handle, mode: *const u32, a: usize, b: usize) -> i32 { file::with(h, 0, |f| { if mode.is_null() { return 1 } if *mode & 2 != 0 { set_error(50); return 0 } let fl = libc::fcntl(f.file.as_raw_fd(), libc::F_GETFL); libc::fcntl(f.file.as_raw_fd(), libc::F_SETFL, if *mode & 1 != 0 { fl | libc::O_NONBLOCK } else { fl & !libc::O_NONBLOCK }); 1 }) }
+
+    fn ReadDirectoryChangesW(h: Handle, to: usize, room: u32, deep: i32, filter: u32, n: *mut u32, o: *mut usize, f: usize) -> i32 {
+        let t = k32::get(h);
+        let Some(Thing::File(d)) = t.as_deref() else { set_error(err::HANDLE); return 0 };
+        let mut l = d.looks.lock().unwrap();
+        if l.is_none() { *l = Looks::new(&d.path, deep != 0, filter).map(Arc::new); }
+        let Some(looks) = l.clone() else { set_error(err::PARAMETER); return 0 };
+        drop(l);
+        if f != 0 { set_error(50); return 0 }
+        let root = d.path.clone();
+        if d.later && !o.is_null() { if let Err(e) = begin(d, o, move |stop| looks.read(&root, to, room as usize, stop)) { if e != 997 { set_error(e); return 0 } } return 1 }
+        match looks.read(&root, to, room as usize, &AtomicBool::new(false)) { Ok(k) => { if !n.is_null() { *n = k as u32; } 1 } Err(e) => { set_error(e); 0 } }
+    }
+
+    // ---- the same underneath, as the kernel's own functions are called
+    fn NtReadFile(h: Handle, event: Handle, f: usize, with: usize, how: *mut usize, to: *mut u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::read(h, to, n as usize, o)) }
+    fn NtWriteFile(h: Handle, event: Handle, f: usize, with: usize, how: *mut usize, what: *const u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::write(h, what, n as usize, o)) }
+    fn RtlNtStatusToDosError(s: u32) -> u32 { match s { 0 => 0, 0x103 => 997, 0xc000_0011 => 38, 0xc000_014b | 0xc000_00b1 => err::PIPE, 0xc000_0008 => err::HANDLE, 0xc000_0022 => err::DENIED, 0xc000_0034 | 0xc000_000f => err::NOT_FOUND, 0xc000_003a => err::PATH, 0xc000_0035 => err::ALREADY, 0xc000_000d => err::PARAMETER, 0xc000_0017 => err::MEMORY, 0xc000_0023 => err::ROOM, 0xc000_007f => err::FULL, 0xc000_0005 => 998, 0xc000_0120 => 995, 0x8000_0005 => 234, 0xc000_0043 => err::SHARING, 0xc000_0101 => err::NOT_EMPTY, 0xc000_00bb => 50, s if s & 0xffff_0000 == WRONG as u32 => s & 0xffff, _ => 317 } }
+}
+unsafe fn wait_for(o: *mut usize) -> Result<usize, u32> { while (o as *const u64).read_volatile() as usize == GOING_ON { sync::listen(20); } match *o { 0 => Ok(*o.add(1)), e => Err(e as u32 & 0xffff) } }
+unsafe fn nt(h: Handle, event: Handle, how: *mut usize, from: *const i64, f: impl FnOnce(*mut usize) -> Result<usize, u32>) -> u32 {
+    let mut own = [0usize, 0, if from.is_null() { 0 } else { *from as usize }, 0];
+    let mut r = f(if from.is_null() && !k32::get(h).is_some_and(|t| matches!(&*t, Thing::File(f) if f.later)) { std::ptr::null_mut() } else { own.as_mut_ptr() });
+    if r == Err(997) { r = wait_for(own.as_mut_ptr()); }
+    let s = match r { Ok(_) => 0, Err(38) => 0xc000_0011, Err(err::PIPE) => 0xc000_014b, Err(err::HANDLE) => 0xc000_0008, Err(err::DENIED) => 0xc000_0022, Err(err::FULL) => 0xc000_007f, Err(e) => WRONG as u32 | e };
+    *how = s as usize;
+    *how.add(1) = r.unwrap_or(0);
+    if event != 0 { sync::set(event); }
+    s
+}

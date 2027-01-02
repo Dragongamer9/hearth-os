@@ -1,41 +1,43 @@
 //! The C library most Windows programs use: msvcrt.dll, and the newer ucrt in its many small .dlls.
 
-use std::{arch::global_asm, fs::{File, OpenOptions}, io::{Read, Seek, SeekFrom, Write}, os::fd::{AsRawFd, FromRawFd}, sync::Mutex};
+use std::{arch::global_asm, fs::File, os::fd::FromRawFd, sync::Mutex};
 
-use crate::{fmt, k32, path, run, win::*};
+use crate::{fds, fmt, k32, path, run, win::*};
 
 // ---- files as the library has them: FILE is 48 bytes the program only passes on
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Room([usize; 6]);
-struct Stream { file: File, out: Vec<u8>, inp: Vec<u8>, at: usize, end: bool, bad: bool, text: bool, screen: bool, std: bool, path: Option<std::path::PathBuf> }
+struct Stream { fd: i32, out: Vec<u8>, inp: Vec<u8>, at: usize, end: bool, bad: bool, text: bool, screen: bool, std: bool, one: bool }
 static mut THREE: [Room; 3] = [Room([0; 6]); 3];
 struct All(Vec<(usize, Stream)>);
 static STREAMS: Mutex<Option<All>> = Mutex::new(None);
 
 fn three() -> usize { &raw mut THREE as usize }
-fn new_stream(file: File, text: bool, std: bool) -> Stream { let screen = unsafe { libc::isatty(file.as_raw_fd()) == 1 }; Stream { file, out: Vec::new(), inp: Vec::new(), at: 0, end: false, bad: false, text, screen, std, path: None } }
+fn new_stream(fd: i32, text: bool, std: bool) -> Stream { Stream { fd, out: Vec::new(), inp: Vec::new(), at: 0, end: false, bad: false, text, screen: fds::screen(fd), std, one: false } }
 fn streams<T>(f: impl FnOnce(&mut Vec<(usize, Stream)>) -> T) -> T {
     let mut s = STREAMS.lock().unwrap();
-    let a = s.get_or_insert_with(|| All((0..3).map(|i| (three() + i * 48, new_stream(unsafe { File::from_raw_fd(libc::fcntl(i as i32, libc::F_DUPFD_CLOEXEC, 10).max(0)) }, true, true))).collect()));
+    let a = s.get_or_insert_with(|| All((0..3).map(|i| (three() + i * 48, new_stream(i as i32, true, true))).collect()));
     f(&mut a.0)
 }
-fn on<T>(f: usize, otherwise: T, go: impl FnOnce(&mut Stream) -> T) -> T { streams(|s| match s.iter_mut().find(|x| x.0 == f) { Some(x) => go(&mut x.1), None => otherwise }) }
+/// Some of a FILE a program looks at itself: how it is (24) and its number (28). What it thinks it can take without asking (8) stays nothing.
+unsafe fn shown(f: usize, s: &Stream) { *((f + 8) as *mut i32) = 0; *((f + 24) as *mut u32) = 0x80 | if s.end && s.at >= s.inp.len() { 0x10 } else { 0 } | if s.bad { 0x20 } else { 0 }; *((f + 28) as *mut i32) = s.fd; }
+fn on<T>(f: usize, otherwise: T, go: impl FnOnce(&mut Stream) -> T) -> T { streams(|s| match s.iter_mut().find(|x| x.0 == f) { Some(x) => { let r = go(&mut x.1); unsafe { shown(f, &x.1); } r } None => otherwise }) }
 
 impl Stream {
-    fn flush(&mut self) -> bool { let r = self.out.is_empty() || (&self.file).write_all(&self.out).is_ok(); self.out.clear(); if !r { self.bad = true; } r }
+    fn flush(&mut self) -> bool { let r = self.out.is_empty() || fds::put(self.fd, &self.out).is_ok(); self.out.clear(); if !r { self.bad = true; } r }
     fn write(&mut self, b: &[u8]) -> bool {
-        if self.at < self.inp.len() { let back = (self.inp.len() - self.at) as i64; let _ = (&self.file).seek(SeekFrom::Current(-back)); }
+        if self.at < self.inp.len() { let back = (self.inp.len() - self.at) as i64; let _ = fds::seek(self.fd, -back, 1); }
         self.inp.clear();
         self.at = 0;
         // (a text file on Windows ends its lines with two characters; a screen or another program here wants one)
         if self.text && !self.std { for c in b { if *c == b'\n' { self.out.push(b'\r'); } self.out.push(*c); } } else { self.out.extend_from_slice(b); }
-        if self.out.len() > 16384 || (self.screen && b.contains(&b'\n')) { self.flush() } else { true }
+        if self.out.len() > 16384 || self.one || (self.screen && b.contains(&b'\n')) { self.flush() } else { true }
     }
     fn fill(&mut self) -> bool {
         self.flush();
         let mut b = vec![0; 16384];
-        let n = match (&self.file).read(&mut b) { Ok(n) => n, Err(_) => { self.bad = true; 0 } };
+        let n = match fds::take(self.fd, &mut b) { Ok(n) => n, Err(_) => { self.bad = true; 0 } };
         b.truncate(n);
         self.inp = b;
         self.at = 0;
@@ -55,19 +57,38 @@ impl Stream {
 pub fn flush_all() { if let Ok(mut s) = STREAMS.try_lock() { if let Some(a) = s.as_mut() { for (_, x) in &mut a.0 { x.flush(); } } } }
 
 /// Programs made with mingw lock a file themselves: behind each FILE that isn't one of the first three is a CRITICAL_SECTION (its _FILEX), empty at first.
-fn add(s: Stream) -> usize { let p = Box::leak(Box::new([0usize; 16])) as *mut [usize; 16] as usize; streams(|a| a.push((p, s))); p }
+fn add(s: Stream) -> usize { let p = Box::leak(Box::new([0usize; 16])) as *mut [usize; 16] as usize; unsafe { shown(p, &s); } streams(|a| a.push((p, s))); p }
 fn open_stream(name: &str, mode: &str) -> usize {
-    let p = path::real(name);
-    let mut o = OpenOptions::new();
-    let more = mode.contains('+');
-    match mode.trim_start().chars().next() { Some('r') => { o.read(true).write(more); } Some('w') => { o.write(true).create(true).truncate(true).read(more); } Some('a') => { o.append(true).create(true).read(more); } _ => { set_errno(libc::EINVAL); return 0 } }
-    if mode.contains('x') { o.create_new(true); }
-    match o.open(&p) { Ok(f) if !p.is_dir() => { let mut s = new_stream(f, !mode.contains('b'), false); s.path = Some(p); add(s) } Ok(_) => { set_errno(libc::EACCES); 0 } Err(e) => { set_errno(e.raw_os_error().unwrap_or(0)); 0 } }
+    let more = if mode.contains('+') { 2 } else { 1 };
+    let how = match mode.trim_start().chars().next() { Some('r') => more & 2, Some('w') => more | 0x300, Some('a') => more | 0x108, _ => { set_errno(libc::EINVAL); return 0 } };
+    if path::real(name).is_dir() { set_errno(libc::EACCES); return 0 }
+    match fds::open(name, how | if mode.contains('x') { 0x400 } else { 0 } | 0x8000) { -1 => 0, fd => add(new_stream(fd, !mode.contains('b'), false)) }
 }
+pub fn of_fd(fd: i32, mode: &str) -> usize { if fds::handle(fd).is_none() { set_errno(libc::EBADF); return 0 } add(new_stream(fd, !mode.contains('b'), false)) }
+/// The same FILE for another file (freopen). "NUL" and the like are what programs without a window of text ask for.
+pub fn again(f: usize, name: &str, mode: &str) -> usize {
+    let new = open_stream(name, mode);
+    if new == 0 { return 0 }
+    streams(|s| {
+        let Some(i) = s.iter().position(|x| x.0 == new) else { return 0 };
+        let n = s.swap_remove(i).1;
+        let Some(x) = s.iter_mut().find(|x| x.0 == f) else { return 0 };
+        x.1.flush();
+        // (it keeps its number: what a program that's started next gets is that one)
+        unsafe { fds::_dup2(n.fd, x.1.fd); }
+        fds::close(n.fd);
+        let fd = x.1.fd;
+        x.1 = Stream { fd, ..n };
+        f
+    })
+}
+/// The program says how the lines of a file end: also for the streams that use it.
+pub fn text(fd: i32, yes: bool) { streams(|s| for (_, x) in s.iter_mut().filter(|x| x.1.fd == fd) { x.text = yes; }) }
+
 fn from_errno(e: i32) -> i32 { match e { libc::ENAMETOOLONG => 38, libc::ENOTEMPTY => 41, libc::ENOSYS => 40, libc::EDEADLK => 36, e => e } }
-fn errno_at() -> *mut i32 { thread_local! { static E: std::cell::Cell<*mut i32> = const { std::cell::Cell::new(std::ptr::null_mut()) }; } E.with(|e| { if e.get().is_null() { e.set(Box::leak(Box::new(0))); } e.get() }) }
-fn set_errno(e: i32) { unsafe { *errno_at() = from_errno(e) } }
-fn kept(r: std::io::Result<()>) -> i32 { match r { Ok(()) => 0, Err(e) => { set_errno(e.raw_os_error().unwrap_or(0)); -1 } } }
+pub fn errno_at() -> *mut i32 { thread_local! { static E: std::cell::Cell<*mut i32> = const { std::cell::Cell::new(std::ptr::null_mut()) }; } E.with(|e| { if e.get().is_null() { e.set(Box::leak(Box::new(0))); } e.get() }) }
+pub fn set_errno(e: i32) { unsafe { *errno_at() = from_errno(e) } }
+pub fn kept(r: std::io::Result<()>) -> i32 { match r { Ok(()) => 0, Err(e) => { set_errno(e.raw_os_error().unwrap_or(0)); -1 } } }
 
 // ---- functions with any number of arguments: a pointer to where they are is all ours need
 macro_rules! many { ($($name:literal => $f:ident),* $(,)?) => {
@@ -78,17 +99,17 @@ macro_rules! many { ($($name:literal => $f:ident),* $(,)?) => {
     }
 } }
 type Args = *const u64;
-unsafe fn a16(p: u64) -> Vec<u16> { let p = p as *const u16; let mut n = 0; while *p.add(n) != 0 { n += 1; } std::slice::from_raw_parts(p, n).to_vec() }
-unsafe fn a8(p: u64) -> Vec<u16> { w(&narrow(p as _)) }
+pub unsafe fn a16(p: u64) -> Vec<u16> { let p = p as *const u16; let mut n = 0; while *p.add(n) != 0 { n += 1; } std::slice::from_raw_parts(p, n).to_vec() }
+pub unsafe fn a8(p: u64) -> Vec<u16> { w(&narrow(p as _)) }
 unsafe fn say(f: usize, b: Vec<u8>) -> i32 { let n = b.len() as i32; if on(f, false, |s| s.write(&b)) { n } else { -1 } }
 /// Into a program's own room. `old`: the old way, which doesn't end a text that just fits, and says -1 for one that doesn't.
-unsafe fn into8(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
+pub unsafe fn into8(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
     let to = to as *mut u8;
     if b.len() < room { std::ptr::copy_nonoverlapping(b.as_ptr(), to, b.len()); *to.add(b.len()) = 0; return b.len() as i32 }
     if !to.is_null() && room > 0 { let n = if old { room } else { room - 1 }; std::ptr::copy_nonoverlapping(b.as_ptr(), to, n.min(b.len())); if !old { *to.add(room - 1) = 0; } }
     if old && b.len() == room { b.len() as i32 } else if old { -1 } else { b.len() as i32 }
 }
-unsafe fn into16(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
+pub unsafe fn into16(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
     let (v, to) = (w(&String::from_utf8_lossy(b)), to as *mut u16);
     if v.len() < room { std::ptr::copy_nonoverlapping(v.as_ptr(), to, v.len()); *to.add(v.len()) = 0; return v.len() as i32 }
     if !to.is_null() && room > 0 { std::ptr::copy_nonoverlapping(v.as_ptr(), to, room - 1); *to.add(room - 1) = 0; }
@@ -144,14 +165,16 @@ pub fn other(n: &str) -> Option<usize> {
         "_wcmdln" => { unsafe { *(word(3) as *mut usize) = if run::ABOUT.get().is_some() { k32::GetCommandLineW() as usize } else { 0 }; } Some(word(3)) }
         "__initenv" => Some(word(4)),
         "__winitenv" => Some(word(5)),
-        "_iob" => Some(three()),
+        "_iob" => { streams(|_| ()); Some(three()) }
+        "_environ" => { unsafe { *(word(6) as *mut usize) = if run::ABOUT.get().is_some() { lists().env } else { 0 }; } Some(word(6)) }
+        "__argv" => { unsafe { *(word(7) as *mut usize) = if run::ABOUT.get().is_some() { lists().argv } else { 0 }; } Some(word(7)) }
         _ => find_many(n),
     }
 }
 
 // ---- the program's line and surroundings, kept for as long as it runs
-struct Kept { argc: i32, argv: usize, wargv: usize, env: usize, wenv: usize }
-fn lists() -> &'static Kept {
+pub struct Kept { pub argc: i32, pub argv: usize, pub wargv: usize, pub env: usize, pub wenv: usize }
+pub fn lists() -> &'static Kept {
     static K: std::sync::OnceLock<Kept> = std::sync::OnceLock::new();
     K.get_or_init(|| {
         let list = |v: Vec<usize>| { let mut v = v; v.push(0); Box::leak(Box::new(v.into_boxed_slice())).as_mut_ptr() as usize };
@@ -165,7 +188,7 @@ fn place(v: usize) -> usize { Box::leak(Box::new(v)) as *mut usize as usize }
 static LAST: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 unsafe fn at_end() { loop { let Some(f) = LAST.lock().unwrap().pop() else { break }; let f: extern "win64" fn() = std::mem::transmute(f); f(); } flush_all(); }
 
-unsafe fn heap_sort(p: *mut u8, n: usize, size: usize, less: impl Fn(*const u8, *const u8) -> bool) {
+pub unsafe fn heap_sort(p: *mut u8, n: usize, size: usize, less: impl Fn(*const u8, *const u8) -> bool) {
     let at = |i: usize| p.add(i * size);
     let sift = |mut i: usize, n: usize| loop {
         let mut c = 2 * i + 1;
@@ -182,17 +205,17 @@ type Compare = extern "win64" fn(*const u8, *const u8) -> i32;
 
 const TM: usize = 36;
 unsafe fn tm(t: i64, local: bool, to: *mut u8) { let mut m: libc::tm = std::mem::zeroed(); if local { libc::localtime_r(&t, &mut m); } else { libc::gmtime_r(&t, &mut m); } std::ptr::copy_nonoverlapping(&m as *const _ as *const u8, to, TM); }
-unsafe fn from_tm(p: *const u8) -> libc::tm { let mut m: libc::tm = std::mem::zeroed(); std::ptr::copy_nonoverlapping(p, &mut m as *mut _ as *mut u8, TM); m }
+pub unsafe fn from_tm(p: *const u8) -> libc::tm { let mut m: libc::tm = std::mem::zeroed(); std::ptr::copy_nonoverlapping(p, &mut m as *mut _ as *mut u8, TM); m }
 unsafe fn my_tm() -> *mut u8 { thread_local! { static T: [u8; 40] = const { [0; 40] }; } T.with(|t| t.as_ptr() as *mut u8) }
 
 static RANDOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
-unsafe fn pos(f: usize) -> i64 { on(f, -1, |s| { s.flush(); (&s.file).stream_position().map_or(-1, |p| p as i64 - (s.inp.len() - s.at) as i64) }) }
-unsafe fn seek(f: usize, by: i64, from: i32) -> i32 { on(f, -1, |s| { s.flush(); let by = if from == 1 { by - (s.inp.len() - s.at) as i64 } else { by }; s.inp.clear(); s.at = 0; s.end = false; if (&s.file).seek(match from { 0 => SeekFrom::Start(by.max(0) as u64), 1 => SeekFrom::Current(by), _ => SeekFrom::End(by) }).is_ok() { 0 } else { -1 } }) }
+unsafe fn pos(f: usize) -> i64 { on(f, -1, |s| { s.flush(); match fds::seek(s.fd, 0, 1) { Ok(p) => p - (s.inp.len() - s.at) as i64, Err(_) => -1 } }) }
+unsafe fn seek(f: usize, by: i64, from: i32) -> i32 { on(f, -1, |s| { s.flush(); let by = if from == 1 { by - (s.inp.len() - s.at) as i64 } else { by }; s.inp.clear(); s.at = 0; s.end = false; if fds::seek(s.fd, by, from).is_ok() { 0 } else { -1 } }) }
 unsafe fn lower(a: *const u8, n: usize) -> i32 { (*a.add(n)).to_ascii_lowercase() as i32 }
 unsafe fn cmp8(a: *const u8, b: *const u8, n: usize) -> i32 { for i in 0..n { let d = lower(a, i) - lower(b, i); if d != 0 || *a.add(i) == 0 { return d } } 0 }
 unsafe fn cmp16(a: *const u16, b: *const u16, n: usize, fold: bool) -> i32 { let l = |c: u16| if fold { char::from_u32(c as u32).and_then(|c| c.to_lowercase().next()).map_or(c as i32, |c| c as i32) } else { c as i32 }; for i in 0..n { let d = l(*a.add(i)) - l(*b.add(i)); if d != 0 || *a.add(i) == 0 { return d.signum() } } 0 }
 unsafe fn len16(a: *const u16) -> usize { let mut n = 0; while *a.add(n) != 0 { n += 1; } n }
-unsafe fn wide_number(p: *const u16, end: *mut *const u16, base: i32, signed: bool) -> i128 {
+pub unsafe fn wide_number(p: *const u16, end: *mut *const u16, base: i32, signed: bool) -> i128 {
     let t = keep_c(&wide(p));
     let mut e = std::ptr::null_mut();
     let v = if signed { libc::strtoll(t.as_ptr(), &mut e, base) as i128 } else { libc::strtoull(t.as_ptr(), &mut e, base) as i128 };
@@ -203,7 +226,7 @@ unsafe fn spawned(c: &str) -> i32 { flush_all(); let t = c.trim(); if t.is_empty
 fn kind(c: i32, f: fn(&u8) -> bool) -> i32 { ((0..256).contains(&c) && f(&(c as u8))) as i32 }
 fn kind16(c: u16, f: fn(char) -> bool) -> i32 { char::from_u32(c as u32).is_some_and(f) as i32 }
 fn long(v: i64) -> i32 { v.clamp(i32::MIN as i64, i32::MAX as i64) as i32 }
-unsafe fn stat(n: &std::path::Path, to: *mut u8, big: bool) -> i32 {
+pub unsafe fn stat(n: &std::path::Path, to: *mut u8, big: bool) -> i32 {
     use std::os::unix::fs::MetadataExt;
     match std::fs::metadata(n) {
         Ok(m) => {
@@ -226,6 +249,7 @@ maths! { sin sin, cos cos, tan tan, asin asin, acos acos, atan atan, sinh sinh, 
 mod mf { extern "C" { pub fn sinf(x: f32) -> f32; pub fn cosf(x: f32) -> f32; pub fn tanf(x: f32) -> f32; pub fn sqrtf(x: f32) -> f32; pub fn floorf(x: f32) -> f32; pub fn ceilf(x: f32) -> f32; pub fn expf(x: f32) -> f32; pub fn logf(x: f32) -> f32; pub fn powf(x: f32, y: f32) -> f32; pub fn fmodf(x: f32, y: f32) -> f32; pub fn roundf(x: f32) -> f32; pub fn atan2f(x: f32, y: f32) -> f32; } }
 
 pub fn find(n: &str) -> Option<usize> { main::find(n).or_else(|| maths::find(n)) }
+pub use main::*;
 mod main {
     use super::*;
     win! {
@@ -270,7 +294,6 @@ mod main {
     fn _exit(c: i32) { run::end(c as u32) }
     fn quick_exit(c: i32) { run::end(c as u32) }
     fn abort() { flush_all(); run::end(3) }
-    fn terminate() { flush_all(); run::end(3) }
     fn _purecall() { abort() }
     fn signal(n: i32, f: usize) -> usize { 0 }
     fn raise(n: i32) -> i32 { if n == 22 { abort() } 0 }
@@ -393,7 +416,7 @@ mod main {
     fn iswprint(c: u16) -> i32 { kind16(c, |c| !c.is_control()) }
     fn setlocale(c: i32, n: *const u8) -> *const u8 { c"C".as_ptr() as _ }
     fn _wsetlocale(c: i32, n: *const u16) -> *const u16 { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| keep_w("C") as usize) as _ }
-    fn localeconv() -> usize { libc::localeconv() as usize }
+    fn localeconv() -> usize { crate::crt_more::numbers() }
     fn ___lc_codepage_func() -> u32 { 65001 }
     fn ___mb_cur_max_func() -> i32 { 4 }
     fn __pctype_func() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| { let mut t = vec![0u16; 257]; for c in 0..128u16 { let b = c as u8; t[c as usize + 1] = (b.is_ascii_uppercase() as u16) | (b.is_ascii_lowercase() as u16) << 1 | (b.is_ascii_digit() as u16) << 2 | (b.is_ascii_whitespace() as u16) << 3 | (b.is_ascii_punctuation() as u16) << 4 | (b.is_ascii_control() as u16) << 5 | ((b == b' ') as u16) << 6 | (b.is_ascii_hexdigit() as u16) << 7 | (b.is_ascii_alphabetic() as u16) << 8; } Box::leak(t.into_boxed_slice()).as_ptr() as usize + 2 }) }
@@ -406,8 +429,8 @@ mod main {
     fn _wfopen(n: *const u16, m: *const u16) -> usize { open_stream(&wide(n), &wide(m)) }
     fn fopen_s(f: *mut usize, n: *const u8, m: *const u8) -> i32 { *f = open_stream(&narrow(n), &narrow(m)); if *f == 0 { *errno_at() } else { 0 } }
     fn _wfopen_s(f: *mut usize, n: *const u16, m: *const u16) -> i32 { *f = open_stream(&wide(n), &wide(m)); if *f == 0 { *errno_at() } else { 0 } }
-    fn tmpfile() -> usize { let fd = libc::memfd_create(c"tmp".as_ptr(), libc::MFD_CLOEXEC); if fd < 0 { 0 } else { add(new_stream(File::from_raw_fd(fd), false, false)) } }
-    fn fclose(f: usize) -> i32 { streams(|s| match s.iter().position(|x| x.0 == f) { Some(i) => { let r = s[i].1.flush(); if i > 2 { s.swap_remove(i); } if r { 0 } else { -1 } } None => -1 }) }
+    fn tmpfile() -> usize { let fd = libc::memfd_create(c"tmp".as_ptr(), libc::MFD_CLOEXEC); if fd < 0 { 0 } else { add(new_stream(fds::add(k32::add(k32::Thing::File(crate::file::Open::of(File::from_raw_fd(fd), Default::default()))), false), false, false)) } }
+    fn fclose(f: usize) -> i32 { streams(|s| match s.iter().position(|x| x.0 == f) { Some(i) => { let r = s[i].1.flush(); if i > 2 { let x = s.swap_remove(i); fds::close(x.1.fd); } if r { 0 } else { -1 } } None => -1 }) }
     fn fflush(f: usize) -> i32 { if f == 0 { flush_all(); return 0 } on(f, -1, |s| if s.flush() { 0 } else { -1 }) }
     fn fwrite(p: *const u8, size: usize, n: usize, f: usize) -> usize { if size * n == 0 { return 0 } let b = std::slice::from_raw_parts(p, size * n); if on(f, false, |s| s.write(b)) { n } else { 0 } }
     fn fread(p: *mut u8, size: usize, n: usize, f: usize) -> usize { if size * n == 0 { return 0 } let mut k = 0; on(f, (), |s| { if s.std { /* what was asked shows before the answer is waited for */ } while k < size * n { if !s.text && s.at < s.inp.len() { let m = (s.inp.len() - s.at).min(size * n - k); std::ptr::copy_nonoverlapping(s.inp.as_ptr().add(s.at), p.add(k), m); s.at += m; k += m; continue } match s.byte() { Some(c) => { *p.add(k) = c; k += 1; } None => break } } }); k / size }
@@ -436,19 +459,8 @@ mod main {
     fn fgetpos(f: usize, p: *mut i64) -> i32 { *p = pos(f); 0 }
     fn fsetpos(f: usize, p: *const i64) -> i32 { seek(f, *p, 0) }
     fn rewind(f: usize) { seek(f, 0, 0); clearerr(f) }
-    fn setvbuf(f: usize, b: usize, m: i32, n: usize) -> i32 { if m == 4 { on(f, (), |s| s.screen = true); } 0 }
-    fn setbuf(f: usize, b: usize) { if b == 0 { on(f, (), |s| s.screen = true); } }
-    fn _fileno(f: usize) -> i32 { (0..3).find(|i| f == three() + i * 48).map_or_else(|| on(f, -1, |s| s.file.as_raw_fd()), |i| i as i32) }
-    fn _isatty(n: i32) -> i32 { if libc::isatty(n) == 1 { 64 } else { 0 } }
-    fn _setmode(n: i32, m: i32) -> i32 { if (0..3).contains(&n) { on(three() + n as usize * 48, (), |s| s.text = m & 0x8000 == 0); } 0x4000 }
-    fn _get_osfhandle(n: i32) -> isize { if (0..3).contains(&n) { (n as isize + 1) * 4 } else { -1 } }
-    fn _write(n: i32, p: usize, k: u32) -> i32 { libc::write(n, p as _, k as usize) as i32 }
-    fn _read(n: i32, p: usize, k: u32) -> i32 { libc::read(n, p as _, k as usize) as i32 }
-    fn _close(n: i32) -> i32 { libc::close(n) }
-    fn _open(n: *const u8, how: i32, mode: i32) -> i32 { let f = (how & 3) | if how & 8 != 0 { libc::O_APPEND } else { 0 } | if how & 0x100 != 0 { libc::O_CREAT } else { 0 } | if how & 0x200 != 0 { libc::O_TRUNC } else { 0 } | if how & 0x400 != 0 { libc::O_EXCL } else { 0 }; let r = libc::open(keep_c(&path::real(&narrow(n)).to_string_lossy()).as_ptr(), f | libc::O_CLOEXEC, 0o644); if r < 0 { set_errno(std::io::Error::last_os_error().raw_os_error().unwrap_or(0)); } r }
-    fn _lseeki64(n: i32, by: i64, from: i32) -> i64 { libc::lseek(n, by, from) }
-    fn _lseek(n: i32, by: i32, from: i32) -> i32 { libc::lseek(n, by as i64, from) as i32 }
-    fn _filelengthi64(n: i32) -> i64 { let mut s: libc::stat = std::mem::zeroed(); if libc::fstat(n, &mut s) == 0 { s.st_size } else { -1 } }
+    fn setvbuf(f: usize, b: usize, m: i32, n: usize) -> i32 { on(f, (), |s| s.one = m == 4); 0 }
+    fn setbuf(f: usize, b: usize) { on(f, (), |s| s.one = b == 0); }
     fn remove(n: *const u8) -> i32 { kept(std::fs::remove_file(path::real(&narrow(n)))) }
     fn _unlink(n: *const u8) -> i32 { kept(std::fs::remove_file(path::real(&narrow(n)))) }
     fn _wremove(n: *const u16) -> i32 { kept(std::fs::remove_file(path::real(&wide(n)))) }
@@ -464,8 +476,7 @@ mod main {
     fn _stat64i32(n: *const u8, to: *mut u8) -> i32 { stat(&path::real(&narrow(n)), to, false) }
     fn _wstat64(n: *const u16, to: *mut u8) -> i32 { stat(&path::real(&wide(n)), to, true) }
     fn _wstat64i32(n: *const u16, to: *mut u8) -> i32 { stat(&path::real(&wide(n)), to, false) }
-    fn _fstat64(n: i32, to: *mut u8) -> i32 { stat(std::path::Path::new(&format!("/proc/self/fd/{n}")), to, true) }
-    fn _fstat64i32(n: i32, to: *mut u8) -> i32 { stat(std::path::Path::new(&format!("/proc/self/fd/{n}")), to, false) }
+    fn _fileno(f: usize) -> i32 { on(f, -1, |s| s.fd) }
     fn perror(t: *const u8) { let e = narrow(libc::strerror(*errno_at()) as _); say(three() + 96, format!("{}: {e}\n", narrow(t)).into_bytes()); }
     fn system(c: *const u8) -> i32 { if c.is_null() { return 0 } spawned(&narrow(c)) }
 
