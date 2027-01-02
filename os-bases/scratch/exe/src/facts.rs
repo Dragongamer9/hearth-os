@@ -227,6 +227,46 @@ pub const DIERR_OBJECTNOTFOUND: Hr = 0x80070002u32 as i32;
 pub const DIERR_NOTBUFFERED: Hr = 0x80040207u32 as i32;
 pub const DIERR_OLDDIRECTINPUTVERSION: Hr = 0x8007047eu32 as i32;
 pub const DIERR_DEVICENOTREG: Hr = 0x80040154u32 as i32;
+pub const DIK_MUTE: u32 = 160;
+pub const DIK_VOLUMEDOWN: u32 = 174;
+pub const DIK_VOLUMEUP: u32 = 176;
+pub const STATUS_NOT_SUPPORTED: u32 = 3221225659;
+pub const STATUS_INVALID_PARAMETER: u32 = 3221225485;
+pub const D3DDDIFMT_R8G8B8: u32 = 20;
+pub const D3DDDIFMT_A8R8G8B8: u32 = 21;
+pub const D3DDDIFMT_X8R8G8B8: u32 = 22;
+pub const D3DDDIFMT_R5G6B5: u32 = 23;
+pub const D3DDDIFMT_X1R5G5B5: u32 = 24;
+pub const D3DDDIFMT_A1R5G5B5: u32 = 25;
+pub const D3DDDIFMT_P8: u32 = 41;
+pub const WM_INPUT: u32 = 255;
+pub const RIM_INPUT: u32 = 0;
+pub const RIM_TYPEMOUSE: u32 = 0;
+pub const RIM_TYPEKEYBOARD: u32 = 1;
+pub const RID_INPUT: u32 = 268435459;
+pub const RID_HEADER: u32 = 268435461;
+pub const RIDI_DEVICENAME: u32 = 536870919;
+pub const RIDI_DEVICEINFO: u32 = 536870923;
+pub const RIDI_PREPARSEDDATA: u32 = 536870917;
+pub const RIDEV_REMOVE: u32 = 1;
+pub const RIDEV_INPUTSINK: u32 = 256;
+pub const RIDEV_NOLEGACY: u32 = 48;
+pub const RIDEV_EXMODEMASK: u32 = 240;
+pub const RI_MOUSE_LEFT_BUTTON_DOWN: u32 = 1;
+pub const RI_MOUSE_LEFT_BUTTON_UP: u32 = 2;
+pub const RI_MOUSE_RIGHT_BUTTON_DOWN: u32 = 4;
+pub const RI_MOUSE_RIGHT_BUTTON_UP: u32 = 8;
+pub const RI_MOUSE_MIDDLE_BUTTON_DOWN: u32 = 16;
+pub const RI_MOUSE_MIDDLE_BUTTON_UP: u32 = 32;
+pub const RI_MOUSE_BUTTON_4_DOWN: u32 = 64;
+pub const RI_MOUSE_BUTTON_4_UP: u32 = 128;
+pub const RI_MOUSE_BUTTON_5_DOWN: u32 = 256;
+pub const RI_MOUSE_BUTTON_5_UP: u32 = 512;
+pub const RI_MOUSE_WHEEL: u32 = 1024;
+pub const RI_MOUSE_HWHEEL: u32 = 2048;
+pub const RI_KEY_MAKE: u32 = 0;
+pub const RI_KEY_BREAK: u32 = 1;
+pub const RI_KEY_E0: u32 = 2;
 pub const XINPUT_GAMEPAD_DPAD_UP: u32 = 1;
 pub const XINPUT_GAMEPAD_DPAD_DOWN: u32 = 2;
 pub const XINPUT_GAMEPAD_DPAD_LEFT: u32 = 4;
@@ -894,6 +934,16 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("SAFEARRAYBOUND", 8, 8, &[("cElements", 0, 0), ("lLbound", 4, 4)]),
     ("SAFEARRAY", 32, 24, &[("cDims", 0, 0), ("fFeatures", 2, 2), ("cbElements", 4, 4), ("cLocks", 8, 8), ("pvData", 16, 12), ("rgsabound", 24, 16)]),
     ("MULTI_QI", 24, 12, &[("pIID", 0, 0), ("pItf", 8, 4), ("hr", 16, 8)]),
+    ("D3DKMT_CREATEDCFROMMEMORY", 56, 36, &[("pMemory", 0, 0), ("Format", 8, 4), ("Width", 12, 8), ("Height", 16, 12), ("Pitch", 20, 16), ("hDeviceDc", 24, 20), ("pColorTable", 32, 24), ("hDc", 40, 28), ("hBitmap", 48, 32)]),
+    ("D3DKMT_DESTROYDCFROMMEMORY", 16, 8, &[("hDc", 0, 0), ("hBitmap", 8, 4)]),
+    ("RAWINPUT", 48, 40, &[("header", 0, 0), ("data", 24, 16)]),
+    ("RAWINPUTHEADER", 24, 16, &[("dwType", 0, 0), ("dwSize", 4, 4), ("hDevice", 8, 8), ("wParam", 16, 12)]),
+    ("RAWMOUSE", 24, 24, &[("usFlags", 0, 0), ("Anonymous", 4, 4), ("ulRawButtons", 8, 8), ("lLastX", 12, 12), ("lLastY", 16, 16), ("ulExtraInformation", 20, 20)]),
+    ("RAWMOUSE_0_0", 4, 4, &[("usButtonFlags", 0, 0), ("usButtonData", 2, 2)]),
+    ("RAWKEYBOARD", 16, 16, &[("MakeCode", 0, 0), ("Flags", 2, 2), ("Reserved", 4, 4), ("VKey", 6, 6), ("Message", 8, 8), ("ExtraInformation", 12, 12)]),
+    ("RAWINPUTDEVICE", 16, 12, &[("usUsagePage", 0, 0), ("usUsage", 2, 2), ("dwFlags", 4, 4), ("hwndTarget", 8, 8)]),
+    ("RAWINPUTDEVICELIST", 16, 8, &[("hDevice", 0, 0), ("dwType", 8, 4)]),
+    ("RID_DEVICE_INFO", 32, 32, &[("cbSize", 0, 0), ("dwType", 4, 4), ("Anonymous", 8, 8)]),
     ("PROCESSENTRY32", 304, 296, &[("dwSize", 0, 0), ("cntUsage", 4, 4), ("th32ProcessID", 8, 8), ("th32DefaultHeapID", 16, 12), ("th32ModuleID", 24, 16), ("cntThreads", 28, 20), ("th32ParentProcessID", 32, 24), ("pcPriClassBase", 36, 28), ("dwFlags", 40, 32), ("szExeFile", 44, 36)]),
     ("PROCESSENTRY32W", 568, 556, &[("dwSize", 0, 0), ("cntUsage", 4, 4), ("th32ProcessID", 8, 8), ("th32DefaultHeapID", 16, 12), ("th32ModuleID", 24, 16), ("cntThreads", 28, 20), ("th32ParentProcessID", 32, 24), ("pcPriClassBase", 36, 28), ("dwFlags", 40, 32), ("szExeFile", 44, 36)]),
     ("OVERLAPPED", 32, 20, &[("Internal", 0, 0), ("InternalHigh", 8, 4), ("Anonymous", 16, 8), ("hEvent", 24, 16)]),

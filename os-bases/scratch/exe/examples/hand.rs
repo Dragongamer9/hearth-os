@@ -1,5 +1,5 @@
 //! A mouse and a keyboard for tests: does what it's told, a line at a time. Only for a desktop that lets programs bring their own (sway does).
-//! move X Y | down | up | click | twice | right | wheel N | key ctrl+s | hold alt | let alt | text words | wait MS
+//! move X Y | by X Y | down | up | click | twice | right | wheel N | key ctrl+s | hold alt | let alt | text words | wait MS
 
 use std::{io::{BufRead, Write}, os::fd::AsFd, time::Duration};
 
@@ -46,6 +46,7 @@ fn main() {
         let button = |b: u32, down: bool| { mouse.button(now(), b, if down { wayland_client::protocol::wl_pointer::ButtonState::Pressed } else { wayland_client::protocol::wl_pointer::ButtonState::Released }); mouse.frame(); let _ = c.flush(); nap(25); };
         match what {
             "move" if n.len() == 2 => { mouse.motion_absolute(now(), n[0].max(0) as u32, n[1].max(0) as u32, wide, high); mouse.frame(); }
+            "by" if n.len() == 2 => { mouse.motion(now(), n[0] as f64, n[1] as f64); mouse.frame(); }
             "down" => button(0x110, true),
             "up" => button(0x110, false),
             "click" => { button(0x110, true); button(0x110, false); }

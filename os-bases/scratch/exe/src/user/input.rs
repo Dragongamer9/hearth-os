@@ -5,10 +5,17 @@ use std::collections::HashMap;
 use super::{desk, exists, look, me, menu, misc, msg::{self, Raw}, n::*, pack, paint, res, top_of, us, w, Lock};
 use crate::{gdi::region::Point, path, win::*};
 
-struct Mouse { at: Point, keys: [u8; 256], last: (usize, u32, u32, Point), over: usize, watch: Option<(usize, u32, u32, u32)>, cursor: usize, hidden: i32, alone: u32, cues: bool, text: Option<HashMap<u32, String>> }
-static M: Lock<Mouse> = Lock::new(Mouse { at: Point { x: 0, y: 0 }, keys: [0; 256], last: (0, 0, 0, Point { x: 0, y: 0 }), over: 0, watch: None, cursor: 0, hidden: 0, alone: 0, cues: false, text: None });
+struct Mouse { at: Point, keys: [u8; 256], last: (usize, u32, u32, Point), over: usize, watch: Option<(usize, u32, u32, u32)>, cursor: usize, hidden: i32, /// the program said which one at least once
+    chosen: bool, alone: u32, cues: bool, text: Option<HashMap<u32, String>> }
+static M: Lock<Mouse> = Lock::new(Mouse { at: Point { x: 0, y: 0 }, keys: [0; 256], last: (0, 0, 0, Point { x: 0, y: 0 }), over: 0, watch: None, cursor: 0, hidden: 0, chosen: false, alone: 0, cues: false, text: None });
 
 pub fn cursor() -> Point { M.lock().at }
+/// Puts it somewhere, as far as the program knows. Gives where it was.
+pub fn place(p: Point) -> Point { std::mem::replace(&mut M.lock().at, p) }
+/// The program doesn't show it: counted away, or chosen to be none.
+pub fn hidden() -> bool { let m = M.lock(); m.hidden < 0 || (m.chosen && m.cursor == 0) }
+/// The one there should be now, or none because somebody else has it.
+pub fn show_cursor(off: bool) { let (n, c) = { let m = M.lock(); (m.hidden, m.cursor) }; desk::tell(desk::Do::Cursor(if off || n < 0 { desk::Cursor::None } else { res::cursor_for(c) })); }
 pub fn cues() -> bool { M.lock().cues }
 pub fn show_cues(on: bool) { let was = std::mem::replace(&mut M.lock().cues, on); if was != on { let t = us(|u| u.active); if t != 0 { paint::spoil(t, None, false); w(t, |w| w.frame = true); } } }
 pub fn held(k: u32) -> bool { M.lock().keys[k as usize & 255] & 0x80 != 0 }
@@ -93,7 +100,7 @@ pub fn hovering() -> bool {
 pub fn hover_in() -> u32 { match M.lock().watch { Some((_, f, ms, since)) if f & 1 != 0 => ms.saturating_sub(msg::now().wrapping_sub(since)).max(1), _ => u32::MAX } }
 
 /// A key's number the old way (and whether it's one that was added later), and Windows' name for it where the letter on it doesn't say.
-fn key(code: u32, base: u32, num: bool) -> (u32, bool, u32) {
+pub fn key(code: u32, base: u32, num: bool) -> (u32, bool, u32) {
     const EXTRA: &[(u32, u32, u32)] = &[(96, 0x1c, 13), (97, 0x1d, 17), (98, 0x35, 0x6f), (99, 0x37, 0x2c), (100, 0x38, 18), (102, 0x47, 36), (103, 0x48, 38), (104, 0x49, 33), (105, 0x4b, 37), (106, 0x4d, 39), (107, 0x4f, 35), (108, 0x50, 40), (109, 0x51, 34), (110, 0x52, 45), (111, 0x53, 46), (113, 0x20, 0xad), (114, 0x2e, 0xae), (115, 0x30, 0xaf), (125, 0x5b, 0x5b), (126, 0x5c, 0x5c), (127, 0x5d, 0x5d), (163, 0x19, 0xb0), (164, 0x22, 0xb3), (165, 0x10, 0xb1)];
     if let Some(x) = EXTRA.iter().find(|x| x.0 == code) { return (x.1, true, x.2) }
     if code == 119 { return (0x45, false, 19) }
@@ -116,16 +123,23 @@ pub unsafe fn turn(h: usize, r: Raw) {
             let Some((l, t)) = w(h, |w| (w.rect.l, w.rect.t + w.cap)) else { return };
             let p = Point { x: l + x, y: t + y };
             let new = { let mut m = M.lock(); let over = m.over; std::mem::replace(&mut m.at, p) != p || over == 0 };
-            if new { mouse(h, WM_MOUSEMOVE, 0); super::common::mouse_moved(false); }
+            if new { if !super::raw::only(super::raw::MOUSE) { mouse(h, WM_MOUSEMOVE, 0); } super::common::mouse_moved(false); }
+        }
+        Raw::By(x, y) => {
+            let c = cursor();
+            place(super::hold::within(h, Point { x: c.x.saturating_add(x), y: c.y.saturating_add(y) }));
+            if !super::raw::only(super::raw::MOUSE) { mouse(h, WM_MOUSEMOVE, 0); }
+            super::common::mouse_moved(false);
         }
         Raw::Left => { let was = std::mem::take(&mut M.lock().over); leave(was, 0); if menu::on() { msg::made(menu::MENU, WM_MOUSELEAVE, 0, 0); } }
         Raw::Button(b, down) => {
             let (vk, m, more) = match b { 0x110 => (1, WM_LBUTTONDOWN, 0), 0x111 => (2, WM_RBUTTONDOWN, 0), 0x112 => (4, WM_MBUTTONDOWN, 0), 0x113 => (5, WM_XBUTTONDOWN, 1), 0x114 => (6, WM_XBUTTONDOWN, 2), _ => return };
             { let mut k = M.lock(); k.keys[vk] = if down { 0x80 | (k.keys[vk] & 1 ^ 1) } else { k.keys[vk] & 1 }; k.alone = 0; }
             if down { super::common::mouse_moved(true); }
-            mouse(h, if down { m } else { m + 1 }, more);
+            if !super::raw::only(super::raw::MOUSE) { mouse(h, if down { m } else { m + 1 }, more); }
         }
         Raw::Wheel(by, across) => {
+            if super::raw::only(super::raw::MOUSE) { return }
             let p = cursor();
             if menu::on() { msg::made(menu::MENU, WM_MOUSEWHEEL, (by as u32 as usize & 0xffff) << 16, pack(p.x, p.y)); return }
             // (to what's under the mouse, as Windows does it now)
@@ -154,7 +168,7 @@ pub unsafe fn turn(h: usize, r: Raw) {
             let sys = (alt && !ctrl) || vk == VK_F10 || focus == 0;
             let b = 1 | (scan as isize) << 16 | (more as isize) << 24 | ((alt && (sys || ctrl)) as isize) << 29 | (if down { again || was } else { true } as isize) << 30 | (!down as isize) << 31;
             let to = if menu::on() { menu::MENU } else if focus != 0 { focus } else { active };
-            if to == 0 { return }
+            if to == 0 || (super::raw::only(super::raw::KEYS) && !menu::on()) { return }
             let m = match (sys, down) { (false, true) => WM_KEYDOWN, (false, false) => WM_KEYUP, (true, true) => WM_SYSKEYDOWN, (true, false) => WM_SYSKEYUP };
             if vk == VK_MENU && down && !again { show_cues(true); }
             msg::made(to, m, vk as usize, b);
@@ -167,13 +181,15 @@ pub unsafe fn turn(h: usize, r: Raw) {
                 activate(to, false);
                 let back = std::mem::take(&mut *BACK.lock());
                 if back.0 == h && to == h { give_back(h, back.1); }
+                super::hold::settle();
             } else {
                 for k in M.lock().keys.iter_mut().enumerate().filter(|k| k.0 > 6) { *k.1 &= 1; }
                 show_cues(false);
                 if us(|u| u.active) == h { if menu::on() { msg::made(menu::MENU, WM_CANCELMODE, 0, 0); } inactive(h, 0); msg::send(h, WM_ACTIVATEAPP, 0, 0); }
+                super::hold::lost();
             }
         }
-        Raw::Sized { w, h: t, serial, states } => super::sized(h, w, t, serial, states),
+        Raw::Sized { w, h: t, serial, states } => { super::sized(h, w, t, serial, states); super::hold::settle(); }
         Raw::Placed(x, y) => { let Some((l, t)) = us(|u| { let p = &u.wins[&h]; let on = if p.owner != 0 { p.owner } else { u.active }; u.wins.get(&on).map(|q| (q.rect.l + x, q.rect.t + q.cap + y)) }) else { return }; w(h, |w| w.rect = w.rect.moved(l - w.rect.l, t - w.rect.t)); }
         Raw::Gone => { if menu::on() { msg::made(menu::MENU, WM_CANCELMODE, 0, 0); } else { super::show(h, 0); } }
         Raw::Scale(s) => {
@@ -284,12 +300,9 @@ win! {
 
     fn GetCursorPos(p: *mut Point) -> i32 { *p = cursor(); 1 }
     fn GetPhysicalCursorPos(p: *mut Point) -> i32 { *p = cursor(); 1 }
-    fn SetCursorPos(x: i32, y: i32) -> i32 { set_error(err::DENIED); 0 }
-    fn ClipCursor(r: usize) -> i32 { (r == 0) as i32 }
-    fn GetClipCursor(r: *mut crate::gdi::region::Rect) -> i32 { let (w, h) = look::screen(); *r = crate::gdi::region::Rect::size(w, h); 1 }
-    fn SetCursor(c: usize) -> usize { let (was, hidden) = { let mut m = M.lock(); (std::mem::replace(&mut m.cursor, c), m.hidden) }; if was != c { desk::tell(desk::Do::Cursor(if hidden < 0 { desk::Cursor::None } else { res::cursor_for(c) })); } was }
+    fn SetCursor(c: usize) -> usize { let (was, first, hidden) = { let mut m = M.lock(); (std::mem::replace(&mut m.cursor, c), !std::mem::replace(&mut m.chosen, true), m.hidden) }; if was != c || first { desk::tell(desk::Do::Cursor(if hidden < 0 { desk::Cursor::None } else { res::cursor_for(c) })); super::hold::settle(); } was }
     fn GetCursor() -> usize { M.lock().cursor }
-    fn ShowCursor(on: i32) -> i32 { let (n, c, turned) = { let mut m = M.lock(); let was = m.hidden; m.hidden += if on != 0 { 1 } else { -1 }; (m.hidden, m.cursor, (was < 0) != (m.hidden < 0)) }; if turned { desk::tell(desk::Do::Cursor(if n < 0 { desk::Cursor::None } else { res::cursor_for(c) })); } n }
+    fn ShowCursor(on: i32) -> i32 { let (n, c, turned) = { let mut m = M.lock(); let was = m.hidden; m.hidden += if on != 0 { 1 } else { -1 }; (m.hidden, m.cursor, (was < 0) != (m.hidden < 0)) }; if turned { desk::tell(desk::Do::Cursor(if n < 0 { desk::Cursor::None } else { res::cursor_for(c) })); super::hold::settle(); } n }
     fn GetCursorInfo(p: *mut u32) -> i32 { let m = M.lock(); *p.add(1) = (m.hidden >= 0) as u32; *(p.add(2) as *mut usize) = m.cursor; *(p.add(4) as *mut Point) = m.at; 1 }
     fn GetKeyState(k: i32) -> i16 { let s = M.lock().keys[k as usize & 255]; (s & 1) as i16 | if s & 0x80 != 0 { -128 } else { 0 } }
     fn GetAsyncKeyState(k: i32) -> i16 { if M.lock().keys[k as usize & 255] & 0x80 != 0 { i16::MIN } else { 0 } }
