@@ -49,6 +49,8 @@ pub fn to_all(r: Raw) {
     let all: Vec<usize> = us(|u| { let mut seen = Vec::new(); u.tops.iter().filter(|h| { let t = u.wins[h].thread; let new = !seen.contains(&t); seen.push(t); new }).copied().collect() });
     for h in all { raw(h, match r { Raw::Copied => Raw::Copied, _ => Raw::Colors }); }
 }
+/// For a thread of our own that has an answer for one that waits in `until`: that one looks again only when a message comes, so it gets one that says nothing.
+pub fn nudge(t: u32) { queue(t).add(|q| q.posted.push_back(Msg { time: now(), ..Msg::default() })); }
 /// A window of this thread has something to paint.
 pub fn poke(t: u32) { if t == me() { mine().came.fetch_add(1, SeqCst); } else { queue(t).add(|_| ()); } }
 pub fn window_gone(h: usize) { let q = mine(); let mut q = q.inner.lock().unwrap(); q.timers.retain(|t| t.h != h); q.posted.retain(|m| m.h != h); q.made.retain(|m| m.h != h); }

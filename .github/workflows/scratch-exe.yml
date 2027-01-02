@@ -306,3 +306,37 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/${GITHUB_REF_NAME}-out
+
+  # The same on Brackhorn's own desktop (github.com/Brackhorn/Desktop, public), next to its Files and on its bar. It's built once for each of its versions.
+  lumen:
+    if: github.ref == 'refs/heads/hearth/exe-windows' || github.ref == 'refs/heads/hearth/exe-try'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/out; echo "DESK=$(git ls-remote https://github.com/Brackhorn/Desktop refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 libgbm-dev libegl-dev libgles-dev libgl1-mesa-dri libseat-dev libudev-dev libinput-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libdrm-dev libpixman-1-dev libfontconfig-dev libdbus-1-dev xvfb xdotool imagemagick dbus xdg-desktop-portal fonts-inter fonts-liberation fonts-noto-core adwaita-icon-theme >/dev/null
+      - uses: actions/cache@v4
+        id: desk
+        with: { path: /tmp/desk-bin, key: "lumen-${{ env.DESK }}" }
+      - name: The desktop
+        if: steps.desk.outputs.cache-hit != 'true'
+        env: { CARGO_PROFILE_RELEASE_LTO: 'off', CARGO_PROFILE_RELEASE_DEBUG: '0' }
+        run: |
+          rustup update stable >/dev/null 2>&1; git clone -q --depth 1 https://github.com/Brackhorn/Desktop /tmp/desk && cd /tmp/desk
+          cargo build --release -p brackhorn -p brackhorn-files -p brackhorn-picker -p brackhorn-portal --bins > /tmp/out/lumen-build.txt 2>&1 || { echo "::error title=The desktop's build::$(grep -A9 '^error' /tmp/out/lumen-build.txt | head -c 3000 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+          mkdir -p /tmp/desk-bin; for b in brackhorn brackhorn-files brackhorn-picker brackhorn-portal; do strip -o /tmp/desk-bin/$b target/release/$b; done; cp assets/wallpaper.jpg /tmp/desk-bin/; rm -rf /tmp/desk
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/exe/target, key: "exe-lumen-${{ github.sha }}", restore-keys: "exe-lumen-" }
+      - name: Windows programs on it
+        run: |
+          sudo install -Dm644 /tmp/desk-bin/wallpaper.jpg /usr/share/brackhorn/wallpaper.jpg
+          cd os-bases/scratch/exe; cargo build --release > /tmp/out/build.txt 2>&1 || { echo "::error title=The build::$(grep -A8 '^error' /tmp/out/build.txt | head -c 3000 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+          bash tests/windows/lumen.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out > /tmp/out/lumen-said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=On the desktop::all right" || { echo "::error title=On the desktop::$(tail -c 3000 /tmp/out/lumen-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+      - name: Out
+        if: ${{ always() && github.ref == 'refs/heads/hearth/exe-windows' }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs on the desktop: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-lumen-out
