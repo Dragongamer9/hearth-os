@@ -104,7 +104,7 @@ fn along(part: f64, s: &Shown) -> i32 {
     let far = if x.abs() <= dead { 0.0 } else if x.abs() >= full { 1.0 } else { (x.abs() - dead) / (full - dead).max(1e-9) };
     let (a, b) = (s.least as f64, s.most as f64);
     let mid = (a + b) / 2.0;
-    (mid + (b - a) / 2.0 * far.copysign(x)).floor() as i32
+    (mid + (b - a) / 2.0 * far.copysign(x) + 1e-6).floor() as i32
 }
 fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
     let part = |c: u16| axes.iter().find(|a| a.code == c).filter(|a| a.most > a.least).map_or(0.5, |a| (s.axes[c as usize].clamp(a.least, a.most) as f64 - a.least as f64) / (a.most as f64 - a.least as f64));
