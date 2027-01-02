@@ -122,7 +122,7 @@ unsafe fn did(o: *mut usize, n: usize) { if !o.is_null() { *o = 0; *o.add(1) = n
 unsafe fn seek(h: Handle, by: i64, from: u32) -> Option<u64> {
     with(h, None, |o| match (&o.file).seek(match from { 0 => SeekFrom::Start(by as u64), 1 => SeekFrom::Current(by), _ => SeekFrom::End(by) }) { Ok(n) => Some(n), Err(e) => { set_error(if e.raw_os_error() == Some(libc::EINVAL) { 131 } else { from_io(&e) }); None } })
 }
-fn space(n: &str) -> Option<(u64, u64)> { unsafe {
+pub fn space(n: &str) -> Option<(u64, u64)> { unsafe {
     let p = std::ffi::CString::new(path::real(if n.is_empty() { "." } else { n }).as_os_str().as_encoded_bytes()).ok()?;
     let mut s: libc::statvfs = std::mem::zeroed();
     if libc::statvfs(p.as_ptr(), &mut s) != 0 { set_error(err::PATH); return None }
