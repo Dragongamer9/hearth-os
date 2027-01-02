@@ -165,7 +165,7 @@ jobs:
           for n in 1 2; do s=$SECONDS; bash /tmp/part.sh > /tmp/part.log 2>&1 || { echo "::error title=The part::$(tail -n 30 /tmp/part.log | one)"; exit 1; }; grep '^::' /tmp/part.log; echo "::notice title=The part, time $n::$((SECONDS - s)) seconds"; done
           (cd /tmp/o/root/usr/share/brackhorn/windows; ls -lR; ls *LICENSE*) ; [ $(ls /tmp/o/root/usr/share/brackhorn/windows/*LICENSE.txt | wc -l) = 3 ]
           # Its source and license, the way the whole system's are collected.
-          python3 -B $here/sources/sources.py wrong > w.txt || true; [ ! -s w.txt ] || { echo "::error title=Sources::$(one < w.txt)"; exit 1; }
+          python3 -B $here/sources/sources.py wrong > w.txt || true; ! grep -q . w.txt || { echo "::error title=Sources::$(one < w.txt)"; exit 1; }
           python3 -B - > l.txt 2>&1 <<X || { echo "::error title=Its license::$(one < l.txt)"; exit 1; }
           import sys; sys.path.insert(0, '$here/sources'); import sources as s, os
           p = next(p for p in s.parts() if p.name == 'faudio'); os.makedirs('/tmp/f', exist_ok=True); t = s.texts(s.fetch(p, '/tmp/f')[0]); print('::notice title=Its license::%s, %s, looks like %s' % (s.licenses()['faudio'][0], [n for n, _ in t], s.guess(t))); assert t and 'Zlib' in s.guess(t)
