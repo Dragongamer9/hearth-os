@@ -25,26 +25,28 @@ pub type Handle = usize;
 pub type Back = usize;
 pub const BAD: Handle = usize::MAX;
 
+/// (their numbers are Microsoft's: facts.rs)
 pub mod err {
-    pub const NOT_FOUND: u32 = 2;
-    pub const PATH: u32 = 3;
-    pub const DENIED: u32 = 5;
-    pub const HANDLE: u32 = 6;
-    pub const MEMORY: u32 = 8;
-    pub const NO_MORE: u32 = 18;
-    pub const SHARING: u32 = 32;
-    pub const EXISTS: u32 = 80;
-    pub const PARAMETER: u32 = 87;
-    pub const PIPE: u32 = 109;
-    pub const FULL: u32 = 112;
-    pub const ROOM: u32 = 122;
-    pub const NO_MODULE: u32 = 126;
-    pub const NO_PROC: u32 = 127;
-    pub const NOT_EMPTY: u32 = 145;
-    pub const ALREADY: u32 = 183;
-    pub const NO_ENV: u32 = 203;
-    pub const DIRECTORY: u32 = 267;
-    pub const TIMEOUT: u32 = 1460;
+    use crate::facts;
+    pub const NOT_FOUND: u32 = facts::ERROR_FILE_NOT_FOUND;
+    pub const PATH: u32 = facts::ERROR_PATH_NOT_FOUND;
+    pub const DENIED: u32 = facts::ERROR_ACCESS_DENIED;
+    pub const HANDLE: u32 = facts::ERROR_INVALID_HANDLE;
+    pub const MEMORY: u32 = facts::ERROR_NOT_ENOUGH_MEMORY;
+    pub const NO_MORE: u32 = facts::ERROR_NO_MORE_FILES;
+    pub const SHARING: u32 = facts::ERROR_SHARING_VIOLATION;
+    pub const EXISTS: u32 = facts::ERROR_FILE_EXISTS;
+    pub const PARAMETER: u32 = facts::ERROR_INVALID_PARAMETER;
+    pub const PIPE: u32 = facts::ERROR_BROKEN_PIPE;
+    pub const FULL: u32 = facts::ERROR_DISK_FULL;
+    pub const ROOM: u32 = facts::ERROR_INSUFFICIENT_BUFFER;
+    pub const NO_MODULE: u32 = facts::ERROR_MOD_NOT_FOUND;
+    pub const NO_PROC: u32 = facts::ERROR_PROC_NOT_FOUND;
+    pub const NOT_EMPTY: u32 = facts::ERROR_DIR_NOT_EMPTY;
+    pub const ALREADY: u32 = facts::ERROR_ALREADY_EXISTS;
+    pub const NO_ENV: u32 = facts::ERROR_ENVVAR_NOT_FOUND;
+    pub const DIRECTORY: u32 = facts::ERROR_DIRECTORY;
+    pub const TIMEOUT: u32 = facts::ERROR_TIMEOUT;
 }
 
 pub fn set_error(e: u32) { crate::run::teb_u32(0x68, Some(e)); }

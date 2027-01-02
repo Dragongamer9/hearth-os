@@ -107,7 +107,8 @@ pub unsafe fn leave(code: u32) -> ! {
 pub fn end(code: u32) -> ! {
     crate::crt::flush_all();
     crate::console::put_back();
-    unsafe { libc::_exit(code as i32) }
+    tell_code(code);
+    unsafe { libc::_exit(for_linux(code)) }
 }
 
 /// A new thread of the program's.
@@ -140,7 +141,8 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
     crate::crt::flush_all();
     crate::console::put_back();
     say(&format!("{} stopped working: {what} ({at})", name()));
-    unsafe { libc::_exit(r.code as i32) }
+    tell_code(r.code);
+    unsafe { libc::_exit(for_linux(r.code)) }
 }
 
 pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
@@ -235,12 +237,47 @@ pub fn apart(line: &str) -> Vec<String> {
     out
 }
 
+/// What a program ends with has 32 bits on Windows (installers say 3010 for "start the PC again") and 8 on Linux: so the one that starts another gives it a small
+/// piece of memory to write the whole number in.
+const CODE: &str = "BRACKHORN_CODE";
+static CODE_AT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+pub fn ask_code(c: &mut std::process::Command) -> Option<std::fs::File> {
+    use std::os::{fd::{AsRawFd, FromRawFd}, unix::process::CommandExt};
+    let fd = unsafe { libc::memfd_create(c"code".as_ptr(), libc::MFD_CLOEXEC) };
+    if fd < 0 { c.env_remove(CODE); return None }
+    let f = unsafe { std::fs::File::from_raw_fd(fd) };
+    c.env(CODE, fd.to_string());
+    let fd = f.as_raw_fd();
+    unsafe { c.pre_exec(move || { libc::fcntl(fd, libc::F_SETFD, 0); Ok(()) }); }
+    Some(f)
+}
+pub fn with_code() {
+    let Some(fd) = std::env::var(CODE).ok().and_then(|f| f.parse::<i32>().ok()).filter(|f| *f > 2) else { return };
+    std::env::remove_var(CODE);
+    // (only if it's really that: a number left over from elsewhere could be any file)
+    if !std::fs::read_link(format!("/proc/self/fd/{fd}")).is_ok_and(|l| l.to_string_lossy().starts_with("/memfd:code")) { return }
+    unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC); }
+    CODE_AT.store(fd, std::sync::atomic::Ordering::SeqCst);
+}
+pub fn without_code() { CODE_AT.store(-1, std::sync::atomic::Ordering::SeqCst); }
+pub fn tell_code(code: u32) { let fd = CODE_AT.load(std::sync::atomic::Ordering::SeqCst); if fd >= 0 { unsafe { libc::pwrite(fd, &raw const code as _, 4, 0); } } }
+/// The whole number, or what Linux says when it didn't come to write one.
+pub fn code_of(f: Option<&std::fs::File>, said: Option<i32>) -> u32 {
+    let mut b = [0u8; 4];
+    match said { None => 0xC000_0005, Some(c) => match f { Some(f) if std::os::unix::fs::FileExt::read_exact_at(f, &mut b, 0).is_ok() => u32::from_le_bytes(b), _ => c as u32 } }
+}
+/// One that isn't 0 never looks like 0: 256 would.
+pub fn for_linux(code: u32) -> i32 { if code != 0 && code & 255 == 0 { 1 } else { (code & 255) as i32 } }
+
+/// Everything in the surroundings of a program that another one here started, just as that one gave it: "name=what" after "name=what".
+pub const ENV: &str = "BRACKHORN_ENV";
 /// Where the line of a program that's started from here is.
 pub const LINE: &str = "BRACKHORN_LINE";
 pub fn start(file: &Path, args: &[String]) -> ! {
     crate::old::begin(file);
     let mut args = args.to_vec();
     path::set_up(file);
+    with_code();
     crate::old::surroundings();
     args[0] = path::show(file);
     // (one that another program here started has the very line that one wrote: its first word can be anything)

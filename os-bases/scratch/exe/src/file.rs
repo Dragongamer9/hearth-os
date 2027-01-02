@@ -2,7 +2,7 @@
 
 use std::{fs::{self, File, OpenOptions}, io::{Read, Seek, SeekFrom, Write}, os::{fd::{AsRawFd, FromRawFd, RawFd}, unix::fs::{FileExt, MetadataExt, PermissionsExt}}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, Arc, Mutex}, time::SystemTime};
 
-use crate::{k32::{self, filetime, from_filetime, Thing}, later::{self, Over}, path, win::*};
+use crate::{facts, k32::{self, filetime, from_filetime, Thing}, later::{self, Over}, path, win::*};
 
 pub struct Open {
     pub file: File, pub path: PathBuf, append: bool, gone_after: AtomicBool,
@@ -191,7 +191,7 @@ pub unsafe fn read(h: Handle, to: *mut u8, n: usize, o: *mut Over) -> Result<usi
     let pipe = is_pipe(f);
     if pipe && f.later && !o.is_null() { let (t, to) = (t.clone(), to as usize); return later::begin(f, o, move |stop| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; later::connected(f, true)?; later::until(&f.file, libc::POLLIN, stop)?; some(&f.file, to, n, None, true) }) }
     let k = some(&f.file, to as usize, n, at(o).filter(|_| f.file.metadata().is_ok_and(|m| m.is_file())), pipe)?;
-    if k == 0 && n > 0 && !o.is_null() && !pipe { return Err(38) }
+    if k == 0 && n > 0 && !o.is_null() && !pipe { return Err(facts::ERROR_HANDLE_EOF) }
     did(f, o, k);
     Ok(k)
 }
@@ -322,33 +322,33 @@ win! {
         let a = attributes(&f.path, &m) & if f.link { u32::MAX } else { !0x400 };
         let mut b: Vec<u8> = Vec::new();
         match kind {
-            0 => { let [c, r, w] = times(&m); for t in [c, r, w, w] { b.extend(t.to_le_bytes()); } b.extend(a.to_le_bytes()); b.extend([0; 4]); }
-            1 => { b.extend((m.blocks() * 512).to_le_bytes()); b.extend(m.len().to_le_bytes()); b.extend((m.nlink() as u32).to_le_bytes()); b.extend([f.gone_after.load(SeqCst) as u8, m.is_dir() as u8, 0, 0]); }
-            2 => { let t: Vec<u8> = w(&path::show(&f.path)[2..]).iter().flat_map(|c| c.to_le_bytes()).collect(); b.extend((t.len() as u32).to_le_bytes()); b.extend(t); }
-            9 => { b.extend(a.to_le_bytes()); b.extend(if a & 0x400 != 0 { 0xa000_000cu32 } else { 0 }.to_le_bytes()); }
-            0x12 => { b.extend(m.dev().to_le_bytes()); b.extend(m.ino().to_le_bytes()); b.extend([0; 8]); }
+            facts::FileBasicInfo => { let [c, r, w] = times(&m); for t in [c, r, w, w] { b.extend(t.to_le_bytes()); } b.extend(a.to_le_bytes()); b.extend([0; 4]); }
+            facts::FileStandardInfo => { b.extend((m.blocks() * 512).to_le_bytes()); b.extend(m.len().to_le_bytes()); b.extend((m.nlink() as u32).to_le_bytes()); b.extend([f.gone_after.load(SeqCst) as u8, m.is_dir() as u8, 0, 0]); }
+            facts::FileNameInfo => { let t: Vec<u8> = w(&path::show(&f.path)[2..]).iter().flat_map(|c| c.to_le_bytes()).collect(); b.extend((t.len() as u32).to_le_bytes()); b.extend(t); }
+            facts::FileAttributeTagInfo => { b.extend(a.to_le_bytes()); b.extend(if a & 0x400 != 0 { 0xa000_000cu32 } else { 0 }.to_le_bytes()); }
+            facts::FileIdInfo => { b.extend(m.dev().to_le_bytes()); b.extend(m.ino().to_le_bytes()); b.extend([0; 8]); }
             _ => { set_error(err::PARAMETER); return 0 }
         }
-        if b.len() > n as usize { set_error(if kind == 2 { 234 } else { 24 }); if kind == 2 { std::ptr::copy_nonoverlapping(b.as_ptr(), to, n as usize); } return 0 }
+        if b.len() > n as usize { set_error(if kind == facts::FileNameInfo { 234 } else { 24 }); if kind == facts::FileNameInfo { std::ptr::copy_nonoverlapping(b.as_ptr(), to, n as usize); } return 0 }
         std::ptr::copy_nonoverlapping(b.as_ptr(), to, b.len());
         1
     }) }
     fn SetFileInformationByHandle(h: Handle, kind: u32, from: *const u8, n: u32) -> i32 { with(h, 0, |f| {
         let eight = |o: usize| (from.add(o) as *const u64).read_unaligned();
         match kind {
-            0 => { let (r, w, a) = (eight(8), eight(16), *(from.add(32) as *const u32)); let mut t = fs::FileTimes::new(); if r != 0 && r != u64::MAX { t = t.set_accessed(from_filetime(r)); } if w != 0 && w != u64::MAX { t = t.set_modified(from_filetime(w)); } if a != 0 { set_attrs(&path::show(&f.path), a); } ok(f.file.set_times(t)) }
-            3 | 22 => { // (a folder's handle is before it, as long as an address)
+            facts::FileBasicInfo => { let (r, w, a) = (eight(8), eight(16), *(from.add(32) as *const u32)); let mut t = fs::FileTimes::new(); if r != 0 && r != u64::MAX { t = t.set_accessed(from_filetime(r)); } if w != 0 && w != u64::MAX { t = t.set_modified(from_filetime(w)); } if a != 0 { set_attrs(&path::show(&f.path), a); } ok(f.file.set_times(t)) }
+            facts::FileRenameInfo | facts::FileRenameInfoEx => { // (a folder's handle is before it, as long as an address)
                 let at = if crate::old::on() { 8 } else { 16 }; let len = *(from.add(at) as *const u32) as usize / 2; let name = String::from_utf16_lossy(std::slice::from_raw_parts(from.add(at + 4) as *const u16, len)); rename(&path::show(&f.path), &name, *from & 1 != 0) }
-            4 | 21 => {
-                let yes = if kind == 4 { *from != 0 } else { *(from as *const u32) & 1 != 0 };
+            facts::FileDispositionInfo | facts::FileDispositionInfoEx => {
+                let yes = if kind == facts::FileDispositionInfo { *from != 0 } else { *(from as *const u32) & 1 != 0 };
                 if yes && f.path.is_dir() && !f.link && fs::read_dir(&f.path).is_ok_and(|mut d| d.next().is_some()) { set_error(err::NOT_EMPTY); return 0 }
                 // (asked for in the newer way the name is gone at once, not when everybody has closed it)
-                if kind == 21 && yes && *(from as *const u32) & 2 != 0 { return done(&f.path, if f.path.is_dir() && !f.link { fs::remove_dir(&f.path) } else { fs::remove_file(&f.path) }) }
+                if kind == facts::FileDispositionInfoEx && yes && *(from as *const u32) & 2 != 0 { return done(&f.path, if f.path.is_dir() && !f.link { fs::remove_dir(&f.path) } else { fs::remove_file(&f.path) }) }
                 f.gone_after.store(yes, SeqCst);
                 1
             }
             5 => 1,
-            6 => ok(f.file.set_len(eight(0))),
+            facts::FileEndOfFileInfo => ok(f.file.set_len(eight(0))),
             _ => { set_error(err::PARAMETER); 0 }
         }
     }) }
@@ -359,7 +359,7 @@ win! {
         let has = f.metadata().map_or(0, |m| m.len());
         if size > has && p & 0x04 != 0 { let _ = f.set_len(size); }
         let size = if size == 0 { has } else { size };
-        if size == 0 { set_error(1006); return 0 }
+        if size == 0 { set_error(facts::ERROR_FILE_INVALID); return 0 }
         k32::with_sec(k32::named(wide(name), || Thing::Map(Map { file: Some(f), size, prot: p })), s)
     }
     fn CreateFileMappingA(h: Handle, s: usize, p: u32, high: u32, low: u32, name: *const u8) -> Handle { let mut n = w(&narrow(name)); n.push(0); CreateFileMappingW(h, s, p, high, low, n.as_ptr()) }
@@ -376,7 +376,7 @@ win! {
         VIEWS.lock().unwrap().push((p as usize, n));
         p as usize
     }
-    fn UnmapViewOfFile(p: usize) -> i32 { let mut v = VIEWS.lock().unwrap(); match v.iter().position(|x| x.0 == p) { Some(i) => { let (a, n) = v.swap_remove(i); libc::munmap(a as _, n); 1 } None => { set_error(487); 0 } } }
+    fn UnmapViewOfFile(p: usize) -> i32 { let mut v = VIEWS.lock().unwrap(); match v.iter().position(|x| x.0 == p) { Some(i) => { let (a, n) = v.swap_remove(i); libc::munmap(a as _, n); 1 } None => { set_error(facts::ERROR_INVALID_ADDRESS); 0 } } }
     fn FlushViewOfFile(p: usize, n: usize) -> i32 { let len = VIEWS.lock().unwrap().iter().find(|x| x.0 == p).map_or(n, |x| x.1); libc::msync(p as _, len, libc::MS_SYNC); 1 }
 }
 static VIEWS: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());

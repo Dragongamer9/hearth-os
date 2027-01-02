@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, os::fd::{AsRawFd, FromRawFd, RawFd}, sync::{atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicU32, Ordering::SeqCst}, Mutex, OnceLock}, time::{Duration, Instant}};
 
-use crate::{crt, file, k32::{self, get, Thing}, run, win::*};
+use crate::{facts, crt, file, k32::{self, get, Thing}, run, win::*};
 
 // ---- the terminal
 /// The one the program was started in, also when its words go somewhere else.
@@ -318,7 +318,7 @@ win! {
     fn GetConsoleTitleW(to: *mut u16, n: u32) -> u32 { let v = w(&TITLE.lock().unwrap()); put(&v[..v.len().min(n.saturating_sub(1) as usize)], to, n as usize); v.len() as u32 }
     fn GetConsoleTitleA(to: *mut u8, n: u32) -> u32 { let v = TITLE.lock().unwrap().clone().into_bytes(); put(&v[..v.len().min(n.saturating_sub(1) as usize)], to, n as usize); v.len() as u32 }
     fn GetConsoleWindow() -> Handle { 0 }
-    fn AllocConsole() -> i32 { if terminal() >= 0 { set_error(err::DENIED); 0 } else { set_error(50); 0 } }
+    fn AllocConsole() -> i32 { if terminal() >= 0 { set_error(err::DENIED); 0 } else { set_error(facts::ERROR_NOT_SUPPORTED); 0 } }
     fn FreeConsole() -> i32 { 1 }
     fn AttachConsole(p: u32) -> i32 { set_error(if terminal() >= 0 { err::DENIED } else { err::HANDLE }); 0 }
     fn GetConsoleProcessList(to: *mut u32, n: u32) -> u32 { if n < 2 { return 2 } *to = std::process::id(); *to.add(1) = libc::getppid() as u32; 2 }
@@ -348,7 +348,7 @@ win! {
     fn FillConsoleOutputAttribute(h: Handle, a: u16, n: u32, at: u32, done: *mut u32) -> i32 {
         if !is_screen(h) { return 0 }
         let f = FILLED.lock().unwrap().clone();
-        match f { Some((x, y, k, t)) if (x, y) == (at as i16, (at >> 16) as i16) && n >= k => { if a != COLOR.load(SeqCst) { elsewhere(x, y, &format!("{}{t}{}", paint(a), paint(COLOR.load(SeqCst)))); } } _ if a == COLOR.load(SeqCst) => {} _ => { set_error(50); return 0 } }
+        match f { Some((x, y, k, t)) if (x, y) == (at as i16, (at >> 16) as i16) && n >= k => { if a != COLOR.load(SeqCst) { elsewhere(x, y, &format!("{}{t}{}", paint(a), paint(COLOR.load(SeqCst)))); } } _ if a == COLOR.load(SeqCst) => {} _ => { set_error(facts::ERROR_NOT_SUPPORTED); return 0 } }
         if !done.is_null() { *done = n; }
         1
     }
