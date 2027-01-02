@@ -133,7 +133,7 @@ def sketcher(h):
     # the menu with the mouse, as on the approved picture
     h(f"move {x + 30} {y + 16}", "click", "wait 100", f"move {x + 120} {y + 50}", f"move {x + 120} {y + 32 + 5 + 32 * 3 + 16}", "wait 150")
     shot("menu")
-    h(f"move {x + 230} {y + 16}", "wait 150", f"move {x + 180} {y + 90}", "wait 400")
+    h(f"move {x + 125} {y + 16}", "wait 150", f"move {x + 180} {y + 32 + 5 + 32 + 9 + 16}", "wait 400")
     shot("menu-view")
     h("key esc", "key esc", "key esc", "wait 100")
     # with the keys: Alt V G
@@ -143,7 +143,7 @@ def sketcher(h):
     p.says("command 120 1")
     shot("no-grid-and-back")
     # a list that drops down
-    h(f"move {x + 300} {y + bar + 22}", "click", "wait 200", f"move {x + 300} {y + bar + 100}", "wait 100")
+    h(f"move {x + 300} {y + bar + 22}", "click", "wait 200", f"move {x + 300} {y + bar + 130}", "wait 100")
     shot("drop-down")
     h("click")
     p.says("command 301 1")

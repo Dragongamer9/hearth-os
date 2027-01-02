@@ -141,7 +141,7 @@ unsafe fn arrange(owner: usize, menu: usize) -> Open {
         if i.kind & OWN != 0 { let mut m = Measure { kind: 1, id: 0, item: i.id, w: 0, h: 0, data: i.data }; msg::send(owner, WM_MEASUREITEM, 0, &mut m as *mut Measure as isize); n = m.w as i32 + left; h = (m.h as i32).max(1); }
         else if i.kind & LINE != 0 { h = look::scaled(9); }
         else if i.kind & PICTURE != 0 { if let Some(b) = gdi::bitmap(i.picture) { n = b.w + left + pad * 2; h = h.max(b.h + pad); } }
-        else { let (a, b) = halves(&i.text); n = left + wide_of(&f, a) + if b.is_empty() { look::scaled(if i.sub != 0 { 34 } else { 24 }) } else { look::scaled(52) + small.width(&crate::win::w(&b)) }; }
+        else { let (a, b) = halves(&i.text); n = left + wide_of(&f, a) + if b.is_empty() { look::scaled(if i.sub != 0 { 34 } else { 24 }) } else { look::scaled(92) + small.width(&crate::win::w(&b)) }; }
         wide = wide.max(n);
         out.push(Rect::new(x, y, x, y + h));
         y += h;

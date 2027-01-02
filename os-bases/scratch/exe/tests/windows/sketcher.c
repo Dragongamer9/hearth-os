@@ -11,7 +11,7 @@ static int sc(HWND h, int v) { HDC d = GetDC(h); int n = MulDiv(v, GetDeviceCaps
 #define TOOLS 44
 
 static void draw(HWND h, HDC d, RECT r) {
-    int top = sc(h, TOOLS); RECT t = {0, 0, r.right, top}; FillRect(d, &t, GetSysColorBrush(COLOR_MENU)); SetRect(&t, 0, top, r.right, r.bottom);
+    int top = sc(h, TOOLS); RECT t = {0, 0, r.right, top}; FillRect(d, &t, GetSysColorBrush(COLOR_SCROLLBAR)); SetRect(&t, 0, top, r.right, r.bottom);
     HBRUSH paper = CreateSolidBrush(RGB(0xf4, 0xf2, 0xec)); FillRect(d, &t, paper); DeleteObject(paper);
     if (grid) { HPEN g = CreatePen(PS_SOLID, 1, RGB(0xe6, 0xe5, 0xdf)); SelectObject(d, g); int k = sc(h, 27); for (int x = k; x < r.right; x += k) { MoveToEx(d, x, top, 0); LineTo(d, x, r.bottom); } for (int y = top + k; y < r.bottom; y += k) { MoveToEx(d, 0, y, 0); LineTo(d, r.right, y); } SelectObject(d, GetStockObject(BLACK_PEN)); DeleteObject(g); }
     HPEN p = CreatePen(PS_SOLID, sc(h, 3), RGB(0x24, 0x36, 0x4b)); SelectObject(d, p); SelectObject(d, GetStockObject(NULL_BRUSH));
@@ -47,7 +47,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) {
     case WM_SIZE: { SendMessageA(bar, WM_SIZE, 0, 0); int e[2] = {LOWORD(b) - sc(h, 220), -1}; SendMessageA(bar, SB_SETPARTS, 2, (LPARAM)e); SendMessageA(bar, SB_SETTEXTA, 0, (LPARAM)"Ready"); SendMessageA(bar, SB_SETTEXTA, 1, (LPARAM)"\t\t1100 \xc3\x97 560 \xc2\xb7 100%"); printf("size %d %d\n", LOWORD(b), HIWORD(b)); InvalidateRect(h, 0, TRUE); return 0; }
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: { PAINTSTRUCT p; HDC d = BeginPaint(h, &p); RECT r; GetClientRect(h, &r); draw(h, d, r); EndPaint(h, &p); return 0; }
-    case WM_CTLCOLORSTATIC: case WM_CTLCOLORBTN: SetBkMode((HDC)a, TRANSPARENT); SetTextColor((HDC)a, GetSysColor(COLOR_MENUTEXT)); return (LRESULT)GetSysColorBrush(COLOR_MENU);
+    case WM_CTLCOLORSTATIC: case WM_CTLCOLORBTN: SetBkMode((HDC)a, TRANSPARENT); SetTextColor((HDC)a, GetSysColor(COLOR_MENUTEXT)); return (LRESULT)GetSysColorBrush(COLOR_SCROLLBAR);
     case WM_LBUTTONDOWN: printf("press %d %d\n", (short)LOWORD(b), (short)HIWORD(b)); SetCapture(h); return 0;
     case WM_LBUTTONUP: printf("let go %d %d\n", (short)LOWORD(b), (short)HIWORD(b)); ReleaseCapture(); return 0;
     case WM_LBUTTONDBLCLK: printf("twice\n"); return 0;

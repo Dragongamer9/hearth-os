@@ -99,7 +99,7 @@ unsafe fn make(inst: usize, t: Template, parent: usize, proc: usize, with: isize
     }
     if font != 0 { msg::send(h, WM_SETFONT, font, 0); }
     let first = next_tab(h, 0, false);
-    if msg::send(h, WM_INITDIALOG, first, with) != 0 && exists(h) && first != 0 && ALL.with(h, |d| d.end.is_none()) == Some(true) && !child { pick_up(h, next_tab(h, 0, false)); w(h, |w| w.last_focus = us(|u| u.focus)); }
+    if msg::send(h, WM_INITDIALOG, first, with) != 0 && exists(h) && first != 0 && ALL.with(h, |d| d.end.is_none()) == Some(true) && !child { pick_up(h, next_tab(h, 0, false)); let f = us(|u| u.focus); w(h, |w| w.last_focus = f); }
     if !exists(h) { return 0 }
     if s & WS_VISIBLE != 0 && ALL.with(h, |d| d.end.is_none()) == Some(true) { super::show(h, 5); }
     h
