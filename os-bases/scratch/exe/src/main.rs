@@ -1,6 +1,8 @@
 //! Runs a Windows program: see README.md.
 #[macro_use]
 mod win;
+#[macro_use]
+mod com;
 mod console;
 mod access;
 mod cpp;
@@ -19,12 +21,15 @@ mod net;
 mod old;
 mod ole;
 mod opengl;
+mod pad;
 mod path;
 mod pe;
 mod registry;
 mod run;
+mod said;
 mod screens;
 mod shell;
+mod sound;
 mod sync;
 mod system;
 mod unwind;

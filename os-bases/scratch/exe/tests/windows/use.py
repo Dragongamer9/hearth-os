@@ -192,9 +192,44 @@ def sketcher(h):
     p.end(7)
 
 
+def puttygen(h):
+    """PuTTY's key maker: a real program, as its maker publishes it."""
+    if not os.path.exists(f"{folder}/real/puttygen.exe"):
+        return
+    p = Program(f"{folder}/real/puttygen.exe")
+    w = p.window("PuTTY Key Generator")
+    if not w:
+        p.p.kill()
+        return
+    shot("puttygen")
+    h("key alt+g", "wait 200")
+    for i in range(60):
+        h(f"move {w['x'] + 60 + i * 37 % 300} {w['y'] + 60 + i * 23 % 120}")
+    time.sleep(4)
+    shot("puttygen-key")
+    sway(f"[con_id={w['id']}]", "kill")
+    time.sleep(0.5)
+    shot("puttygen-closing")
+    h("key enter")
+    p.end()
+
+
+def putty(h):
+    if not os.path.exists(f"{folder}/real/putty.exe"):
+        return
+    p = Program(f"{folder}/real/putty.exe")
+    w = p.window("PuTTY Configuration")
+    if w:
+        shot("putty")
+        h(f"move {w['x'] + 60} {w['y'] + 90}", "click", "wait 200", "key down", "key down", "wait 200")
+        shot("putty-other")
+        h("key esc")
+    p.end(0)
+
+
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h)):
+for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h)):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

@@ -57,6 +57,8 @@ pub fn string(m: usize, id: u32) -> Option<&'static [u16]> {
 pub struct Pic { pub bits: Arc<Bits>, pub x: i32, pub y: i32, pointer: bool, from: Option<(usize, Named)>, std: u16 }
 static PICS: Mutex<Option<(usize, HashMap<usize, Pic>)>> = Mutex::new(None);
 fn add(p: Pic) -> usize { let mut a = PICS.lock().unwrap(); let (n, m) = a.get_or_insert_with(|| (0x0200_0000, HashMap::new())); *n += 4; m.insert(*n, p); *n }
+/// An icon out of a picture that's ready.
+pub fn from_bits(b: Arc<Bits>) -> usize { add(Pic { bits: b, x: 0, y: 0, pointer: false, from: None, std: 0 }) }
 /// Standard pointers and icons are known by their number.
 const POINTERS: usize = 0x0103_0000;
 const ICONS: usize = 0x0104_0000;
@@ -208,7 +210,7 @@ fn program_icon() -> Option<Named> { unsafe { let (_, r) = root(0)?; let k = ent
 
 /// The desktop finds a program's icon by its name. For one that isn't installed that's told here, once, without putting it in Start.
 pub fn icon_changed(h: usize) {
-    if std::env::var_os("BRACKHORN_APP_ID").is_some() || !desk::there() { return }
+    if !desk::there() || !desk::OWN_ID.load(std::sync::atomic::Ordering::SeqCst) { return }
     static DONE: Mutex<usize> = Mutex::new(0);
     let i = icon_of(h, false);
     if i == 0 || !us(|u| u.wins.get(&h).is_some_and(|w| w.top.is_some() && w.owner == 0)) || std::mem::replace(&mut *DONE.lock().unwrap(), i) != 0 { return }

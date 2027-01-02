@@ -1,20 +1,29 @@
 //! kernel32: the program itself, its memory, threads, times and texts. Files are in `file.rs`, waiting in `sync.rs`.
 
-use std::{collections::HashMap, os::unix::process::ExitStatusExt, sync::{atomic::{AtomicU32, AtomicUsize, Ordering::*}, Arc, Mutex}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::HashMap, sync::{atomic::{AtomicU32, AtomicUsize, Ordering::*}, Arc, Mutex}, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 use crate::{path, pe::{self, Asked}, run, win::*};
 
 pub const HEAP: usize = 0x10_0000;
 
 pub struct Thread { pub ended: Mutex<Option<u32>>, pub id: AtomicU32, gate: (Mutex<u32>, std::sync::Condvar) }
-pub struct Program { child: Mutex<std::process::Child>, code: Mutex<Option<u32>>, id: u32 }
+pub struct Program { child: Mutex<std::process::Child>, code: Mutex<Option<u32>>, id: u32, began: SystemTime, used: Mutex<[u64; 2]> }
 impl Program {
+    /// (asked of Linux ourselves, because it says how long it worked only once: here)
     pub fn ended(&self) -> bool {
         let mut c = self.code.lock().unwrap();
-        if c.is_none() { if let Ok(Some(s)) = self.child.lock().unwrap().try_wait() { *c = Some(s.code().map_or_else(|| 0xC000_0000 | s.signal().unwrap_or(0) as u32, |c| c as u32)); } }
-        c.is_some()
+        if c.is_some() { return true }
+        let (mut s, mut r) = (0, unsafe { std::mem::zeroed::<libc::rusage>() });
+        if unsafe { libc::wait4(self.id as i32, &mut s, libc::WNOHANG, &mut r) } <= 0 { return false }
+        *self.used.lock().unwrap() = [r.ru_stime, r.ru_utime].map(tenths);
+        *c = Some(if libc::WIFSIGNALED(s) { 0xC000_0000 | libc::WTERMSIG(s) as u32 } else { libc::WEXITSTATUS(s) as u32 });
+        true
     }
+    pub fn stop(&self) { if !self.ended() { let _ = self.child.lock().unwrap().kill(); } }
+    /// How long it worked, in the system and by itself, in tenths of a microsecond.
+    pub fn used(&self) -> [u64; 2] { self.ended(); *self.used.lock().unwrap() }
 }
+fn tenths(v: libc::timeval) -> u64 { (v.tv_sec * 10_000_000 + v.tv_usec * 10) as u64 }
 
 pub enum Thing {
     File(crate::file::Open),
@@ -52,6 +61,7 @@ fn first(all: &mut Vec<Option<Arc<Thing>>>) {
 }
 /// The ones a program that's started from here gets too.
 static LEFT: Mutex<Vec<Handle>> = Mutex::new(Vec::new());
+pub fn is_left(h: Handle) -> bool { LEFT.lock().unwrap().contains(&h) }
 pub fn leave_to(h: Handle, yes: bool) { let mut l = LEFT.lock().unwrap(); l.retain(|x| *x != h); if yes { l.push(h); } }
 /// SECURITY_ATTRIBUTES says whether it's for those too.
 pub unsafe fn with_sec(h: Handle, sec: usize) -> Handle { if sec != 0 && h != 0 && h != BAD && *((sec + if crate::old::on() { 8 } else { 16 }) as *const i32) != 0 { leave_to(h, true); } h }
@@ -142,7 +152,8 @@ unsafe fn alloc(at: usize, size: usize, how: u32, p: u32) -> usize {
 /// A piece of the heap: 16 bytes before it say how long it is.
 unsafe fn heap(size: usize, zero: bool) -> usize {
     let Some(all) = size.checked_add(16) else { return 0 };
-    let p = if zero { libc::calloc(1, all) } else { libc::malloc(all) } as *mut usize;
+    let mut p = if zero { libc::calloc(1, all) } else { libc::malloc(all) } as *mut usize;
+    if crate::old::on() && p as usize >> 32 != 0 { p = crate::old::malloc(all) as _; if zero && !p.is_null() { std::ptr::write_bytes(p as *mut u8, 0, all); } }
     if p.is_null() { set_error(err::MEMORY); return 0 }
     *p = size;
     p as usize + 16
@@ -252,7 +263,8 @@ unsafe fn start_program(app: String, line: String, folder: String, env: Option<V
     if !file.is_file() { set_error(err::NOT_FOUND); return 0 }
     let Ok(me) = std::env::current_exe() else { set_error(err::NOT_FOUND); return 0 };
     let mut c = std::process::Command::new(me);
-    c.arg(&file).args(args.iter().skip(1)).env(run::LINE, &line).env_remove(crate::file::LEFT);
+    c.arg(&file).args(args.iter().skip(1)).env(run::LINE, &line).env_remove(crate::file::LEFT).env_remove(crate::fds::FDS);
+    if let Some(f) = crate::fds::for_next() { c.env(crate::fds::FDS, f); }
     if let Ok(s) = std::env::var("BRACKHORN_SPACE") { c.env("BRACKHORN_SPACE", s); } else { c.env("BRACKHORN_SPACE", path::real("C:\\").parent().unwrap_or(std::path::Path::new("/"))); }
     for (k, v) in env.unwrap_or_else(env_all) { if !k.is_empty() && !k.contains(['=', '\0']) && !k.eq_ignore_ascii_case("path") && !v.contains('\0') { c.env(k, v); } }
     if !folder.is_empty() { c.current_dir(path::real(&folder)); }
@@ -265,7 +277,7 @@ unsafe fn start_program(app: String, line: String, folder: String, env: Option<V
     match c.spawn() {
         Ok(child) => {
             let id = child.id();
-            let p = Arc::new(Thing::Program(Program { child: Mutex::new(child), code: Mutex::new(None), id }));
+            let p = Arc::new(Thing::Program(Program { child: Mutex::new(child), code: Mutex::new(None), id, began: SystemTime::now(), used: Mutex::new([0; 2]) }));
             *out = give(p.clone());
             *out.add(1) = give(p);
             *(out.add(2) as *mut u32) = id;
@@ -345,7 +357,7 @@ win! {
     fn SetHandleInformation(h: Handle, mask: u32, f: u32) -> i32 { if get(h).is_none() { set_error(err::HANDLE); return 0 } if mask & 1 != 0 { leave_to(h, f & 1 != 0); } 1 }
 
     fn ExitProcess(code: u32) { run::end(code) }
-    fn TerminateProcess(h: Handle, code: u32) -> i32 { match get(h).as_deref() { Some(Thing::Program(p)) => { let _ = p.child.lock().unwrap().kill(); 1 } Some(_) => crate::system::stop(h), None if h == BAD => run::end(code), None => { set_error(err::HANDLE); 0 } } }
+    fn TerminateProcess(h: Handle, code: u32) -> i32 { match get(h).as_deref() { Some(Thing::Program(p)) => { p.stop(); 1 } Some(_) => crate::system::stop(h), None if h == BAD => run::end(code), None => { set_error(err::HANDLE); 0 } } }
     fn GetExitCodeProcess(h: Handle, c: *mut u32) -> i32 { *c = match get(h).as_deref() { Some(Thing::Program(p)) => if p.ended() { p.code.lock().unwrap().unwrap_or(0) } else { 259 }, Some(_) => crate::system::ended_with(h), _ => 259 }; 1 }
     fn GetCurrentProcess() -> Handle { BAD }
     fn GetCurrentProcessId() -> u32 { std::process::id() }
@@ -471,10 +483,10 @@ win! {
     fn GetTickCount() -> u32 { since_start(libc::CLOCK_BOOTTIME).as_millis() as u32 }
     fn GetTickCount64() -> u64 { since_start(libc::CLOCK_BOOTTIME).as_millis() as u64 }
     fn GetProcessTimes(h: Handle, a: *mut u64, b: *mut u64, k: *mut u64, u: *mut u64) -> i32 {
+        if let Some(Thing::Program(p)) = get(h).as_deref() { let w = p.used(); (*a, *b, *k, *u) = (filetime(p.began), if p.ended() { filetime(SystemTime::now()) } else { 0 }, w[0], w[1]); return 1 }
         let mut r: libc::rusage = std::mem::zeroed();
         libc::getrusage(libc::RUSAGE_SELF, &mut r);
-        let t = |v: libc::timeval| (v.tv_sec * 10_000_000 + v.tv_usec * 10) as u64;
-        (*a, *b, *k, *u) = (filetime(SystemTime::now() - since_start(libc::CLOCK_PROCESS_CPUTIME_ID)), 0, t(r.ru_stime), t(r.ru_utime));
+        (*a, *b, *k, *u) = (filetime(SystemTime::now() - since_start(libc::CLOCK_PROCESS_CPUTIME_ID)), 0, tenths(r.ru_stime), tenths(r.ru_utime));
         1
     }
 

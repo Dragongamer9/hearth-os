@@ -6,6 +6,7 @@ use crate::{gdi::{self, draw::swap, region::Rect}, win::*};
 pub fn register() {
     ours("msctls_statusbar32", CS_HREDRAW | CS_VREDRAW, status as *const () as usize, 8, 0, 32512);
     ours("msctls_progress32", CS_HREDRAW | CS_VREDRAW, progress as *const () as usize, 8, 0, 32512);
+    ours("SysTreeView32", CS_HREDRAW | CS_VREDRAW, super::tree::tree as *const () as usize, 8, 0, 32512);
     ours("tooltips_class32", 0, tips as *const () as usize, 8, 0, 32512);
 }
 

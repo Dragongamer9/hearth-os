@@ -46,6 +46,8 @@ pub fn screens() -> Option<Vec<crate::screens::Screen>> {
 }
 struct Link { to: Mutex<mpsc::Sender<Do>>, bell: i32, info: Info }
 static LINK: OnceLock<Link> = OnceLock::new();
+/// Its name for the desktop was made here: it isn't installed.
+pub static OWN_ID: AtomicBool = AtomicBool::new(false);
 static STIRRED: AtomicBool = AtomicBool::new(false);
 static READY: AtomicBool = AtomicBool::new(false);
 /// What can be pasted now, by its Linux names.
@@ -62,6 +64,8 @@ fn link() -> &'static Link {
         let (tx, rx) = mpsc::channel();
         let bell = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
         let (itx, irx) = mpsc::channel();
+        // (the volume list knows the program by the same name)
+        if std::env::var_os("BRACKHORN_APP_ID").is_none_or(|i| i.is_empty()) { std::env::set_var("BRACKHORN_APP_ID", app_id()); OWN_ID.store(true, SeqCst); }
         let _ = std::thread::Builder::new().name("desktop".into()).stack_size(1 << 20).spawn(move || run(rx, bell, itx));
         let info = irx.recv().unwrap_or(Info { there: false, scale: 120, w: 1280, h: 800, outs: Vec::new() });
         Link { to: Mutex::new(tx), bell, info }

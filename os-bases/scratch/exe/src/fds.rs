@@ -6,7 +6,22 @@ use crate::{crt::{self, set_errno}, file, k32::{self, Thing}, path, run, win::*}
 
 struct Fd { h: Handle, text: bool }
 static ALL: Mutex<Vec<Option<Fd>>> = Mutex::new(Vec::new());
-fn all<T>(f: impl FnOnce(&mut Vec<Option<Fd>>) -> T) -> T { let mut a = ALL.lock().unwrap(); if a.is_empty() { a.extend([4, 8, 12].map(|h| Some(Fd { h, text: true }))); } f(&mut a) }
+fn all<T>(f: impl FnOnce(&mut Vec<Option<Fd>>) -> T) -> T { let mut a = ALL.lock().unwrap(); if a.is_empty() { a.extend([4, 8, 12].map(|h| Some(Fd { h, text: true }))); given(&mut a); } f(&mut a) }
+
+/// A program that's started by the library's own functions has the same numbers for the same files: said as "number:handle:text" in its surroundings.
+pub const FDS: &str = "BRACKHORN_FDS";
+thread_local! { static SPAWNS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+/// What's said to the next one, when it's the library that starts it.
+pub fn for_next() -> Option<String> { SPAWNS.with(|s| s.get()).then(|| all(|a| a.iter().enumerate().skip(3).filter_map(|(i, f)| f.as_ref().filter(|f| k32::is_left(f.h)).map(|f| format!("{i}:{}:{}", f.h, f.text as u8))).collect::<Vec<_>>().join(","))) }
+fn given(a: &mut Vec<Option<Fd>>) {
+    for l in std::env::var(FDS).unwrap_or_default().split(',') {
+        let n: Vec<usize> = l.split(':').filter_map(|n| n.parse().ok()).collect();
+        let [i, h, text] = n[..] else { continue };
+        if !(3..8192).contains(&i) || k32::get(h).is_none() { continue }
+        while a.len() <= i { a.push(None); }
+        a[i] = Some(Fd { h, text: text != 0 });
+    }
+}
 
 pub fn handle(n: i32) -> Option<Handle> { all(|a| a.get(n as usize)?.as_ref().map(|f| f.h)) }
 fn is_text(n: i32) -> bool { n > 2 && all(|a| a.get(n as usize).and_then(Option::as_ref).is_some_and(|f| f.text)) }
@@ -88,7 +103,10 @@ unsafe fn spawn(mode: i32, name: &str, args: Vec<String>, env: Option<Vec<String
     app.push(0);
     let si = [0u8; 104];
     let mut pi = [0usize; 3];
-    if k32::CreateProcessA(app.as_ptr(), line.as_ptr(), 0, 0, 1, 0, if env.is_some() { block.as_ptr() } else { std::ptr::null() }, std::ptr::null(), si.as_ptr(), pi.as_mut_ptr()) == 0 { set_errno(number(last_error())); return -1 }
+    SPAWNS.with(|s| s.set(true));
+    let r = k32::CreateProcessA(app.as_ptr(), line.as_ptr(), 0, 0, 1, 0, if env.is_some() { block.as_ptr() } else { std::ptr::null() }, std::ptr::null(), si.as_ptr(), pi.as_mut_ptr());
+    SPAWNS.with(|s| s.set(false));
+    if r == 0 { set_errno(number(last_error())); return -1 }
     k32::close(pi[1]);
     match mode { 1 | 3 => pi[0] as isize, 4 => { k32::close(pi[0]); 0 } _ => { let mut c = 0; crate::sync::wait(&[pi[0]], false, u32::MAX); k32::GetExitCodeProcess(pi[0], &mut c); k32::close(pi[0]); if mode == 2 { run::end(c) } c as i32 as isize } }
 }

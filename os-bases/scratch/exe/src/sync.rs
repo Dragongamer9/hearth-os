@@ -65,10 +65,11 @@ unsafe fn enter(s: *mut Section, only_try: bool) -> bool {
     let s = &mut *s;
     let me = me() as usize;
     if s.owner.load(Relaxed) == me { s.times += 1; return true }
-    if s.lock.compare_exchange(0, 1, Acquire, Relaxed).is_err() {
+    // (one that's written down ready made begins with -1, as Windows counts: that's free too)
+    if s.lock.compare_exchange(0, 1, Acquire, Relaxed).is_err() && s.lock.compare_exchange(u32::MAX, 1, Acquire, Relaxed).is_err() {
         if only_try { return false }
         for _ in 0..100 { if s.lock.load(Relaxed) == 0 { break } std::hint::spin_loop(); }
-        while s.lock.swap(2, Acquire) != 0 { nap(&s.lock, 2, None); }
+        while !matches!(s.lock.swap(2, Acquire), 0 | u32::MAX) { nap(&s.lock, 2, None); }
     }
     s.owner.store(me, Relaxed);
     s.times = 1;

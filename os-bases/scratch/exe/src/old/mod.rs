@@ -246,6 +246,8 @@ fn way(name: &str) -> Option<Way> {
         .or_else(|| same(name, crate::console::sig(name), !name.starts_with('_')))
         // (the parts made for 64 bit by others: only what was looked through, because a struct that differs can't be seen from outside)
         .or_else(|| if k32::LOOKED_THROUGH.contains(&name) { same(name, crate::user::sig(name).or_else(|| crate::gdi::sig(name)).or_else(|| crate::shell::sig(name)), true) } else { None })
+        // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
+        .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
         .or_else(|| same(name, crate::crt::sig(name), false))
         .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::fds::sig(name).or_else(|| crate::crt_more::sig(name)), false) })
 }
@@ -253,12 +255,20 @@ fn way(name: &str) -> Option<Way> {
 /// Old programs often ask by number.
 pub fn by_number(dll: &str, n: u16) -> Option<&'static str> {
     let list: &[(u16, &str)] = match dll {
-        "comctl32" => &[(17, "InitCommonControls")],
-        "oleaut32" => &[(2, "SysAllocString"), (3, "SysReAllocString"), (4, "SysAllocStringLen"), (5, "SysReAllocStringLen"), (6, "SysFreeString"), (7, "SysStringLen"), (8, "VariantInit"), (9, "VariantClear"), (10, "VariantCopy"), (12, "VariantChangeType"), (149, "SysStringByteLen"), (150, "SysAllocStringByteLen")],
+        "comctl32" => &[(6, "CreateStatusWindowA"), (17, "InitCommonControls"), (380, "LoadIconMetric"), (381, "LoadIconWithScaleDown"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc")],
         "ws2_32" => &[(1, "accept"), (2, "bind"), (3, "closesocket"), (4, "connect"), (5, "getpeername"), (6, "getsockname"), (7, "getsockopt"), (8, "htonl"), (9, "htons"), (10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa"), (13, "listen"), (14, "ntohl"), (15, "ntohs"), (16, "recv"), (17, "recvfrom"), (18, "select"), (19, "send"), (20, "sendto"), (21, "setsockopt"), (22, "shutdown"), (23, "socket"), (51, "gethostbyaddr"), (52, "gethostbyname"), (53, "getprotobyname"), (54, "getprotobynumber"), (55, "getservbyname"), (56, "getservbyport"), (57, "gethostname"), (111, "WSAGetLastError"), (112, "WSASetLastError"), (115, "WSAStartup"), (116, "WSACleanup"), (151, "__WSAFDIsSet")],
         _ => &[],
     };
-    list.iter().find(|x| x.0 == n).map(|x| x.1)
+    list.iter().find(|x| x.0 == n).map(|x| x.1).or_else(|| crate::com::numbered(dll, n))
+}
+/// Memory a 32 bit program can reach. (what was taken before it began and given back since may be handed out again, and that's above 4 GB: it's put aside)
+pub fn malloc(n: usize) -> usize { loop { let p = unsafe { libc::malloc(n) } as usize; if !on() || p >> 32 == 0 { return p } } }
+/// The functions of an object of ours (com.rs) as a 32 bit program calls them: a list of 4 byte addresses. `own_stack`: they take their arguments off it.
+pub fn table(sigs: &[Sig], own_stack: bool) -> usize {
+    let all: Vec<u32> = sigs.iter().map(|s| new_stub("an object of ours".into(), same("", Some(*s), own_stack).unwrap_or_else(|| Way::Missing(format!("an object's function that takes {:?}", s.takes)))) as u32).collect();
+    let p = malloc(all.len() * 4);
+    unsafe { std::ptr::copy_nonoverlapping(all.as_ptr(), p as *mut u32, all.len()); }
+    p
 }
 pub fn has(dll: &str, a: &Asked) -> bool { match a { Asked::Name(n) => way(n).is_some(), Asked::Number(n) => by_number(dll, *n).is_some_and(|n| way(n).is_some()) } }
 
@@ -266,7 +276,9 @@ fn new_stub(name: String, way: Way) -> usize {
     static USED: AtomicUsize = AtomicUsize::new(0);
     let at = CODE.load(Relaxed) + FIRST + USED.fetch_add(1, SeqCst) * 16;
     if at + 16 > CODE.load(Relaxed) + FIRST + PIECES { cant("it asks for more than we have room for") }
-    let s = Box::leak(Box::new(Stub { name, way })) as *const Stub as usize;
+    let s = malloc(size_of::<Stub>()) as *mut Stub;
+    unsafe { s.write(Stub { name, way }); }
+    let s = s as usize;
     if s >> 32 != 0 { cant("our own memory isn't where it should be") }
     unsafe { piece(at, 0x68, s as u32, low(bh_in)); }
     at
