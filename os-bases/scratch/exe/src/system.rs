@@ -20,8 +20,17 @@ pub fn times(pid: u32) -> Option<[u64; 3]> {
     let f: Vec<&str> = stat.rsplit(") ").next()?.split(' ').collect();
     let n = |i: usize| f.get(i)?.parse::<u64>().ok();
     let one = 10_000_000 / unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as u64;
-    let up = unsafe { k32::GetTickCount64() } * 10_000;
-    Some([k32::filetime(SystemTime::now()).saturating_sub(up.saturating_sub(n(19)? * one)), n(12)? * one, n(11)? * one])
+    Some([started() + n(19)? * one, n(12)? * one, n(11)? * one])
+}
+/// When the PC was started, as Linux says it once and for all: worked out of the clock each time, one and the same program would have begun a little earlier
+/// or later whenever it's asked, and that's what others know it by.
+fn started() -> u64 {
+    static S: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *S.get_or_init(|| {
+        let t = std::fs::read_to_string("/proc/stat").unwrap_or_default();
+        let s = t.lines().find_map(|l| l.strip_prefix("btime ")?.trim().parse::<u64>().ok());
+        k32::filetime(s.map_or_else(|| SystemTime::now() - std::time::Duration::from_millis(unsafe { k32::GetTickCount64() }), |s| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(s)))
+    })
 }
 struct Shot { pid: u32, from: u32, threads: u32, name: String }
 struct Shots(Mutex<(Vec<Shot>, usize)>);
@@ -386,6 +395,15 @@ pub fn mode(p: &std::path::Path) -> Option<(u32, bool, bool)> { let m = std::fs:
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_has_always_begun_at_the_same_time() {
+        let a = times(std::process::id()).unwrap()[0];
+        for _ in 0..5 { std::thread::sleep(std::time::Duration::from_millis(3)); assert_eq!(times(std::process::id()).unwrap()[0], a); }
+        assert!(a <= k32::filetime(SystemTime::now()) && times(unsafe { libc::getppid() } as u32).unwrap()[0] <= a);
+    }
+
     #[test]
     fn a_date_the_way_a_pattern_says() { let p = [2027, 1, 6, 2, 0, 5, 9, 0]; for (h, t) in [("dddd, MMMM d, yyyy", "Saturday, January 2, 2027"), ("M/dd/yy ddd", "1/02/27 Sat"), ("h:mm:ss tt", "12:05:09 AM"), ("HH'h 'm't''s'", "00h 5t's")] { assert_eq!(super::pattern(h, &p), t); } }
 }

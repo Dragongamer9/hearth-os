@@ -441,6 +441,35 @@ def puttygen(h):
     p.end()
 
 
+def veil(h):
+    """Windows one sees through, on the test desktop's brown: what's seen in the middle and in the corner, and where the mouse stops."""
+    brown = (0x2a, 0x1a, 0x18)
+    mix = lambda c, a: tuple(round(c[i] * a / 255 + brown[i] * (255 - a) / 255) for i in range(3))
+    blue = (0, 120, 200)
+    for kind, middle, corner, stops in (("half", mix((200, 0, 0), 128), mix((200, 0, 0), 128), "both"), ("hole", brown, blue, "corner"), ("disc", mix((255, 255, 255), 200), brown, "middle"), ("shape", blue, brown, "middle")):
+        h("move 20 20")                     # (the arrow of the one before would be on the picture)
+        p = Program("veil.exe", kind)
+        w = p.window(f"See-through {kind}")
+        if not w:
+            p.p.kill()
+            continue
+        p.says(f"{kind} 1")
+        p.says({"half": "before 0", "hole": "after 1 ff00 0 1", "disc": "and not both 0", "shape": "shape 1"}[kind])
+        shot(f"veil-{kind}")
+        at = seen(w["x"], w["y"], w["w"], w["h"])
+        for name, want, x, y in (("middle", middle, w["w"] // 2, w["h"] // 2), ("corner", corner, 6, 6)):
+            got = at(x, y)
+            if any(abs(a - b) > 3 for a, b in zip(got, want)):
+                p.bad(f"{kind}: the {name} is {got}, not {want}")
+            before = p.said().count("press")
+            h(f"move {w['x'] + x} {w['y'] + y}", "click", "wait 150")
+            if (p.said().count("press") > before) != (stops in (name, "both")):
+                p.bad(f"{kind}: a click on the {name} {'did not arrive' if stops in (name, 'both') else 'did not go through'}")
+        sway(f"[con_id={w['id']}]", "focus")
+        h("wait 200", "text x")
+        p.end(7)
+
+
 def putty(h):
     if not os.path.exists(f"{folder}/real/putty.exe"):
         return
@@ -596,7 +625,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

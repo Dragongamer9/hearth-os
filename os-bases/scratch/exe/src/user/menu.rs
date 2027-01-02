@@ -366,6 +366,7 @@ fn lettered(menu: usize, t: &str, from: i32) -> Vec<i32> {
 
 /// Runs a menu until something is picked or it's put away. Gives the item that was picked.
 unsafe fn run(owner: usize, is_bar: bool, flags: u32, start: impl FnOnce()) -> Option<(usize, usize)> {
+    super::tray::offer_off();
     if ON.swap(true, SeqCst) { return None }
     *T.lock() = Some(Track { owner, bar: is_bar, hot: -1, dropped: false, open: Vec::new(), flags, from: input::cursor(), moved: false, chosen: None, over: false, later: None });
     msg::send(owner, WM_ENTERMENULOOP, !is_bar as usize, 0);
@@ -394,7 +395,24 @@ fn picked(owner: usize, top: usize, got: Option<(usize, usize)>) {
 }
 fn within(top: usize, m: usize) -> bool { top == m || items(top).iter().any(|i| i.sub != 0 && within(i.sub, m)) }
 /// Opens a menu at a place on the screen. With 0x100 in `flags` it gives the number of what was picked.
+/// A line of a menu for the desktop: its own number, the one it's under, and where it is in which menu. `check`: it can have a mark, and whether a round one.
+pub struct Told { pub id: i32, pub under: i32, pub menu: usize, pub place: usize, pub text: String, pub line: bool, pub off: bool, pub check: Option<bool>, pub checked: bool, pub more: bool }
+pub unsafe fn told(m: usize, owner: usize, under: i32, out: &mut Vec<Told>) {
+    if out.len() > 2000 { return }
+    msg::send(owner, WM_INITMENUPOPUP, m, 0);
+    for (place, i) in items(m).into_iter().enumerate() {
+        let id = out.len() as i32 + 1;
+        let checked = i.state & CHECKED != 0;
+        out.push(Told { id, under, menu: m, place, text: i.text, line: i.kind & LINE != 0, off: i.state & GRAY != 0, check: (checked || i.kind & RADIO != 0).then_some(i.kind & RADIO != 0), checked, more: i.sub != 0 });
+        if i.sub != 0 && under < 1000 { told(i.sub, owner, id, out); }
+    }
+}
 pub unsafe fn track(m: usize, flags: u32, p: Point, owner: usize, not: Option<Rect>) -> u32 {
+    if let Some(got) = super::tray::take(m, owner) {
+        if flags & 0x100 != 0 { return got.and_then(|(m, k)| look_at(m, k as u32, true, |i| i.id)).unwrap_or(0) }
+        picked(owner, m, got);
+        return 1
+    }
     let at = not.filter(|r| r.has(p.x, p.y)).unwrap_or(Rect::new(p.x, p.y, p.x, p.y));
     let got = run(owner, false, flags, || open(m, 0, at, false, false));
     if flags & 0x100 != 0 { return got.and_then(|(m, k)| look_at(m, k as u32, true, |i| i.id)).unwrap_or(0) }
