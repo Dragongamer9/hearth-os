@@ -65,7 +65,10 @@ fn parts() -> Value {
     for d in std::fs::read_dir("/sys/bus/pci/devices").into_iter().flatten().flatten() {
         let r = |f: &str| std::fs::read_to_string(d.path().join(f)).unwrap_or_default().trim().trim_start_matches("0x").to_string();
         match r("class").get(..2) {
-            Some("03") => cards.push(json!({"vendor": r("vendor"), "device": r("device"), "known": ["1002", "8086", "10de", "1af4", "1b36", "15ad"].contains(&r("vendor").as_str())})),
+            Some("03") => {
+                let known = ["1002", "8086", "10de", "1af4", "1b36", "15ad"].contains(&r("vendor").as_str());
+                cards.push(json!({"vendor": r("vendor"), "device": r("device"), "known": known}))
+            }
             Some("04") => sound = true,
             Some("02") => net = true,
             _ => {}
