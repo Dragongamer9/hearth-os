@@ -127,7 +127,14 @@ unsafe fn caret(h: usize) {
     let (s, r) = (style(h), area(h));
     if let Some((x, y)) = ALL.with(h, |e| { let f = e.font(); let line = e.line_of(e.to); let l = e.lines[line]; let all: i32 = e.steps(&f, l.0, l.1).iter().sum(); (r.l + side(s, r.w(), all) + e.x_of(&f, e.to) - e.left, first(h, s, e.high) + (line as i32 - e.top as i32) * e.high) }) { paint::SetCaretPos(x.min(r.r), y); }
 }
-unsafe fn told(h: usize) { notify(h, 0x400); if super::exists(h) { notify(h, 0x300); } }
+unsafe fn told(h: usize) { if super::rich::quiet(h) { return } notify(h, 0x400); if super::exists(h) { notify(h, 0x300); } }
+// (what the box for formatted text, rich.rs, asks)
+pub fn selection(h: usize) -> (usize, usize) { ALL.with(h, |e| e.selected()).unwrap_or_default() }
+pub fn length(h: usize) -> usize { ALL.with(h, |e| e.text.len()).unwrap_or(0) }
+pub fn part(h: usize, a: usize, b: usize) -> Vec<u16> { ALL.with(h, |e| e.text.get(a..b).map(<[u16]>::to_vec)).flatten().unwrap_or_default() }
+pub unsafe fn place(h: usize, t: &[u16]) { put(h, t, false); }
+pub fn scrolled(h: usize) -> [i32; 2] { ALL.with(h, |e| [e.left, e.top as i32 * e.high]).unwrap_or_default() }
+pub unsafe fn scroll_to(h: usize, x: i32, y: i32) { ALL.with(h, |e| { e.left = x.max(0); e.top = ((y.max(0) / e.high.max(1)) as usize).min(e.lines.len().saturating_sub(1)); }); settle(h, false); }
 /// Types, pastes or takes out: as somebody using it does.
 unsafe fn put(h: usize, new: &[u16], user: bool) -> bool {
     let s = style(h);

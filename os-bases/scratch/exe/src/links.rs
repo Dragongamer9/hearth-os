@@ -1,10 +1,10 @@
 //! Shortcuts (.lnk files), and the lists of ids that Windows' shell names files and folders by. A shortcut is made by an installer with an object of Windows'
-//! (ShellLink) and written as Microsoft's [MS-SHLLINK] says. One that goes into the Start menu is also put into the desktop's own Start: with its picture,
-//! found by search, and gone again when the program takes its shortcut away.
+//! (ShellLink) and written as Microsoft's [MS-SHLLINK] says. What's in the program's Start menu is put into the desktop's Start by brackhorn-programs, which
+//! reads these files when an installer is done: then what's there opens through it, whichever way the program runs.
 
-use std::{path::{Path, PathBuf}, sync::Mutex};
+use std::sync::Mutex;
 
-use crate::{com::{self, Guid, Hr, Maker, ARGUMENT, FAIL, NO, NOT_FOUND, OK, POINTER}, facts::{IID_IPersist, IID_IPersistFile, IID_IShellLinkA, IID_IShellLinkW, ShellLink}, path, user::{convert::put_most, res}, win::*};
+use crate::{com::{self, Guid, Hr, Maker, ARGUMENT, FAIL, NO, NOT_FOUND, OK, POINTER}, facts::{IID_IPersist, IID_IPersistFile, IID_IShellLinkA, IID_IShellLinkW, ShellLink}, path, user::convert::put_most, win::*};
 
 
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -72,42 +72,6 @@ impl Link {
     }
 }
 
-// ---- in the desktop's Start
-fn data() -> PathBuf { std::env::var_os("XDG_DATA_HOME").filter(|h| !h.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")) }
-const MARK: &str = "X-Brackhorn-Shortcut=";
-/// One thing of an Exec line, as the desktop entry specification wants it.
-fn quoted(t: &str) -> String { let mut o = String::from("\""); for c in t.chars() { if matches!(c, '"' | '`' | '$' | '\\') { o.push_str("\\\\"); if c == '\\' { o.push_str("\\\\"); continue } } if c == '%' { o.push('%'); } if !c.is_control() { o.push(c); } } o + "\"" }
-/// The entry for a shortcut: what it's called on disk, and what's in it.
-fn entry(l: &Link, file: &Path, icon: &str, id: &str, space: &Path) -> String {
-    let name: String = file.file_stem().unwrap_or_default().to_string_lossy().chars().filter(|c| !c.is_control()).collect();
-    let mut line = format!("env {} {}", quoted(&format!("BRACKHORN_SPACE={}", space.display())), quoted(&format!("BRACKHORN_APP_ID={id}")));
-    line.push_str(&format!(" brackhorn-exe {}", quoted(&path::real(&l.to).display().to_string())));
-    for a in crate::run::apart(&l.with) { line.push(' '); line.push_str(&quoted(&a)); }
-    let said: String = l.said.chars().filter(|c| !c.is_control()).collect();
-    format!("[Desktop Entry]\nType=Application\nName={name}\n{}Exec={line}\nIcon={icon}\nStartupWMClass={id}\n{}{MARK}{}\n", if said.is_empty() { String::new() } else { format!("Comment={said}\n") }, if name.to_lowercase().starts_with("uninstall") { "NoDisplay=true\n" } else { "" }, file.display())
-}
-fn entries() -> Vec<(PathBuf, String)> { std::fs::read_dir(data().join("applications")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("windows."))).filter_map(|p| { let t = std::fs::read_to_string(&p).ok()?; Some((p, t)) }).collect() }
-fn belongs(t: &str, file: &Path) -> bool { t.lines().any(|l| l.strip_prefix(MARK) == Some(&*file.to_string_lossy())) }
-fn into_start(l: &Link, whole: &str, file: &Path) {
-    if !whole.to_lowercase().contains("\\start menu\\") || !l.to.to_lowercase().ends_with(".exe") { return }
-    let slug = |t: &str| t.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect::<String>();
-    let exe = l.to.rsplit('\\').next().unwrap_or("");
-    let mut id = format!("windows.{}", exe[..exe.len() - 4].to_lowercase().replace(' ', "-"));
-    let all = entries();
-    // (several shortcuts to the same program: each is one of its own. An entry that was only there for a program's picture gives way)
-    if all.iter().any(|(p, t)| p.file_stem().is_some_and(|n| *n == *id) && t.contains(MARK) && !belongs(t, file)) { id = format!("{id}-{}", slug(&file.file_stem().unwrap_or_default().to_string_lossy())); }
-    let (apps, pics) = (data().join("applications"), data().join("brackhorn/windows/icons"));
-    let _ = (std::fs::create_dir_all(&apps), std::fs::create_dir_all(&pics));
-    let pic = pics.join(format!("{id}.png"));
-    let from = if l.icon.is_empty() { &l.to } else { &l.icon };
-    let icon = if res::icon_to_file(&path::real(from), l.number, &pic) { pic.display().to_string() } else { "application-x-executable".into() };
-    let space = path::real("C:\\").parent().map(PathBuf::from).unwrap_or_default();
-    let (to, tmp) = (apps.join(format!("{id}.desktop")), apps.join(format!(".{id}.new")));
-    if std::fs::write(&tmp, entry(l, file, &icon, &id, &space)).is_ok() { let _ = std::fs::rename(tmp, to); }
-}
-/// A file was deleted: if it was a shortcut in Start, it's gone from there too.
-pub fn gone(file: &Path) { if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) { for (p, t) in entries() { if belongs(&t, file) { let _ = std::fs::remove_file(p); } } } }
-
 // ---- the object
 struct Shortcut { is: Mutex<Link>, file: Mutex<(String, bool)> }
 impl Shortcut { fn change(&self, f: impl FnOnce(&mut Link)) -> Hr { f(&mut self.is.lock().unwrap()); self.file.lock().unwrap().1 = true; OK } fn get<T>(&self, f: impl FnOnce(&Link) -> T) -> T { f(&self.is.lock().unwrap()) } }
@@ -155,7 +119,6 @@ face! { FILE for Shortcut: [IID_IPersistFile, IID_IPersist] {
         if t.is_empty() { return ARGUMENT }
         let (l, file) = (me.get(Link::clone), path::real(&t));
         if let Err(e) = std::fs::write(&file, l.bytes()) { return com::bad(0x8007_0000 | from_io(&e)) }
-        into_start(&l, &t, &file);
         if keep != 0 { *me.file.lock().unwrap() = (t, false); }
         OK
     }
@@ -202,7 +165,4 @@ mod tests {
         let b = l.bytes();
         for n in 0..b.len() { let _ = Link::read(&b[..n]); }
     }
-
-    #[test]
-    fn a_line_of_an_entry_says_exactly_what_it_should() { assert_eq!(quoted("a b"), "\"a b\""); assert_eq!(quoted("50%"), "\"50%%\""); assert_eq!(quoted("$x\\"), "\"\\\\$x\\\\\\\\\""); }
 }

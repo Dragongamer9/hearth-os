@@ -132,7 +132,7 @@ unsafe fn carried(who: &str, h: usize, m: u32, a: usize, b: usize, long: bool) -
 fn class_of(h: usize) -> String {
     let Some((name, own, now)) = user::w(h, |w| (if w.class.ours { w.class.name.clone() } else { String::new() }, w.class.proc, w.proc)) else { return String::new() };
     // (a class the program made out of one of ours is still that kind, as long as nobody's in between)
-    if name.is_empty() && own == now { user::class_with(own).unwrap_or_default() } else { name }
+    if name.is_empty() && own == now { user::class_with(own).unwrap_or_default() } else if user::rich::is(&name) { user::rich::NAMES[0].into() } else { name }
 }
 
 /// From ours to a window procedure of the program's. `more`: what a procedure on top of another gets besides.
@@ -204,7 +204,7 @@ static TAKE: &[(&[&str], usize, &Shape)] = &[
     (&["TrackMouseEvent"], 0, &TRACKMOUSEEVENT), (&["GetCursorInfo"], 0, &CURSORINFO), (&["FlashWindowEx"], 0, &FLASHWINFO), (&["GetGUIThreadInfo"], 1, &GUITHREADINFO), (&["GetComboBoxInfo"], 1, &COMBOBOXINFO),
     (&["CreateIconIndirect"], 0, &ICONINFO), (&["GetIconInfo"], 1, &ICONINFO), (&["MessageBoxIndirectA", "MessageBoxIndirectW"], 0, &MSGBOXPARAMSW), (&["ImageList_GetImageInfo"], 2, &IMAGEINFO),
     (&["CreateBrushIndirect"], 0, &LOGBRUSH), (&["ExtCreatePen"], 2, &LOGBRUSH), (&["CreateBitmapIndirect"], 0, &BITMAP), (&["GetCharacterPlacementW"], 4, &GCP_RESULTSW),
-    (&["GetOpenFileNameA", "GetOpenFileNameW", "GetSaveFileNameA", "GetSaveFileNameW"], 0, &OPENFILENAMEW), (&["SHBrowseForFolderA", "SHBrowseForFolderW"], 0, &BROWSEINFOW), (&["ShellExecuteExA", "ShellExecuteExW"], 0, &SHELLEXECUTEINFOW),
+    (&["GetOpenFileNameA", "GetOpenFileNameW", "GetSaveFileNameA", "GetSaveFileNameW"], 0, &OPENFILENAMEW), (&["SHBrowseForFolderA", "SHBrowseForFolderW"], 0, &BROWSEINFOW), (&["ShellExecuteExA", "ShellExecuteExW"], 0, &SHELLEXECUTEINFOW), (&["SHFileOperationA", "SHFileOperationW"], 0, &SHFILEOPSTRUCTW), (&["SHGetFileInfoW"], 2, &SHFILEINFOW), (&["SHGetFileInfoA"], 2, &SHFILEINFOA),
 ];
 pub fn takes(name: &str) -> Option<(usize, &'static Shape)> { TAKE.iter().find(|t| t.0.contains(&name)).map(|t| (t.1, t.2)) }
 /// Arguments that are a handle but may be a small number below 0: a window that goes before or after all others, or no parent at all.
@@ -215,7 +215,7 @@ pub const NOT_YET: &[&str] = &["PolyTextOutW", "GetWindowLongPtrA", "GetWindowLo
 /// What a function of the parts with windows is here: as it's written down, apart from what's above.
 pub fn way(name: &str) -> Option<Way> {
     if NOT_YET.contains(&name) { return None }
-    let sig = own::sig(name).or_else(|| user::sig(name)).or_else(|| gdi::sig(name)).or_else(|| crate::shell::sig(name)).or_else(|| crate::links::sig(name)).or_else(|| crate::said::sig(name)).or_else(|| crate::screens::sig(name))?;
+    let sig = own::sig(name).or_else(|| user::sig(name)).or_else(|| gdi::sig(name)).or_else(|| crate::shell::sig(name)).or_else(|| crate::links::sig(name)).or_else(|| crate::filing::sig(name)).or_else(|| crate::said::sig(name)).or_else(|| crate::screens::sig(name))?;
     let shaped = takes(name);
     let kinds: Vec<Kind> = sig.takes.iter().enumerate().map(|(i, t)| if shaped.is_some_and(|s| s.0 == i) { Kind::Long } else if SIGNED.contains(&(name, i)) { Kind::Signed } else { super::kind(t.0, t.1) }).collect();
     if kinds.contains(&Kind::Unknown) { return None }

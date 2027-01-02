@@ -119,6 +119,7 @@ pub unsafe fn draw_frame(h: usize) {
 }
 /// What an edit box or a list is filled with: its window may have a wish.
 pub unsafe fn field_color(h: usize) -> u32 {
+    if let Some(c) = super::rich::ground(h) { return c }
     let d = gdi::window_dc(h, false, Some(Vec::new()), false);
     let p = w(h, |w| w.parent).unwrap_or(0);
     let (style, edit) = (w(h, |w| w.style).unwrap_or(0), class_is(h, "Edit"));

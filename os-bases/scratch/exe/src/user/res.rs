@@ -262,17 +262,23 @@ fn written(b: &Bits, to: &std::path::Path) -> bool {
     e.write_header().and_then(|mut w| w.write_image_data(&v)).is_ok()
 }
 
-/// The picture of a program file (or an .ico) as a .png: its n-th, or below 0 the one with that number.
-pub fn icon_to_file(from: &std::path::Path, n: i32, to: &std::path::Path) -> bool {
-    let sizes = [256, 64, 48, 32];
-    if from.extension().is_some_and(|e| e.eq_ignore_ascii_case("ico")) { return from_file(&path::show(from), 256, false).is_some_and(|p| written(&p.bits, to)) }
-    let Some(v) = pe::looked_at(from) else { return false };
+/// Looks at a program file that isn't running: its memory is only there for as long as that takes.
+fn looking<T>(from: &std::path::Path, f: impl FnOnce(usize) -> Option<T>) -> Option<T> {
+    let v = pe::looked_at(from)?;
     let m = v.as_ptr() as usize;
     LOOKED_AT.lock().unwrap().push(m);
-    let name = if n < 0 { Some(Named::Id(-n as u16)) } else { unsafe { root(m).and_then(|(_, r)| entries(r, entries(r, r).into_iter().find(|e| e.0 == Named::Id(14))?.1).into_iter().nth(n as usize).map(|e| e.0)) } };
-    let p = name.and_then(|n| sizes.iter().filter_map(|s| from_group(m, &n, *s, false)).max_by_key(|p| p.bits.w));
+    let r = f(m);
     LOOKED_AT.lock().unwrap().retain(|x| *x != m);
-    p.is_some_and(|p| written(&p.bits, to))
+    r
+}
+fn groups(m: usize) -> Vec<Named> { unsafe { let Some((_, r)) = root(m) else { return Vec::new() }; let Some(k) = entries(r, r).into_iter().find(|e| e.0 == Named::Id(14)) else { return Vec::new() }; entries(r, k.1).into_iter().map(|e| e.0).collect() } }
+fn is_ico(f: &std::path::Path) -> bool { f.extension().is_some_and(|e| e.eq_ignore_ascii_case("ico")) }
+/// How many icons a file has.
+pub fn pictures_in(f: &std::path::Path) -> usize { if is_ico(f) { f.is_file() as usize } else { looking(f, |m| Some(groups(m).len())).unwrap_or(0) } }
+/// One of them at a size: the n-th, or below 0 the one with that number.
+pub fn picture_of(f: &std::path::Path, n: i32, size: i32) -> Option<Arc<Bits>> {
+    let p = if is_ico(f) { from_file(&path::show(f), size, false) } else { looking(f, |m| { let name = if n < 0 { Named::Id(-n as u16) } else { groups(m).into_iter().nth(n as usize)? }; from_group(m, &name, size, false) }) }?;
+    Some(resized(&p, size, size).bits)
 }
 
 unsafe fn note_data(n: usize) -> Option<(usize, usize)> { let b = pe::module_at(n)?.0; Some((b + four(n) as usize, four(n + 4) as usize)) }

@@ -129,7 +129,8 @@ unsafe fn folder(p: *const u8, two: bool) -> usize {
 static FAULT: std::sync::Mutex<u32> = std::sync::Mutex::new(0);
 
 /// Opens something the way the desktop does: a program runs, a page or a file goes to what opens it.
-pub unsafe fn open(what: &str, with: &str, folder: &str) -> i32 {
+/// `child`: where the program that was started goes, for who wants to wait for it.
+pub unsafe fn open(what: &str, with: &str, folder: &str, child: Option<&mut usize>) -> i32 {
     if what.is_empty() { return 2 }
     let page = what.split_once(':').is_some_and(|(s, _)| s.len() > 1 && s.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)));
     let real = path::real(what);
@@ -138,7 +139,7 @@ pub unsafe fn open(what: &str, with: &str, folder: &str) -> i32 {
         let line = convert::w0(&format!("\"{what}\"{}{with}", if with.is_empty() { "" } else { " " }));
         let (dir, si, mut pi) = (convert::w0(folder), [0u64; 13], [0usize; 3]);
         if k32::CreateProcessW(std::ptr::null(), line.as_ptr(), 0, 0, 0, 0, std::ptr::null(), if folder.is_empty() { std::ptr::null() } else { dir.as_ptr() }, si.as_ptr() as _, pi.as_mut_ptr()) == 0 { return last_error() as i32 }
-        k32::CloseHandle(pi[0]);
+        match child { Some(c) => *c = pi[0], None => { k32::CloseHandle(pi[0]); } }
         k32::CloseHandle(pi[1]);
         return 33
     }
@@ -185,8 +186,8 @@ win! {
     fn GetFileTitleW(f: *const u16, to: *mut u16, n: u16) -> i16 { let t = wide(f); let t = w(t.rsplit(['\\', '/']).next().unwrap_or("")); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(&t, to, n as usize, true); 0 }
     fn GetFileTitleA(f: *const u8, to: *mut u8, n: u16) -> i16 { let t = narrow(f); let t = t.rsplit(['\\', '/']).next().unwrap_or(""); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(t.as_bytes(), to, n as usize, true); 0 }
 
-    fn ShellExecuteW(h: usize, verb: *const u16, what: *const u16, with: *const u16, folder: *const u16, show: i32) -> isize { let v = wide(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } open(&wide(what), &wide(with), &wide(folder)) as isize }
-    fn ShellExecuteA(h: usize, verb: *const u8, what: *const u8, with: *const u8, folder: *const u8, show: i32) -> isize { let v = narrow(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } open(&narrow(what), &narrow(with), &narrow(folder)) as isize }
+    fn ShellExecuteW(h: usize, verb: *const u16, what: *const u16, with: *const u16, folder: *const u16, show: i32) -> isize { let v = wide(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } open(&wide(what), &wide(with), &wide(folder), None) as isize }
+    fn ShellExecuteA(h: usize, verb: *const u8, what: *const u8, with: *const u8, folder: *const u8, show: i32) -> isize { let v = narrow(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } open(&narrow(what), &narrow(with), &narrow(folder), None) as isize }
     fn ShellAboutW(h: usize, app: *const u16, more: *const u16, icon: usize) -> i32 { let t = wide(app); let (a, b) = t.split_once('#').unwrap_or((&t, &t)); dialog::say(h, &format!("{b}\n\n{}", wide(more)), a, 0x40); 1 }
 
     // (printing isn't here yet: a program finds no printer, as on a PC without one)

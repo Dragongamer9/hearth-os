@@ -19,6 +19,7 @@ pub mod msg;
 pub mod n;
 pub mod paint;
 pub mod res;
+pub mod rich;
 pub mod scroll;
 pub mod tree;
 
@@ -113,7 +114,7 @@ impl User {
 }
 /// Which of our own kinds of window a procedure belongs to.
 pub fn class_with(proc: Proc) -> Option<String> { us(|u| u.classes.iter().find(|c| c.ours && c.proc == proc).map(|c| c.name.clone())) }
-pub fn class_is(h: usize, name: &str) -> bool { w(h, |w| w.class.ours && w.class.name == name).unwrap_or(false) }
+pub fn class_is(h: usize, name: &str) -> bool { w(h, |w| w.class.ours && (w.class.name == name || name == "Edit" && rich::is(&w.class.name))).unwrap_or(false) }
 pub fn seen(h: usize) -> bool { us(|u| u.seen(h)) }
 pub fn takes_files(h: usize) -> bool { us(|u| { let mut all = Vec::new(); u.tree(h, &mut all); all.iter().any(|h| u.wins[h].ex & WS_EX_ACCEPTFILES != 0) }) }
 
@@ -148,6 +149,7 @@ fn standard() {
         ours("Button", CS_VREDRAW | CS_HREDRAW, button::button as *const () as usize, 8, 0, 32512);
         ours("Static", CS_VREDRAW | CS_HREDRAW, button::stat as *const () as usize, 8, 0, 32512);
         ours("Edit", 0, edit::edit as *const () as usize, 8, 0, 32513);
+        for n in rich::NAMES { ours(n, 0, rich::rich as *const () as usize, 8, 0, 32513); }
         ours("ListBox", 0, list::list as *const () as usize, 8, 0, 32512);
         ours("ComboLBox", 0, list::list as *const () as usize, 8, 0, 32512);
         ours("ComboBox", CS_VREDRAW | CS_HREDRAW, combo::combo as *const () as usize, 8, 0, 32512);
@@ -170,7 +172,7 @@ pub unsafe fn create(mut c: Create) -> usize {
     let child = c.style & (WS_CHILD | WS_POPUP) == WS_CHILD;
     if child && !w(c.parent, |_| ()).is_some() { set_error(if c.parent == 0 { 1406 } else { 1400 }); return 0 }
     // (a box to type in or a list with a thin line gets the same one as with a deep edge)
-    if class.ours && child && matches!(class.name.as_str(), "Edit" | "ListBox") && c.style & WS_BORDER != 0 { c.style &= !WS_BORDER; c.ex |= WS_EX_CLIENTEDGE; }
+    if class.ours && child && (rich::is(&class.name) || matches!(class.name.as_str(), "Edit" | "ListBox")) && c.style & WS_BORDER != 0 { c.style &= !WS_BORDER; c.ex |= WS_EX_CLIENTEDGE; }
     // (and a field with a list draws its line itself)
     if class.ours && class.name == "ComboBox" { c.ex &= !(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE); }
     let (sw, sh) = look::screen();
