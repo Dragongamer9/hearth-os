@@ -7,7 +7,7 @@ use crate::{k32, user::msg::Raw};
 /// One thing that happened: a key by DirectInput's number, a button from 0, how far the mouse went (0 across, 1 down, 2 its wheel).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum What { Key(u8, bool), Click(u8, bool), Move(u8, i32) }
-struct Heard { all: VecDeque<(u32, What)>, first: u64, keys: [bool; 256], clicks: [bool; 5], spot: Option<(usize, i32, i32)> }
+struct Heard { all: VecDeque<(u32, What)>, first: u64, keys: [bool; 256], clicks: [bool; 5], spot: Option<(usize, i32, i32)>, told: bool }
 static H: Mutex<Heard> = Mutex::new(Heard::new());
 const MOST: usize = 2048;
 
@@ -21,12 +21,14 @@ pub fn number(code: u32) -> Option<u8> {
     })
 }
 impl Heard {
-    const fn new() -> Heard { Heard { all: VecDeque::new(), first: 0, keys: [false; 256], clicks: [false; 5], spot: None } }
+    const fn new() -> Heard { Heard { all: VecDeque::new(), first: 0, keys: [false; 256], clicks: [false; 5], spot: None, told: false } }
     fn add(&mut self, when: u32, w: What) { if self.all.len() == MOST { self.all.pop_front(); self.first += 1; } self.all.push_back((when, w)); }
     fn take(&mut self, h: usize, r: &Raw, when: u32) {
         match r {
             Raw::Key { code, down, .. } => if let Some(k) = number(*code) { if std::mem::replace(&mut self.keys[k as usize], *down) != *down { self.add(when, What::Key(k, *down)); } },
             Raw::Button(b, down) => if let Some(k) = b.checked_sub(0x110).filter(|k| *k < 5) { if std::mem::replace(&mut self.clicks[k as usize], *down) != *down { self.add(when, What::Click(k as u8, *down)); } },
+            // (a desktop that says how far the mouse itself went is believed instead)
+            Raw::Move(..) if self.told => {}
             Raw::Move(x, y) => { if let Some((_, a, b)) = self.spot.filter(|s| s.0 == h) { for (n, d) in [x - a, y - b].into_iter().enumerate() { if d != 0 { self.add(when, What::Move(n as u8, d)); } } } self.spot = Some((h, *x, *y)); }
             Raw::Wheel(by, false) => self.add(when, What::Move(2, *by)),
             Raw::Left => self.spot = None,
@@ -39,6 +41,8 @@ impl Heard {
 }
 
 pub fn hear(h: usize, r: &Raw) { H.lock().unwrap().take(h, r, unsafe { k32::GetTickCount() }); }
+/// How far the mouse itself went.
+pub fn went(x: i32, y: i32) { let (mut h, t) = (H.lock().unwrap(), unsafe { k32::GetTickCount() }); h.told = true; for (n, d) in [x, y].into_iter().enumerate() { if d != 0 { h.add(t, What::Move(n as u8, d)); } } }
 /// What came after the `n`th thing, and how many there have been.
 pub fn since(n: u64) -> (Vec<(u32, What)>, u64) { H.lock().unwrap().since(n) }
 pub fn key(k: u8) -> bool { H.lock().unwrap().keys[k as usize] }

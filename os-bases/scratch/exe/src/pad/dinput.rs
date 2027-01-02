@@ -1,7 +1,7 @@
 //! DirectInput 8: controllers the older way, each with the buttons and axes it had on Windows, and keyboard and mouse. Keyboard and mouse come from
 //! the program's own windows (user32): nobody may listen to them past the window that has them.
 
-use std::{collections::VecDeque, sync::{atomic::{AtomicU64, Ordering::*}, Arc, Mutex}, time::Duration};
+use std::{collections::VecDeque, sync::{atomic::{AtomicBool, AtomicU64, Ordering::*}, Arc, Mutex}, time::Duration};
 
 use super::{all, heard::{self, What}, Axis, Pad, State};
 use crate::{com::*, facts, k32, run, sound::{id_of, pulse::tell}, win::*};
@@ -108,12 +108,14 @@ pub(super) fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
 struct Slot { at: u32, kind: u32, which: Option<usize> }
 struct Kept { at: u32, value: i32, when: u32, n: u32, word: usize }
 struct Live { slots: Vec<Slot>, size: u32, relative: bool, taken: bool, room: usize, kept: VecDeque<Kept>, over: bool, n: u32, shown: Vec<Shown>, words: Vec<usize>, pad: State, read: u64, was: Vec<i32>, moved: [i32; 3], event: Handle }
-struct Device { is: Is, things: Vec<Thing>, l: Mutex<Live>, watch: AtomicU64, watchers: Arc<AtomicU64> }
+struct Device { is: Is, things: Vec<Thing>, l: Mutex<Live>, watch: AtomicU64, watchers: Arc<AtomicU64>, alone: AtomicBool }
+/// The mouse is let go of with the device that had it.
+impl Drop for Device { fn drop(&mut self) { if let Is::Mouse = self.is { crate::user::hold::direct(&self.watch as *const AtomicU64 as usize, None); } } }
 
 fn new(is: Is) -> Device {
     let things = is.things();
     let n = things.len();
-    Device { is, l: Mutex::new(Live { slots: Vec::new(), size: 0, relative: false, taken: false, room: 0, kept: VecDeque::new(), over: false, n: 0, shown: vec![Shown { least: 0, most: 65535, dead: 0, full: 10000 }; n], words: vec![0; n], pad: State::default(), read: 0, was: vec![0; n], moved: [0; 3], event: 0 }), things, watch: AtomicU64::new(0), watchers: Arc::default() }
+    Device { is, l: Mutex::new(Live { slots: Vec::new(), size: 0, relative: false, taken: false, room: 0, kept: VecDeque::new(), over: false, n: 0, shown: vec![Shown { least: 0, most: 65535, dead: 0, full: 10000 }; n], words: vec![0; n], pad: State::default(), read: 0, was: vec![0; n], moved: [0; 3], event: 0 }), things, watch: AtomicU64::new(0), watchers: Arc::default(), alone: AtomicBool::new(false) }
 }
 
 impl Device {
@@ -267,6 +269,7 @@ macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name 
         if l.slots.is_empty() { return ARGUMENT }
         match &me.is { Is::Pad(p) => { let Some((s, _)) = p.now() else { return LOST }; l.read = p.since(u64::MAX).1; for (i, t) in me.things.iter().enumerate() { l.was[i] = value(t, &p.axes, &s, &l.shown[i]); } l.pad = s; } i => { if !i.there() { return LOST } l.read = heard::since(u64::MAX).1; l.moved = [0; 3]; for (i, t) in me.things.iter().enumerate() { l.was[i] = match t.from { From::Key(k) => heard::key(k), From::Click(k) => heard::click(k), _ => false } as i32 * 0x80; } } }
         l.taken = true;
+        if let Is::Mouse = me.is { crate::user::hold::direct(&me.watch as *const AtomicU64 as usize, Some(me.alone.load(SeqCst))); }
         l.kept.clear();
         l.over = false;
         if l.event != 0 { me.watch.fetch_add(1, SeqCst); me.watchers.fetch_add(1, SeqCst); add(me.at(0) as *const Face); if run::thread(watching as *const () as usize, me.at(0), 0, |_| {}, |_| {}).is_err() { me.watchers.fetch_sub(1, SeqCst); release(me.at(0) as *const Face); } }
@@ -275,6 +278,7 @@ macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name 
     fn Unacquire(me) -> Hr {
         me.watch.fetch_add(1, SeqCst);
         let was = std::mem::replace(&mut me.l.lock().unwrap().taken, false);
+        if let Is::Mouse = me.is { crate::user::hold::direct(&me.watch as *const AtomicU64 as usize, None); }
         // (whoever watches lets go of it first: a program counts on nobody else having it)
         for _ in 0..100 { if me.watchers.load(SeqCst) == 0 { break } std::thread::sleep(Duration::from_millis(1)); }
         if was { OK } else { NO }
@@ -331,7 +335,7 @@ macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name 
         OK
     }
     fn SetEventNotification(me, h: Handle) -> Hr { let mut l = me.l.lock().unwrap(); if l.taken { return TAKEN } l.event = h; OK }
-    fn SetCooperativeLevel(me, window: Handle, how: u32) -> Hr { if how & 3 == 0 || how & 3 == 3 || how & 12 == 0 || how & 12 == 12 { return ARGUMENT } OK }
+    fn SetCooperativeLevel(me, window: Handle, how: u32) -> Hr { if how & 3 == 0 || how & 3 == 3 || how & 12 == 0 || how & 12 == 12 { return ARGUMENT } me.alone.store(how & facts::DISCL_EXCLUSIVE != 0, SeqCst); OK }
     fn GetObjectInfo(me, p: *mut u8, which: u32, how: u32) -> Hr {
         if p.is_null() { return POINTER }
         let l = me.l.lock().unwrap();

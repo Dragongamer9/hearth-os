@@ -111,6 +111,9 @@ unsafe fn spawn(mode: i32, name: &str, args: Vec<String>, env: Option<Vec<String
     match mode { 1 | 3 => pi[0] as isize, 4 => { k32::close(pi[0]); 0 } _ => { let mut c = 0; crate::sync::wait(&[pi[0]], false, u32::MAX); k32::GetExitCodeProcess(pi[0], &mut c); k32::close(pi[0]); if mode == 2 { run::end(c) } c as i32 as isize } }
 }
 
+/// `system`: a line for the command prompt, and what it ended with.
+pub unsafe fn shell(line: &str) -> i32 { spawn(0, crate::cmd::PLACE, vec![format!("{} /c {line}", crate::cmd::PLACE)], None) as i32 }
+
 pub unsafe fn listed(mode: i32, name: usize, args: usize, look: bool) -> isize { let n = narrow(name as _); spawn(mode, &if look { along(&n) } else { n }, list(args), None) }
 
 win! {

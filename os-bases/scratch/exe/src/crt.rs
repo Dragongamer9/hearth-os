@@ -272,7 +272,7 @@ pub unsafe fn wide_number(p: *const u16, end: *mut *const u16, base: i32, signed
     if !end.is_null() { *end = p.add(e as usize - t.as_ptr() as usize); }
     v
 }
-unsafe fn spawned(c: &str) -> i32 { flush_all(); let t = c.trim(); if t.is_empty() { return 0 } -1 }
+unsafe fn spawned(c: &str) -> i32 { flush_all(); let t = c.trim(); if t.is_empty() { return 0 } fds::shell(c) }
 fn kind(c: i32, f: fn(&u8) -> bool) -> i32 { ((0..256).contains(&c) && f(&(c as u8))) as i32 }
 fn kind16(c: u16, f: fn(char) -> bool) -> i32 { char::from_u32(c as u32).is_some_and(f) as i32 }
 fn long(v: i64) -> i32 { v.clamp(i32::MIN as i64, i32::MAX as i64) as i32 }
@@ -528,7 +528,8 @@ mod main {
     fn _wstat64i32(n: *const u16, to: *mut u8) -> i32 { stat(&path::real(&wide(n)), to, false) }
     fn _fileno(f: usize) -> i32 { on(f, -1, |s| s.fd) }
     fn perror(t: *const u8) { let e = narrow(libc::strerror(*errno_at()) as _); say(std_stream(2), format!("{}: {e}\n", narrow(t)).into_bytes()); }
-    fn system(c: *const u8) -> i32 { if c.is_null() { return 0 } spawned(&narrow(c)) }
+    fn system(c: *const u8) -> i32 { if c.is_null() { return 1 } spawned(&narrow(c)) }
+    fn _wsystem(c: *const u16) -> i32 { if c.is_null() { return 1 } spawned(&wide(c)) }
 
     fn vprintf(f: Text, a: Args) -> i32 { say(std_stream(1), fmt::format(&a8(f), a, false)) }
     fn vfprintf(s: usize, f: Text, a: Args) -> i32 { say(s, fmt::format(&a8(f), a, false)) }

@@ -248,6 +248,67 @@ def keys(h):
     p.end(77)
 
 
+def look(h):
+    """Looking around in a game: the mouse goes far beyond the screen, and its pointer nowhere. Each way games do it."""
+    for way in ("raw", "middle", "direct", "only"):
+        p = Program("look.exe", way)
+        w = p.window("Looking around")
+        if not w:
+            p.p.kill()
+            continue
+        mx, my = w["x"] + w["w"] // 2, w["y"] + w["h"] // 2
+        h(f"move {mx} {my}", "wait 300", "key g", "wait 400")
+        p.says("go")
+        h(*["by 100 -30"] * 60, "wait 300")
+        p.says("went 6000 -1800")
+        # (the desktop's own pointer is where it was: a click still arrives in the window)
+        h("click", "wait 100")
+        p.says("button")
+        shot(f"look-{way}")
+        # let go of: the pointer moves again, and is where the program left it
+        h("key f", "wait 300")
+        p.says("free")
+        h(f"move {w['x'] + 50} {w['y'] + 60}", "wait 200")
+        p.says("at 50 60")
+        h("key g", "wait 300")
+        # another window in front: nothing is held
+        o = Program("first.exe")
+        time.sleep(0.9)
+        o.end()
+        sway(f"[con_id={w['id']}]", "focus")
+        time.sleep(0.3)
+        sway(f"[con_id={w['id']}]", "kill")
+        p.says("ALL RIGHT")
+        if "WRONG" in p.said():
+            p.bad("it found something wrong")
+        p.end(77)
+    p = Program("look.exe", "box")
+    w = p.window("Looking around")
+    if not w:
+        p.p.kill()
+        return
+    h(f"move {w['x'] + 20} {w['y'] + 20}", "wait 300", "key g", "wait 400")
+    # (it was outside: now it's at the nearest place in it)
+    p.says("at 100 100")
+    h(*["by 50 40"] * 20, "wait 300")
+    at = [tuple(map(int, l.split()[1:])) for l in p.said().splitlines() if l.startswith("at ")][-1]
+    if not (290 <= at[0] < 300 and 190 <= at[1] < 200):
+        p.bad(f"it should be kept at the corner 299 199, and is at {at}")
+    h("key f", "wait 200", "by 60 50", "wait 200")
+    now = [tuple(map(int, l.split()[1:])) for l in p.said().splitlines() if l.startswith("at ")][-1]
+    if now != (at[0] + 60, at[1] + 50):
+        p.bad(f"let go at {at} and moved 60 50, it's at {now}")
+    # put somewhere while it's seen: the real one goes there too
+    h("key p", "wait 300", "by 7 3", "wait 200")
+    p.says("at 250 120")
+    p.says("at 257 123")
+    sway(f"[con_id={w['id']}]", "kill")
+    p.says("ALL RIGHT")
+    if "WRONG" in p.said():
+        p.bad("it found something wrong")
+    p.end(77)
+
+
 def puttygen(h):
     """PuTTY's key maker: a real program, as its maker publishes it."""
     if not os.path.exists(f"{folder}/real/puttygen.exe"):
@@ -352,7 +413,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: keys(h), lambda: puttygen(h), lambda: putty(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: puttygen(h), lambda: putty(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

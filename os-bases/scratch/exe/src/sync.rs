@@ -2,7 +2,7 @@
 
 use std::{sync::{atomic::{AtomicU32, AtomicUsize, Ordering::*}, Arc, Condvar, Mutex}, time::{Duration, Instant}};
 
-use crate::{k32::{self, Thing}, run, win::*};
+use crate::{facts, k32::{self, Thing}, run, win::*};
 
 /// One bell for everything that's waited for: whoever changes something rings it, whoever waits looks again.
 static BELL: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
@@ -136,7 +136,7 @@ win! {
         loop {
             match (*o).compare_exchange(0, 1, SeqCst, SeqCst) {
                 Ok(_) => { let r = f(o, with, out); (*o).store(if r != 0 { 2 } else { 0 }, SeqCst); wake(o, i32::MAX); return r }
-                Err(2) => return 1,
+                Err(facts::ERROR_FILE_NOT_FOUND) => return 1,
                 Err(v) => { nap(&*o, v, None); }
             }
         }
@@ -165,13 +165,13 @@ win! {
     fn ResetEvent(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Event { on, .. }) => { *on.lock().unwrap() = false; 1 } _ => { set_error(err::HANDLE); 0 } } }
     fn CreateMutexW(sec: usize, mine: i32, name: *const u16) -> Handle { lock(mine != 0, wide(name)) }
     fn CreateMutexA(sec: usize, mine: i32, name: *const u8) -> Handle { lock(mine != 0, narrow(name)) }
-    fn ReleaseMutex(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Lock(l)) => { let mut l = l.lock().unwrap(); if l.1 == 0 || l.0 != me() { set_error(288); return 0 } l.1 -= 1; drop(l); ring(); 1 } _ => { set_error(err::HANDLE); 0 } } }
+    fn ReleaseMutex(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Lock(l)) => { let mut l = l.lock().unwrap(); if l.1 == 0 || l.0 != me() { set_error(facts::ERROR_NOT_OWNER); return 0 } l.1 -= 1; drop(l); ring(); 1 } _ => { set_error(err::HANDLE); 0 } } }
     fn CreateSemaphoreW(sec: usize, n: i32, most: i32, name: *const u16) -> Handle { count(n, most, wide(name)) }
     fn CreateSemaphoreA(sec: usize, n: i32, most: i32, name: *const u8) -> Handle { count(n, most, narrow(name)) }
     fn CreateSemaphoreExW(sec: usize, n: i32, most: i32, name: *const u16, flags: u32, access: u32) -> Handle { count(n, most, wide(name)) }
     fn ReleaseSemaphore(h: Handle, by: i32, was: *mut i32) -> i32 {
         match k32::get(h).as_deref() {
-            Some(Thing::Count(c)) => { let mut c = c.lock().unwrap(); if by <= 0 || c.0 as i64 + by as i64 > c.1 as i64 { set_error(298); return 0 } if !was.is_null() { *was = c.0; } c.0 += by; drop(c); ring(); 1 }
+            Some(Thing::Count(c)) => { let mut c = c.lock().unwrap(); if by <= 0 || c.0 as i64 + by as i64 > c.1 as i64 { set_error(facts::ERROR_TOO_MANY_POSTS); return 0 } if !was.is_null() { *was = c.0; } c.0 += by; drop(c); ring(); 1 }
             _ => { set_error(err::HANDLE); 0 }
         }
     }

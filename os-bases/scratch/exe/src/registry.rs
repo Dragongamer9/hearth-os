@@ -4,7 +4,7 @@
 
 use std::{collections::BTreeMap, os::{fd::AsRawFd, unix::fs::MetadataExt}, path::{Path, PathBuf}, sync::Mutex};
 
-use crate::{access, k32, path, win::*};
+use crate::{facts, access, k32, path, win::*};
 
 const MACHINE: &str = "HKEY_LOCAL_MACHINE";
 const USER: &str = "HKEY_CURRENT_USER";
@@ -153,13 +153,13 @@ fn change(f: impl FnOnce(&mut Key) -> u32) -> u32 {
     let lock = std::fs::File::create(d.join("before/lock"));
     if let Ok(l) = &lock { unsafe { libc::flock(l.as_raw_fd(), libc::LOCK_EX); } }
     with(|k| {
-        if !k.save { return 1015 }
+        if !k.save { return facts::ERROR_REGISTRY_CORRUPT }
         let was = k.all.clone();
         let r = f(&mut k.all);
         if r != 0 { k.all = was; return r }
         for (i, n) in FILES.into_iter().enumerate() {
             let t = part(&k.all, i == 0);
-            if (t != part(&was, i == 0) || k.seen[i].is_none()) && save(&d, n, &t).is_err() { k.all = was; k.seen = [None; 2]; return 1016 }
+            if (t != part(&was, i == 0) || k.seen[i].is_none()) && save(&d, n, &t).is_err() { k.all = was; k.seen = [None; 2]; return facts::ERROR_REGISTRY_IO_FAILED }
         }
         k.seen = stamps();
         0
@@ -173,7 +173,7 @@ static OPEN: Mutex<Vec<Option<String>>> = Mutex::new(Vec::new());
 const OURS: usize = 0x4000_0000;
 fn give(p: String) -> usize { let mut o = OPEN.lock().unwrap(); let i = o.iter().position(Option::is_none).unwrap_or(o.len()); if i == o.len() { o.push(Some(p)); } else { o[i] = Some(p); } OURS + i * 4 + 4 }
 /// (the five that are always open also come as a 32 bit number that's been made longer with its sign)
-fn name_of(h: usize) -> Option<String> { match h as u32 { 0x8000_0000 => return Some(CLASSES.into()), 0x8000_0001 => return Some(USER.into()), 0x8000_0002 => return Some(MACHINE.into()), 0x8000_0003 => return Some(USERS.into()), 0x8000_0005 => return Some(CONFIG.into()), _ => {} } if h < OURS { return None } OPEN.lock().unwrap().get((h - OURS) / 4 - 1)?.clone() }
+fn name_of(h: usize) -> Option<String> { match h as u32 { facts::HKEY_CLASSES_ROOT => return Some(CLASSES.into()), facts::HKEY_CURRENT_USER => return Some(USER.into()), facts::HKEY_LOCAL_MACHINE => return Some(MACHINE.into()), facts::HKEY_USERS => return Some(USERS.into()), facts::HKEY_CURRENT_CONFIG => return Some(CONFIG.into()), _ => {} } if h < OURS { return None } OPEN.lock().unwrap().get((h - OURS) / 4 - 1)?.clone() }
 fn join(a: &str, b: &str) -> String { let b = b.trim_matches('\\'); if b.is_empty() { a.into() } else { format!("{a}\\{b}") } }
 fn begins<'a>(p: &'a str, with: &str) -> Option<&'a str> { let h = p.get(..with.len())?; (h.eq_ignore_ascii_case(with) && matches!(p.as_bytes().get(with.len()), None | Some(b'\\'))).then(|| p[with.len()..].trim_start_matches('\\')) }
 /// Where a key really is: HKEY_CLASSES_ROOT is what you have and what the PC has together, yours first.
@@ -216,13 +216,13 @@ unsafe fn out(v: &Is, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut
     let had = *room as usize;
     *room = d.len() as u32;
     if to.is_null() { return 0 }
-    if had < d.len() { return 234 }
+    if had < d.len() { return facts::ERROR_MORE_DATA }
     std::ptr::copy_nonoverlapping(d.as_ptr(), to, d.len());
     0
 }
 unsafe fn query(h: usize, n: &str, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut u32) -> u32 { match look(h, "") { Ok(k) => match k.values.get(&n.to_lowercase()) { Some(v) => out(v, narrow_ones, kind, to, room), None => err::NOT_FOUND }, Err(e) => e } }
 unsafe fn given(from: *const u8, n: u32, kind: u32, narrow_ones: bool) -> Vec<u8> { if from.is_null() { return Vec::new() } let b = std::slice::from_raw_parts(from, n as usize); if narrow_ones && matches!(kind, 1 | 2 | 7) { String::from_utf8_lossy(b).encode_utf16().flat_map(|c| c.to_le_bytes()).collect() } else { b.to_vec() } }
-fn set(h: usize, sub: &str, n: &str, kind: u32, data: Vec<u8>) -> u32 { if odd(n) || odd(sub) { return err::PARAMETER } let Some(p) = name_of(h) else { return err::HANDLE }; let p = join(&p, sub); change(|all| { let w = place(all, &p); if sub.is_empty() && all.at(&w).is_none() { return 1018 } all.make(&w).put(n, kind, data); 0 }) }
+fn set(h: usize, sub: &str, n: &str, kind: u32, data: Vec<u8>) -> u32 { if odd(n) || odd(sub) { return err::PARAMETER } let Some(p) = name_of(h) else { return err::HANDLE }; let p = join(&p, sub); change(|all| { let w = place(all, &p); if sub.is_empty() && all.at(&w).is_none() { return facts::ERROR_KEY_DELETED } all.make(&w).put(n, kind, data); 0 }) }
 fn remove_value(h: usize, sub: &str, n: &str) -> u32 { let p = match there(h, sub) { Ok(p) => p, Err(e) => return e }; change(|all| { for w in places(&p) { if all.at_mut(&w).is_some_and(|k| k.values.remove(&n.to_lowercase()).is_some()) { return 0 } } err::NOT_FOUND }) }
 fn remove_key(h: usize, sub: &str, whole: bool) -> u32 {
     let p = match there(h, sub) { Ok(p) => p, Err(e) => return e };
@@ -236,13 +236,13 @@ unsafe fn get(h: usize, sub: &str, n: &str, flags: u32, narrow_ones: bool, kind:
     let asked = flags & 0xffff;
     if v.kind == 2 && flags & 0x1000_0000 == 0 { let t = String::from_utf16_lossy(&letters(&v.data)); v.data = bytes(&k32::expanded(t.trim_end_matches('\0'))); v.kind = 1; }
     let bit = match v.kind { 0 => 1, 1 => 2, 2 => 4, 3 => 8, 4 => 0x10, 7 => 0x20, 11 => 0x40, _ => 0 };
-    if asked != 0xffff && asked & bit == 0 { return 1630 }
+    if asked != 0xffff && asked & bit == 0 { return facts::ERROR_UNSUPPORTED_TYPE }
     if matches!(v.kind, 1 | 2) && !v.data.ends_with(&[0, 0]) { v.data.extend([0, 0]); }
     let r = out(&v, narrow_ones, kind, to, room);
     if r != 0 && flags & 0x2000_0000 != 0 && !to.is_null() && !room.is_null() { *to = 0; }
     r
 }
-unsafe fn say<T: Copy + Default>(t: &[T], to: *mut T, n: *mut u32) -> u32 { if to.is_null() || n.is_null() { return 0 } if t.len() >= *n as usize { return 234 } *n = put(t, to, *n as usize); 0 }
+unsafe fn say<T: Copy + Default>(t: &[T], to: *mut T, n: *mut u32) -> u32 { if to.is_null() || n.is_null() { return 0 } if t.len() >= *n as usize { return facts::ERROR_MORE_DATA } *n = put(t, to, *n as usize); 0 }
 unsafe fn info(h: usize, wide_ones: bool, p: [*mut u32; 6], time: *mut u64) -> u32 {
     let k = match look(h, "") { Ok(k) => k, Err(e) => return e };
     let len = |t: &str| if wide_ones { t.encode_utf16().count() } else { t.len() };
