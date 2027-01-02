@@ -8,8 +8,8 @@
 #include <time.h>
 #include <process.h>
 
-static int wrong = 0;
-#define CHECK(x) do { if (!(x)) { wrong++; printf("WRONG line %d: %s (error %lu)\n", __LINE__, #x, GetLastError()); } } while (0)
+static int wrong = 0, loud = 0;
+#define CHECK(x) do { if (loud) printf("%d ", __LINE__); if (!(x)) { wrong++; printf("WRONG line %d: %s (error %lu)\n", __LINE__, #x, GetLastError()); } } while (0)
 
 __declspec(dllimport) int twice(int);
 static __thread int own = 7;
@@ -37,6 +37,7 @@ static int caught(void) { return fixed(); }
 int main(int argc, char **argv) {
     char b[600]; WCHAR w[300]; DWORD n;
     setvbuf(stdout, 0, _IONBF, 0);
+    loud = getenv("LOUD") != 0;
     atexit(last);
     CHECK(argc == 4 && !strcmp(argv[1], "one") && !strcmp(argv[2], "two words") && !strcmp(argv[3], "say \"hi\""));
     CHECK(strstr(argv[0], "all.exe") && argv[0][1] == ':');

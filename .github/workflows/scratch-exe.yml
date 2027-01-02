@@ -28,7 +28,7 @@ jobs:
           $g-gcc -O2 -shared -o /tmp/w/twice.dll twice.c -Wl,--out-implib,/tmp/w/libtwice.a; for p in small missing crash; do $g-gcc -O2 -o /tmp/w/$p.exe $p.c; done
           $g-gcc -O2 -o /tmp/w/all.exe all.c -L/tmp/w -ltwice; $g-g++ -O2 -static -o /tmp/w/plus.exe plus.cpp
           cd /tmp/w
-          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { $r all.exe one "two words" 'say "hi"' > /dev/null 2>&1 & sleep 4; sudo gdb -p $(pgrep -f 'brackhorn-exe all.exe' | head -1) -batch -ex "thread apply all bt 14" 2>/dev/null | grep '^#\|^Thread' | one | sed 's/^/::error title=Where it hangs::/'; echo; pkill brackhorn-exe; }; }
+          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { LOUD=1 timeout 5 $r all.exe one "two words" 'say "hi"' 2>&1 | tail -3 | one | sed 's/^/::error title=Where it hangs::/'; echo; }; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
           said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
           $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }

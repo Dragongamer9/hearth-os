@@ -99,6 +99,26 @@ unsafe fn up(base: u64, pc: u64, f: *const [u32; 3], c: &mut Context, kind: u8) 
 fn stack() -> (u64, u64) { unsafe { (*((run::teb() + 0x10) as *const u64), *((run::teb() + 8) as *const u64)) } }
 fn good(c: &Context) -> bool { let (low, high) = stack(); let s = c.at(RSP); s >= low && s + 8 <= high && s % 8 == 0 }
 
+// While a handler is asked, what's between it and the program is our own code, which has no notes. So each time the registers of the place that's
+// asked about are kept here, with how far down the stack that was: who comes to our code from inside goes on from there.
+thread_local! { static ASKED: std::cell::RefCell<Vec<(u64, *const Context)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+unsafe fn asking(h: Handler, r: *mut Record, frame: u64, c: *mut Context, d: *mut Dispatch) -> i32 {
+    let here = &d as *const _ as u64;
+    ASKED.with(|a| { let mut a = a.borrow_mut(); a.retain(|x| x.0 > here); a.push((here, c)); });
+    let said = h(r, frame, c, d);
+    ASKED.with(|a| a.borrow_mut().retain(|x| x.0 > here));
+    said
+}
+/// Past our own code to the program outside it; false when there's none.
+unsafe fn outward(c: &mut Context) -> bool {
+    let sp = c.at(RSP);
+    let Some(x) = ASKED.with(|a| a.borrow().iter().filter(|x| x.0 > sp).min_by_key(|x| x.0).copied()) else { return false };
+    let next = (*x.1).clone();
+    if next.at(RSP) <= sp { return false }
+    *c = next;
+    true
+}
+
 static LAST_WORD: AtomicUsize = AtomicUsize::new(0);
 pub fn last_word(f: usize) -> usize { LAST_WORD.swap(f, SeqCst) }
 
@@ -109,7 +129,7 @@ pub unsafe fn ask(rec: &mut Record, ctx: &mut Context) {
         let pc = c.at(RIP);
         let Some((base, f)) = function(pc) else {
             // (one without a note put nothing on the stack; outside the program there's nobody left to ask)
-            if pe::module_at(pc as usize).is_none() { break }
+            if pe::module_at(pc as usize).is_none() { if outward(&mut c) { continue } break }
             let sp = c.at(RSP);
             c.set(RIP, u64_at(sp));
             c.set(RSP, sp + 8);
@@ -119,7 +139,7 @@ pub unsafe fn ask(rec: &mut Record, ctx: &mut Context) {
         if handler == 0 { continue }
         let mut d = Dispatch { pc, base, function: f as u64, frame, target: 0, context: ctx, handler, data, history: 0, scope: 0, fill: 0 };
         let h: Handler = std::mem::transmute(handler as usize);
-        if h(rec, frame, ctx, &mut d) == 0 && rec.flags & 1 == 0 { brackhorn_restore(ctx) }
+        if asking(h, rec, frame, ctx, &mut d) == 0 && rec.flags & 1 == 0 { brackhorn_restore(ctx) }
     }
 }
 
@@ -156,7 +176,7 @@ unsafe extern "win64" fn leave(frame: u64, target: u64, rec: *mut Record, value:
         let pc = c.at(RIP);
         let mut outside = c.clone();
         let Some((base, f)) = function(pc) else {
-            if pe::module_at(pc as usize).is_none() { break }
+            if pe::module_at(pc as usize).is_none() { if outward(c) { continue } break }
             let sp = c.at(RSP);
             c.set(RIP, u64_at(sp));
             c.set(RSP, sp + 8);
@@ -168,7 +188,7 @@ unsafe extern "win64" fn leave(frame: u64, target: u64, rec: *mut Record, value:
             c.set(0x78, value);
             let mut d = Dispatch { pc, base, function: f as u64, frame: at, target, context: c, handler, data, history: 0, scope: 0, fill: 0 };
             let h: Handler = std::mem::transmute(handler as usize);
-            h(rec, at, c, &mut d);
+            asking(h, rec, at, c, &mut d);
             rec.flags &= !0x60;
         }
         if at == frame {
