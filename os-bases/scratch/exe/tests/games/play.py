@@ -1,8 +1,8 @@
 """Plays real games as a person does, on a desktop without a screen, and pictures them.
-play.py RUNNER HAND FOLDER OUT"""
-import array, json, os, subprocess, sys, time
+play.py RUNNER HAND FOLDER OUT PART"""
+import array, glob, json, os, statistics, subprocess, sys, time
 
-runner, hand, folder, out = sys.argv[1:5]
+runner, hand, folder, out, part_of = sys.argv[1:6]
 wrong = []
 
 
@@ -43,16 +43,17 @@ SMALL = {"BRACKHORN_DLLS": f"{folder}/dlls32"}
 
 
 class Game:
-    def __init__(self, name, exe, title, *args, **env):
+    def __init__(self, name, exe, title, *args, runner=runner, **env):
         self.name, self.log, self.shots = name, open(f"{out}/{name}.txt", "w+"), 0
         self.ear = subprocess.Popen(["parec", "-d", "null.monitor", "--format=s16le", "--rate=48000", "--channels=2", f"{folder}/{name}.raw"])
-        self.p = subprocess.Popen([runner, f"{folder}/{exe}", *args], stdout=self.log, stderr=self.log, cwd=os.path.dirname(f"{folder}/{exe}"), env={**os.environ, **env})
+        self.p = subprocess.Popen([*([runner] if runner else []), f"{folder}/{exe}", *args], stdout=self.log, stderr=self.log, cwd=os.path.dirname(f"{folder}/{exe}"), env={**os.environ, **env})
         self.w, end = None, time.time() + 40
         while time.time() < end and self.p.poll() is None and not self.w:
             time.sleep(0.2)
             self.w = window(title)
         if not self.w:
             self.bad("there's no window")
+            self.where()
         time.sleep(3)
         self.w = window(title) or self.w
 
@@ -63,6 +64,12 @@ class Game:
     def bad(self, why):
         wrong.append(f"{self.name}: {why}. Ended: {self.p.poll()}. Its last words: {self.said()[-1500:]}")
         print("WRONG", wrong[-1], flush=True)
+
+    def where(self):
+        """Where every thread of it is, for one that hangs."""
+        if self.p.poll() is None:
+            with open(f"{out}/{self.name}-where.txt", "w") as f:
+                subprocess.run(["sudo", "timeout", "60", "gdb", "-batch", "-nx", "-p", str(self.p.pid), "-ex", "set width 220", "-ex", "thread apply all bt 14"], stdout=f, stderr=f)
 
     def shot(self, what):
         self.shots += 1
@@ -128,6 +135,14 @@ def doom32(h):
     doom(h, "chocolate-doom-32-bit", "choc32", **SMALL)
 
 
+def doom_d3d11(h):
+    doom(h, "doom-direct3d11", SDL_RENDER_DRIVER="direct3d11", DXVK_LOG_LEVEL="info")
+
+
+def doom_d3d12(h):
+    doom(h, "doom-direct3d12", SDL_RENDER_DRIVER="direct3d12", DXVK_LOG_LEVEL="info", VKD3D_DEBUG="info")
+
+
 def doom(h, name="chocolate-doom", folder="choc64", **env):
     g = Game(name, f"{folder}/chocolate-doom.exe", "Chocolate Doom", "-iwad", "freedoom1.wad", "-window", "-geometry", "960x720", **env)
     if g.w:
@@ -152,30 +167,115 @@ def doom(h, name="chocolate-doom", folder="choc64", **env):
 GZ = ["-iwad", "freedoom1.wad", "-width", "960", "-height", "720", "+vid_fullscreen", "0", "+vid_preferbackend", "0", "+map", "E1M1"]
 
 
-def gzdoom_looked_at():
-    """What GZDoom asks of OpenGL and its window: the beginning and the end of it."""
-    what = "only:wgl,gl,Swap,SetPixel,CreateWindow,SetWindowPos,ShowWindow,DestroyWindow,GetClientRect"
-    with open("/tmp/gz.txt", "w") as f:
-        subprocess.run(["timeout", "25", runner, f"{folder}/gzdoom/gzdoom.exe", *GZ, "+logfile", "said.log"], stdout=f, stderr=f, cwd=f"{folder}/gzdoom", env={**os.environ, "BRACKHORN_EXE_TRACE": what, "MESA_DEBUG": "1"})
-    with open("/tmp/gz.txt", errors="replace") as f:
-        l = [x for x in f if "GetClientRect" not in x]
-    pictures = [x for x in l if x.startswith(("a picture", "others", "Mesa", "  ^"))]
-    l = [x for x in l if "wglGetProc" not in x]
-    with open(f"{out}/gzdoom-opengl.txt", "w") as f:
-        f.writelines(l[:2500] + ["...\n"] + l[-2500:] + [f"{len(pictures)} pictures\n"] + pictures[:40] + pictures[-40:])
-    try:
-        os.replace(f"{folder}/gzdoom/said.log", f"{out}/gzdoom-said.txt")
-    except OSError as e:
-        print("gzdoom wrote nothing:", e)
-
-
-def gzdoom(h):
-    g = Game("gzdoom", "gzdoom/gzdoom.exe", "", *GZ)
+def gzdoom(h, name="gzdoom", exe="gzdoom/gzdoom.exe", back=0, **env):
+    """From the title through its menu into a level, as a person does."""
+    g = Game(name, exe, "", *GZ[:-2], "+vid_preferbackend", str(back), **env)
     if g.w:
-        time.sleep(4)
         h(f"move {g.w[0] + g.w[2] // 2} {g.w[1] + g.w[3] // 2}")
-        played(g, h, (2, 84, 15, 93))
+        end = time.time() + 20
+        while len(set(dots(g.w))) < 100 and time.time() < end:
+            time.sleep(0.5)
+        title = g.shot("title")
+        print(f"{name}: the title has {len(set(title))} colors", flush=True)
+        h("key esc", "wait 1000")
+        if differ(title, g.shot("menu")) < 0.01:
+            g.bad("Esc opened no menu")
+        # New game, the first part, the middle one of how hard
+        h("key enter", "wait 900", "key enter", "wait 900")
+        g.shot("how-hard")
+        h("key enter", "wait 5000")
+        played(g, h, (0, 82, 32, 100))
     g.over()
+
+
+def gzdoom_vulkan(h):
+    gzdoom(h, "gzdoom-vulkan", back=1)
+
+
+def there():
+    """The same GZDoom made for Linux."""
+    e = next((os.path.relpath(f, folder) for f in glob.glob(f"{folder}/gzlinux/**/gzdoom", recursive=True) if os.path.isfile(f) and os.access(f, os.X_OK)), None)
+    return e, {"runner": None, "SDL_VIDEODRIVER": "wayland"}
+
+
+def gzdoom_linux(h):
+    e, how = there()
+    gzdoom(h, "gzdoom-linux", e, **how)
+
+
+def gzdoom_at_once(h):
+    """Told to begin in a level right away: how it looks here and on Linux."""
+    e, how = there()
+    for name, exe, env in (("gzdoom-linux-at-once", e, how), ("gzdoom-at-once", "gzdoom/gzdoom.exe", {})):
+        g = Game(name, exe, "", *GZ, **env)
+        if g.w:
+            time.sleep(5)
+            print(f"{name}: {len(set(g.shot('begun')))} colors", flush=True)
+        g.over()
+
+
+def used(h, name, exe, title, steps, *args, colors=60, patient=40, loud=True, **env):
+    """A game, and what's done in it: (what, how much of the picture has to become another one, what the hand does)."""
+    g = Game(name, exe, title, *args, **env)
+    if g.w:
+        h(f"move {g.w[0] + g.w[2] // 2} {g.w[1] + g.w[3] // 2}")
+        end = time.time() + patient
+        while len(set(dots(g.w))) < colors and time.time() < end and g.p.poll() is None:
+            time.sleep(0.5)
+        a = g.shot("first")
+        print(f"{name}: {g.w[2]}x{g.w[3]}, {len(set(a))} colors", flush=True)
+        if len(set(a)) < colors:
+            g.bad(f"its picture has only {len(set(a))} colors")
+            g.where()
+        for what, least, *lines in steps:
+            if g.p.poll() is not None:
+                break
+            h(*lines)
+            g.w = window(title) or g.w
+            b = g.shot(what)
+            d = differ(a, b)
+            print(f"{name}: {what}, {d:.3f} of the picture is another one", flush=True)
+            if d < least:
+                g.bad(f"{what}: only {d:.3f} of the picture is another one")
+            a = b
+        if g.p.poll() is not None:
+            g.bad("it ended by itself")
+    g.over()
+
+
+def taisei(h):
+    """A shooting game on SDL2 and OpenGL."""
+    used(h, "taisei", "taisei/taisei.exe", "", [("menu", 0, "key enter", "wait 2500"), ("one", 0.02, "key enter", "wait 2500"), ("two", 0, "key enter", "wait 2500"), ("three", 0, "key enter", "wait 2500"), ("four", 0, "key enter", "wait 5000"), ("five", 0, "key enter", "wait 4000"), ("shooting", 0, "hold z", "hold left", "wait 700", "let left"), ("more", 0, "hold right", "wait 900", "let right", "wait 200"), ("end", 0, "let z", "wait 300")], patient=60)
+
+
+SHOOTER = [("walked", 0.05, "click", "wait 300", "hold w", "wait 900", "let w", "wait 200"), ("turned", 0.1, "by 260 0", "wait 50", "by 260 0", "wait 400"), ("back", 0.1, "by -260 0", "wait 50", "by -260 0", "wait 400"), ("shot", 0.001, "down", "wait 150"), ("jumped", 0.02, "up", "hold space", "wait 250"), ("end", 0, "let space", "wait 700")]
+
+
+def godot(h, name="godot-vulkan", *args):
+    """A shooting game made with Godot."""
+    used(h, name, "shooter/shooter.exe", "", SHOOTER, "--resolution", "640x360", *(args or ("--rendering-driver", "vulkan", "--rendering-method", "mobile")), patient=90)
+
+
+def godot_opengl(h):
+    godot(h, "godot-opengl", "--rendering-driver", "opengl3", "--rendering-method", "gl_compatibility")
+
+
+def godot_d3d12(h):
+    godot(h, "godot-direct3d12", "--rendering-driver", "d3d12", "--rendering-method", "mobile", "--verbose")
+
+
+def unity(h):
+    """One made with Unity: its first page, where it's told where its things are."""
+    used(h, "unity", "unity/DaggerfallUnity.exe", "", [("pointed", 0, "move 560 400", "wait 500"), ("clicked", 0, "click", "wait 1500"), ("lower", 0, "move 640 560", "wait 300", "click", "wait 1500")], "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "600", "-logFile", "-", patient=60, colors=20, DXVK_LOG_LEVEL="info")
+
+
+def jumpy(h, name="jumpy-vulkan", back="vulkan"):
+    """A jumping game made with Bevy, in Rust: it draws with wgpu."""
+    used(h, name, glob.glob(f"{folder}/jumpy/*/jumpy.exe")[0][len(folder) + 1:], "", [("menu", 0, "key enter", "wait 1500"), ("one", 0, "key enter", "wait 1500"), ("two", 0, "key enter", "wait 1500"), ("three", 0, "key enter", "wait 2500"), ("moved", 0, "hold d", "wait 800", "let d"), ("jumped", 0, "hold space", "wait 250", "let space")], patient=60, WGPU_BACKEND=back, RUST_BACKTRACE="1", RUST_LOG="warn,wgpu_hal=info", VKD3D_DEBUG="info")
+
+
+def jumpy_d3d12(h):
+    jumpy(h, "jumpy-direct3d12", "dx12")
 
 
 LINUX = {"LD_LIBRARY_PATH": f"{folder}/sdl/lib", "SDL_VIDEODRIVER": "wayland"}
@@ -198,7 +298,8 @@ def once(cmd, env):
             w = l[l.index("timed"):].split()
             return float(w[4]) / 35 * 1000 / float(w[1]), busy * 1000 / float(w[1]), t
         if "ms each" in l:
-            return float(l.split()[2]), busy * 1000 / float(l.split()[0]), t
+            # (the processor's only while it drew, as the program itself has it: not what starting costs)
+            return float(l.split()[2]), float(l.split()[6]), t
     return None, 0, f"ended with {r.returncode}: {t[-400:]}"
 
 
@@ -209,28 +310,35 @@ def timed():
     cases += [(f"Doom, {how}, here in 32 bit", HERE32, {**SMALL, "SDL_RENDER_DRIVER": d}) for how, d in (("opengl", "opengl"), ("software", "software"), ("Direct3D 9 by DXVK", "direct3d"))]
     lib = next((os.path.dirname(f"{d}/x") for d, _, f in os.walk(f"{folder}/native") if "libdxvk_d3d9.so" in f and "32" not in d), "")
     native = {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"}
-    for what, how in (("only pictures", []), ("5000 draws", ["80", "5000"]), ("5000 draws outside", ["150", "5000", "away"])):
-        cases += [(f"{what}, DXVK, here", [runner, f"{folder}/pictures.exe", *how], {}), (f"{what}, DXVK, Linux", [f"{folder}/pictures-linux", *how], native), (f"{what}, DXVK, here in 32 bit", [runner, f"{folder}/pictures32.exe", *how], SMALL)]
+    for what, how in (("only pictures", []), ("5000 draws", ["80", "5000"]), ("5000 draws outside", ["300", "5000", "away"])):
+        cases += [(f"{what}, DXVK, {who}", [*cmd, *how], env) for who, cmd, env in (("here", [runner, f"{folder}/pictures.exe"], {}), ("Linux", [f"{folder}/pictures-linux"], native), ("here in 32 bit", [runner, f"{folder}/pictures32.exe"], SMALL))]
     got = {c[0]: [] for c in cases}
-    for n in range(7):
-        for name, cmd, env in cases:
-            # (what's measured most closely is tried most often: other people's work on the same PC comes and goes)
-            if n > 2 and "outside" not in name:
+    for n in range(21):
+        # (what's measured most closely is tried most often: other people's work on the same PC comes and goes. And who's first changes each time.)
+        for name, cmd, env in cases if n % 2 else cases[::-1]:
+            if n > 2 and "outside" not in name or not os.path.exists(cmd[0]):
                 continue
             ms, busy, t = once(cmd, env)
             got[name].append((ms, busy) if ms else None)
             if not ms:
                 print("TIMED", name, t, flush=True)
     for name, v in got.items():
-        v = sorted(x for x in v if x)
-        if v:
-            print(f"TIMED {name}: {v[0][0]:.2f} ms a picture ({', '.join(f'{x[0]:.2f}' for x in v)}), the processor {min(x[1] for x in v):.2f} ms, in the middle {sorted(x[1] for x in v)[len(v) // 2]:.2f}", flush=True)
+        for i, what in enumerate(("a picture", "of it the processor's work")):
+            x = sorted(t[i] for t in v if t)
+            if x:
+                print(f"TIMED {name}, {what}: {statistics.median(x):.3f} ms in the middle of {len(x)}, the best {x[0]:.3f}, half of them between {x[len(x) // 4]:.3f} and {x[len(x) * 3 // 4]:.3f}", flush=True)
+    there = got.get("5000 draws outside, DXVK, Linux") or []
+    for who in ("here", "here in 32 bit"):
+        for i, what in enumerate(("a picture", "the processor's work")):
+            x = sorted(a[i] / b[i] for a, b in zip(got[f"5000 draws outside, DXVK, {who}"], there) if a and b and b[i])
+            if x:
+                print(f"BESIDE LINUX 5000 draws outside, {who}, {what}: {statistics.median(x):.3f} times Linux' in the middle of {len(x)} pairs, half of them between {x[len(x) // 4]:.3f} and {x[len(x) * 3 // 4]:.3f}", flush=True)
     for l in once(HERE, {"BRACKHORN_EXE_TRACE": "count"})[2].splitlines():
         if l.startswith("COUNTED"):
             print(l)
     # Where the time goes, a thousand times a second.
     for name, cmd, env in cases:
-        if "Doom, software" in name or "Doom, opengl" in name or "only" in name:
+        if "Doom, software" in name or "Doom, opengl" in name or "only" in name or not os.path.exists(cmd[0]):
             continue
         f = f"/tmp/perf.{abs(hash(name))}"
         r = subprocess.run(["perf", "record", "-q", "-e", "cpu-clock", "-F", "999", "-o", f, "--", *cmd], env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "map"}, capture_output=True, text=True, errors="replace")
@@ -244,10 +352,11 @@ def timed():
                 o.write(f"{name} by {by}\n" + "\n".join(l for l in p.stdout.splitlines() if l.strip() and not l.startswith("#")) + "\n" + p.stderr[-600:] + r.stderr[-300:] + "\n\n")
 
 
-h = Hand()
+PARTS = {"doom": (doom, doom32, gzdoom_linux, gzdoom, gzdoom_vulkan, gzdoom_at_once), "more": (doom_d3d11, doom_d3d12, taisei, godot, godot_opengl, godot_d3d12, unity, jumpy, jumpy_d3d12), "timed": ()}
 # (ones in `later` don't play yet: what stops them is said, and isn't a mistake)
-later = (gzdoom,)
-for play in (doom, doom32, gzdoom):
+later = (gzdoom_linux, gzdoom, gzdoom_vulkan, gzdoom_at_once, doom_d3d11, doom_d3d12, taisei, godot, godot_opengl, godot_d3d12, unity, jumpy, jumpy_d3d12)
+h = Hand()
+for play in PARTS[part_of]:
     before = len(wrong)
     try:
         play(h)
@@ -255,13 +364,12 @@ for play in (doom, doom32, gzdoom):
         wrong.append(repr(e))
         print("WRONG", repr(e), flush=True)
     if play in later:
-        if wrong[before:]:
-            gzdoom_looked_at()
         print("NOT YET" if wrong[before:] else "PLAYS NOW", play.__name__, flush=True)
         del wrong[before:]
-try:
-    timed()
-except Exception as e:
-    print("TIMED went wrong:", repr(e))
+if part_of == "timed":
+    try:
+        timed()
+    except Exception as e:
+        print("TIMED went wrong:", repr(e))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} wrong")
 sys.exit(bool(wrong))

@@ -8,6 +8,7 @@
 #include <string.h>
 #ifdef _WIN32
 static double now() { LARGE_INTEGER a, f; QueryPerformanceCounter(&a); QueryPerformanceFrequency(&f); return (double)a.QuadPart / f.QuadPart * 1e3; }
+static double busy() { FILETIME a, b, k, u; GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u); return ((k.dwHighDateTime + (double)u.dwHighDateTime) * 4294967296. + k.dwLowDateTime + u.dwLowDateTime) / 1e4; }
 static HWND window(int w, int h) {
     WNDCLASSA c = {}; c.lpfnWndProc = DefWindowProcA; c.hInstance = GetModuleHandleA(0); c.lpszClassName = "pictures"; RegisterClassA(&c);
     RECT r = {0, 0, w, h}; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, 0); return CreateWindowA("pictures", "Pictures", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 50, 50, r.right - r.left, r.bottom - r.top, 0, 0, c.hInstance, 0);
@@ -17,6 +18,7 @@ static void look() { MSG m; while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) { Trans
 #include <SDL2/SDL.h>
 #include <time.h>
 static double now() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+static double busy() { timespec t; clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static HWND window(int w, int h) { SDL_Init(SDL_INIT_VIDEO); return (HWND)SDL_CreateWindow("Pictures", 50, 50, w, h, SDL_WINDOW_VULKAN | SDL_WINDOW_SHOWN); }
 static void look() { SDL_Event e; while (SDL_PollEvent(&e)) {} }
 #endif
@@ -33,7 +35,7 @@ int main(int argc, char **argv) {
     IDirect3DDevice9 *d; MUST(d9->CreateDevice(0, D3DDEVTYPE_HAL, win, D3DCREATE_HARDWARE_VERTEXPROCESSING, &pp, &d));
     IDirect3DTexture9 *from, *small, *big; IDirect3DSurface9 *back, *to; MUST(d->CreateTexture(w, h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &from, 0)); MUST(d->CreateTexture(w, h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &small, 0)); MUST(d->CreateTexture(960, 800, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &big, 0));
     MUST(big->GetSurfaceLevel(0, &to)); MUST(d->GetRenderTarget(0, &back)); d->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1); d->SetRenderState(D3DRS_LIGHTING, FALSE); d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE); d->SetRenderState(D3DRS_ZENABLE, FALSE);
-    double t = 0, begun = 0;
+    double t = 0, begun = 0, worked = 0;
     IDirect3DVertexBuffer9 *all = 0; IDirect3DTexture9 *of[8];
     if (draws) {
         MUST(d->CreateVertexBuffer(draws * 4 * sizeof(V), D3DUSAGE_WRITEONLY, D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DPOOL_DEFAULT, &all, 0)); V *v; MUST(all->Lock(0, 0, (void **)&v, 0));
@@ -42,7 +44,7 @@ int main(int argc, char **argv) {
         d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE); d->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE); d->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
     }
     for (int i = draws ? -50 : -200; i < many; i++) {
-        if (!i) begun = now();
+        if (!i) { begun = now(); worked = busy(); }
         if (draws) {
             look(); MUST(d->BeginScene()); d->Clear(0, 0, D3DCLEAR_TARGET, 0, 1, 0); d->SetStreamSource(0, all, 0, sizeof(V));
             for (int k = 0; k < draws; k++) { d->SetTexture(0, of[k & 7]); d->SetRenderState(D3DRS_TEXTUREFACTOR, 0xff404040 + k * 0x10305 + i); MUST(d->DrawPrimitive(D3DPT_TRIANGLESTRIP, k * 4, 2)); }
@@ -51,5 +53,5 @@ int main(int argc, char **argv) {
         look(); D3DLOCKED_RECT l; MUST(from->LockRect(0, &l, 0, 0)); for (int y = 0; y < h; y++) memset((char *)l.pBits + y * l.Pitch, i + y, w * 4); MUST(from->UnlockRect(0)); MUST(d->UpdateTexture(from, small));
         MUST(d->BeginScene()); d->SetRenderTarget(0, to); square(d, small, 960, 800); d->SetRenderTarget(0, back); d->Clear(0, 0, D3DCLEAR_TARGET, 0, 1, 0); square(d, big, W, H); MUST(d->EndScene()); MUST(d->Present(0, 0, 0, 0));
     }
-    t = (now() - begun) / many; printf("%d pictures, %.3f ms each\n", many, t); fflush(stdout); return 0;
+    t = (now() - begun) / many; worked = (busy() - worked) / many; printf("%d pictures, %.3f ms each, the processor %.3f ms\n", many, t, worked); fflush(stdout); return 0;
 }
