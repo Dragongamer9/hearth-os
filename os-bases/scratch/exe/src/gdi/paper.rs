@@ -162,7 +162,7 @@ fn end(h: usize, keep: bool) -> i32 {
 enum Part { Text(String), None, Four(u32), Settings(Vec<u8>) }
 /// Writes structs one after another, and behind them what they point to. Gives how much room that takes; nothing is written when there isn't that much.
 unsafe fn write(all: &[Vec<Part>], to: usize, room: usize, two: bool) -> usize {
-    let one = |v: &[Part]| { let (mut n, mut most) = (0, 4); for p in v { let z = if matches!(p, Part::Four(_)) { 4 } else { long() }; most = most.max(z); n = n.next_multiple_of(z) + z; } n.next_multiple_of(most) };
+    let one = |v: &[Part]| { let (mut n, mut most) = (0usize, 4usize); for p in v { let z = if matches!(p, Part::Four(_)) { 4 } else { long() }; most = most.max(z); n = n.next_multiple_of(z) + z; } n.next_multiple_of(most) };
     let bytes = |p: &Part| match p { Part::Text(t) => if two { convert::w0(t).into_iter().flat_map(u16::to_le_bytes).collect() } else { convert::with_end(t.clone().into_bytes()) }, Part::Settings(b) => b.clone(), _ => Vec::new() };
     let heads: usize = all.iter().map(|v| one(v)).sum();
     let need = heads + all.iter().flatten().map(|p| bytes(p).len().next_multiple_of(8)).sum::<usize>();

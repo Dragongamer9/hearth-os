@@ -177,7 +177,7 @@ unsafe fn choose(at: usize, two: bool) -> i32 {
     label(h, "St&yle", r(272, 16, 120, 20));
     let styles = kid(h, "ListBox", "", list & !WS_VSCROLL | WS_GROUP, r(272, 38, 146, 176), STYLES);
     label(h, "&Size", r(434, 16, 100, 20));
-    let size_field = kid(h, "Edit", "", WS_TABSTOP | WS_GROUP | WS_BORDER | 0x80, r(434, 38, 106, 26), SIZE);
+    kid(h, "Edit", "", WS_TABSTOP | WS_GROUP | WS_BORDER | 0x80, r(434, 38, 106, 26), SIZE);
     let sizes = kid(h, "ListBox", "", list, r(434, 70, 106, 144), SIZES);
     let add = |l: usize, t: &str| { let t = convert::w0(t); msg::send(l, 0x180, 0, t.as_ptr() as isize); };
     for (n, mono) in gdi::text::families() { if !n.starts_with('.') && (f & CF_FIXEDPITCHONLY == 0 || mono) { add(names, &n); } }
