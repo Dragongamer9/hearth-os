@@ -316,7 +316,7 @@ win! {
     }) }
     fn OpenFileMappingW(access: u32, inherit: i32, name: *const u16) -> Handle { k32::known(&wide(name)) }
     fn OpenFileMappingA(access: u32, inherit: i32, name: *const u8) -> Handle { k32::known(&narrow(name)) }
-    /// What's said about an open file: its times, its size, its name, whether it's a link.
+    // What's said about an open file: its times, its size, its name, whether it's a link.
     fn GetFileInformationByHandleEx(h: Handle, kind: u32, to: *mut u8, n: u32) -> i32 { with(h, 0, |f| {
         let m = match f.file.metadata() { Ok(m) => m, Err(e) => { set_error(from_io(&e)); return 0 } };
         let a = attributes(&f.path, &m) & if f.link { u32::MAX } else { !0x400 };
