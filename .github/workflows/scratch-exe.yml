@@ -28,8 +28,13 @@ jobs:
           $g-gcc -O2 -shared -o /tmp/w/twice.dll twice.c -Wl,--out-implib,/tmp/w/libtwice.a; for p in small missing crash; do $g-gcc -O2 -o /tmp/w/$p.exe $p.c; done
           $g-gcc -O2 -o /tmp/w/all.exe all.c -L/tmp/w -ltwice; $g-g++ -O2 -static -o /tmp/w/plus.exe plus.cpp
           cd /tmp/w
-          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { LOUD=1 timeout 5 $r all.exe one "two words" 'say "hi"' 2>&1 | tail -3 | one | sed 's/^/::error title=Where it hangs::/'; echo; }; }
-          n=0; for i in $(seq 1 30); do timeout 20 $r all.exe one "two words" 'say "hi"' > again.txt 2>&1; [ $? = 77 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || { bad="$bad again"; echo "::error title=all.exe again: $n of 30 went wrong::$(one < bad.txt)"; }
+          # (what one run left behind isn't the next one's: every space begins empty)
+          fresh() { rm -rf "$HOME/.local/share/brackhorn/windows"; }
+          # Where a program that doesn't end is: every thread's place in our runner.
+          where() { "$@" > hang.txt 2>&1 & p=$!; sleep 6; if kill -0 $p 2>/dev/null; then { tail -n 3 hang.txt; for t in /proc/$p/task/*; do echo "$(basename $t) $(cut -d' ' -f3 $t/stat) $(sudo cat $t/wchan) $(sudo cat $t/syscall)"; done; sudo gdb -batch -nx -p $p -ex 'set width 250' -ex 'thread apply all bt 25' -ex 'thread apply all info registers rip rsp rcx rdx rax' -ex 'thread apply all x/6i $rip' 2>&1 | grep -v '^\[New\|^warning\|debuginfod'; } > w.txt; sudo kill -9 $p; echo "::error title=Where it hangs::$(one < w.txt)"; echo; fi; wait $p 2>/dev/null; }
+          fresh
+          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }
+          n=0; for i in $(seq 1 30); do fresh; timeout 20 $r all.exe one "two words" 'say "hi"' > again.txt 2>&1; [ $? = 77 ] || { n=$((n+1)); cp again.txt bad.txt; [ $n -gt 2 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }; done; [ $n = 0 ] || { bad="$bad again"; echo "::error title=all.exe again: $n of 30 went wrong::$(one < bad.txt)"; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
           said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
           $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
