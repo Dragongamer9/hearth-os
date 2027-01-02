@@ -21,7 +21,7 @@ jobs:
           tag="developer-tools-$VERSION"; f="developer-tools-$VERSION.tar.gz"; mkdir send; mv got/developer-tools.tar.gz "send/$f"
           python3 os-bases/scratch/devtools/entry.py "$VERSION" "send/$f" "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$f" > entry.json
           cd send; for u in gcc/gcc-13.3.0/gcc-13.3.0.tar.xz binutils/binutils-2.44.tar.xz glibc/glibc-2.39.tar.xz make/make-4.4.1.tar.gz; do curl -fsSL --retry 5 -o "source-$(basename "$u")" "https://mirrors.kernel.org/gnu/$u" || curl -fsSL --retry 5 -o "source-$(basename "$u")" "https://ftpmirror.gnu.org/gnu/$u"; done; cd ..
-          gh release create "$tag" send/* --target "$GITHUB_SHA" --latest=false --title "Brackhorn: Developer tools $VERSION" --notes "A C and C++ compiler, make, CMake, Ninja, pkg-config and the headers of the system's libraries."
+          gh release create "$tag" send/* --latest=false --title "Brackhorn: Developer tools $VERSION" --notes "A C and C++ compiler, make, CMake, Ninja, pkg-config and the headers of the system's libraries."
           python3 -c 'import json; print("::notice title=Entry::" + json.dumps(json.load(open("entry.json"))["part"]))'
       - uses: actions/upload-artifact@v4
         with: { name: entry, path: entry.json }
