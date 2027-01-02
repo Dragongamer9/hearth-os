@@ -1,0 +1,19 @@
+dxvk.tgz: OK
+first: everything it asks for is here 
+draw: everything it asks for is here 
+parts: everything it asks for is here 
+sketcher: everything it asks for is here 
+puttygen needs: everything: it 
+putty needs: comdlg32: ChooseColorA ChooseFontA  | kernel32: ClearCommBreak GetCommState SetCommBreak SetCommState SetCommTimeouts WaitNamedPipeA 
+pageant needs: kernel32: WaitNamedPipeA 
+7z-setup needs: everything: it 
+[Desktop Entry]
+Type=Application
+Name=7-Zip File Manager
+Exec=env "BRACKHORN_SPACE=/tmp/windows32/installed" "BRACKHORN_APP_ID=windows.7zfm" brackhorn-exe "/tmp/windows32/installed/C/Program Files (x86)/7-Zip/7zFM.exe"
+Icon=/home/runner/.local/share/brackhorn/windows/icons/windows.7zfm.png
+StartupWMClass=windows.7zfm
+X-Brackhorn-Shortcut=/tmp/windows32/installed/C/ProgramData/Microsoft/Windows/Start Menu/Programs/7-Zip/7-Zip File Manager.lnk
+
+7zFM needs: advapi32 LookupAccountNameW advapi32 LsaAddAccountRights advapi32 LsaClose advapi32 LsaOpenPolicy comctl32 PropertySheetW kernel32 CopyFileExW kernel32 FindCloseChangeNotification kernel32 FindFirstChangeNotificationW kernel32 FindNextChangeNotification ole32 DoDragDrop ole32 OleInitialize ole32 OleUninitialize ole32 RegisterDragDrop ole32 ReleaseStgMedium ole32 RevokeDragDrop shell32 ExtractIconExW shell32 SHFileOperationW shell32 SHGetDesktopFolder shell32 SHGetFileInfoW shell32 ShellExecuteExW user32 ChildWindowFromPointEx 
+ALL RIGHT
