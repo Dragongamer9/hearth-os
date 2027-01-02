@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn lines_break_between_words() {
         let f = Font::new(Asked { height: -12, ..Default::default() }, 1.0);
-        let all = lines(&f, "one two three four\r\nfive", f.width(&crate::win::w("one two th")), true);
+        let all = lines(&f, "one two three four\r\nfive", f.width(&crate::win::w("three fou")), true);
         assert_eq!(all, ["one two", "three", "four", "five"]);
         assert_eq!(lines(&f, "one two", 1, false), ["one two"]);
         assert_eq!(amp("&Save && go"), ("Save & go".into(), Some(0)));

@@ -132,7 +132,7 @@ pub type Seen = Option<Arc<Mutex<Rect>>>;
 fn two(rop: i32, p: u32, d: u32) -> u32 { match rop { 1 => 0, 2 => !(d | p), 3 => d & !p, 4 => !p, 5 => p & !d, 6 => !d, 7 => d ^ p, 8 => !(d & p), 9 => d & p, 10 => !(d ^ p), 11 => d, 12 => d | !p, 14 => p | !d, 15 => p | d, 16 => 0xffffff, _ => p } }
 fn three(code: u8, p: u32, s: u32, d: u32) -> u32 {
     match code {
-        0xcc => s, 0xf0 => p, 0x66 => s ^ d, 0x88 => s & d, 0xee => s | d, 0x5a => p ^ d, 0x55 => !d, 0x33 => !s, 0x00 => 0, 0xff => 0xffffff, 0x22 => !s & d, 0x44 => s & !d, 0xbb => !s | d, 0xc0 => p & s, 0xb8 => (s & p) | (!s & d),
+        0xcc => s, 0xf0 => p, 0x66 => s ^ d, 0x88 => s & d, 0xee => s | d, 0x5a => p ^ d, 0x55 => !d, 0x33 => !s, 0x00 => 0, 0xff => 0xffffff, 0x22 => !s & d, 0x44 => s & !d, 0xbb => !s | d, 0xc0 => p & s, 0xb8 => (s & d) | (!s & p), 0xe2 => (s & p) | (!s & d),
         _ => (0..8u8).filter(|i| code >> i & 1 != 0).fold(0, |o, i| o | (if i & 4 != 0 { p } else { !p }) & (if i & 2 != 0 { s } else { !s }) & (if i & 1 != 0 { d } else { !d })),
     }
 }
