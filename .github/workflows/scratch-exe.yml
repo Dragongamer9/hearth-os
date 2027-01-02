@@ -23,7 +23,7 @@ jobs:
           grep -h '^test result' /tmp/t.log | sed 's/^/::notice title=Tests::/'
       - name: Real programs
         run: |
-          cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; mkdir -p /tmp/w && cd tests; g=x86_64-w64-mingw32; bad=""
+          set +e; cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; mkdir -p /tmp/w && cd tests; g=x86_64-w64-mingw32; bad=""
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
           $g-gcc -O2 -shared -o /tmp/w/twice.dll twice.c -Wl,--out-implib,/tmp/w/libtwice.a; for p in small missing crash; do $g-gcc -O2 -o /tmp/w/$p.exe $p.c; done
           $g-gcc -O2 -o /tmp/w/all.exe all.c -L/tmp/w -ltwice; $g-g++ -O2 -static -o /tmp/w/plus.exe plus.cpp

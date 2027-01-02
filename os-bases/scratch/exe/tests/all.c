@@ -25,12 +25,14 @@ static void last(void) { printf("the end\n"); }
 
 int main(int argc, char **argv) {
     char b[600]; WCHAR w[300]; DWORD n;
+    setvbuf(stdout, 0, _IONBF, 0);
     atexit(last);
     CHECK(argc == 4 && !strcmp(argv[1], "one") && !strcmp(argv[2], "two words") && !strcmp(argv[3], "say \"hi\""));
     CHECK(strstr(argv[0], "all.exe") && argv[0][1] == ':');
     CHECK(twice(21) == 42);
 
     // texts
+    printf("texts\n");
     sprintf(b, "%5d|%-5s|%05.1f|%x|%I64d|%S", 42, "ab", 3.14159, 255, 1LL << 40, L"wide");
     CHECK(!strcmp(b, "   42|ab   |003.1|ff|1099511627776|wide"));
     CHECK(atoi("-12x") == -12 && strtoul("ff", 0, 16) == 255 && fabs(strtod("2.5e3", 0) - 2500) < 1e-9);
@@ -41,6 +43,7 @@ int main(int argc, char **argv) {
     CHECK(_stricmp("HeLLo", "hello") == 0 && wcslen(L"four") == 4);
 
     // memory
+    printf("memory\n");
     char *p = VirtualAlloc(0, 1 << 20, MEM_RESERVE, PAGE_NOACCESS); CHECK(p && ((size_t)p & 0xffff) == 0);
     CHECK(VirtualAlloc(p + 8192, 100, MEM_COMMIT, PAGE_READWRITE) == p + 8192); p[8192] = 5; CHECK(p[8192] == 5);
     MEMORY_BASIC_INFORMATION m; CHECK(VirtualQuery(p + 8192, &m, sizeof m) && m.Protect == PAGE_READWRITE && m.State == MEM_COMMIT);
@@ -49,6 +52,7 @@ int main(int argc, char **argv) {
     h = HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, h, 5000); CHECK(h && h[4999] == 0); CHECK(HeapFree(GetProcessHeap(), 0, h));
 
     // files and folders
+    printf("files and folders\n");
     CHECK(GetTempPathA(600, b) > 3); CHECK(SetCurrentDirectoryA(b));
     CHECK(CreateDirectoryA("try", 0)); CHECK(!CreateDirectoryA("try", 0) && GetLastError() == ERROR_ALREADY_EXISTS);
     HANDLE f = CreateFileA("try\\One.txt", GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_NEW, 0, 0); CHECK(f != INVALID_HANDLE_VALUE);
@@ -66,6 +70,7 @@ int main(int argc, char **argv) {
     CHECK(GetEnvironmentVariableA("USERPROFILE", b, 600) && b[1] == ':'); SetEnvironmentVariableA("MINE", "x"); CHECK(GetEnvironmentVariableA("mine", b, 600) == 1 && !GetEnvironmentVariableA("NOT_THERE", b, 600));
 
     // threads
+    printf("threads\n");
     InitializeCriticalSection(&lock); go = CreateEventA(0, TRUE, FALSE, 0); HANDLE th[4]; DWORD sum = 0;
     for (INT_PTR i = 0; i < 4; i++) th[i] = CreateThread(0, 0, work, (LPVOID)i, 0, 0);
     CHECK(WaitForSingleObject(th[0], 20) == WAIT_TIMEOUT); SetEvent(go); CHECK(WaitForMultipleObjects(4, th, TRUE, 20000) == WAIT_OBJECT_0);
@@ -76,6 +81,7 @@ int main(int argc, char **argv) {
     DWORD tls = TlsAlloc(); CHECK(TlsSetValue(tls, &n) && TlsGetValue(tls) == &n);
 
     // and the rest
+    printf("and the rest\n");
     int l[] = {3, 9, 1, 7, 5}; qsort(l, 5, sizeof *l, down); CHECK(l[0] == 9 && l[1] == 7 && l[4] == 1);
     volatile int from = setjmp(there); if (from == 0) away(5); CHECK(from == 42);
     CHECK(fabs(pow(2, 0.5) - 1.41421356) < 1e-6 && fabs(sin(1) - 0.841470985) < 1e-8);
@@ -86,6 +92,7 @@ int main(int argc, char **argv) {
     char *said; CHECK(FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM, 0, 2, 0, (char *)&said, 0, 0) && strstr(said, "cannot find the file")); LocalFree(said);
 
     // another program, its words read through a pipe
+    printf("another program, its words read through a pipe\n");
     HANDLE r, wr; SECURITY_ATTRIBUTES sa = {sizeof sa, 0, TRUE}; CHECK(CreatePipe(&r, &wr, &sa, 0)); STARTUPINFOA si = {sizeof si}; PROCESS_INFORMATION pi; si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = wr;
     GetModuleFileNameA(0, b, 600); strcpy(strrchr(b, '\\') + 1, "small.exe"); char line[700]; sprintf(line, "\"%s\" \"a b\"", b);
     CHECK(CreateProcessA(0, line, 0, 0, TRUE, 0, 0, 0, &si, &pi)); CloseHandle(wr); memset(b, 0, 600); DWORD all = 0; while (ReadFile(r, b + all, 500 - all, &n, 0) && n) all += n;
