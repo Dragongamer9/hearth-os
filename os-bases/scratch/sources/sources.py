@@ -228,7 +228,7 @@ def fetch(p, to):
             with open(f, 'rb') as s:
                 raise OSError("%s %s isn't what was recorded (%s, %d bytes, starts with %r)" % (p.name, p.version, h.hexdigest(), os.path.getsize(f), s.read(8)))
         print('%s %s came packed another way: what is in it is the recorded source' % (p.name, p.version))
-    return f, h.hexdigest()
+    return f, sha256(f)
 
 
 def texts(f, also=()):
