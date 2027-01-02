@@ -226,27 +226,34 @@ place = []
 check("a right click arrives", press(3), said("tray"))
 time.sleep(0.8)
 shot("lumen-tray-menu")
-def pick(row, number):
-    """A line of its menu, by where it is on the picture: opened anew, clicked, and the program has to hear which."""
+def pick(keys, number, picture=None):
+    """A line of its menu, gone to with the keys: the program has to hear which."""
     if not press(3):
         return False
     time.sleep(1)
-    x("mousemove", 1745, row, "click", 1)
-    return until(lambda: f"picked {number}" in said("tray"), 4)
+    n = said("tray").count("picked")
+    for k in keys.split():
+        x("key", k)
+        time.sleep(0.15)
+    if picture:
+        shot(picture)
+    x("key", "Return")
+    return until(lambda: said("tray").count("picked") > n, 4) and said("tray").split("picked ")[-1].split()[0] == str(number)
 if place:
     x("key", "Escape")
+    check("closing its menu is an answer too", until(lambda: "picked 0" in said("tray"), 3), said("tray"))
     time.sleep(0.5)
-    check("a line of its menu", pick(873, 12), said("tray"))
+    check("a line of its menu", pick("Down Down", 12), said("tray"))
     time.sleep(1)
     shot("lumen-tray-note")
     check("what it says is taken", "note 1" in said("tray"), said("tray"))
-    check("a line of the menu in the menu", pick(941, 22), said("tray"))
+    check("a line of the menu in the menu", pick("Down Down Down Right Down", 22, "lumen-tray-menus"), said("tray"))
     time.sleep(3)
     check("and the new icon is taken", "changed 1" in said("tray"), said("tray"))
     check("a left click opens its window", press(1) and one("windows.tray", "Door watcher", 6), (said("tray"), windows()))
     shot("lumen-tray-window")
     check("and both clicks were the right ones", "icon 5 204" in said("tray") and "icon 5 205" in said("tray") and "icon 5 202" in said("tray"), said("tray"))
-    check("it ends from its menu", pick(1009, 19) and until(lambda: i.poll() is not None, 5), said("tray"))
+    check("it ends from its menu", pick("Down Down Down Down", 19) and until(lambda: i.poll() is not None, 5), said("tray"))
     check("and takes its icon away", "gone 1" in said("tray") and i.poll() == 7, (i.poll(), said("tray")))
     time.sleep(3)
     shot("lumen-tray-gone")

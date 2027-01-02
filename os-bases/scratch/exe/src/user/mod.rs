@@ -9,12 +9,16 @@ pub mod convert;
 pub mod desk;
 pub mod dialog;
 pub mod edit;
+pub mod header;
 pub mod hold;
 pub mod images;
 pub mod input;
+pub mod kit;
 pub mod layer;
 pub mod list;
+pub mod listview;
 pub mod look;
+pub mod marks;
 pub mod menu;
 pub mod misc;
 pub mod msg;
@@ -23,6 +27,8 @@ pub mod paint;
 pub mod raw;
 pub mod res;
 pub mod scroll;
+pub mod tabs;
+pub mod toolbar;
 pub mod tray;
 pub mod tree;
 
@@ -422,5 +428,5 @@ pub unsafe fn sized(h: usize, cw: i32, ch: i32, serial: u32, states: u32) {
 pub fn title_changed(h: usize) { if let Some(t) = w(h, |w| (w.open && !w.popup).then(|| String::from_utf16_lossy(&w.text))).flatten() { desk::tell(Do::Title(h, t)); } }
 
 /// Every function here, by name.
-pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
-pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }
+pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| toolbar::find(name)).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| toolbar::sig(name)).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }

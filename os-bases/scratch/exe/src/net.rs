@@ -230,7 +230,7 @@ win! {
     fn socket(f: i32, k: i32, p: i32) -> Handle { new(f, k, p, true) }
     fn WSASocketA(f: i32, k: i32, p: i32, i: usize, g: u32, how: u32) -> Handle { let s = new(f, k, p, how & 1 != 0); if s != BAD && how & 0x80 != 0 { k32::leave_to(s, false); } s }
     fn WSASocketW(f: i32, k: i32, p: i32, i: usize, g: u32, how: u32) -> Handle { WSASocketA(f, k, p, i, g, how) }
-    fn closesocket(s: Handle) -> i32 { if fd(s).is_none() { return -1 } LOOKS.lock().unwrap().retain(|l| l.socket != s); k32::close(s); 0 }
+    fn closesocket(s: Handle) -> i32 { if fd(s).is_none() { return -1 } LOOKS.lock().unwrap().retain(|l| l.socket != s); crate::secure::afd::closing(s); k32::close(s); 0 }
     fn bind(s: Handle, a: *const u8, n: i32) -> i32 { let (Some(d), Some((b, n))) = (fd(s), to_linux(a, n)) else { return -1 }; or_bad(libc::bind(d, b.as_ptr() as _, n) as isize) }
     fn listen(s: Handle, n: i32) -> i32 { let Some(d) = fd(s) else { return -1 }; for l in LOOKS.lock().unwrap().iter_mut().filter(|l| l.socket == s) { l.listens = true; } or_bad(libc::listen(d, if n == i32::MAX { 4096 } else { n }) as isize) }
     fn accept(s: Handle, a: *mut u8, n: *mut i32) -> Handle { let Some(d) = fd(s) else { return BAD }; let (mut b, mut k) = ([0u8; 128], 128u32); let c = libc::accept4(d, b.as_mut_ptr() as _, &mut k, libc::SOCK_CLOEXEC); again(s, COME); if c < 0 { set_error(said()); return BAD } to_windows(&b, k, a, n); give(c, true) }
@@ -293,7 +293,7 @@ win! {
         0
     }
     fn ioctlsocket(s: Handle, what: u32, v: *mut u32) -> i32 { let Some(d) = fd(s) else { return -1 }; match what { 0x8004_667e => { let f = libc::fcntl(d, libc::F_GETFL); or_bad(libc::fcntl(d, libc::F_SETFL, if *v != 0 { f | libc::O_NONBLOCK } else { f & !libc::O_NONBLOCK }) as isize) } 0x4004_667f => { let mut n = 0i32; let r = or_bad(libc::ioctl(d, libc::FIONREAD, &mut n) as isize); *v = n as u32; r } _ => { set_error(BAD_ARG); -1 } } }
-    fn WSAIoctl(s: Handle, what: u32, from: *mut u32, n: u32, to: usize, room: u32, got: *mut u32, o: usize, c: usize) -> i32 { if !got.is_null() { *got = 0; } if matches!(what, 0x8004_667e) { return ioctlsocket(s, what, from) } set_error(facts::WSAEOPNOTSUPP); -1 }
+    fn WSAIoctl(s: Handle, what: u32, from: *mut u32, n: u32, to: usize, room: u32, got: *mut u32, o: usize, c: usize) -> i32 { if !got.is_null() { *got = 0; } if matches!(what, 0x8004_667e) { return ioctlsocket(s, what, from) } if what == facts::SIO_BASE_HANDLE && to != 0 && room as usize >= if old() { 4 } else { 8 } { if fd(s).is_none() { return -1 } set_long(to, 0, s); if !got.is_null() { *got = if old() { 4 } else { 8 }; } return 0 } set_error(facts::WSAEOPNOTSUPP); -1 }
     fn select(n: i32, r: usize, wr: usize, e: usize, t: *const [i32; 2]) -> i32 {
         let all = [(set_of(r), libc::POLLIN | libc::POLLRDHUP), (set_of(wr), libc::POLLOUT), (set_of(e), libc::POLLPRI)];
         let mut p = Vec::new();

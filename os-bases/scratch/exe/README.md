@@ -27,6 +27,10 @@ Ellison, zlib license).
 - `cmd/`: the command prompt, our own: .bat and .cmd files, `cmd /c …`, and the C library's `system`. Where Windows has cmd.exe a small file stands for it. What it can: everything
   of the language (set, if, for, call, goto, setlocal, pipes, files in place of the screen) and copy, move, del, ren, md, rd, type, dir, mklink, start and the small ones. Programs that come with Windows
   beside it (findstr, xcopy, reg, where, timeout…) aren't here yet, and it says so by name. `rd /s` and `del *` refuse a whole drive and your own folder.
+- `secure/`: HTTPS by Windows' own functions. `sspi.rs` is schannel, `certs.rs` crypt32, `winhttp.rs` and `wininet.rs` those two and urlmon's downloads, on `http.rs`. The secret part is rustls (Apache-2.0
+  OR ISC OR MIT) with ring, the check of certificates rustls-webpki (ISC), against the system's own list (`/etc/ssl/certs/ca-certificates.crt`; SSL_CERT_FILE names another). One that isn't in order is refused; what a program says it
+  overlooks is only that one thing. Lists of certificates taken back are looked at when a program asks for it. TLS 1.2 and 1.3, HTTP/1.1. Not here: showing a certificate of your own, serving, NTLM and Kerberos, HTTP/2, ftp.
+  `afd.rs`: waiting for many sockets, as programs made with tokio or libuv ask for it (how, from mio, MIT).
 - `trace.rs`: with `BRACKHORN_EXE_TRACE=1` each of our functions a 64 bit program calls is written down with what it's given: the quickest way to find what
   goes wrong. `BRACKHORN_EXE_LOG=1` says what couldn't be opened, and the registers when it stops. `BRACKHORN_DLLS` is a folder with others' finished .dlls.
 
