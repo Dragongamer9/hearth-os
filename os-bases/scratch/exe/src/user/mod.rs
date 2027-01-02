@@ -1,11 +1,13 @@
 //! Windows, menus and messages (user32), as real windows of the desktop. A window at the top is one of the desktop's own, with its title bar; the
 //! ones inside it are ours, drawn into it.
 
+pub mod address;
 pub mod button;
 pub mod clip;
 pub mod combo;
 pub mod common;
 pub mod convert;
+pub mod date;
 pub mod desk;
 pub mod dialog;
 pub mod drop;
@@ -14,6 +16,7 @@ pub mod header;
 pub mod hold;
 pub mod images;
 pub mod input;
+pub mod keybox;
 pub mod kit;
 pub mod layer;
 pub mod list;
@@ -22,6 +25,7 @@ pub mod look;
 pub mod marks;
 pub mod menu;
 pub mod misc;
+pub mod month;
 pub mod msg;
 pub mod n;
 pub mod paint;
@@ -32,6 +36,7 @@ pub mod res;
 pub mod rich;
 pub mod scroll;
 pub mod slider;
+pub mod syslink;
 pub mod tabs;
 pub mod toolbar;
 pub mod tray;
@@ -174,6 +179,7 @@ fn standard() {
         ours("ComboBox", CS_VREDRAW | CS_HREDRAW, combo::combo as *const () as usize, 8, 0, 32512);
         ours("ScrollBar", CS_VREDRAW | CS_HREDRAW, scroll::bar as *const () as usize, 8, 0, 32512);
         ours("#32770", 0, dialog::DefDlgProcW as *const () as usize, 30, 16, 32512);
+        ours("BrackhornPiece", CS_VREDRAW | CS_HREDRAW, dialog::ask::piece_proc as *const () as usize, 8, 0, 32512);
         ours("#32768", 0, menu::popup as *const () as usize, 8, 0, 32512);
         crate::shell::controls();
     });
@@ -458,5 +464,5 @@ pub unsafe fn sized(h: usize, cw: i32, ch: i32, serial: u32, states: u32) {
 pub fn title_changed(h: usize) { if let Some(t) = w(h, |w| (w.open && !w.popup).then(|| String::from_utf16_lossy(&w.text))).flatten() { desk::tell(Do::Title(h, t)); } }
 
 /// Every function here, by name.
-pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| toolbar::find(name)).or_else(|| updown::find(name)).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| dialog::props::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| drop::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
-pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| toolbar::sig(name)).or_else(|| updown::sig(name)).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| dialog::props::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| drop::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }
+pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| toolbar::find(name)).or_else(|| updown::find(name)).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| dialog::props::find(name)).or_else(|| dialog::ask::find(name)).or_else(|| crate::gdi::paper::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| drop::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| toolbar::sig(name)).or_else(|| updown::sig(name)).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| dialog::props::sig(name)).or_else(|| dialog::ask::sig(name)).or_else(|| crate::gdi::paper::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| drop::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }

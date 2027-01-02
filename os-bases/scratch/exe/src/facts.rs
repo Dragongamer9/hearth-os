@@ -4,6 +4,95 @@
 
 use crate::com::{guid, Guid, Hr};
 
+pub const MM_MOM_OPEN: u32 = 967;
+pub const MM_MOM_CLOSE: u32 = 968;
+pub const MM_MOM_DONE: u32 = 969;
+pub const MM_MOM_POSITIONCB: u32 = 970;
+pub const MIDIERR_UNPREPARED: u32 = 64;
+pub const MIDIERR_STILLPLAYING: u32 = 65;
+pub const MIDIERR_NODEVICE: u32 = 68;
+pub const MIDIERR_INVALIDSETUP: u32 = 69;
+pub const MIDIERR_NOMAP: u32 = 66;
+pub const MOD_SWSYNTH: u32 = 7;
+pub const MIDICAPS_VOLUME: u32 = 1;
+pub const MIDICAPS_LRVOLUME: u32 = 2;
+pub const MIDICAPS_CACHE: u32 = 4;
+pub const MIDICAPS_STREAM: u32 = 8;
+pub const MHDR_DONE: u32 = 1;
+pub const MHDR_PREPARED: u32 = 2;
+pub const MHDR_INQUEUE: u32 = 4;
+pub const MHDR_ISSTRM: u32 = 8;
+pub const MIDIPROP_SET: u32 = 2147483648;
+pub const MIDIPROP_GET: u32 = 1073741824;
+pub const MIDIPROP_TIMEDIV: u32 = 1;
+pub const MIDIPROP_TEMPO: u32 = 2;
+pub const TIME_TICKS: u32 = 32;
+pub const TIME_MIDI: u32 = 16;
+pub const MEVT_F_CALLBACK: u32 = 1073741824;
+pub const GUID_ConstantForce: Guid = guid("13541C20-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_RampForce: Guid = guid("13541C21-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_Square: Guid = guid("13541C22-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_Sine: Guid = guid("13541C23-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_Triangle: Guid = guid("13541C24-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_SawtoothUp: Guid = guid("13541C25-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_SawtoothDown: Guid = guid("13541C26-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_Spring: Guid = guid("13541C27-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_Damper: Guid = guid("13541C28-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_Inertia: Guid = guid("13541C29-8E33-11D0-9AD0-00A0C9A06E35");
+pub const GUID_Friction: Guid = guid("13541C2A-8E33-11D0-9AD0-00A0C9A06E35");
+pub const DIEFT_ALL: u32 = 0;
+pub const DIEFT_CONSTANTFORCE: u32 = 1;
+pub const DIEFT_RAMPFORCE: u32 = 2;
+pub const DIEFT_PERIODIC: u32 = 3;
+pub const DIEFT_CONDITION: u32 = 4;
+pub const DIEFT_FFATTACK: u32 = 512;
+pub const DIEFT_FFFADE: u32 = 1024;
+pub const DIEP_DURATION: u32 = 1;
+pub const DIEP_GAIN: u32 = 4;
+pub const DIEP_AXES: u32 = 32;
+pub const DIEP_DIRECTION: u32 = 64;
+pub const DIEP_ENVELOPE: u32 = 128;
+pub const DIEP_TYPESPECIFICPARAMS: u32 = 256;
+pub const DIEP_STARTDELAY: u32 = 512;
+pub const DIEP_TRIGGERBUTTON: u32 = 8;
+pub const DIEP_TRIGGERREPEATINTERVAL: u32 = 16;
+pub const DIEP_SAMPLEPERIOD: u32 = 2;
+pub const DIEP_START: u32 = 536870912;
+pub const DIEP_NORESTART: u32 = 1073741824;
+pub const DIEP_NODOWNLOAD: u32 = 2147483648;
+pub const DIEFF_OBJECTIDS: u32 = 1;
+pub const DIEFF_OBJECTOFFSETS: u32 = 2;
+pub const DIEFF_CARTESIAN: u32 = 16;
+pub const DIEFF_POLAR: u32 = 32;
+pub const DIEFF_SPHERICAL: u32 = 64;
+pub const DIES_SOLO: u32 = 1;
+pub const DIES_NODOWNLOAD: u32 = 2147483648;
+pub const DIEGES_PLAYING: u32 = 1;
+pub const DIEGES_EMULATED: u32 = 2;
+pub const DISFFC_RESET: u32 = 1;
+pub const DISFFC_STOPALL: u32 = 2;
+pub const DISFFC_PAUSE: u32 = 4;
+pub const DISFFC_CONTINUE: u32 = 8;
+pub const DISFFC_SETACTUATORSON: u32 = 16;
+pub const DISFFC_SETACTUATORSOFF: u32 = 32;
+pub const DIGFFS_EMPTY: u32 = 1;
+pub const DIGFFS_STOPPED: u32 = 2;
+pub const DIGFFS_PAUSED: u32 = 4;
+pub const DIGFFS_ACTUATORSON: u32 = 16;
+pub const DIGFFS_ACTUATORSOFF: u32 = 32;
+pub const DIGFFS_POWERON: u32 = 64;
+pub const DIDC_FORCEFEEDBACK: u32 = 256;
+pub const DIDC_FFATTACK: u32 = 512;
+pub const DIDC_FFFADE: u32 = 1024;
+pub const DIDC_STARTDELAY: u32 = 32768;
+pub const DIDC_DEADBAND: u32 = 16384;
+pub const DIDOI_FFACTUATOR: u32 = 1;
+pub const DIDFT_FFACTUATOR: u32 = 16777216;
+pub const DIERR_NOTDOWNLOADED: Hr = 0x80040203u32 as i32;
+pub const DIERR_NOTEXCLUSIVEACQUIRED: Hr = 0x80040205u32 as i32;
+pub const DIERR_INCOMPLETEEFFECT: Hr = 0x80040206u32 as i32;
+pub const DIERR_EFFECTPLAYING: Hr = 0x80040208u32 as i32;
+pub const DIERR_UNPLUGGED: Hr = 0x80040209u32 as i32;
 pub const S_OK: Hr = 0x00000000u32 as i32;
 pub const S_FALSE: Hr = 0x00000001u32 as i32;
 pub const E_NOTIMPL: Hr = 0x80004001u32 as i32;
@@ -1230,6 +1319,15 @@ pub static INTERFACES: &[(&str, Guid, Functions)] = &[
     ("IDirectInput8W", guid("BF798031-483A-4DA2-AA99-5D64ED369700"), &[("CreateDevice", "ppp", "4"), ("EnumDevices", "4pp4", "4"), ("GetDeviceStatus", "p", "4"), ("RunControlPanel", "p4", "4"), ("Initialize", "p4", "4"), ("FindDevice", "ppp", "4"), ("EnumDevicesBySemantics", "pppp4", "4"), ("ConfigureDevices", "pp4p", "4")]),
     ("IDirectInputDevice8A", guid("54D41080-DC15-4833-A41B-748F73A38179"), &[("GetCapabilities", "p", "4"), ("EnumObjects", "pp4", "4"), ("GetProperty", "pp", "4"), ("SetProperty", "pp", "4"), ("Acquire", "", "4"), ("Unacquire", "", "4"), ("GetDeviceState", "4p", "4"), ("GetDeviceData", "4pp4", "4"), ("SetDataFormat", "p", "4"), ("SetEventNotification", "p", "4"), ("SetCooperativeLevel", "p4", "4"), ("GetObjectInfo", "p44", "4"), ("GetDeviceInfo", "p", "4"), ("RunControlPanel", "p4", "4"), ("Initialize", "p4p", "4"), ("CreateEffect", "pppp", "4"), ("EnumEffects", "pp4", "4"), ("GetEffectInfo", "pp", "4"), ("GetForceFeedbackState", "p", "4"), ("SendForceFeedbackCommand", "4", "4"), ("EnumCreatedEffectObjects", "pp4", "4"), ("Escape", "p", "4"), ("Poll", "", "4"), ("SendDeviceData", "4pp4", "4"), ("EnumEffectsInFile", "ppp4", "4"), ("WriteEffectToFile", "p4p4", "4"), ("BuildActionMap", "pp4", "4"), ("SetActionMap", "pp4", "4"), ("GetImageInfo", "p", "4")]),
     ("IDirectInputDevice8W", guid("54D41081-DC15-4833-A41B-748F73A38179"), &[("GetCapabilities", "p", "4"), ("EnumObjects", "pp4", "4"), ("GetProperty", "pp", "4"), ("SetProperty", "pp", "4"), ("Acquire", "", "4"), ("Unacquire", "", "4"), ("GetDeviceState", "4p", "4"), ("GetDeviceData", "4pp4", "4"), ("SetDataFormat", "p", "4"), ("SetEventNotification", "p", "4"), ("SetCooperativeLevel", "p4", "4"), ("GetObjectInfo", "p44", "4"), ("GetDeviceInfo", "p", "4"), ("RunControlPanel", "p4", "4"), ("Initialize", "p4p", "4"), ("CreateEffect", "pppp", "4"), ("EnumEffects", "pp4", "4"), ("GetEffectInfo", "pp", "4"), ("GetForceFeedbackState", "p", "4"), ("SendForceFeedbackCommand", "4", "4"), ("EnumCreatedEffectObjects", "pp4", "4"), ("Escape", "p", "4"), ("Poll", "", "4"), ("SendDeviceData", "4pp4", "4"), ("EnumEffectsInFile", "ppp4", "4"), ("WriteEffectToFile", "p4p4", "4"), ("BuildActionMap", "pp4", "4"), ("SetActionMap", "pp4", "4"), ("GetImageInfo", "p", "4")]),
+    ("IDirectInputEffect", guid("E7E1F7C0-88D2-11D0-9AD0-00A0C9A06E35"), &[("Initialize", "p4p", "4"), ("GetEffectGuid", "p", "4"), ("GetParameters", "p4", "4"), ("SetParameters", "p4", "4"), ("Start", "44", "4"), ("Stop", "", "4"), ("GetEffectStatus", "p", "4"), ("Download", "", "4"), ("Unload", "", "4"), ("Escape", "p", "4")]),
+    ("IFileDialog", guid("42F85136-DB7E-439C-85F1-E4075D135FC8"), &[("Show", "p", "4"), ("SetFileTypes", "4p", "4"), ("SetFileTypeIndex", "4", "4"), ("GetFileTypeIndex", "p", "4"), ("Advise", "pp", "4"), ("Unadvise", "4", "4"), ("SetOptions", "4", "4"), ("GetOptions", "p", "4"), ("SetDefaultFolder", "p", "4"), ("SetFolder", "p", "4"), ("GetFolder", "p", "4"), ("GetCurrentSelection", "p", "4"), ("SetFileName", "p", "4"), ("GetFileName", "p", "4"), ("SetTitle", "p", "4"), ("SetOkButtonLabel", "p", "4"), ("SetFileNameLabel", "p", "4"), ("GetResult", "p", "4"), ("AddPlace", "p4", "4"), ("SetDefaultExtension", "p", "4"), ("Close", "4", "4"), ("SetClientGuid", "p", "4"), ("ClearClientData", "", "4"), ("SetFilter", "p", "4")]),
+    ("IFileOpenDialog", guid("D57C7288-D4AD-4768-BE02-9D969532D960"), &[("Show", "p", "4"), ("SetFileTypes", "4p", "4"), ("SetFileTypeIndex", "4", "4"), ("GetFileTypeIndex", "p", "4"), ("Advise", "pp", "4"), ("Unadvise", "4", "4"), ("SetOptions", "4", "4"), ("GetOptions", "p", "4"), ("SetDefaultFolder", "p", "4"), ("SetFolder", "p", "4"), ("GetFolder", "p", "4"), ("GetCurrentSelection", "p", "4"), ("SetFileName", "p", "4"), ("GetFileName", "p", "4"), ("SetTitle", "p", "4"), ("SetOkButtonLabel", "p", "4"), ("SetFileNameLabel", "p", "4"), ("GetResult", "p", "4"), ("AddPlace", "p4", "4"), ("SetDefaultExtension", "p", "4"), ("Close", "4", "4"), ("SetClientGuid", "p", "4"), ("ClearClientData", "", "4"), ("SetFilter", "p", "4"), ("GetResults", "p", "4"), ("GetSelectedItems", "p", "4")]),
+    ("IFileSaveDialog", guid("84BCCD23-5FDE-4CDB-AEA4-AF64B83D78AB"), &[("Show", "p", "4"), ("SetFileTypes", "4p", "4"), ("SetFileTypeIndex", "4", "4"), ("GetFileTypeIndex", "p", "4"), ("Advise", "pp", "4"), ("Unadvise", "4", "4"), ("SetOptions", "4", "4"), ("GetOptions", "p", "4"), ("SetDefaultFolder", "p", "4"), ("SetFolder", "p", "4"), ("GetFolder", "p", "4"), ("GetCurrentSelection", "p", "4"), ("SetFileName", "p", "4"), ("GetFileName", "p", "4"), ("SetTitle", "p", "4"), ("SetOkButtonLabel", "p", "4"), ("SetFileNameLabel", "p", "4"), ("GetResult", "p", "4"), ("AddPlace", "p4", "4"), ("SetDefaultExtension", "p", "4"), ("Close", "4", "4"), ("SetClientGuid", "p", "4"), ("ClearClientData", "", "4"), ("SetFilter", "p", "4"), ("SetSaveAsItem", "p", "4"), ("SetProperties", "p", "4"), ("SetCollectedProperties", "p4", "4"), ("GetProperties", "p", "4"), ("ApplyProperties", "pppp", "4")]),
+    ("IShellItem", guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), &[("BindToHandler", "pppp", "4"), ("GetParent", "p", "4"), ("GetDisplayName", "4p", "4"), ("GetAttributes", "4p", "4"), ("Compare", "p4p", "4")]),
+    ("IShellItemArray", guid("B63EA76D-1F85-456F-A19C-48159EFA858B"), &[("BindToHandler", "pppp", "4"), ("GetPropertyStore", "4pp", "4"), ("GetPropertyDescriptionList", "ppp", "4"), ("GetAttributes", "44p", "4"), ("GetCount", "p", "4"), ("GetItemAt", "4p", "4"), ("EnumItems", "p", "4")]),
+    ("IFileDialogEvents", guid("973510DB-7D7F-452B-8975-74A85828D354"), &[("OnFileOk", "p", "4"), ("OnFolderChanging", "pp", "4"), ("OnFolderChange", "p", "4"), ("OnSelectionChange", "p", "4"), ("OnShareViolation", "ppp", "4"), ("OnTypeChange", "p", "4"), ("OnOverwrite", "ppp", "4")]),
+    ("IFileDialogCustomize", guid("E6FDD21A-163F-4975-9C8C-A69F1BA37034"), &[("EnableOpenDropDown", "4", "4"), ("AddMenu", "4p", "4"), ("AddPushButton", "4p", "4"), ("AddComboBox", "4", "4"), ("AddRadioButtonList", "4", "4"), ("AddCheckButton", "4p4", "4"), ("AddEditBox", "4p", "4"), ("AddSeparator", "4", "4"), ("AddText", "4p", "4"), ("SetControlLabel", "4p", "4"), ("GetControlState", "4p", "4"), ("SetControlState", "44", "4"), ("GetEditBoxText", "4p", "4"), ("SetEditBoxText", "4p", "4"), ("GetCheckButtonState", "4p", "4"), ("SetCheckButtonState", "44", "4"), ("AddControlItem", "44p", "4"), ("RemoveControlItem", "44", "4"), ("RemoveAllControlItems", "4", "4"), ("GetControlItemState", "44p", "4"), ("SetControlItemState", "444", "4"), ("GetSelectedControlItem", "4p", "4"), ("SetSelectedControlItem", "44", "4"), ("StartVisualGroup", "4p", "4"), ("EndVisualGroup", "", "4"), ("MakeProminent", "4", "4"), ("SetControlItemText", "44p", "4")]),
+    ("IModalWindow", guid("B4DB1657-70D7-485E-8E3E-6FCB5A5C1802"), &[("Show", "p", "4")]),
     ("IShellLinkW", guid("000214F9-0000-0000-C000-000000000046"), &[("GetPath", "p4p4", "4"), ("GetIDList", "p", "4"), ("SetIDList", "p", "4"), ("GetDescription", "p4", "4"), ("SetDescription", "p", "4"), ("GetWorkingDirectory", "p4", "4"), ("SetWorkingDirectory", "p", "4"), ("GetArguments", "p4", "4"), ("SetArguments", "p", "4"), ("GetHotkey", "p", "4"), ("SetHotkey", "4", "4"), ("GetShowCmd", "p", "4"), ("SetShowCmd", "4", "4"), ("GetIconLocation", "p4p", "4"), ("SetIconLocation", "p4", "4"), ("SetRelativePath", "p4", "4"), ("Resolve", "p4", "4"), ("SetPath", "p", "4")]),
     ("IShellLinkA", guid("000214EE-0000-0000-C000-000000000046"), &[("GetPath", "p4p4", "4"), ("GetIDList", "p", "4"), ("SetIDList", "p", "4"), ("GetDescription", "p4", "4"), ("SetDescription", "p", "4"), ("GetWorkingDirectory", "p4", "4"), ("SetWorkingDirectory", "p", "4"), ("GetArguments", "p4", "4"), ("SetArguments", "p", "4"), ("GetHotkey", "p", "4"), ("SetHotkey", "4", "4"), ("GetShowCmd", "p", "4"), ("SetShowCmd", "4", "4"), ("GetIconLocation", "p4p", "4"), ("SetIconLocation", "p4", "4"), ("SetRelativePath", "p4", "4"), ("Resolve", "p4", "4"), ("SetPath", "p", "4")]),
     ("IPersistFile", guid("0000010B-0000-0000-C000-000000000046"), &[("GetClassID", "p", "4"), ("IsDirty", "", "4"), ("Load", "p4", "4"), ("Save", "p4", "4"), ("SaveCompleted", "p", "4"), ("GetCurFile", "p", "4")]),
@@ -1282,6 +1380,15 @@ pub const IID_IDirectInput8A: Guid = guid("BF798030-483A-4DA2-AA99-5D64ED369700"
 pub const IID_IDirectInput8W: Guid = guid("BF798031-483A-4DA2-AA99-5D64ED369700");
 pub const IID_IDirectInputDevice8A: Guid = guid("54D41080-DC15-4833-A41B-748F73A38179");
 pub const IID_IDirectInputDevice8W: Guid = guid("54D41081-DC15-4833-A41B-748F73A38179");
+pub const IID_IDirectInputEffect: Guid = guid("E7E1F7C0-88D2-11D0-9AD0-00A0C9A06E35");
+pub const IID_IFileDialog: Guid = guid("42F85136-DB7E-439C-85F1-E4075D135FC8");
+pub const IID_IFileOpenDialog: Guid = guid("D57C7288-D4AD-4768-BE02-9D969532D960");
+pub const IID_IFileSaveDialog: Guid = guid("84BCCD23-5FDE-4CDB-AEA4-AF64B83D78AB");
+pub const IID_IShellItem: Guid = guid("43826D1E-E718-42EE-BC55-A1E261C37BFE");
+pub const IID_IShellItemArray: Guid = guid("B63EA76D-1F85-456F-A19C-48159EFA858B");
+pub const IID_IFileDialogEvents: Guid = guid("973510DB-7D7F-452B-8975-74A85828D354");
+pub const IID_IFileDialogCustomize: Guid = guid("E6FDD21A-163F-4975-9C8C-A69F1BA37034");
+pub const IID_IModalWindow: Guid = guid("B4DB1657-70D7-485E-8E3E-6FCB5A5C1802");
 pub const IID_IShellLinkW: Guid = guid("000214F9-0000-0000-C000-000000000046");
 pub const IID_IShellLinkA: Guid = guid("000214EE-0000-0000-C000-000000000046");
 pub const IID_IPersistFile: Guid = guid("0000010B-0000-0000-C000-000000000046");
@@ -1448,6 +1555,45 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("NMUPDOWN", 32, 20, &[("hdr", 0, 0), ("iPos", 24, 12), ("iDelta", 28, 16)]),
     ("UDACCEL", 8, 8, &[("nSec", 0, 0), ("nInc", 4, 4)]),
     ("NMTRBTHUMBPOSCHANGING", 32, 20, &[("hdr", 0, 0), ("dwPos", 24, 12), ("nReason", 28, 16)]),
+    ("NMSELCHANGE", 56, 44, &[("nmhdr", 0, 0), ("stSelStart", 24, 12), ("stSelEnd", 40, 28)]),
+    ("NMDAYSTATE", 56, 36, &[("nmhdr", 0, 0), ("stStart", 24, 12), ("cDayState", 40, 28), ("prgDayState", 48, 32)]),
+    ("NMVIEWCHANGE", 32, 20, &[("nmhdr", 0, 0), ("dwOldView", 24, 12), ("dwNewView", 28, 16)]),
+    ("MCHITTESTINFO", 60, 60, &[("cbSize", 0, 0), ("pt", 4, 4), ("uHit", 12, 12), ("st", 16, 16), ("rc", 32, 32), ("iOffset", 48, 48), ("iRow", 52, 52), ("iCol", 56, 56)]),
+    ("MCGRIDINFO", 96, 84, &[("cbSize", 0, 0), ("dwPart", 4, 4), ("dwFlags", 8, 8), ("iCalendar", 12, 12), ("iRow", 16, 16), ("iCol", 20, 20), ("bSelected", 24, 24), ("stStart", 28, 28), ("stEnd", 44, 44), ("rc", 60, 60), ("pszName", 80, 76), ("cchName", 88, 80)]),
+    ("NMDATETIMECHANGE", 48, 32, &[("nmhdr", 0, 0), ("dwFlags", 24, 12), ("st", 28, 16)]),
+    ("NMDATETIMEFORMATW", 184, 164, &[("nmhdr", 0, 0), ("pszFormat", 24, 12), ("st", 32, 16), ("pszDisplay", 48, 32), ("szDisplay", 56, 36)]),
+    ("NMDATETIMEFORMATQUERYW", 40, 24, &[("nmhdr", 0, 0), ("pszFormat", 24, 12), ("szMax", 32, 16)]),
+    ("NMDATETIMESTRINGW", 56, 36, &[("nmhdr", 0, 0), ("pszUserString", 24, 12), ("st", 32, 16), ("dwFlags", 48, 32)]),
+    ("NMDATETIMEWMKEYDOWNW", 56, 36, &[("nmhdr", 0, 0), ("nVirtKey", 24, 12), ("pszFormat", 32, 16), ("st", 40, 20)]),
+    ("DATETIMEPICKERINFO", 72, 56, &[("cbSize", 0, 0), ("rcCheck", 4, 4), ("stateCheck", 20, 20), ("rcButton", 24, 24), ("stateButton", 40, 40), ("hwndEdit", 48, 44), ("hwndUD", 56, 48), ("hwndDropDown", 64, 52)]),
+    ("NMIPADDRESS", 32, 20, &[("hdr", 0, 0), ("iField", 24, 12), ("iValue", 28, 16)]),
+    ("NMLINK", 4304, 4292, &[("hdr", 0, 0), ("item", 24, 12)]),
+    ("LITEM", 4280, 4280, &[("mask", 0, 0), ("iLink", 4, 4), ("state", 8, 8), ("stateMask", 12, 12), ("szID", 16, 16), ("szUrl", 112, 112)]),
+    ("CHOOSECOLORW", 72, 36, &[("lStructSize", 0, 0), ("hwndOwner", 8, 4), ("hInstance", 16, 8), ("rgbResult", 24, 12), ("lpCustColors", 32, 16), ("Flags", 40, 20), ("lCustData", 48, 24), ("lpfnHook", 56, 28), ("lpTemplateName", 64, 32)]),
+    ("CHOOSEFONTW", 104, 60, &[("lStructSize", 0, 0), ("hwndOwner", 8, 4), ("hDC", 16, 8), ("lpLogFont", 24, 12), ("iPointSize", 32, 16), ("Flags", 36, 20), ("rgbColors", 40, 24), ("lCustData", 48, 28), ("lpfnHook", 56, 32), ("lpTemplateName", 64, 36), ("hInstance", 72, 40), ("lpszStyle", 80, 44), ("nFontType", 88, 48), ("___MISSING_ALIGNMENT__", 90, 50), ("nSizeMin", 92, 52), ("nSizeMax", 96, 56)]),
+    ("PRINTDLGW", 120, 66, &[("lStructSize", 0, 0), ("hwndOwner", 8, 4), ("hDevMode", 16, 8), ("hDevNames", 24, 12), ("hDC", 32, 16), ("Flags", 40, 20), ("nFromPage", 44, 24), ("nToPage", 46, 26), ("nMinPage", 48, 28), ("nMaxPage", 50, 30), ("nCopies", 52, 32), ("hInstance", 56, 34), ("lCustData", 64, 38), ("lpfnPrintHook", 72, 42), ("lpfnSetupHook", 80, 46), ("lpPrintTemplateName", 88, 50), ("lpSetupTemplateName", 96, 54), ("hPrintTemplate", 104, 58), ("hSetupTemplate", 112, 62)]),
+    ("PRINTDLGEXW", 136, 84, &[("lStructSize", 0, 0), ("hwndOwner", 8, 4), ("hDevMode", 16, 8), ("hDevNames", 24, 12), ("hDC", 32, 16), ("Flags", 40, 20), ("Flags2", 44, 24), ("ExclusionFlags", 48, 28), ("nPageRanges", 52, 32), ("nMaxPageRanges", 56, 36), ("lpPageRanges", 64, 40), ("nMinPage", 72, 44), ("nMaxPage", 76, 48), ("nCopies", 80, 52), ("hInstance", 88, 56), ("lpPrintTemplateName", 96, 60), ("lpCallback", 104, 64), ("nPropertyPages", 112, 68), ("lphPropertyPages", 120, 72), ("nStartPage", 128, 76), ("dwResultAction", 132, 80)]),
+    ("PAGESETUPDLGW", 128, 84, &[("lStructSize", 0, 0), ("hwndOwner", 8, 4), ("hDevMode", 16, 8), ("hDevNames", 24, 12), ("Flags", 32, 16), ("ptPaperSize", 36, 20), ("rtMinMargin", 44, 28), ("rtMargin", 60, 44), ("hInstance", 80, 60), ("lCustData", 88, 64), ("lpfnPageSetupHook", 96, 68), ("lpfnPagePaintHook", 104, 72), ("lpPageSetupTemplateName", 112, 76), ("hPageSetupTemplate", 120, 80)]),
+    ("DEVNAMES", 8, 8, &[("wDriverOffset", 0, 0), ("wDeviceOffset", 2, 2), ("wOutputOffset", 4, 4), ("wDefault", 6, 6)]),
+    ("DEVMODEW", 220, 220, &[("dmDeviceName", 0, 0), ("dmSpecVersion", 64, 64), ("dmDriverVersion", 66, 66), ("dmSize", 68, 68), ("dmDriverExtra", 70, 70), ("dmFields", 72, 72), ("Anonymous1", 76, 76), ("dmColor", 92, 92), ("dmDuplex", 94, 94), ("dmYResolution", 96, 96), ("dmTTOption", 98, 98), ("dmCollate", 100, 100), ("dmFormName", 102, 102), ("dmLogPixels", 166, 166), ("dmBitsPerPel", 168, 168), ("dmPelsWidth", 172, 172), ("dmPelsHeight", 176, 176), ("Anonymous2", 180, 180), ("dmDisplayFrequency", 184, 184), ("dmICMMethod", 188, 188), ("dmICMIntent", 192, 192), ("dmMediaType", 196, 196), ("dmDitherType", 200, 200), ("dmReserved1", 204, 204), ("dmReserved2", 208, 208), ("dmPanningWidth", 212, 212), ("dmPanningHeight", 216, 216)]),
+    ("DEVMODEA", 156, 156, &[("dmDeviceName", 0, 0), ("dmSpecVersion", 32, 32), ("dmDriverVersion", 34, 34), ("dmSize", 36, 36), ("dmDriverExtra", 38, 38), ("dmFields", 40, 40), ("Anonymous1", 44, 44), ("dmColor", 60, 60), ("dmDuplex", 62, 62), ("dmYResolution", 64, 64), ("dmTTOption", 66, 66), ("dmCollate", 68, 68), ("dmFormName", 70, 70), ("dmLogPixels", 102, 102), ("dmBitsPerPel", 104, 104), ("dmPelsWidth", 108, 108), ("dmPelsHeight", 112, 112), ("Anonymous2", 116, 116), ("dmDisplayFrequency", 120, 120), ("dmICMMethod", 124, 124), ("dmICMIntent", 128, 128), ("dmMediaType", 132, 132), ("dmDitherType", 136, 136), ("dmReserved1", 140, 140), ("dmReserved2", 144, 144), ("dmPanningWidth", 148, 148), ("dmPanningHeight", 152, 152)]),
+    ("DOCINFOW", 40, 20, &[("cbSize", 0, 0), ("lpszDocName", 8, 4), ("lpszOutput", 16, 8), ("lpszDatatype", 24, 12), ("fwType", 32, 16)]),
+    ("PRINTER_INFO_2W", 136, 84, &[("pServerName", 0, 0), ("pPrinterName", 8, 4), ("pShareName", 16, 8), ("pPortName", 24, 12), ("pDriverName", 32, 16), ("pComment", 40, 20), ("pLocation", 48, 24), ("pDevMode", 56, 28), ("pSepFile", 64, 32), ("pPrintProcessor", 72, 36), ("pDatatype", 80, 40), ("pParameters", 88, 44), ("pSecurityDescriptor", 96, 48), ("Attributes", 104, 52), ("Priority", 108, 56), ("DefaultPriority", 112, 60), ("StartTime", 116, 64), ("UntilTime", 120, 68), ("Status", 124, 72), ("cJobs", 128, 76), ("AveragePPM", 132, 80)]),
+    ("PRINTER_INFO_4W", 24, 12, &[("pPrinterName", 0, 0), ("pServerName", 8, 4), ("Attributes", 16, 8)]),
+    ("BROWSEINFOW", 64, 32, &[("hwndOwner", 0, 0), ("pidlRoot", 8, 4), ("pszDisplayName", 16, 8), ("lpszTitle", 24, 12), ("ulFlags", 32, 16), ("lpfn", 40, 20), ("lParam", 48, 24), ("iImage", 56, 28)]),
+    ("MIDIHDR", 112, 64, &[("lpData", 0, 0), ("dwBufferLength", 8, 4), ("dwBytesRecorded", 12, 8), ("dwUser", 16, 12), ("dwFlags", 24, 16), ("lpNext", 28, 20), ("reserved", 36, 24), ("dwOffset", 44, 28), ("dwReserved", 48, 32)]),
+    ("MIDIOUTCAPSW", 84, 84, &[("wMid", 0, 0), ("wPid", 2, 2), ("vDriverVersion", 4, 4), ("szPname", 8, 8), ("wTechnology", 72, 72), ("wVoices", 74, 74), ("wNotes", 76, 76), ("wChannelMask", 78, 78), ("dwSupport", 80, 80)]),
+    ("MIDIOUTCAPSA", 52, 52, &[("wMid", 0, 0), ("wPid", 2, 2), ("vDriverVersion", 4, 4), ("szPname", 8, 8), ("wTechnology", 40, 40), ("wVoices", 42, 42), ("wNotes", 44, 44), ("wChannelMask", 46, 46), ("dwSupport", 48, 48)]),
+    ("MIDIEVENT", 16, 16, &[("dwDeltaTime", 0, 0), ("dwStreamID", 4, 4), ("dwEvent", 8, 8), ("dwParms", 12, 12)]),
+    ("DIEFFECT", 80, 56, &[("dwSize", 0, 0), ("dwFlags", 4, 4), ("dwDuration", 8, 8), ("dwSamplePeriod", 12, 12), ("dwGain", 16, 16), ("dwTriggerButton", 20, 20), ("dwTriggerRepeatInterval", 24, 24), ("cAxes", 28, 28), ("rgdwAxes", 32, 32), ("rglDirection", 40, 36), ("lpEnvelope", 48, 40), ("cbTypeSpecificParams", 56, 44), ("lpvTypeSpecificParams", 64, 48), ("dwStartDelay", 72, 52)]),
+    ("DIENVELOPE", 20, 20, &[("dwSize", 0, 0), ("dwAttackLevel", 4, 4), ("dwAttackTime", 8, 8), ("dwFadeLevel", 12, 12), ("dwFadeTime", 16, 16)]),
+    ("DICONSTANTFORCE", 4, 4, &[("lMagnitude", 0, 0)]),
+    ("DIPERIODIC", 16, 16, &[("dwMagnitude", 0, 0), ("lOffset", 4, 4), ("dwPhase", 8, 8), ("dwPeriod", 12, 12)]),
+    ("DIRAMPFORCE", 8, 8, &[("lStart", 0, 0), ("lEnd", 4, 4)]),
+    ("DICONDITION", 24, 24, &[("lOffset", 0, 0), ("lPositiveCoefficient", 4, 4), ("lNegativeCoefficient", 8, 8), ("dwPositiveSaturation", 12, 12), ("dwNegativeSaturation", 16, 16), ("lDeadBand", 20, 20)]),
+    ("DIEFFECTINFOW", 552, 552, &[("dwSize", 0, 0), ("guid", 4, 4), ("dwEffType", 20, 20), ("dwStaticParams", 24, 24), ("dwDynamicParams", 28, 28), ("tszName", 32, 32)]),
+    ("DIEFFECTINFOA", 292, 292, &[("dwSize", 0, 0), ("guid", 4, 4), ("dwEffType", 20, 20), ("dwStaticParams", 24, 24), ("dwDynamicParams", 28, 28), ("tszName", 32, 32)]),
+    ("DIEFFESCAPE", 40, 24, &[("dwSize", 0, 0), ("dwCommand", 4, 4), ("lpvInBuffer", 8, 8), ("cbInBuffer", 16, 12), ("lpvOutBuffer", 24, 16), ("cbOutBuffer", 32, 20)]),
     ("PROCESSENTRY32", 304, 296, &[("dwSize", 0, 0), ("cntUsage", 4, 4), ("th32ProcessID", 8, 8), ("th32DefaultHeapID", 16, 12), ("th32ModuleID", 24, 16), ("cntThreads", 28, 20), ("th32ParentProcessID", 32, 24), ("pcPriClassBase", 36, 28), ("dwFlags", 40, 32), ("szExeFile", 44, 36)]),
     ("PROCESSENTRY32W", 568, 556, &[("dwSize", 0, 0), ("cntUsage", 4, 4), ("th32ProcessID", 8, 8), ("th32DefaultHeapID", 16, 12), ("th32ModuleID", 24, 16), ("cntThreads", 28, 20), ("th32ParentProcessID", 32, 24), ("pcPriClassBase", 36, 28), ("dwFlags", 40, 32), ("szExeFile", 44, 36)]),
     ("OVERLAPPED", 32, 20, &[("Internal", 0, 0), ("InternalHigh", 8, 4), ("Anonymous", 16, 8), ("hEvent", 24, 16)]),
@@ -2707,4 +2853,366 @@ pub mod ui {
     pub const RB_SETWINDOWTHEME: u32 = 8203;
     pub const RB_SHOWBAND: u32 = 1059;
     pub const RB_SIZETORECT: u32 = 1047;
+    pub const MCM_FIRST: u32 = 4096;
+    pub const MCM_GETCALENDARBORDER: u32 = 4127;
+    pub const MCM_GETCALENDARCOUNT: u32 = 4119;
+    pub const MCM_GETCALENDARGRIDINFO: u32 = 4120;
+    pub const MCM_GETCALID: u32 = 4123;
+    pub const MCM_GETCOLOR: u32 = 4107;
+    pub const MCM_GETCURRENTVIEW: u32 = 4118;
+    pub const MCM_GETCURSEL: u32 = 4097;
+    pub const MCM_GETFIRSTDAYOFWEEK: u32 = 4112;
+    pub const MCM_GETMAXSELCOUNT: u32 = 4099;
+    pub const MCM_GETMAXTODAYWIDTH: u32 = 4117;
+    pub const MCM_GETMINREQRECT: u32 = 4105;
+    pub const MCM_GETMONTHDELTA: u32 = 4115;
+    pub const MCM_GETMONTHRANGE: u32 = 4103;
+    pub const MCM_GETRANGE: u32 = 4113;
+    pub const MCM_GETSELRANGE: u32 = 4101;
+    pub const MCM_GETTODAY: u32 = 4109;
+    pub const MCM_GETUNICODEFORMAT: u32 = 8198;
+    pub const MCM_HITTEST: u32 = 4110;
+    pub const MCM_SETCALENDARBORDER: u32 = 4126;
+    pub const MCM_SETCALID: u32 = 4124;
+    pub const MCM_SETCOLOR: u32 = 4106;
+    pub const MCM_SETCURRENTVIEW: u32 = 4128;
+    pub const MCM_SETCURSEL: u32 = 4098;
+    pub const MCM_SETDAYSTATE: u32 = 4104;
+    pub const MCM_SETFIRSTDAYOFWEEK: u32 = 4111;
+    pub const MCM_SETMAXSELCOUNT: u32 = 4100;
+    pub const MCM_SETMONTHDELTA: u32 = 4116;
+    pub const MCM_SETRANGE: u32 = 4114;
+    pub const MCM_SETSELRANGE: u32 = 4102;
+    pub const MCM_SETTODAY: u32 = 4108;
+    pub const MCM_SETUNICODEFORMAT: u32 = 8197;
+    pub const MCM_SIZERECTTOMIN: u32 = 4125;
+    pub const MCN_FIRST: u32 = 4294966550;
+    pub const MCN_GETDAYSTATE: u32 = 4294966549;
+    pub const MCN_LAST: u32 = 4294966544;
+    pub const MCN_SELCHANGE: u32 = 4294966547;
+    pub const MCN_SELECT: u32 = 4294966550;
+    pub const MCN_VIEWCHANGE: u32 = 4294966546;
+    pub const MCS_DAYSTATE: u32 = 1;
+    pub const MCS_MULTISELECT: u32 = 2;
+    pub const MCS_NOSELCHANGEONNAV: u32 = 256;
+    pub const MCS_NOTODAY: u32 = 16;
+    pub const MCS_NOTODAYCIRCLE: u32 = 8;
+    pub const MCS_NOTRAILINGDATES: u32 = 64;
+    pub const MCS_SHORTDAYSOFWEEK: u32 = 128;
+    pub const MCS_WEEKNUMBERS: u32 = 4;
+    pub const MCHT_CALENDAR: u32 = 131072;
+    pub const MCHT_CALENDARBK: u32 = 131072;
+    pub const MCHT_CALENDARCONTROL: u32 = 1048576;
+    pub const MCHT_CALENDARDATE: u32 = 131073;
+    pub const MCHT_CALENDARDATEMAX: u32 = 131077;
+    pub const MCHT_CALENDARDATEMIN: u32 = 131076;
+    pub const MCHT_CALENDARDATENEXT: u32 = 16908289;
+    pub const MCHT_CALENDARDATEPREV: u32 = 33685505;
+    pub const MCHT_CALENDARDAY: u32 = 131074;
+    pub const MCHT_CALENDARWEEKNUM: u32 = 131075;
+    pub const MCHT_NEXT: u32 = 16777216;
+    pub const MCHT_NOWHERE: u32 = 0;
+    pub const MCHT_PREV: u32 = 33554432;
+    pub const MCHT_TITLE: u32 = 65536;
+    pub const MCHT_TITLEBK: u32 = 65536;
+    pub const MCHT_TITLEBTNNEXT: u32 = 16842755;
+    pub const MCHT_TITLEBTNPREV: u32 = 33619971;
+    pub const MCHT_TITLEMONTH: u32 = 65537;
+    pub const MCHT_TITLEYEAR: u32 = 65538;
+    pub const MCHT_TODAYLINK: u32 = 196608;
+    pub const MCSC_BACKGROUND: u32 = 0;
+    pub const MCSC_MONTHBK: u32 = 4;
+    pub const MCSC_TEXT: u32 = 1;
+    pub const MCSC_TITLEBK: u32 = 2;
+    pub const MCSC_TITLETEXT: u32 = 3;
+    pub const MCSC_TRAILINGTEXT: u32 = 5;
+    pub const MCMV_CENTURY: u32 = 3;
+    pub const MCMV_DECADE: u32 = 2;
+    pub const MCMV_MAX: u32 = 3;
+    pub const MCMV_MONTH: u32 = 0;
+    pub const MCMV_YEAR: u32 = 1;
+    pub const MCGIF_DATE: u32 = 1;
+    pub const MCGIF_NAME: u32 = 4;
+    pub const MCGIF_RECT: u32 = 2;
+    pub const MCGIP_CALENDAR: u32 = 4;
+    pub const MCGIP_CALENDARBODY: u32 = 6;
+    pub const MCGIP_CALENDARCELL: u32 = 8;
+    pub const MCGIP_CALENDARCONTROL: u32 = 0;
+    pub const MCGIP_CALENDARHEADER: u32 = 5;
+    pub const MCGIP_CALENDARROW: u32 = 7;
+    pub const MCGIP_FOOTER: u32 = 3;
+    pub const MCGIP_NEXT: u32 = 1;
+    pub const MCGIP_PREV: u32 = 2;
+    pub const DTM_CLOSEMONTHCAL: u32 = 4109;
+    pub const DTM_FIRST: u32 = 4096;
+    pub const DTM_GETDATETIMEPICKERINFO: u32 = 4110;
+    pub const DTM_GETIDEALSIZE: u32 = 4111;
+    pub const DTM_GETMCCOLOR: u32 = 4103;
+    pub const DTM_GETMCFONT: u32 = 4106;
+    pub const DTM_GETMCSTYLE: u32 = 4108;
+    pub const DTM_GETMONTHCAL: u32 = 4104;
+    pub const DTM_GETRANGE: u32 = 4099;
+    pub const DTM_GETSYSTEMTIME: u32 = 4097;
+    pub const DTM_SETFORMAT: u32 = 4146;
+    pub const DTM_SETFORMATA: u32 = 4101;
+    pub const DTM_SETFORMATW: u32 = 4146;
+    pub const DTM_SETMCCOLOR: u32 = 4102;
+    pub const DTM_SETMCFONT: u32 = 4105;
+    pub const DTM_SETMCSTYLE: u32 = 4107;
+    pub const DTM_SETRANGE: u32 = 4100;
+    pub const DTM_SETSYSTEMTIME: u32 = 4098;
+    pub const DTN_CLOSEUP: u32 = 4294966543;
+    pub const DTN_DATETIMECHANGE: u32 = 4294966537;
+    pub const DTN_DROPDOWN: u32 = 4294966542;
+    pub const DTN_FIRST: u32 = 4294966556;
+    pub const DTN_FIRST2: u32 = 4294966543;
+    pub const DTN_FORMAT: u32 = 4294966553;
+    pub const DTN_FORMATA: u32 = 4294966540;
+    pub const DTN_FORMATQUERY: u32 = 4294966554;
+    pub const DTN_FORMATQUERYA: u32 = 4294966541;
+    pub const DTN_FORMATQUERYW: u32 = 4294966554;
+    pub const DTN_FORMATW: u32 = 4294966553;
+    pub const DTN_LAST: u32 = 4294966551;
+    pub const DTN_LAST2: u32 = 4294966497;
+    pub const DTN_USERSTRING: u32 = 4294966551;
+    pub const DTN_USERSTRINGA: u32 = 4294966538;
+    pub const DTN_USERSTRINGW: u32 = 4294966551;
+    pub const DTN_WMKEYDOWN: u32 = 4294966552;
+    pub const DTN_WMKEYDOWNA: u32 = 4294966539;
+    pub const DTN_WMKEYDOWNW: u32 = 4294966552;
+    pub const DTS_APPCANPARSE: u32 = 16;
+    pub const DTS_LONGDATEFORMAT: u32 = 4;
+    pub const DTS_RIGHTALIGN: u32 = 32;
+    pub const DTS_SHORTDATECENTURYFORMAT: u32 = 12;
+    pub const DTS_SHORTDATEFORMAT: u32 = 0;
+    pub const DTS_SHOWNONE: u32 = 2;
+    pub const DTS_TIMEFORMAT: u32 = 9;
+    pub const DTS_UPDOWN: u32 = 1;
+    pub const GDT_ERROR: u32 = 4294967295;
+    pub const GDT_NONE: u32 = 1;
+    pub const GDT_VALID: u32 = 0;
+    pub const HKM_GETHOTKEY: u32 = 1026;
+    pub const HKM_SETHOTKEY: u32 = 1025;
+    pub const HKM_SETRULES: u32 = 1027;
+    pub const HKCOMB_A: u32 = 8;
+    pub const HKCOMB_C: u32 = 4;
+    pub const HKCOMB_CA: u32 = 64;
+    pub const HKCOMB_NONE: u32 = 1;
+    pub const HKCOMB_S: u32 = 2;
+    pub const HKCOMB_SA: u32 = 32;
+    pub const HKCOMB_SC: u32 = 16;
+    pub const HKCOMB_SCA: u32 = 128;
+    pub const HOTKEYF_ALT: u32 = 4;
+    pub const HOTKEYF_CONTROL: u32 = 2;
+    pub const HOTKEYF_EXT: u32 = 8;
+    pub const HOTKEYF_SHIFT: u32 = 1;
+    pub const IPM_CLEARADDRESS: u32 = 1124;
+    pub const IPM_GETADDRESS: u32 = 1126;
+    pub const IPM_ISBLANK: u32 = 1129;
+    pub const IPM_SETADDRESS: u32 = 1125;
+    pub const IPM_SETFOCUS: u32 = 1128;
+    pub const IPM_SETRANGE: u32 = 1127;
+    pub const IPN_FIELDCHANGED: u32 = 4294966436;
+    pub const IPN_FIRST: u32 = 4294966436;
+    pub const IPN_LAST: u32 = 4294966417;
+    pub const TDF_ALLOW_DIALOG_CANCELLATION: u32 = 8;
+    pub const TDF_CALLBACK_TIMER: u32 = 2048;
+    pub const TDF_CAN_BE_MINIMIZED: u32 = 32768;
+    pub const TDF_ENABLE_HYPERLINKS: u32 = 1;
+    pub const TDF_EXPANDED_BY_DEFAULT: u32 = 128;
+    pub const TDF_EXPAND_FOOTER_AREA: u32 = 64;
+    pub const TDF_NO_DEFAULT_RADIO_BUTTON: u32 = 16384;
+    pub const TDF_NO_SET_FOREGROUND: u32 = 65536;
+    pub const TDF_POSITION_RELATIVE_TO_WINDOW: u32 = 4096;
+    pub const TDF_SHOW_MARQUEE_PROGRESS_BAR: u32 = 1024;
+    pub const TDF_SHOW_PROGRESS_BAR: u32 = 512;
+    pub const TDF_SIZE_TO_CONTENT: u32 = 16777216;
+    pub const TDF_USE_COMMAND_LINKS: u32 = 16;
+    pub const TDF_USE_COMMAND_LINKS_NO_ICON: u32 = 32;
+    pub const TDF_USE_HICON_FOOTER: u32 = 4;
+    pub const TDF_USE_HICON_MAIN: u32 = 2;
+    pub const TDF_VERIFICATION_FLAG_CHECKED: u32 = 256;
+    pub const TDM_CLICK_BUTTON: u32 = 1126;
+    pub const TDM_CLICK_RADIO_BUTTON: u32 = 1134;
+    pub const TDM_CLICK_VERIFICATION: u32 = 1137;
+    pub const TDM_ENABLE_BUTTON: u32 = 1135;
+    pub const TDM_ENABLE_RADIO_BUTTON: u32 = 1136;
+    pub const TDM_NAVIGATE_PAGE: u32 = 1125;
+    pub const TDM_SET_BUTTON_ELEVATION_REQUIRED_STATE: u32 = 1139;
+    pub const TDM_SET_ELEMENT_TEXT: u32 = 1132;
+    pub const TDM_SET_MARQUEE_PROGRESS_BAR: u32 = 1127;
+    pub const TDM_SET_PROGRESS_BAR_MARQUEE: u32 = 1131;
+    pub const TDM_SET_PROGRESS_BAR_POS: u32 = 1130;
+    pub const TDM_SET_PROGRESS_BAR_RANGE: u32 = 1129;
+    pub const TDM_SET_PROGRESS_BAR_STATE: u32 = 1128;
+    pub const TDM_UPDATE_ELEMENT_TEXT: u32 = 1138;
+    pub const TDM_UPDATE_ICON: u32 = 1140;
+    pub const TDN_BUTTON_CLICKED: u32 = 2;
+    pub const TDN_CREATED: u32 = 0;
+    pub const TDN_DESTROYED: u32 = 5;
+    pub const TDN_DIALOG_CONSTRUCTED: u32 = 7;
+    pub const TDN_EXPANDO_BUTTON_CLICKED: u32 = 10;
+    pub const TDN_HELP: u32 = 9;
+    pub const TDN_HYPERLINK_CLICKED: u32 = 3;
+    pub const TDN_NAVIGATED: u32 = 1;
+    pub const TDN_RADIO_BUTTON_CLICKED: u32 = 6;
+    pub const TDN_TIMER: u32 = 4;
+    pub const TDN_VERIFICATION_CLICKED: u32 = 8;
+    pub const TDE_CONTENT: u32 = 0;
+    pub const TDE_EXPANDED_INFORMATION: u32 = 1;
+    pub const TDE_FOOTER: u32 = 2;
+    pub const TDE_MAIN_INSTRUCTION: u32 = 3;
+    pub const TDCBF_ABORT_BUTTON: u32 = 65536;
+    pub const TDCBF_CANCEL_BUTTON: u32 = 8;
+    pub const TDCBF_CLOSE_BUTTON: u32 = 32;
+    pub const TDCBF_CONTINUE_BUTTON: u32 = 524288;
+    pub const TDCBF_HELP_BUTTON: u32 = 1048576;
+    pub const TDCBF_IGNORE_BUTTON: u32 = 131072;
+    pub const TDCBF_NO_BUTTON: u32 = 4;
+    pub const TDCBF_OK_BUTTON: u32 = 1;
+    pub const TDCBF_RETRY_BUTTON: u32 = 16;
+    pub const TDCBF_TRYAGAIN_BUTTON: u32 = 262144;
+    pub const TDCBF_YES_BUTTON: u32 = 2;
+    pub const LIF_ITEMID: u32 = 4;
+    pub const LIF_ITEMINDEX: u32 = 1;
+    pub const LIF_STATE: u32 = 2;
+    pub const LIF_URL: u32 = 8;
+    pub const LIS_DEFAULTCOLORS: u32 = 16;
+    pub const LIS_ENABLED: u32 = 2;
+    pub const LIS_FOCUSED: u32 = 1;
+    pub const LIS_HOTTRACK: u32 = 8;
+    pub const LIS_VISITED: u32 = 4;
+    pub const LM_GETIDEALHEIGHT: u32 = 1793;
+    pub const LM_GETIDEALSIZE: u32 = 1793;
+    pub const LM_GETITEM: u32 = 1795;
+    pub const LM_HITTEST: u32 = 1792;
+    pub const LM_SETITEM: u32 = 1794;
+    pub const LWS_IGNORERETURN: u32 = 2;
+    pub const LWS_NOPREFIX: u32 = 4;
+    pub const LWS_RIGHT: u32 = 32;
+    pub const LWS_TRANSPARENT: u32 = 1;
+    pub const LWS_USECUSTOMTEXT: u32 = 16;
+    pub const LWS_USEVISUALSTYLE: u32 = 8;
+    pub const CC_ANYCOLOR: u32 = 256;
+    pub const CC_ENABLEHOOK: u32 = 16;
+    pub const CC_ENABLETEMPLATE: u32 = 32;
+    pub const CC_ENABLETEMPLATEHANDLE: u32 = 64;
+    pub const CC_FULLOPEN: u32 = 2;
+    pub const CC_PREVENTFULLOPEN: u32 = 4;
+    pub const CC_RGBINIT: u32 = 1;
+    pub const CC_SHOWHELP: u32 = 8;
+    pub const CC_SOLIDCOLOR: u32 = 128;
+    pub const CF_ANSIONLY: u32 = 1024;
+    pub const CF_APPLY: u32 = 512;
+    pub const CF_BOTH: u32 = 3;
+    pub const CF_EFFECTS: u32 = 256;
+    pub const CF_ENABLEHOOK: u32 = 8;
+    pub const CF_ENABLETEMPLATE: u32 = 16;
+    pub const CF_ENABLETEMPLATEHANDLE: u32 = 32;
+    pub const CF_FIXEDPITCHONLY: u32 = 16384;
+    pub const CF_FORCEFONTEXIST: u32 = 65536;
+    pub const CF_INACTIVEFONTS: u32 = 33554432;
+    pub const CF_INITTOLOGFONTSTRUCT: u32 = 64;
+    pub const CF_LIMITSIZE: u32 = 8192;
+    pub const CF_NOFACESEL: u32 = 524288;
+    pub const CF_NOOEMFONTS: u32 = 2048;
+    pub const CF_NOSCRIPTSEL: u32 = 8388608;
+    pub const CF_NOSIMULATIONS: u32 = 4096;
+    pub const CF_NOSIZESEL: u32 = 2097152;
+    pub const CF_NOSTYLESEL: u32 = 1048576;
+    pub const CF_NOVECTORFONTS: u32 = 2048;
+    pub const CF_NOVERTFONTS: u32 = 16777216;
+    pub const CF_PRINTERFONTS: u32 = 2;
+    pub const CF_SCALABLEONLY: u32 = 131072;
+    pub const CF_SCREENFONTS: u32 = 1;
+    pub const CF_SCRIPTSONLY: u32 = 1024;
+    pub const CF_SELECTSCRIPT: u32 = 4194304;
+    pub const CF_SHOWHELP: u32 = 4;
+    pub const CF_TTONLY: u32 = 262144;
+    pub const CF_USESTYLE: u32 = 128;
+    pub const CF_WYSIWYG: u32 = 32768;
+    pub const CDERR_DIALOGFAILURE: u32 = 65535;
+    pub const CDERR_FINDRESFAILURE: u32 = 6;
+    pub const CDERR_GENERALCODES: u32 = 0;
+    pub const CDERR_INITIALIZATION: u32 = 2;
+    pub const CDERR_LOADRESFAILURE: u32 = 7;
+    pub const CDERR_LOADSTRFAILURE: u32 = 5;
+    pub const CDERR_LOCKRESFAILURE: u32 = 8;
+    pub const CDERR_MEMALLOCFAILURE: u32 = 9;
+    pub const CDERR_MEMLOCKFAILURE: u32 = 10;
+    pub const CDERR_NOHINSTANCE: u32 = 4;
+    pub const CDERR_NOHOOK: u32 = 11;
+    pub const CDERR_NOTEMPLATE: u32 = 3;
+    pub const CDERR_REGISTERMSGFAIL: u32 = 12;
+    pub const CDERR_STRUCTSIZE: u32 = 1;
+    pub const CFERR_CHOOSEFONTCODES: u32 = 8192;
+    pub const CFERR_MAXLESSTHANMIN: u32 = 8194;
+    pub const CFERR_NOFONTS: u32 = 8193;
+    pub const PD_ALLPAGES: u32 = 0;
+    pub const PD_COLLATE: u32 = 16;
+    pub const PD_CURRENTPAGE: u32 = 4194304;
+    pub const PD_DISABLEPRINTTOFILE: u32 = 524288;
+    pub const PD_ENABLEPRINTHOOK: u32 = 4096;
+    pub const PD_ENABLEPRINTTEMPLATE: u32 = 16384;
+    pub const PD_ENABLEPRINTTEMPLATEHANDLE: u32 = 65536;
+    pub const PD_ENABLESETUPHOOK: u32 = 8192;
+    pub const PD_ENABLESETUPTEMPLATE: u32 = 32768;
+    pub const PD_ENABLESETUPTEMPLATEHANDLE: u32 = 131072;
+    pub const PD_EXCLUSIONFLAGS: u32 = 16777216;
+    pub const PD_HIDEPRINTTOFILE: u32 = 1048576;
+    pub const PD_NOCURRENTPAGE: u32 = 8388608;
+    pub const PD_NONETWORKBUTTON: u32 = 2097152;
+    pub const PD_NOPAGENUMS: u32 = 8;
+    pub const PD_NOSELECTION: u32 = 4;
+    pub const PD_NOWARNING: u32 = 128;
+    pub const PD_PAGENUMS: u32 = 2;
+    pub const PD_PRINTSETUP: u32 = 64;
+    pub const PD_PRINTTOFILE: u32 = 32;
+    pub const PD_RESULT_APPLY: u32 = 2;
+    pub const PD_RESULT_CANCEL: u32 = 0;
+    pub const PD_RESULT_PRINT: u32 = 1;
+    pub const PD_RETURNDC: u32 = 256;
+    pub const PD_RETURNDEFAULT: u32 = 1024;
+    pub const PD_RETURNIC: u32 = 512;
+    pub const PD_SELECTION: u32 = 1;
+    pub const PD_SHOWHELP: u32 = 2048;
+    pub const PD_USEDEVMODECOPIES: u32 = 262144;
+    pub const PD_USEDEVMODECOPIESANDCOLLATE: u32 = 262144;
+    pub const PD_USELARGETEMPLATE: u32 = 268435456;
+    pub const PDERR_CREATEICFAILURE: u32 = 4106;
+    pub const PDERR_DEFAULTDIFFERENT: u32 = 4108;
+    pub const PDERR_DNDMMISMATCH: u32 = 4105;
+    pub const PDERR_GETDEVMODEFAIL: u32 = 4101;
+    pub const PDERR_INITFAILURE: u32 = 4102;
+    pub const PDERR_LOADDRVFAILURE: u32 = 4100;
+    pub const PDERR_NODEFAULTPRN: u32 = 4104;
+    pub const PDERR_NODEVICES: u32 = 4103;
+    pub const PDERR_PARSEFAILURE: u32 = 4098;
+    pub const PDERR_PRINTERCODES: u32 = 4096;
+    pub const PDERR_PRINTERNOTFOUND: u32 = 4107;
+    pub const PDERR_RETDEFFAILURE: u32 = 4099;
+    pub const PDERR_SETUPFAILURE: u32 = 4097;
+    pub const PSD_DEFAULTMINMARGINS: u32 = 0;
+    pub const PSD_DISABLEMARGINS: u32 = 16;
+    pub const PSD_DISABLEORIENTATION: u32 = 256;
+    pub const PSD_DISABLEPAGEPAINTING: u32 = 524288;
+    pub const PSD_DISABLEPAPER: u32 = 512;
+    pub const PSD_DISABLEPRINTER: u32 = 32;
+    pub const PSD_ENABLEPAGEPAINTHOOK: u32 = 262144;
+    pub const PSD_ENABLEPAGESETUPHOOK: u32 = 8192;
+    pub const PSD_ENABLEPAGESETUPTEMPLATE: u32 = 32768;
+    pub const PSD_ENABLEPAGESETUPTEMPLATEHANDLE: u32 = 131072;
+    pub const PSD_INHUNDREDTHSOFMILLIMETERS: u32 = 8;
+    pub const PSD_INTHOUSANDTHSOFINCHES: u32 = 4;
+    pub const PSD_INWININIINTLMEASURE: u32 = 0;
+    pub const PSD_MARGINS: u32 = 2;
+    pub const PSD_MINMARGINS: u32 = 1;
+    pub const PSD_NONETWORKBUTTON: u32 = 2097152;
+    pub const PSD_NOWARNING: u32 = 128;
+    pub const PSD_RETURNDEFAULT: u32 = 1024;
+    pub const PSD_SHOWHELP: u32 = 2048;
+    pub const REGULAR_FONTTYPE: u32 = 1024;
+    pub const BOLD_FONTTYPE: u32 = 256;
+    pub const ITALIC_FONTTYPE: u32 = 512;
+    pub const SCREEN_FONTTYPE: u32 = 8192;
 }

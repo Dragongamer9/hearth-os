@@ -116,6 +116,12 @@ unsafe fn file_name(p: *mut u8, save: bool, two: bool) -> i32 {
     *FAULT.lock().unwrap() = 0;
     1
 }
+/// One file to write into, asked for the same way.
+pub unsafe fn save_as(owner: usize, title: &str, name: &str, kind: (&str, &str)) -> Option<PathBuf> {
+    let a = Ask { save: true, folder: false, many: false, title: title.into(), name: name.into(), at: None, kinds: vec![(kind.0.into(), vec![kind.1.into()])], kind: 0 };
+    let f = ask_for(if owner != 0 { owner } else { user::us(|u| u.active) }, a)?.files.into_iter().next()?;
+    Some(if f.extension().is_none() { f.with_extension(kind.1.trim_start_matches("*.")) } else { f })
+}
 unsafe fn folder(p: *const u8, two: bool) -> usize {
     let q = |o: usize| *(p.add(o) as *const usize);
     let title = if q(24) == 0 { String::new() } else if two { wide(q(24) as _) } else { narrow(q(24) as _) };
@@ -127,6 +133,8 @@ unsafe fn folder(p: *const u8, two: bool) -> usize {
     crate::links::ids(&t)
 }
 static FAULT: std::sync::Mutex<u32> = std::sync::Mutex::new(0);
+/// What CommDlgExtendedError says after one of the windows that ask. Gives no, as they do then.
+pub fn failed(why: u32) -> i32 { *FAULT.lock().unwrap() = why; 0 }
 
 /// Opens something the way the desktop does: a program runs, a page or a file goes to what opens it.
 /// `child`: where the program that was started goes, for who wants to wait for it.
@@ -190,14 +198,6 @@ win! {
     fn ShellExecuteW(h: usize, verb: *const u16, what: *const u16, with: *const u16, folder: *const u16, show: i32) -> isize { let v = wide(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } crate::access::raised(v == "runas", || open(&wide(what), &wide(with), &wide(folder), None)) as isize }
     fn ShellExecuteA(h: usize, verb: *const u8, what: *const u8, with: *const u8, folder: *const u8, show: i32) -> isize { let v = narrow(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } crate::access::raised(v == "runas", || open(&narrow(what), &narrow(with), &narrow(folder), None)) as isize }
     fn ShellAboutW(h: usize, app: *const u16, more: *const u16, icon: usize) -> i32 { let t = wide(app); let (a, b) = t.split_once('#').unwrap_or((&t, &t)); dialog::say(h, &format!("{b}\n\n{}", wide(more)), a, 0x40); 1 }
-
-    // (printing isn't here yet: a program finds no printer, as on a PC without one)
-    fn EnumPrintersW(k: u32, n: *const u16, level: u32, to: usize, room: u32, need: *mut u32, got: *mut u32) -> i32 { *need = 0; *got = 0; 1 }
-    fn EnumPrintersA(k: u32, n: *const u8, level: u32, to: usize, room: u32, need: *mut u32, got: *mut u32) -> i32 { *need = 0; *got = 0; 1 }
-    fn GetDefaultPrinterW(to: *mut u16, n: *mut u32) -> i32 { set_error(err::NOT_FOUND); 0 }
-    fn GetDefaultPrinterA(to: *mut u8, n: *mut u32) -> i32 { set_error(err::NOT_FOUND); 0 }
-    fn OpenPrinterW(n: *const u16, h: *mut usize, d: usize) -> i32 { set_error(1801); 0 }
-    fn OpenPrinterA(n: *const u8, h: *mut usize, d: usize) -> i32 { set_error(1801); 0 }
 
     fn InitCommonControls() {}
     fn InitCommonControlsEx(p: usize) -> i32 { 1 }

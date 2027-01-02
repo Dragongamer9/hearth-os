@@ -295,7 +295,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 gcc-mingw-w64-i686 binutils-mingw-w64-i686 libxkbcommon-dev fonts-inter fonts-liberation fonts-noto-core fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 gcc-mingw-w64-i686 binutils-mingw-w64-i686 libxkbcommon-dev fonts-inter fonts-liberation fonts-noto-core fontconfig sway grim dbus python3-dbus python3-gi pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 >/dev/null
       - uses: actions/cache@v4
         with: { path: os-bases/scratch/exe/target, key: "exe-windows-${{ github.sha }}", restore-keys: "exe-windows-" }
       - name: Build

@@ -3,6 +3,8 @@
 use super::{convert, desk, exists, input, look, msg::{self, Msg}, n::*, paint, res, us, w, Create, Kept, Named};
 use crate::{gdi::{self, region::Rect, text::{Asked, Font}}, win::*};
 
+#[path = "ask.rs"]
+pub mod ask;
 #[path = "props.rs"]
 pub mod props;
 

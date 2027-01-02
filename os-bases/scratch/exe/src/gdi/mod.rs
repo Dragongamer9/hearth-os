@@ -2,6 +2,7 @@
 
 pub mod draw;
 pub mod kernel;
+pub mod paper;
 pub mod region;
 pub mod text;
 
@@ -143,7 +144,7 @@ pub fn memory_dc(b: Arc<Bits>) -> usize { g(|g| { g.next += 16; let h = g.next; 
 
 pub fn make_font(a: text::Asked) -> usize { give(Obj::Font(Arc::new(text::Font::new(a, look::scaled(100) as f32 / 100.0)))) }
 pub unsafe fn asked_w(p: *const u8) -> text::Asked { let i = |n: usize| *(p as *const i32).add(n); let b = |n: usize| *p.add(20 + n); let n: Vec<u16> = (0..32).map(|i| (p.add(28) as *const u16).add(i).read_unaligned()).take_while(|c| *c != 0).collect(); text::Asked { height: i(0), width: i(1), turn: i(2), weight: i(4), italic: b(0) != 0, under: b(1) != 0, strike: b(2) != 0, charset: b(3), rest: [b(4), b(5), b(6)], family: b(7), name: String::from_utf16_lossy(&n) } }
-unsafe fn asked_a(p: *const u8) -> text::Asked { let mut a = asked_w([std::slice::from_raw_parts(p, 28), &[0u8; 64]].concat().as_ptr()); a.name = String::from_utf8_lossy(&(0..32).map(|i| *p.add(28 + i)).take_while(|c| *c != 0).collect::<Vec<_>>()).into_owned(); a }
+pub unsafe fn asked_a(p: *const u8) -> text::Asked { let mut a = asked_w([std::slice::from_raw_parts(p, 28), &[0u8; 64]].concat().as_ptr()); a.name = String::from_utf8_lossy(&(0..32).map(|i| *p.add(28 + i)).take_while(|c| *c != 0).collect::<Vec<_>>()).into_owned(); a }
 /// LOGFONT as bytes, both ways of writing names.
 pub fn font_bytes(a: &text::Asked, wide_ones: bool) -> Vec<u8> {
     let mut v: Vec<u8> = [a.height, a.width, a.turn, a.turn, a.weight].iter().flat_map(|i| i.to_le_bytes()).collect();
@@ -393,6 +394,7 @@ unsafe fn combine(d: &mut Dc, r: Region, how: i32) -> i32 {
     k
 }
 fn caps(h: usize, i: i32) -> i32 {
+    if let Some(v) = paper::caps(h, i) { return v }
     let (w, hh) = look::screen();
     let dpi = look::dpi();
     let bpp = dc(h).map_or(32, |d| if d.mem { d.bits.bpp as i32 } else { 32 });
@@ -457,14 +459,14 @@ win! {
     fn DeleteObject(h: usize) -> i32 { if (STOCK..STOCK + 0x200).contains(&h) { return 1 } g(|g| g.all.remove(&h)).is_some() as i32 }
     fn SelectObject(h: usize, o: usize) -> usize { select(h, o) }
     fn GetCurrentObject(h: usize, k: u32) -> usize { with(h, 0, |d| match k { 1 => d.pen, 2 => d.brush, 5 => d.palette, 6 => d.font, 7 => if d.mem { d.bitmap } else { 0 }, _ => 0 }) }
-    fn GetObjectType(h: usize) -> u32 { if let Some(m) = g(|g| g.dcs.get(&h).map(|d| d.mem)) { return if m { 10 } else { 3 } } match obj(h) { Some(Obj::Pen(_)) => 1, Some(Obj::Brush(_)) => 2, Some(Obj::Palette(_)) => 5, Some(Obj::Font(_)) => 6, Some(Obj::Bitmap(_)) => 7, Some(Obj::Region(_)) => 8, None => 0 } }
+    fn GetObjectType(h: usize) -> u32 { if let Some(m) = g(|g| g.dcs.get(&h).map(|d| d.mem)) { return if m && !paper::is(h) { 10 } else { 3 } } match obj(h) { Some(Obj::Pen(_)) => 1, Some(Obj::Brush(_)) => 2, Some(Obj::Palette(_)) => 5, Some(Obj::Font(_)) => 6, Some(Obj::Bitmap(_)) => 7, Some(Obj::Region(_)) => 8, None => 0 } }
     fn GetObjectW(h: usize, n: i32, to: *mut u8) -> i32 { get_object(h, n, to, true) }
     fn GetObjectA(h: usize, n: i32, to: *mut u8) -> i32 { get_object(h, n, to, false) }
     fn UnrealizeObject(h: usize) -> i32 { 1 }
 
     fn CreateCompatibleDC(h: usize) -> usize { let d = Dc { mem: true, ..Dc::new() }; g(|g| { g.next += 16; let h = g.next; g.dcs.insert(h, d); h }) }
-    fn CreateDCW(a: *const u16, b: *const u16, c: usize, e: usize) -> usize { if wide(a).eq_ignore_ascii_case("display") || wide(b).to_lowercase().starts_with("\\\\.\\display") { window_dc(0, true, None, false) } else { 0 } }
-    fn CreateDCA(a: *const u8, b: *const u8, c: usize, e: usize) -> usize { if narrow(a).eq_ignore_ascii_case("display") { window_dc(0, true, None, false) } else { 0 } }
+    fn CreateDCW(a: *const u16, b: *const u16, c: usize, e: usize) -> usize { if wide(a).eq_ignore_ascii_case("display") || wide(b).to_lowercase().starts_with("\\\\.\\display") { window_dc(0, true, None, false) } else { paper::by_name(&wide(a), &wide(b), e, true, false) } }
+    fn CreateDCA(a: *const u8, b: *const u8, c: usize, e: usize) -> usize { if narrow(a).eq_ignore_ascii_case("display") { window_dc(0, true, None, false) } else { paper::by_name(&narrow(a), &narrow(b), e, false, false) } }
     fn CreateICW(a: *const u16, b: *const u16, c: usize, e: usize) -> usize { CreateDCW(a, b, c, e) }
     fn CreateICA(a: *const u8, b: *const u8, c: usize, e: usize) -> usize { CreateDCA(a, b, c, e) }
     fn D3DKMTCreateDCFromMemory(p: usize) -> i32 { kernel::draw_into(p) }
@@ -489,7 +491,7 @@ win! {
     fn D3DKMTQueryResourceInfo(p: usize) -> i32 { kernel::NONE }
     fn D3DKMTQueryResourceInfoFromNtHandle(p: usize) -> i32 { kernel::NONE }
     fn D3DKMTShareObjects(n: u32, all: *const u32, how: usize, access: u32, out: usize) -> i32 { kernel::NONE }
-    fn DeleteDC(h: usize) -> i32 { g(|g| g.dcs.remove(&h)).is_some() as i32 }
+    fn DeleteDC(h: usize) -> i32 { paper::gone(h); g(|g| g.dcs.remove(&h)).is_some() as i32 }
     fn SaveDC(h: usize) -> i32 { with(h, 0, |d| { let mut c = d.clone(); c.saved.clear(); d.saved.push(c); d.saved.len() as i32 }) }
     fn RestoreDC(h: usize, n: i32) -> i32 {
         with(h, 0, |d| {

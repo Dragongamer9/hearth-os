@@ -531,6 +531,247 @@ def mixer(h):
     p.end(77)
 
 
+LIGHT = f"{folder}/light"
+
+
+def asking(mode, name, **env):
+    """Opens one of the windows that ask, and gives the program and its window."""
+    p = Program("asks.exe", mode, **env)
+    w = p.window(name, 10)
+    if not w:
+        p.p.kill()
+    return p, w
+
+
+def asked(p, mode, light=False):
+    """It's over: what it found wrong itself, and its words kept under their own name."""
+    p.says("ALL RIGHT")
+    if "WRONG" in p.said():
+        p.bad("its own checks: " + " / ".join(l for l in p.said().splitlines() if "WRONG" in l))
+    p.end(77)
+    os.rename(p.log.name, f"{out}/asks-{mode}.txt")
+
+
+def asks(h):
+    """Windows that ask something: a color, a font, a printer, the paper, and the task dialog."""
+    os.makedirs(f"{LIGHT}/brackhorn", exist_ok=True)
+    with open(f"{LIGHT}/brackhorn/colors.json", "w") as f:
+        json.dump({"surface": "#ffffff", "primary_container": "#f7630c"}, f)
+    h("move 1260 780", "wait 100")
+    # a desktop that answers for files, and a place for printers
+    bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"], stdout=subprocess.PIPE, text=True)
+    env = {"DBUS_SESSION_BUS_ADDRESS": bus.stdout.readline().strip()}
+    answer, log = f"{folder}/answer", f"{out}/portal.txt"
+    open(log, "w").close()
+    door = subprocess.Popen(["/usr/bin/python3", "portal.py", answer, log], stdout=subprocess.PIPE, text=True, env={**os.environ, **env})
+    if door.stdout.readline().strip() != "ready":
+        wrong.append("the tests' own file window didn't start")
+
+    p, w = asking("color", "Color")
+    if w:
+        x, y = w["x"], w["y"]
+        shot("ask-color")
+        h(f"move {x + 33} {y + 111}", "click", "wait 100")
+        shot("ask-color-red")
+        h(f"move {x + 300} {y + 200}", "down", f"move {x + 400} {y + 100}", f"move {x + 460} {y + 80}", "up", f"move {x + 542} {y + 150}", "click", "wait 100")
+        shot("ask-color-any")
+        h(f"move {x + 480} {y + 239}", "click", "key home", "hold shift", "key end", "let shift", "text 3366CC", "wait 100", "key alt+a", "wait 100")
+        shot("ask-color-own")
+        h(f"move {x + 410} {y + 384}", "click")
+        p.says("hook begins with 1")
+        p.says("color 1 3366cc own cc6633")
+        asked(p, "color")
+
+    p, w = asking("font", "Font")
+    if w:
+        x, y = w["x"], w["y"]
+        shot("ask-font")
+        h("text Liberation Sans", "key alt+s", "text 18", "key alt+u", "key alt+y", "key down", "wait 150")
+        shot("ask-font-other")
+        h(f"move {x + 398} {y + 388}", "click")
+        p.says("font 1 Liberation Sans -24 weight 700 italic 1 under 1 size 180 type 2300 color 008000")
+        asked(p, "font")
+
+    pdf = f"{out}/printed.pdf"
+    if os.path.exists(pdf):
+        os.remove(pdf)
+    with open(answer, "w") as f:
+        f.write(pdf)
+    p, w = asking("print", "Print", **env)
+    if w:
+        shot("ask-print")
+        h("key alt+w", "key alt+g", "key tab", "text 2", "key tab", "text 5", "wait 100")
+        shot("ask-print-some")
+        h("key enter")
+        p.says("printer Save as PDF")
+        p.says("print 1 on Save as PDF, sideways, paper 1, pages from 2 to 5, copies 1")
+        p.says("begun yes", 10)
+        p.says("ended 1", 20)
+        asked(p, "print")
+        printed(p, pdf)
+        if "save|Save as PDF|file|Two pages.pdf|" not in open(log).read():
+            p.bad(f"the desktop was asked {open(log).read()!r}")
+    # a printer that isn't there: what would go to it is kept
+    office = f"{folder}/office"
+    os.makedirs(office, exist_ok=True)
+    for name, text in (("lpstat", 'case "$1" in -e) echo Office;; -d) echo "system default destination: Office";; esac'), ("lp", f'echo "$@" > {office}/asked; cat > {office}/paper.pdf')):
+        with open(f"{office}/{name}", "w") as f:
+            f.write("#!/bin/sh\n" + text + "\n")
+        os.chmod(f"{office}/{name}", 0o755)
+    p, w = asking("print", "Print", PATH=f"{office}:{os.environ['PATH']}", **env)
+    if w:
+        h("key alt+c", "text 2", "key alt+b", "wait 100")
+        shot("ask-print-office")
+        h("key enter")
+        p.says("usual Office")
+        p.says("print 1 on Office, upright, paper 1, pages all 1 to 3, copies 2")
+        asked(p, "print-office")
+        said = open(f"{office}/asked").read() if os.path.exists(f"{office}/asked") else "nothing"
+        if "-d Office -t Two pages -n 1 -o sides=two-sided-long-edge" not in said:
+            p.bad(f"lp was asked {said!r}")
+
+    p, w = asking("page", "Page setup")
+    if w:
+        shot("ask-page")
+        h("key alt+l", "text 0.1", "key enter", "wait 300")
+        if p.window("Print"):
+            shot("ask-page-too-close")
+            h("key enter", "wait 200")
+        h("key alt+l", "text 1.5", "key alt+w", "wait 100")
+        shot("ask-page-sideways")
+        h("key enter")
+        p.says("page 1 11000 x 8500 edges 1500 1000 1250 500")
+        asked(p, "page")
+
+    p, w = asking("task", "River house")
+    if w:
+        p.says("created")
+        p.says("three times", 6)
+        shot("ask-task")
+        h("hold shift", "key tab", "key tab", "let shift", "key enter", "wait 100")
+        p.says("link more")
+        h("key tab", "key down", "wait 50")
+        p.says("choice 202")
+        h("key tab", "key tab", "key tab", "key tab", "key space", "wait 150")
+        p.says("open 1")
+        h("key tab", "key space", "wait 100")
+        p.says("check 1")
+        shot("ask-task-open")
+        h("key enter", "wait 400")
+        p.says("button 101")
+        p.says("second page")
+        shot("ask-task-second")
+        h("key enter")
+        p.says("button 7")
+        p.says("destroyed")
+        p.says("task 0 button 7 choice 0 check 0")
+        asked(p, "task")
+    p, w = asking("plain", "Sketcher")
+    if w:
+        shot("ask-plain")
+        h("key enter")
+        p.says("plain 0 button 6")
+        asked(p, "plain")
+    for mode, name in (("color", "Color"), ("font", "Font"), ("print", "Print"), ("page", "Page setup"), ("task", "River house"), ("plain", "Sketcher"), ("fields", "Asks")):
+        p, w = asking(mode, name, XDG_STATE_HOME=LIGHT, **env)
+        if mode == "task" and w:
+            p.says("three times", 6)
+        if mode == "fields" and w:
+            h("key f4")
+        shot(f"ask-{mode}-light")
+        p.p.kill()
+        p.p.wait()
+        time.sleep(0.3)
+    door.kill()
+    bus.kill()
+
+
+def printed(p, name):
+    """The two pages that were printed: how big they are, and the square on each."""
+    import re, struct, zlib
+    if not os.path.exists(name):
+        p.bad("nothing was printed")
+        return
+    b = open(name, "rb").read()
+    if b.count(b"/MediaBox [0 0 792.00 612.00]") != 2:
+        p.bad("there aren't two sheets of Letter on their side")
+    pages = re.findall(rb"/Width (\d+) /Height (\d+) /ColorSpace /Device(\w+) [^\n]*/Length (\d+) >>\nstream\n", b)
+    at = [m.end() for m in re.finditer(rb"/Filter /FlateDecode /Length \d+ >>\nstream\n", b)]
+    for i, (w, e, kind, n) in enumerate(pages):
+        w, e, z = int(w), int(e), 3 if kind == b"RGB" else 1
+        dots = zlib.decompress(b[at[i]:at[i] + int(n)])
+        o = (1050 * w + 450) * z
+        if tuple(dots[o:o + z]) != ((247, 99, 12) if i == 0 else (0,)):
+            p.bad(f"the square on page {i + 1} is {tuple(dots[o:o + z])}")
+        if not any(dots[(y * w + 300) * z + k] < 90 for y in range(300, 600) for k in range(0, 900 * z, z)):
+            p.bad(f"page {i + 1} has no letters")
+        # (every fourth dot, as a picture to look at)
+        rows = b"".join(b"\0" + b"".join(dots[(y * w + x) * z:(y * w + x) * z + z] for x in range(0, w - 3, 4)) for y in range(0, e - 3, 4))
+        part = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+        with open(f"{out}/printed-{i + 1}.png", "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", len(range(0, w - 3, 4)), len(range(0, e - 3, 4)), 8, 2 if z == 3 else 0, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b""))
+
+
+def fields(h):
+    """Fields for dates, times, keys and addresses, a month, and text with links."""
+    p, w = asking("fields", "Asks")
+    if not w:
+        return
+    x, y = w["x"], w["y"]
+    p.says("checked")
+    h("move 1260 780", "wait 100")
+    shot("fields")
+    h("text 2", "wait 100")
+    p.says("day 2027-02-28")
+    h("key right", "text 14", "wait 100")
+    p.says("day 2027-02-14")
+    h("key up", "wait 50", "key f4", "wait 200")
+    p.says("day 2027-02-15")
+    p.says("day drops")
+    shot("fields-month")
+    h("key right", "key down", "wait 100", "key enter", "wait 150")
+    p.says("day 2027-02-23")
+    p.says("day shuts")
+    h(f"move {x + 157} {y + 34}", "click", "wait 300", "key pagedown", "wait 100")
+    p.says("day 2027-03-23")
+    h("key esc", "wait 150")
+    if p.said().count("day shuts") != 2 or "day 2027-02-23" not in p.said().split("day 2027-03-23")[-1]:
+        p.bad("Esc didn't bring the day back")
+    h(f"move {x + 30} {y + 74}", "click", "wait 50", "text 4:30", "key right", "key right", "text a", "wait 100")
+    p.says("hour 2027-01-31 04:30:09")
+    h(f"move {x + 160} {y + 67}", "click", "wait 100")
+    p.says("hour 2027-01-31 16:30:09")
+    h(f"move {x + 206} {y + 74}", "click", "wait 100")
+    p.says("maybe 20")
+    h("click", "wait 100")
+    p.says("maybe none")
+    h(f"move {x + 34} {y + 114}", "click", "key up", "wait 100")
+    p.says("own 2027-04-30")
+    at = [l for l in p.said().splitlines() if l.startswith("the 20th at")][0].split()
+    h(f"move {x + int(at[3])} {y + int(at[4])}", "click", "wait 100")
+    p.says("picked 1/20 to 1/20")
+    h("hold shift", "key right", "key right", "let shift", "wait 100")
+    p.says("moved 1/20 to 1/22")
+    h("move 1260 780", "wait 100")
+    shot("fields-used")
+    h(f"move {x + 600} {y + 36}", "click", "wait 150")
+    shot("fields-year")
+    h(f"move {x + 60} {y + 164}", "click", "key ctrl+j", "wait 100")
+    p.says("keys 24a")
+    h("key j", "wait 100")
+    p.says("keys 64a")
+    h(f"move {x + 210} {y + 164}", "click", "key end", "key back", "text 250", "wait 100")
+    p.says("net 4 c0a80063")
+    h("key tab", "wait 50", "key enter", "wait 50")
+    p.says("part 3 is 99")
+    p.says("link 0 book")
+    h("key tab", "wait 50", "key enter", "wait 100")
+    p.says("link 1  https://brackhorn.example/fields")
+    shot("fields-end")
+    sway(f"[con_id={w['id']}]", "kill")
+    asked(p, "fields")
+
+
 def puttygen(h):
     """PuTTY's key maker: a real program, as its maker publishes it."""
     if not os.path.exists(f"{folder}/real/puttygen.exe"):
@@ -893,7 +1134,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: mixer(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), files, props, lambda: dragging(h), lambda: installer(h), lambda: inno(h), lambda: nsis(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: mixer(h), lambda: asks(h), lambda: fields(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), files, props, lambda: dragging(h), lambda: installer(h), lambda: inno(h), lambda: nsis(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

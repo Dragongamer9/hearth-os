@@ -5,10 +5,10 @@ use std::{path::PathBuf, sync::Mutex};
 
 use crate::{k32::{self, Parts}, path, user::convert::put_most, win::*};
 
-const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+pub const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+pub const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /// A date or a time after a pattern: letters that repeat say how long each part is, and what's in '' stays as it is.
-fn after(p: &Parts, f: &str) -> String {
+pub fn after(p: &Parts, f: &str) -> String {
     let (c, mut out, mut i): (Vec<char>, String, usize) = (f.chars().collect(), String::new(), 0);
     while i < c.len() {
         if c[i] == '\'' { i += 1; while i < c.len() { if c[i] == '\'' { if c.get(i + 1) == Some(&'\'') { i += 1; } else { break } } out.push(c[i]); i += 1; } i += 1; continue }

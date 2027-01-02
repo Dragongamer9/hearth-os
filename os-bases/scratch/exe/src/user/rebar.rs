@@ -248,7 +248,8 @@ unsafe fn toggle(h: usize, i: usize) {
 unsafe fn from(h: usize, b: &mut Band, p: *const u8, two: bool) {
     let d = |o: usize| (p.add(o) as *const i32).read_unaligned();
     let q = |o: usize| (p.add(o) as *const usize).read_unaligned();
-    let m = d(4) as u32;
+    // (the oldest programs' is shorter: what isn't there isn't read)
+    let m = d(4) as u32 & if d(0) as usize <= if crate::old::on() { 60 } else { 88 } { !(RBBIM_IDEALSIZE | RBBIM_LPARAM | RBBIM_HEADERSIZE) } else { u32::MAX };
     if m & RBBIM_STYLE != 0 { b.style = d(8) as u32; }
     if m & RBBIM_COLORS != 0 { (b.ink, b.paper) = (d(12) as u32, d(16) as u32); }
     if m & RBBIM_TEXT != 0 { b.text = text_at(q(24), two); }
