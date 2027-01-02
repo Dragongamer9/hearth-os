@@ -319,7 +319,7 @@ jobs:
       - name: Installers
         run: |
           set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; t=$PWD/os-bases/scratch/exe/tests; mkdir -p /tmp/real-msi /tmp/a && cd /tmp/a
-          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3900; }
+          set +e; one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3900; }
           for g in x86_64 i686; do $g-w64-mingw32-gcc -O2 -w -shared -Wl,--kill-at -o act-$g.dll $t/msi/act.c -lmsi > gcc.txt 2>&1 || { echo "::error title=The test's .dll::$(one < gcc.txt)"; exit 1; }; done; x86_64-w64-mingw32-gcc -O2 -o small.exe $t/small.c
           get() { [ -s "/tmp/real-msi/$1" ] || curl -fsSL --retry 2 -m 200 -o "/tmp/real-msi/$1" "$2" || { rm -f "/tmp/real-msi/$1"; echo "::notice title=$1 couldn't be had::$2"; }; }
           get 7z64.msi https://github.com/ip7z/7zip/releases/download/24.09/7z2409-x64.msi; get 7z32.msi https://github.com/ip7z/7zip/releases/download/24.09/7z2409.msi

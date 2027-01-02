@@ -11,9 +11,11 @@ fn part(c: &[char], of: Of) -> (String, bool, bool) {
     let (mut o, mut i, mut any, mut none) = (String::new(), 0, false, false);
     while i < c.len() {
         let pair = match c[i] { '[' => ']', '{' => '}', x => { o.push(x); i += 1; continue } };
+        // (a letter on its own, also one of these signs)
+        if c[i] == '[' && c.get(i + 1) == Some(&'\\') && c.get(i + 3) == Some(&']') { o.push(c[i + 2]); i += 4; continue }
         // (the end that belongs to it: others can be inside)
         let (mut deep, mut end) = (0, None);
-        for (k, x) in c.iter().enumerate().skip(i) { if *x == c[i] { deep += 1; } else if *x == pair { deep -= 1; if deep == 0 { end = Some(k); break } } }
+        for (k, x) in c.iter().enumerate().skip(i) { if k > i + 1 && c[k - 1] == '\\' && c[k - 2] == '[' { continue } if *x == c[i] { deep += 1; } else if *x == pair { deep -= 1; if deep == 0 { end = Some(k); break } } }
         let Some(end) = end else { o.push(c[i]); i += 1; continue };
         let inside = &c[i + 1..end];
         if c[i] == '{' {

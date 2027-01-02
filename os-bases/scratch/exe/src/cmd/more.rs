@@ -1,7 +1,7 @@
 //! More small programs that come with Windows: taskkill, sort, more, attrib, choice and robocopy.
 use std::{collections::HashSet, fs, io::Read, path::{Path, PathBuf}, time::{Duration, Instant}};
 
-use super::{files, key, line, lines_of, out, pieces, screen, sum, text_of, tools::{chosen, free, nearest, Out}, wrong, yes};
+use super::{files, key, line, lines_of, out, pieces, screen, sum, text_of, tools::{chosen, free, nearest, Out}, wrong};
 use crate::{file, path, system};
 
 // ---- taskkill
