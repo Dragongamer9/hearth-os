@@ -33,7 +33,8 @@ jobs:
           said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.path + " " + (.conclusion // "not finished")')"
           [ "$said" = ".github/workflows/scratch-base.yml success" ] || { echo "::error title=Not made::run $RUN is: $said"; exit 1; }
           export COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)"      # (what's in the system is that run's)
-          git fetch -q --depth=1 origin "$COMMIT" && git show "$COMMIT:os-bases/scratch/apps/also-for.json" > os-bases/scratch/apps/also-for.json
+          # (and what makes the update is that commit's too, so it always fits the system)
+          git fetch -q --depth=1 origin "$COMMIT" && git checkout -q "$COMMIT" -- os-bases/scratch hosts
           [ "$WHAT" != system ] || [ "$(git show "$COMMIT:os-bases/scratch/VERSION" | tr -d '[:space:]')" = "$VER" ] || { echo "::error title=Not made::the system of run $RUN says another version of itself (os-bases/scratch/VERSION)"; exit 1; }
           [ "$WHAT" != system ] || python3 tools/store-built-in.py check || { echo "::error title=Not made::the Store's versions of what's built in are out of date (os-bases/scratch/apps/also-for.json): the Store would offer what's already there"; exit 1; }
           if [ "${{ inputs.publish }}" = true ] && [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error title=Not published::only from main"; exit 1; fi
@@ -43,7 +44,12 @@ jobs:
         run: |
           tag="scratch-$WHAT-$VER"; url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"; echo "TAG=$tag" >> "$GITHUB_ENV"
           git fetch -q --depth=1 origin store && git show FETCH_HEAD:catalog.json > catalog.json
+          # The setup's start for a PC with Hearth OS and no USB stick, and the app that fetches it (os-bases/scratch/step, move-app).
+          if [ "$WHAT" = system ] && [ -e os-bases/scratch/step/step.sh ]; then
+            sudo apt-get update -qq; sudo apt-get install -y -qq systemd-ukify systemd-boot-efi mtools musl-tools libwayland-dev libxkbcommon-dev pkg-config > /dev/null; rustup target add x86_64-unknown-linux-musl; export WITH_START=1
+          fi
           os-bases/scratch/publish/make.sh "$WHAT" "$VER" out "$url" send catalog.json "$NOTES"
+          [ -z "${WITH_START:-}" ] || { ls send | grep -q '^start\.efi' || { echo "::error title=Not made::there's no start.efi"; exit 1; }; os-bases/scratch/move-app/pack.sh out/root send/brackhorn-update.tar.gz; }
           echo "::notice title=Ready::$tag: $(ls -la send | awk 'NR>3{print $9, $5}' | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with: { name: "for-the-store", path: "send/", compression-level: 0, retention-days: 7 }
