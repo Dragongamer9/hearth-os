@@ -7,6 +7,8 @@ use crate::{com::{place, Guid, Low}, facts::{self, *}, win::*};
 
 /// As many as Windows says there can be.
 const MOST: usize = 16;
+/// The hat when nobody pushes it: all of its 16 bits (JOYINFOEX's page calls it JOY_POVCENTERED).
+const CENTERED: u32 = 0xffff;
 const HOW: Shown = Shown { least: 0, most: 65535, dead: 0, full: 10000 };
 fn pad(n: u32) -> Option<Arc<Pad>> { all().into_iter().find(|p| p.number == n as usize) }
 
@@ -22,7 +24,7 @@ fn now(p: &Pad, s: &State) -> Now {
     let v = |t: &Thing| dinput::value(t, &p.axes, s, &HOW);
     let buttons = t.iter().filter(|t| t.kind & DIDFT_PSHBUTTON != 0).take(32).enumerate().map(|(i, t)| ((v(t) != 0) as u32) << i).sum();
     let hat = t.iter().find(|t| t.kind & DIDFT_POV != 0).map_or(-1, v);
-    Now { axes: axes(&t).map(|a| a.map_or(0, |a| v(a) as u32)), buttons, hat: if hat < 0 { JOY_POVCENTERED & 0xffff } else { hat as u32 } }
+    Now { axes: axes(&t).map(|a| a.map_or(0, |a| v(a) as u32)), buttons, hat: if hat < 0 { CENTERED } else { hat as u32 } }
 }
 fn read(n: u32) -> Result<(Arc<Pad>, State), u32> {
     if n as usize >= MOST { return Err(JOYERR_PARMS) }
