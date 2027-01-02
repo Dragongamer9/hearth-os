@@ -4,6 +4,10 @@ A Windows program is the same machine code a Linux one is. What it needs besides
 asks Windows for. Both are here, in Rust, written from Microsoft's public documentation (the PE format, the x64 calling convention, and each
 function's page). No Windows files, no leaked Windows code, and no code of Wine's.
 
+Where facts come from besides: Vulkan's and OpenGL's lists are Khronos' (vk.xml, Apache-2.0 OR MIT; gl.xml, Apache-2.0). COM's, DXGI's and Direct3D 10's
+ids and the order of their functions are as in Microsoft's windows crate (MIT OR Apache-2.0). `D3D10CoreCreateDevice` is on no page of Microsoft's: what it
+takes is from DXVK's source (src/d3d10/d3d10_core.cpp, Copyright (c) Philip Rebohle and Joshua Ashton, zlib license).
+
 - `pe.rs`: reads an .exe or .dll, puts it in memory, fixes its addresses, and connects each function it asks for to ours.
 - `run.rs`: what a program finds around it when it starts (its thread's block, its process's), threads, and how it ends.
 - `path.rs`: C:\, D:\ and Z:\. Your own folder is the real one; Program Files, Windows and AppData are the program's own, in its space.

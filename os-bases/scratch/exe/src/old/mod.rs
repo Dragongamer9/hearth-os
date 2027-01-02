@@ -5,6 +5,8 @@ use std::{arch::{asm, global_asm}, collections::HashMap, os::unix::process::Comm
 
 use crate::{pe::{self, Asked}, run, win::*};
 
+#[cfg(test)]
+mod cost;
 mod crt;
 mod cpp;
 mod k32;
