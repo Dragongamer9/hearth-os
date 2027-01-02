@@ -74,7 +74,7 @@ jobs:
           cd os-bases/scratch/exe
           cargo build --release > /tmp/b.log 2>&1 || { echo "::error title=Graphics, the build::$(grep -A11 '^error' /tmp/b.log | one)"; exit 1; }
           grep -A6 '^warning: [^`]' /tmp/b.log | grep -v 'generated' | one | sed 's/^/::notice title=Graphics, warnings::/'; echo
-          bash tests/graphics/make.sh /tmp/g > /tmp/m.log 2>&1 || { echo "::error title=Graphics, its programs::$(grep -A4 "error\|cannot\|undefined" /tmp/m.log | one)"; exit 1; }
+          bash tests/graphics/make.sh /tmp/g > /tmp/m.log 2>&1 || { echo "::error title=Graphics, its programs::$(tail -n 40 /tmp/m.log | one)"; exit 1; }
       - name: Pictures
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
