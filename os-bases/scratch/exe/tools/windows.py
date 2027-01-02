@@ -309,7 +309,7 @@ print('''//! What Windows' interfaces look like to a program: numbers, ids, the 
 use crate::com::{guid, Guid, Hr};
 ''')
 bad = []
-for c in CONSTANTS:
+for c in dict.fromkeys(CONSTANTS):
     m = re.search(r'pub const %s: (.+?) = (.+?);' % re.escape(c), ALL)
     if not m:
         bad.append(c)
@@ -329,18 +329,18 @@ for c in CONSTANTS:
 print('\n/// Each interface: its name, its id, and its functions after IUnknown\'s: what each takes (p an address, f a number with a point, 4 or 8 bytes) and gives.')
 print("type Functions = &'static [(&'static str, &'static str, &'static str)];")
 print("pub static INTERFACES: &[(&str, Guid, Functions)] = &[")
-for i in INTERFACES:
+for i in dict.fromkeys(INTERFACES):
     m = re.search(r'define_interface!\(%s, %s_Vtbl, 0x([0-9a-f_]+)\)' % (i, i), ALL)
     fs = functions(i)
     print('    ("%s", %s, &[%s]),' % (i, guid(int(m.group(1).replace('_', ''), 16)) if m else 'guid("0")', ', '.join('("%s", "%s", "%s")' % f for f in fs)))
 print('];\n')
-for i in INTERFACES:
+for i in dict.fromkeys(INTERFACES):
     m = re.search(r'define_interface!\(%s, %s_Vtbl, 0x([0-9a-f_]+)\)' % (i, i), ALL)
     if m:
         print('pub const IID_%s: Guid = %s;' % (i, guid(int(m.group(1).replace('_', ''), 16))))
 print('\n/// Where a function of the program\'s objects is in its list.')
 print('pub mod at {')
-for i in CALLED:
+for i in dict.fromkeys(CALLED):
     first = 0 if 'Callback' in i and i.startswith('IXAudio2') else 3
     for k, f in enumerate(functions(i)):
         print('    pub const %s_%s: usize = %d;' % (i, f[0], k + first))
@@ -348,7 +348,7 @@ print('}\n')
 print('/// Each struct: how long it is in a 64 and in a 32 bit program, and where each of its parts is.')
 print("pub type Parts = &'static [(&'static str, usize, usize)];")
 print('pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[')
-for s in STRUCTS:
+for s in dict.fromkeys(STRUCTS):
     try:
         a, _, x = layout(s, 8)
         b, _, y = layout(s, 4)
