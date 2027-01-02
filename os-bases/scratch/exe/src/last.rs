@@ -58,6 +58,8 @@ win! {
     fn SHGetKnownFolderPath(id: *const u32, f: u32, token: Handle, to: *mut *mut u16) -> i32 { match folder(u32::MAX, *id) { Some(t) => { let _ = std::fs::create_dir_all(path::real(&t)); let v = w(&t); let p = crate::com::CoTaskMemAlloc(v.len() * 2 + 2) as *mut u16; put(&v, p, v.len() + 1); *to = p; 0 } None => { *to = std::ptr::null_mut(); 0x8007_0002u32 as i32 } } }
     fn SHGetFolderPathW(h: Handle, n: u32, token: Handle, f: u32, to: *mut u16) -> i32 { match folder(n & 0xff, 0) { Some(t) => { let _ = std::fs::create_dir_all(path::real(&t)); put(&w(&t), to, 260); 0 } None => 0x8007_0057u32 as i32 } }
     fn SHGetFolderPathA(h: Handle, n: u32, token: Handle, f: u32, to: *mut u8) -> i32 { match folder(n & 0xff, 0) { Some(t) => { let _ = std::fs::create_dir_all(path::real(&t)); put(t.as_bytes(), to, 260); 0 } None => 0x8007_0057u32 as i32 } }
+    fn SHGetSpecialFolderPathW(h: Handle, to: *mut u16, n: u32, make: i32) -> i32 { (SHGetFolderPathW(h, n, 0, 0, to) == 0) as i32 }
+    fn SHGetSpecialFolderPathA(h: Handle, to: *mut u8, n: u32, make: i32) -> i32 { (SHGetFolderPathA(h, n, 0, 0, to) == 0) as i32 }
     fn PathIsRelativeA(p: *const u8) -> i32 { let t = narrow(p); !(t.starts_with(['\\', '/']) || t.as_bytes().get(1) == Some(&b':')) as i32 }
     fn PathIsRelativeW(p: *const u16) -> i32 { let t = wide(p); !(t.starts_with(['\\', '/']) || t.as_bytes().get(1) == Some(&b':')) as i32 }
     fn PathFileExistsW(p: *const u16) -> i32 { path::real(&wide(p)).exists() as i32 }

@@ -16,14 +16,14 @@ unsafe fn found(d: &[u32; 148], to: *mut u8, wide_name: bool) {
     let name = wide((d.as_ptr() as *const u8).add(44) as *const u16);
     if wide_name { put(&w(&name), to.add(40) as *mut u16, 260); } else { put(name.as_bytes(), to.add(40), 260); }
 }
-unsafe fn first(name: String, to: *mut u8, wide_name: bool) -> isize {
+pub unsafe fn first(name: String, to: *mut u8, wide_name: bool) -> isize {
     let (mut d, n) = ([0u32; 148], name.encode_utf16().chain([0]).collect::<Vec<u16>>());
     let h = file::FindFirstFileW(n.as_ptr(), d.as_mut_ptr() as _);
     if h == BAD { missing_file(); return -1 }
     found(&d, to, wide_name);
     h as isize
 }
-unsafe fn next(h: isize, to: *mut u8, wide_name: bool) -> i32 { let mut d = [0u32; 148]; if file::FindNextFileW(h as Handle, d.as_mut_ptr() as _) == 0 { missing_file(); return -1 } found(&d, to, wide_name); 0 }
+pub unsafe fn next(h: isize, to: *mut u8, wide_name: bool) -> i32 { let mut d = [0u32; 148]; if file::FindNextFileW(h as Handle, d.as_mut_ptr() as _) == 0 { missing_file(); return -1 } found(&d, to, wide_name); 0 }
 /// ENOENT, where the C library says what went wrong.
 unsafe fn missing_file() { if let Some(f) = crate::crt::find("_errno") { let f: extern "win64" fn() -> *mut i32 = std::mem::transmute(f); *f() = 2; } }
 

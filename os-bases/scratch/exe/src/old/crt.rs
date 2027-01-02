@@ -12,6 +12,7 @@ pub fn also(n: &str) -> &str {
         "??3@YAXPAX@Z" | "??_V@YAXPAX@Z" | "??3@YAXPAXI@Z" | "??_V@YAXPAXI@Z" => "free",
         "?terminate@@YAXXZ" => "terminate",
         "_localtime32" => "localtime", "_gmtime32" => "gmtime", "_mktime32" => "mktime", "_ctime32" => "ctime", "_difftime32" => "difftime", "_time32" => "time",
+        "_findfirst32" => "_findfirst", "_findnext32" => "_findnext", "_wfindfirst32" => "_wfindfirst", "_wfindnext32" => "_wfindnext", "_ftime32" => "_ftime", "_utime32" => "_utime", "_wutime32" => "_wutime",
         "_stat32" => "_stat", "_wstat32" => "_wstat", "_fstat32" => "_fstat",
         "_ftol2" | "_ftol2_sse" => "_ftol",
         n => n,
@@ -57,6 +58,7 @@ pub fn raw(n: &str) -> Option<(Raw, u32)> {
         "sprintf_s" => |r| unsafe { r.eax = into8(a(r, 0), a(r, 1) as usize, &format(&a8(a(r, 2)), rest(r, 3), false), false) as u32 },
         "_snprintf" => |r| unsafe { r.eax = into8(a(r, 0), a(r, 1) as usize, &format(&a8(a(r, 2)), rest(r, 3), false), true) as u32 },
         "_snprintf_s" => |r| unsafe { r.eax = into8(a(r, 0), a(r, 1) as usize, &format(&a8(a(r, 3)), rest(r, 4), false), false) as u32 },
+        "_snwprintf_s" => |r| unsafe { r.eax = into16(a(r, 0), (a(r, 1) as usize).min((a(r, 2) as u32).saturating_add(1) as usize), &format(&a16(a(r, 3)), rest(r, 4), true), false) as u32 },
         "_scprintf" => |r| unsafe { r.eax = format(&a8(a(r, 0)), rest(r, 1), false).len() as u32 },
         "wprintf" => |r| unsafe { r.eax = say(std_stream(1), format(&a16(a(r, 0)), rest(r, 1), true)) as u32 },
         "fwprintf" => |r| unsafe { r.eax = say(a(r, 0) as usize, format(&a16(a(r, 1)), rest(r, 2), true)) as u32 },
@@ -124,6 +126,16 @@ unsafe fn stat(p: &std::path::Path, to: *mut u8, big: bool) -> i32 {
     for (i, v) in [m.atime(), m.mtime(), m.ctime()].into_iter().enumerate() { *(to.add(t + i * 4) as *mut i32) = v as i32; }
     0
 }
+/// struct _finddata32_t from the one with long times: what it is, three times, how big, and the name.
+unsafe fn found(d: &[u8; 560], to: *mut u8, wide_name: bool) {
+    let at = |i: usize| (d.as_ptr().add(i) as *const u32).read_unaligned();
+    for (i, v) in [at(0), at(8), at(16), at(24), at(32)].into_iter().enumerate() { *(to as *mut u32).add(i) = v; }
+    std::ptr::copy_nonoverlapping(d.as_ptr().add(40), to.add(20), if wide_name { 520 } else { 260 });
+}
+unsafe fn find_first(name: String, to: *mut u8, wide_name: bool) -> isize { let mut d = [0u8; 560]; let h = crate::games::first(name, d.as_mut_ptr(), wide_name); if h != -1 { found(&d, to, wide_name); } h }
+unsafe fn find_next(h: isize, to: *mut u8, wide_name: bool) -> i32 { let mut d = [0u8; 560]; let r = crate::games::next(h, d.as_mut_ptr(), wide_name); if r == 0 { found(&d, to, wide_name); } r }
+/// The same with times of 8 bytes.
+unsafe fn touch(name: usize, n: usize, t: *const [i32; 2]) -> i32 { let long = if t.is_null() { [0; 2] } else { [(*t)[0] as i64, (*t)[1] as i64] }; let s = crate::crt_more::sig(if name == 1 { "_utime64" } else { "_wutime64" }).map_or(0, |s| s.at); let f: extern "win64" fn(usize, *const [i64; 2]) -> i32 = std::mem::transmute(s); f(n, if t.is_null() { std::ptr::null() } else { &long }) }
 fn by_fd(n: i32) -> std::path::PathBuf { crate::fds::raw(n).unwrap_or_default() }
 
 win! {
@@ -143,10 +155,21 @@ win! {
     fn _wstati64(n: *const u16, to: *mut u8) -> i32 { stat(&path::real(&wide(n)), to, true) }
     fn _fstati64(n: i32, to: *mut u8) -> i32 { stat(&by_fd(n), to, true) }
 
+    fn _findfirst(n: *const u8, to: *mut u8) -> isize { find_first(narrow(n), to, false) }
+    fn _findnext(h: isize, to: *mut u8) -> i32 { find_next(h, to, false) }
+    fn _wfindfirst(n: *const u16, to: *mut u8) -> isize { find_first(wide(n), to, true) }
+    fn _wfindnext(h: isize, to: *mut u8) -> i32 { find_next(h, to, true) }
+    fn _utime(n: usize, t: *const [i32; 2]) -> i32 { touch(1, n, t) }
+    fn _wutime(n: usize, t: *const [i32; 2]) -> i32 { touch(2, n, t) }
+    // struct __timeb32: seconds, thousandths, minutes west of Greenwich, and summer
+    fn _ftime(p: *mut i32) { let mut b = [0i64; 2]; let s = crate::crt_more::sig("_ftime64_s").map_or(0, |s| s.at); let f: extern "win64" fn(*mut i64) -> i32 = std::mem::transmute(s); f(b.as_mut_ptr()); *p = b[0] as i32; std::ptr::copy_nonoverlapping(b.as_ptr().add(1) as *const u8, p.add(1) as *mut u8, 6); }
+
     fn _initterm(a: *const u32, b: *const u32) { let mut p = a; while p < b { if *p != 0 { super::call(*p, [0; 4]); } p = p.add(1); } }
     fn _initterm_e(a: *const u32, b: *const u32) -> i32 { let mut p = a; while p < b { if *p != 0 { let r = super::call(*p, [0; 4]); if r != 0 { return r as i32 } } p = p.add(1); } 0 }
     fn __dllonexit(f: Back, a: usize, b: usize) -> usize { let s = crt::sig("atexit").map_or(0, |s| s.at); let g: extern "win64" fn(Back) -> i32 = std::mem::transmute(s); g(f); f }
     fn __p___initenv() -> usize { crt::other("__initenv").unwrap_or(0) }
+    fn __p__iob() -> usize { crt::other("_iob").unwrap_or(0) }
+    fn __p___mb_cur_max() -> usize { static P: OnceLock<usize> = OnceLock::new(); *P.get_or_init(|| data("__mb_cur_max").unwrap_or(0)) }
     fn __p___winitenv() -> usize { crt::other("__winitenv").unwrap_or(0) }
     fn _XcptFilter(code: u32, p: usize) -> i32 { 0 }
 

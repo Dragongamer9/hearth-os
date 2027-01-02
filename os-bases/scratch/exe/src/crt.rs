@@ -546,6 +546,7 @@ mod main {
     fn __stdio_common_vsnprintf_s(o: u64, to: Text, n: usize, most: usize, f: Text, l: usize, a: Args) -> i32 { let b = fmt::format(&a8(f), a, false); let r = into8(to, n.min(most.saturating_add(1)), &b, false); if b.len() > most || b.len() >= n { -1 } else { r } }
     fn __stdio_common_vswprintf(o: u64, to: Text, n: usize, f: Text, l: usize, a: Args) -> i32 { let b = fmt::format(&a16(f), a, true); let r = into16(to, n, &b, o & 1 != 0); if o & 2 == 0 && n != 0 && r as usize >= n { -1 } else { r } }
     fn __stdio_common_vswprintf_s(o: u64, to: Text, n: usize, f: Text, l: usize, a: Args) -> i32 { let r = into16(to, n, &fmt::format(&a16(f), a, true), false); if r as usize >= n { -1 } else { r } }
+    fn __stdio_common_vsnwprintf_s(o: u64, to: Text, n: usize, most: usize, f: Text, l: usize, a: Args) -> i32 { let b = fmt::format(&a16(f), a, true); let n = n.min(most.saturating_add(1)); let r = into16(to, n, &b, false); if r as usize >= n { -1 } else { r } }
     fn __stdio_common_vsscanf(o: u64, t: *const u8, n: usize, f: *const u8, l: usize, a: Args) -> i32 { scan(&narrow(t), &narrow(f), a) }
     fn __stdio_common_vfscanf(o: u64, s: usize, f: *const u8, l: usize, a: Args) -> i32 { fflush(0); scan_line(s, &narrow(f), a) }
 

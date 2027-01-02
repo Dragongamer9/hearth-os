@@ -188,7 +188,9 @@ def timed():
     cases.append(("Doom, Direct3D 9 by DXVK, here", HERE, {"SDL_RENDER_DRIVER": "direct3d"}))
     cases += [(f"Doom, {how}, here in 32 bit", HERE32, {**SMALL, "SDL_RENDER_DRIVER": d}) for how, d in (("opengl", "opengl"), ("software", "software"), ("Direct3D 9 by DXVK", "direct3d"))]
     lib = next((os.path.dirname(f"{d}/x") for d, _, f in os.walk(f"{folder}/native") if "libdxvk_d3d9.so" in f and "32" not in d), "")
-    cases += [("only pictures, DXVK, here", [runner, f"{folder}/pictures.exe"], {}), ("only pictures, DXVK, Linux", [f"{folder}/pictures-linux"], {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"}), ("only pictures, DXVK, here in 32 bit", [runner, f"{folder}/pictures32.exe"], SMALL)]
+    native = {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"}
+    for what, how in (("only pictures", []), ("5000 draws", ["200", "5000"])):
+        cases += [(f"{what}, DXVK, here", [runner, f"{folder}/pictures.exe", *how], {}), (f"{what}, DXVK, Linux", [f"{folder}/pictures-linux", *how], native), (f"{what}, DXVK, here in 32 bit", [runner, f"{folder}/pictures32.exe", *how], SMALL)]
     got = {c[0]: [] for c in cases}
     for _ in range(3):
         for name, cmd, env in cases:

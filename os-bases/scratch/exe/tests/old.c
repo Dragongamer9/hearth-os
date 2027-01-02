@@ -7,6 +7,7 @@
 #include <process.h>
 #include <time.h>
 #include <io.h>
+#include <sys/timeb.h>
 #include <locale.h>
 
 static int wrong = 0;
@@ -102,6 +103,10 @@ int main(void) {
 
     int good = 0; for (int i = 0; i < 3000; i++) { HANDLE h = (HANDLE)_beginthreadex(0, 0, brief, (void *)(INT_PTR)i, 0, 0); if (WaitForSingleObject(h, 20000) == WAIT_OBJECT_0 && GetExitCodeThread(h, &n) && n == (DWORD)i * 2) good++; CloseHandle(h); } CHECK(good == 3000);
     DWORD t0 = GetTickCount(); for (int i = 0; i < 1000000; i++) n += GetACP(); CHECK(n); printf("a million calls into 64 bit and back: %lu ms\n", GetTickCount() - t0);
+
+    printf("names and times of 4 bytes\n");
+    { struct _finddata32_t d; intptr_t h = _findfirst32("old*.exe", &d); CHECK(h != -1 && !_strnicmp(d.name, "old", 3) && d.size > 1000 && d.time_write > 1700000000); while (!_findnext32(h, &d)) ; _findclose(h); CHECK(_findfirst32("nothing.like.it", &d) == -1);
+      struct __timeb32 now; _ftime32(&now); CHECK(now.time > 1700000000 && now.millitm < 1000); wchar_t w[6]; CHECK(_snwprintf_s(w, 6, _TRUNCATE, L"%d", 1234) == 4 && !wcscmp(w, L"1234")); }
 
     printf("errors\n");
     DWORD list = fs(0);

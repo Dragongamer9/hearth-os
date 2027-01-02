@@ -14,7 +14,7 @@ mkdir -p dlls dlls32; tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/ && cp dxvk-*
 bash "$here/linux.sh" $w "$here" > "$out/linux.txt" 2>&1 || { echo "The games for Linux weren't made:"; tail -n 15 "$out/linux.txt"; }
 x86_64-w64-mingw32-g++ -O2 -w -static -o pictures.exe "$here/pictures.cpp" -ld3d9 && i686-w64-mingw32-g++ -O2 -w -static -o pictures32.exe "$here/pictures.cpp" -ld3d9 || exit 2
 needs() { echo "$(basename "$1") needs: $($r --can "$1" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}')"; }
-needs choc64/chocolate-doom.exe; BRACKHORN_DLLS=$w/dlls32 needs choc32/chocolate-doom.exe; needs gzdoom/gzdoom.exe
+needs choc64/chocolate-doom.exe; BRACKHORN_DLLS=$w/dlls32 needs choc32/chocolate-doom.exe; for f in gzdoom/gzdoom.exe gzdoom/*.dll; do needs $f; done
 export XDG_RUNTIME_DIR=/tmp/runtime; mkdir -p -m 700 $XDG_RUNTIME_DIR; rm -rf "$HOME/.local/share/brackhorn/windows"
 cat > sway.conf <<'C'
 output * resolution 1280x800 scale 1

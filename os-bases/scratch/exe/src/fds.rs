@@ -86,6 +86,7 @@ unsafe fn fstat(n: i32, to: *mut u8, big: bool) -> i32 { match raw(n) { Some(p) 
 
 // ---- other programs
 unsafe fn list(p: usize) -> Vec<String> { let long = if crate::old::on() { 4 } else { 8 }; let at = |i: usize| { let q = p + i * long; if long == 4 { *(q as *const u32) as usize } else { *(q as *const usize) } }; if p == 0 { return Vec::new() } (0..).map(at).take_while(|t| *t != 0).map(|t| narrow(t as _)).collect() }
+unsafe fn wide_list(p: usize) -> Vec<String> { let long = if crate::old::on() { 4 } else { 8 }; let at = |i: usize| { let q = p + i * long; if long == 4 { *(q as *const u32) as usize } else { *(q as *const usize) } }; if p == 0 { return Vec::new() } (0..).map(at).take_while(|a| *a != 0).map(|a| wide(a as *const u16)).collect() }
 /// A program without a folder in its name is looked for along PATH.
 fn along(name: &str) -> String {
     if name.contains(['\\', '/', ':']) { return name.into() }
@@ -161,6 +162,10 @@ win! {
     fn _spawnv(mode: i32, n: *const u8, a: usize) -> isize { spawn(mode, &narrow(n), list(a), None) }
     fn _spawnvp(mode: i32, n: *const u8, a: usize) -> isize { spawn(mode, &along(&narrow(n)), list(a), None) }
     fn _spawnvpe(mode: i32, n: *const u8, a: usize, e: usize) -> isize { spawn(mode, &along(&narrow(n)), list(a), (e != 0).then(|| list(e))) }
+    fn _wspawnve(mode: i32, n: *const u16, a: usize, e: usize) -> isize { spawn(mode, &wide(n), wide_list(a), (e != 0).then(|| wide_list(e))) }
+    fn _wspawnv(mode: i32, n: *const u16, a: usize) -> isize { spawn(mode, &wide(n), wide_list(a), None) }
+    fn _wspawnvp(mode: i32, n: *const u16, a: usize) -> isize { spawn(mode, &along(&wide(n)), wide_list(a), None) }
+    fn _wspawnvpe(mode: i32, n: *const u16, a: usize, e: usize) -> isize { spawn(mode, &along(&wide(n)), wide_list(a), (e != 0).then(|| wide_list(e))) }
     fn _execv(n: *const u8, a: usize) -> isize { spawn(2, &narrow(n), list(a), None) }
     fn _execvp(n: *const u8, a: usize) -> isize { spawn(2, &along(&narrow(n)), list(a), None) }
     fn _cwait(to: *mut i32, h: Handle, x: i32) -> isize { if crate::sync::wait(&[h], false, u32::MAX) != 0 { set_errno(libc::ECHILD); return -1 } let mut c = 0; k32::GetExitCodeProcess(h, &mut c); if !to.is_null() { *to = c as i32; } k32::close(h); h as isize }
