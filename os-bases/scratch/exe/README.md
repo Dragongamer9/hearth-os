@@ -4,6 +4,11 @@ A Windows program is the same machine code a Linux one is. What it needs besides
 asks Windows for. Both are here, in Rust, written from Microsoft's public documentation (the PE format, the x64 calling convention, and each
 function's page). No Windows files, no leaked Windows code, and no code of Wine's.
 
+Where facts come from besides: Vulkan's and OpenGL's lists are Khronos' (vk.xml, Apache-2.0 OR MIT; gl.xml, Apache-2.0). DXGI's and Direct3D 10's ids
+and the order of their functions are as in Microsoft's windows crate (MIT OR Apache-2.0). `D3D10CoreCreateDevice` is on no page of Microsoft's: what it
+takes is from DXVK's source (src/d3d10/d3d10_core.cpp, Copyright (c) 2017 Philip Rebohle, 2019 Joshua Ashton, 2019 Robin Kertels, 2023 Jeffrey
+Ellison, zlib license).
+
 - `pe.rs`: reads an .exe or .dll, puts it in memory, fixes its addresses, and connects each function it asks for to ours.
 - `run.rs`: what a program finds around it when it starts (its thread's block, its process's), threads, and how it ends.
 - `path.rs`: C:\, D:\ and Z:\. Your own folder is the real one; Program Files, Windows and AppData are the program's own, in its space.
@@ -88,7 +93,7 @@ changes, which the processor does itself (`wrfsbase`: PCs since about 2012, Linu
 block, and is set again on each way in, in case the program changed it. `ds`, `es`, `fs`, `gs` get 0x2b once per thread. The stack is the same one for both.
 Signals wait for the first thread, which never runs the program's code; an error of the processor's goes through `bh_crash`, which sets `fs` right first.
 
-**The program calls us.** Each function it asks for is ten bytes of 32 bit code: a number, and on to the one place that switches. There `go` takes the
+**The program calls us.** Each function it asks for is, the general way, ten bytes of 32 bit code: a number, and on to the one place that switches. There `go` takes the
 arguments off the 32 bit stack by what the function's types say (`win!` also writes those down: `sig`), and calls the same function 64 bit programs get:
 - up to 4 bytes, `usize` and addresses: 4 bytes; `u64`, `i64` and `f64`: 8. `Handle` and `isize` keep their sign, so -1 stays -1.
 - `*mut usize`, `*mut Handle`, `*mut *mut T` (where an address goes): ours writes 8 bytes, so it gets a place of its own and 4 are passed on.
@@ -97,6 +102,10 @@ arguments off the 32 bit stack by what the function's types say (`win!` also wri
 
 A struct that differs can't be seen in the types. So a function with one gets its own version in `old/`, which goes first; and from the parts made for
 64 bit by others (console, registry, net, user, gdi, shell) only what's in `LOOKED_THROUGH` (old/k32.rs) is used: look at the function's structs, then add it.
+
+**The short ways** (`old/quick.rs`). When everything a function takes and gives is plain (numbers, addresses, 8 bytes, numbers with a point), its code is
+written the first time it's asked for and does only that. Around a dozen that are called all the time (the last error, TLS, a lock nobody waits for,
+Interlocked…, `_ftol`) never leave 32 bit. What's left of a call is mostly the processor's: two far jumps and two `wrfsbase`. CI says what each part costs.
 
 **We call the program** (`back`, `call`): the other way round. However many bytes it takes off the stack, the way home is found again, so nobody has to know.
 **Errors** are a list on the stack that begins at fs:[0] (`old/seh.rs`), also for `__try` and for C++ made by Microsoft's compilers (`old/cpp.rs`).

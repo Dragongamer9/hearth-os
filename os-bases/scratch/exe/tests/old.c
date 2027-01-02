@@ -85,12 +85,22 @@ int main(void) {
     OVERLAPPED ov; memset(&ov, 0, sizeof ov); ov.Offset = 4; memset(b, 0, 9); CHECK(ReadFile(f, b, 3, &n, &ov) && n == 3 && !strcmp(b, "456") && ov.InternalHigh == 3);
     LARGE_INTEGER by, at; by.QuadPart = -2; CHECK(SetFilePointerEx(f, by, &at, FILE_END) && at.QuadPart == 8); CloseHandle(f);
 
+    printf("short ways\n");
+    { HMODULE k = GetModuleHandleA("kernel32"); LONG v = 5; LONG (WINAPI *more)(LONG *) = (void *)GetProcAddress(k, "InterlockedIncrement"), (WINAPI *less)(LONG *) = (void *)GetProcAddress(k, "InterlockedDecrement"), (WINAPI *put)(LONG *, LONG) = (void *)GetProcAddress(k, "InterlockedExchange"), (WINAPI *add)(LONG *, LONG) = (void *)GetProcAddress(k, "InterlockedExchangeAdd"), (WINAPI *swap)(LONG *, LONG, LONG) = (void *)GetProcAddress(k, "InterlockedCompareExchange");
+      CHECK(more(&v) == 6 && v == 6 && less(&v) == 5 && put(&v, 9) == 5 && v == 9 && add(&v, -4) == 9 && v == 5 && swap(&v, 1, 4) == 5 && v == 5 && swap(&v, 1, 5) == 5 && v == 1);
+      CRITICAL_SECTION c; InitializeCriticalSection(&c); EnterCriticalSection(&c); EnterCriticalSection(&c); CHECK(c.RecursionCount == 2 && TryEnterCriticalSection(&c)); LeaveCriticalSection(&c); LeaveCriticalSection(&c); CHECK(c.RecursionCount == 1 && (DWORD)c.OwningThread == GetCurrentThreadId()); LeaveCriticalSection(&c); CHECK(c.RecursionCount == 0 && !c.OwningThread); DeleteCriticalSection(&c);
+      DWORD s[80]; for (int i = 0; i < 80; i++) { s[i] = TlsAlloc(); CHECK(TlsSetValue(s[i], (void *)(0x80000000 + i))); } SetLastError(5); for (int i = 0; i < 80; i++) CHECK(TlsGetValue(s[i]) == (void *)(0x80000000 + i)); CHECK(GetLastError() == 0); for (int i = 0; i < 80; i++) TlsFree(s[i]);
+      DWORD cx = 0x11223344, dx = 0x55667788, got, sp, sp2; void *mul = GetProcAddress(k, "MulDiv"); asm volatile("movl %%esp, %3; pushl $2; pushl $3; pushl $10; call *%5; movl %%esp, %4" : "=a"(got), "+c"(cx), "+d"(dx), "=&r"(sp), "=&r"(sp2) : "m"(mul) : "memory"); CHECK(got == 15 && cx == 0x11223344 && dx == 0x55667788 && sp == sp2);
+      long long (*ftol)(void) = (void *)GetProcAddress(lib, "_ftol"); DWORD lo, hi; double big = -5000000000.75; asm volatile("fldl %2; call *%3" : "=a"(lo), "=d"(hi) : "m"(big), "r"(ftol) : "ecx", "memory", "st"); CHECK((long long)((unsigned long long)hi << 32 | lo) == -5000000000LL);
+      float (__cdecl *root)(float) = (void *)GetProcAddress(lib, "sqrtf"); if (root) CHECK(root(6.25f) == 2.5f); void *(__cdecl *chr)(const void *, int, size_t) = (void *)GetProcAddress(lib, "memchr"); CHECK(chr(b, 300, 0) == 0);
+      SetLastError(1234); CHECK(lstrlenA("abc") == 3 && GetLastError() == 1234 && fs(0x34) == 1234); }
+
     printf("many threads\n");
     InitializeCriticalSection(&lock); HANDLE th[16]; for (int i = 0; i < 16; i++) th[i] = (HANDLE)_beginthreadex(0, 0, busy, (void *)(INT_PTR)(i + 1), 0, 0);
     CHECK(WaitForMultipleObjects(16, th, TRUE, 60000) == WAIT_OBJECT_0); for (int i = 0; i < 16; i++) { GetExitCodeThread(th[i], &n); CHECK(n == (DWORD)i + 1); CloseHandle(th[i]); } CHECK(bad == 0 && sorted == 6400);
 
     int good = 0; for (int i = 0; i < 3000; i++) { HANDLE h = (HANDLE)_beginthreadex(0, 0, brief, (void *)(INT_PTR)i, 0, 0); if (WaitForSingleObject(h, 20000) == WAIT_OBJECT_0 && GetExitCodeThread(h, &n) && n == (DWORD)i * 2) good++; CloseHandle(h); } CHECK(good == 3000);
-    DWORD t0 = GetTickCount(); for (int i = 0; i < 1000000; i++) SetLastError(i); printf("a million calls: %lu ms\n", GetTickCount() - t0);
+    DWORD t0 = GetTickCount(); for (int i = 0; i < 1000000; i++) n += GetACP(); CHECK(n); printf("a million calls into 64 bit and back: %lu ms\n", GetTickCount() - t0);
 
     printf("errors\n");
     DWORD list = fs(0);

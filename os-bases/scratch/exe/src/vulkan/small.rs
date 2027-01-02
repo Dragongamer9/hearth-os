@@ -176,6 +176,15 @@ pub fn link(list: &'static [Call], name: &str, to: usize) -> Option<(usize, u32)
 }
 pub fn of_vulkan(name: &str, to: usize) -> Option<(usize, u32)> { link(CALLS, name, to) }
 
+/// A function with nothing to write over, for the short way (old/quick.rs): which of ours, what it takes and gives.
+pub unsafe fn plain(l: usize) -> Option<(usize, Vec<old::quick::Takes>, old::quick::Gives)> {
+    use old::quick::{Gives, Takes as T};
+    let l = &*(l as *const Link);
+    // (what's 4 bytes may be a number with a point, which travels elsewhere)
+    let t: Option<Vec<T>> = l.call.takes.iter().map(|t| match t { Takes::Four => Some(T::Either), Takes::Word => Some(T::Four), Takes::Eight => Some(T::Eight), _ => None }).collect();
+    Some((l.to, t?, match l.call.gives { Takes::None => Gives::Nothing, Takes::Eight => Gives::Eight, Takes::Word => Gives::Address, Takes::Four => Gives::Four, _ => return None }))
+}
+
 pub unsafe fn go(r: &mut old::Regs, l: usize) {
     let l = &*(l as *const Link);
     let mut first = MaybeUninit::<[u64; 768]>::uninit();

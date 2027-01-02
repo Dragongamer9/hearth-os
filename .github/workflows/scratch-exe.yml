@@ -122,6 +122,10 @@ jobs:
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || wrong throw $c <<<"$said"
           $g-gcc -O2 -o text.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/text.c -lws2_32 -ladvapi32 -lsynchronization; rm -rf space; said=$(timeout 60 $r text.exe 2>&1); c=$?; [ $c = 76 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong text $c <<<"$said"; $r --can text.exe | one | sed 's/^/::error title=32 bit text.exe asks for::/'; echo; }
           t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests/class.c; $g-gcc -O2 -shared -DDLL -Wl,--kill-at -o class.dll $t -luuid && $g-gcc -O2 -o class.exe $t -lole32 -luuid; said=$(BRACKHORN_EXE_LOG=1 timeout 20 $r class.exe 2>&1); c=$?; [ $c = 75 ] || wrong class $c <<<"$said"
+          # What a call costs, in both kinds of program, and what each part of the switch does.
+          t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests; x86_64-w64-mingw32-gcc -O2 -w -o calls64.exe $t/calls.c && $g-gcc -O2 -w -o calls32.exe $t/calls.c || bad="$bad build-calls"
+          for p in calls64 calls32; do timeout 60 $r $p.exe > $p.txt 2>&1; c=$?; [ $c = 77 ] || wrong $p $c < $p.txt; done; (cd $t/.. && cargo test --release what_a_switch_costs -- --ignored --nocapture 2>/dev/null | grep COSTS) > costs.txt
+          echo "::notice title=What a call costs::$(cat calls64.txt calls32.txt costs.txt | one)"
           n=0; for i in $(seq 1 20); do timeout 60 $r old.exe > again.txt 2>&1; [ $? = 78 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || wrong "old again, $n of 20" 1 < bad.txt
           # A stack without an end, a system that only gives what it has, and a program that can use all four GB.
           said=$(ulimit -s unlimited; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 42 ] || wrong "switch with an endless stack" $c <<<"$said"
