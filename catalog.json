@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 364,
+  "serial": 365,
   "apps": [
     {
       "id": "command-center",
@@ -2960,29 +2960,27 @@
   "systems": [
     {
       "name": "Brackhorn",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "os": "scratch",
       "notes": [
-        "Start and the bar can look like Windows 11's, and Start like Windows 7's",
-        "The mouse no longer stands still for a moment now and then",
-        "Ollama starts again on a PC that had it on Hearth OS",
-        "A Store app whose icon is there but isn't on this PC is got when you open it",
-        "Logs say which version they are from"
+        "Settings opens at once, and every page is ready when you click it",
+        "A PC with Hearth OS can move to Brackhorn without a USB stick",
+        "Your devices no longer waits for PCs that are asleep"
       ],
       "files": {
         "system.sqfs": {
-          "size": 2204057600,
-          "sha256": "40741dcd753b18e3735754a843f6bc005e28f62c1d1287e34440cff28c732154",
+          "size": 2204274688,
+          "sha256": "c01fd6b489782dfc52dbb0fbbb581841859e075cb7071e75da1129a8bd727027",
           "pieces": [
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.3/system.sqfs.1",
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.4/system.sqfs.1",
               "size": 1992294400,
-              "sha256": "ea41e2f4b5e52f0173f0966259a18435ab64de94955ac4561d9bd84733a5a5cd"
+              "sha256": "82fa09cd267cb5d08866f9bfd2c558695544d607429d72a9f93745cb8aec4e3b"
             },
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.3/system.sqfs.2",
-              "size": 211763200,
-              "sha256": "639a3f3d810597baa72dc95bcc797d326cd9e209d2316e9bdc804623b830b73d"
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.4/system.sqfs.2",
+              "size": 211980288,
+              "sha256": "77700fb842ed5eb021d97058ad2a3c4720c793e0eaa1777aabf1e8f923195954"
             }
           ]
         },
@@ -2991,7 +2989,7 @@
           "sha256": "70c653275fea5c3535559dbafc550c8c851a42a45f03805e5ed9726eca9b8337",
           "pieces": [
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.3/linux.efi",
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.4/linux.efi",
               "size": 13030912,
               "sha256": "70c653275fea5c3535559dbafc550c8c851a42a45f03805e5ed9726eca9b8337"
             }
@@ -3002,9 +3000,20 @@
           "sha256": "15a86ea99d78d06148522666f1387cd76bd9d60c12d91201037d450059379c0e",
           "pieces": [
             {
-              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.3/ucode.img",
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.4/ucode.img",
               "size": 9237504,
               "sha256": "15a86ea99d78d06148522666f1387cd76bd9d60c12d91201037d450059379c0e"
+            }
+          ]
+        },
+        "start.efi": {
+          "size": 44905472,
+          "sha256": "32968fba7aaf14b8441cadfe77e9f71f0047e18aec55423fd6447ab7ff69a20f",
+          "pieces": [
+            {
+              "url": "https://github.com/Dragongamer9/hearth-os/releases/download/scratch-system-1.0.4/start.efi",
+              "size": 44905472,
+              "sha256": "32968fba7aaf14b8441cadfe77e9f71f0047e18aec55423fd6447ab7ff69a20f"
             }
           ]
         }
