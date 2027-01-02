@@ -22,10 +22,10 @@ pub fn also(n: &str) -> &str {
 pub const DATA: &[&str] = &["_iob", "_fmode", "_commode", "_acmdln", "_wcmdln", "__initenv", "__winitenv", "_adjust_fdiv", "_environ", "_wenviron", "__argc", "__argv", "__wargv", "__mb_cur_max", "_pctype", "_osver", "_winver", "_winmajor", "_winminor", "_HUGE", "_timezone", "_daylight", "_tzname"];
 pub fn data(n: &str) -> Option<usize> {
     let n = also(n);
-    if let "_iob" | "_fmode" | "_commode" | "_acmdln" | "_wcmdln" | "__initenv" | "__winitenv" = n { return crt::other(n) }
+    if let "_environ" | "_wenviron" | "_iob" | "_fmode" | "_commode" | "_acmdln" | "_wcmdln" | "__initenv" | "__winitenv" = n { return crt::other(n) }
     if let "_timezone" | "_daylight" | "_tzname" = n { return crate::crt_more::find(n) }
     let v: u64 = match n {
-        "_environ" => lists().env as u64, "_wenviron" => lists().wenv as u64, "__argc" => lists().argc as u64, "__argv" => lists().argv as u64, "__wargv" => lists().wargv as u64,
+        "__argc" => lists().argc as u64, "__argv" => lists().argv as u64, "__wargv" => lists().wargv as u64,
         "__mb_cur_max" => 1, "_pctype" => unsafe { let s = crt::sig("__pctype_func")?; let f: extern "win64" fn() -> usize = std::mem::transmute(s.at); f() as u64 },
         "_osver" => 22631, "_winver" => 0xa00, "_winmajor" => 10, "_HUGE" => f64::INFINITY.to_bits(), "_adjust_fdiv" | "_winminor" => 0,
         _ => return None,

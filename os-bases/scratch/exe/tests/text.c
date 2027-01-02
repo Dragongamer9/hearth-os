@@ -54,6 +54,11 @@ static void numbers(void) {
     t = fopen("out.txt", "r+"); CHECK(t && fileno(t) > 2); ungetc('x', t); CHECK(fgetc(t) == 'x' && fgetc(t) == 'h'); fclose(t); CHECK(!_unlink("out.txt") && !_unlink("numbers.txt"));
 }
 
+static void surroundings(void) {
+    char b[10]; CHECK(_putenv("BRACK=one") == 0 && !strcmp(getenv("brack"), "one")); int n = 0, found = 0; for (char **e = _environ; *e; e++) { n++; found += !strcmp(*e, "BRACK=one"); } CHECK(found == 1); CHECK(!_putenv("BRACK=") && !getenv("BRACK")); int m = 0; for (char **e = _environ; *e; e++) m++; CHECK(m == n - 1);
+    CHECK(GetEnvironmentVariableA("Path", b, 0) > 9); CHECK(_snprintf(0, 0, "%d", 12345) == 5 && _snprintf(b, 3, "%d", 12345) == -1);
+}
+
 static void pipes(void) {
     char b[100] = {0}; DWORD n; OVERLAPPED o = {0}; o.hEvent = CreateEventA(0, TRUE, FALSE, 0);
     HANDLE s = CreateNamedPipeA("\\\\.\\pipe\\brackhorn test", PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE, 1, 512, 512, 0, 0); CHECK(s != INVALID_HANDLE_VALUE);
@@ -125,6 +130,7 @@ int main(int argc, char **argv) {
     setvbuf(stdout, 0, _IONBF, 0);
     printf("registry\n"); registry();
     printf("numbers\n"); numbers();
+    printf("surroundings\n"); surroundings();
     printf("pipes\n"); pipes();
     printf("network\n"); network();
     printf("others\n"); others();

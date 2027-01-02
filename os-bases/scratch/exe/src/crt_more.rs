@@ -293,8 +293,8 @@ mod rest {
         fn _wdupenv_s(to: *mut *mut u16, n: *mut usize, k: *const u16) -> i32 { let v = k32::env_get(&wide(k)); *to = v.as_ref().map_or(std::ptr::null_mut(), |v| given_w(v)); if !n.is_null() { *n = v.map_or(0, |v| w(&v).len() + 1); } 0 }
         fn _dupenv_s(to: *mut *mut u8, n: *mut usize, k: *const u8) -> i32 { let v = k32::env_get(&narrow(k)); *to = v.as_ref().map_or(std::ptr::null_mut(), |v| given_a(v)); if !n.is_null() { *n = v.map_or(0, |v| v.len() + 1); } 0 }
         fn getenv_s(n: *mut usize, to: *mut u8, room: usize, k: *const u8) -> i32 { let v = k32::env_get(&narrow(k)); *n = v.as_ref().map_or(0, |v| v.len() + 1); let Some(v) = v else { if room > 0 { *to = 0; } return 0 }; if room == 0 { return 0 } if v.len() >= room { *to = 0; return 34 } put(v.as_bytes(), to, room); 0 }
-        fn _wputenv_s(k: *const u16, v: *const u16) -> i32 { let v = wide(v); k32::env_set(&wide(k), (!v.is_empty()).then_some(v)); 0 }
-        fn _wputenv(t: *const u16) -> i32 { let t = wide(t); match t.split_once('=') { Some((k, v)) => { k32::env_set(k, (!v.is_empty()).then(|| v.to_string())); 0 } None => -1 } }
+        fn _wputenv_s(k: *const u16, v: *const u16) -> i32 { let v = wide(v); crt::put_env(&wide(k), (!v.is_empty()).then_some(v)); 0 }
+        fn _wputenv(t: *const u16) -> i32 { let t = wide(t); match t.split_once('=') { Some((k, v)) => { crt::put_env(k, (!v.is_empty()).then(|| v.to_string())); 0 } None => -1 } }
         fn _sleep(ms: u32) { k32::Sleep(ms) }
         fn _control87(a: u32, b: u32) -> u32 { 0x9001f }
         fn _statusfp() -> u32 { 0 }
