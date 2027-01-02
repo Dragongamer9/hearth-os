@@ -46,7 +46,7 @@ def asked(name):
     said = me('python3 /run/windows.py')
     say('windows: ' + said[:900])
     say('the desktop wrote: ' + pc.run('grep -a "window mapped\\|[Xx]wayland" /home/chris/.local/state/brackhorn/brackhorn.log | tail -6 | cut -c1-400')[0])
-    return [w for w in said.split('\n') if name in w.lower()]
+    return [w for w in said.split('\n') if name in w.lower().replace(' ', '-')]
 
 
 def record(i):
@@ -140,7 +140,9 @@ else:
     time.sleep(3)
     shot('4-proton')
     there = asked('goes-on')
-    check('its window is on the screen', there and pc.shows('went on by itself', 'Goes on'), '%s; %s; %s' % (there, pc.words, log('goes-on')))
+    # (it's small: the desktop itself says that it's there, and in front)
+    check('its window is on the screen, in front', any('"front": true' in w and '"title": "Goes on"' in w for w in there), '%s; %s' % (there, log('goes-on')))
+    say('who opens a window of its own: ' + pc.run('grep -rnI "zenity\\|[Ss]plash" /usr/share/hearth/proton/GE-*/protonfixes /usr/share/hearth/proton/GE-*/proton --include=*.py --include=proton | sed "s|.*/protonfixes/||" | cut -c1-170 | head -24')[0].replace('\n', ' ¦ ')[:3000])
     pc.key('ret')
     check('and it closes', pc.until('! pgrep -f goes-on.exe', 30), pc.run('pgrep -af goes-on')[0])
     said = pc.run('cat /home/chris/Tools/goes-on.txt')[0]

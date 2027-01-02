@@ -36,7 +36,7 @@ jobs:
       - name: In a virtual PC
         run: |
           c=0; bash os-bases/scratch/tests.d/37-windows-programs.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
-          grep -a 'ends with\|ok  \|WRONG\|--can\|\.exe: \|that took\|windows: \|window mapped' m.log | cut -c1-420 | head -c 3800 | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | sed "s/^/::$([ $c = 0 ] && echo notice || echo error) title=Real programs::/"; echo
+          grep -a 'ends with\|ok  \|WRONG\|--can\|\.exe: \|that took\|windows: \|window mapped\|who opens' m.log | cut -c1-900 | tail -c 3800 | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | sed "s/^/::$([ $c = 0 ] && echo notice || echo error) title=Real programs::/"; echo
           [ $c = 0 ] || { tail -40 m.log | cut -c1-600 > e; split -C 3600 -d e e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' $f | sed "s/^/::error title=Log $f::/"; echo; done; }; exit $c
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
