@@ -7,7 +7,7 @@ on:
     paths: ['hosts/hearth-apptheme/words.rs', 'os-bases/scratch/brand-part.py', 'os-bases/scratch/qt/words_day.py', 'os-bases/scratch/tests.d/38-*', 'os-bases/scratch/names.list', 'os-bases/scratch/test_words.py', 'os-bases/scratch/apps/app-keys.py', 'os-bases/scratch/install/todays-words.sh', 'os-bases/scratch/tests.d/37-*', 'os-bases/scratch/brand.py', 'os-bases/scratch/parts.d/99-names.sh', 'os-bases/scratch/log/**', 'os-bases/scratch/session/names.*', 'os-bases/scratch/tests.d/36-*', '.github/workflows/scratch-names.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-names, cancel-in-progress: true }
-env: { RUN: "53224522005", THEIRS: d7e65ce7f75f87cb32e88c79e182ade0d3942cf6, APPS: "53273850212", GH_TOKEN: "${{ github.token }}" }
+env: { RUN: "53224522005", THEIRS: d7e65ce7f75f87cb32e88c79e182ade0d3942cf6, APPS: "53279425973", GH_TOKEN: "${{ github.token }}" }
 jobs:
   rust:
     runs-on: ubuntu-24.04

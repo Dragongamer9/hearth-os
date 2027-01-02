@@ -5,6 +5,7 @@ set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
 [ -n "${2:-}" ] && ls "$2"/*.tar.gz >/dev/null || { echo "WRONG: no copies to try"; exit 1; }
 o="$(mktemp -d)"; mkdir -p "$o/usr/share/test-copies"; cp "$2"/*.tar.gz "$o/usr/share/test-copies/"
-(cd "$o" && find . | cpio -o -H newc --quiet -R 0:0 | gzip -1) > "$PWD/words-over.gz"; rm -rf "$o"
+chmod -R u=rwX,go=rX "$o"     # (its folders are laid over the system's own: closed to others, nothing but root could start)
+(cd "$o" && find usr | cpio -o -H newc --quiet -R 0:0 | gzip -1) > "$PWD/words-over.gz"; rm -rf "$o"
 DAY_OVER="$PWD/words-over.gz" PC_SIZE=1920x1080 bash "$here/tests.d/34-qt-day.sh" "$out" words; c=$?
 rm -f words-over.gz; exit $c
