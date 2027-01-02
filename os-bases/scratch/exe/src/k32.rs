@@ -461,6 +461,18 @@ win! {
         (*a, *b, *k, *u) = (filetime(SystemTime::now() - since_start(libc::CLOCK_PROCESS_CPUTIME_ID)), 0, t(r.ru_stime), t(r.ru_utime));
         1
     }
+    // Linux counts per thread in clock ticks, which is as fine as Windows' own count. A thread that's over has no count left here, and we say so.
+    fn GetThreadTimes(h: Handle, made: *mut u64, ended: *mut u64, kernel: *mut u64, user: *mut u64) -> i32 {
+        let id = match get(h).as_deref() { Some(Thing::Thread(t)) => t.id.load(SeqCst), _ if h == GetCurrentThread() => GetCurrentThreadId(), _ => 0 };
+        let line = std::fs::read_to_string(format!("/proc/self/task/{id}/stat")).unwrap_or_default();
+        // (the thread's name comes second, in brackets, and may hold anything: what's counted starts after the last one)
+        let all: Vec<u64> = line.rsplit(')').next().unwrap_or("").split_whitespace().map(|x| x.parse().unwrap_or(0)).collect();
+        if all.len() < 20 { set_error(err::HANDLE); return 0; }
+        let t = |ticks: u64| ticks * 10_000_000 / libc::sysconf(libc::_SC_CLK_TCK) as u64;
+        let age = (since_start(libc::CLOCK_BOOTTIME).as_nanos() as u64 / 100).saturating_sub(t(all[19]));
+        (*made, *ended, *kernel, *user) = (filetime(SystemTime::now()) - age, 0, t(all[12]), t(all[11]));
+        1
+    }
 
     fn GetCommandLineW() -> *const u16 { static P: AtomicUsize = AtomicUsize::new(0); if P.load(SeqCst) == 0 { P.store(keep_w(&run::about().line) as usize, SeqCst); } P.load(SeqCst) as _ }
     fn GetCommandLineA() -> *const u8 { static P: AtomicUsize = AtomicUsize::new(0); if P.load(SeqCst) == 0 { P.store(keep_a(&run::about().line) as usize, SeqCst); } P.load(SeqCst) as _ }
