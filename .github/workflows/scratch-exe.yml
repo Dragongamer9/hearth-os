@@ -140,7 +140,7 @@ jobs:
           t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests/class.c; $g-gcc -O2 -shared -DDLL -Wl,--kill-at -o class.dll $t -luuid && $g-gcc -O2 -o class.exe $t -lole32 -luuid; said=$(BRACKHORN_EXE_LOG=1 timeout 20 $r class.exe 2>&1); c=$?; [ $c = 75 ] || wrong class $c <<<"$said"
           # What a call costs, in both kinds of program, and what each part of the switch does.
           t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests; x86_64-w64-mingw32-gcc -O2 -w -o calls64.exe $t/calls.c && $g-gcc -O2 -w -o calls32.exe $t/calls.c && x86_64-w64-mingw32-gcc -O2 -w -fno-builtin -o locks64.exe $t/locks.c && $g-gcc -O2 -w -fno-builtin -o locks32.exe $t/locks.c || bad="$bad build-calls"
-          for p in locks64 locks32 locks64 locks32 calls64 calls32; do timeout 120 $r $p.exe > $p.txt 2>&1; c=$?; [ $c = 77 ] || wrong $p $c < $p.txt; done; (cd $t/.. && cargo test --release what_a_switch_costs -- --ignored --nocapture 2>/dev/null | grep COSTS) > costs.txt
+          for p in locks64 locks32 locks64 locks32 calls64 calls32; do timeout 120 $r $p.exe > $p.txt 2>&1 && c=0 || c=$?; [ $c = 77 ] || wrong $p $c < $p.txt; done; (cd $t/.. && cargo test --release what_a_switch_costs -- --ignored --nocapture 2>/dev/null | grep COSTS) > costs.txt
           echo "::notice title=What a call costs::$(cat calls64.txt calls32.txt costs.txt | one)"
           n=0; for i in $(seq 1 20); do timeout 60 $r old.exe > again.txt 2>&1; [ $? = 78 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || wrong "old again, $n of 20" 1 < bad.txt
           # A stack without an end, a system that only gives what it has, and a program that can use all four GB.
@@ -164,9 +164,9 @@ jobs:
           if curl -fsSL -m 60 -o 7zr.exe https://www.7-zip.org/a/7zr.exe; then
             $r --can 7zr.exe > needs.txt 2>&1 || echo "::notice title=7zr.exe still needs::$(head -90 needs.txt | tr '\n' ',')"
             cp /usr/bin/bash /usr/bin/git in/; seq 1 300000 > in/deep/numbers.txt; echo "é" > "in/deep/with é.txt"; : > in/empty
-            timeout 120 $r 7zr.exe a -mx=5 x.7z in > a.txt 2>&1; c=$?; [ $c = 0 ] && [ -s x.7z ] || { bad="$bad pack"; echo "::error title=7zr packing ended with $c::$(one < a.txt)"; echo; }
+            timeout 120 $r 7zr.exe a -mx=5 x.7z in > a.txt 2>&1 && c=0 || c=$?; [ $c = 0 ] && [ -s x.7z ] || { bad="$bad pack"; echo "::error title=7zr packing ended with $c::$(one < a.txt)"; echo; }
             command -v 7z >/dev/null && [ -s x.7z ] && { 7z t x.7z > t.txt 2>&1 || { bad="$bad test"; echo "::error title=7-Zip for Linux says of what it packed::$(one < t.txt)"; echo; }; }
-            timeout 120 $r 7zr.exe x x.7z -oout -y > x.txt 2>&1; c=$?; [ $c = 0 ] && diff -r in out/in > d.txt 2>&1 || { bad="$bad unpack"; echo "::error title=7zr unpacking ended with $c::$(cat x.txt d.txt 2>/dev/null | one)"; echo; }
+            timeout 120 $r 7zr.exe x x.7z -oout -y > x.txt 2>&1 && c=0 || c=$?; [ $c = 0 ] && diff -r in out/in > d.txt 2>&1 || { bad="$bad unpack"; echo "::error title=7zr unpacking ended with $c::$(cat x.txt d.txt 2>/dev/null | one)"; echo; }
             [ -n "$bad" ] || echo "::notice title=7zr.exe (32 bit)::packed and unpacked $(du -sh in | cut -f1), everything the same: $(grep -i 'archive size' a.txt | tail -1)"
           else echo "::notice title=7zr.exe::the site doesn't answer: not tried"; fi
           curl -fsSL -m 60 -o setup.exe https://www.7-zip.org/a/7z2301.exe && echo "::notice title=7-Zip's own 32 bit installer still needs::$($r --can setup.exe 2>&1 | head -90 | tr '\n' ',')"
@@ -280,7 +280,7 @@ jobs:
           # (GitHub shows ten notes of each kind at most: all of these are one)
           echo "::notice title=Direct3D's .dlls still need::$(for d in dlls/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"
           # A program that doesn't end: where it is.
-          try() { n=$1; shift; timeout 120 "$@" > $n.txt 2>&1; c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" $n.txt; then good="$good $n"; else bad="$bad $n"; echo "::error title=$n ended with $c::$(grep -v '^info' $n.txt | tail -n 60 | one)"
+          try() { n=$1; shift; timeout 120 "$@" > $n.txt 2>&1 && c=0 || c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" $n.txt; then good="$good $n"; else bad="$bad $n"; echo "::error title=$n ended with $c::$(grep -v '^info' $n.txt | tail -n 60 | one)"
             if [ $c = 124 ]; then "$@" > /dev/null 2>&1 & p=$!; sleep 15; echo "::error title=$n, where it hangs::$(sudo gdb -batch -nx -p $p -ex 'thread apply all bt 12' 2>&1 | grep '^#\|^Thread' | one)"; sudo kill -9 $p; fi; fi; }
           try linux ./vk-linux linux.png
           all="vulkan:vk opengl:gl d3d8:d3d8 d3d9:d3d9 d3d10:d3d10 d3d11:d3d11 d3d12:d3d12"
@@ -325,7 +325,7 @@ jobs:
           get 7z64.msi https://github.com/ip7z/7zip/releases/download/24.09/7z2409-x64.msi; get 7z32.msi https://github.com/ip7z/7zip/releases/download/24.09/7z2409.msi
           get putty64.msi https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi; get putty32.msi https://the.earth.li/~sgtatham/putty/0.83/w32/putty-0.83-installer.msi
           get gh.msi https://github.com/cli/cli/releases/download/v2.63.2/gh_2.63.2_windows_amd64.msi; get node.msi https://nodejs.org/dist/v20.18.1/node-v20.18.1-x64.msi; get cmake.msi https://github.com/Kitware/CMake/releases/download/v3.31.3/cmake-3.31.3-windows-x86_64.msi
-          timeout 900 python3 $t/msi/run.py $r act-x86_64.dll act-i686.dll small.exe /tmp/real-msi > said.txt 2>&1; c=$?; cat said.txt
+          timeout 900 python3 $t/msi/run.py $r act-x86_64.dll act-i686.dll small.exe /tmp/real-msi > said.txt 2>&1 && c=0 || c=$?; cat said.txt
           grep -v '^ok' said.txt | grep -v '^WRONG' | one | sed 's/^/::notice title=Installers::/'; echo
           [ $c = 0 ] && { echo "::notice title=Installers::all right, $(grep -c '^ok' said.txt) things"; exit 0; }
           rm -f w.*; grep -a -A30 '^WRONG' said.txt | grep -av '^ok' | split -C 3600 -d - w.; for f in $(ls w.* | head -7); do echo "::error title=Installers::$(one < $f)"; echo; done; exit 1
@@ -347,15 +347,15 @@ jobs:
       - name: Programs with windows
         run: |
           cd os-bases/scratch/exe; cargo build --release --example hand > /tmp/h.log 2>&1 || { cp /tmp/h.log /tmp/out/hand.txt; echo "::error title=The tests' hand::$(grep -A6 '^error' /tmp/h.log | head -c 3000 | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
-          bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out > /tmp/out/said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=Windows::all right" || { echo "::error title=Programs with windows::$(tail -c 3000 /tmp/out/said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+          bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out > /tmp/out/said.txt 2>&1 && c=0 || c=$?; [ $c = 0 ] && echo "::notice title=Windows::all right" || { echo "::error title=Programs with windows::$(tail -c 3000 /tmp/out/said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
       - name: The same, 32 bit ones
         if: ${{ !cancelled() }}
         run: |
           cd os-bases/scratch/exe; [ -x target/release/examples/hand ] || exit 0
-          bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out/32 32 > /tmp/out/said32.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=Windows, 32 bit::all right" || { echo "::error title=32 bit programs with windows::$(tail -c 3000 /tmp/out/said32.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+          bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out/32 32 > /tmp/out/said32.txt 2>&1 && c=0 || c=$?; [ $c = 0 ] && echo "::notice title=Windows, 32 bit::all right" || { echo "::error title=32 bit programs with windows::$(tail -c 3000 /tmp/out/said32.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
       # Pictures and logs, to be looked at: on a branch of their own, which holds only the newest.
       - name: Out
-        if: ${{ always() && contains(fromJSON('["hearth/exe-windows", "hearth/exe-old", "hearth/exe-sound", "hearth/exe-graphics"]'), github.ref_name) }}
+        if: ${{ always() && contains(fromJSON('["hearth/exe-windows", "hearth/exe-old", "hearth/exe-sound", "hearth/exe-graphics", "hearth/exe-join"]'), github.ref_name) }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/${GITHUB_REF_NAME}-out
@@ -422,7 +422,7 @@ jobs:
           sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0 || true
           sudo install -Dm644 /tmp/desk-bin/wallpaper.jpg /usr/share/brackhorn/wallpaper.jpg
           cd os-bases/scratch/exe; cargo build --release > /tmp/out/build.txt 2>&1 || { echo "::error title=The build::$(grep -A8 '^error' /tmp/out/build.txt | head -c 3000 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
-          bash tests/windows/lumen.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out "${PARTS:-desk drop programs}" > /tmp/out/lumen-said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=On the desktop::all right" || { echo "::error title=On the desktop::$(tail -c 3000 /tmp/out/lumen-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+          bash tests/windows/lumen.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out "${PARTS:-desk drop programs}" > /tmp/out/lumen-said.txt 2>&1 && c=0 || c=$?; [ $c = 0 ] && echo "::notice title=On the desktop::all right" || { echo "::error title=On the desktop::$(tail -c 3000 /tmp/out/lumen-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
       # (on a screen of its own, which the kernel makes up)
       - name: The mouse held in place, and at 150 % in the light look
         if: ${{ !cancelled() && !contains(github.ref, '-programs') }}
