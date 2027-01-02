@@ -663,7 +663,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     iced::application(App::new, update, told)
-        .title(|_: &App| "Hearth Cooler Screen".to_string())
+        .title(|_: &App| hearth_ui::words::shown("Hearth Cooler Screen".to_string().into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-cooler-screen", (1280.0, 800.0), (900.0, 600.0)))

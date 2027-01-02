@@ -579,12 +579,12 @@ fn timer(on: bool) -> Result<(), String> {
 }
 
 fn notify(title: &str, body: &str) {
-    let _ = std::process::Command::new("notify-send").args(["-a", "Hearth Cleanup", "-i", "hearth-cleanup", title, body]).status();
+    let _ = std::process::Command::new("notify-send").args(["-a", &*hearth_ui::words::word("Hearth Cleanup"), "-i", "hearth-cleanup", title, body]).status();
 }
 
 /// The low space notice, with its button (Clean up N GB): pressed, Hearth Cleanup opens on its list.
 fn notify_clean(title: &str, body: &str, button: &str) {
-    let o = std::process::Command::new("notify-send").args(["-a", "Hearth Cleanup", "-i", "hearth-cleanup", "-t", "600000", "-w", "-A", &format!("clean={button}"), title, body]).output();
+    let o = std::process::Command::new("notify-send").args(["-a", &*hearth_ui::words::word("Hearth Cleanup"), "-i", "hearth-cleanup", "-t", "600000", "-w", "-A", &format!("clean={button}"), title, body]).output();
     let pressed = o.map(|o| String::from_utf8_lossy(&o.stdout).trim() == "clean").unwrap_or(false);
     if pressed {
         let me = std::env::current_exe().unwrap_or_else(|_| "hearth-cleanup-app".into());
@@ -669,7 +669,7 @@ fn main() -> iced::Result {
         std::process::exit(auto());
     }
     iced::application(App::new, update, told)
-        .title(|_: &App| "Hearth Cleanup".to_string())
+        .title(|_: &App| hearth_ui::words::shown("Hearth Cleanup".to_string().into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-cleanup", (1400.0, 900.0), (980.0, 640.0)))

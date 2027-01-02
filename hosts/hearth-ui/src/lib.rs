@@ -11,6 +11,7 @@
 //! * [`keynav`], [`pad`]: keys and the controller through every control (focus ring, Enter / A), the controller read
 //!   straight from /dev/input and claimed from Desktop Mode's helper;
 //! * [`motion`]: pages, lists and buttons that move (light at rest, Reduce motion followed);
+//! * [`words`]: the name people read, by the system the app runs on;
 //! * [`settings_file`]: hearth-core's settings_file.rs, the one safe way to write a setting (red flag 9).
 
 pub mod app;
@@ -33,6 +34,7 @@ pub mod studio_model;
 pub mod theme;
 pub mod time;
 pub mod ui;
+pub mod words;
 
 /// What an app tells the one log (os-bases/scratch/LOGS.md); shared with the web apps.
 #[path = "../../hearth-apptheme/onelog.rs"]

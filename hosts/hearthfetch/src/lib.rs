@@ -12,6 +12,10 @@ pub mod linux;
 #[cfg(windows)]
 pub mod windows;
 
+/// Which system this is (shared with Hearth's apps).
+#[path = "../../hearth-apptheme/words.rs"]
+pub mod words;
+
 pub use logo::Colors;
 use serde_json::{json, Map, Value};
 
@@ -38,7 +42,7 @@ pub struct Info {
     pub battery: Option<(u8, String)>,
     pub shell: Option<String>,
     pub terminal: Option<String>,
-    /// Hearth (Game Mode) on Linux, Ember on Windows, with its version.
+    /// Hearth (Game Mode) on Linux, Ember on Windows, with its version; on Brackhorn just its version.
     pub hearth: Option<String>,
     pub games: Option<usize>,
 }
@@ -197,7 +201,9 @@ mod tests {
         assert!(rows[0].ends_with("deck@steamdeck"));
         assert!(rows[0].starts_with("    "));
         assert_eq!(rows[0].find("deck@").unwrap(), logo::WIDTH + 3);
-        assert!(rows.iter().any(|r| r.contains("OS        Hearth OS 0.3.1")));
+        // (the longest label, "Hearth" or "Terminal", decides where the values begin)
+        let w = lines(&sample()).iter().map(|l| l.0.len()).max().unwrap();
+        assert!(rows.iter().any(|r| r.contains(&format!("{:<w$}  Hearth OS 0.3.1", "OS"))));
         let bare = render(&sample(), Colors::Plain, false);
         assert!(bare.starts_with("deck@steamdeck\n--------------\nOS  "));
         assert!(render(&sample(), Colors::True, true).contains("\x1b[38;2;"));

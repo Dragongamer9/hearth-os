@@ -52,6 +52,27 @@ fn write(p: &Path, v: &Value) -> std::io::Result<()> {
     crate::etc::replace(p, &(serde_json::to_string_pretty(v).unwrap_or_default() + "\n"), 0o644)
 }
 
+/// The Store has one file for this system and the one from before. Where a text in it has other words here, it's in there a second time, in its folder
+/// "brackhorn" (brand-part.py, quick-update.yml): those are put in place of the others. One that can't be is no reason not to have the update.
+fn own_words(copy: &Path) {
+    fn walk(from: &Path, to: &Path, top: &Path) {
+        for e in std::fs::read_dir(from).into_iter().flatten().flatten() {
+            let (new, old) = (e.path(), to.join(e.file_name()));
+            let (Ok(n), Ok(o)) = (std::fs::symlink_metadata(&new), std::fs::symlink_metadata(&old)) else { continue };
+            if n.is_dir() && o.is_dir() {
+                walk(&new, &old, top);
+            } else if n.is_file() && o.is_file() && old.starts_with(top) {
+                let _ = std::fs::set_permissions(&new, o.permissions()).and_then(|_| std::fs::rename(&new, &old));
+            }
+        }
+    }
+    let own = copy.join("brackhorn");
+    if std::fs::symlink_metadata(&own).is_ok_and(|m| m.is_dir()) {
+        walk(&own, copy, copy);
+        let _ = std::fs::remove_dir_all(&own);
+    }
+}
+
 impl Parts {
     pub fn here() -> Parts {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
@@ -213,6 +234,7 @@ impl Parts {
             // (tar never writes outside the folder it's given)
             let f = std::fs::File::open(file)?;
             tar::Archive::new(flate2::read::GzDecoder::new(f)).unpack(&unpack)?;
+            own_words(&unpack);
             unusable = self.unusable(id, &unpack, inner.trim_matches('/'));
             if unusable.is_some() {
                 return Err(std::io::ErrorKind::Unsupported.into());
@@ -352,6 +374,30 @@ mod tests {
         assert_eq!(p.chosen("notes", b), b);
         std::fs::remove_dir_all(&d).unwrap();
     }
+    #[test]
+    fn a_copy_brings_this_systems_own_words() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("hearth-parts-words-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for (f, t) in [("shell/a.qml", "one"), ("shell/b.qml", "two"), ("brackhorn/shell/a.qml", "ours"), ("brackhorn/shell/new.qml", "not in the copy"), ("brackhorn/b/c", "nor this")] {
+            std::fs::create_dir_all(d.join(f).parent().unwrap()).unwrap();
+            std::fs::write(d.join(f), t).unwrap();
+        }
+        std::fs::set_permissions(d.join("shell/a.qml"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        // (a link out of the copy is never followed)
+        std::fs::write(d.with_extension("out"), "mine").unwrap();
+        std::os::unix::fs::symlink(d.with_extension("out"), d.join("shell/l")).unwrap();
+        std::fs::write(d.join("brackhorn/shell/l"), "x").unwrap();
+        own_words(&d);
+        let is = |f: &str| std::fs::read_to_string(d.join(f)).ok();
+        assert_eq!((is("shell/a.qml").as_deref(), is("shell/b.qml").as_deref(), is("shell/l").as_deref()), (Some("ours"), Some("two"), Some("mine")));
+        assert_eq!(std::fs::metadata(d.join("shell/a.qml")).unwrap().permissions().mode() & 0o777, 0o755);
+        assert!(!d.join("brackhorn").exists() && !d.join("shell/new.qml").exists() && !d.join("b").exists());
+        own_words(&d);
+        std::fs::remove_dir_all(&d).unwrap();
+        std::fs::remove_file(d.with_extension("out")).unwrap();
+    }
+
     #[test]
     fn copies_made_for_debian_are_used_when_they_can_start_here() {
         let d = std::env::temp_dir().join(format!("hearth-parts-also-{}", std::process::id()));

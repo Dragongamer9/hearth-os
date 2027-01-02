@@ -1057,7 +1057,7 @@ fn main() -> iced::Result {
     }
     let w = app::window("hearth-lights", (1840.0, 970.0), (1100.0, 700.0));
     iced::application(App::new, update, shown)
-        .title(|_: &App| "Hearth Lights".to_string())
+        .title(|_: &App| hearth_ui::words::shown("Hearth Lights".to_string().into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(w)

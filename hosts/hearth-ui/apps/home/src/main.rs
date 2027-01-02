@@ -884,7 +884,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let w = app::window("hearth-home", (1920.0, 1080.0), (1100.0, 640.0));
-    iced::application(App::new, update, told).title(|_: &App| "Hearth Home".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, told).title(|_: &App| hearth_ui::words::shown("Hearth Home".to_string().into()).into_owned()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }
 
 #[test]

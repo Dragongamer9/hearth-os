@@ -125,14 +125,18 @@ pub fn flag(name: &str) -> bool {
     std::env::args().skip(1).any(|a| a == name)
 }
 
+/// What this build calls the system (words.rs: where it runs decides what's read).
+pub const NAME: &str = "Hearth";
+
 /// `--version`, `--help`: answered without opening a window.
 pub fn handle_cli(name: &str, help: &str) -> bool {
+    let (name, help) = (crate::words::command(name), crate::words::word(help));
     if flag("--help") || flag("-h") {
         println!("{name}\n{help}");
         return true;
     }
     if flag("--version") {
-        println!("{name} (Hearth, pure Rust)");
+        println!("{name} ({}, pure Rust)", crate::words::word(NAME));
         return true;
     }
     false

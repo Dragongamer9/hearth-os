@@ -14,12 +14,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 WHERE = ['hosts', 'os/branding', 'os/system_files', 'os/recovery', 'ui', 'os-bases/scratch']
 # other systems' own; what isn't ours; and what's kept from an earlier build by its very words (recipes, cbase.sh), or signed
-NOT = re.compile(r'(^|/)(archive|vendor|recipes|sources|devices(?!/sendlogs/)|android[a-z-]*|windows|node_modules|publish)/|^os-bases/scratch/(cbase\.sh|toolchain\.sh|kernel\.config|brand\.py|test_words\.py|apps/test_app_keys\.py|test_kept_words\.py|install/todays-words\.sh|BUILT|init/src/moving\.rs|init/src/moving/.*|init/src/bin/hearth-move\.rs|step/.*|move-app/.*|session/drive_step\.py|tests\.d/9[89]-.*|install/app/src/(look|pages|main)\.rs|install/debian-disk\.sh|session/drive_move\.py)$'
+NOT = re.compile(r'^hosts/hearth-(apptheme/words|ui/src/words|ui/build)\.rs$|(^|/)(archive|vendor|recipes|sources|devices(?!/sendlogs/)|android[a-z-]*|windows|node_modules|publish)/|^os-bases/scratch/(cbase\.sh|toolchain\.sh|kernel\.config|brand\.py|test_words\.py|apps/test_app_keys\.py|test_kept_words\.py|brand-part\.py|test_brand_part\.py|install/todays-words\.sh|BUILT|init/src/moving\.rs|init/src/moving/.*|init/src/bin/hearth-move\.rs|step/.*|move-app/.*|session/drive_step\.py|tests\.d/9[89]-.*|install/app/src/(look|pages|main)\.rs|install/debian-disk\.sh|session/drive_move\.py)$'
                  r'|catalog[^/]*\.json|\.(png|jpe?g|svg|webp|webm|woff2?|ttf|otf|ogg|wav|mp3|lock|md|sig|pub|patch|diff|csproj|cs)$')
 KEEP = ['Hearth OS on Debian', "Hearth OS on Debian's", 'Hearth OS (Debian)', 'Hearth OS from before', 'Hearth from before', 'Hearth-Organization',
         'Hearth logs']     # (the service that takes logs only takes text that starts so)
 WORD = re.compile(r'''(?<![\w/\\.\-@#$])Hearth( OS)?(?![\w/]|\\(?!')|-\w|\.\w)''')     # (Hearth\'s is a word too)
 BIG = re.compile(r'(?<![\w/\\.\-@#$])HEARTH OS(?![\w\-/])')
+CODE = re.compile(r'\btarget: Hearth(?=[;\s])')     # (Mantel's own object of that name, Hearth.qml)
 ALONE = re.compile(r'''(["'`])Hearth\1''')
 # alone in quotes and read all the same
 READ = [(re.compile(r'''(["']-a["'], ?["'])Hearth(["'])'''), r'\1Brackhorn\2'), (re.compile(r'''(\btext: ["'])Hearth(["'])'''), r'\1Brackhorn\2')]
@@ -69,6 +70,11 @@ ABOUT = re.compile(r'(handle_cli\(\s*"[a-z0-9-]+",\s*(?:&format!\(\s*)?")((?:[^"
 VERSION = re.compile(r'(println!\("|handle_cli\(\s*")(hearth-[a-z][a-z0-9-]*|hearthfetch)(?= \{\}", env!\("CARGO_PKG_VERSION|",)')
 
 
+# The name a program puts before what it says went wrong: the one it's known by. Only what goes to the error output, which no program reads.
+PRINTS = re.compile(r'^(hosts/(hearth[a-z-]*|pc-remote-play)/.*\.rs|os-bases/scratch/(init/src|services|programs|games|keyring|log)/.*\.rs|os/system_files/usr/(bin|libexec/(nimbus|hearth))/[^.]*|hosts/linux/(desktop/(shell|theme)|session)/[^/]*)$')
+ERRORS = re.compile(r'''(eprintln!\(\s*"|stderr\.write\(f?["']|print\(f?["'](?=[^\n]*file=sys\.stderr)|\becho ["'](?=[^\n]*>&2))((?:hearth|nimbus)-[a-z][a-z0-9-]*|hearthfetch)(?=(?: [a-z]+)?: )''')
+
+
 def new_name(old):
     with open(os.path.join(HERE, 'names.list'), encoding='utf-8') as f:
         words = [x.split() for x in f if x.strip() and x[0] != '#']
@@ -87,6 +93,8 @@ def said_here(file, text):
             if was not in text and now not in text:
                 print('brand: %s no longer says %s' % (f, was), file=sys.stderr)
             text = text.replace(was, now)
+    if PRINTS.search(file):
+        text = ERRORS.sub(lambda m: m.group(0)[:-len(m.group(2))] + new_name(m.group(2)), text)
     if SHOWN.search(file):
         text = ALONE.sub(r'\1Brackhorn\1', text)
     if TYPED.search(file):
@@ -110,7 +118,7 @@ def branded(text):
         text = how.sub(to, text)
     for k in KEEP:
         text = re.sub(re.escape(k), hold, text)
-    text = ALONE.sub(hold, text)
+    text = CODE.sub(hold, ALONE.sub(hold, text))
     text = BIG.sub('BRACKHORN', WORD.sub('Brackhorn', text))
     text = re.sub(r'\b([Aa])n Brackhorn', r'\1 Brackhorn', text)
     while '\0' in text:

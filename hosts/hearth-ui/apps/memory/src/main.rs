@@ -590,7 +590,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     iced::application(App::new, update, told)
-        .title(|_: &App| "Hearth Memory".to_string())
+        .title(|_: &App| hearth_ui::words::shown("Hearth Memory".to_string().into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-memory", (1400.0, 900.0), (980.0, 640.0)))

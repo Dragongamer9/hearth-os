@@ -79,7 +79,13 @@ for c in ('brackhorn-time --help', 'brackhorn-time --version', 'brackhorn-office
     t = pc.run(c, 30)[0]
     check('%s says what it is' % c, c.split()[0] in t and not re.search(r'\bHearth\b|(?<![\w/.-])hearth-(?!workspace)[a-z-]+(?![\w./-])', t), t[:400])
 t = pc.run('brackhorn-fetch --no-logo --color never', 30)[0]
-check("the PC's summary has a row Brackhorn", re.search(r'^Brackhorn +Brackhorn', t, re.M) and 'Hearth' not in t, t)
+check("the PC's summary has a row Brackhorn with its version", re.search(r'^Brackhorn +\d', t, re.M) and 'Hearth' not in t, t)
+t = pc.run('brackhorn-fetch --color never', 30)[0].split('\n')
+check('and the horns beside it', len(t) > 12 and t[1].startswith(' ##') and t[1][:30].rstrip().endswith('##'), t[:6])
+# What went wrong is told by the name people know.
+for c, name in (('hearth-part install x', 'brackhorn-part: '), ('brackhorn-office --no-such-thing', 'brackhorn-office: '), ('brackhorn-text --no-such-thing', 'brackhorn-text: ')):
+    t = pc.run(c, 30)[0]
+    check('%s: what went wrong' % c, t.startswith(name) or '\n' + name in t, t[:300])
 # The calendar is the clock's program, which looks at what it was called: its window is the calendar's.
 pc.run('cat > /tmp/window.sh <<"E"\nexport XDG_RUNTIME_DIR=$(ls -d /run/user/*/ | head -1); export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep -x "wayland-[0-9]*" | head -1) HOME=/tmp/window GDK_BACKEND=wayland\nmkdir -p $HOME; exec timeout 60 brackhorn-calendar\nE')
 who = pc.run('stat -c %U $(ls -d /run/user/*/ | head -1)')[0].strip()

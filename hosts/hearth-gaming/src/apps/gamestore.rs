@@ -371,7 +371,7 @@ mod linux {
                 });
                 Ok(())
             })
-            .run(tauri::generate_context!())
+            .run(apptheme::named(tauri::generate_context!()))
             .expect("Hearth Games couldn't start");
         let _ = std::fs::remove_file(socket());
     }

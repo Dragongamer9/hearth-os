@@ -104,7 +104,7 @@ pub fn weight(w: font::Weight) -> Font {
 
 /// Text with the shared typography, inheriting ink from its containing widget.
 pub fn label<'a>(s: impl text::IntoFragment<'a>, size: f32, w: font::Weight) -> Text<'a> {
-    text(s).size(scaled(size)).font(weight(w))
+    text(crate::words::shown(s.into_fragment())).size(scaled(size)).font(weight(w))
 }
 
 /// Words in the look's color for what's wrong are a message for the person, and a line in the one log (onelog::shown: once, not at every drawing).
@@ -113,7 +113,7 @@ fn told<'a>(s: impl text::IntoFragment<'a>, c: Color) -> text::Fragment<'a> {
     if s.len() > 14 && crate::theme::says_wrong(c) {
         crate::onelog::shown(&s, true);
     }
-    s
+    crate::words::shown(s)
 }
 
 /// Text in Inter at this size and colour.
@@ -466,7 +466,7 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
         Kind::Normal => if enabled { p.text } else { p.muted },
     };
     let semi = kind != Kind::Normal;
-    let lbl = text(label).size(scaled(13.0)).font(weight(if semi { font::Weight::Semibold } else { font::Weight::Normal })).wrapping(text::Wrapping::None);
+    let lbl = text(crate::words::shown(label.into_fragment())).size(scaled(13.0)).font(weight(if semi { font::Weight::Semibold } else { font::Weight::Normal })).wrapping(text::Wrapping::None);
     let r = p.r(6.0);
     let padding = Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } };
     if p.glass_alpha().is_some() {
@@ -515,7 +515,7 @@ pub fn ring<'a, M: 'a>(p: Pal, on: bool, r: f32, inner: Element<'a, M>) -> Eleme
 
 /// A small rounded label (Running now, NEW, AI, Game · Proton…).
 pub fn chip<'a, M: 'a>(label: impl text::IntoFragment<'a>, bg: Color, fg: Color) -> Element<'a, M> {
-    container(text(label).size(11.0).color(fg).font(weight(font::Weight::Semibold)).wrapping(text::Wrapping::None))
+    container(text(crate::words::shown(label.into_fragment())).size(11.0).color(fg).font(weight(font::Weight::Semibold)).wrapping(text::Wrapping::None))
         .padding(Padding { top: 1.0, right: 7.0, bottom: 1.0, left: 7.0 })
         .style(move |theme: &Theme| {
             let alpha = theme.palette().background.a;

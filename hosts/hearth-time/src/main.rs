@@ -360,7 +360,7 @@ fn main() {
     };
     let pin = ringing && std::env::var("HEARTH_RING_PIN").map(|v| v == "1").unwrap_or(false);
 
-    let mut ctx = tauri::generate_context!();
+    let mut ctx = apptheme::named(tauri::generate_context!());
     ctx.config_mut().identifier = identifier;
     let built = tauri::Builder::default().plugin(apptheme::plugin())
         .manage(Start { app, ring: ring_list, open })

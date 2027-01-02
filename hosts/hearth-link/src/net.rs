@@ -169,7 +169,7 @@ pub(crate) fn run_wait(program: &str, args: &[&str], input: Option<&str>, secs: 
         Err(match o.status.code() {
             Some(126) => "the administrator's password wasn't given".into(),
             Some(127) if last(&o.stderr).is_empty() => "there was no way to ask for the administrator's password here".into(),
-            _ => { let e = last(&o.stderr); if e.is_empty() { "it didn't work".into() } else { e.replace("hearth-net-setup: ", "").replace("hearth-net-exit: ", "") } }
+            _ => { let e = last(&o.stderr); if e.is_empty() { "it didn't work".into() } else { ["hearth-net-setup: ", "hearth-net-exit: ", "brackhorn-net-setup: ", "brackhorn-net-exit: "].iter().fold(e, |e, n| e.replace(n, "")) } }
         })
     }
 }

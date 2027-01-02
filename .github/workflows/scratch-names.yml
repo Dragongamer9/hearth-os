@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['hearth/names-try']
-    paths: ['os-bases/scratch/names.list', 'os-bases/scratch/test_words.py', 'os-bases/scratch/apps/app-keys.py', 'os-bases/scratch/install/todays-words.sh', 'os-bases/scratch/tests.d/37-*', 'os-bases/scratch/brand.py', 'os-bases/scratch/parts.d/99-names.sh', 'os-bases/scratch/log/**', 'os-bases/scratch/session/names.*', 'os-bases/scratch/tests.d/36-*', '.github/workflows/scratch-names.yml']
+    paths: ['hosts/hearth-apptheme/words.rs', 'os-bases/scratch/brand-part.py', 'os-bases/scratch/qt/words_day.py', 'os-bases/scratch/tests.d/38-*', 'os-bases/scratch/names.list', 'os-bases/scratch/test_words.py', 'os-bases/scratch/apps/app-keys.py', 'os-bases/scratch/install/todays-words.sh', 'os-bases/scratch/tests.d/37-*', 'os-bases/scratch/brand.py', 'os-bases/scratch/parts.d/99-names.sh', 'os-bases/scratch/log/**', 'os-bases/scratch/session/names.*', 'os-bases/scratch/tests.d/36-*', '.github/workflows/scratch-names.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-names, cancel-in-progress: true }
-env: { RUN: "53224522005", THEIRS: d7e65ce7f75f87cb32e88c79e182ade0d3942cf6, APPS: "53271035675", GH_TOKEN: "${{ github.token }}" }
+env: { RUN: "53224522005", THEIRS: d7e65ce7f75f87cb32e88c79e182ade0d3942cf6, APPS: "53279425973", GH_TOKEN: "${{ github.token }}" }
 jobs:
   rust:
     runs-on: ubuntu-24.04
@@ -16,8 +16,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 os-bases/scratch/apps/test_app_keys.py; python3 os-bases/scratch/test_words.py > w.log || { head -30 w.log | cut -c1-250 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Words::/'; echo; exit 1; }
+          python3 os-bases/scratch/test_brand_part.py || { echo '::error title=Words::a copy for the Store'; exit 1; }
           python3 os-bases/scratch/test_kept_words.py; python3 os-bases/scratch/brand.py; python3 os-bases/scratch/test_kept_words.py; python3 os-bases/scratch/test_words.py | tail -3; python3 os-bases/scratch/log/python/test_hearth_log.py 2>&1 | tail -3
-          c=0; for d in log init programs/handy devices/sendlogs; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir t > t.log 2>&1 || c=1
+          git worktree add -q plain HEAD     # (fetch as Hearth OS on Debian has it, too)
+          rustc --edition 2021 --test hosts/hearth-apptheme/words.rs -o words; ./words
+          c=0; for d in os-bases/scratch/log os-bases/scratch/init os-bases/scratch/programs/handy os-bases/scratch/devices/sendlogs hosts/hearthfetch plain/hosts/hearthfetch; do cargo test -q --manifest-path $d/Cargo.toml --target-dir "t$(dirname ${d%%hosts*}x | tr -dc a-z)" > t.log 2>&1 || c=1
             grep -aE '^(error|warning: unused)|^ *-->|panicked|left:|right:|test result|^ +\||^ *= ' t.log | head -60 | cut -c1-240 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::$([ $c = 0 ] && echo notice || echo error) title=$d::#"; echo; done; exit $c
   # The apps with the words brand.py puts in them, those that changed only; kept, so that a whole run can use them (BUILT).
   apps:
@@ -41,6 +44,18 @@ jobs:
           new=; no=; while read -r b _; do ap_have "$b" || no+=" $b"; cmp -s "were/$b.from" "$sys/.apps/$b.from" || new+=" $b"; done < <(ap_list)
           echo "::notice title=Built again::$new"; [ -z "$no" ] || { echo "::error title=Not built::$no"; exit 1; }
           stat -c '%n %Y' out/sysroot/.built-* | sort | cmp - when && echo "::notice title=The groundwork::$(wc -l < when) libraries, none built again"
+      - name: Two apps and Mantel as the Store has them, from the sources as they are
+        run: |
+          set -euo pipefail
+          here=$PWD/os-bases/scratch; out=$PWD/out; sys=$out/sysroot; CT=x86_64-unknown-linux-gnu
+          eval "$(sed -n '/^cbuild() {/,/^}/p' $here/build.sh)"
+          git worktree add -q plain HEAD; find plain/hosts -name "*.rs" -exec touch {} +; mkdir -p sent/hearth-store-app sent/hearth-tools sent/mantel copies
+          { cbuild plain/hosts/hearth-ui/Cargo.toml -p hearth-store && cp out/target-c/$CT/release/hearth-store-app sent/hearth-store-app/ && cbuild plain/hosts/hearth-tools/Cargo.toml && cp out/target-c/$CT/release/hearth-tools sent/hearth-tools/; } > c.log 2>&1 || { grep -A14 -E '^error' c.log | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=As the Store has them::/'; echo; exit 1; }
+          cp -a plain/hosts/linux/desktop/{shell,theme,sounds} sent/mantel/
+          for a in hearth-store-app hearth-tools mantel; do python3 plain/os-bases/scratch/brand-part.py sent/$a; tar -C sent/$a -czf copies/$a.tar.gz --owner=0 --group=0 .; done; ls -la copies
+          (cd plain/hosts/hearth-ui && CARGO_TARGET_DIR=$PWD/../../../t cargo test -q -p hearth-ui --lib words) > c.log 2>&1 || { tail -40 c.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=hearth-ui words::/'; echo; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: { name: scratch-store-copies, path: copies, retention-days: 7, compression-level: 0 }
       - run: cd out && find sysroot/.apps ! -type d -print0 | tar --zstd --null -T - -cf ../built.tar.zst && ls -la ../built.tar.zst
       - uses: actions/upload-artifact@v4
         with: { name: scratch-built-apps, path: built.tar.zst, retention-days: 14, compression-level: 0 }
@@ -49,7 +64,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     # (95-one-log, 96-one-log-person, 97-one-log-apps and 77-updates-whole passed with it in run 53256060021, 30-session, 50-apps and 97 with the words in 53268599819: put them here again when the log or what's linked changes)
-    strategy: { fail-fast: false, matrix: { test: [36-names, 37-words] } }
+    strategy: { fail-fast: false, matrix: { test: [36-names, 37-words, 38-words-seen] } }
     steps:
       - uses: actions/checkout@v4
       - run: python3 os-bases/scratch/brand.py
@@ -64,7 +79,11 @@ jobs:
           awk '{print $1" > "$2" ("$3")"}' out/root/usr/share/brackhorn/names | tr '\n' ',' | sed 's/^/::notice title=The names::/'; echo; touch out/initramfs.cpio.gz
       - name: In a virtual PC
         run: |
-          c=0; bash os-bases/scratch/tests.d/${{ matrix.test }}.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
+          [ "${{ matrix.test }}" != 38-words-seen ] || gh run download "$GITHUB_RUN_ID" -n scratch-store-copies -D copies
+          c=0; bash os-bases/scratch/tests.d/${{ matrix.test }}.sh out copies > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
           [ $c = 1 ] || { echo "::notice title=${{ matrix.test }}::$(tail -1 m.log)"; exit 0; }
           grep -aE 'WRONG|STOPPED|NOT RIGHT' m.log | head -16 | cut -c1-900 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=What was wrong::/'; echo
           tail -60 m.log | cut -c1-320 > e; split -C 3600 -d e e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=Log $f::/"; echo; done; exit 1
+      - if: always() && matrix.test == '38-words-seen'
+        uses: actions/upload-artifact@v4
+        with: { name: words-seen, path: 'hearth-scratch-day-words-*.png', retention-days: 7, if-no-files-found: ignore }

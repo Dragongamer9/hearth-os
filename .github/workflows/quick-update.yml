@@ -463,6 +463,11 @@ jobs:
             done
             ls -R /tmp/part/share 2>/dev/null | head -20
           fi
+          # What isn't a program (Mantel, scripts, menu entries) a second time with Brackhorn's words, for PCs with that system: it's the same file for
+          # both, and only Brackhorn looks in there. Nothing for what's put in as the administrator, or starts the PC. Without it the update is as before.
+          case "$APP" in hearth-session|hearth-boot-checks|hearth-home-server-helper|hearth-storage-helper|hearth-ai-share-helper|decky-*) ;; *)
+            [ ! -f os-bases/scratch/brand-part.py ] || python3 os-bases/scratch/brand-part.py /tmp/part || { rm -rf /tmp/part/brackhorn; echo "::warning title=Brackhorn::its own words aren't in this one"; } ;;
+          esac
           f="$APP-$VER.tar.gz"
           tar -C /tmp/part -czf "/tmp/$f" --owner=0 --group=0 .
           echo "FILE=/tmp/$f" >> "$GITHUB_ENV"

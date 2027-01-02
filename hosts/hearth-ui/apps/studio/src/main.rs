@@ -931,7 +931,7 @@ fn main() -> iced::Result {
         return Ok(());
     }
     iced::application(App::new, update, shown)
-        .title(|_: &App| "Hearth Studio".to_string())
+        .title(|_: &App| hearth_ui::words::shown("Hearth Studio".to_string().into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-studio", (1600.0, 900.0), (1100.0, 680.0)))

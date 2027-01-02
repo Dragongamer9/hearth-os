@@ -301,6 +301,6 @@ fn main() {
                 .build()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(apptheme::named(tauri::generate_context!()))
         .expect("Saves couldn't start");
 }

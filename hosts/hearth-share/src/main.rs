@@ -131,7 +131,7 @@ fn main() {
                 .build()?;
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(apptheme::named(tauri::generate_context!()))
         .expect("Share couldn't start")
         .run(|app, ev| {
             // Sharing stops with the window.

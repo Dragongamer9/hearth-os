@@ -613,6 +613,6 @@ fn main() {
             Ok(())
         })
         .on_window_event(|_, e| { if let tauri::WindowEvent::Destroyed = e { awake::set(""); } })
-        .run(tauri::generate_context!())
+        .run(apptheme::named(tauri::generate_context!()))
         .expect("couldn't start Hearth Player");
 }

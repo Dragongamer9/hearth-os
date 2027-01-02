@@ -902,7 +902,7 @@ fn run_forever() -> i32 {
                 continue;
             }
             if how == "ask" {
-                let o = std::process::Command::new("notify-send").args(["-a", "Hearth Mouse", "-A", "yes=Switch", "-A", "no=Not now", "-w", "Hearth Mouse", &format!("Switch the mouse to {}?", pr.name)]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
+                let o = std::process::Command::new("notify-send").args(["-a", &*hearth_ui::words::word("Hearth Mouse"), "-A", "yes=Switch", "-A", "no=Not now", "-w", &*hearth_ui::words::word("Hearth Mouse"), &format!("Switch the mouse to {}?", pr.name)]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
                 if o.map(|o| String::from_utf8_lossy(&o.stdout).trim() != "yes").unwrap_or(true) {
                     continue;
                 }
@@ -925,7 +925,7 @@ fn main() -> iced::Result {
     }
     let w = app::window("hearth-mouse", (1840.0, 970.0), (1100.0, 700.0));
     iced::application(App::new, update, shown)
-        .title(|_: &App| "Hearth Mouse".to_string())
+        .title(|_: &App| hearth_ui::words::shown("Hearth Mouse".to_string().into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(w)

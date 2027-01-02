@@ -430,7 +430,7 @@ fn watch() -> futures::channel::mpsc::UnboundedReceiver<()> {
 
 pub fn run() -> iced::Result {
     let w = app::window("hearth-helper", (900.0, 760.0), (640.0, 480.0));
-    iced::application(App::new, update, told).title(|_: &App| "Hearth Helper".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update, told).title(|_: &App| hearth_ui::words::shown("Hearth Helper".to_string().into()).into_owned()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }
 
 #[test]

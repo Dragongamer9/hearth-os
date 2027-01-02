@@ -208,7 +208,7 @@ fn main() {
             let _ = app.get_webview_window("main");
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(apptheme::named(tauri::generate_context!()))
         .expect("Nearby Share couldn't start");
     app.run(|_, ev| {
         if let tauri::RunEvent::Exit = ev {

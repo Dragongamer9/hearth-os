@@ -35,7 +35,9 @@ SAYS = [
     (r'(^|/)(hearth-controller|hearth-ptt|hearth-discord|hearth-kwin-cast\.c|hearth-seats)$', '', 'names other programs know us by'),
     (r'(^|/)(hearth-theme|nimbus-session)$', r'ColorScheme=|Hearth\.colors|display-name=', "a color scheme's file, and a keyring only Debian makes"),
     (r'(^|/)hearth_panel_pages\.py$', r'replace\(', 'it takes the word out'),
+    (r'(^|/)shell/Firehold\.qml$', r'target: Hearth;', "Mantel's own object of that name (Hearth.qml), not a word: changed, the couch's screen is lost"),
     (r'(^|/)log/src/clean\.rs$', r'contains', 'it knows both'),
+    (r'(^|/)(hearth-apptheme/words|hearth-ui/src/words|hearth-ui/build)\.rs$', '', 'the rule itself: what an app from the Store changes while it runs'),
     (r'(^|/)(catalog[^/]*|extras)\.json$', '', "the Store's list: the apps' own names, and it's signed"),
     (r'(^|/)hearth-oem-account$|(^|/)os/recovery/', r"'Hearth'|\"Hearth\"", "only on Debian's ready-made PCs"),
 ]

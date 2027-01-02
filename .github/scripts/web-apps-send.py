@@ -111,6 +111,10 @@ def pack_ui(tar, folder, catalog):
                     os.makedirs(f"{part}/share/icons/hicolor/scalable/apps", exist_ok=True)
                     shutil.copy(f"{i}/{ic.group(1)}.svg", f"{part}/share/icons/hicolor/scalable/apps/")
                     break
+        # the menu entry a second time, with Brackhorn's words (as quick-update.yml does for one app)
+        own = "os-bases/scratch/brand-part.py"
+        if os.path.isfile(own) and subprocess.run(["python3", own, part]).returncode:
+            shutil.rmtree(f"{part}/brackhorn", ignore_errors=True)
         subprocess.run(["tar", "-C", part, "-czf", os.path.join(folder, app + ".tar.gz"), "--owner=0", "--group=0", "."], check=True)
 
 

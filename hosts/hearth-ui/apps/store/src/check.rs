@@ -183,7 +183,7 @@ pub fn daily() -> i32 {
                 continue;
             }
             let body = if own { format!("Open {name} to update it.") } else { "Open the Hearth Store to update it.".to_string() };
-            if net::run_short(5, &["notify-send", "-a", "Hearth Store", "-i", "system-software-update", &format!("{name} {ver} is ready"), &body]).is_some() {
+            if net::run_short(5, &["notify-send", "-a", &*hearth_ui::words::word("Hearth Store"), "-i", "system-software-update", &format!("{name} {ver} is ready"), &body]).is_some() {
                 new_told.push(k);
             }
         }
@@ -215,7 +215,7 @@ pub fn daily() -> i32 {
                         let _ = crate::parts::store_menu(e);
                     }
                     println!("hearth-store: {} updated to {} by itself", e.name, up.version);
-                    let _ = net::run_short(5, &["notify-send", "-a", "Hearth Store", "-i", "system-software-update", &format!("{} is on {}", e.name, up.version), "Updated by itself (Store settings › Install updates by themselves)."]);
+                    let _ = net::run_short(5, &["notify-send", "-a", &*hearth_ui::words::word("Hearth Store"), "-i", "system-software-update", &format!("{} is on {}", e.name, up.version), "Updated by itself (Store settings › Install updates by themselves)."]);
                 }
                 Err(err) => println!("hearth-store: {} {} didn't install: {err}", e.name, up.version),
             }

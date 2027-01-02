@@ -1576,7 +1576,7 @@ fn run_window() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(apptheme::named(tauri::generate_context!()))
         .expect("Trivet couldn't start");
     let _ = std::fs::remove_file(socket());
 }
