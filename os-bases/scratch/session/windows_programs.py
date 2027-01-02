@@ -2,6 +2,7 @@
 """Windows programs in a virtual PC started from its drive (tests.d/37-windows-programs.sh): what a person does with two that print text is
 windows_inside.py, run there as that person; then somebody signs in to the desktop and uses one with windows, and one that our own layer isn't enough for.
    windows_programs.py DISK FIRMWARE_SETTINGS SECOND_DISK"""
+import base64
 import json
 import os
 import sys
@@ -13,6 +14,10 @@ from hand import Hand, check, fails, say  # noqa: E402
 DISK, VARS, TWO = sys.argv[1:4]
 os.environ['PC_SIZE'] = '1920x1080'
 pc = Hand('windows', ['-qmp', 'unix:qmp.sock,server=on,wait=off', '-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + VARS], [DISK, TWO], gl=False, memory=6144)
+ASK = b"""import glob, json, os, socket
+s = socket.socket(socket.AF_UNIX); s.settimeout(5); s.connect(glob.glob(os.environ['XDG_RUNTIME_DIR'] + '/brackhorn-*.settings')[0]); s.sendall(b'{\\"windows\\": true}\\n')
+for w in json.loads(s.makefile().readline())['windows']: print(json.dumps(w))
+"""
 ROOMS = '/home/chris/.local/share/brackhorn/windows'
 
 
@@ -33,6 +38,15 @@ def me(cmd, t=40):
 
 def open_it(exe):
     me('setsid brackhorn-programs Tools/%s >>/tmp/apps.log 2>&1 &' % exe)
+
+
+def asked(name):
+    """What the desktop says of the windows of this program: their names, and where they are."""
+    pc.run('echo %s | base64 -d > /run/windows.py; chmod 644 /run/windows.py' % base64.b64encode(ASK).decode())
+    said = me('python3 /run/windows.py')
+    say('windows: ' + said[:900])
+    say('the desktop wrote: ' + pc.run('grep -a "window mapped\\|[Xx]wayland" /home/chris/.local/state/brackhorn/brackhorn.log | tail -6 | cut -c1-400')[0])
+    return [w for w in said.split('\n') if name in w.lower()]
 
 
 def record(i):
@@ -125,7 +139,8 @@ else:
     say('that took %d s' % (time.time() - t))
     time.sleep(3)
     shot('4-proton')
-    check('its window is on the screen', pc.shows('went on by itself', 'Goes on'), pc.words)
+    there = asked('goes-on')
+    check('its window is on the screen', there and pc.shows('went on by itself', 'Goes on'), '%s; %s; %s' % (there, pc.words, log('goes-on')))
     pc.key('ret')
     check('and it closes', pc.until('! pgrep -f goes-on.exe', 30), pc.run('pgrep -af goes-on')[0])
     said = pc.run('cat /home/chris/Tools/goes-on.txt')[0]
