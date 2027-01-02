@@ -68,7 +68,7 @@ pub fn called() -> bool {
 // ---- ports
 pub struct Port { said: Mutex<VecDeque<(u32, usize, usize, u32)>>, bell: Condvar }
 impl Port {
-    fn say(&self, n: u32, key: usize, o: usize, e: u32) { self.said.lock().unwrap().push_back((n, key, o, e)); self.bell.notify_one(); }
+    pub fn say(&self, n: u32, key: usize, o: usize, e: u32) { self.said.lock().unwrap().push_back((n, key, o, e)); self.bell.notify_one(); }
     fn next(&self, ms: u32) -> Option<(u32, usize, usize, u32)> {
         let end = (ms != u32::MAX).then(|| Instant::now() + Duration::from_millis(ms as u64));
         let mut s = self.said.lock().unwrap();
