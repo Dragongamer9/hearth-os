@@ -1,0 +1,2 @@
+drag.exe, line 531: no window named 'Dragging'; there are []. Its last words: "drag.exe asked for something our runner doesn't have yet: OleInitialize (ole32.dll)\n"
+drag.exe, line 557: ended with 120, not 0. Its last words: "drag.exe asked for something our runner doesn't have yet: OleInitialize (ole32.dll)\n"

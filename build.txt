@@ -1,0 +1,205 @@
+    Updating crates.io index
+     Locking 155 packages to highest compatible versions
+      Adding fontdb v0.23.0 (available: v0.24.0)
+      Adding png v0.17.16 (available: v0.18.1)
+      Adding xkbcommon v0.8.0 (available: v0.9.0)
+      Adding zbus v5.19.3 (available: v6.12.0)
+ Downloading crates ...
+  Downloaded ab_glyph_rasterizer v0.1.10
+  Downloaded adler2 v2.0.1
+  Downloaded async-broadcast v0.7.2
+  Downloaded ab_glyph v0.2.33
+  Downloaded adler32furious v0.1.3
+  Downloaded unicode-ident v1.0.27
+  Downloaded untrusted v0.9.0
+  Downloaded find-msvc-tools v0.1.19
+  Downloaded fontconfig-parser v0.5.9
+  Downloaded uuid v1.30.1
+  Downloaded version_check v0.9.5
+  Downloaded crc32fast v1.5.6
+  Downloaded zeroize v1.9.2
+  Downloaded atomic-waker v1.1.2
+  Downloaded cfg-if v1.0.5
+  Downloaded scoped-tls v1.0.1
+  Downloaded event-listener-strategy v0.5.4
+  Downloaded async-lock v3.5.0
+  Downloaded async-signal v0.2.15
+  Downloaded wayland-backend v0.3.17
+  Downloaded zbus_names v4.3.5
+  Downloaded zvariant_derive v5.15.1
+  Downloaded itoa v1.0.19
+  Downloaded subtle v2.6.1
+  Downloaded zcheapstr v1.4.0
+  Downloaded zmij v1.0.23
+  Downloaded downcast-rs v1.2.1
+  Downloaded wayland-scanner v0.31.11
+  Downloaded wayland-sys v0.31.11
+  Downloaded zbus_macros v5.19.3
+  Downloaded zvariant_utils v4.2.2
+  Downloaded xkbcommon v0.8.0
+  Downloaded wayland-client v0.31.15
+  Downloaded miniz_oxide v0.9.1
+  Downloaded zvariant v5.15.3
+  Downloaded xkeysym v0.2.1
+  Downloaded wayland-protocols v0.32.13
+  Downloaded futures-io v0.3.34
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded winnow v1.0.5
+  Downloaded zlib-rs v0.6.10
+  Downloaded owned_ttf_parser v0.25.3
+  Downloaded serde_repr v0.1.21
+  Downloaded zbus v5.19.3
+  Downloaded slab v0.4.12
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded autocfg v1.5.2
+  Downloaded dlib v0.5.3
+  Downloaded endi v1.1.1
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded equivalent v1.0.3
+  Downloaded errno v0.3.15
+  Downloaded futures-core v0.3.34
+  Downloaded libloading v0.8.9
+  Downloaded parking v2.2.1
+  Downloaded quote v1.0.47
+  Downloaded hex v0.4.3
+  Downloaded ordered-stream v0.2.1
+  Downloaded bitflags v1.3.2
+  Downloaded core_maths v0.1.1
+  Downloaded enumflags2 v0.7.12
+  Downloaded shlex v2.0.1
+  Downloaded async-channel v2.5.0
+  Downloaded blocking v1.7.0
+  Downloaded fdeflate v0.3.7
+  Downloaded pin-project-lite v0.2.19
+  Downloaded pkg-config v0.3.34
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded signal-hook-registry v1.4.9
+  Downloaded simd-adler32 v0.3.10
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded tracing-attributes v0.1.32
+  Downloaded async-executor v1.14.1
+  Downloaded async-process v2.6.0
+  Downloaded async-recursion v1.2.0
+  Downloaded async-task v4.8.0
+  Downloaded async-trait v0.1.96
+  Downloaded concurrent-queue v2.5.0
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded event-listener v5.4.2
+  Downloaded fastrand v2.5.0
+  Downloaded futures-lite v2.7.0
+  Downloaded getrandom v0.2.17
+  Downloaded memmap2 v0.9.12
+  Downloaded once_cell v1.21.4
+  Downloaded piper v0.2.5
+  Downloaded proc-macro2 v1.0.113
+  Downloaded serde_core v1.0.230
+  Downloaded serde_derive v1.0.230
+  Downloaded bitflags v2.13.4
+  Downloaded log v0.4.35
+  Downloaded miniz_oxide v0.8.9
+  Downloaded roxmltree v0.21.3
+  Downloaded tracing-core v0.1.37
+  Downloaded async-io v2.7.0
+  Downloaded polling v3.12.0
+  Downloaded slotmap v1.1.1
+  Downloaded smallvec v1.16.8
+  Downloaded tinyvec v1.13.3
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded fontdb v0.23.0
+  Downloaded indexmap v2.15.0
+  Downloaded serde v1.0.230
+  Downloaded flate2 v1.2.0
+  Downloaded rustls-webpki v0.103.17
+  Downloaded memchr v2.8.4
+  Downloaded tracing v0.1.45
+  Downloaded png v0.17.16
+  Downloaded libm v0.2.16
+  Downloaded serde_json v1.0.158
+  Downloaded sirocco v0.4.3
+  Downloaded cc v1.17.0
+  Downloaded quick-xml v0.41.0
+  Downloaded ttf-parser v0.25.1
+  Downloaded hashbrown v0.17.2
+  Downloaded syn v3.0.15
+  Downloaded syn v2.0.119
+  Downloaded rustls v0.23.49
+  Downloaded rustix v1.1.7
+  Downloaded libc v0.2.192
+  Downloaded ring v0.17.14
+  Downloaded linux-raw-sys v0.12.1
+   Compiling brackhorn-exe v0.0.0 (/home/runner/work/hearth-os/hearth-os/os-bases/scratch/exe)
+error[E0433]: cannot find type `Way` in this scope
+   --> src/user/msg.rs:41:27
+    |
+ 41 |         if let (Raw::Drag(Way::At(..)), Some((h2, Raw::Drag(Way::At(..))))) = (&r, q.raw.back()) { if *h2 == h { q.raw.pop_back(); } }
+    |                           ^^^ use of undeclared type `Way`
+    |
+note: enum `crate::old::Way` exists but is inaccessible
+   --> src/old/mod.rs:224:1
+    |
+224 | enum Way {
+    | ^^^^^^^^ not accessible
+help: consider importing this enum
+    |
+  3 + use crate::user::drop::Way;
+    |
+
+error[E0433]: cannot find type `Way` in this scope
+   --> src/user/msg.rs:41:61
+    |
+ 41 |         if let (Raw::Drag(Way::At(..)), Some((h2, Raw::Drag(Way::At(..))))) = (&r, q.raw.back()) { if *h2 == h { q.raw.pop_back(); } }
+    |                                                             ^^^ use of undeclared type `Way`
+    |
+note: enum `crate::old::Way` exists but is inaccessible
+   --> src/old/mod.rs:224:1
+    |
+224 | enum Way {
+    | ^^^^^^^^ not accessible
+help: consider importing this enum
+    |
+  3 + use crate::user::drop::Way;
+    |
+
+warning: unused import: `win::*`
+ --> src/user/drop.rs:7:175
+  |
+7 | ...ID_IDataObject, IID_IEnumFORMATETC}, gdi::region::Point, k32, win::*};
+  |                                                                  ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `win::*`
+ --> src/user/images.rs:6:84
+  |
+6 | use crate::{gdi::{self, draw::{swap, Bits, Ink, Surf}, region::{self, Rect}, Obj}, win::*};
+  |                                                                                    ^^^^^^
+
+warning: unused import: `path`
+ --> src/user/input.rs:6:33
+  |
+6 | use crate::{gdi::region::Point, path, win::*};
+  |                                 ^^^^
+
+warning: unused import: `win::*`
+ --> src/user/listview.rs:5:74
+  |
+5 | use crate::{facts::ui::*, gdi::{self, draw::mix, region::{Point, Rect}}, win::*};
+  |                                                                          ^^^^^^
+
+warning: unused import: `win::*`
+ --> src/user/toolbar.rs:4:74
+  |
+4 | use crate::{facts::ui::*, gdi::{self, draw::mix, region::{Point, Rect}}, win::*};
+  |                                                                          ^^^^^^
+
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --> src/secure/trust.rs:117:183
+    |
+117 | ...:new(); P.get_or_init(|| Arc::new(rustls::crypto::ring::default_provider())).clone() }
+    |                                                            ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+For more information about this error, try `rustc --explain E0433`.
+warning: `brackhorn-exe` (bin "brackhorn-exe") generated 6 warnings
+error: could not compile `brackhorn-exe` (bin "brackhorn-exe") due to 2 previous errors; 6 warnings emitted

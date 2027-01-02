@@ -1,0 +1,1 @@
+drag.exe asked for something our runner doesn't have yet: OleInitialize (ole32.dll)

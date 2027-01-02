@@ -1,0 +1,2 @@
+nccreate create show active focus size paint hide inactive destroy ncdestroy 
+ALL RIGHT
