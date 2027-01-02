@@ -1,11 +1,22 @@
 //! For who looks for what goes wrong: with BRACKHORN_EXE_TRACE every function of ours a (64 bit) program calls is written down with what it's given.
+//! With BRACKHORN_EXE_TRACE=count they're only counted, and said when it ends: how often each was called, the most first.
 
-use std::{arch::global_asm, collections::HashMap, sync::{Mutex, OnceLock}};
+use std::{arch::global_asm, collections::HashMap, sync::{atomic::{AtomicU64, Ordering::Relaxed}, Mutex, OnceLock}};
 
 use crate::win::*;
 
 #[repr(C)]
-struct Entry { to: usize, name: String }
+struct Entry { to: usize, name: String, times: AtomicU64 }
+static ENTRIES: Mutex<Vec<&'static Entry>> = Mutex::new(Vec::new());
+fn counting() -> bool { static C: OnceLock<bool> = OnceLock::new(); *C.get_or_init(|| std::env::var_os("BRACKHORN_EXE_TRACE").is_some_and(|v| v == "count")) }
+/// When the program ends: what was called most.
+pub fn counted() {
+    if !on() || !counting() { return }
+    let Ok(e) = ENTRIES.try_lock() else { return };
+    let mut e: Vec<(u64, &str)> = e.iter().map(|e| (e.times.load(Relaxed), e.name.as_str())).filter(|e| e.0 > 0).collect();
+    e.sort_by(|a, b| b.cmp(a));
+    eprintln!("COUNTED {} calls of {} functions: {}", e.iter().map(|e| e.0).sum::<u64>(), e.len(), e.iter().take(60).map(|e| format!("{} {}", e.1, e.0)).collect::<Vec<_>>().join(", "));
+}
 
 global_asm!(
     // (r10 has the entry; what the function is given stays where it is)
@@ -29,6 +40,7 @@ fn text(p: usize) -> String {
     if t.is_empty() || t.iter().any(|c| *c < 9 || *c > 126) { String::new() } else { format!("{:?}", String::from_utf8_lossy(&t)) }
 }
 unsafe extern "win64" fn say(e: *const Entry, a: *const [usize; 4]) {
+    if counting() { (*e).times.fetch_add(1, Relaxed); return }
     let was = last_error();
     let a = *a;
     let t = format!("{:x} {}({})\n", crate::sync::me(), (*e).name, a.map(|v| format!("{v:x}{}", text(v))).join(", "));
@@ -51,7 +63,9 @@ pub fn with(name: &str, at: usize) -> usize {
     if all.2 > 1 << 20 { return at }
     // mov r10, entry; mov rax, brackhorn_trace; jmp rax
     let mut c = vec![0x49, 0xba];
-    c.extend((Box::leak(Box::new(Entry { to: at, name: name.into() })) as *const Entry as u64).to_le_bytes());
+    let e: &'static Entry = Box::leak(Box::new(Entry { to: at, name: name.into(), times: AtomicU64::new(0) }));
+    ENTRIES.lock().unwrap().push(e);
+    c.extend((e as *const Entry as u64).to_le_bytes());
     c.extend([0x48, 0xb8]);
     c.extend((brackhorn_trace as *const () as u64).to_le_bytes());
     c.extend([0xff, 0xe0]);
