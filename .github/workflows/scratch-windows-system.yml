@@ -1,0 +1,40 @@
+# Windows programs in the whole system: their parts (parts.d/42, 54 and 59-windows-layer) put into the system of a finished run (RUN) as the whole build does it,
+# and real programs opened there (tests.d/37-windows-programs.sh). Nothing is published. The layer on its own: scratch-exe.yml.
+name: Brackhorn OS, Windows programs in the system
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/exe-system']
+    paths: ['os-bases/scratch/parts.d/42-*', 'os-bases/scratch/parts.d/54-*', 'os-bases/scratch/parts.d/59-windows-layer.sh', 'os-bases/scratch/session/windows_*', 'os-bases/scratch/session/sources.list', 'os-bases/scratch/tests.d/37-*', '.github/workflows/scratch-windows-system.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: "scratch-windows-system-${{ github.ref }}", cancel-in-progress: true }
+env: { RUN: "53224522005", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  system:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py
+      - name: The system of a finished run
+        run: |
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
+          rustup target add x86_64-unknown-linux-gnu >/dev/null 2>&1; df -h / | tail -1; ls out out/ses-bin
+      - name: What Windows programs need, put in as the whole build does
+        run: |
+          s=$PWD/os-bases/scratch
+          { echo 'set -euo pipefail'; echo "here=$s; out=$PWD/out; root=\$out/root; sys=\$out/sysroot; ses=$s/session"
+            grep '^CT=' $s/build.sh; sed -n '/^cbuild() {/,/^}/p' $s/build.sh; sed -n '/^ses_get() {/,/^}/p' $s/session/programs.sh; grep -rhm1 '^ *sstrip=' $s/session/programs.sh $s/parts.d/30-session.sh | head -1
+            for p in 42-windows-programs 54-brackhorn-desktop 59-windows-layer; do echo "echo '== $p'; . $s/parts.d/$p.sh"; done; } > parts.sh; cat parts.sh
+          look() { sudo find out/root -xdev ! -type d -printf '%P %s %m %l\n' | sort > "$1"; }
+          look before
+          sudo env "PATH=$PATH" "HOME=$HOME" bash parts.sh > parts.log 2>&1 || { tail -60 parts.log | cut -c1-300 | split -C 3600 -d - /tmp/p.; for p in /tmp/p.*; do awk 'BEGIN{ORS="%0A"} {print}' $p | sed 's/^/::error title=The parts::/'; echo; done; exit 1; }
+          grep '^::\|^== ' parts.log | grep '^::'; look after
+          # Only added: what starts the PC and the session is what it was. (the desktop's own programs are newer ones)
+          gone="$(comm -23 before after | grep -vE '^usr/(lib|share)/brackhorn/|^usr/share/(applications|icons/hicolor/scalable/apps|licenses|polkit-1/actions)/' || true)"; [ -z "$gone" ] || { echo "::error title=Changed or gone::$(echo "$gone" | head -20 | tr '\n' ';')"; exit 1; }
+          echo "::notice title=New in the system::$(comm -13 before after | grep -vE '^usr/lib/brackhorn/|^usr/share/brackhorn/windows/' | cut -d' ' -f1 | head -40 | tr '\n' ' ')"; touch out/initramfs.cpio.gz; df -h / | tail -1
+      - name: In a virtual PC
+        run: |
+          c=0; bash os-bases/scratch/tests.d/37-windows-programs.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
+          grep -a 'ends with\|ok  \|WRONG' m.log | cut -c1-420 | head -c 3800 | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | sed "s/^/::$([ $c = 0 ] && echo notice || echo error) title=Real programs::/"; echo
+          [ $c = 0 ] || { tail -40 m.log | cut -c1-600 > e; split -C 3600 -d e e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' $f | sed "s/^/::error title=Log $f::/"; echo; done; }; exit $c

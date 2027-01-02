@@ -16,7 +16,7 @@ if [ "$(cat "$bd_bin/built-from" 2>/dev/null)" != "$bd_want" ]; then
   for b in $(cd "$bd" && sed -n 's/^name = "\(brackhorn[a-z-]*\)"/\1/p' Cargo.toml apps/*/Cargo.toml | sort -u); do
     [ -x "$out/target-c/$CT/release/$b" ] && install -m755 "$out/target-c/$CT/release/$b" "$bd_bin/$b" && "$sstrip" "$bd_bin/$b"
   done
-  for b in brackhorn brackhorn-files brackhorn-settings brackhorn-terminal brackhorn-videos brackhorn-viewer brackhorn-notepad brackhorn-music; do [ -x "$bd_bin/$b" ] || { echo "error: Brackhorn Desktop came without $b"; exit 1; }; done
+  for b in brackhorn brackhorn-files brackhorn-settings brackhorn-terminal brackhorn-videos brackhorn-viewer brackhorn-notepad brackhorn-music brackhorn-programs; do [ -x "$bd_bin/$b" ] || { echo "error: Brackhorn Desktop came without $b"; exit 1; }; done
   find "$bd/apps" -name 'brackhorn-*.desktop' -exec cp {} "$bd_bin/applications/" \;
   cp "$bd"/apps/*/*.svg "$bd_bin/applications/"
   # (each of its apps has an icon of its own, the same one the desktop draws)
