@@ -46,8 +46,8 @@ def system_updates(lst):
                         out.append(f"{who} needs {n} {need}, which isn't in the list")
                 continue
             files = e.get("files") if isinstance(e.get("files"), dict) else {}
-            if not {"system.sqfs", "linux.efi"} <= set(files) <= {"system.sqfs", "linux.efi", "ucode.img"}:
-                out.append(f"{who} needs its system.sqfs and linux.efi (and may have a ucode.img)")
+            if not {"system.sqfs", "linux.efi"} <= set(files) <= {"system.sqfs", "linux.efi", "ucode.img", "start.efi"}:
+                out.append(f"{who} needs its system.sqfs and linux.efi (and may have a ucode.img, and a start.efi for PCs that come from Hearth OS)")
             for n, f in files.items():
                 pieces = f.get("pieces") if isinstance(f, dict) else None
                 if not isinstance(pieces, list) or not pieces or not all(whole_file(p) for p in pieces) or not whole_file({**f, "url": "https://"}) or sum(p["size"] for p in pieces) != f["size"]:

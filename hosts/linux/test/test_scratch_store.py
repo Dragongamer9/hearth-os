@@ -258,6 +258,15 @@ class RunsOn(unittest.TestCase):
         lst['apps'][1]['part']['runsOn'] = {'scratch': '1'}
         self.assertEqual(len(check.problems(lst)), 1)
 
+    def test_a_system_may_bring_the_start_for_hearth_os(self):
+        """1.0.4 has it, and the list's check refused it (Jan 2, 2027)."""
+        check = load('tools/store-check.py', 'store_check')
+        f = {'size': 5, 'sha256': 'a' * 64, 'pieces': [{'url': 'https://x/f', 'size': 5, 'sha256': 'a' * 64}]}
+        one = lambda *names: {'systems': [{'version': '1.0.4', 'os': 'scratch', 'files': {n: f for n in names}}]}
+        self.assertEqual(check.system_updates(one('system.sqfs', 'linux.efi', 'start.efi')), [])
+        self.assertEqual(len(check.system_updates(one('system.sqfs', 'start.efi'))), 1)
+        self.assertEqual(len(check.system_updates(one('system.sqfs', 'linux.efi', 'else.efi'))), 1)
+
     def test_every_send_marks_before_the_list_is_checked(self):
         w = open(os.path.join(ROOT, '.github/workflows/quick-update.yml'), encoding='utf-8').read()
         self.assertEqual(w.count('tools/store-runs-on.py" mark catalog.json'), w.count('tools/store-check.py" catalog.json'))
