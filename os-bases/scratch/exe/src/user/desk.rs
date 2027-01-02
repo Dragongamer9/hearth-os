@@ -4,7 +4,7 @@
 use std::{collections::HashMap, os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd}, sync::{atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering::*}, mpsc, Arc, Mutex, OnceLock}, time::{Duration, Instant}};
 
 use wayland_client::{delegate_noop, event_created_child, protocol::{wl_buffer, wl_callback, wl_compositor, wl_data_device, wl_data_device_manager, wl_data_offer, wl_data_source, wl_keyboard, wl_output, wl_pointer, wl_region, wl_registry, wl_seat, wl_shm, wl_shm_pool, wl_subcompositor, wl_subsurface, wl_surface, wl_touch}, Connection, Dispatch, Proxy, QueueHandle, WEnum};
-use wayland_protocols::{wp::{cursor_shape::v1::client::{wp_cursor_shape_device_v1::{self, WpCursorShapeDeviceV1}, wp_cursor_shape_manager_v1::WpCursorShapeManagerV1}, fractional_scale::v1::client::{wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1, wp_fractional_scale_v1::{self, WpFractionalScaleV1}}, viewporter::client::{wp_viewport::WpViewport, wp_viewporter::WpViewporter}}, xdg::{decoration::zv1::client::{zxdg_decoration_manager_v1::ZxdgDecorationManagerV1, zxdg_toplevel_decoration_v1::{self, ZxdgToplevelDecorationV1}}, shell::client::{xdg_popup::{self, XdgPopup}, xdg_positioner::{self, XdgPositioner}, xdg_surface::{self, XdgSurface}, xdg_toplevel::{self, XdgToplevel}, xdg_wm_base::{self, XdgWmBase}}, xdg_output::zv1::client::{zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1::{self, ZxdgOutputV1}}}};
+use wayland_protocols::{wp::{pointer_constraints::zv1::client::{zwp_confined_pointer_v1::ZwpConfinedPointerV1, zwp_locked_pointer_v1::{self, ZwpLockedPointerV1}, zwp_pointer_constraints_v1::{Lifetime, ZwpPointerConstraintsV1}}, relative_pointer::zv1::client::{zwp_relative_pointer_manager_v1::ZwpRelativePointerManagerV1, zwp_relative_pointer_v1::{self, ZwpRelativePointerV1}}, cursor_shape::v1::client::{wp_cursor_shape_device_v1::{self, WpCursorShapeDeviceV1}, wp_cursor_shape_manager_v1::WpCursorShapeManagerV1}, fractional_scale::v1::client::{wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1, wp_fractional_scale_v1::{self, WpFractionalScaleV1}}, viewporter::client::{wp_viewport::WpViewport, wp_viewporter::WpViewporter}}, xdg::{decoration::zv1::client::{zxdg_decoration_manager_v1::ZxdgDecorationManagerV1, zxdg_toplevel_decoration_v1::{self, ZxdgToplevelDecorationV1}}, shell::client::{xdg_popup::{self, XdgPopup}, xdg_positioner::{self, XdgPositioner}, xdg_surface::{self, XdgSurface}, xdg_toplevel::{self, XdgToplevel}, xdg_wm_base::{self, XdgWmBase}}, xdg_output::zv1::client::{zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1::{self, ZxdgOutputV1}}}};
 use xkbcommon::xkb;
 // (the desktop's own library is looked for when it's needed: a PC without a desktop still runs programs without windows)
 use wayland_backend as _;
@@ -33,9 +33,14 @@ impl Top {
 
 pub enum Kind { Window { title: String, parent: usize, least: (i32, i32), most: (i32, i32), framed: bool, big: bool, full: bool }, Popup { parent: usize, x: i32, y: i32 } }
 pub enum Cursor { None, Named(wp_cursor_shape_device_v1::Shape), Picture(Arc<Bits>, i32, i32) }
+/// Free; standing still, and only saying how far it went; only in a part of the window; or put somewhere, once.
+pub enum Want { Free, Still, In(Rect), There }
+enum Pin { Still(ZwpLockedPointerV1), In(ZwpConfinedPointerV1) }
 pub enum Do {
     Open(Arc<Top>, Kind), Close(usize), Title(usize, String), Limits(usize, (i32, i32), (i32, i32)), Big(usize, bool), Small(usize), Full(usize, bool), Framed(usize, bool), Move(usize), Size(usize, u32),
     Cursor(Cursor), Copy(Vec<String>), Paste(String, mpsc::Sender<Option<Vec<u8>>>), Beep, Game(usize, mpsc::Sender<usize>),
+    /// What the mouse may do over a window, and where in it it is, as the program counts.
+    Hold(usize, (i32, i32), Want),
 }
 
 /// What the desktop is like: how big it wants things, and the main screen; then every screen's name, place, size, how big it really is, and how often it's drawn.
@@ -75,6 +80,11 @@ fn link() -> &'static Link {
 }
 pub fn info() -> &'static Info { &link().info }
 pub fn there() -> bool { info().there }
+/// Every screen together.
+pub fn whole() -> Rect { let s = super::look::scaled; let r = crate::gdi::region::around(&info().outs.iter().map(|o| Rect::size(s(o.logical.0), s(o.logical.1)).moved(s(o.at.0), s(o.at.1))).collect::<Vec<_>>()); if r.empty() { let (w, h) = super::look::screen(); Rect::size(w, h) } else { r } }
+/// Whether this desktop lets a window hold the mouse and says how far it went.
+pub fn holds() -> bool { there() && HOLDS.load(SeqCst) }
+static HOLDS: AtomicBool = AtomicBool::new(false);
 fn ring() { let one = 1u64; unsafe { libc::write(link().bell, &one as *const u64 as _, 8); } }
 pub fn tell(d: Do) { if !there() { return } let _ = link().to.lock().unwrap().send(d); ring(); }
 /// Something was drawn: it's shown when the program has nothing more to do, or in a moment if it goes on.
@@ -107,6 +117,7 @@ struct St {
     subs: Option<wl_subcompositor::WlSubcompositor>, games: Vec<Game>, all: Vec<Sfc>, over: usize, enter: u32, pressed: u32, last: u32, keys_to: usize, wheel: (f64, f64), at: (f64, f64), touch: Option<i32>,
     cursor_surface: Option<wl_surface::WlSurface>, cursor_buf: Option<Buf>, cursor: Cursor,
     ctx: xkb::Context, keys: Option<xkb::State>, compose: Option<xkb::compose::State>, rate: (i32, i32), again: Option<(u32, Instant)>,
+    pins: Option<ZwpPointerConstraintsV1>, ways: Option<ZwpRelativePointerManagerV1>, way: Option<ZwpRelativePointerV1>, pin: Option<(usize, Pin)>, still: bool, left: [f64; 4],
     offers: Vec<(wl_data_offer::WlDataOffer, Vec<String>)>, selection: Option<wl_data_offer::WlDataOffer>, source: Option<wl_data_source::WlDataSource>, drag: Option<(wl_data_offer::WlDataOffer, usize, f64, f64)>,
 }
 
@@ -165,6 +176,7 @@ impl St {
         self.all.push(s);
     }
     fn close(&mut self, hwnd: usize) {
+        if self.pin.as_ref().is_some_and(|p| p.0 == hwnd) { self.unpin(None); }
         // (what hangs on it goes first)
         while let Some(k) = self.all.iter().find(|s| s.parent == hwnd).map(|s| s.top.hwnd) { self.close(k); }
         for g in self.games.iter_mut().filter(|g| g.top == hwnd) { g.off(); }
@@ -290,6 +302,7 @@ impl St {
             }
             Do::Paste(mime, to) => match &self.selection { Some(o) => receive(o, mime, move |v| { let _ = to.send(v); }), None => { let _ = to.send(None); } },
             Do::Beep => {}
+            Do::Hold(h, at, want) => self.hold(h, at, want),
             Do::Game(h, to) => {
                 if !self.games.iter().any(|g| g.hwnd == h) {
                     if let (Some(c), Some(_)) = (&self.compositor, &self.subs) {
@@ -299,6 +312,37 @@ impl St {
                     }
                 }
                 let _ = to.send(self.games.iter().find(|g| g.hwnd == h).map_or(0, |g| g.surface.id().as_ptr() as usize));
+            }
+        }
+    }
+
+    /// Lets go of the mouse. `at`: where it should be then, on the window.
+    fn unpin(&mut self, at: Option<(f64, f64)>) {
+        self.still = false;
+        let Some((h, p)) = self.pin.take() else { return };
+        match p {
+            Pin::Still(l) => { if let (Some(at), Some(s)) = (at, self.of(h)) { l.set_cursor_position_hint(at.0, at.1); s.surface.commit(); } l.destroy(); }
+            Pin::In(c) => c.destroy(),
+        }
+    }
+    fn hold(&mut self, h: usize, at: (i32, i32), want: Want) {
+        let Some((k, surface)) = self.of(h).map(|s| (s.top.scale.load(Relaxed) as f64 / 120.0, s.surface.clone())) else { return };
+        let at = Some((at.0 as f64 / k, at.1 as f64 / k));
+        // (only one may hold it on a window at a time, and there's no changing what for)
+        self.unpin(at);
+        let (Some(m), Some(p)) = (&self.pins, &self.pointer) else { return };
+        self.left = [0.0; 4];
+        match want {
+            Want::Free => {}
+            Want::Still | Want::There => { let l = m.lock_pointer(&surface, p, None, Lifetime::Persistent, &self.qh, ()); self.pin = Some((h, Pin::Still(l))); if let Want::There = want { self.unpin(at); } }
+            Want::In(r) => {
+                let Some(c) = &self.compositor else { return };
+                let g = c.create_region(&self.qh, ());
+                let (x, y) = ((r.l as f64 / k).ceil() as i32, (r.t as f64 / k).ceil() as i32);
+                g.add(x, y, ((r.r as f64 / k).floor() as i32 - x).max(1), ((r.b as f64 / k).floor() as i32 - y).max(1));
+                let c = m.confine_pointer(&surface, p, Some(&g), Lifetime::Persistent, &self.qh, ());
+                g.destroy();
+                self.pin = Some((h, Pin::In(c)));
             }
         }
     }
@@ -419,7 +463,7 @@ fn run(rx: mpsc::Receiver<Do>, bell: i32, told: mpsc::Sender<Info>) {
     let mut q = conn.new_event_queue::<St>();
     let qh = q.handle();
     let _registry = conn.display().get_registry(&qh, ());
-    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, keyboard: None, finger: None, shaper: None, device: None, outputs: HashMap::new(), subs: None, games: Vec::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, offers: Vec::new(), selection: None, source: None, drag: None };
+    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, keyboard: None, finger: None, shaper: None, device: None, outputs: HashMap::new(), subs: None, games: Vec::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, pins: None, ways: None, way: None, pin: None, still: false, left: [0.0; 4], offers: Vec::new(), selection: None, source: None, drag: None };
     if q.roundtrip(&mut st).is_err() || st.compositor.is_none() || st.base.is_none() { return }
     if let Some(m) = &st.outs { for (n, (o, _)) in &st.outputs { m.get_xdg_output(o, &qh, *n); } }
     if let (Some(m), Some(s)) = (&st.datas, &st.seat) { st.device = Some(m.get_data_device(s, &qh, ())); }
@@ -433,6 +477,7 @@ fn run(rx: mpsc::Receiver<Do>, bell: i32, told: mpsc::Sender<Info>) {
     outs.sort_by_key(|o| (o.at.0.abs() + o.at.1.abs(), o.name.clone()));
     let o = &outs[0];
     let scale = if st.views.is_some() { (o.mode.0.max(o.mode.1) as f64 * 120.0 / o.logical.0.max(o.logical.1) as f64).round() as u32 } else { o.scale.max(1) as u32 * 120 };
+    HOLDS.store(st.pins.is_some() && st.ways.is_some(), SeqCst);
     let _ = told.send(Info { there: true, scale: scale.clamp(60, 600), w: o.logical.0.max(320), h: o.logical.1.max(200), outs });
     let mut since: Option<Instant> = None;
     let mut colors = Instant::now();
@@ -478,6 +523,9 @@ delegate_noop!(St: WpFractionalScaleManagerV1);
 delegate_noop!(St: WpViewporter);
 delegate_noop!(St: WpViewport);
 delegate_noop!(St: WpCursorShapeManagerV1);
+delegate_noop!(St: ZwpPointerConstraintsV1);
+delegate_noop!(St: ZwpRelativePointerManagerV1);
+delegate_noop!(St: ignore ZwpConfinedPointerV1);
 delegate_noop!(St: WpCursorShapeDeviceV1);
 delegate_noop!(St: ZxdgOutputManagerV1);
 delegate_noop!(St: XdgPositioner);
@@ -494,6 +542,8 @@ impl Dispatch<wl_registry::WlRegistry, ()> for St {
             "wp_fractional_scale_manager_v1" => st.fracs = Some(r.bind(name, 1, qh, ())),
             "wp_viewporter" => st.views = Some(r.bind(name, 1, qh, ())),
             "wp_cursor_shape_manager_v1" => st.shapes = Some(r.bind(name, 1, qh, ())),
+            "zwp_pointer_constraints_v1" => st.pins = Some(r.bind(name, 1, qh, ())),
+            "zwp_relative_pointer_manager_v1" => st.ways = Some(r.bind(name, 1, qh, ())),
             "zxdg_output_manager_v1" => st.outs = Some(r.bind(name, version.min(3), qh, ())),
             "wl_data_device_manager" => st.datas = Some(r.bind(name, version.min(3), qh, ())),
             "wl_seat" if st.seat.is_none() => st.seat = Some(r.bind(name, version.min(7), qh, ())),
@@ -568,7 +618,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for St {
     fn event(st: &mut Self, s: &wl_seat::WlSeat, e: wl_seat::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
         let wl_seat::Event::Capabilities { capabilities: WEnum::Value(c) } = e else { return };
         // (what was unplugged is let go of, or a new one would speak twice)
-        match (c.contains(wl_seat::Capability::Pointer), st.pointer.is_some()) { (true, false) => { let p = s.get_pointer(qh, ()); st.shaper = st.shapes.as_ref().map(|m| m.get_pointer(&p, qh, ())); st.pointer = Some(p); } (false, true) => { if let Some(x) = st.shaper.take() { x.destroy(); } if let Some(p) = st.pointer.take() { if p.version() >= 3 { p.release(); } } st.enter = 0; } _ => {} }
+        match (c.contains(wl_seat::Capability::Pointer), st.pointer.is_some()) { (true, false) => { let p = s.get_pointer(qh, ()); st.shaper = st.shapes.as_ref().map(|m| m.get_pointer(&p, qh, ())); st.way = st.ways.as_ref().map(|m| m.get_relative_pointer(&p, qh, ())); st.pointer = Some(p); } (false, true) => { st.unpin(None); if let Some(w) = st.way.take() { w.destroy(); } if let Some(x) = st.shaper.take() { x.destroy(); } if let Some(p) = st.pointer.take() { if p.version() >= 3 { p.release(); } } st.enter = 0; } _ => {} }
         match (c.contains(wl_seat::Capability::Keyboard), st.keyboard.is_some()) { (true, false) => st.keyboard = Some(s.get_keyboard(qh, ())), (false, true) => { if let Some(k) = st.keyboard.take() { if k.version() >= 3 { k.release(); } } st.again = None; } _ => {} }
         match (c.contains(wl_seat::Capability::Touch), st.finger.is_some()) { (true, false) => st.finger = Some(s.get_touch(qh, ())), (false, true) => { if let Some(t) = st.finger.take() { if t.version() >= 3 { t.release(); } } } _ => {} }
     }
@@ -589,6 +639,22 @@ impl Dispatch<wl_pointer::WlPointer, ()> for St {
             wl_pointer::Event::Frame => { let w = std::mem::take(&mut st.wheel); if w.1 as i32 != 0 { msg::raw(st.over, Raw::Wheel(-(w.1 as i32), false)); } if w.0 as i32 != 0 { msg::raw(st.over, Raw::Wheel(w.0 as i32, true)); } }
             _ => {}
         }
+    }
+}
+impl Dispatch<ZwpLockedPointerV1, ()> for St {
+    fn event(st: &mut Self, l: &ZwpLockedPointerV1, e: zwp_locked_pointer_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let Some((_, Pin::Still(x))) = &st.pin { if x == l { st.still = matches!(e, zwp_locked_pointer_v1::Event::Locked); } }
+    }
+}
+impl Dispatch<ZwpRelativePointerV1, ()> for St {
+    fn event(st: &mut Self, _: &ZwpRelativePointerV1, e: zwp_relative_pointer_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        let zwp_relative_pointer_v1::Event::RelativeMotion { dx, dy, dx_unaccel, dy_unaccel, .. } = e else { return };
+        // (parts of a step are kept for the next: a slow hand would never get anywhere)
+        let k = st.of(st.over).map_or(1.0, |s| s.top.scale.load(Relaxed) as f64 / 120.0);
+        let mut way = [0; 4];
+        for (i, d) in [dx_unaccel, dy_unaccel, dx * k, dy * k].into_iter().enumerate() { st.left[i] += d; let whole = st.left[i].trunc(); st.left[i] -= whole; way[i] = whole as i32; }
+        if (way[0], way[1]) != (0, 0) { msg::went(way[0], way[1]); }
+        if st.still && (way[2], way[3]) != (0, 0) { msg::raw(st.over, Raw::By(way[2], way[3])); }
     }
 }
 impl Dispatch<wl_touch::WlTouch, ()> for St {
