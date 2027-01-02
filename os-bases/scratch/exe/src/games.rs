@@ -1,0 +1,92 @@
+//! What Direct3D's finished .dlls (DXVK, vkd3d-proton) and other C++ programs ask for besides drawing: small things of kernel32, advapi32 and the C library.
+
+use std::sync::atomic::{AtomicU64, Ordering::*};
+
+use crate::{k32, sync, win::*};
+
+extern "C" { static timezone: libc::c_long; static daylight: i32; static tzname: [*mut u8; 2]; }
+
+/// What was there of a letter that isn't whole yet: how many bytes, and which (an mbstate_t has room for 8).
+unsafe fn letter(to: *mut u16, t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize {
+    static mut OWN: [u8; 8] = [0; 8];
+    let kept = if kept.is_null() { &raw mut OWN } else { kept };
+    if t.is_null() { *kept = [0; 8]; return 0 }
+    let mut b = (*kept)[1..1 + ((*kept)[0] as usize).min(3)].to_vec();
+    for i in 0..n {
+        b.push(*t.add(i));
+        match std::str::from_utf8(&b) {
+            Ok(s) => {
+                *kept = [0; 8];
+                let c = s.chars().next().unwrap_or('\0') as u32;
+                if c > 0xffff { return wrong() }
+                if !to.is_null() { *to = c as u16; }
+                return if c == 0 { 0 } else { i + 1 };
+            }
+            Err(e) if e.error_len().is_some() || b.len() > 3 => { *kept = [0; 8]; return wrong() }
+            Err(_) => {}
+        }
+    }
+    (*kept)[0] = b.len() as u8;
+    (&mut (*kept))[1..1 + b.len()].copy_from_slice(&b);
+    usize::MAX - 1
+}
+/// EILSEQ, as Windows counts it.
+unsafe fn wrong() -> usize { if let Some(f) = crate::crt::find("_errno") { let f: extern "win64" fn() -> *mut i32 = std::mem::transmute(f); *f() = 42; } usize::MAX }
+
+static FILES: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+fn files() -> *mut sync::Section { FILES.as_ptr() as _ }
+
+win! {
+    fn mbrtowc(to: *mut u16, t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize { letter(to, t, n, kept) }
+    fn wcrtomb(to: *mut u8, c: u16, kept: *mut [u8; 8]) -> usize {
+        if to.is_null() { return 1 }
+        let Some(c) = char::from_u32(c as u32) else { return wrong() };
+        let mut b = [0; 4];
+        let s = c.encode_utf8(&mut b);
+        std::ptr::copy_nonoverlapping(s.as_ptr(), to, s.len());
+        s.len()
+    }
+    fn iswctype(c: u16, kind: u16) -> i32 { let mut k = 0u16; k32::GetStringTypeW(1, &c, 1, &mut k); (k & kind) as i32 }
+    fn strxfrm(to: *mut u8, t: *const u8, n: usize) -> usize { let l = libc::strlen(t as _); if l < n { std::ptr::copy_nonoverlapping(t, to, l + 1); } l }
+    fn wcsxfrm(to: *mut u16, t: *const u16, n: usize) -> usize { let mut l = 0; while *t.add(l) != 0 { l += 1; } if l < n { std::ptr::copy_nonoverlapping(t, to, l + 1); } l }
+    fn wcscoll(a: *const u16, b: *const u16) -> i32 { let mut i = 0; loop { let (x, y) = (*a.add(i), *b.add(i)); if x != y || x == 0 { return (x as i32 - y as i32).signum() } i += 1; } }
+    fn wcsftime(to: *mut u16, n: usize, how: *const u16, t: *const u8) -> usize {
+        let mut m: libc::tm = std::mem::zeroed();
+        std::ptr::copy_nonoverlapping(t, &mut m as *mut _ as *mut u8, 36);
+        let Ok(how) = std::ffi::CString::new(wide(how)) else { return 0 };
+        let mut b = vec![0u8; n * 4 + 1];
+        let l = libc::strftime(b.as_mut_ptr() as _, b.len(), how.as_ptr(), &m);
+        let v = w(&String::from_utf8_lossy(&b[..l]));
+        if v.len() + 1 > n { return 0 }
+        put(&v, to, n) as usize
+    }
+    fn __timezone() -> *mut i32 { static mut Z: i32 = 0; libc::tzset(); Z = timezone as i32; &raw mut Z }
+    fn __daylight() -> *const i32 { libc::tzset(); &raw const daylight }
+    fn __tzname() -> *const *mut u8 { libc::tzset(); &raw const tzname as _ }
+    fn _lock_file(f: usize) { sync::EnterCriticalSection(files()) }
+    fn _unlock_file(f: usize) { sync::LeaveCriticalSection(files()) }
+    fn _crt_at_quick_exit(f: usize) -> i32 { -1 }
+    fn fmaxf(x: f32, y: f32) -> f32 { x.max(y) }
+    fn fminf(x: f32, y: f32) -> f32 { x.min(y) }
+    fn AllocateLocallyUniqueId(to: *mut u32) -> i32 { static N: AtomicU64 = AtomicU64::new(1000); let n = N.fetch_add(1, SeqCst); *to = n as u32; *to.add(1) = (n >> 32) as u32; 1 }
+    fn DeviceIoControl(h: Handle, what: u32, a: usize, n: u32, b: usize, m: u32, done: *mut u32, later: usize) -> i32 { set_error(if k32::get(h).is_some() { 1 } else { err::HANDLE }); 0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_letter_can_come_in_pieces() {
+        unsafe {
+            let (mut c, mut k) = (0u16, [0u8; 8]);
+            assert_eq!(mbrtowc(&mut c, "é".as_ptr(), 2, &mut k), 2);
+            assert_eq!(c, 'é' as u16);
+            let e = "€".as_bytes();
+            assert_eq!(mbrtowc(&mut c, e.as_ptr(), 1, &mut k), usize::MAX - 1);
+            assert_eq!(mbrtowc(&mut c, e.as_ptr().add(1), 2, &mut k), 2);
+            assert_eq!(c, '€' as u16);
+            assert_eq!(mbrtowc(&mut c, b"\0".as_ptr(), 1, &mut k), 0);
+        }
+    }
+}

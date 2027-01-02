@@ -80,6 +80,13 @@ pub unsafe fn thread_rooms() {
     }
 }
 
+/// A thread that isn't the program's (a graphics driver has its own) is about to call something in it: it gets what every thread there has.
+pub unsafe fn at_home() {
+    let mut block = 0usize;
+    libc::syscall(libc::SYS_arch_prctl, 0x1004usize, &mut block);
+    if block == 0 { make_teb(); thread_rooms(); pe::tell(None, 2); }
+}
+
 /// Runs something of the program's in this thread, and gives what it ended with.
 pub unsafe fn inside(what: usize, with: usize) -> u32 {
     let mut out = 0usize;
