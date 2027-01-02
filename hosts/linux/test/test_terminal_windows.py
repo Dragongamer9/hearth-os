@@ -2,6 +2,9 @@
 interactive bash with a pretend home and drive letters."""
 import json
 import os
+import pty
+import re
+import select
 import shutil
 import subprocess
 import tempfile
@@ -44,6 +47,41 @@ class Terminal(unittest.TestCase):
         self.assertIn("Hearth's terminal speaks", out)
         out, _ = self.sh('cls >/dev/null 2>&1; ver; where bash')
         self.assertIn('bash', out)
+
+    def typed(self, lines):
+        """Typed at a prompt, without quotes, the way people type Windows paths."""
+        rc = os.path.join(self.d, 'rc')
+        with open(rc, 'w') as f:
+            f.write('PS1="> "; . %s; __hearth_letters=%s; PS1="> "\n' % (RC, LETTERS))
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.chdir(self.home)
+            os.environ.update(HOME=self.home, USER='chris', TERM='dumb', XDG_CONFIG_HOME=os.path.join(self.home, '.config'))
+            os.execvp('bash', ['bash', '--rcfile', rc, '-i'])
+        os.write(fd, ('\n'.join(lines) + '\nexit\n').encode())
+        out = b''
+        while select.select([fd], [], [], 20)[0]:
+            try:
+                got = os.read(fd, 9999)
+            except OSError:
+                break
+            if not got:
+                break
+            out += got
+        os.waitpid(pid, 0)
+        return re.sub(r'\x1b\[[0-9;?]*[a-z]', '', out.decode(errors='replace')).replace('\r', '')
+
+    def test_typed_without_quotes(self):
+        os.makedirs(os.path.join(self.g, 'Red Road', 'saves'))
+        with open(os.path.join(self.g, 'Red Road', 'settings.ini'), 'w') as f:
+            f.write('x' * 4211)
+        out = self.typed(['cd G:\\Red Road', 'pwd', 'dir', 'copy settings.ini G:\\Steam', 'g:', 'pwd', 'md G:\\New\\sub'])
+        self.assertIn('\n%s/Red Road\n' % self.g, out)
+        self.assertRegex(out, r'\n \d\d/\d\d/\d{4}  \d\d:\d\d [AP]M  <DIR>   saves\n \d\d/\d\d/\d{4}  \d\d:\d\d [AP]M    4,211  settings.ini\n')
+        self.assertIn('        1 file copied.', out)
+        self.assertTrue(os.path.isfile(os.path.join(self.g, 'Steam', 'settings.ini')))
+        self.assertIn('\n%s\n' % self.g, out)
+        self.assertTrue(os.path.isdir(os.path.join(self.g, 'New', 'sub')))
 
     def test_linux_still_works(self):
         out, _ = self.sh('cd /tmp && pwd && type -t cd && ls -d /tmp')

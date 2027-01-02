@@ -45,7 +45,9 @@ __hearth_args() {  # every argument that looks like a Windows path, made real; o
 __hearth_run() {  # __hearth_run CMD ARGS…: the Windows paths among ARGS made real
   local cmd=$1; shift
   local -a out=(); local a r
+  # (a name with \ that isn't from a letter: here\there)
   for a in "$@"; do
+    case "$a" in *\\*) case "$a" in [A-Za-z]:*) ;; *) [ -e "$a" ] || a=${a//\\//} ;; esac ;; esac
     r=$(__hearth_win "$a")
     if [ -z "$r" ]; then echo "The system cannot find the path specified: $a" >&2; return 1; fi
     out+=("$r")
@@ -53,7 +55,36 @@ __hearth_run() {  # __hearth_run CMD ARGS…: the Windows paths among ARGS made 
   "$cmd" "${out[@]}"
 }
 
+# What was typed, for C:\Users\me without quotes: the shell takes every \ away before a command sees it, and splits a name with a space in
+# it, but the line is still in its history. __said: the words as typed, when they're the same ones apart from the \; __rest: all after the
+# command. Only for one plain command on a line (nothing with quotes, $, *, |, ; or & in it: those do what they always do).
+__hearth_said() {  # __hearth_said COMMAND ARGS…
+  __said=("${@:2}"); __rest=
+  case $- in *i*) ;; *) return 0 ;; esac
+  local cmd=$1 line; shift
+  line=$(HISTTIMEFORMAT='' builtin history 1 2>/dev/null)
+  [[ $line =~ ^\ *[0-9]+\*?\ +(.*)$ ]] || return 0
+  line=${BASH_REMATCH[1]}
+  [[ $line == "$cmd "* && $line == *\\* && $line != *[\"\'\$\`\;\&\|\<\>\*\?\(\)\{\}\~#]* ]] || return 0
+  local rest=${line#"$cmd"} given="$*"
+  while [[ $rest == ' '* ]]; do rest=${rest# }; done
+  while [[ $rest == *' ' ]]; do rest=${rest% }; done
+  # (the same words, or the history's last line is another one)
+  local a=${rest//\\/}; a=${a// /}; given=${given//\\/}; given=${given// /}
+  [ "$a" = "$given" ] || return 0
+  __rest=$rest
+  local -a w; IFS=' ' read -r -a w <<< "$rest"
+  [ ${#w[@]} = $# ] && __said=("${w[@]}")
+  return 0
+}
+
 cd() {
+  local -a __said; local __rest
+  __hearth_said cd "$@"
+  case "$__rest" in
+    [A-Za-z]:|[A-Za-z]:\\*) set -- "$__rest" ;;
+    *\\*) [ -d "${__rest//\\//}" ] && set -- "$__rest" ;;
+  esac
   if [ $# -eq 1 ]; then
     case "$1" in
       [A-Za-z]:|[A-Za-z]:[\\/]*) local r; r=$(__hearth_win "$1"); [ -n "$r" ] || { echo "The system cannot find the path specified." >&2; return 1; }; builtin cd -- "$r"; return ;;
@@ -64,32 +95,80 @@ cd() {
   builtin cd "$@"
 }
 eval 'cd..() { cd ..; }' 2>/dev/null    # Windows lets you leave out the space
+for __l in C D E F G H I J K L M N O P Q R S T U V W X Y Z; do   # D: on its own goes there
+  eval "$__l:() { cd '$__l:\\'; }; ${__l,}:() { cd '$__l:\\'; }" 2>/dev/null
+done; unset __l
+# 4,211
+__hearth_commas() { local n=$1 o=; while [ ${#n} -gt 3 ]; do o=",${n: -3}$o"; n=${n:0:${#n}-3}; done; printf '%s%s' "$n" "$o"; }
+# One folder the way Windows lists it: when it changed, <DIR> or the size, the name (folders first, in blue).
+__hearth_list() {  # __hearth_list HIDDEN FILE…
+  local hidden=$1 f name kind size when blue= plain=; shift
+  [ -t 1 ] && { blue=$'\e[94m'; plain=$'\e[0m'; }
+  local -a dirs=() files=()
+  for f in "$@"; do
+    name=${f##*/}
+    case "$name" in .|..) continue ;; esac
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    IFS='|' read -r kind size when < <(stat -L -c '%F|%s|%Y' -- "$f" 2>/dev/null || stat -c '%F|%s|%Y' -- "$f" 2>/dev/null)
+    printf -v when '%(%m/%d/%Y  %I:%M %p)T' "${when:-0}"
+    if [ "$kind" = directory ]; then dirs+=(" $when  <DIR>   $blue$name$plain"); else printf -v size '%8s' "$(__hearth_commas "${size:-0}")"; files+=(" $when $size  $name"); fi
+  done
+  [ $((${#dirs[@]} + ${#files[@]})) -gt 0 ] && printf '%s\n' "${dirs[@]}" ${files[@]+"${files[@]}"} | { while IFS= read -r f; do [ -n "$f" ] && printf '%s\n' "$f"; done; }
+  return 0
+}
 dir() {
-  local -a flags=(-l --group-directories-first -h) paths=(); local a
+  local -a __said; local __rest
+  __hearth_said dir "$@"
+  # (one name with spaces in it)
+  case "$__rest" in */[a-zA-Z]|*/[a-zA-Z]\ *) set -- "${__said[@]}" ;; ?*) set -- "$__rest" ;; *) set -- "${__said[@]}" ;; esac
+  local -a flags=() paths=(); local a hidden=
   for a in "$@"; do
     case "${a,,}" in
-      /a|/ah) flags+=(-A) ;;
-      /s) flags+=(-R) ;;
+      /a|/ah) hidden=1 ;;
+      /s) flags=(-lhR --group-directories-first) ;;
       /w) flags=(-C --group-directories-first) ;;
       /b) flags=(-1) ;;
       /o*|/p|/q) ;;
       *) paths+=("$a") ;;
     esac
   done
-  __hearth_run ls "${flags[@]}" "${paths[@]}"
+  if [ ${#flags[@]} -gt 0 ]; then [ -z "$hidden" ] || flags+=(-A); __hearth_run ls "${flags[@]}" "${paths[@]}"; return; fi
+  [ ${#paths[@]} -gt 0 ] || paths=(.)
+  local r status=0; local -a loose=() all
+  for a in "${paths[@]}"; do
+    case "$a" in *\\*) case "$a" in [A-Za-z]:*) ;; *) a=${a//\\//} ;; esac ;; esac
+    r=$(__hearth_win "$a")
+    if [ -d "$r" ]; then
+      [ ${#paths[@]} = 1 ] || printf '\n %s\n\n' "$a"
+      if [ -n "$hidden" ]; then all=("${r%/}"/.* "${r%/}"/*); else all=("${r%/}"/*); fi
+      __hearth_list "$hidden" "${all[@]}"
+    elif [ -n "$r" ] && { [ -e "$r" ] || [ -L "$r" ]; }; then loose+=("$r")
+    else echo "File Not Found: $a" >&2; status=1; fi
+  done
+  [ ${#loose[@]} = 0 ] || __hearth_list "$hidden" "${loose[@]}"
+  return $status
 }
-copy()   { __hearth_run cp -i "$@"; }
+copy()   {
+  local -a __said a=(); local __rest x how=-i
+  __hearth_said copy "$@"
+  for x in "${__said[@]}"; do case "${x,,}" in /y) how=-f ;; /-y|/v|/b) ;; *) a+=("$x") ;; esac; done
+  # (one name alone is copied here, as on Windows)
+  [ ${#a[@]} = 1 ] && a+=(.)
+  __hearth_run cp "$how" "${a[@]}" || return
+  local n=$((${#a[@]} - 1))
+  if [ $n = 1 ]; then echo "        1 file copied."; else echo "        $n files copied."; fi
+}
 xcopy()  { local -a a=(); for x in "$@"; do case "${x,,}" in /s|/e|/i|/y|/h|/q) ;; *) a+=("$x");; esac; done; __hearth_run cp -ri "${a[@]}"; }
 robocopy() { __hearth_run rsync -a --info=progress2 "${1%\\}/" "$2"; }
-move()   { __hearth_run mv -i "$@"; }
-ren()    { __hearth_run mv -i "$@"; }
-rename() { __hearth_run mv -i "$@"; }
-del()    { local -a a=(); for x in "$@"; do case "${x,,}" in /f|/q|/s|/p) ;; *) a+=("$x");; esac; done; __hearth_run rm -i "${a[@]}"; }
+move() { local -a __said; local __rest; __hearth_said move "$@"; __hearth_run mv -i "${__said[@]}"; }
+ren() { local -a __said; local __rest; __hearth_said ren "$@"; __hearth_run mv -i "${__said[@]}"; }
+rename() { local -a __said; local __rest; __hearth_said rename "$@"; __hearth_run mv -i "${__said[@]}"; }
+del()    { local -a __said; local __rest; __hearth_said del "$@"; local -a a=(); for x in "${__said[@]}"; do case "${x,,}" in /f|/q|/s|/p) ;; *) a+=("$x");; esac; done; __hearth_run rm -i "${a[@]}"; }
 erase()  { del "$@"; }
-md()     { __hearth_run mkdir -p "$@"; }
+md()     { local -a __said; local __rest; __hearth_said md "$@"; __hearth_run mkdir -p "${__said[@]}"; }
 rd()     { local s=0; local -a a=(); for x in "$@"; do case "${x,,}" in /s) s=1;; /q) ;; *) a+=("$x");; esac; done
            if [ $s = 1 ]; then __hearth_run rm -rI "${a[@]}"; else __hearth_run rmdir "${a[@]}"; fi; }
-type()   { if [ $# -ge 1 ] && [ -e "$(__hearth_win "$1")" ]; then __hearth_run cat "$@"; else builtin type "$@"; fi; }
+type()   { local -a __said; local __rest; __hearth_said type "$@"; set -- "${__said[@]}"; if [ $# -ge 1 ] && [ -e "$(__hearth_win "$1")" ]; then __hearth_run cat "$@"; else builtin type "$@"; fi; }
 cls()    { clear; }
 where()  { command -v -a "$@" 2>/dev/null || which -a "$@"; }
 tasklist() { ps -eo pid,comm,%cpu,rss --sort=-rss | head -n 40; }
@@ -100,3 +179,6 @@ ver()    { . /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-Hearth OS}"; }
 start()  { [ $# -gt 0 ] && __hearth_run xdg-open "$@" >/dev/null 2>&1 & }
 explorer() { __hearth_run xdg-open "${1:-.}" >/dev/null 2>&1 & }
 notepad()  { command -v hearth-text >/dev/null && __hearth_run hearth-text "$@" >/dev/null 2>&1 & }
+
+# Where you are, for the prompt: C:\Users\me, D:\Red Road.
+__hearth_at() { if command -v hearth-win >/dev/null 2>&1; then hearth-win show "$PWD"; else printf '%s' "$PWD"; fi; }

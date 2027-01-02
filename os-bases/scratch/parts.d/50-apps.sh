@@ -110,6 +110,8 @@ fi
 # Whose terminal it is and where it is (bash's own says only its version). Yours, in ~/.bashrc, comes after it.
 grep -qs 'Hearth: the prompt' "$root/etc/bash.bashrc" || cat >> "$root/etc/bash.bashrc" <<'P'
 # Hearth: the prompt
+# C:\Users\me> while the terminal speaks C:\ (Settings turns that off), you@pc:~$ otherwise.
+case "${PS1:-}" in '\s-\v\$ ') if declare -F __hearth_at >/dev/null && [ "$EUID" != 0 ]; then PS1='$(__hearth_at)> '; fi ;; esac
 case "${PS1:-}" in '\s-\v\$ ') PS1='\[\e[1;33m\]\u@\h\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ ' ;; esac
 P
 # One program, several apps.

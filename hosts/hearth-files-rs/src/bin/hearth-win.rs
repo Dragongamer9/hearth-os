@@ -35,6 +35,16 @@ fn letters() -> Vec<(char, String)> {
             }
         }
     }
+    // Folders of other PCs, which Files gives Z: and down: there while they're open.
+    let t = std::fs::read_to_string(format!("{cfg}/brackhorn/files/network-letters.json")).unwrap_or_default();
+    if let (Ok(serde_json::Value::Object(m)), Ok(run)) = (serde_json::from_str(&t), std::env::var("XDG_RUNTIME_DIR")) {
+        for (k, l) in m {
+            let p = format!("{run}/gvfs/{k}");
+            if let Some(l) = l.as_str().and_then(|l| l.chars().next()).filter(|l| !out.iter().any(|(o, _)| o == l) && Path::new(&p).is_dir()) {
+                out.push((l, p));
+            }
+        }
+    }
     out
 }
 
