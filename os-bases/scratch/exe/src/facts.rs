@@ -387,6 +387,301 @@ pub const DIK_DELETE: u32 = 211;
 pub const DIK_LWIN: u32 = 219;
 pub const DIK_RWIN: u32 = 220;
 pub const DIK_APPS: u32 = 221;
+pub const ERROR_FILE_NOT_FOUND: u32 = 2;
+pub const ERROR_PATH_NOT_FOUND: u32 = 3;
+pub const ERROR_NOT_SUPPORTED: u32 = 50;
+pub const ERROR_BROKEN_PIPE: u32 = 109;
+pub const ERROR_NO_DATA: u32 = 232;
+pub const ERROR_PIPE_CONNECTED: u32 = 535;
+pub const ERROR_PIPE_LISTENING: u32 = 536;
+pub const ERROR_IO_PENDING: u32 = 997;
+pub const ERROR_IO_INCOMPLETE: u32 = 996;
+pub const ERROR_OPERATION_ABORTED: u32 = 995;
+pub const ERROR_NOT_FOUND: u32 = 1168;
+pub const ERROR_MORE_DATA: u32 = 234;
+pub const ERROR_HANDLE_EOF: u32 = 38;
+pub const ERROR_NO_MORE_ITEMS: u32 = 259;
+pub const ERROR_KEY_DELETED: u32 = 1018;
+pub const ERROR_REGISTRY_IO_FAILED: u32 = 1016;
+pub const ERROR_BADDB: u32 = 1009;
+pub const ERROR_UNSUPPORTED_TYPE: u32 = 1630;
+pub const ERROR_PRIVILEGE_NOT_HELD: u32 = 1314;
+pub const ERROR_NO_SUCH_PRIVILEGE: u32 = 1313;
+pub const ERROR_NOT_ALL_ASSIGNED: u32 = 1300;
+pub const ERROR_INVALID_SID: u32 = 1337;
+pub const ERROR_NONE_MAPPED: u32 = 1332;
+pub const ERROR_NO_TOKEN: u32 = 1008;
+pub const ERROR_PARTIAL_COPY: u32 = 299;
+pub const ERROR_NOT_A_REPARSE_POINT: u32 = 4390;
+pub const ERROR_INVALID_NAME: u32 = 123;
+pub const ERROR_INVALID_FUNCTION: u32 = 1;
+pub const ERROR_BAD_LENGTH: u32 = 24;
+pub const WAIT_TIMEOUT: u32 = 258;
+pub const ERROR_NOACCESS: u32 = 998;
+pub const ERROR_MR_MID_NOT_FOUND: u32 = 317;
+pub const WSAEINTR: u32 = 10004;
+pub const WSAEBADF: u32 = 10009;
+pub const WSAEACCES: u32 = 10013;
+pub const WSAEFAULT: u32 = 10014;
+pub const WSAEINVAL: u32 = 10022;
+pub const WSAEMFILE: u32 = 10024;
+pub const WSAEWOULDBLOCK: u32 = 10035;
+pub const WSAEALREADY: u32 = 10037;
+pub const WSAENOTSOCK: u32 = 10038;
+pub const WSAEDESTADDRREQ: u32 = 10039;
+pub const WSAEMSGSIZE: u32 = 10040;
+pub const WSAEPROTOTYPE: u32 = 10041;
+pub const WSAENOPROTOOPT: u32 = 10042;
+pub const WSAEPROTONOSUPPORT: u32 = 10043;
+pub const WSAESOCKTNOSUPPORT: u32 = 10044;
+pub const WSAEOPNOTSUPP: u32 = 10045;
+pub const WSAEAFNOSUPPORT: u32 = 10047;
+pub const WSAEADDRINUSE: u32 = 10048;
+pub const WSAEADDRNOTAVAIL: u32 = 10049;
+pub const WSAENETDOWN: u32 = 10050;
+pub const WSAENETUNREACH: u32 = 10051;
+pub const WSAENETRESET: u32 = 10052;
+pub const WSAECONNABORTED: u32 = 10053;
+pub const WSAECONNRESET: u32 = 10054;
+pub const WSAENOBUFS: u32 = 10055;
+pub const WSAEISCONN: u32 = 10056;
+pub const WSAENOTCONN: u32 = 10057;
+pub const WSAESHUTDOWN: u32 = 10058;
+pub const WSAETIMEDOUT: u32 = 10060;
+pub const WSAECONNREFUSED: u32 = 10061;
+pub const WSAEHOSTDOWN: u32 = 10064;
+pub const WSAEHOSTUNREACH: u32 = 10065;
+pub const WSAHOST_NOT_FOUND: u32 = 11001;
+pub const WSATRY_AGAIN: u32 = 11002;
+pub const WSANO_RECOVERY: u32 = 11003;
+pub const WSATYPE_NOT_FOUND: u32 = 10109;
+pub const SO_REUSEADDR: u32 = 4;
+pub const SO_KEEPALIVE: u32 = 8;
+pub const SO_BROADCAST: u32 = 32;
+pub const SO_LINGER: u32 = 128;
+pub const SO_OOBINLINE: u32 = 256;
+pub const SO_SNDBUF: u32 = 4097;
+pub const SO_RCVBUF: u32 = 4098;
+pub const SO_SNDTIMEO: u32 = 4101;
+pub const SO_RCVTIMEO: u32 = 4102;
+pub const SO_ERROR: u32 = 4103;
+pub const SO_TYPE: u32 = 4104;
+pub const SO_ACCEPTCONN: u32 = 2;
+pub const SO_EXCLUSIVEADDRUSE: u32 = 4294967291;
+pub const SOL_SOCKET: u32 = 65535;
+pub const TCP_NODELAY: u32 = 1;
+pub const TCP_KEEPIDLE: u32 = 3;
+pub const TCP_KEEPCNT: u32 = 16;
+pub const TCP_KEEPINTVL: u32 = 17;
+pub const IP_TOS: u32 = 3;
+pub const IP_TTL: u32 = 4;
+pub const IP_MULTICAST_IF: u32 = 9;
+pub const IP_MULTICAST_TTL: u32 = 10;
+pub const IP_MULTICAST_LOOP: u32 = 11;
+pub const IP_ADD_MEMBERSHIP: u32 = 12;
+pub const IP_DROP_MEMBERSHIP: u32 = 13;
+pub const IPV6_UNICAST_HOPS: u32 = 4;
+pub const IPV6_V6ONLY: u32 = 27;
+pub const IPV6_MULTICAST_HOPS: u32 = 10;
+pub const IPV6_MULTICAST_LOOP: u32 = 11;
+pub const IPV6_ADD_MEMBERSHIP: u32 = 12;
+pub const IPV6_DROP_MEMBERSHIP: u32 = 13;
+pub const AF_INET6: u32 = 23;
+pub const FIONBIO: u32 = 2147772030;
+pub const FIONREAD: u32 = 1074030207;
+pub const FD_READ: u32 = 1;
+pub const FD_WRITE: u32 = 2;
+pub const FD_ACCEPT: u32 = 8;
+pub const FD_CONNECT: u32 = 16;
+pub const FD_CLOSE: u32 = 32;
+pub const POLLRDNORM: u32 = 256;
+pub const POLLRDBAND: u32 = 512;
+pub const POLLWRNORM: u32 = 16;
+pub const POLLERR: u32 = 1;
+pub const POLLHUP: u32 = 2;
+pub const POLLNVAL: u32 = 4;
+pub const AI_NUMERICHOST: u32 = 4;
+pub const AI_NUMERICSERV: u32 = 8;
+pub const AI_ADDRCONFIG: u32 = 1024;
+pub const AI_V4MAPPED: u32 = 2048;
+pub const AI_CANONNAME: u32 = 2;
+pub const NI_NOFQDN: u32 = 1;
+pub const NI_NUMERICHOST: u32 = 2;
+pub const NI_NAMEREQD: u32 = 4;
+pub const NI_NUMERICSERV: u32 = 8;
+pub const NI_DGRAM: u32 = 16;
+pub const MSG_OOB: u32 = 1;
+pub const MSG_PEEK: u32 = 2;
+pub const MSG_DONTROUTE: u32 = 4;
+pub const MSG_WAITALL: u32 = 8;
+pub const WSA_FLAG_OVERLAPPED: u32 = 1;
+pub const WSA_FLAG_NO_HANDLE_INHERIT: u32 = 128;
+pub const RRF_RT_REG_NONE: u32 = 1;
+pub const RRF_RT_REG_SZ: u32 = 2;
+pub const RRF_RT_REG_EXPAND_SZ: u32 = 4;
+pub const RRF_RT_REG_BINARY: u32 = 8;
+pub const RRF_RT_REG_DWORD: u32 = 16;
+pub const RRF_RT_REG_MULTI_SZ: u32 = 32;
+pub const RRF_RT_REG_QWORD: u32 = 64;
+pub const RRF_NOEXPAND: u32 = 268435456;
+pub const RRF_ZEROONFAILURE: u32 = 536870912;
+pub const REG_SZ: u32 = 1;
+pub const REG_EXPAND_SZ: u32 = 2;
+pub const REG_BINARY: u32 = 3;
+pub const REG_DWORD: u32 = 4;
+pub const REG_MULTI_SZ: u32 = 7;
+pub const REG_QWORD: u32 = 11;
+pub const REG_CREATED_NEW_KEY: u32 = 1;
+pub const REG_OPENED_EXISTING_KEY: u32 = 2;
+pub const HKEY_CLASSES_ROOT: u32 = 2147483648;
+pub const HKEY_CURRENT_USER: u32 = 2147483649;
+pub const HKEY_LOCAL_MACHINE: u32 = 2147483650;
+pub const HKEY_USERS: u32 = 2147483651;
+pub const HKEY_CURRENT_CONFIG: u32 = 2147483653;
+pub const FileBasicInfo: u32 = 0;
+pub const FileStandardInfo: u32 = 1;
+pub const FileNameInfo: u32 = 2;
+pub const FileRenameInfo: u32 = 3;
+pub const FileDispositionInfo: u32 = 4;
+pub const FileAllocationInfo: u32 = 5;
+pub const FileEndOfFileInfo: u32 = 6;
+pub const FileAttributeTagInfo: u32 = 9;
+pub const FileIdInfo: u32 = 18;
+pub const FileDispositionInfoEx: u32 = 21;
+pub const FileRenameInfoEx: u32 = 22;
+pub const FILE_DISPOSITION_FLAG_DELETE: u32 = 1;
+pub const FILE_DISPOSITION_FLAG_POSIX_SEMANTICS: u32 = 2;
+pub const FILE_FLAG_OVERLAPPED: u32 = 1073741824;
+pub const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 2097152;
+pub const FILE_FLAG_DELETE_ON_CLOSE: u32 = 67108864;
+pub const FILE_FLAG_BACKUP_SEMANTICS: u32 = 33554432;
+pub const FILE_FLAG_FIRST_PIPE_INSTANCE: u32 = 524288;
+pub const IO_REPARSE_TAG_SYMLINK: u32 = 2684354572;
+pub const FSCTL_GET_REPARSE_POINT: u32 = 589992;
+pub const FSCTL_SET_SPARSE: u32 = 590020;
+pub const FILE_NOTIFY_CHANGE_FILE_NAME: u32 = 1;
+pub const FILE_NOTIFY_CHANGE_DIR_NAME: u32 = 2;
+pub const FILE_NOTIFY_CHANGE_ATTRIBUTES: u32 = 4;
+pub const FILE_NOTIFY_CHANGE_SIZE: u32 = 8;
+pub const FILE_NOTIFY_CHANGE_LAST_WRITE: u32 = 16;
+pub const FILE_NOTIFY_CHANGE_LAST_ACCESS: u32 = 32;
+pub const FILE_NOTIFY_CHANGE_SECURITY: u32 = 256;
+pub const FILE_ACTION_ADDED: u32 = 1;
+pub const FILE_ACTION_REMOVED: u32 = 2;
+pub const FILE_ACTION_MODIFIED: u32 = 3;
+pub const FILE_ACTION_RENAMED_OLD_NAME: u32 = 4;
+pub const FILE_ACTION_RENAMED_NEW_NAME: u32 = 5;
+pub const FILE_CASE_PRESERVED_NAMES: u32 = 2;
+pub const FILE_UNICODE_ON_DISK: u32 = 4;
+pub const FILE_SUPPORTS_REPARSE_POINTS: u32 = 128;
+pub const FILE_SUPPORTS_HARD_LINKS: u32 = 4194304;
+pub const PIPE_TYPE_MESSAGE: u32 = 4;
+pub const PIPE_READMODE_MESSAGE: u32 = 2;
+pub const PIPE_NOWAIT: u32 = 1;
+pub const TokenUser: u32 = 1;
+pub const TokenGroups: u32 = 2;
+pub const TokenPrivileges: u32 = 3;
+pub const TokenOwner: u32 = 4;
+pub const TokenPrimaryGroup: u32 = 5;
+pub const TokenType: u32 = 8;
+pub const TokenSessionId: u32 = 12;
+pub const TokenElevationType: u32 = 18;
+pub const TokenElevation: u32 = 20;
+pub const TokenIntegrityLevel: u32 = 25;
+pub const TokenVirtualizationAllowed: u32 = 23;
+pub const TokenVirtualizationEnabled: u32 = 24;
+pub const TokenUIAccess: u32 = 26;
+pub const TokenIsAppContainer: u32 = 29;
+pub const TokenHasRestrictions: u32 = 21;
+pub const SE_DACL_PRESENT: u32 = 4;
+pub const SE_SELF_RELATIVE: u32 = 32768;
+pub const SE_FILE_OBJECT: u32 = 1;
+pub const WinWorldSid: u32 = 1;
+pub const WinInteractiveSid: u32 = 11;
+pub const WinAuthenticatedUserSid: u32 = 17;
+pub const WinLocalSystemSid: u32 = 22;
+pub const WinBuiltinAdministratorsSid: u32 = 26;
+pub const WinBuiltinUsersSid: u32 = 27;
+pub const WinLocalSid: u32 = 2;
+pub const PROC_THREAD_ATTRIBUTE_HANDLE_LIST: u32 = 131074;
+pub const PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE: u32 = 131094;
+pub const PROC_THREAD_ATTRIBUTE_PARENT_PROCESS: u32 = 131072;
+pub const JobObjectBasicAccountingInformation: u32 = 1;
+pub const JobObjectBasicLimitInformation: u32 = 2;
+pub const JobObjectExtendedLimitInformation: u32 = 9;
+pub const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 8192;
+pub const JOB_OBJECT_LIMIT_BREAKAWAY_OK: u32 = 2048;
+pub const JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK: u32 = 4096;
+pub const JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION: u32 = 1024;
+pub const TH32CS_SNAPPROCESS: u32 = 2;
+pub const CREATE_SUSPENDED: u32 = 4;
+pub const CREATE_WAITABLE_TIMER_MANUAL_RESET: u32 = 1;
+pub const CREATE_EVENT_MANUAL_RESET: u32 = 1;
+pub const CREATE_EVENT_INITIAL_SET: u32 = 2;
+pub const ENABLE_PROCESSED_INPUT: u32 = 1;
+pub const ENABLE_LINE_INPUT: u32 = 2;
+pub const ENABLE_ECHO_INPUT: u32 = 4;
+pub const ENABLE_WINDOW_INPUT: u32 = 8;
+pub const ENABLE_MOUSE_INPUT: u32 = 16;
+pub const ENABLE_QUICK_EDIT_MODE: u32 = 64;
+pub const ENABLE_VIRTUAL_TERMINAL_INPUT: u32 = 512;
+pub const SHIFT_PRESSED: u32 = 16;
+pub const LEFT_CTRL_PRESSED: u32 = 8;
+pub const LEFT_ALT_PRESSED: u32 = 2;
+pub const ENHANCED_KEY: u32 = 256;
+pub const KEY_EVENT: u32 = 1;
+pub const MOUSE_EVENT: u32 = 2;
+pub const WINDOW_BUFFER_SIZE_EVENT: u32 = 4;
+pub const FOCUS_EVENT: u32 = 16;
+pub const MOUSE_WHEELED: u32 = 4;
+pub const MOUSE_MOVED: u32 = 1;
+pub const STATUS_END_OF_FILE: u32 = 3221225489;
+pub const STATUS_PIPE_BROKEN: u32 = 3221225803;
+pub const STATUS_PIPE_DISCONNECTED: u32 = 3221225648;
+pub const STATUS_CANCELLED: u32 = 3221225760;
+pub const STATUS_BUFFER_OVERFLOW: u32 = 2147483653;
+pub const STATUS_SHARING_VIOLATION: u32 = 3221225539;
+pub const STATUS_DIRECTORY_NOT_EMPTY: u32 = 3221225729;
+pub const STATUS_DISK_FULL: u32 = 3221225599;
+pub const STATUS_BUFFER_TOO_SMALL: u32 = 3221225507;
+pub const STATUS_UNWIND_CONSOLIDATE: u32 = 2147483689;
+pub const STATUS_CONTROL_C_EXIT: u32 = 3221225786;
+pub const ComputerNameNetBIOS: u32 = 0;
+pub const ComputerNameDnsHostname: u32 = 1;
+pub const ComputerNameDnsDomain: u32 = 2;
+pub const ComputerNamePhysicalNetBIOS: u32 = 4;
+pub const ComputerNamePhysicalDnsHostname: u32 = 5;
+pub const ComputerNamePhysicalDnsDomain: u32 = 6;
+pub const ERROR_ACCESS_DENIED: u32 = 5;
+pub const ERROR_INVALID_HANDLE: u32 = 6;
+pub const ERROR_NOT_ENOUGH_MEMORY: u32 = 8;
+pub const ERROR_NO_MORE_FILES: u32 = 18;
+pub const ERROR_SHARING_VIOLATION: u32 = 32;
+pub const ERROR_FILE_EXISTS: u32 = 80;
+pub const ERROR_INVALID_PARAMETER: u32 = 87;
+pub const ERROR_DISK_FULL: u32 = 112;
+pub const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
+pub const ERROR_MOD_NOT_FOUND: u32 = 126;
+pub const ERROR_PROC_NOT_FOUND: u32 = 127;
+pub const ERROR_DIR_NOT_EMPTY: u32 = 145;
+pub const ERROR_ALREADY_EXISTS: u32 = 183;
+pub const ERROR_ENVVAR_NOT_FOUND: u32 = 203;
+pub const ERROR_DIRECTORY: u32 = 267;
+pub const ERROR_TIMEOUT: u32 = 1460;
+pub const ERROR_INVALID_ADDRESS: u32 = 487;
+pub const ERROR_NO_UNICODE_TRANSLATION: u32 = 1113;
+pub const ERROR_FILE_INVALID: u32 = 1006;
+pub const ERROR_REGISTRY_CORRUPT: u32 = 1015;
+pub const ERROR_NOT_OWNER: u32 = 288;
+pub const ERROR_TOO_MANY_POSTS: u32 = 298;
+pub const ERROR_NEGATIVE_SEEK: u32 = 131;
+pub const ERROR_PIPE_NOT_CONNECTED: u32 = 233;
+pub const WAIT_IO_COMPLETION: u32 = 192;
+pub const STATUS_PIPE_CLOSING: u32 = 3221225649;
+pub const STATUS_PENDING: u32 = 259;
+pub const STATUS_ACCESS_VIOLATION: u32 = 3221225477;
+pub const PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY: u32 = 131079;
+pub const KEY_READ: u32 = 131097;
 
 /// Each interface: its name, its id, and its functions after IUnknown's: what each takes (p an address, f a number with a point, 4 or 8 bytes) and gives.
 type Functions = &'static [(&'static str, &'static str, &'static str)];
@@ -590,4 +885,56 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("SAFEARRAYBOUND", 8, 8, &[("cElements", 0, 0), ("lLbound", 4, 4)]),
     ("SAFEARRAY", 32, 24, &[("cDims", 0, 0), ("fFeatures", 2, 2), ("cbElements", 4, 4), ("cLocks", 8, 8), ("pvData", 16, 12), ("rgsabound", 24, 16)]),
     ("MULTI_QI", 24, 12, &[("pIID", 0, 0), ("pItf", 8, 4), ("hr", 16, 8)]),
+    ("PROCESSENTRY32", 304, 296, &[("dwSize", 0, 0), ("cntUsage", 4, 4), ("th32ProcessID", 8, 8), ("th32DefaultHeapID", 16, 12), ("th32ModuleID", 24, 16), ("cntThreads", 28, 20), ("th32ParentProcessID", 32, 24), ("pcPriClassBase", 36, 28), ("dwFlags", 40, 32), ("szExeFile", 44, 36)]),
+    ("PROCESSENTRY32W", 568, 556, &[("dwSize", 0, 0), ("cntUsage", 4, 4), ("th32ProcessID", 8, 8), ("th32DefaultHeapID", 16, 12), ("th32ModuleID", 24, 16), ("cntThreads", 28, 20), ("th32ParentProcessID", 32, 24), ("pcPriClassBase", 36, 28), ("dwFlags", 40, 32), ("szExeFile", 44, 36)]),
+    ("OVERLAPPED", 32, 20, &[("Internal", 0, 0), ("InternalHigh", 8, 4), ("Anonymous", 16, 8), ("hEvent", 24, 16)]),
+    ("OVERLAPPED_ENTRY", 32, 16, &[("lpCompletionKey", 0, 0), ("lpOverlapped", 8, 4), ("Internal", 16, 8), ("dwNumberOfBytesTransferred", 24, 12)]),
+    ("SECURITY_ATTRIBUTES", 24, 12, &[("nLength", 0, 0), ("lpSecurityDescriptor", 8, 4), ("bInheritHandle", 16, 8)]),
+    ("SECURITY_DESCRIPTOR", 40, 20, &[("Revision", 0, 0), ("Sbz1", 1, 1), ("Control", 2, 2), ("Owner", 8, 4), ("Group", 16, 8), ("Sacl", 24, 12), ("Dacl", 32, 16)]),
+    ("TOKEN_USER", 16, 8, &[("User", 0, 0)]),
+    ("TOKEN_GROUPS", 24, 12, &[("GroupCount", 0, 0), ("Groups", 8, 4)]),
+    ("TOKEN_PRIVILEGES", 16, 16, &[("PrivilegeCount", 0, 0), ("Privileges", 4, 4)]),
+    ("SID_AND_ATTRIBUTES", 16, 8, &[("Sid", 0, 0), ("Attributes", 8, 4)]),
+    ("LUID_AND_ATTRIBUTES", 12, 12, &[("Luid", 0, 0), ("Attributes", 8, 8)]),
+    ("ACL", 8, 8, &[("AclRevision", 0, 0), ("Sbz1", 1, 1), ("AclSize", 2, 2), ("AceCount", 4, 4), ("Sbz2", 6, 6)]),
+    ("ACCESS_ALLOWED_ACE", 12, 12, &[("Header", 0, 0), ("Mask", 4, 4), ("SidStart", 8, 8)]),
+    ("SID", 12, 12, &[("Revision", 0, 0), ("SubAuthorityCount", 1, 1), ("IdentifierAuthority", 2, 2), ("SubAuthority", 8, 8)]),
+    ("WSADATA", 408, 400, &[("wVersion", 0, 0), ("wHighVersion", 2, 2), ("iMaxSockets", 4, 390), ("iMaxUdpDg", 6, 392), ("lpVendorInfo", 8, 396), ("szDescription", 16, 4), ("szSystemStatus", 273, 261)]),
+    ("ADDRINFOA", 48, 32, &[("ai_flags", 0, 0), ("ai_family", 4, 4), ("ai_socktype", 8, 8), ("ai_protocol", 12, 12), ("ai_addrlen", 16, 16), ("ai_canonname", 24, 20), ("ai_addr", 32, 24), ("ai_next", 40, 28)]),
+    ("ADDRINFOW", 48, 32, &[("ai_flags", 0, 0), ("ai_family", 4, 4), ("ai_socktype", 8, 8), ("ai_protocol", 12, 12), ("ai_addrlen", 16, 16), ("ai_canonname", 24, 20), ("ai_addr", 32, 24), ("ai_next", 40, 28)]),
+    ("HOSTENT", 32, 16, &[("h_name", 0, 0), ("h_aliases", 8, 4), ("h_addrtype", 16, 8), ("h_length", 18, 10), ("h_addr_list", 24, 12)]),
+    ("FD_SET", 520, 260, &[("fd_count", 0, 0), ("fd_array", 8, 4)]),
+    ("WSABUF", 16, 8, &[("len", 0, 0), ("buf", 8, 4)]),
+    ("WSAPOLLFD", 16, 8, &[("fd", 0, 0), ("events", 8, 4), ("revents", 10, 6)]),
+    ("LINGER", 4, 4, &[("l_onoff", 0, 0), ("l_linger", 2, 2)]),
+    ("WSANETWORKEVENTS", 44, 44, &[("lNetworkEvents", 0, 0), ("iErrorCode", 4, 4)]),
+    ("SOCKADDR_IN", 16, 16, &[("sin_family", 0, 0), ("sin_port", 2, 2), ("sin_addr", 4, 4), ("sin_zero", 8, 8)]),
+    ("SOCKADDR_IN6", 28, 28, &[("sin6_family", 0, 0), ("sin6_port", 2, 2), ("sin6_flowinfo", 4, 4), ("sin6_addr", 8, 8), ("Anonymous", 24, 24)]),
+    ("TIME_ZONE_INFORMATION", 172, 172, &[("Bias", 0, 0), ("StandardName", 4, 4), ("StandardDate", 68, 68), ("StandardBias", 84, 84), ("DaylightName", 88, 88), ("DaylightDate", 152, 152), ("DaylightBias", 168, 168)]),
+    ("DYNAMIC_TIME_ZONE_INFORMATION", 432, 432, &[("Bias", 0, 0), ("StandardName", 4, 4), ("StandardDate", 68, 68), ("StandardBias", 84, 84), ("DaylightName", 88, 88), ("DaylightDate", 152, 152), ("DaylightBias", 168, 168), ("TimeZoneKeyName", 172, 172), ("DynamicDaylightTimeDisabled", 428, 428)]),
+    ("INPUT_RECORD", 20, 20, &[("EventType", 0, 0), ("Event", 4, 4)]),
+    ("KEY_EVENT_RECORD", 16, 16, &[("bKeyDown", 0, 0), ("wRepeatCount", 4, 4), ("wVirtualKeyCode", 6, 6), ("wVirtualScanCode", 8, 8), ("uChar", 10, 10), ("dwControlKeyState", 12, 12)]),
+    ("MOUSE_EVENT_RECORD", 16, 16, &[("dwMousePosition", 0, 0), ("dwButtonState", 4, 4), ("dwControlKeyState", 8, 8), ("dwEventFlags", 12, 12)]),
+    ("CONSOLE_SCREEN_BUFFER_INFO", 22, 22, &[("dwSize", 0, 0), ("dwCursorPosition", 4, 4), ("wAttributes", 8, 8), ("srWindow", 10, 10), ("dwMaximumWindowSize", 18, 18)]),
+    ("CONSOLE_CURSOR_INFO", 8, 8, &[("dwSize", 0, 0), ("bVisible", 4, 4)]),
+    ("CHAR_INFO", 4, 4, &[("Char", 0, 0), ("Attributes", 2, 2)]),
+    ("FILE_BASIC_INFO", 40, 40, &[("CreationTime", 0, 0), ("LastAccessTime", 8, 8), ("LastWriteTime", 16, 16), ("ChangeTime", 24, 24), ("FileAttributes", 32, 32)]),
+    ("FILE_STANDARD_INFO", 24, 24, &[("AllocationSize", 0, 0), ("EndOfFile", 8, 8), ("NumberOfLinks", 16, 16), ("DeletePending", 20, 20), ("Directory", 21, 21)]),
+    ("FILE_NAME_INFO", 8, 8, &[("FileNameLength", 0, 0), ("FileName", 4, 4)]),
+    ("FILE_ATTRIBUTE_TAG_INFO", 8, 8, &[("FileAttributes", 0, 0), ("ReparseTag", 4, 4)]),
+    ("FILE_ID_INFO", 24, 24, &[("VolumeSerialNumber", 0, 0), ("FileId", 8, 8)]),
+    ("FILE_RENAME_INFO", 24, 16, &[("Anonymous", 0, 0), ("RootDirectory", 8, 4), ("FileNameLength", 16, 8), ("FileName", 20, 12)]),
+    ("FILE_DISPOSITION_INFO", 1, 1, &[("DeleteFile", 0, 0)]),
+    ("FILE_END_OF_FILE_INFO", 8, 8, &[("EndOfFile", 0, 0)]),
+    ("FILE_NOTIFY_INFORMATION", 16, 16, &[("NextEntryOffset", 0, 0), ("Action", 4, 4), ("FileNameLength", 8, 8), ("FileName", 12, 12)]),
+    ("WIN32_FIND_STREAM_DATA", 600, 600, &[("StreamSize", 0, 0), ("cStreamName", 8, 8)]),
+    ("WIN32_FIND_DATAW", 592, 592, &[("dwFileAttributes", 0, 0), ("ftCreationTime", 4, 4), ("ftLastAccessTime", 12, 12), ("ftLastWriteTime", 20, 20), ("nFileSizeHigh", 28, 28), ("nFileSizeLow", 32, 32), ("dwReserved0", 36, 36), ("dwReserved1", 40, 40), ("cFileName", 44, 44), ("cAlternateFileName", 564, 564)]),
+    ("WIN32_FIND_DATAA", 320, 320, &[("dwFileAttributes", 0, 0), ("ftCreationTime", 4, 4), ("ftLastAccessTime", 12, 12), ("ftLastWriteTime", 20, 20), ("nFileSizeHigh", 28, 28), ("nFileSizeLow", 32, 32), ("dwReserved0", 36, 36), ("dwReserved1", 40, 40), ("cFileName", 44, 44), ("cAlternateFileName", 304, 304)]),
+    ("JOBOBJECT_BASIC_ACCOUNTING_INFORMATION", 48, 48, &[("TotalUserTime", 0, 0), ("TotalKernelTime", 8, 8), ("ThisPeriodTotalUserTime", 16, 16), ("ThisPeriodTotalKernelTime", 24, 24), ("TotalPageFaultCount", 32, 32), ("TotalProcesses", 36, 36), ("ActiveProcesses", 40, 40), ("TotalTerminatedProcesses", 44, 44)]),
+    ("JOBOBJECT_BASIC_LIMIT_INFORMATION", 64, 48, &[("PerProcessUserTimeLimit", 0, 0), ("PerJobUserTimeLimit", 8, 8), ("LimitFlags", 16, 16), ("MinimumWorkingSetSize", 24, 20), ("MaximumWorkingSetSize", 32, 24), ("ActiveProcessLimit", 40, 28), ("Affinity", 48, 32), ("PriorityClass", 56, 36), ("SchedulingClass", 60, 40)]),
+    ("PEB", 712, 472, &[("Reserved1", 0, 0), ("BeingDebugged", 2, 2), ("Reserved2", 3, 3), ("Reserved3", 8, 4), ("Ldr", 24, 12), ("ProcessParameters", 32, 16), ("Reserved4", 40, 20), ("AtlThunkSListPtr", 64, 32), ("Reserved5", 72, 36), ("Reserved6", 80, 40), ("Reserved7", 88, 44), ("Reserved8", 96, 48), ("AtlThunkSListPtr32", 100, 52), ("Reserved9", 104, 56), ("Reserved10", 464, 236), ("PostProcessInitRoutine", 560, 332), ("Reserved11", 568, 336), ("Reserved12", 696, 464), ("SessionId", 704, 468)]),
+    ("RTL_USER_PROCESS_PARAMETERS", 128, 72, &[("Reserved1", 0, 0), ("Reserved2", 16, 16), ("ImagePathName", 96, 56), ("CommandLine", 112, 64)]),
+    ("UNICODE_STRING", 16, 8, &[("Length", 0, 0), ("MaximumLength", 2, 2), ("Buffer", 8, 4)]),
+    ("STARTUPINFOW", 104, 68, &[("cb", 0, 0), ("lpReserved", 8, 4), ("lpDesktop", 16, 8), ("lpTitle", 24, 12), ("dwX", 32, 16), ("dwY", 36, 20), ("dwXSize", 40, 24), ("dwYSize", 44, 28), ("dwXCountChars", 48, 32), ("dwYCountChars", 52, 36), ("dwFillAttribute", 56, 40), ("dwFlags", 60, 44), ("wShowWindow", 64, 48), ("cbReserved2", 66, 50), ("lpReserved2", 72, 52), ("hStdInput", 80, 56), ("hStdOutput", 88, 60), ("hStdError", 96, 64)]),
+    ("PROCESS_INFORMATION", 24, 16, &[("hProcess", 0, 0), ("hThread", 8, 4), ("dwProcessId", 16, 8), ("dwThreadId", 20, 12)]),
 ];

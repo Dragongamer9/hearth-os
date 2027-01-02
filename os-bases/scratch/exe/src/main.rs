@@ -5,6 +5,7 @@ mod win;
 mod com;
 mod console;
 mod access;
+mod cmd;
 mod cpp;
 mod crt;
 mod crt_more;
@@ -12,6 +13,8 @@ mod d3d10;
 mod devices;
 mod facts;
 mod fds;
+#[cfg(test)]
+mod laid_out;
 mod last;
 mod later;
 mod file;
@@ -57,5 +60,6 @@ fn main() {
         }
         return;
     }
+    if cmd::is_ours(&file) { cmd::start(&file, rest) }
     run::start(&file, rest);
 }

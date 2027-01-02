@@ -2,7 +2,7 @@
 
 use std::{collections::VecDeque, os::unix::fs::{MetadataExt, PermissionsExt}, path::PathBuf, sync::{atomic::{AtomicU32, AtomicUsize, Ordering::SeqCst}, Arc, Condvar, Mutex}, time::{Duration, Instant, SystemTime}};
 
-use crate::{file, k32::{self, other, Other, Thing}, path, run, sync, unwind, win::*};
+use crate::{facts, file, k32::{self, other, Other, Thing}, path, run, sync, unwind, win::*};
 
 // ---- other programs: only Windows ones that run the way this one does, so none can look at or stop anything else of yours
 struct Someone(u32);
@@ -14,9 +14,20 @@ pub fn id_of(h: Handle) -> u32 { other(h, |s: &Someone| s.0).unwrap_or(0) }
 pub fn ended_with(h: Handle) -> u32 { if id_of(h) != 0 && alive(id_of(h)) { 259 } else { 0 } }
 pub fn stop(h: Handle) -> i32 { match id_of(h) { 0 => 0, p if p == std::process::id() => run::end(1), p => if ours(p) { unsafe { (libc::kill(p as i32, libc::SIGKILL) == 0) as i32 } } else { set_error(err::DENIED); 0 } } }
 
+/// When one began and how long it has worked, in the system and by itself: in tenths of a microsecond.
+pub fn times(pid: u32) -> Option<[u64; 3]> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let f: Vec<&str> = stat.rsplit(") ").next()?.split(' ').collect();
+    let n = |i: usize| f.get(i)?.parse::<u64>().ok();
+    let one = 10_000_000 / unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as u64;
+    let up = unsafe { k32::GetTickCount64() } * 10_000;
+    Some([k32::filetime(SystemTime::now()).saturating_sub(up.saturating_sub(n(19)? * one)), n(12)? * one, n(11)? * one])
+}
 struct Shot { pid: u32, from: u32, threads: u32, name: String }
 struct Shots(Mutex<(Vec<Shot>, usize)>);
 impl Other for Shots {}
+/// Who started a Windows program from outside (the desktop, a terminal). Programs look for who started them, and take one that isn't there for one that's gone.
+fn outside(pid: u32) -> bool { !ours(pid) && everybody().iter().any(|s| s.pid == pid) }
 fn everybody() -> Vec<Shot> {
     let mut all: Vec<Shot> = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| {
         let pid: u32 = e.file_name().to_str()?.parse().ok()?;
@@ -27,6 +38,12 @@ fn everybody() -> Vec<Shot> {
         let name = String::from_utf8_lossy(line.split(|b| *b == 0).nth(1)?).rsplit(['/', '\\']).next()?.to_string();
         Some(Shot { pid, from: f.get(1)?.parse().ok()?, threads: f.get(17)?.parse().unwrap_or(1), name })
     }).collect();
+    // (what it's called on Linux says nothing to them: it's what Windows has in that place)
+    let mut more: Vec<u32> = all.iter().map(|s| s.from).filter(|f| *f > 1 && !all.iter().any(|s| s.pid == *f)).collect();
+    more.sort();
+    more.dedup();
+    let name = if unsafe { libc::isatty(0) } == 1 { "cmd.exe" } else { "explorer.exe" };
+    all.extend(more.into_iter().filter(|p| alive(*p)).map(|pid| Shot { pid, from: 0, threads: 1, name: name.into() }));
     all.sort_by_key(|s| s.pid);
     all
 }
@@ -180,8 +197,8 @@ fn pattern(how: &str, p: &k32::Parts) -> String {
 unsafe fn said(how: &str, t: *const k32::Parts, to: *mut u16, n: i32) -> i32 { let p = if t.is_null() { let mut p: k32::Parts = [0; 8]; k32::GetLocalTime(&mut p); p } else { t.read_unaligned() }; let v = w(&pattern(how, &p)); if n == 0 { return v.len() as i32 + 1 } if v.len() >= n as usize { set_error(err::ROOM); return 0 } put(&v, to, n as usize) as i32 + 1 }
 
 win! {
-    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle { if !alive(pid) { set_error(err::PARAMETER); return 0 } if !ours(pid) { set_error(err::DENIED); return 0 } k32::add(Thing::Other(Box::new(Someone(pid)))) }
-    fn CreateToolhelp32Snapshot(what: u32, pid: u32) -> Handle { if what & 2 == 0 { set_error(50); return BAD } k32::add(Thing::Other(Box::new(Shots(Mutex::new((everybody(), 0)))))) }
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle { if !alive(pid) { set_error(err::PARAMETER); return 0 } if !ours(pid) && !(access & !0x10_1000 == 0 && outside(pid)) { set_error(err::DENIED); return 0 } k32::add(Thing::Other(Box::new(Someone(pid)))) }
+    fn CreateToolhelp32Snapshot(what: u32, pid: u32) -> Handle { if what & 2 == 0 { set_error(facts::ERROR_NOT_SUPPORTED); return BAD } k32::add(Thing::Other(Box::new(Shots(Mutex::new((everybody(), 0)))))) }
     fn Process32First(h: Handle, to: *mut u8) -> i32 { shot(h, to, true, false) }
     fn Process32Next(h: Handle, to: *mut u8) -> i32 { shot(h, to, false, false) }
     fn Process32FirstW(h: Handle, to: *mut u8) -> i32 { shot(h, to, true, true) }
@@ -191,7 +208,7 @@ win! {
         let (a, b) = (libc::iovec { iov_base: to as _, iov_len: n }, libc::iovec { iov_base: from as _, iov_len: n });
         let k = libc::process_vm_readv(pid as i32, &a, 1, &b, 1, 0);
         if !got.is_null() { *got = k.max(0) as usize; }
-        if k == n as isize { 1 } else { set_error(299); 0 }
+        if k == n as isize { 1 } else { set_error(facts::ERROR_PARTIAL_COPY); 0 }
     }
     fn QueryFullProcessImageNameW(h: Handle, f: u32, to: *mut u16, n: *mut u32) -> i32 {
         let pid = if h == BAD { std::process::id() } else { k32::GetProcessId(h) };
@@ -213,14 +230,14 @@ win! {
     fn GetTimeZoneInformationForYear(year: u16, dynamic: usize, z: *mut u8) -> i32 { zone(Some(year as i32), z); 1 }
     // (DYNAMIC_TIME_ZONE_INFORMATION is the same with a name for the registry behind it)
     fn GetDynamicTimeZoneInformation(z: *mut u8) -> u32 { std::ptr::write_bytes(z.add(172), 0, 260); zone(None, z) }
-    fn SetSystemTime(t: usize) -> i32 { set_error(1314); 0 }
+    fn SetSystemTime(t: usize) -> i32 { set_error(facts::ERROR_PRIVILEGE_NOT_HELD); 0 }
     fn LocalFileTimeToFileTime(a: *const u64, b: *mut u64) -> i32 { let t = a.read_unaligned(); let mut g = 0u64; k32::FileTimeToLocalFileTime(a, &mut g); let by = g.wrapping_sub(t); let u = t.wrapping_sub(by); let mut g = 0u64; k32::FileTimeToLocalFileTime(&u, &mut g); b.write_unaligned(u.wrapping_add(t.wrapping_sub(g))); 1 }
     fn TzSpecificLocalTimeToSystemTime(z: usize, a: *const k32::Parts, b: *mut k32::Parts) -> i32 { let (mut f, mut u) = (0u64, 0u64); k32::SystemTimeToFileTime(a, &mut f); LocalFileTimeToFileTime(&f, &mut u); k32::FileTimeToSystemTime(&u, b) }
 
     fn CreateWaitableTimerExW(sec: usize, name: *const u16, flags: u32, access: u32) -> Handle { timer(flags & 1 != 0, wide(name)) }
     fn CreateWaitableTimerW(sec: usize, by_hand: i32, name: *const u16) -> Handle { timer(by_hand != 0, wide(name)) }
     fn CreateWaitableTimerA(sec: usize, by_hand: i32, name: *const u8) -> Handle { timer(by_hand != 0, narrow(name)) }
-    fn SetWaitableTimer(h: Handle, at: *const i64, every: i32, f: usize, with: usize, wake: i32) -> i32 { if f != 0 { set_error(50); return 0 } other(h, |t: &Timer| { *t.at.lock().unwrap() = Some(Instant::now() + until(at.read_unaligned())); t.every.store(every.max(0) as u32, SeqCst); sync::ring(); }).is_some() as i32 }
+    fn SetWaitableTimer(h: Handle, at: *const i64, every: i32, f: usize, with: usize, wake: i32) -> i32 { if f != 0 { set_error(facts::ERROR_NOT_SUPPORTED); return 0 } other(h, |t: &Timer| { *t.at.lock().unwrap() = Some(Instant::now() + until(at.read_unaligned())); t.every.store(every.max(0) as u32, SeqCst); sync::ring(); }).is_some() as i32 }
     fn SetWaitableTimerEx(h: Handle, at: *const i64, every: i32, f: usize, with: usize, why: usize, late: u32) -> i32 { SetWaitableTimer(h, at, every, f, with, 0) }
     fn CancelWaitableTimer(h: Handle) -> i32 { other(h, |t: &Timer| *t.at.lock().unwrap() = None).is_some() as i32 }
 
@@ -271,7 +288,7 @@ win! {
     fn AssignProcessToJobObject(h: Handle, program: Handle) -> i32 { let Some(t) = k32::get(program).filter(|t| matches!(**t, Thing::Program(_))) else { set_error(if program == BAD { err::DENIED } else { err::HANDLE }); return 0 }; other(h, |j: &Team| j.all.lock().unwrap().push(t)).is_some() as i32 }
     fn TerminateJobObject(h: Handle, code: u32) -> i32 { other(h, Team::stop).is_some() as i32 }
     // Of its limits only "they all end when it's closed" is one we have.
-    fn SetInformationJobObject(h: Handle, kind: u32, from: *const u32, n: u32) -> i32 { if !matches!(kind, 2 | 9) { set_error(50); return 0 } let limits = *from.add(4); if limits & !0x2c00 != 0 { set_error(50); return 0 } other(h, |j: &Team| j.together.store(limits & 0x2000 != 0, SeqCst)).is_some() as i32 }
+    fn SetInformationJobObject(h: Handle, kind: u32, from: *const u32, n: u32) -> i32 { if !matches!(kind, 2 | 9) { set_error(facts::ERROR_NOT_SUPPORTED); return 0 } let limits = *from.add(4); if limits & !0x2c00 != 0 { set_error(facts::ERROR_NOT_SUPPORTED); return 0 } other(h, |j: &Team| j.together.store(limits & 0x2000 != 0, SeqCst)).is_some() as i32 }
     fn QueryInformationJobObject(h: Handle, kind: u32, to: *mut u64, n: u32, got: *mut u32) -> i32 {
         if kind != 1 || n < 48 { set_error(if kind == 1 { 24 } else { 50 }); return 0 }
         let Some((used, all, on)) = other(h, |j: &Team| { let a = j.all.lock().unwrap(); a.iter().fold(([0u64; 2], a.len(), 0), |mut s, t| { if let Thing::Program(p) = &**t { let u = p.used(); s.0[0] += u[0]; s.0[1] += u[1]; s.2 += !p.ended() as usize; } s }) }) else { return 0 };
@@ -283,7 +300,7 @@ win! {
     fn GetLargePageMinimum() -> usize { 0 }
     fn InitializeProcThreadAttributeList(l: usize, n: u32, f: u32, size: *mut usize) -> i32 { let need = 48 + n as usize * 24; let had = *size; *size = need; if l == 0 || had < need { set_error(err::ROOM); return 0 } std::ptr::write_bytes(l as *mut u8, 0, need); 1 }
     // (which handles the other program gets, and who started it: here it gets those that are for it anyway)
-    fn UpdateProcThreadAttribute(l: usize, f: u32, what: usize, v: usize, n: usize, a: usize, b: usize) -> i32 { if matches!(what, 0x20002 | 0x20007) { 1 } else { set_error(50); 0 } }
+    fn UpdateProcThreadAttribute(l: usize, f: u32, what: usize, v: usize, n: usize, a: usize, b: usize) -> i32 { if matches!(what, 0x20002 | 0x20007) { 1 } else { set_error(facts::ERROR_NOT_SUPPORTED); 0 } }
     fn DeleteProcThreadAttributeList(l: usize) {}
     fn AddVectoredExceptionHandler(first: u32, f: Back) -> usize { unwind::first_word(f, first != 0) }
     fn RemoveVectoredExceptionHandler(f: usize) -> u32 { unwind::no_first_word(f) as u32 }
@@ -301,7 +318,7 @@ win! {
     fn EnumSystemLocalesW(f: extern "win64" fn(*const u16) -> i32, k: u32) -> i32 { f(w("00000409\0").as_ptr()); 1 }
     fn CompareStringA(l: u32, f: u32, a: *const u8, n: i32, b: *const u8, m: i32) -> i32 { let t = |p: *const u8, n: i32| w(&if n < 0 { narrow(p) } else { String::from_utf8_lossy(std::slice::from_raw_parts(p, n as usize)).into_owned() }); let (a, b) = (t(a, n), t(b, m)); k32::CompareStringW(l, f, a.as_ptr(), a.len() as i32, b.as_ptr(), b.len() as i32) }
     fn VerifyVersionInfoA(p: usize, t: u32, m: u64) -> i32 { k32::VerifyVersionInfoW(p, t, m) }
-    fn GetComputerNameExW(k: u32, to: *mut u16, n: *mut u32) -> i32 { let v = w(&if matches!(k, 0 | 4) { k32::env_get("COMPUTERNAME").unwrap_or_default() } else if matches!(k, 2 | 6) { String::new() } else { std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default().trim().to_string() }); let room = *n as usize; if v.len() >= room { *n = v.len() as u32 + 1; set_error(234); return 0 } *n = put(&v, to, room); 1 }
+    fn GetComputerNameExW(k: u32, to: *mut u16, n: *mut u32) -> i32 { let v = w(&if matches!(k, 0 | 4) { k32::env_get("COMPUTERNAME").unwrap_or_default() } else if matches!(k, 2 | 6) { String::new() } else { std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default().trim().to_string() }); let room = *n as usize; if v.len() >= room { *n = v.len() as u32 + 1; set_error(facts::ERROR_MORE_DATA); return 0 } *n = put(&v, to, room); 1 }
     fn GetUserProfileDirectoryW(token: Handle, to: *mut u16, n: *mut u32) -> i32 { let v = w(&format!("C:\\Users\\{}", path::places().user)); let room = *n as usize; *n = v.len() as u32 + 1; if v.len() >= room || to.is_null() { set_error(err::ROOM); return 0 } put(&v, to, room); 1 }
     fn ProcessPrng(p: usize, n: usize) -> i32 { crate::more::BCryptGenRandom(0, p, n as u32, 0); 1 }
 
@@ -311,17 +328,17 @@ win! {
     fn GetCompressedFileSizeW(n: *const u16, high: *mut u32) -> u32 { let p = path::real(&wide(n)); match std::fs::metadata(&p) { Ok(m) => { let s = m.blocks() * 512; if !high.is_null() { *high = (s >> 32) as u32; } set_error(0); s as u32 } Err(e) => { file::done(&p, Err(e)); u32::MAX } } }
     fn GetCompressedFileSizeA(n: *const u8, high: *mut u32) -> u32 { let mut v = w(&narrow(n)); v.push(0); GetCompressedFileSizeW(v.as_ptr(), high) }
     // (streams beside a file's own aren't a thing here: every file has just the one)
-    fn FindFirstStreamW(n: *const u16, l: u32, to: *mut u8, f: u32) -> Handle { let p = path::real(&wide(n)); match std::fs::metadata(&p) { Ok(m) if m.is_file() => { *(to as *mut u64) = m.len(); put(&w("::$DATA"), to.add(8) as *mut u16, 296); k32::add(Thing::Other(Box::new(Volumes(Mutex::new(0))))) } Ok(_) => { set_error(38); BAD } Err(e) => { file::done(&p, Err(e)); BAD } } }
-    fn FindNextStreamW(h: Handle, to: usize) -> i32 { set_error(38); 0 }
+    fn FindFirstStreamW(n: *const u16, l: u32, to: *mut u8, f: u32) -> Handle { let p = path::real(&wide(n)); match std::fs::metadata(&p) { Ok(m) if m.is_file() => { *(to as *mut u64) = m.len(); put(&w("::$DATA"), to.add(8) as *mut u16, 296); k32::add(Thing::Other(Box::new(Volumes(Mutex::new(0))))) } Ok(_) => { set_error(facts::ERROR_HANDLE_EOF); BAD } Err(e) => { file::done(&p, Err(e)); BAD } } }
+    fn FindNextStreamW(h: Handle, to: usize) -> i32 { set_error(facts::ERROR_HANDLE_EOF); 0 }
     fn DeviceIoControl(h: Handle, what: u32, from: usize, n: u32, to: *mut u8, room: u32, got: *mut u32, o: usize) -> i32 { file::with(h, 0, |f| match what {
         // where a link leads: REPARSE_DATA_BUFFER
         0x900a8 => {
-            let Ok(t) = std::fs::read_link(&f.path) else { set_error(4390); return 0 };
+            let Ok(t) = std::fs::read_link(&f.path) else { set_error(facts::ERROR_NOT_A_REPARSE_POINT); return 0 };
             let rel = t.is_relative();
             let shown = if rel { t.to_string_lossy().replace('/', "\\") } else { path::show(&t) };
             let (a, b) = (w(&if rel { shown.clone() } else { format!("\\??\\{shown}") }), w(&shown));
             let (al, bl) = (a.len() * 2, b.len() * 2);
-            if room as usize <= 20 + al + bl { set_error(234); return 0 }
+            if room as usize <= 20 + al + bl { set_error(facts::ERROR_MORE_DATA); return 0 }
             *(to as *mut u32) = 0xa000_000c;
             let head = to as *mut u16;
             for (i, v) in [12 + al + bl, 0, 0, al, al, bl].into_iter().enumerate() { *head.add(2 + i) = v as u16; }
@@ -333,7 +350,7 @@ win! {
         }
         // (a file with holes is an ordinary one on Linux)
         0x900c4 => { if !got.is_null() { *got = 0; } 1 }
-        _ => { set_error(1); 0 }
+        _ => { set_error(facts::ERROR_INVALID_FUNCTION); 0 }
     }) }
 
     fn GetDiskFreeSpaceExA(n: *const u8, a: *mut u64, b: *mut u64, c: *mut u64) -> i32 { let mut v = w(&narrow(n)); v.push(0); file::GetDiskFreeSpaceExW(v.as_ptr(), a, b, c) }
@@ -354,8 +371,8 @@ win! {
     fn GetVolumePathNameW(n: *const u16, to: *mut u16, room: u32) -> i32 { let v = path::whole(&wide(n)); if room < 4 { set_error(err::ROOM); return 0 } put(&w(&v[..3]), to, room as usize); 1 }
     fn GetVolumeNameForVolumeMountPointW(n: *const u16, to: *mut u16, room: u32) -> i32 { let v = path::whole(&wide(n)); let l = v.chars().next().unwrap_or('C'); if v.len() > 3 || !letters().contains(&l) { set_error(err::NOT_FOUND); return 0 } (put(&w(&volume(l)), to, room as usize) < room) as i32 }
     fn GetVolumeNameForVolumeMountPointA(n: *const u8, to: *mut u8, room: u32) -> i32 { let v = path::whole(&narrow(n)); let l = v.chars().next().unwrap_or('C'); if v.len() > 3 || !letters().contains(&l) { set_error(err::NOT_FOUND); return 0 } (put(volume(l).as_bytes(), to, room as usize) < room) as i32 }
-    fn GetVolumePathNamesForVolumeNameW(n: *const u16, to: *mut u16, room: u32, need: *mut u32) -> i32 { let Some(l) = letter_of(&wide(n)) else { set_error(err::NOT_FOUND); return 0 }; if !need.is_null() { *need = 5; } if room < 5 { set_error(234); return 0 } put(&w(&format!("{l}:\\\0")), to, room as usize); 1 }
-    fn GetVolumePathNamesForVolumeNameA(n: *const u8, to: *mut u8, room: u32, need: *mut u32) -> i32 { let Some(l) = letter_of(&narrow(n)) else { set_error(err::NOT_FOUND); return 0 }; if !need.is_null() { *need = 5; } if room < 5 { set_error(234); return 0 } put(format!("{l}:\\\0").as_bytes(), to, room as usize); 1 }
+    fn GetVolumePathNamesForVolumeNameW(n: *const u16, to: *mut u16, room: u32, need: *mut u32) -> i32 { let Some(l) = letter_of(&wide(n)) else { set_error(err::NOT_FOUND); return 0 }; if !need.is_null() { *need = 5; } if room < 5 { set_error(facts::ERROR_MORE_DATA); return 0 } put(&w(&format!("{l}:\\\0")), to, room as usize); 1 }
+    fn GetVolumePathNamesForVolumeNameA(n: *const u8, to: *mut u8, room: u32, need: *mut u32) -> i32 { let Some(l) = letter_of(&narrow(n)) else { set_error(err::NOT_FOUND); return 0 }; if !need.is_null() { *need = 5; } if room < 5 { set_error(facts::ERROR_MORE_DATA); return 0 } put(format!("{l}:\\\0").as_bytes(), to, room as usize); 1 }
     fn FindFirstVolumeW(to: *mut u16, n: u32) -> Handle { put(&w(&volume(letters()[0])), to, n as usize); k32::add(Thing::Other(Box::new(Volumes(Mutex::new(1))))) }
     fn FindFirstVolumeA(to: *mut u8, n: u32) -> Handle { put(volume(letters()[0]).as_bytes(), to, n as usize); k32::add(Thing::Other(Box::new(Volumes(Mutex::new(1))))) }
     fn FindNextVolumeW(h: Handle, to: *mut u16, n: u32) -> i32 { match other(h, |v: &Volumes| { let mut i = v.0.lock().unwrap(); *i += 1; letters().get(*i - 1).copied() }) { Some(Some(l)) => { put(&w(&volume(l)), to, n as usize); 1 } Some(None) => { set_error(err::NO_MORE); 0 } None => 0 } }

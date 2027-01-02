@@ -160,10 +160,13 @@ pub unsafe fn turn(h: usize, r: Raw) {
             msg::made(to, m, vk as usize, b);
         }
         Raw::Active(on) => {
+            KEYS.store(if on { h } else { 0 }, std::sync::atomic::Ordering::SeqCst);
             if on {
                 // (a dialog that waits for an answer keeps the keys)
                 let to = if w(h, |w| w.style & WS_DISABLED != 0).unwrap_or(false) { us(|u| u.tops.iter().copied().find(|d| u.wins[d].owner == h && u.wins[d].open && u.wins[d].style & WS_DISABLED == 0)).unwrap_or(h) } else { h };
                 activate(to, false);
+                let back = std::mem::take(&mut *BACK.lock());
+                if back.0 == h && to == h { give_back(h, back.1); }
             } else {
                 for k in M.lock().keys.iter_mut().enumerate().filter(|k| k.0 > 6) { *k.1 &= 1; }
                 show_cues(false);
@@ -231,6 +234,13 @@ pub unsafe fn activate(h: usize, by_click: bool) -> bool {
     if f != 0 && top_of(f) != h { focus(h); }
     true
 }
+/// The window the desktop gives the keys to now, and one that had to let them go for a window of the desktop's own, with what in it had them.
+static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static BACK: super::Lock<(usize, usize)> = super::Lock::new((0, 0));
+/// After a window of the desktop's own that `h` waited for: the keys go where they were, now or as soon as the desktop gives them back. (they may have come
+/// while `h` was still turned off, and then nobody took them)
+pub unsafe fn resumed(h: usize, had: usize) { if KEYS.load(std::sync::atomic::Ordering::SeqCst) == h { activate(h, false); give_back(h, had); } else { *BACK.lock() = (h, had); } }
+unsafe fn give_back(h: usize, had: usize) { if had != 0 && exists(had) && top_of(had) == h && us(|u| u.active) == h { focus(had); } }
 pub unsafe fn next_active(h: usize) {
     let next = us(|u| { let o = u.wins.get(&h).map_or(0, |w| w.owner); let good = |t: usize| t != h && u.wins.get(&t).is_some_and(|w| w.style & (WS_VISIBLE | WS_DISABLED) == WS_VISIBLE && !w.popup); if good(o) { o } else { u.tops.iter().copied().find(|t| good(*t)).unwrap_or(0) } });
     if next != 0 { activate(next, false); } else { inactive(h, 0); }

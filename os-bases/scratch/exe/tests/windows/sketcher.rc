@@ -38,6 +38,7 @@ BEGIN
 END
 1 ACCELERATORS
 BEGIN
+    "O", ID_OPEN, VIRTKEY, CONTROL
   "N", ID_NEW, VIRTKEY, CONTROL
   "S", ID_SAVE, VIRTKEY, CONTROL
   "S", ID_SAVEAS, VIRTKEY, CONTROL, SHIFT
@@ -80,6 +81,7 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "ProductName", "Sketcher"
+      VALUE "FileDescription", "Sketcher, a drawing program"
     END
   END
   BLOCK "VarFileInfo"
