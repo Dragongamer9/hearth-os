@@ -4,6 +4,7 @@
 use std::{collections::VecDeque, fs::File, io::Write, os::{fd::AsRawFd, unix::fs::{MetadataExt, OpenOptionsExt}}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 mod dinput;
+pub mod heard;
 mod joy;
 pub mod xinput;
 

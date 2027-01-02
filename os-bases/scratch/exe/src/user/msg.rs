@@ -11,7 +11,8 @@ use crate::{gdi, gdi::region::{Point, Rect}, sync, win::*};
 pub struct Msg { pub h: usize, pub m: u32, pub pad: u32, pub a: usize, pub b: isize, pub time: u32, pub x: i32, pub y: i32, pub pad2: u32 }
 
 /// What the desktop says happened, not yet a message.
-pub enum Raw { Key { code: u32, down: bool, again: bool, base: u32, text: String, caps: bool, num: bool }, Move(i32, i32), Left, Button(u32, bool), Wheel(i32, bool), Active(bool), Sized { w: i32, h: i32, serial: u32, states: u32 }, Placed(i32, i32), Gone, Scale(u32), Close, Files((i32, i32), Vec<std::path::PathBuf>), Copied, Colors }
+pub enum Raw { Key { code: u32, down: bool, again: bool, base: u32, text: String, caps: bool, num: bool }, Move(i32, i32), /// how far it went, while it stands still for the desktop
+    By(i32, i32), Left, Button(u32, bool), Wheel(i32, bool), Active(bool), Sized { w: i32, h: i32, serial: u32, states: u32 }, Placed(i32, i32), Gone, Scale(u32), Close, Files((i32, i32), Vec<std::path::PathBuf>), Copied, Colors }
 
 pub struct Sent { h: usize, m: u32, a: usize, b: isize, wide: bool, done: AtomicBool, result: AtomicIsize, then: usize, with: usize }
 #[derive(Clone)]
@@ -31,13 +32,18 @@ pub fn now() -> u32 { unsafe { crate::k32::GetTickCount() } }
 fn now64() -> u64 { unsafe { crate::k32::GetTickCount64() } }
 
 pub fn raw(h: usize, r: Raw) {
+    crate::pad::heard::hear(h, &r);
+    super::raw::hear(&r);
     let Some(t) = w(h, |w| w.thread) else { return };
     queue(t).add(|q| {
         // (only where the mouse is now counts, not every step on the way)
         if let (Raw::Move(..), Some((h2, Raw::Move(..)))) = (&r, q.raw.back()) { if *h2 == h { q.raw.pop_back(); } }
+        if let (Raw::By(x, y), Some((h2, Raw::By(x2, y2)))) = (&r, q.raw.back_mut()) { if *h2 == h { *x2 += x; *y2 += y; return } }
         q.raw.push_back((h, r));
     });
 }
+/// How far the mouse itself went, wherever its pointer is.
+pub fn went(x: i32, y: i32) { crate::pad::heard::went(x, y); super::raw::went(x, y); }
 pub fn to_all(r: Raw) {
     // (once for each thread that has windows)
     let all: Vec<usize> = us(|u| { let mut seen = Vec::new(); u.tops.iter().filter(|h| { let t = u.wins[h].thread; let new = !seen.contains(&t); seen.push(t); new }).copied().collect() });

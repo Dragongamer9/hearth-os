@@ -272,6 +272,7 @@ pub fn command(file: &std::path::Path, line: &str, env: &[(String, String)]) -> 
     let (file, line) = crate::cmd::line_for(file, line).unwrap_or_else(|| (file.into(), line.into()));
     let mut c = std::process::Command::new(std::env::current_exe()?);
     c.arg(&file).args(run::apart(&line).iter().skip(1)).env(run::LINE, &line).env_remove(crate::file::LEFT).env_remove(crate::fds::FDS);
+    if crate::access::chief() { c.env(crate::access::CHIEF, "1"); }
     if let Ok(s) = std::env::var("BRACKHORN_SPACE") { c.env("BRACKHORN_SPACE", s); } else { c.env("BRACKHORN_SPACE", path::real("C:\\").parent().unwrap_or(std::path::Path::new("/"))); }
     let good = |k: &str, v: &str| !k.is_empty() && !k.contains(['=', '\0']) && !v.contains('\0');
     // (Linux' own PATH stays what it is. Linux takes no more than 128 KB for one of these, which is four times what Windows takes for all)
