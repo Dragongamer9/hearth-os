@@ -81,7 +81,7 @@ fn parts(h: usize, i: i32, text: &str, set_in: i32) -> Seen {
     get(h, |l| {
         let (gap, f) = (look::scaled(4), font_of(l.font));
         let mark = if l.marks != 0 { images::size(l.marks).0 } else if l.ex & LVS_EX_CHECKBOXES != 0 { look::scaled(16) } else { 0 };
-        let n = f.width(&w(text));
+        let n = f.width(&u(text));
         if report(l) {
             let (hh, places) = (head_high(h, l), header::places(l.head));
             let y = hh + (i - l.top) * l.row;
