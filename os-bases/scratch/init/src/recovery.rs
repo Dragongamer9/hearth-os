@@ -100,6 +100,11 @@ fn system(id: &str) -> R<Sys> {
     systems().into_iter().find(|s| s.id() == id).ok_or("that Brackhorn isn't there any more: go back and look again".into())
 }
 
+/// The Brackhorn on this disk ("nvme0n1"), as the other commands call it.
+pub fn id_on(disk: &str) -> Option<String> {
+    systems().into_iter().find(|s| s.disk == disk).map(|s| s.id())
+}
+
 /// Runs something that writes to that drive: unlocked for as long, with everything else keeping off it.
 fn writing<T>(s: &Sys, f: impl FnOnce() -> R<T>) -> R<T> {
     let _ = std::fs::write(install::BUSY, &s.disk);

@@ -39,6 +39,14 @@ const LEFT: u64 = 10 * GIB;
 
 /// Without a USB stick: the setup starts from the drive, in memory.
 pub mod memory;
+/// What the app on Hearth OS asks for, as root.
+pub mod desk;
+
+/// The system whose programs decide what comes along: the one this runs in, or (on Hearth OS, before Brackhorn is there) a list of Brackhorn's own.
+static HAS: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+fn brackhorns() -> &'static Path {
+    HAS.get().map_or(Path::new("/"), PathBuf::as_path)
+}
 
 const AT: &str = "/run/hearth/move";
 /// At the top of the btrfs, where neither system looks: the picture of the home folders from before, and how the drive was.
@@ -499,7 +507,7 @@ const DECKY: &str = "usr/lib/hearth-decky/PluginLoader";
 
 /// Things on it that Brackhorn has nothing for yet, as (what's in the way, what only doesn't come along, the server apps).
 fn what_stays(top: &Path, var: &Path, b: &Brought) -> (Vec<String>, Vec<Value>, Vec<Value>) {
-    let sys = Path::new("/");
+    let sys = brackhorns();
     let (mut stops, mut stays) = (Vec::new(), Vec::new());
     let some = |p: PathBuf| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
     let (mut server, mut apps) = (Vec::new(), Vec::new());
@@ -666,7 +674,7 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 b.etc = dep.join("etc");
                 v["server"] = b.server.names().into_iter().map(|(n, bytes)| json!({"name": n, "bytes": bytes})).collect();
                 // (what Brackhorn itself has under those numbers is said before anything is changed)
-                let mut own = ["passwd", "group", "shadow"].map(|f| std::fs::read_to_string(Path::new("/etc").join(f)).unwrap_or_default());
+                let mut own = ["passwd", "group", "shadow"].map(|f| std::fs::read_to_string(brackhorns().join("etc").join(f)).unwrap_or_default());
                 let [p, g, s] = &mut own;
                 if let Err(e) = b.server.accounts(p, g, s) {
                     stops.push(format!("{e}."));
@@ -720,8 +728,8 @@ fn look_at(o: &Old, all: bool) -> (Value, R<Brought>) {
                 Ok(b) => {
                     v["people"] = b.people.iter().map(|p| json!({"name": p.name, "full": p.full, "admin": p.admin})).collect();
                     let homes = || b.people.iter().map(|p| at.join("home").join(&p.name));
-                    let decky = if has(Path::new("/"), &[DECKY]) { homes().map(|h| plugins(&h)).sum() } else { 0 };
-                    let apps: usize = homes().map(|h| store_apps(&h, Path::new("/")).0).sum();
+                    let decky = if has(brackhorns(), &[DECKY]) { homes().map(|h| plugins(&h)).sum() } else { 0 };
+                    let apps: usize = homes().map(|h| store_apps(&h, brackhorns()).0).sum();
                     v["comes"] = json!({"deckyPlugins": decky, "storeApps": apps, "name": b.host, "timezone": b.timezone, "networks": b.wifi, "bluetooth": b.bluetooth, "printers": b.printers, "flathubApps": b.held.len(), "browser": homes().any(|h| h.join(".local/share/nimbus/hearth-browser").is_dir()), "flathub": b.home.as_ref().is_some_and(|h| h.flatpak.is_some()), "files": true});
                 }
                 Err(e) => stops.push(format!("{}{}.", e[..1].to_uppercase(), &e[1..])),

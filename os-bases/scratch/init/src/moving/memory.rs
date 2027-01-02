@@ -71,7 +71,7 @@ fn note(dir: &Path, name: &str, v: &Value) -> R<()> {
 }
 
 /// The Hearth OS this runs on.
-fn own() -> R<Old> {
+pub(super) fn own() -> R<Old> {
     if slots::our_disk().is_some_and(|_| Path::new("/boot/efi/hearth").is_dir()) {
         return Err("this PC runs Brackhorn already".into());
     }
@@ -92,6 +92,26 @@ pub fn offered(list: &Value) -> Option<(crate::update::System, crate::update::Wh
     all.reduce(|a, b| if crate::layers::newer(&b.1.version, &a.1.version) { b } else { a }).map(|(start, s)| (s, start))
 }
 
+/// The Store's list, its signature and the key to check it with. `folder`: from there (catalog.json and catalog.json.sig), not the web.
+pub fn list(folder: Option<&Path>) -> R<(Vec<u8>, String, [u8; 32])> {
+    let at = folder.unwrap_or(Path::new("/run/hearth"));
+    let list = at.join("catalog.json");
+    if folder.is_none() {
+        std::fs::create_dir_all(at).map_err(e2s)?;
+        for end in ["", ".sig"] {
+            let (url, to) = (format!("https://hearthos.fun/store/catalog.json{end}"), format!("{}{end}", list.display()));
+            let ok = std::process::Command::new("curl").args(["-fsSL", "--proto", "=https", "--connect-timeout", "20", "--max-filesize", "4000000", "-o", &to, &url]).status().is_ok_and(|s| s.success());
+            if !ok {
+                return Err("the Store's list couldn't be got: check the internet connection and try again".into());
+            }
+        }
+    }
+    let text = std::fs::read(&list).map_err(|e| format!("the Store's list can't be read: {e}"))?;
+    let sig = std::fs::read_to_string(format!("{}.sig", list.display())).map_err(|_| "the Store's list has no signature")?;
+    let key = std::fs::read_to_string(crate::update::KEY).ok().and_then(|t| crate::update::read_key(&t)).ok_or("this PC has no key to check downloads with")?;
+    Ok((text, sig, key))
+}
+
 /// Gets it into `dir`, going on from what's there. The list is looked at first: only what Brackhorn's own key signed is ever got. `{"offer": ...}` is said without `go`.
 pub fn get(dir: &Path, text: &[u8], sig: &str, key: &[u8; 32], from: &crate::update::From, go: bool) -> R<Value> {
     let list = crate::update::read_list(text, sig, key)?;
@@ -102,12 +122,27 @@ pub fn get(dir: &Path, text: &[u8], sig: &str, key: &[u8; 32], from: &crate::upd
     if !go {
         return Ok(said);
     }
+    get_telling(dir, text, sig, key, from, &mut |n, all| stage("download", n as f64 * 100.0 / all as f64, "Downloading Brackhorn"))
+}
+
+/// All of it; `tell` hears how many bytes of how many are there.
+pub fn get_telling(dir: &Path, text: &[u8], sig: &str, key: &[u8; 32], from: &crate::update::From, tell: &mut dyn FnMut(u64, u64)) -> R<Value> {
+    let said = get(dir, text, sig, key, from, false)?;
+    let Some((s, start)) = offered(&crate::update::read_list(text, sig, key)?) else { return Ok(said) };
+    let sys = s.files.iter().find(|f| f.name == "system.sqfs").ok_or("the list has no system in it")?;
+    let all = sys.size + start.size;
     std::fs::create_dir_all(dir).map_err(e2s)?;
-    // (what's left of another version's isn't gone on with: every piece is known by its number)
-    let tell = |n: u64| stage("download", n as f64 * 100.0 / all as f64, "Downloading Brackhorn");
+    // (what's left of another version's isn't gone on with)
+    let of = dir.join("of");
+    if std::fs::read_to_string(&of).ok().as_deref() != Some(&start.sha256) {
+        for e in std::fs::read_dir(dir).map_err(e2s)?.flatten().filter(|e| ["system.sqfs", START].iter().any(|n| e.file_name().to_string_lossy().starts_with(n))) {
+            let _ = std::fs::remove_file(e.path());
+        }
+        std::fs::write(&of, &start.sha256).map_err(e2s)?;
+    }
     let mut before = 0;
     for w in [&start, sys] {
-        crate::update::get_whole(dir, w, from, &mut |n| tell(before + n))?;
+        crate::update::get_whole(dir, w, from, &mut |n| tell(before + n, all))?;
         before += w.size;
     }
     Ok(said)
@@ -223,6 +258,27 @@ pub fn asked() -> R<Value> {
     let next = install::firmware_get("BootNext").and_then(|b| install::numbers(&b).first().copied()).and_then(|n| install::firmware_get(&format!("Boot{n:04X}"))).is_some_and(|b| is_setup(&b));
     // (started and never said how it went: the power went, or it stopped answering)
     Ok(json!({"ready": next && place.join(PLAN).exists(), "stopped": !next && said.is_null() && place.join(PLAN).exists(), "result": said, "state": Open::top(&o.dev, false).map(|t| how_far(&o, &t.0)).unwrap_or("")}))
+}
+
+/// Brackhorn is beside this one already: the next start is its, once.
+pub fn once() -> R<Value> {
+    let o = own()?;
+    if Open::top(&o.dev, false).map(|t| how_far(&o, &t.0))? != "beside" {
+        return Err("Brackhorn isn't on this PC".into());
+    }
+    let r = once_more(&o)?;
+    if r["entry"] == true { Ok(r) } else { Err("this PC's start-up list can't be changed".into()) }
+}
+
+/// Did Brackhorn get as far as the screen, in any of its last starts? It writes that down with its own log. None: it can't be told.
+pub fn came_up() -> Option<bool> {
+    let o = own().ok()?;
+    let p = o.table.parts().into_iter().find(|p| p.name == "HEARTH-DATA")?;
+    let at = PathBuf::from("/run/hearth/setup-data");
+    std::fs::create_dir_all(&at).ok()?;
+    mount(&gpt::part_dev(&format!("/dev/{}", o.disk), p.number), &at.to_string_lossy(), "ext4", libc::MS_RDONLY, keep::leave_alone("ext4")).ok()?;
+    let at = Open(at, true);
+    Some(std::fs::read_dir(at.0.join("system/log")).into_iter().flatten().flatten().any(|d| d.path().join("up").exists()))
 }
 
 /// The move, in the start from memory.

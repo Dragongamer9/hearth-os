@@ -1,0 +1,27 @@
+# "Update to Brackhorn", the app on Hearth OS that moves a PC to Brackhorn without a USB stick (the owner's boards 100 to 106, Jan 1, 2027).
+# What it does to the PC is hearth-move's (../init/src/moving/desk.rs). It looks like the installer and uses its pictures, letters and colours.
+[package]
+name = "brackhorn-update"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+edition = "2021"
+description = "Update a PC with Hearth OS to Brackhorn"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[dependencies]
+hearth-ui = { path = "../../../hosts/hearth-ui" }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "wayland", "x11", "canvas", "crisp", "smol", "advanced", "image"] }
+serde_json = "1"
+futures = "0.3"
+libc = "0.2"
+
+[patch.crates-io]
+softbuffer = { path = "../../../hosts/hearth-ui/vendor/softbuffer" }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+panic = "abort"
