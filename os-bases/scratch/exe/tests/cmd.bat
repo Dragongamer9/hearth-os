@@ -141,7 +141,7 @@ echo ALL RIGHT
 exit /b 78
 
 :add
-set all=%all%%~1
+set "all=%all%%~1 "
 goto :eof
 :more
 call :same "%0|%1|%~4|%3" ":more|a|e|d" given
