@@ -1,5 +1,6 @@
 //! For who looks for what goes wrong: with BRACKHORN_EXE_TRACE every function of ours a (64 bit) program calls is written down with what it's given.
 //! With BRACKHORN_EXE_TRACE=count they're only counted, and said when it ends: how often each was called, the most first.
+//! With BRACKHORN_EXE_TRACE=only:wgl,Swap just those whose names begin so are written down.
 //! With BRACKHORN_EXE_TRACE=map nothing is written down: when it ends, /tmp/perf-NUMBER.map says what's where in its .dlls, for Linux' `perf`.
 
 use std::{arch::global_asm, collections::HashMap, sync::{atomic::{AtomicU64, Ordering::Relaxed}, Mutex, OnceLock}};
@@ -58,6 +59,9 @@ unsafe extern "win64" fn say(e: *const Entry, a: *const [usize; 4]) {
 pub fn on() -> bool { static ON: OnceLock<bool> = OnceLock::new(); *ON.get_or_init(|| std::env::var_os("BRACKHORN_EXE_TRACE").is_some_and(|v| v != "map")) }
 /// The same function, written down each time. What isn't a function (the library's own words) stays as it is.
 pub fn with(name: &str, at: usize) -> usize {
+    static ONLY: OnceLock<Option<Vec<String>>> = OnceLock::new();
+    let only = ONLY.get_or_init(|| std::env::var("BRACKHORN_EXE_TRACE").ok().and_then(|v| Some(v.strip_prefix("only:")?.split(',').map(String::from).collect())));
+    if only.as_ref().is_some_and(|o| !o.iter().any(|o| name.starts_with(o.as_str()))) { return at }
     static CODE: OnceLock<Vec<(usize, usize)>> = OnceLock::new();
     let code = CODE.get_or_init(|| std::fs::read_to_string("/proc/self/maps").unwrap_or_default().lines().filter(|l| l.contains("r-xp")).filter_map(|l| { let (a, b) = l.split(' ').next()?.split_once('-')?; Some((usize::from_str_radix(a, 16).ok()?, usize::from_str_radix(b, 16).ok()?)) }).collect());
     if !code.iter().any(|c| at >= c.0 && at < c.1) { return at }

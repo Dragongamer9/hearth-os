@@ -196,6 +196,21 @@ unsafe fn describe(n: i32, size: u32, to: *mut u8) -> i32 {
     all
 }
 
+/// For who looks for what goes wrong (trace.rs): a few dots of the picture that's about to be shown, and whether something went wrong in it.
+unsafe fn shown() {
+    let f = |n: &str| look(n).filter(|l| load(l.0, n)).map_or(0, |l| NOW[l.0].load(Acquire));
+    let (get, read, wrong) = (f("glGetIntegerv"), f("glReadPixels"), f("glGetError"));
+    if get == 0 || read == 0 || wrong == 0 { return }
+    let get: unsafe extern "C" fn(u32, *mut i32) = std::mem::transmute(get);
+    let read: unsafe extern "C" fn(i32, i32, i32, i32, u32, u32, *mut [u8; 4]) = std::mem::transmute(read);
+    let wrong: unsafe extern "C" fn() -> u32 = std::mem::transmute(wrong);
+    let (e, mut v, mut from, mut to, mut pack) = (wrong(), [0i32; 4], 0, 0, 0);
+    get(0xba2, v.as_mut_ptr()); get(0x8caa, &mut from); get(0x8ca6, &mut to); get(0x88ed, &mut pack);
+    let mut dots = [[0u8; 4]; 3];
+    if pack == 0 { for (i, d) in dots.iter_mut().enumerate() { read(v[2] / 4 * (i as i32 + 1), v[3] / 2, 1, 1, 0x1908, 0x1401, d); } }
+    eprintln!("a picture: error {e:#x}, drawn in {v:?}, read from {from}, drawn to {to}, dots {dots:?}, then {:#x}", wrong());
+}
+
 mod mine {
     use super::*;
     win! {
@@ -213,6 +228,7 @@ mod mine {
             let Some(e) = egl() else { return 0 };
             let s = PLACES.lock().unwrap().iter().find(|p| p.dc == spot(dc)).map_or((0, 0), |p| (p.surface, p.format));
             if s.0 == 0 { set_error(err::HANDLE); return 0 }
+            if crate::trace::on() { shown(); }
             let r = (e.swap)(e.display, s.0) as i32;
             surface(e, dc, s.1);
             r
@@ -246,7 +262,7 @@ mod mine {
         fn wglGetProcAddress(name: *const libc::c_char) -> usize {
             if name.is_null() { return 0 }
             let Ok(t) = CStr::from_ptr(name).to_str() else { return 0 };
-            let small = |f: usize| if crate::old::on() { crate::old::stub(t).unwrap_or(0) } else { f };
+            let small = |f: usize| if crate::old::on() { crate::old::stub(t).unwrap_or(0) } else if crate::trace::on() { crate::trace::with(t, f) } else { f };
             if later(t) { return super::mine::find(t).map_or(0, small) }
             match look(t) { Some((at, f, false)) if load(at, t) => small(super::mine::find(t).unwrap_or(f)), _ => { set_error(err::NO_PROC); 0 } }
         }

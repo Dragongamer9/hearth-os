@@ -149,8 +149,27 @@ def doom(h, name="chocolate-doom", folder="choc64", **env):
     g.over()
 
 
+GZ = ["-iwad", "freedoom1.wad", "-width", "960", "-height", "720", "+vid_fullscreen", "0", "+vid_preferbackend", "0", "+map", "E1M1"]
+
+
+def gzdoom_looked_at():
+    """What GZDoom asks of OpenGL and its window: the beginning and the end of it."""
+    what = "only:wgl,gl,Swap,SetPixel,CreateWindow,SetWindowPos,ShowWindow,DestroyWindow,GetClientRect"
+    with open("/tmp/gz.txt", "w") as f:
+        subprocess.run(["timeout", "25", runner, f"{folder}/gzdoom/gzdoom.exe", *GZ, "+logfile", "said.log"], stdout=f, stderr=f, cwd=f"{folder}/gzdoom", env={**os.environ, "BRACKHORN_EXE_TRACE": what})
+    with open("/tmp/gz.txt", errors="replace") as f:
+        l = [x for x in f if "GetClientRect" not in x]
+    pictures = [x for x in l if x.startswith("a picture")]
+    with open(f"{out}/gzdoom-opengl.txt", "w") as f:
+        f.writelines(l[:2500] + ["...\n"] + l[-2500:] + [f"{len(pictures)} pictures\n"] + pictures[:40] + pictures[-40:])
+    try:
+        os.replace(f"{folder}/gzdoom/said.log", f"{out}/gzdoom-said.txt")
+    except OSError as e:
+        print("gzdoom wrote nothing:", e)
+
+
 def gzdoom(h):
-    g = Game("gzdoom", "gzdoom/gzdoom.exe", "", "-iwad", "freedoom1.wad", "-width", "960", "-height", "720", "+vid_fullscreen", "0", "+vid_preferbackend", "0", "+map", "E1M1")
+    g = Game("gzdoom", "gzdoom/gzdoom.exe", "", *GZ)
     if g.w:
         time.sleep(4)
         h(f"move {g.w[0] + g.w[2] // 2} {g.w[1] + g.w[3] // 2}")
@@ -189,13 +208,13 @@ def timed():
     cases += [(f"Doom, {how}, here in 32 bit", HERE32, {**SMALL, "SDL_RENDER_DRIVER": d}) for how, d in (("opengl", "opengl"), ("software", "software"), ("Direct3D 9 by DXVK", "direct3d"))]
     lib = next((os.path.dirname(f"{d}/x") for d, _, f in os.walk(f"{folder}/native") if "libdxvk_d3d9.so" in f and "32" not in d), "")
     native = {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"}
-    for what, how in (("only pictures", []), ("5000 draws", ["150", "5000"]), ("5000 draws outside", ["150", "5000", "away"])):
+    for what, how in (("only pictures", []), ("5000 draws", ["80", "5000"]), ("5000 draws outside", ["150", "5000", "away"])):
         cases += [(f"{what}, DXVK, here", [runner, f"{folder}/pictures.exe", *how], {}), (f"{what}, DXVK, Linux", [f"{folder}/pictures-linux", *how], native), (f"{what}, DXVK, here in 32 bit", [runner, f"{folder}/pictures32.exe", *how], SMALL)]
     got = {c[0]: [] for c in cases}
-    for n in range(9):
+    for n in range(7):
         for name, cmd, env in cases:
             # (what's measured most closely is tried most often: other people's work on the same PC comes and goes)
-            if n > 2 and "draws" not in name:
+            if n > 2 and "outside" not in name:
                 continue
             ms, busy, t = once(cmd, env)
             got[name].append((ms, busy) if ms else None)
@@ -210,6 +229,8 @@ def timed():
             print(l)
     # Where the time goes, a thousand times a second.
     for name, cmd, env in cases:
+        if "Doom, software" in name or "Doom, opengl" in name or "only" in name:
+            continue
         f = f"/tmp/perf.{abs(hash(name))}"
         r = subprocess.run(["perf", "record", "-q", "-e", "cpu-clock", "-F", "999", "-o", f, "--", *cmd], env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "map"}, capture_output=True, text=True, errors="replace")
         if "Linux" not in name:
@@ -233,6 +254,8 @@ for play in (doom, doom32, gzdoom):
         wrong.append(repr(e))
         print("WRONG", repr(e), flush=True)
     if play in later:
+        if wrong[before:]:
+            gzdoom_looked_at()
         print("NOT YET" if wrong[before:] else "PLAYS NOW", play.__name__, flush=True)
         del wrong[before:]
 try:
