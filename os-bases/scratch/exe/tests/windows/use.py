@@ -39,6 +39,26 @@ def shot(name):
     subprocess.run(["grim", f"{out}/{name}.png"], check=False)
 
 
+def seen(x, y, w, h):
+    """What's on the screen there: a function that says a dot's red, green and blue."""
+    b = subprocess.run(["grim", "-t", "ppm", "-g", f"{x},{y} {w}x{h}", "-"], capture_output=True).stdout
+    _, size, _, dots = b.split(b"\n", 3)
+    n = int(size.split()[0])
+    return lambda i, j: tuple(dots[(j * n + i) * 3:(j * n + i) * 3 + 3])
+
+
+def triangle(p, x, y, w, h):
+    """The tests' triangle fills that part of the screen: red at the top, green at the right, blue at the left, on dark grey."""
+    at = seen(x, y, w, h)
+    for i, j in ((3, 3), (w - 4, 3), (3, h - 4), (w - 4, h - 4)):
+        if any(abs(c - 51) > 2 for c in at(i, j)):
+            p.bad(f"the corner {i} {j} of {w} x {h} is {at(i, j)}")
+    for most, i, j in ((0, w // 2, h * 30 // 100), (1, w * 70 // 100, h * 72 // 100), (2, w * 30 // 100, h * 72 // 100)):
+        c = at(i, j)
+        if c[most] < 150 or any(c[k] > 90 for k in range(3) if k != most):
+            p.bad(f"{i} {j} of {w} x {h} is {c}")
+
+
 class Program:
     def __init__(self, exe, *args, **env):
         self.exe, self.log = exe, open(f"{out}/{os.path.splitext(os.path.basename(exe))[0]}.txt", "w+")
@@ -247,6 +267,11 @@ def putty(h):
     if w:
         h("text echo hello", "key enter", "wait 500")
         shot("putty-connected")
+        # one cursor, and none left where it was
+        at = seen(w["x"], w["y"], w["w"], w["h"])
+        n = sum(at(i, j) == (0, 255, 0) for i in range(w["w"]) for j in range(w["h"]))
+        if not 60 <= n <= 160:
+            p.bad(f"{n} dots are as green as a cursor: one has about 120")
         if b"echo hello" not in b"".join(got):
             p.bad(f"what was typed didn't arrive: {got}")
         sway(f"[con_id={w['id']}]", "kill")
@@ -256,9 +281,42 @@ def putty(h):
     p.end(0)
 
 
+def game(h, kind, name):
+    """Pictures of the graphics card's, in a window with a menu: seen from outside, moved, made bigger, with a menu over them."""
+    p = Program("game.exe", kind, BRACKHORN_DLLS=f"{folder}/dlls", DXVK_LOG_PATH="none")
+    w = p.window(name, 30)
+    if not w:
+        p.p.kill()
+        return
+    # (where its pictures are in the window)
+    inside = lambda w: (w["x"] + 20, w["y"] + 52, w["w"] - 160, w["h"] - 72) if kind == "gl" else (w["x"], w["y"] + 32, w["w"], w["h"] - 32)
+    if p.says("drawing", 30):
+        time.sleep(0.3)
+        shot(f"game-{kind}")
+        triangle(p, *inside(w))
+        x, y, _, _ = inside(w)
+        h(f"move {x + 50} {y + 60}", "click")
+        p.says("press 50 60 in " + ("its part" if kind == "gl" else "it"))
+        h("text a")
+        p.says("char 97")
+        h(f"move {w['x'] + 30} {w['y'] + 16}", "click", "wait 300")
+        shot(f"game-{kind}-menu")
+        h("key esc", "key esc")
+        sway(f"[con_id={w['id']}]", "resize set 900 620")
+        time.sleep(1)
+        w = p.window(name)
+        if w:
+            shot(f"game-{kind}-bigger")
+            triangle(p, *inside(w))
+            h("key alt+g", "wait 200", "key x")
+            p.says("command 9")
+    p.says("ALL RIGHT", 8)
+    p.end(77)
+
+
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h)):
+for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

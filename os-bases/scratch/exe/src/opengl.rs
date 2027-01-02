@@ -54,11 +54,13 @@ unsafe fn open() -> Option<Egl> {
     (!e.formats.is_empty()).then_some(e)
 }
 
-// ---- windows. FOR `user/`: these two, with `surface_of` and `size_of_window` in vulkan.rs, are all that's needed of it.
+// ---- windows
 /// The desktop's connection (wl_display), if the program has one. Asked once, before anything is drawn.
-fn desktop() -> Option<usize> { None }
+fn desktop() -> Option<usize> { crate::user::desk::display() }
 /// Which window that's for drawing in.
-fn window_of(_dc: usize) -> Option<Handle> { None }
+fn window_of(dc: usize) -> Option<Handle> { Some(crate::gdi::with(dc, 0, |d| d.hwnd)).filter(|h| *h != 0) }
+/// What a DC draws in: its window, which may give out another DC each time, or only itself.
+fn spot(dc: usize) -> usize { window_of(dc).unwrap_or(dc) }
 
 /// What's drawn in: each DC's pixel format, and the surface made for it with its first context. `real`: Wayland's own part of a window (wl_egl_window).
 struct Place { dc: usize, format: usize, surface: usize, real: usize, size: (u32, u32) }
@@ -71,7 +73,7 @@ unsafe fn wayland(n: &CStr) -> usize { static L: OnceLock<usize> = OnceLock::new
 /// The surface of a DC, made now if it has none, as big as its window is now.
 unsafe fn surface(e: &Egl, dc: usize, format: usize) -> usize {
     let mut all = PLACES.lock().unwrap();
-    let i = all.iter().position(|p| p.dc == dc).unwrap_or_else(|| { all.push(Place { dc, format, surface: 0, real: 0, size: (0, 0) }); all.len() - 1 });
+    let i = all.iter().position(|p| p.dc == spot(dc)).unwrap_or_else(|| { all.push(Place { dc: spot(dc), format, surface: 0, real: 0, size: (0, 0) }); all.len() - 1 });
     let p = &mut all[i];
     let window = window_of(dc);
     let size = window.and_then(crate::vulkan::size_of_window).unwrap_or((640, 480));
@@ -155,7 +157,7 @@ unsafe fn tell_me(name: &str, ours: usize, f: Back, with: usize) {
 
 unsafe fn context(dc: usize, shared: usize, how: &[i32]) -> usize {
     let Some(e) = egl() else { set_error(2000); return 0 };
-    let format = PLACES.lock().unwrap().iter().find(|p| p.dc == dc).map_or(0, |p| p.format);
+    let format = PLACES.lock().unwrap().iter().find(|p| p.dc == spot(dc)).map_or(0, |p| p.format);
     // (ERROR_INVALID_PIXEL_FORMAT: one has to be picked first)
     let Some(f) = e.formats.get(format.wrapping_sub(1)) else { set_error(2000); return 0 };
     (e.bind)(0x30a2);
@@ -182,16 +184,16 @@ mod mine {
         // gdi32's: how what's drawn is kept.
         fn ChoosePixelFormat(dc: usize, want: usize) -> i32 { if egl().is_some() { 1 } else { 0 } }
         fn DescribePixelFormat(dc: usize, n: i32, size: u32, to: *mut u8) -> i32 { describe(n, size, to) }
-        fn GetPixelFormat(dc: usize) -> i32 { PLACES.lock().unwrap().iter().find(|p| p.dc == dc).map_or(0, |p| p.format as i32) }
+        fn GetPixelFormat(dc: usize) -> i32 { PLACES.lock().unwrap().iter().find(|p| p.dc == spot(dc)).map_or(0, |p| p.format as i32) }
         fn SetPixelFormat(dc: usize, n: i32, want: usize) -> i32 {
             if n < 1 || n as usize > egl().map_or(0, |e| e.formats.len()) { set_error(2000); return 0 }
             let mut all = PLACES.lock().unwrap();
             // (once for each window, as on Windows)
-            match all.iter().find(|p| p.dc == dc) { Some(p) if p.format != n as usize => { set_error(2000); 0 } Some(_) => 1, None => { all.push(Place { dc, format: n as usize, surface: 0, real: 0, size: (0, 0) }); 1 } }
+            match all.iter().find(|p| p.dc == spot(dc)) { Some(p) if p.format != n as usize => { set_error(2000); 0 } Some(_) => 1, None => { all.push(Place { dc: spot(dc), format: n as usize, surface: 0, real: 0, size: (0, 0) }); 1 } }
         }
         fn SwapBuffers(dc: usize) -> i32 {
             let Some(e) = egl() else { return 0 };
-            let s = PLACES.lock().unwrap().iter().find(|p| p.dc == dc).map_or((0, 0), |p| (p.surface, p.format));
+            let s = PLACES.lock().unwrap().iter().find(|p| p.dc == spot(dc)).map_or((0, 0), |p| (p.surface, p.format));
             if s.0 == 0 { set_error(err::HANDLE); return 0 }
             let r = (e.swap)(e.display, s.0) as i32;
             surface(e, dc, s.1);

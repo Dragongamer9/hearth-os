@@ -129,17 +129,29 @@ pub unsafe fn field_color(h: usize) -> u32 {
 }
 
 // ---- the caret
-struct Caret { h: usize, x: i32, y: i32, w: i32, t: i32, hidden: i32, under: Option<(Rect, Arc<Bits>)> }
-static CARET: Lock<Caret> = Lock::new(Caret { h: 0, x: 0, y: 0, w: 1, t: 10, hidden: 1, under: None });
+/// `bits`: the picture a program gave for it. `under`: where it's seen now, and for our own text boxes what's under it; others are turned around
+/// twice, as Windows does it: what a program draws there meanwhile stays (PuTTY's is an empty picture, only for who reads the screen out loud).
+struct Caret { h: usize, x: i32, y: i32, w: i32, t: i32, hidden: i32, bits: Option<Arc<Bits>>, under: Option<(Rect, Option<Arc<Bits>>)> }
+static CARET: Lock<Caret> = Lock::new(Caret { h: 0, x: 0, y: 0, w: 1, t: 10, hidden: 1, bits: None, under: None });
 const BLINK: usize = 0xffff_fff1;
-fn caret_off() { let (h, u) = { let mut c = CARET.lock(); (c.h, c.under.take()) }; if let (Some((r, b)), Some(s)) = (u, aim(h, false)) { s.copy(r, &b, b.rect(), 0xcc, &Ink::None, None, false); desk::stirred(); } }
+fn caret_off() {
+    let (h, u, own) = { let mut c = CARET.lock(); (c.h, c.under.take(), c.bits.clone()) };
+    let (Some((r, b)), Some(s)) = (u, aim(h, false)) else { return };
+    match b { Some(b) => s.copy(r, &b, b.rect(), 0xcc, &Ink::None, None, false), None => caret_turn(&s, r, own.as_deref()) }
+    desk::stirred();
+}
+/// Once: it's seen. Twice: it was never there.
+fn caret_turn(s: &Surf, r: Rect, own: Option<&Bits>) { match own { Some(b) => s.copy(r, b, b.rect(), 0x66, &Ink::None, b.mono().then_some((0, 0xffffff)), false), None => s.pattern(&r, &Ink::None, 0x55) } }
 fn caret_on() {
     let (h, r) = { let c = CARET.lock(); if c.h == 0 || c.hidden > 0 || c.under.is_some() { return } (c.h, Rect::new(c.x, c.y, c.x + c.w.max(1), c.y + c.t)) };
     let Some(s) = aim(h, false) else { return };
-    let b = Arc::new(Bits::screen(r.w(), r.h()));
-    Surf { clip: region::of(b.rect()), bits: b.clone(), x: 0, y: 0, seen: None }.copy(b.rect(), &s.bits, r.moved(s.x, s.y), 0xcc, &Ink::None, None, false);
-    if class_is(h, "Edit") { s.solid(r, look::look().accent); } else { s.pattern(&r, &Ink::None, 0x55); }
-    CARET.lock().under = Some((r, b));
+    let under = class_is(h, "Edit").then(|| {
+        let b = Arc::new(Bits::screen(r.w(), r.h()));
+        Surf { clip: region::of(b.rect()), bits: b.clone(), x: 0, y: 0, seen: None }.copy(b.rect(), &s.bits, r.moved(s.x, s.y), 0xcc, &Ink::None, None, false);
+        b
+    });
+    if under.is_some() { s.solid(r, look::look().accent); } else { let own = CARET.lock().bits.clone(); caret_turn(&s, r, own.as_deref()); }
+    CARET.lock().under = Some((r, under));
     desk::stirred();
 }
 unsafe extern "win64" fn blink(_: usize, _: u32, _: usize, _: u32) { let on = CARET.lock().under.is_some(); if on { caret_off() } else { caret_on() } desk::flush(); }
@@ -315,7 +327,7 @@ win! {
         1
     }
 
-    fn CreateCaret(h: usize, b: usize, cx: i32, cy: i32) -> i32 { DestroyCaret(); let (cx, cy) = match gdi::bitmap(b) { Some(b) => (b.w, b.h), None => (cx, cy) }; *CARET.lock() = Caret { h, x: 0, y: 0, w: cx.max(look::scaled(1)), t: cy.max(1), hidden: 1, under: None }; 1 }
+    fn CreateCaret(h: usize, b: usize, cx: i32, cy: i32) -> i32 { DestroyCaret(); let bits = if b > 1 { gdi::bitmap(b) } else { None }; let (cx, cy) = match &bits { Some(b) => (b.w, b.h), None => (cx.max(look::scaled(1)), cy) }; *CARET.lock() = Caret { h, x: 0, y: 0, w: cx, t: cy.max(1), hidden: 1, bits, under: None }; 1 }
     fn DestroyCaret() -> i32 { let h = CARET.lock().h; if h == 0 { return 0 } caret_off(); msg::KillTimer(h, BLINK); CARET.lock().h = 0; 1 }
     fn SetCaretPos(x: i32, y: i32) -> i32 { let (h, same) = { let c = CARET.lock(); (c.h, c.x == x && c.y == y) }; if h == 0 { return 0 } if same { return 1 } caret_off(); { let mut c = CARET.lock(); c.x = x; c.y = y; } caret_on(); if CARET.lock().hidden <= 0 { msg::SetTimer(h, BLINK, 530, blink as *const () as usize); } 1 }
     fn GetCaretPos(p: *mut Point) -> i32 { let c = CARET.lock(); *p = Point { x: c.x, y: c.y }; 1 }
