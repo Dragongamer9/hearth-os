@@ -1,22 +1,22 @@
 //! XAudio2 (2.4 to 2.9), its effects and X3DAudio. The mixing itself is FAudio's (zlib license), unchanged, as its own file: FAudio.dll, built for
-//! Windows from its source (`others/faudio.sh`) so that it plays through our WASAPI like any program does. Here is what programs see of it: COM's
+//! Windows from its source (`others/faudio.sh`) so that it plays through our WASAPI like any program does
+//! (FAudio32.dll for 32 bit programs). Here is what programs see of it: COM's
 //! objects, and the differences between the versions. Without that file there's no XAudio2, and a program that asks for it is told so by name.
 
 use std::{collections::HashMap, path::PathBuf, sync::{atomic::{AtomicU32, Ordering::*}, Mutex, OnceLock}};
 
 use super::pulse;
-use crate::{com::*, pe::{self, Asked}, run};
+use crate::{com::*, old, pe::{self, Asked}, run, win::Sig};
 
 fn place() -> Option<PathBuf> {
-    if crate::old::on() { return None }
     let beside = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.parent()?.join("share/brackhorn/windows")));
-    std::env::var_os("BRACKHORN_DLLS").map(PathBuf::from).into_iter().chain(beside).chain([PathBuf::from("/usr/share/brackhorn/windows")]).map(|d| d.join("FAudio.dll")).find(|f| f.is_file())
+    std::env::var_os("BRACKHORN_DLLS").map(PathBuf::from).into_iter().chain(beside).chain([PathBuf::from("/usr/share/brackhorn/windows")]).map(|d| d.join(if old::on() { "FAudio32.dll" } else { "FAudio.dll" })).find(|f| f.is_file())
 }
 /// One of FAudio's functions.
 fn theirs(name: &str) -> usize {
     static BASE: OnceLock<usize> = OnceLock::new();
     let b = *BASE.get_or_init(|| place().and_then(|p| unsafe { run::later(&p) }.map_err(|e| eprintln!("FAudio.dll: {e}")).ok()).unwrap_or(0));
-    if b == 0 { 0 } else { pe::address(b, &Asked::Name(name.into())).unwrap_or(0) }
+    if b == 0 { 0 } else { pe::address(b, &Asked::Name(name.into())).map_or(0, old::back) }
 }
 macro_rules! fa {
     ($name:literal, ($($t:ty),*) $(-> $r:ty)?, $($a:expr),*) => {{
@@ -32,20 +32,39 @@ const INVALID: Hr = bad(0x8896_0001);
 const NO_EFFECT: Hr = bad(0x8896_0003);
 
 // ---- effects: the program's for FAudio, and FAudio's for the program
-/// An effect as FAudio sees it: fourteen functions, and behind them the program's own object.
-#[repr(C)]
-struct Fx { f: [usize; 14], o: usize, p: usize, refs: AtomicU32 }
-macro_rules! passed { ($($name:ident $n:literal $of:ident ($($a:ident: $t:ty),*) $(-> $r:ty)?;)*) => { $( unsafe extern "win64" fn $name(x: *const Fx $(, $a: $t)*) $(-> $r)? { ask!((*x).$of, $n, ($($t),*) $(-> $r)?, $($a),*) } )* } }
-passed! {
-    fx_about 3 o (a: usize) -> Hr; fx_in 4 o (a: usize, b: usize, c: usize) -> Hr; fx_out 5 o (a: usize, b: usize, c: usize) -> Hr; fx_init 6 o (a: usize, n: u32) -> Hr; fx_reset 7 o ();
-    fx_lock 8 o (n: u32, a: usize, m: u32, b: usize) -> Hr; fx_unlock 9 o (); fx_go 10 o (n: u32, a: usize, m: u32, b: usize, on: i32); fx_frames_in 11 o (n: u32) -> u32; fx_frames_out 12 o (n: u32) -> u32;
-    fx_set 3 p (a: usize, n: u32); fx_get 4 p (a: usize, n: u32);
+// An effect as FAudio sees it: fourteen functions, and behind them the program's own object, where its knobs are, and how many hold it.
+const MAIN: usize = 14;
+const KNOB: usize = 15;
+const HELD: usize = 16;
+unsafe fn part(x: usize, n: usize) -> usize { word(x + n * long()) }
+/// Functions of ours that FAudio calls: where each is for it, and what it takes.
+macro_rules! passed {
+    ($all:ident: $($name:ident($x:ident $(, $a:ident: $t:ty)*) $(-> $r:ty)? $b:block)*) => {
+        $( unsafe extern "win64" fn $name($x: usize $(, $a: $t)*) $(-> $r)? $b )*
+        fn $all() -> usize {
+            static LOW: OnceLock<usize> = OnceLock::new();
+            *LOW.get_or_init(|| {
+                let all = [$(Sig { at: $name as *const () as usize, takes: &[("usize", 8) $(, (stringify!($t), size_of::<$t>()))*], gives: &[$((stringify!($r), size_of::<$r>()))?] }),*];
+                if old::on() { old::table(&all, false) } else { Box::leak(Box::new(all.map(|s| s.at))).as_ptr() as usize }
+            })
+        }
+    };
 }
-unsafe extern "win64" fn fx_add(x: *const Fx) -> i32 { (*x).refs.fetch_add(1, SeqCst) as i32 + 1 }
-unsafe extern "win64" fn fx_release(x: *const Fx) -> i32 {
-    let left = (*x).refs.fetch_sub(1, SeqCst) - 1;
-    if left == 0 { for o in [(*x).p, (*x).o] { if o != 0 { ask!(o, 2, () -> u32,); } } drop(Box::from_raw(x as *mut Fx)); }
-    left as i32
+passed! { effect_calls:
+    fx_add(x) -> i32 { (*((x + HELD * long()) as *const AtomicU32)).fetch_add(1, SeqCst) as i32 + 1 }
+    fx_release(x) -> i32 { let left = (*((x + HELD * long()) as *const AtomicU32)).fetch_sub(1, SeqCst) - 1; if left == 0 { for o in [part(x, KNOB), part(x, MAIN)] { if o != 0 { ask!(o, 2, () -> u32,); } } libc::free(x as _); } left as i32 }
+    fx_about(x, a: usize) -> Hr { ask!(part(x, MAIN), 3, (usize) -> Hr, a) }
+    fx_in(x, a: usize, b: usize, c: usize) -> Hr { ask!(part(x, MAIN), 4, (usize, usize, usize) -> Hr, a, b, c) }
+    fx_out(x, a: usize, b: usize, c: usize) -> Hr { ask!(part(x, MAIN), 5, (usize, usize, usize) -> Hr, a, b, c) }
+    fx_init(x, a: usize, n: u32) -> Hr { ask!(part(x, MAIN), 6, (usize, u32) -> Hr, a, n) }
+    fx_reset(x) { ask!(part(x, MAIN), 7, (),) }
+    fx_lock(x, n: u32, a: usize, m: u32, b: usize) -> Hr { ask!(part(x, MAIN), 8, (u32, usize, u32, usize) -> Hr, n, a, m, b) }
+    fx_unlock(x) { ask!(part(x, MAIN), 9, (),) }
+    fx_go(x, n: u32, a: usize, m: u32, b: usize, on: i32) { ask!(part(x, MAIN), 10, (u32, usize, u32, usize, i32), n, a, m, b, on) }
+    fx_frames_in(x, n: u32) -> u32 { ask!(part(x, MAIN), 11, (u32) -> u32, n) }
+    fx_frames_out(x, n: u32) -> u32 { ask!(part(x, MAIN), 12, (u32) -> u32, n) }
+    fx_set(x, a: usize, n: u32) { ask!(part(x, KNOB), 3, (usize, u32), a, n) }
+    fx_get(x, a: usize, n: u32) { ask!(part(x, KNOB), 4, (usize, u32), a, n) }
 }
 const XAPO: [Guid; 2] = [guid("A410B984-9839-4819-A0BE-2856AE6B3ADB"), guid("A90BC001-E897-E897-55E4-9E4700000000")];
 const PARAMETERS: [Guid; 2] = [guid("26D95C66-80F2-499A-AD54-5AE7F01C6D98"), guid("A90BC001-E897-E897-55E4-9E4700000001")];
@@ -57,14 +76,21 @@ unsafe fn effect(o: usize) -> Option<usize> {
     let main = face_of(o, &XAPO);
     if main == 0 { return None }
     let p = face_of(o, &PARAMETERS);
-    let f = [fx_add as *const () as usize, fx_release as *const () as usize, fx_about as *const () as usize, fx_in as *const () as usize, fx_out as *const () as usize, fx_init as *const () as usize, fx_reset as *const () as usize, fx_lock as *const () as usize, fx_unlock as *const () as usize, fx_go as *const () as usize, fx_frames_in as *const () as usize, fx_frames_out as *const () as usize, if p != 0 { fx_set as *const () as usize } else { 0 }, if p != 0 { fx_get as *const () as usize } else { 0 }];
-    Some(Box::into_raw(Box::new(Fx { f, o: main, p, refs: AtomicU32::new(1) })) as usize)
+    let x = Low::room(17 * long());
+    let (at, f) = (x.at(), effect_calls());
+    // (one without knobs has none for FAudio either)
+    for i in 0..if p != 0 { 14 } else { 12 } { set_word(at + i * long(), part(f, i)); }
+    set_word(at + MAIN * long(), main);
+    set_word(at + KNOB * long(), p);
+    *((at + HELD * long()) as *mut u32) = 1;
+    std::mem::forget(x);
+    Some(at)
 }
-unsafe fn fapo(x: usize, n: usize, a: usize, b: usize, c: usize) -> Hr { let f: extern "win64" fn(usize, usize, usize, usize) -> Hr = std::mem::transmute((*(x as *const [usize; 14]))[n]); f(x, a, b, c) }
+unsafe fn fapo(x: usize, n: usize, a: usize, b: usize, c: usize) -> Hr { let f: extern "win64" fn(usize, usize, usize, usize) -> Hr = std::mem::transmute(old::back(part(x, n))); f(x, a, b, c) }
 
 struct Effect(usize);
 impl Drop for Effect { fn drop(&mut self) { unsafe { fapo(self.0, 1, 0, 0, 0); } } }
-macro_rules! own { ($me:expr, $n:literal, ($($t:ty),*) $(-> $r:ty)?, $($a:expr),*) => {{ let f: extern "win64" fn(usize $(, $t)*) $(-> $r)? = std::mem::transmute((*($me.0 as *const [usize; 14]))[$n]); f($me.0 $(, $a)*) }} }
+macro_rules! own { ($me:expr, $n:literal, ($($t:ty),*) $(-> $r:ty)?, $($a:expr),*) => {{ let f: extern "win64" fn(usize $(, $t)*) $(-> $r)? = std::mem::transmute(old::back(part($me.0, $n))); f($me.0 $(, $a)*) }} }
 face! { EFFECT for Effect: [XAPO[0], XAPO[1]] {
     fn GetRegistrationProperties(me, a: usize) -> Hr { own!(me, 2, (usize) -> Hr, a) }
     fn IsInputFormatSupported(me, a: usize, b: usize, c: usize) -> Hr { own!(me, 3, (usize, usize, usize) -> Hr, a, b, c) }
@@ -85,65 +111,73 @@ unsafe fn handed(r: Hr, x: usize, iid: *const Guid, out: *mut usize) -> Hr { if 
 unsafe fn reverb(iid: *const Guid, out: *mut usize) -> Hr { let mut x = 0; let r = fa!("CreateReverb", (*mut usize, u32) -> Hr, &mut x, 0); handed(r, x, iid, out) }
 unsafe fn meter(iid: *const Guid, out: *mut usize) -> Hr { let mut x = 0; let r = fa!("CreateVolumeMeter", (*mut usize, u32) -> Hr, &mut x, 0); handed(r, x, iid, out) }
 
-/// A list of effects as FAudio wants it, kept while it's handed over.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct Link(usize, i32, u32);
-struct Chain { all: Vec<Link>, head: [u8; 12] }
+/// A number of 4 bytes and an address, one right after the other: how XAudio2 writes down every list (and FAudio too).
+unsafe fn counted(p: usize) -> (usize, usize) { ((p as *const u32).read_unaligned() as usize, far(p + 4)) }
+unsafe fn far(at: usize) -> usize { if old::on() { word(at) } else { (at as *const usize).read_unaligned() } }
+fn put_far(b: &mut Vec<u8>, v: usize) { b.extend(&v.to_le_bytes()[..long()]); }
+struct Given { head: Low, _all: Low }
+fn given(n: usize, all: &[u8]) -> Given { let all = Low::bytes(all); let mut h = (n as u32).to_le_bytes().to_vec(); put_far(&mut h, all.at()); Given { head: Low::bytes(&h), _all: all } }
+fn place_of(g: &Option<Given>) -> usize { g.as_ref().map_or(0, |g| g.head.at()) }
+
+/// A list of effects as FAudio wants it, kept while it's handed over. (FAudio holds on to what it uses by itself)
+struct Chain { mine: Vec<usize>, list: Option<Given> }
 impl Chain {
-    unsafe fn of(p: *const u8) -> Result<Option<Box<Chain>>, Hr> {
-        if p.is_null() { return Ok(None) }
-        let (n, at) = ((p as *const u32).read_unaligned() as usize, (p.add(4) as *const usize).read_unaligned());
+    unsafe fn of(p: *const u8) -> Result<Chain, Hr> {
+        let mut c = Chain { mine: Vec::new(), list: None };
+        if p.is_null() { return Ok(c) }
+        let (n, at) = counted(p as usize);
         if n > 64 || n > 0 && at == 0 { return Err(INVALID) }
-        let mut c = Box::new(Chain { all: Vec::with_capacity(n), head: [0; 12] });
-        for i in 0..n { let Link(o, on, ch) = ((at + i * 16) as *const Link).read_unaligned(); let Some(x) = effect(o) else { return Err(NO_EFFECT) }; c.all.push(Link(x, on, ch)); }
-        c.head[..4].copy_from_slice(&(n as u32).to_le_bytes());
-        c.head[4..].copy_from_slice(&(c.all.as_ptr() as usize).to_le_bytes());
-        Ok(Some(c))
+        let (mut all, each) = (Vec::new(), long() + 8);
+        for i in 0..n {
+            let e = at + i * each;
+            let Some(x) = effect(far(e)) else { return Err(NO_EFFECT) };
+            c.mine.push(x);
+            put_far(&mut all, x);
+            all.extend((((e + long()) as *const [u8; 8])).read());
+        }
+        c.list = Some(given(n, &all));
+        Ok(c)
     }
-    fn at(c: &Option<Box<Chain>>) -> usize { c.as_ref().map_or(0, |c| c.head.as_ptr() as usize) }
+    fn at(c: &Chain) -> usize { place_of(&c.list) }
 }
-// (FAudio holds on to what it uses by itself)
-impl Drop for Chain { fn drop(&mut self) { for x in &self.all { unsafe { fapo(x.0, 1, 0, 0, 0); } } } }
+impl Drop for Chain { fn drop(&mut self) { for x in &self.mine { unsafe { fapo(*x, 1, 0, 0, 0); } } } }
 
 /// Where a voice sends its sound, as FAudio wants it: the same list with its own voices in it.
-struct Sends { _all: Vec<u8>, head: [u8; 12] }
-impl Sends {
-    unsafe fn of(p: *const u8) -> Option<Box<Sends>> {
-        if p.is_null() { return None }
-        let (n, at) = ((p as *const u32).read_unaligned() as usize, (p.add(4) as *const usize).read_unaligned());
-        let mut all = Vec::with_capacity(n * 12);
-        for i in 0..n { let (flags, v) = (((at + i * 12) as *const u32).read_unaligned(), ((at + i * 12 + 4) as *const usize).read_unaligned()); all.extend(flags.to_le_bytes()); all.extend(voice(v).to_le_bytes()); }
-        let mut head = [0; 12];
-        head[..4].copy_from_slice(&(n as u32).to_le_bytes());
-        head[4..].copy_from_slice(&(all.as_ptr() as usize).to_le_bytes());
-        Some(Box::new(Sends { _all: all, head }))
-    }
-    fn at(s: &Option<Box<Sends>>) -> usize { s.as_ref().map_or(0, |s| s.head.as_ptr() as usize) }
+unsafe fn sends(p: *const u8) -> Option<Given> {
+    if p.is_null() { return None }
+    let (n, at) = counted(p as usize);
+    let mut all = Vec::new();
+    for i in 0..n { let (flags, v) = counted(at + i * (4 + long())); all.extend((flags as u32).to_le_bytes()); put_far(&mut all, voice(v)); }
+    Some(given(n, &all))
 }
 
-// ---- what FAudio tells, for the program's own objects (the functions are in another order there)
-#[repr(C)]
-struct Heard { f: [usize; 7], to: usize }
-unsafe extern "win64" fn buffer_end(h: *const Heard, c: usize) { ask!((*h).to, 4, (usize), c) }
-unsafe extern "win64" fn buffer_start(h: *const Heard, c: usize) { ask!((*h).to, 3, (usize), c) }
-unsafe extern "win64" fn loop_end(h: *const Heard, c: usize) { ask!((*h).to, 5, (usize), c) }
-unsafe extern "win64" fn stream_end(h: *const Heard) { ask!((*h).to, 2, (),) }
-unsafe extern "win64" fn voice_error(h: *const Heard, c: usize, e: Hr) { ask!((*h).to, 6, (usize, Hr), c, e) }
-unsafe extern "win64" fn pass_end(h: *const Heard) { ask!((*h).to, 1, (),) }
-unsafe extern "win64" fn voice_pass(h: *const Heard, n: u32) { ask!((*h).to, 0, (u32), n) }
-unsafe extern "win64" fn engine_pass(h: *const Heard) { ask!((*h).to, 0, (),) }
-unsafe extern "win64" fn engine_error(h: *const Heard, e: Hr) { ask!((*h).to, 2, (Hr), e) }
+// ---- what FAudio tells, for the program's own objects (the functions are in another order there; behind them is the object)
+unsafe fn to(h: usize) -> usize { part(h, 7) }
+passed! { voice_calls:
+    buffer_end(h, c: usize) { ask!(to(h), 4, (usize), c) }
+    buffer_start(h, c: usize) { ask!(to(h), 3, (usize), c) }
+    loop_end(h, c: usize) { ask!(to(h), 5, (usize), c) }
+    stream_end(h) { ask!(to(h), 2, (),) }
+    voice_error(h, c: usize, e: Hr) { ask!(to(h), 6, (usize, Hr), c, e) }
+    pass_end(h) { ask!(to(h), 1, (),) }
+    voice_pass(h, n: u32) { ask!(to(h), 0, (u32), n) }
+}
+passed! { engine_calls:
+    engine_error(h, e: Hr) { ask!(to(h), 2, (Hr), e) }
+    engine_pass_end(h) { ask!(to(h), 1, (),) }
+    engine_pass(h) { ask!(to(h), 0, (),) }
+}
+unsafe fn heard(calls: usize, n: usize, object: usize) -> Low { let mut v: Vec<usize> = (0..n).map(|i| part(calls, i)).collect(); v.resize(7, 0); v.push(object); Low::words(&v) }
 
 // ---- voices
-struct Voice { v: usize, old: bool, _heard: Option<Box<Heard>> }
+struct Voice { v: usize, old: bool, _heard: Option<Low> }
 unsafe fn voice(p: usize) -> usize { if p == 0 { 0 } else { object::<Voice>(p as *const Face).v } }
 
 macro_rules! voice_face {
     ($name:ident { $($more:tt)* }) => {
         face! { bare $name for Voice: [] {
             fn GetVoiceDetails(me, d: *mut u32) { let mut b = [0u32; 4]; fa!("Voice_GetVoiceDetails", (usize, *mut u32), me.v, b.as_mut_ptr()); if me.old { for (i, x) in [b[0], b[2], b[3]].into_iter().enumerate() { d.add(i).write_unaligned(x); } } else { for (i, x) in b.into_iter().enumerate() { d.add(i).write_unaligned(x); } } }
-            fn SetOutputVoices(me, s: *const u8) -> Hr { let s = Sends::of(s); fa!("Voice_SetOutputVoices", (usize, usize) -> Hr, me.v, Sends::at(&s)) }
+            fn SetOutputVoices(me, s: *const u8) -> Hr { let s = sends(s); fa!("Voice_SetOutputVoices", (usize, usize) -> Hr, me.v, place_of(&s)) }
             fn SetEffectChain(me, c: *const u8) -> Hr { let c = match Chain::of(c) { Ok(c) => c, Err(e) => return e }; fa!("Voice_SetEffectChain", (usize, usize) -> Hr, me.v, Chain::at(&c)) }
             fn EnableEffect(me, i: u32, set: u32) -> Hr { fa!("Voice_EnableEffect", (usize, u32, u32) -> Hr, me.v, i, set) }
             fn DisableEffect(me, i: u32, set: u32) -> Hr { fa!("Voice_DisableEffect", (usize, u32, u32) -> Hr, me.v, i, set) }
@@ -154,7 +188,7 @@ macro_rules! voice_face {
             fn GetFilterParameters(me, p: usize) { fa!("Voice_GetFilterParameters", (usize, usize), me.v, p) }
             fn SetOutputFilterParameters(me, to: usize, p: usize, set: u32) -> Hr { fa!("Voice_SetOutputFilterParameters", (usize, usize, usize, u32) -> Hr, me.v, voice(to), p, set) }
             fn GetOutputFilterParameters(me, to: usize, p: usize) { fa!("Voice_GetOutputFilterParameters", (usize, usize, usize), me.v, voice(to), p) }
-            fn SetVolume(me, v: f32, set: u32) -> Hr { fa!("Voice_SetVolume", (usize, f32, u32) -> Hr, me.v, v, set) }
+            fn SetVolume(me, v: f32, set: u32) -> Hr { if old::on() { fa!("Voice_SetVolume", (usize, u32, u32) -> Hr, me.v, v.to_bits(), set) } else { fa!("Voice_SetVolume", (usize, f32, u32) -> Hr, me.v, v, set) } }
             fn GetVolume(me, v: *mut f32) { fa!("Voice_GetVolume", (usize, *mut f32), me.v, v) }
             fn SetChannelVolumes(me, n: u32, v: usize, set: u32) -> Hr { fa!("Voice_SetChannelVolumes", (usize, u32, usize, u32) -> Hr, me.v, n, v, set) }
             fn GetChannelVolumes(me, n: u32, v: usize) { fa!("Voice_GetChannelVolumes", (usize, u32, usize), me.v, n, v) }
@@ -177,13 +211,13 @@ voice_face! { SOURCE {
     fn Discontinuity(me) -> Hr { fa!("SourceVoice_Discontinuity", (usize) -> Hr, me.v) }
     fn ExitLoop(me, set: u32) -> Hr { fa!("SourceVoice_ExitLoop", (usize, u32) -> Hr, me.v, set) }
     fn GetState(me, s: usize, flags: u32) { fa!("SourceVoice_GetState", (usize, usize, u32), me.v, s, if me.old { 0 } else { flags }) }
-    fn SetFrequencyRatio(me, r: f32, set: u32) -> Hr { fa!("SourceVoice_SetFrequencyRatio", (usize, f32, u32) -> Hr, me.v, r, set) }
+    fn SetFrequencyRatio(me, r: f32, set: u32) -> Hr { if old::on() { fa!("SourceVoice_SetFrequencyRatio", (usize, u32, u32) -> Hr, me.v, r.to_bits(), set) } else { fa!("SourceVoice_SetFrequencyRatio", (usize, f32, u32) -> Hr, me.v, r, set) } }
     fn GetFrequencyRatio(me, r: *mut f32) { fa!("SourceVoice_GetFrequencyRatio", (usize, *mut f32), me.v, r) }
     fn SetSourceSampleRate(me, r: u32) -> Hr { fa!("SourceVoice_SetSourceSampleRate", (usize, u32) -> Hr, me.v, r) }
 } }
 
 // ---- the engine
-struct Audio { f: usize, old: bool, heard: Mutex<HashMap<usize, Box<Heard>>> }
+struct Audio { f: usize, old: bool, heard: Mutex<HashMap<usize, Low>> }
 impl Drop for Audio { fn drop(&mut self) { unsafe { fa!("_Release", (usize) -> u32, self.f); } } }
 
 macro_rules! audio_face {
@@ -194,28 +228,30 @@ macro_rules! audio_face {
                 if to == 0 { return INVALID }
                 let mut all = me.heard.lock().unwrap();
                 if all.contains_key(&to) { return OK }
-                let h = Box::new(Heard { f: [engine_error as *const () as usize, pass_end as *const () as usize, engine_pass as *const () as usize, 0, 0, 0, 0], to });
-                let r = fa!("_RegisterForCallbacks", (usize, usize) -> Hr, me.f, &*h as *const Heard as usize);
+                let h = heard(engine_calls(), 3, to);
+                let r = fa!("_RegisterForCallbacks", (usize, usize) -> Hr, me.f, h.at());
                 all.insert(to, h);
                 r
             }
-            fn UnregisterForCallbacks(me, to: usize) { let h = me.heard.lock().unwrap().remove(&to); if let Some(h) = h { fa!("_UnregisterForCallbacks", (usize, usize), me.f, &*h as *const Heard as usize) } }
+            fn UnregisterForCallbacks(me, to: usize) { let h = me.heard.lock().unwrap().remove(&to); if let Some(h) = h { fa!("_UnregisterForCallbacks", (usize, usize), me.f, h.at()) } }
             fn CreateSourceVoice(me, out: *mut usize, format: usize, flags: u32, most: f32, to: usize, sends: *const u8, chain: *const u8) -> Hr {
                 if out.is_null() { return INVALID }
                 *out = 0;
-                let (s, c) = (Sends::of(sends), match Chain::of(chain) { Ok(c) => c, Err(e) => return e });
-                let h = (to != 0).then(|| Box::new(Heard { f: [buffer_end as *const () as usize, buffer_start as *const () as usize, loop_end as *const () as usize, stream_end as *const () as usize, voice_error as *const () as usize, pass_end as *const () as usize, voice_pass as *const () as usize], to }));
+                let (s, c) = (self::sends(sends), match Chain::of(chain) { Ok(c) => c, Err(e) => return e });
+                let h = (to != 0).then(|| heard(voice_calls(), 7, to));
                 let mut v = 0usize;
-                let r = fa!("_CreateSourceVoice", (usize, *mut usize, usize, u32, f32, usize, usize, usize) -> Hr, me.f, &mut v, format, flags, most, h.as_ref().map_or(0, |h| &**h as *const Heard as usize), Sends::at(&s), Chain::at(&c));
+                let (told, sent, chained) = (h.as_ref().map_or(0, Low::at), place_of(&s), Chain::at(&c));
+                // (numbers with a point go into 32 bit code as their bits)
+                let r = if old::on() { fa!("_CreateSourceVoice", (usize, *mut usize, usize, u32, u32, usize, usize, usize) -> Hr, me.f, &mut v, format, flags, most.to_bits(), told, sent, chained) } else { fa!("_CreateSourceVoice", (usize, *mut usize, usize, u32, f32, usize, usize, usize) -> Hr, me.f, &mut v, format, flags, most, told, sent, chained) };
                 if r == OK { *out = make(Voice { v, old: me.old, _heard: h }, [&SOURCE]).given(0); }
                 r
             }
             fn CreateSubmixVoice(me, out: *mut usize, n: u32, rate: u32, flags: u32, stage: u32, sends: *const u8, chain: *const u8) -> Hr {
                 if out.is_null() { return INVALID }
                 *out = 0;
-                let (s, c) = (Sends::of(sends), match Chain::of(chain) { Ok(c) => c, Err(e) => return e });
+                let (s, c) = (self::sends(sends), match Chain::of(chain) { Ok(c) => c, Err(e) => return e });
                 let mut v = 0usize;
-                let r = fa!("_CreateSubmixVoice", (usize, *mut usize, u32, u32, u32, u32, usize, usize) -> Hr, me.f, &mut v, n, rate, flags, stage, Sends::at(&s), Chain::at(&c));
+                let r = fa!("_CreateSubmixVoice", (usize, *mut usize, u32, u32, u32, u32, usize, usize) -> Hr, me.f, &mut v, n, rate, flags, stage, place_of(&s), Chain::at(&c));
                 if r == OK { *out = make(Voice { v, old: me.old, _heard: None }, [&SUBMIX]).given(0); }
                 r
             }
@@ -296,6 +332,7 @@ mod ways {
             static F: OnceLock<usize> = OnceLock::new();
             let f = *F.get_or_init(|| theirs("F3DAudioInitialize8"));
             if f == 0 { return FAIL }
+            if old::on() { let f: unsafe extern "win64" fn(u32, u32, usize) -> Hr = std::mem::transmute(f); return f(mask, speed.to_bits(), h) }
             let f: unsafe extern "win64" fn(u32, f32, usize) -> Hr = std::mem::transmute(f);
             f(mask, speed, h)
         }
@@ -309,3 +346,4 @@ mod ways {
     }
 }
 pub fn find(name: &str) -> Option<usize> { ways::find(name).filter(|_| place().is_some()) }
+pub fn sig(name: &str) -> Option<Sig> { ways::sig(name).filter(|_| place().is_some()) }

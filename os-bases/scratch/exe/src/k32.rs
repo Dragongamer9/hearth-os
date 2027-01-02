@@ -117,7 +117,8 @@ unsafe fn alloc(at: usize, size: usize, how: u32, p: u32) -> usize {
 /// A piece of the heap: 16 bytes before it say how long it is.
 unsafe fn heap(size: usize, zero: bool) -> usize {
     let Some(all) = size.checked_add(16) else { return 0 };
-    let p = if zero { libc::calloc(1, all) } else { libc::malloc(all) } as *mut usize;
+    let mut p = if zero { libc::calloc(1, all) } else { libc::malloc(all) } as *mut usize;
+    if crate::old::on() && p as usize >> 32 != 0 { p = crate::old::malloc(all) as _; if zero && !p.is_null() { std::ptr::write_bytes(p as *mut u8, 0, all); } }
     if p.is_null() { set_error(err::MEMORY); return 0 }
     *p = size;
     p as usize + 16

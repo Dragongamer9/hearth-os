@@ -500,9 +500,9 @@ unsafe fn list(record: bool, wide: bool, f: Back, with: usize) -> Hr {
     let all: Vec<Device> = pulse::server().map(|s| s.devices().all).unwrap_or_default().into_iter().filter(|d| d.record == record).collect();
     if all.is_empty() { return OK }
     let say = |g: *const Guid, name: &str, module: &str| {
-        let text = |t: &str| if wide { let mut v: Vec<u8> = w(t).iter().flat_map(|c| c.to_le_bytes()).collect(); v.extend([0, 0]); v } else { let mut v = t.as_bytes().to_vec(); v.push(0); v };
+        let text = |t: &str| if wide { Low::text(t) } else { Low::bytes(&[t.as_bytes(), &[0]].concat()) };
         let (a, b) = (text(name), text(module));
-        f(g, a.as_ptr() as usize, b.as_ptr() as usize, with) != 0
+        f(g, a.at(), b.at(), with) != 0
     };
     if !say(std::ptr::null(), if record { "Primary Sound Capture Driver" } else { "Primary Sound Driver" }, "") { return OK }
     for d in &all { let g = id_of(&d.name); if !say(&g, &d.says, &format!("{g}")) { break } }

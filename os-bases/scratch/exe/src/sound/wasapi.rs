@@ -135,7 +135,7 @@ unsafe extern "win64" fn watching(_: usize) -> u32 {
         std::thread::sleep(std::time::Duration::from_millis(50));
         let now = s.devices();
         let who: Vec<(Theirs, Option<String>)> = WATCHERS.lock().unwrap().iter().map(|w| match w { Watcher::Devices(t) => (t.clone(), None), Watcher::Volume(t, n) => (t.clone(), Some(n.clone())) }).collect();
-        let text = |t: String| { let mut v = w(&t); v.push(0); v };
+        let text = |t: String| Low::text(&t);
         for (t, which) in &who {
             let t = t.at();
             if let Some(n) = which {
@@ -143,13 +143,13 @@ unsafe extern "win64" fn watching(_: usize) -> u32 {
                 if let (Some(a), Some(b)) = (a, b) { if (a.volume, a.mute) != (b.volume, b.mute) { loudness(t, b, std::ptr::null()); } }
                 continue;
             }
-            for d in now.all.iter().filter(|d| !was.all.iter().any(|x| x.name == d.name)) { let n = text(id(d)); ask!(t, 4, (*const u16) -> Hr, n.as_ptr()); ask!(t, 3, (*const u16, u32) -> Hr, n.as_ptr(), 1); }
-            for d in was.all.iter().filter(|d| !now.all.iter().any(|x| x.name == d.name)) { let n = text(id(d)); ask!(t, 3, (*const u16, u32) -> Hr, n.as_ptr(), 4); ask!(t, 5, (*const u16) -> Hr, n.as_ptr()); }
+            for d in now.all.iter().filter(|d| !was.all.iter().any(|x| x.name == d.name)) { let n = text(id(d)); ask!(t, 4, (*const u16) -> Hr, n.at() as *const u16); ask!(t, 3, (*const u16, u32) -> Hr, n.at() as *const u16, 1); }
+            for d in was.all.iter().filter(|d| !now.all.iter().any(|x| x.name == d.name)) { let n = text(id(d)); ask!(t, 3, (*const u16, u32) -> Hr, n.at() as *const u16, 4); ask!(t, 5, (*const u16) -> Hr, n.at() as *const u16); }
             for record in [false, true] {
                 let (a, b) = (was.usual(record), now.usual(record));
                 if a.map(|d| &d.name) == b.map(|d| &d.name) { continue }
                 let n = b.map(|d| text(id(d)));
-                for role in 0..3 { ask!(t, 6, (u32, u32, *const u16) -> Hr, record as u32, role, n.as_ref().map_or(std::ptr::null(), |n| n.as_ptr())); }
+                for role in 0..3 { ask!(t, 6, (u32, u32, *const u16) -> Hr, record as u32, role, n.as_ref().map_or(std::ptr::null(), |n| n.at() as *const u16)); }
             }
         }
         was = now;
@@ -205,7 +205,8 @@ fn mix(d: &Device) -> Format { Format { kind: Kind::F32, rate: d.rate.clamp(8000
 
 struct Open { stream: Stream, each: u32, by_event: bool, event: AtomicBool }
 #[derive(Default)]
-struct Stage { room: Vec<u8>, frames: usize, out: bool, at: u64, lost: bool }
+struct Stage { room: Option<Low>, frames: usize, out: bool, at: u64, lost: bool }
+impl Stage { fn at(&self) -> usize { self.room.as_ref().map_or(0, Low::at) } }
 struct Client { device: Device, open: OnceLock<Open>, stage: Mutex<Stage>, busy: Mutex<()> }
 
 fn now() -> u64 { let mut t = 0i64; unsafe { k32::QueryPerformanceCounter(&mut t); } t as u64 }
@@ -224,7 +225,7 @@ impl Client {
         // The usual device is meant as "the usual one": then the sound goes along when another becomes it.
         let usual = s.devices().usual(self.device.record).is_some_and(|d| d.name == self.device.name);
         let Some(stream) = Stream::new(f, frames, each, self.device.record || back, back, (!usual).then(|| self.device.name.clone())) else { return NO_DEVICE };
-        self.stage.lock().unwrap().room = vec![0; frames * f.frame()];
+        self.stage.lock().unwrap().room = Some(Low::room(frames * f.frame()));
         let _ = self.open.set(Open { stream, each, by_event: flags & 0x4_0000 != 0, event: AtomicBool::new(false) });
         OK
     }
@@ -299,7 +300,7 @@ face! { RENDER for Client: [guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2")] {
         if n as usize > o.stream.frames - o.stream.waiting().min(o.stream.frames) { return TOO_MUCH }
         if n == 0 { return OK }
         (s.out, s.frames) = (true, n as usize);
-        *out = s.room.as_mut_ptr() as usize;
+        *out = s.at();
         OK
     }
     fn ReleaseBuffer(me, n: u32, flags: u32) -> Hr {
@@ -310,8 +311,9 @@ face! { RENDER for Client: [guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2")] {
         if n as usize > s.frames { return SIZE }
         s.out = false;
         let k = n as usize * o.stream.format.frame();
-        if flags & 2 != 0 { s.room[..k].fill(if o.stream.format.kind == Kind::U8 { 128 } else { 0 }); }
-        o.stream.write(&s.room[..k]);
+        let b = std::slice::from_raw_parts_mut(s.at() as *mut u8, k);
+        if flags & 2 != 0 { b.fill(if o.stream.format.kind == Kind::U8 { 128 } else { 0 }); }
+        o.stream.write(b);
         OK
     }
 } }
@@ -326,11 +328,11 @@ face! { CAPTURE for Client: [guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317")] {
         if s.frames == 0 {
             if o.stream.waiting() < o.each as usize { return NOTHING_NEW }
             let (b, at, lost) = o.stream.read(o.each as usize);
-            s.room[..b.len()].copy_from_slice(&b);
+            std::ptr::copy_nonoverlapping(b.as_ptr(), s.at() as *mut u8, b.len());
             (s.frames, s.at, s.lost) = (b.len() / o.stream.format.frame(), at, lost);
         }
         s.out = true;
-        (*out, *n, *flags) = (s.room.as_mut_ptr() as usize, s.frames as u32, s.lost as u32);
+        (*out, *n, *flags) = (s.at(), s.frames as u32, s.lost as u32);
         if !at.is_null() { *at = s.at; }
         if !when.is_null() { *when = now() - (o.stream.waiting() + s.frames) as u64 * 10_000_000 / o.stream.format.rate as u64; }
         OK

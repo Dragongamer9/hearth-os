@@ -147,7 +147,8 @@ static void xaudio(int old) {
     CHECK(((HRESULT (WINAPI *)(void *, UINT32, UINT32))slot(voice, 19))(voice, 0, 0));
     while (at < all) { if (n > 2) SURE(WaitForSingleObject(done, 1000) == 0); float *to = b[n % 3]; int k = 0; while (k < 3200 && at < all) to[k++] = (float)next(32000); XBUF u = { at >= all ? 0x40 : 0, k * 4, (BYTE *)to, 0, 0, 0, 0, 0, (void *)0x77 }; CHECK(((HRESULT (WINAPI *)(void *, const XBUF *, void *))slot(voice, 21))(voice, &u, 0)); n++; }
     for (int i = 0; i < 400; i++) { ((void (WINAPI *)(void *, XSTATE *, UINT32))slot(voice, 25))(voice, &st, 0); if (!st.queued) break; Sleep(5); }
-    printf("%d buffers, %ld done, %llu samples\n", n, (long)ends, st.played); SURE(!st.queued && ends == n && starts == n && streams == 1 && st.played == all); Sleep(200);
+    // (what was played is counted anew after the last buffer of a stream)
+    printf("%d buffers, %ld done, %llu samples\n", n, (long)ends, st.played); SURE(!st.queued && ends == n && starts == n && streams == 1 && st.played == 0); Sleep(200);
     ((void (WINAPI *)(void *))slot(voice, 18))(voice); ((void (WINAPI *)(void *))slot(master, 18))(master); ((ULONG (WINAPI *)(void *))slot(x, 2))(x);
 }
 

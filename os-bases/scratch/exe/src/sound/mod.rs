@@ -57,8 +57,7 @@ pub fn id_of(name: &str) -> Guid {
 }
 
 pub fn class(c: &Guid) -> Option<Maker> { wasapi::class(c).or_else(|| ds::class(c)).or_else(|| xaudio::class(c)) }
-/// (XAudio2's mixing is a 64 bit file: a 32 bit program is told it isn't there)
-pub fn sig(name: &str) -> Option<crate::win::Sig> { wasapi::sig(name).or_else(|| wave::sig(name)).or_else(|| ds::sig(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { wasapi::sig(name).or_else(|| wave::sig(name)).or_else(|| ds::sig(name)).or_else(|| xaudio::sig(name)) }
 pub fn find(name: &str) -> Option<usize> { wasapi::find(name).or_else(|| wave::find(name)).or_else(|| ds::find(name)).or_else(|| xaudio::find(name)) }
 
 #[cfg(test)]

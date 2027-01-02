@@ -78,7 +78,7 @@ impl Table {
     /// The list as this program reads it: a 32 bit one gets one of 4 byte addresses.
     fn at(&self) -> *const *const () {
         if !old::on() { return self.calls.as_ptr() }
-        *self.low.get_or_init(|| old::table(&self.calls.iter().zip(self.types).map(|(c, t)| Sig { at: *c as usize, takes: t.0, gives: t.1 }).collect::<Vec<_>>())) as _
+        *self.low.get_or_init(|| old::table(&self.calls.iter().zip(self.types).map(|(c, t)| Sig { at: *c as usize, takes: t.0, gives: t.1 }).collect::<Vec<_>>(), true)) as _
     }
 }
 pub const ASK: Types = (&[("usize", 8), ("usize", 8), ("*mut usize", 8)], &[("Hr", 4)]);
@@ -119,12 +119,15 @@ unsafe fn let_go(h: *const Head) -> u32 {
     if left == 0 { std::sync::atomic::fence(Acquire); ((*h).gone)(h); }
     left
 }
-unsafe fn gone<T>(h: *const Head) { drop(Box::from_raw(h as *mut Object<T>)); }
+unsafe fn gone<T>(h: *const Head) { std::ptr::drop_in_place(h as *mut Object<T>); libc::free(h as _); }
 
 pub fn make<T: Sync + Send + 'static, const N: usize>(is: T, tables: [&'static Table; N]) -> Own<T> {
     const { assert!(N > 0 && N <= FACES) };
-    let b = Box::into_raw(Box::new(Object { head: Head { refs: AtomicU32::new(1), faces: std::array::from_fn(|i| Face { calls: tables.get(i).map_or(std::ptr::null(), |t| t.at()), of: std::ptr::null() }), tables: std::array::from_fn(|i| tables.get(i).copied()), gone: gone::<T> }, is }));
-    unsafe { for f in &mut (*b).head.faces { f.of = b as *const Head; } }
+    const { assert!(align_of::<Object<T>>() <= 16) };
+    let b = old::malloc(size_of::<Object<T>>()) as *mut Object<T>;
+    assert!(!b.is_null());
+    let o = Object { head: Head { refs: AtomicU32::new(1), faces: std::array::from_fn(|i| Face { calls: tables.get(i).map_or(std::ptr::null(), |t| t.at()), of: std::ptr::null() }), tables: std::array::from_fn(|i| tables.get(i).copied()), gone: gone::<T> }, is };
+    unsafe { b.write(o); for f in &mut (*b).head.faces { f.of = b as *const Head; } }
     Own(b)
 }
 /// Made, and the face the program asked for given to it.
@@ -190,8 +193,22 @@ pub unsafe fn keep(n: usize) -> usize { k32::HeapAlloc(k32::HEAP, 0, n.max(1)) }
 pub unsafe fn keep_bytes(b: &[u8]) -> usize { let p = keep(b.len()); if p != 0 { std::ptr::copy_nonoverlapping(b.as_ptr(), p as *mut u8, b.len()); } p }
 pub unsafe fn keep_text(t: &str) -> usize { let mut v = w(t); v.push(0); let p = keep(v.len() * 2); if p != 0 { std::ptr::copy_nonoverlapping(v.as_ptr(), p as *mut u16, v.len()); } p }
 
+/// A piece of memory the program reads, for as long as it's held: also a 32 bit one can reach it, which isn't sure for a Vec.
+pub struct Low(usize);
+impl Low {
+    pub fn room(n: usize) -> Low { let p = old::malloc(n.max(1)); assert!(p != 0); unsafe { std::ptr::write_bytes(p as *mut u8, 0, n.max(1)); } Low(p) }
+    pub fn bytes(b: &[u8]) -> Low { let l = Low::room(b.len()); unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), l.0 as *mut u8, b.len()); } l }
+    pub fn text(t: &str) -> Low { let b: Vec<u8> = w(t).into_iter().chain([0]).flat_map(u16::to_le_bytes).collect(); Low::bytes(&b) }
+    /// Addresses, as long as the program's are.
+    pub fn words(v: &[usize]) -> Low { let l = Low::room(v.len() * long()); for (i, x) in v.iter().enumerate() { unsafe { set_word(l.0 + i * long(), *x); } } l }
+    pub fn at(&self) -> usize { self.0 }
+}
+impl Drop for Low { fn drop(&mut self) { unsafe { libc::free(self.0 as _); } } }
+
 /// A function of another part of ours or of a .dll in memory, when it's there: to be called from here.
 pub fn function(dll: &str, name: &str) -> Option<usize> { pe::address(pe::handle(dll)?, &Asked::Name(name.into())).filter(|a| *a != 0).map(old::back) }
+/// The ones where whoever calls takes the arguments off the stack again, in 32 bit: unlike every other function of Windows.
+pub const CALLER_CLEANS: &[&str] = &["X3DAudioInitialize", "X3DAudioCalculate", "CreateFX"];
 /// The ones whose lists or structs a 32 bit program has differently and that aren't done for it.
 pub const ONLY_64: &[&str] = &["mmioGetInfo", "mmioSetInfo", "mmioAdvance"];
 
