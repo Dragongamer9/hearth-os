@@ -337,7 +337,8 @@ win! {
         let eight = |o: usize| (from.add(o) as *const u64).read_unaligned();
         match kind {
             0 => { let (r, w, a) = (eight(8), eight(16), *(from.add(32) as *const u32)); let mut t = fs::FileTimes::new(); if r != 0 && r != u64::MAX { t = t.set_accessed(from_filetime(r)); } if w != 0 && w != u64::MAX { t = t.set_modified(from_filetime(w)); } if a != 0 { set_attrs(&path::show(&f.path), a); } ok(f.file.set_times(t)) }
-            3 | 22 => { let len = *(from.add(16) as *const u32) as usize / 2; let name = String::from_utf16_lossy(std::slice::from_raw_parts(from.add(20) as *const u16, len)); rename(&path::show(&f.path), &name, *from & 1 != 0) }
+            3 | 22 => { // (a folder's handle is before it, as long as an address)
+                let at = if crate::old::on() { 8 } else { 16 }; let len = *(from.add(at) as *const u32) as usize / 2; let name = String::from_utf16_lossy(std::slice::from_raw_parts(from.add(at + 4) as *const u16, len)); rename(&path::show(&f.path), &name, *from & 1 != 0) }
             4 | 21 => {
                 let yes = if kind == 4 { *from != 0 } else { *(from as *const u32) & 1 != 0 };
                 if yes && f.path.is_dir() && !f.link && fs::read_dir(&f.path).is_ok_and(|mut d| d.next().is_some()) { set_error(err::NOT_EMPTY); return 0 }

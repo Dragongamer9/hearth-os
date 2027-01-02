@@ -3,13 +3,14 @@
 use std::sync::{atomic::{AtomicBool, Ordering::*}, Arc, Mutex};
 
 use super::{all, Pad, State};
-use crate::com::Guid;
+use crate::{com::Guid, facts};
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub struct Gamepad { buttons: u16, left: u8, right: u8, lx: i16, ly: i16, rx: i16, ry: i16 }
-const NOT_THERE: u32 = 1167;
-const EMPTY: u32 = 4306;
+use facts::{ERROR_BAD_ARGUMENTS as WRONG, ERROR_DEVICE_NOT_CONNECTED as NOT_THERE, ERROR_EMPTY as EMPTY};
+/// The button in the middle: what XInputGetStateEx tells besides. (SDL, zlib license, knows of it: Microsoft doesn't write about it)
+const GUIDE: u32 = 0x400;
 static ON: AtomicBool = AtomicBool::new(true);
 
 fn pad(n: u32) -> Option<Arc<Pad>> { all().into_iter().find(|p| p.slot == n as usize) }
@@ -29,17 +30,17 @@ pub fn shown(p: &Pad, s: &State) -> Gamepad {
     let (x, y) = if places { (0x134, 0x133) } else { (0x133, 0x134) };
     let hat = |c: u16| if axis(c).is_some() { s.axes[c as usize] } else { 0 };
     let mut b = 0;
-    for (on, bit) in [(s.down(0x220) || hat(17) < 0, 1), (s.down(0x221) || hat(17) > 0, 2), (s.down(0x222) || hat(16) < 0, 4), (s.down(0x223) || hat(16) > 0, 8), (s.down(0x13b), 0x10), (s.down(0x13a), 0x20), (s.down(0x13d), 0x40), (s.down(0x13e), 0x80), (s.down(0x136), 0x100), (s.down(0x137), 0x200), (s.down(0x13c), 0x400), (s.down(0x130), 0x1000), (s.down(0x131), 0x2000), (s.down(x), 0x4000), (s.down(y), 0x8000)] { if on { b |= bit; } }
-    Gamepad { buttons: b, left: trigger(lt, 0x138), right: trigger(rt, 0x139), lx: stick(0), ly: up(1), rx: stick(rx), ry: up(ry) }
+    for (on, bit) in [(s.down(0x220) || hat(17) < 0, facts::XINPUT_GAMEPAD_DPAD_UP), (s.down(0x221) || hat(17) > 0, facts::XINPUT_GAMEPAD_DPAD_DOWN), (s.down(0x222) || hat(16) < 0, facts::XINPUT_GAMEPAD_DPAD_LEFT), (s.down(0x223) || hat(16) > 0, facts::XINPUT_GAMEPAD_DPAD_RIGHT), (s.down(0x13b), facts::XINPUT_GAMEPAD_START), (s.down(0x13a), facts::XINPUT_GAMEPAD_BACK), (s.down(0x13d), facts::XINPUT_GAMEPAD_LEFT_THUMB), (s.down(0x13e), facts::XINPUT_GAMEPAD_RIGHT_THUMB), (s.down(0x136), facts::XINPUT_GAMEPAD_LEFT_SHOULDER), (s.down(0x137), facts::XINPUT_GAMEPAD_RIGHT_SHOULDER), (s.down(0x13c), GUIDE), (s.down(0x130), facts::XINPUT_GAMEPAD_A), (s.down(0x131), facts::XINPUT_GAMEPAD_B), (s.down(x), facts::XINPUT_GAMEPAD_X), (s.down(y), facts::XINPUT_GAMEPAD_Y)] { if on { b |= bit; } }
+    Gamepad { buttons: b as u16, left: trigger(lt, 0x138), right: trigger(rt, 0x139), lx: stick(0), ly: up(1), rx: stick(rx), ry: up(ry) }
 }
 
 /// The state, with the button in the middle only for those who know of it.
 fn state(n: u32, guide: bool) -> Result<(u32, Gamepad), u32> {
-    if n > 3 { return Err(160) }
+    if n > 3 { return Err(WRONG) }
     let (p, (s, k)) = pad(n).and_then(|p| { let s = p.now()?; Some((p, s)) }).ok_or(NOT_THERE)?;
     if !ON.load(SeqCst) { return Ok((k, Gamepad::default())) }
     let mut g = shown(&p, &s);
-    if !guide { g.buttons &= !0x400; }
+    if !guide { g.buttons &= !(GUIDE as u16); }
     Ok((k, g))
 }
 
@@ -47,28 +48,34 @@ fn state(n: u32, guide: bool) -> Result<(u32, Gamepad), u32> {
 pub struct Stroke { key: u16, letter: u16, flags: u16, user: u8, hid: u8 }
 /// Everything that counts as a key: its number, and whether it's down.
 fn keys(g: &Gamepad) -> Vec<(u16, bool)> {
-    let mut v: Vec<(u16, bool)> = [(0x1000, 0x5800), (0x2000, 0x5801), (0x4000, 0x5802), (0x8000, 0x5803), (0x200, 0x5804), (0x100, 0x5805), (1, 0x5810), (2, 0x5811), (4, 0x5812), (8, 0x5813), (0x10, 0x5814), (0x20, 0x5815), (0x40, 0x5816), (0x80, 0x5817)].iter().map(|(b, k)| (*k, g.buttons & b != 0)).collect();
-    v.extend([(0x5806, g.left > 30), (0x5807, g.right > 30)]);
-    for (base, x, y, dead) in [(0x5820, g.lx, g.ly, 7849), (0x5830, g.rx, g.ry, 8689)] {
+    use facts::*;
+    let mut v: Vec<(u16, bool)> = [(XINPUT_GAMEPAD_A, VK_PAD_A), (XINPUT_GAMEPAD_B, VK_PAD_B), (XINPUT_GAMEPAD_X, VK_PAD_X), (XINPUT_GAMEPAD_Y, VK_PAD_Y), (XINPUT_GAMEPAD_RIGHT_SHOULDER, VK_PAD_RSHOULDER), (XINPUT_GAMEPAD_LEFT_SHOULDER, VK_PAD_LSHOULDER),
+        (XINPUT_GAMEPAD_DPAD_UP, VK_PAD_DPAD_UP), (XINPUT_GAMEPAD_DPAD_DOWN, VK_PAD_DPAD_DOWN), (XINPUT_GAMEPAD_DPAD_LEFT, VK_PAD_DPAD_LEFT), (XINPUT_GAMEPAD_DPAD_RIGHT, VK_PAD_DPAD_RIGHT), (XINPUT_GAMEPAD_START, VK_PAD_START), (XINPUT_GAMEPAD_BACK, VK_PAD_BACK),
+        (XINPUT_GAMEPAD_LEFT_THUMB, VK_PAD_LTHUMB_PRESS), (XINPUT_GAMEPAD_RIGHT_THUMB, VK_PAD_RTHUMB_PRESS)].iter().map(|(b, k)| (*k as u16, g.buttons as u32 & b != 0)).collect();
+    let far = XINPUT_GAMEPAD_TRIGGER_THRESHOLD as u8;
+    v.extend([(VK_PAD_LTRIGGER as u16, g.left > far), (VK_PAD_RTRIGGER as u16, g.right > far)]);
+    // (the right stick's eight ways follow each other as the left one's do)
+    let ways = [((0, 1), VK_PAD_LTHUMB_UP), ((0, -1), VK_PAD_LTHUMB_DOWN), ((1, 0), VK_PAD_LTHUMB_RIGHT), ((-1, 0), VK_PAD_LTHUMB_LEFT), ((-1, 1), VK_PAD_LTHUMB_UPLEFT), ((1, 1), VK_PAD_LTHUMB_UPRIGHT), ((1, -1), VK_PAD_LTHUMB_DOWNRIGHT), ((-1, -1), VK_PAD_LTHUMB_DOWNLEFT)];
+    for (base, x, y, dead) in [(0, g.lx, g.ly, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE as i32), (VK_PAD_RTHUMB_UP - VK_PAD_LTHUMB_UP, g.rx, g.ry, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE as i32)] {
         let way = |v: i16| if v as i32 > dead { 1 } else if (v as i32) < -dead { -1 } else { 0 };
-        let w = match (way(x), way(y)) { (0, 1) => 0, (0, -1) => 1, (1, 0) => 2, (-1, 0) => 3, (-1, 1) => 4, (1, 1) => 5, (1, -1) => 6, (-1, -1) => 7, _ => 99 };
-        v.extend((0..8).map(|i| (base + i, i == w)));
+        let now = (way(x), way(y));
+        v.extend(ways.iter().map(|w| ((w.1 + base) as u16, w.0 == now)));
     }
     v
 }
 static SAID: Mutex<[Vec<u16>; 4]> = Mutex::new([const { Vec::new() }; 4]);
 
 win! {
-    fn XInputGetState(n: u32, out: *mut u32) -> u32 { if out.is_null() { return 160 } match state(n, false) { Ok((k, g)) => { *out = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
-    fn XInputGetStateEx(n: u32, out: *mut u32) -> u32 { if out.is_null() { return 160 } match state(n, true) { Ok((k, g)) => { *out = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
-    fn XInputSetState(n: u32, v: *const [u16; 2]) -> u32 { if n > 3 || v.is_null() { return 160 } let Some(p) = pad(n) else { return NOT_THERE }; let [a, b] = if ON.load(SeqCst) { *v } else { [0, 0] }; if p.shake(a, b) { 0 } else { NOT_THERE } }
+    fn XInputGetState(n: u32, out: *mut u32) -> u32 { if out.is_null() { return WRONG } match state(n, false) { Ok((k, g)) => { *out = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
+    fn XInputGetStateEx(n: u32, out: *mut u32) -> u32 { if out.is_null() { return WRONG } match state(n, true) { Ok((k, g)) => { *out = k; *((out as usize + 4) as *mut Gamepad) = g; 0 } Err(e) => e } }
+    fn XInputSetState(n: u32, v: *const [u16; 2]) -> u32 { if n > 3 || v.is_null() { return WRONG } let Some(p) = pad(n) else { return NOT_THERE }; let [a, b] = if ON.load(SeqCst) { *v } else { [0, 0] }; if p.shake(a, b) { 0 } else { NOT_THERE } }
     fn XInputEnable(on: i32) { ON.store(on != 0, SeqCst); if on == 0 { for p in all() { p.shake(0, 0); } } }
     fn XInputGetCapabilities(n: u32, flags: u32, out: *mut u8) -> u32 {
-        if n > 3 || out.is_null() || flags & !1 != 0 { return 160 }
+        if n > 3 || out.is_null() || flags & !facts::XINPUT_FLAG_GAMEPAD != 0 { return WRONG }
         let Some(p) = pad(n) else { return NOT_THERE };
-        *out = 1;
-        *out.add(1) = 1;
-        *(out.add(2) as *mut u16) = p.shakes as u16 | if p.bus == 5 { 2 } else { 0 };
+        *out = facts::XINPUT_DEVTYPE_GAMEPAD as u8;
+        *out.add(1) = facts::XINPUT_DEVSUBTYPE_GAMEPAD as u8;
+        *(out.add(2) as *mut u16) = (if p.shakes { facts::XINPUT_CAPS_FFB_SUPPORTED } else { 0 } | if p.bus == 5 { facts::XINPUT_CAPS_WIRELESS } else { 0 }) as u16;
         *(out.add(4) as *mut Gamepad) = Gamepad { buttons: 0xf3ff, left: 255, right: 255, lx: -64, ly: -64, rx: -64, ry: -64 };
         *(out.add(16) as *mut [u16; 2]) = if p.shakes { [255, 255] } else { [0, 0] };
         0
@@ -82,16 +89,16 @@ win! {
         0
     }
     fn XInputGetBatteryInformation(n: u32, kind: u8, out: *mut [u8; 2]) -> u32 {
-        if n > 3 || out.is_null() { return 160 }
+        if n > 3 || out.is_null() { return WRONG }
         let Some(p) = pad(n) else { *out = [0, 0]; return NOT_THERE };
         // (the other kind is a headset in the controller: there are none here)
-        *out = if kind != 0 { [0, 0] } else { match p.battery() { None => [1, 3], Some(f) => [0xff, match f { 0..=5 => 0, 6..=33 => 1, 34..=70 => 2, _ => 3 }] } };
+        *out = if kind != 0 { [0, 0] } else { match p.battery() { None => [facts::BATTERY_TYPE_WIRED as u8, facts::BATTERY_LEVEL_FULL as u8], Some(f) => [facts::BATTERY_TYPE_UNKNOWN as u8, match f { 0..=5 => facts::BATTERY_LEVEL_EMPTY, 6..=33 => facts::BATTERY_LEVEL_LOW, 34..=70 => facts::BATTERY_LEVEL_MEDIUM, _ => facts::BATTERY_LEVEL_FULL } as u8] } };
         0
     }
     fn XInputGetKeystroke(n: u32, flags: u32, out: *mut Stroke) -> u32 {
-        if out.is_null() || n > 3 && n != 255 { return 160 }
+        if out.is_null() || n > 3 && n != facts::XUSER_INDEX_ANY { return WRONG }
         let mut there = false;
-        for i in if n == 255 { 0..4 } else { n..n + 1 } {
+        for i in if n == facts::XUSER_INDEX_ANY { 0..4 } else { n..n + 1 } {
             let Ok((_, g)) = state(i, false) else { continue };
             there = true;
             let mut said = SAID.lock().unwrap();
@@ -100,14 +107,14 @@ win! {
                 let was = said.contains(&k);
                 if was == down { continue }
                 if down { said.push(k); } else { said.retain(|x| *x != k); }
-                *out = Stroke { key: k, letter: 0, flags: if down { 1 } else { 2 }, user: i as u8, hid: 0 };
+                *out = Stroke { key: k, letter: 0, flags: if down { facts::XINPUT_KEYSTROKE_KEYDOWN } else { facts::XINPUT_KEYSTROKE_KEYUP } as u16, user: i as u8, hid: 0 };
                 return 0;
             }
         }
         if there { EMPTY } else { NOT_THERE }
     }
-    fn XInputGetDSoundAudioDeviceGuids(n: u32, a: *mut Guid, b: *mut Guid) -> u32 { if n > 3 { return 160 } if pad(n).is_none() { return NOT_THERE } (*a, *b) = (Guid::default(), Guid::default()); 0 }
-    fn XInputGetAudioDeviceIds(n: u32, a: *mut u16, an: *mut u32, b: *mut u16, bn: *mut u32) -> u32 { if n > 3 { return 160 } if pad(n).is_none() { return NOT_THERE } for p in [an, bn] { if !p.is_null() { *p = 0; } } 0 }
+    fn XInputGetDSoundAudioDeviceGuids(n: u32, a: *mut Guid, b: *mut Guid) -> u32 { if n > 3 { return WRONG } if pad(n).is_none() { return NOT_THERE } (*a, *b) = (Guid::default(), Guid::default()); 0 }
+    fn XInputGetAudioDeviceIds(n: u32, a: *mut u16, an: *mut u32, b: *mut u16, bn: *mut u32) -> u32 { if n > 3 { return WRONG } if pad(n).is_none() { return NOT_THERE } for p in [an, bn] { if !p.is_null() { *p = 0; } } 0 }
 }
 
 #[cfg(test)]

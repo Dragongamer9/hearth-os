@@ -159,7 +159,7 @@ fn change(f: impl FnOnce(&mut Key) -> u32) -> u32 {
         if r != 0 { k.all = was; return r }
         for (i, n) in FILES.into_iter().enumerate() {
             let t = part(&k.all, i == 0);
-            if (t != part(&was, i == 0) || k.seen[i].is_none()) && save(&d, n, &t).is_err() { k.all = was; k.seen = [None; 2]; return 1019 }
+            if (t != part(&was, i == 0) || k.seen[i].is_none()) && save(&d, n, &t).is_err() { k.all = was; k.seen = [None; 2]; return 1016 }
         }
         k.seen = stamps();
         0

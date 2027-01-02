@@ -57,6 +57,21 @@ most likely won't start. All of a program's memory and what it sees of the card'
 `surface_of` and `size_of_window` (vulkan.rs), `desktop` and `window_of` (opengl.rs). They want libwayland's own pointers (wl_display, wl_surface), which
 wayland-client only has with its `system` feature. What comes after them for Wayland is written but hasn't been tried yet.
 
+## Where the facts come from
+
+What a program has to find (each interface's id, the order of its functions, where things are in a struct, the numbers) is a fact about Windows. Such facts are taken
+only from Microsoft's own words and from sources under a free license, and never from Wine's or mingw's files:
+
+- **Sound, controllers and COM** (`com.rs`, `ole.rs`, `sound/`, `pad/`): `src/facts.rs`, written by `tools/windows.py` from Microsoft's `windows` crate 0.101.0 (MIT OR
+  Apache-2.0), which Microsoft makes from its metadata of Windows. Two tests in `com.rs` hold every list of functions we give a program, and every struct we read by hand,
+  against it, for 64 and 32 bit. What each function does: its page on learn.microsoft.com.
+- What that crate doesn't have: the seven errors of DirectSound and the numbers of DirectInput's properties, from Microsoft's own dsound.h and dinput.h (only the numbers:
+  those files are under the Windows SDK's license, and nothing of them is here). XAudio2 2.7: SharpDX (MIT). Functions asked for by number: oleaut32 from pefile (MIT), dsound
+  from DirectX-Wrappers (zlib), two of XInput's from SDL (zlib).
+- **Vulkan and OpenGL**: Khronos' own lists (above).
+
+A new fact goes into the lists at the top of `tools/windows.py`, and the file is made again.
+
 ## 32 bit programs
 
 Most installers and many older programs are 32 bit. Brackhorn has no 32 bit Linux libraries and needs none: a 64 bit process may run 32 bit code, by a far
