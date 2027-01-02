@@ -1,0 +1,157 @@
+@echo off
+rem Checks itself: what .bat files of installers and build tools count on. It ends with 78 when all is right.
+rem It only makes and takes away things in a new folder of its own, "bat here". That whole drives and your own folder are refused is checked in files.rs, without trying it.
+setlocal
+set wrong=0
+if exist "bat here" (echo "bat here" is there already& exit /b 1)
+md "bat here\in\deep" && cd "bat here"
+:: names and parts of them
+set a=one two
+set "b=x=y" & rem what is after the quotes does not count
+call :same "%a:~0,3%|%a:~-3%|%a:~4,-1%" "one|two|tw" part
+call :same "%a:one=1%|%a:*e =%|%b%|%not_there%" "1 two|two|x=y|" with
+call :same "%~n0%~x0|%1|%~2" "cmd.bat|first|second one" own
+call :more a "b c",d;e
+call :same "%ERRORLEVEL%" "5" from_call
+set n=7
+set /a n+=3, m=n*2, k=(1+2)*3 %% 4
+call :same "%n% %m% %k%" "10 20 1" sums
+set /a "x=6&3|8", y=0x10 + 010, z=-7/2
+call :same "%x% %y% %z%" "10 24 -3" more_sums
+set /a 1/0 2>nul
+if %ERRORLEVEL% equ 0 call :bad by_zero
+:: in brackets a name has the value from before
+set v=before
+if 1==1 (
+    set v=after
+    call :same "%v%" "before" in_brackets
+)
+call :same "%v%" "after" after_brackets
+setlocal enabledelayedexpansion
+set all=
+for %%i in (a b "c d") do set all=!all!%%i,
+call :same "!all:"=!" "a,b,c d," for_words
+set inner=gone
+endlocal & set kept=%all%
+call :same "%inner%|%kept:"=%" "|a,b,c d," setlocal
+:: if
+if not exist nothing.txt (if /i ABC==abc (set r=1) else set r=2) else (set r=3)
+call :same "%r%" "1" if_else
+if 10 gtr 9 if "a b" neq "a c" if a lss b set r=4
+call :same "%r%" "4" compare
+if defined r (if not defined rr set r=5)
+call :same "%r%" "5" defined
+if exist in\ if exist in\nul if not exist in\x\nul set r=6
+call :same "%r%" "6" exist_folder
+:: for
+set all=
+for /l %%i in (10,-3,1) do call set all=%%all%%%%i.
+call :same "%all%" "10.7.4.1." count
+(echo one,1;x& echo ; a remark& echo.& echo two,2;y z)> list.txt
+set all=
+for /f "tokens=1,2* delims=,;" %%a in (list.txt) do call :add "%%a-%%b-%%c"
+call :same "%all%" "one-1-x two-2-y z " lines
+for /f "usebackq skip=3 tokens=2 delims=;" %%a in ("list.txt") do set r=%%a
+call :same "%r%" "y z" usebackq
+for /f "delims=" %%a in ('ver ^| for /f "delims=" %%x in ^('ver'^) do @echo %%x') do set r=%%a
+call :same "%r:~0,17%" "Microsoft Windows" command
+for /f "tokens=1-3 delims=." %%a in ("1.22.333") do set r=%%c%%b%%a
+call :same "%r%" "333221" text
+echo.>in\1.c& echo.>in\deep\2.c& echo.>in\deep\3.h
+set all=
+for /r %%f in (*.c) do call :add "%%~nxf"
+call :same "%all%" "1.c 2.c " tree
+for %%f in (in\*.c) do set all=%%f %%~xf %%~nf
+call :same "%all%" "in\1.c .c 1" files
+for /d %%d in (in\*) do set all=%%d
+call :same "%all%" "in\deep" folders
+for %%f in ("in\1.c") do set all=%%~dpf %%~zf
+call :same "%all%" "%CD%\in\ 2" parts
+:: files
+echo first> 1.txt
+echo second>>1.txt
+copy /y 1.txt 2.txt >nul && copy /b 1.txt+2.txt 3.txt >nul
+set c=0
+for /f %%l in (3.txt) do set /a c+=1
+call :same "%c%" "4" copy_joined
+copy *.txt in >nul & if not exist in\3.txt call :bad copy_many
+copy nothing.txt x 2>nul && call :bad copy_nothing
+move 3.txt in\deep\ >nul & if exist 3.txt call :bad move
+if not exist in\deep\3.txt call :bad moved
+ren in\*.txt *.bak & if not exist in\2.bak call :bad ren
+del in\2.bak & if exist in\2.bak call :bad del
+del nothing.txt 2>nul || call :bad del_nothing
+rd in 2>nul && call :bad rd_full
+dir /b /s /a-d in > found.txt & set c=0
+for /f "delims=" %%l in (found.txt) do set /a c+=1
+call :same "%c%" "7" dir
+dir nothing.at.all >nul 2>&1 && call :bad dir_nothing
+md a\b\c & rd a\b\c & if not exist a\b call :bad md
+if exist a\b\c call :bad rd
+md a 2>nul && call :bad md_twice
+pushd a\b & for %%d in (.) do set r=%%~nxd
+popd
+call :same "%r%|%CD%" "b|%~dp0bat here" pushd
+:: what goes where
+(echo out& echo err 1>&2)>o.txt 2>e.txt
+set /p o=<o.txt
+set /p e=<e.txt
+call :same "%o%|%e%" "out|err " turned
+echo one| (set /p p=& call echo got %%p%%)> o.txt
+set /p o=<o.txt
+call :same "%o%" "got one" pipe
+:: programs, and what they end with
+"%small%" y > o.txt
+call :same "%ERRORLEVEL%" "9" program
+set /p o=<o.txt
+call :same "%o%" "small: y" said
+set "PATH=%PATH%;%small_in%" & set MINE=/seen
+set r=
+small z >nul || set r=along
+call :same "%r%" "along" along_path
+(echo @echo %%~1 %%MINE%%& echo @exit /b 3010)> other.bat
+call other "a b" > o.txt
+call :same "%ERRORLEVEL%" "3010" call
+set /p o=<o.txt
+call :same "%o%" "a b /seen" called
+cmd /c "other.bat x" > nul
+call :same "%ERRORLEVEL%" "3010" cmd
+%ComSpec% /s /c "echo "q" & exit 4" > o.txt
+call :same "%ERRORLEVEL%" "4" cmd_s
+start "" /wait /b small.exe > nul
+call :same "%ERRORLEVEL%" "9" start
+not_a_program 2>nul
+call :same "%ERRORLEVEL%" "9009" nobody
+findstr x nul 2> e.txt
+set /p e=<e.txt
+call :same "%e:~0,9%" "'findstr'" not_yet
+goto over
+call :bad went_on
+:over
+set c=0
+:again
+set /a c+=1
+if %c% lss 20 goto again
+call :same "%c%" "20" goto
+shift
+call :same "%~1" "second one" shift
+cd ..
+if %wrong% neq 0 (echo %wrong% WRONG& exit /b 1)
+echo ALL RIGHT
+exit /b 78
+
+:add
+set all=%all%%~1
+goto :eof
+:more
+call :same "%0|%1|%~4|%3" ":more|a|e|d" given
+exit /b 5
+:same
+if [%1]==[%2] exit /b 0
+echo %3: %1 and not %2
+set /a wrong+=1
+exit /b 0
+:bad
+echo %1 went wrong
+set /a wrong+=1
+exit /b 0

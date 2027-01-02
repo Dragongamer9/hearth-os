@@ -2,12 +2,12 @@
 
 use std::{collections::HashMap, sync::{atomic::{AtomicU32, AtomicUsize, Ordering::*}, Arc, Mutex}, time::{Duration, SystemTime, UNIX_EPOCH}};
 
-use crate::{path, pe::{self, Asked}, run, win::*};
+use crate::{facts, path, pe::{self, Asked}, run, win::*};
 
 pub const HEAP: usize = 0x10_0000;
 
 pub struct Thread { pub ended: Mutex<Option<u32>>, pub id: AtomicU32, gate: (Mutex<u32>, std::sync::Condvar) }
-pub struct Program { child: Mutex<std::process::Child>, code: Mutex<Option<u32>>, id: u32, began: SystemTime, used: Mutex<[u64; 2]>, paused: Mutex<bool> }
+pub struct Program { child: Mutex<std::process::Child>, code: Mutex<Option<u32>>, whole: Option<std::fs::File>, id: u32, began: SystemTime, used: Mutex<[u64; 2]>, paused: Mutex<bool> }
 impl Program {
     /// (asked of Linux ourselves, because it says how long it worked only once: here)
     pub fn ended(&self) -> bool {
@@ -16,7 +16,7 @@ impl Program {
         let (mut s, mut r) = (0, unsafe { std::mem::zeroed::<libc::rusage>() });
         if unsafe { libc::wait4(self.id as i32, &mut s, libc::WNOHANG, &mut r) } <= 0 { return false }
         *self.used.lock().unwrap() = [r.ru_stime, r.ru_utime].map(tenths);
-        *c = Some(if libc::WIFSIGNALED(s) { 0xC000_0000 | libc::WTERMSIG(s) as u32 } else { libc::WEXITSTATUS(s) as u32 });
+        *c = Some(if libc::WIFSIGNALED(s) { 0xC000_0000 | libc::WTERMSIG(s) as u32 } else { run::code_of(self.whole.as_ref(), Some(libc::WEXITSTATUS(s))) });
         true
     }
     /// Goes on, when it was told to wait. Gives how often it had been told.
@@ -194,6 +194,16 @@ fn since_start(clock: i32) -> Duration { unsafe { let mut t: libc::timespec = st
 // ---- this program's own
 /// What it finds in its environment: Windows' own names first, and yours that mean the same there.
 pub fn env() -> Vec<(String, String)> {
+    if let Ok(t) = std::env::var(run::ENV) {
+        let mut e: Vec<(String, String)> = t.split('\x1e').filter_map(|l| l.split_once('=')).map(|(k, v)| (k.into(), v.into())).collect();
+        // (a 32 bit one is told other names for the same places: for the next one they're as they were)
+        let was = |e: &[(String, String)], n: &str| e.iter().find(|x| x.0.eq_ignore_ascii_case(n)).map(|x| x.1.clone());
+        if let Some(a) = was(&e, "PROCESSOR_ARCHITEW6432") {
+            for (n, v) in [("PROCESSOR_ARCHITECTURE", Some(a)), ("ProgramFiles", was(&e, "ProgramW6432")), ("CommonProgramFiles", was(&e, "CommonProgramW6432"))] { if let (Some(x), Some(v)) = (e.iter_mut().find(|x| x.0.eq_ignore_ascii_case(n)), v) { x.1 = v; } }
+            e.retain(|x| !["PROCESSOR_ARCHITEW6432", "ProgramW6432", "CommonProgramW6432"].iter().any(|n| x.0.eq_ignore_ascii_case(n)));
+        }
+        return e
+    }
     let p = path::places();
     let me = format!("C:\\Users\\{}", p.user);
     let pc = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default().trim().to_uppercase();
@@ -208,6 +218,7 @@ pub fn env() -> Vec<(String, String)> {
 }
 static ENV: Mutex<Option<Vec<(String, String)>>> = Mutex::new(None);
 pub fn env_all() -> Vec<(String, String)> { ENV.lock().unwrap().get_or_insert_with(env).clone() }
+pub fn env_all_is(e: Vec<(String, String)>) { *ENV.lock().unwrap() = Some(e); }
 pub fn env_get(k: &str) -> Option<String> { env_all().into_iter().find(|x| x.0.eq_ignore_ascii_case(k)).map(|x| x.1) }
 pub fn env_set(k: &str, v: Option<String>) {
     let mut e = ENV.lock().unwrap();
@@ -256,19 +267,34 @@ unsafe fn function(h: usize, name: *const u8) -> usize {
     pe::address(if h == 0 { module("") } else { h }, &a).filter(|a| *a != 0).unwrap_or_else(|| { set_error(err::NO_PROC); 0 })
 }
 
+/// What starts another program the way this one runs, in the same space, and where its end is told (`run::code_of`).
+pub fn command(file: &std::path::Path, line: &str, env: &[(String, String)]) -> std::io::Result<(std::process::Command, Option<std::fs::File>)> {
+    let (file, line) = crate::cmd::line_for(file, line).unwrap_or_else(|| (file.into(), line.into()));
+    let mut c = std::process::Command::new(std::env::current_exe()?);
+    c.arg(&file).args(run::apart(&line).iter().skip(1)).env(run::LINE, &line).env_remove(crate::file::LEFT).env_remove(crate::fds::FDS);
+    if let Ok(s) = std::env::var("BRACKHORN_SPACE") { c.env("BRACKHORN_SPACE", s); } else { c.env("BRACKHORN_SPACE", path::real("C:\\").parent().unwrap_or(std::path::Path::new("/"))); }
+    let good = |k: &str, v: &str| !k.is_empty() && !k.contains(['=', '\0']) && !v.contains('\0');
+    // (Linux' own PATH stays what it is. Linux takes no more than 128 KB for one of these, which is four times what Windows takes for all)
+    for (k, v) in env { if good(k, v) && !k.eq_ignore_ascii_case("path") { c.env(k, v); } }
+    let all = env.iter().filter(|(k, v)| good(k, v)).map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("\x1e");
+    if all.len() < 120_000 { c.env(run::ENV, all); } else { c.env_remove(run::ENV); }
+    let code = run::ask_code(&mut c);
+    Ok((c, code))
+}
 /// Another program: a Windows one the way this one runs, in the same space.
 unsafe fn start_program(app: String, line: String, folder: String, env: Option<Vec<(String, String)>>, std: Option<[Handle; 3]>, inherit: bool, paused: bool, out: *mut usize) -> i32 {
     let args = run::apart(&line);
     let program = if app.is_empty() { args.first().cloned().unwrap_or_default() } else { app };
     let mut file = path::real(&program);
     for ext in ["exe", "EXE"] { if !file.is_file() { let f = path::real(&format!("{program}.{ext}")); if f.is_file() { file = f; } else if !program.contains(['\\', '/']) { let f = run::about().file.with_file_name(format!("{}.exe", program.trim_end_matches(".exe"))); if f.is_file() { file = f; } } } }
+    // (then where Windows keeps its own, and along PATH)
+    if !file.is_file() && !program.contains(['\\', '/', ':']) {
+        let n = if program.contains('.') { program.clone() } else { format!("{program}.exe") };
+        if let Some(f) = ["C:\\Windows\\System32", "C:\\Windows"].map(String::from).into_iter().chain(env_get("PATH").unwrap_or_default().split(';').filter(|d| !d.trim().is_empty()).map(|d| d.replace('"', ""))).map(|d| path::real(&format!("{}\\{n}", d.trim_end_matches('\\')))).find(|f| f.is_file()) { file = f; }
+    }
     if !file.is_file() { set_error(err::NOT_FOUND); return 0 }
-    let Ok(me) = std::env::current_exe() else { set_error(err::NOT_FOUND); return 0 };
-    let mut c = std::process::Command::new(me);
-    c.arg(&file).args(args.iter().skip(1)).env(run::LINE, &line).env_remove(crate::file::LEFT).env_remove(crate::fds::FDS);
+    let Ok((mut c, whole)) = command(&file, if line.is_empty() { &program } else { &line }, &env.unwrap_or_else(env_all)) else { set_error(err::NOT_FOUND); return 0 };
     if let Some(f) = crate::fds::for_next() { c.env(crate::fds::FDS, f); }
-    if let Ok(s) = std::env::var("BRACKHORN_SPACE") { c.env("BRACKHORN_SPACE", s); } else { c.env("BRACKHORN_SPACE", path::real("C:\\").parent().unwrap_or(std::path::Path::new("/"))); }
-    for (k, v) in env.unwrap_or_else(env_all) { if !k.is_empty() && !k.contains(['=', '\0']) && !k.eq_ignore_ascii_case("path") && !v.contains('\0') { c.env(k, v); } }
     if !folder.is_empty() { c.current_dir(path::real(&folder)); }
     let h = std.unwrap_or_else(crate::file::three);
     let io = |h: Handle| match get(h).as_deref() { Some(Thing::File(f)) => f.file.try_clone().map(std::process::Stdio::from).unwrap_or_else(|_| std::process::Stdio::null()), _ => std::process::Stdio::null() };
@@ -281,7 +307,7 @@ unsafe fn start_program(app: String, line: String, folder: String, env: Option<V
             let id = child.id();
             // (one that's to wait until it's told to go on: it hasn't come to the program's own code yet)
             if paused { libc::kill(id as i32, libc::SIGSTOP); }
-            let p = Arc::new(Thing::Program(Program { child: Mutex::new(child), code: Mutex::new(None), id, began: SystemTime::now(), used: Mutex::new([0; 2]), paused: Mutex::new(paused) }));
+            let p = Arc::new(Thing::Program(Program { child: Mutex::new(child), code: Mutex::new(None), whole, id, began: SystemTime::now(), used: Mutex::new([0; 2]), paused: Mutex::new(paused) }));
             *out = give(p.clone());
             *out.add(1) = give(p);
             *(out.add(2) as *mut u32) = id;
@@ -327,7 +353,7 @@ pub fn words(e: u32) -> String {
     match e { 0 => "The operation completed successfully.", 2 => "The system cannot find the file specified.", 3 => "The system cannot find the path specified.", 5 => "Access is denied.", 6 => "The handle is invalid.", 8 => "Not enough memory resources are available to process this command.", 32 => "The process cannot access the file because it is being used by another process.", 80 => "The file exists.", 87 => "The parameter is incorrect.", 109 => "The pipe has been ended.", 112 => "There is not enough space on the disk.", 126 => "The specified module could not be found.", 127 => "The specified procedure could not be found.", 38 => "Reached the end of the file.", 50 => "The request is not supported.", 145 => "The directory is not empty.", 183 => "Cannot create a file when that file already exists.", 267 => "The directory name is invalid.", _ => return format!("Error {e}.") }.into()
 }
 unsafe fn message(flags: u32, from: *const u16, id: u32, args: *const usize) -> Option<String> {
-    let t = if flags & 0x400 != 0 { wide(from) } else if flags & 0x1000 != 0 { words(id) + "\r\n" } else { set_error(317); return None };
+    let t = if flags & 0x400 != 0 { wide(from) } else if flags & 0x1000 != 0 { words(id) + "\r\n" } else { set_error(facts::ERROR_MR_MID_NOT_FOUND); return None };
     if flags & 0x200 != 0 || args.is_null() { return Some(t) }
     let (mut out, mut c) = (String::new(), t.chars().peekable());
     while let Some(x) = c.next() {
@@ -428,10 +454,10 @@ win! {
     fn VirtualProtect(at: usize, size: usize, p: u32, was: *mut u32) -> i32 {
         if let (Some(r), false) = (region(at), was.is_null()) { *was = r.2.max(1); }
         let a = at & !4095;
-        if libc::mprotect(a as _, (at + size).next_multiple_of(4096) - a, prot(p)) == 0 { 1 } else { set_error(487); 0 }
+        if libc::mprotect(a as _, (at + size).next_multiple_of(4096) - a, prot(p)) == 0 { 1 } else { set_error(facts::ERROR_INVALID_ADDRESS); 0 }
     }
     fn VirtualQuery(at: usize, out: *mut u8, n: usize) -> usize {
-        if n < 48 { set_error(24); return 0 }
+        if n < 48 { set_error(facts::ERROR_BAD_LENGTH); return 0 }
         let Some((a, b, p)) = region(at) else { set_error(err::PARAMETER); return 0 };
         let whole = pe::module_at(at).map(|m| m.0).or_else(|| ROOMS.lock().unwrap().iter().find(|r| at >= r.0 && at < r.0 + r.1).map(|r| r.0));
         let (a, free) = if p == 0 { (at & !4095, true) } else { (a, false) };
@@ -489,9 +515,9 @@ win! {
     fn GetTickCount64() -> u64 { since_start(libc::CLOCK_BOOTTIME).as_millis() as u64 }
     fn GetProcessTimes(h: Handle, a: *mut u64, b: *mut u64, k: *mut u64, u: *mut u64) -> i32 {
         if let Some(Thing::Program(p)) = get(h).as_deref() { let w = p.used(); (*a, *b, *k, *u) = (filetime(p.began), if p.ended() { filetime(SystemTime::now()) } else { 0 }, w[0], w[1]); return 1 }
-        let mut r: libc::rusage = std::mem::zeroed();
-        libc::getrusage(libc::RUSAGE_SELF, &mut r);
-        (*a, *b, *k, *u) = (filetime(SystemTime::now() - since_start(libc::CLOCK_PROCESS_CPUTIME_ID)), 0, tenths(r.ru_stime), tenths(r.ru_utime));
+        if h != BAD { let Some([from, sys, own]) = crate::system::times(crate::system::id_of(h)) else { set_error(err::HANDLE); return 0 }; (*a, *b, *k, *u) = (from, 0, sys, own); return 1 }
+        let Some([from, sys, own]) = crate::system::times(std::process::id()) else { set_error(err::HANDLE); return 0 };
+        (*a, *b, *k, *u) = (from, 0, sys, own);
         1
     }
     // Linux counts per thread in clock ticks, which is as fine as Windows' own count. A thread that's over has no count left here, and we say so.
@@ -575,7 +601,7 @@ win! {
     fn MultiByteToWideChar(page: u32, f: u32, from: *const u8, n: i32, to: *mut u16, room: i32) -> i32 {
         if from.is_null() || n == 0 { set_error(err::PARAMETER); return 0 }
         let b = std::slice::from_raw_parts(from, len_of(from, n));
-        if f & 8 != 0 && page != 1252 && std::str::from_utf8(b).is_err() { set_error(1113); return 0 }
+        if f & 8 != 0 && page != 1252 && std::str::from_utf8(b).is_err() { set_error(facts::ERROR_NO_UNICODE_TRANSLATION); return 0 }
         let v = to_wide(page, b);
         if room == 0 { return v.len() as i32 }
         if v.len() > room as usize { set_error(err::ROOM); return 0 }

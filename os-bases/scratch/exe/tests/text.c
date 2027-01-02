@@ -93,8 +93,8 @@ static void network(void) {
 }
 
 static void others(void) {
-    PROCESSENTRY32 e; e.dwSize = sizeof e; HANDLE h = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); int me = 0; for (BOOL ok = Process32First(h, &e); ok; ok = Process32Next(h, &e)) if (e.th32ProcessID == GetCurrentProcessId()) me = !_stricmp(e.szExeFile, "text.exe") && e.cntThreads > 0; CHECK(me); CloseHandle(h);
-    h = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, GetCurrentProcessId()); DWORD c; CHECK(h && GetExitCodeProcess(h, &c) && c == STILL_ACTIVE && WaitForSingleObject(h, 0) == WAIT_TIMEOUT); CloseHandle(h); CHECK(!OpenProcess(PROCESS_TERMINATE, FALSE, 1) && GetLastError() == ERROR_ACCESS_DENIED);
+    PROCESSENTRY32 e; e.dwSize = sizeof e; HANDLE h = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); int me = 0, from = 0; DWORD who = 0; for (BOOL ok = Process32First(h, &e); ok; ok = Process32Next(h, &e)) if (e.th32ProcessID == GetCurrentProcessId()) me = !_stricmp(e.szExeFile, "text.exe") && (who = e.th32ParentProcessID) && e.cntThreads > 0; for (BOOL ok = Process32First(h, &e); ok; ok = Process32Next(h, &e)) from += e.th32ProcessID == who; CHECK(me && from == 1); HANDLE up = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, who); FILETIME t1, t2, t3, t4, m1; CHECK(up && GetProcessTimes(up, &t1, &t2, &t3, &t4) && GetProcessTimes(GetCurrentProcess(), &m1, &t2, &t3, &t4) && CompareFileTime(&t1, &m1) <= 0); CloseHandle(up); CloseHandle(h);
+    h = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, GetCurrentProcessId()); DWORD c; CHECK(h && GetExitCodeProcess(h, &c) && c == STILL_ACTIVE && WaitForSingleObject(h, 0) == WAIT_TIMEOUT); CloseHandle(h); CHECK(!OpenProcess(PROCESS_TERMINATE, FALSE, who) && !OpenProcess(PROCESS_TERMINATE, FALSE, 1) && GetLastError() == ERROR_ACCESS_DENIED);
     int v = 5, w = 0; SIZE_T n; CHECK(ReadProcessMemory(GetCurrentProcess(), &v, &w, 4, &n) && n == 4 && w == 5); CHECK(!ReadProcessMemory(GetCurrentProcess(), (void *)16, &w, 4, &n));
     // one that doesn't end by itself
     STARTUPINFOA si = {sizeof si}; PROCESS_INFORMATION pi; char line[] = "text.exe wait"; CHECK(CreateProcessA(0, line, 0, 0, FALSE, 0, 0, 0, &si, &pi)); CHECK(WaitForSingleObject(pi.hProcess, 50) == WAIT_TIMEOUT); CHECK(TerminateProcess(pi.hProcess, 3) && WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0);
@@ -103,6 +103,13 @@ static void others(void) {
     // who it is
     HANDLE t; BYTE u[200]; char *sid, name[100], dom[100]; DWORD nn = 100, dn = 100; SID_NAME_USE kind; CHECK(OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)); CHECK(!GetTokenInformation(t, TokenUser, 0, 0, &c) && GetLastError() == ERROR_INSUFFICIENT_BUFFER && c > 20); CHECK(GetTokenInformation(t, TokenUser, u, 200, &c)); PSID me2 = ((TOKEN_USER *)u)->User.Sid; CHECK(IsValidSid(me2) && ConvertSidToStringSidA(me2, &sid) && !strncmp(sid, "S-1-5-21-", 9)); LocalFree(sid); CHECK(LookupAccountSidA(0, me2, name, &nn, dom, &dn, &kind) && kind == SidTypeUser && !strcmp(name, getenv("USERNAME")));
     SID_IDENTIFIER_AUTHORITY nt = {SECURITY_NT_AUTHORITY}; PSID admins; BOOL yes = TRUE; CHECK(AllocateAndInitializeSid(&nt, 2, 32, 544, 0, 0, 0, 0, 0, 0, &admins) && CheckTokenMembership(0, admins, &yes) && !yes); FreeSid(admins); BYTE g[600]; CHECK(GetTokenInformation(t, TokenGroups, g, 600, &c) && ((TOKEN_GROUPS *)g)->GroupCount >= 3 && IsValidSid(((TOKEN_GROUPS *)g)->Groups[2].Sid)); CloseHandle(t);
+}
+
+static void prompt(void) {
+    CHECK(system(0) == 1 && system("exit 3010") == 3010); FILE *f = fopen("said.bat", "wb"); fputs("@echo %~n0-%~1-%MINE%\r\n@exit /b 300\r\n", f); fclose(f);
+    SetEnvironmentVariableA("MINE", "/x"); CHECK(system("said.bat \"a b\" > said.txt") == 300); char b[60] = {0}; f = fopen("said.txt", "rb"); CHECK(f && fgets(b, 59, f)); if (f) fclose(f); SAME(b, "said-a b-/x\r\n");
+    STARTUPINFOA si = {sizeof si}; PROCESS_INFORMATION pi; char line[] = "said.bat q"; DWORD c = 0; CHECK(CreateProcessA(0, line, 0, 0, FALSE, 0, 0, 0, &si, &pi)); WaitForSingleObject(pi.hProcess, 9000); CHECK(GetExitCodeProcess(pi.hProcess, &c) && c == 300); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    char where[MAX_PATH]; CHECK(GetEnvironmentVariableA("ComSpec", where, MAX_PATH) && GetFileAttributesA(where) != INVALID_FILE_ATTRIBUTES); DeleteFileA("said.bat"); DeleteFileA("said.txt");
 }
 
 static void times(void) {
@@ -134,6 +141,7 @@ int main(int argc, char **argv) {
     printf("pipes\n"); pipes();
     printf("network\n"); network();
     printf("others\n"); others();
+    printf("prompt\n"); prompt();
     printf("times\n"); times();
     printf("folders\n"); folders();
     printf(wrong ? "%d WRONG\n" : "ALL RIGHT\n", wrong);

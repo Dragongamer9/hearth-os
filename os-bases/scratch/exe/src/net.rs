@@ -3,11 +3,11 @@
 
 use std::{fs::File, net::{Ipv4Addr, Ipv6Addr}, os::fd::{AsRawFd, FromRawFd, RawFd}, sync::Mutex, time::Duration};
 
-use crate::{file::Open, k32::{self, Thing}, later, sync, win::*};
+use crate::{facts, file::Open, k32::{self, Thing}, later, sync, win::*};
 
-const BAD_ARG: u32 = 10022;
-const NO_SOCKET: u32 = 10038;
-const NOT_NOW: u32 = 10035;
+const BAD_ARG: u32 = facts::WSAEINVAL;
+const NO_SOCKET: u32 = facts::WSAENOTSOCK;
+const NOT_NOW: u32 = facts::WSAEWOULDBLOCK;
 
 /// A 32 bit program's addresses and sockets are 4 bytes.
 fn old() -> bool { crate::old::on() }
@@ -16,9 +16,9 @@ unsafe fn set_long(p: usize, i: usize, v: usize) { if old() { *(p as *mut u32).a
 
 fn said() -> u32 {
     match std::io::Error::last_os_error().raw_os_error().unwrap_or(0) {
-        libc::EINTR => 10004, libc::EBADF => 10038, libc::EACCES | libc::EPERM => 10013, libc::EFAULT => 10014, libc::EINVAL => BAD_ARG, libc::EMFILE | libc::ENFILE => 10024, libc::EAGAIN => NOT_NOW, libc::EINPROGRESS => NOT_NOW, libc::EALREADY => 10037, libc::ENOTSOCK => NO_SOCKET,
-        libc::EDESTADDRREQ => 10039, libc::EMSGSIZE => 10040, libc::EPROTOTYPE => 10041, libc::ENOPROTOOPT => 10042, libc::EPROTONOSUPPORT => 10043, libc::ESOCKTNOSUPPORT => 10044, libc::EOPNOTSUPP => 10045, libc::EAFNOSUPPORT => 10047, libc::EADDRINUSE => 10048, libc::EADDRNOTAVAIL => 10049,
-        libc::ENETDOWN => 10050, libc::ENETUNREACH => 10051, libc::ENETRESET => 10052, libc::ECONNABORTED => 10053, libc::ECONNRESET | libc::EPIPE => 10054, libc::ENOBUFS | libc::ENOMEM => 10055, libc::EISCONN => 10056, libc::ENOTCONN => 10057, libc::ESHUTDOWN => 10058, libc::ETIMEDOUT => 10060, libc::ECONNREFUSED => 10061, libc::EHOSTDOWN => 10064, libc::EHOSTUNREACH => 10065, _ => BAD_ARG,
+        libc::EINTR => facts::WSAEINTR, libc::EBADF => facts::WSAENOTSOCK, libc::EACCES | libc::EPERM => facts::WSAEACCES, libc::EFAULT => facts::WSAEFAULT, libc::EINVAL => BAD_ARG, libc::EMFILE | libc::ENFILE => facts::WSAEMFILE, libc::EAGAIN => NOT_NOW, libc::EINPROGRESS => NOT_NOW, libc::EALREADY => facts::WSAEALREADY, libc::ENOTSOCK => NO_SOCKET,
+        libc::EDESTADDRREQ => facts::WSAEDESTADDRREQ, libc::EMSGSIZE => facts::WSAEMSGSIZE, libc::EPROTOTYPE => facts::WSAEPROTOTYPE, libc::ENOPROTOOPT => facts::WSAENOPROTOOPT, libc::EPROTONOSUPPORT => facts::WSAEPROTONOSUPPORT, libc::ESOCKTNOSUPPORT => facts::WSAESOCKTNOSUPPORT, libc::EOPNOTSUPP => facts::WSAEOPNOTSUPP, libc::EAFNOSUPPORT => facts::WSAEAFNOSUPPORT, libc::EADDRINUSE => facts::WSAEADDRINUSE, libc::EADDRNOTAVAIL => facts::WSAEADDRNOTAVAIL,
+        libc::ENETDOWN => facts::WSAENETDOWN, libc::ENETUNREACH => facts::WSAENETUNREACH, libc::ENETRESET => facts::WSAENETRESET, libc::ECONNABORTED => facts::WSAECONNABORTED, libc::ECONNRESET | libc::EPIPE => facts::WSAECONNRESET, libc::ENOBUFS | libc::ENOMEM => facts::WSAENOBUFS, libc::EISCONN => facts::WSAEISCONN, libc::ENOTCONN => facts::WSAENOTCONN, libc::ESHUTDOWN => facts::WSAESHUTDOWN, libc::ETIMEDOUT => facts::WSAETIMEDOUT, libc::ECONNREFUSED => facts::WSAECONNREFUSED, libc::EHOSTDOWN => facts::WSAEHOSTDOWN, libc::EHOSTUNREACH => facts::WSAEHOSTUNREACH, _ => BAD_ARG,
     }
 }
 fn fd(s: Handle) -> Option<RawFd> { match k32::get(s).as_deref() { Some(Thing::File(f)) => Some(f.file.as_raw_fd()), _ => { set_error(NO_SOCKET); None } } }
@@ -28,8 +28,8 @@ fn family(f: i32) -> i32 { if f == 23 { libc::AF_INET6 } else { f } }
 fn family_back(f: i32) -> i32 { if f == libc::AF_INET6 { 23 } else { f } }
 
 /// An address is the same but for the number of its family.
-unsafe fn to_linux(a: *const u8, n: i32) -> Option<([u8; 128], u32)> { if a.is_null() || !(2..=128).contains(&n) { set_error(10014); return None } let mut b = [0u8; 128]; std::ptr::copy_nonoverlapping(a, b.as_mut_ptr(), n as usize); let f = family(u16::from_le_bytes([b[0], b[1]]) as i32) as u16; b[..2].copy_from_slice(&f.to_le_bytes()); Some((b, n as u32)) }
-unsafe fn to_windows(b: &[u8; 128], n: u32, a: *mut u8, room: *mut i32) -> bool { if a.is_null() || room.is_null() { return true } if (*room as u32) < n { set_error(10014); return false } let mut b = *b; if n >= 2 { let f = family_back(u16::from_le_bytes([b[0], b[1]]) as i32) as u16; b[..2].copy_from_slice(&f.to_le_bytes()); } std::ptr::copy_nonoverlapping(b.as_ptr(), a, n as usize); *room = n as i32; true }
+unsafe fn to_linux(a: *const u8, n: i32) -> Option<([u8; 128], u32)> { if a.is_null() || !(2..=128).contains(&n) { set_error(facts::WSAEFAULT); return None } let mut b = [0u8; 128]; std::ptr::copy_nonoverlapping(a, b.as_mut_ptr(), n as usize); let f = family(u16::from_le_bytes([b[0], b[1]]) as i32) as u16; b[..2].copy_from_slice(&f.to_le_bytes()); Some((b, n as u32)) }
+unsafe fn to_windows(b: &[u8; 128], n: u32, a: *mut u8, room: *mut i32) -> bool { if a.is_null() || room.is_null() { return true } if (*room as u32) < n { set_error(facts::WSAEFAULT); return false } let mut b = *b; if n >= 2 { let f = family_back(u16::from_le_bytes([b[0], b[1]]) as i32) as u16; b[..2].copy_from_slice(&f.to_le_bytes()); } std::ptr::copy_nonoverlapping(b.as_ptr(), a, n as usize); *room = n as i32; true }
 fn in_words(b: &[u8; 128], port: bool) -> Option<String> {
     let p = u16::from_be_bytes([b[2], b[3]]);
     match u16::from_le_bytes([b[0], b[1]]) as i32 { libc::AF_INET => { let a = Ipv4Addr::new(b[4], b[5], b[6], b[7]); Some(if port && p != 0 { format!("{a}:{p}") } else { a.to_string() }) } libc::AF_INET6 => { let a = Ipv6Addr::from(<[u8; 16]>::try_from(&b[8..24]).ok()?); Some(if port && p != 0 { format!("[{a}]:{p}") } else { a.to_string() }) } _ => None }
@@ -37,12 +37,16 @@ fn in_words(b: &[u8; 128], port: bool) -> Option<String> {
 
 /// Which setting: Windows' two numbers to Linux'. None for one there's nothing like.
 fn setting(level: i32, name: i32) -> Option<(i32, i32)> {
-    Some(match (level, name) {
-        (0xffff, 4) => (libc::SOL_SOCKET, libc::SO_REUSEADDR), (0xffff, 8) => (libc::SOL_SOCKET, libc::SO_KEEPALIVE), (0xffff, 0x20) => (libc::SOL_SOCKET, libc::SO_BROADCAST), (0xffff, 0x80) => (libc::SOL_SOCKET, libc::SO_LINGER), (0xffff, 0x100) => (libc::SOL_SOCKET, libc::SO_OOBINLINE),
-        (0xffff, 0x1001) => (libc::SOL_SOCKET, libc::SO_SNDBUF), (0xffff, 0x1002) => (libc::SOL_SOCKET, libc::SO_RCVBUF), (0xffff, 0x1005) => (libc::SOL_SOCKET, libc::SO_SNDTIMEO), (0xffff, 0x1006) => (libc::SOL_SOCKET, libc::SO_RCVTIMEO), (0xffff, 0x1007) => (libc::SOL_SOCKET, libc::SO_ERROR), (0xffff, 0x1008) => (libc::SOL_SOCKET, libc::SO_TYPE), (0xffff, 2) => (libc::SOL_SOCKET, libc::SO_ACCEPTCONN),
-        (6, 1) => (libc::IPPROTO_TCP, libc::TCP_NODELAY), (6, 3) => (libc::IPPROTO_TCP, libc::TCP_KEEPIDLE), (6, 16) => (libc::IPPROTO_TCP, libc::TCP_KEEPCNT), (6, 17) => (libc::IPPROTO_TCP, libc::TCP_KEEPINTVL),
-        (0, 3) => (libc::IPPROTO_IP, libc::IP_TOS), (0, 4) => (libc::IPPROTO_IP, libc::IP_TTL), (0, 9) => (libc::IPPROTO_IP, libc::IP_MULTICAST_IF), (0, 10) => (libc::IPPROTO_IP, libc::IP_MULTICAST_TTL), (0, 11) => (libc::IPPROTO_IP, libc::IP_MULTICAST_LOOP), (0, 12) => (libc::IPPROTO_IP, libc::IP_ADD_MEMBERSHIP), (0, 13) => (libc::IPPROTO_IP, libc::IP_DROP_MEMBERSHIP),
-        (41, 4) => (libc::IPPROTO_IPV6, libc::IPV6_UNICAST_HOPS), (41, 27) => (libc::IPPROTO_IPV6, libc::IPV6_V6ONLY), (41, 10) => (libc::IPPROTO_IPV6, libc::IPV6_MULTICAST_HOPS), (41, 11) => (libc::IPPROTO_IPV6, libc::IPV6_MULTICAST_LOOP), (41, 12) => (libc::IPPROTO_IPV6, libc::IPV6_ADD_MEMBERSHIP), (41, 13) => (libc::IPPROTO_IPV6, libc::IPV6_DROP_MEMBERSHIP),
+    // (the numbers of the protocols are the internet's own, the same everywhere)
+    const IP: u32 = libc::IPPROTO_IP as u32;
+    const TCP: u32 = libc::IPPROTO_TCP as u32;
+    const IPV6: u32 = libc::IPPROTO_IPV6 as u32;
+    Some(match (level as u32, name as u32) {
+        (facts::SOL_SOCKET, facts::SO_REUSEADDR) => (libc::SOL_SOCKET, libc::SO_REUSEADDR), (facts::SOL_SOCKET, facts::SO_KEEPALIVE) => (libc::SOL_SOCKET, libc::SO_KEEPALIVE), (facts::SOL_SOCKET, facts::SO_BROADCAST) => (libc::SOL_SOCKET, libc::SO_BROADCAST), (facts::SOL_SOCKET, facts::SO_LINGER) => (libc::SOL_SOCKET, libc::SO_LINGER), (facts::SOL_SOCKET, facts::SO_OOBINLINE) => (libc::SOL_SOCKET, libc::SO_OOBINLINE),
+        (facts::SOL_SOCKET, facts::SO_SNDBUF) => (libc::SOL_SOCKET, libc::SO_SNDBUF), (facts::SOL_SOCKET, facts::SO_RCVBUF) => (libc::SOL_SOCKET, libc::SO_RCVBUF), (facts::SOL_SOCKET, facts::SO_SNDTIMEO) => (libc::SOL_SOCKET, libc::SO_SNDTIMEO), (facts::SOL_SOCKET, facts::SO_RCVTIMEO) => (libc::SOL_SOCKET, libc::SO_RCVTIMEO), (facts::SOL_SOCKET, facts::SO_ERROR) => (libc::SOL_SOCKET, libc::SO_ERROR), (facts::SOL_SOCKET, facts::SO_TYPE) => (libc::SOL_SOCKET, libc::SO_TYPE), (facts::SOL_SOCKET, facts::SO_ACCEPTCONN) => (libc::SOL_SOCKET, libc::SO_ACCEPTCONN),
+        (TCP, facts::TCP_NODELAY) => (libc::IPPROTO_TCP, libc::TCP_NODELAY), (TCP, facts::TCP_KEEPIDLE) => (libc::IPPROTO_TCP, libc::TCP_KEEPIDLE), (TCP, facts::TCP_KEEPCNT) => (libc::IPPROTO_TCP, libc::TCP_KEEPCNT), (TCP, facts::TCP_KEEPINTVL) => (libc::IPPROTO_TCP, libc::TCP_KEEPINTVL),
+        (IP, facts::IP_TOS) => (libc::IPPROTO_IP, libc::IP_TOS), (IP, facts::IP_TTL) => (libc::IPPROTO_IP, libc::IP_TTL), (IP, facts::IP_MULTICAST_IF) => (libc::IPPROTO_IP, libc::IP_MULTICAST_IF), (IP, facts::IP_MULTICAST_TTL) => (libc::IPPROTO_IP, libc::IP_MULTICAST_TTL), (IP, facts::IP_MULTICAST_LOOP) => (libc::IPPROTO_IP, libc::IP_MULTICAST_LOOP), (IP, facts::IP_ADD_MEMBERSHIP) => (libc::IPPROTO_IP, libc::IP_ADD_MEMBERSHIP), (IP, facts::IP_DROP_MEMBERSHIP) => (libc::IPPROTO_IP, libc::IP_DROP_MEMBERSHIP),
+        (IPV6, facts::IPV6_UNICAST_HOPS) => (libc::IPPROTO_IPV6, libc::IPV6_UNICAST_HOPS), (IPV6, facts::IPV6_V6ONLY) => (libc::IPPROTO_IPV6, libc::IPV6_V6ONLY), (IPV6, facts::IPV6_MULTICAST_HOPS) => (libc::IPPROTO_IPV6, libc::IPV6_MULTICAST_HOPS), (IPV6, facts::IPV6_MULTICAST_LOOP) => (libc::IPPROTO_IPV6, libc::IPV6_MULTICAST_LOOP), (IPV6, facts::IPV6_ADD_MEMBERSHIP) => (libc::IPPROTO_IPV6, libc::IPV6_ADD_MEMBERSHIP), (IPV6, facts::IPV6_DROP_MEMBERSHIP) => (libc::IPPROTO_IPV6, libc::IPV6_DROP_MEMBERSHIP),
         _ => return None,
     })
 }
@@ -51,11 +55,11 @@ unsafe fn give(s: RawFd, later: bool) -> Handle { let h = k32::add(Thing::File(O
 fn flags(f: i32) -> i32 { (if f & 1 != 0 { libc::MSG_OOB } else { 0 }) | if f & 2 != 0 { libc::MSG_PEEK } else { 0 } | if f & 4 != 0 { libc::MSG_DONTROUTE } else { 0 } | if f & 8 != 0 { libc::MSG_WAITALL } else { 0 } | libc::MSG_NOSIGNAL }
 
 // ---- events for sockets (WSAEventSelect): one thread of ours looks at all of them, and says each thing once until the program has done something about it
-const READ: u32 = 1;
-const WRITE: u32 = 2;
-const COME: u32 = 8;
-const THERE: u32 = 0x10;
-const GONE: u32 = 0x20;
+const READ: u32 = facts::FD_READ;
+const WRITE: u32 = facts::FD_WRITE;
+const COME: u32 = facts::FD_ACCEPT;
+const THERE: u32 = facts::FD_CONNECT;
+const GONE: u32 = facts::FD_CLOSE;
 struct Look { socket: Handle, event: Handle, want: u32, had: u32, said: u32, errors: [i32; 10], listens: bool, joined: bool }
 static LOOKS: Mutex<Vec<Look>> = Mutex::new(Vec::new());
 /// The program has read, written or taken somebody: that can be said again.
@@ -220,7 +224,7 @@ win! {
     fn recvfrom(s: Handle, p: usize, n: i32, f: i32, a: *mut u8, k: *mut i32) -> i32 { let Some(d) = fd(s) else { return -1 }; let (mut b, mut m) = ([0u8; 128], 128u32); let r = or_bad(libc::recvfrom(d, p as _, n as usize, flags(f), b.as_mut_ptr() as _, &mut m)); again(s, READ); if r >= 0 { to_windows(&b, m, a, k); } r }
     fn WSASend(s: Handle, b: usize, n: u32, sent: *mut u32, f: u32, o: *mut later::Over, c: usize) -> i32 { WSASendTo(s, b, n, sent, f, std::ptr::null(), 0, o, c) }
     fn WSASendTo(s: Handle, b: usize, n: u32, sent: *mut u32, f: u32, a: *const u8, k: i32, o: *mut later::Over, c: usize) -> i32 {
-        if c != 0 { set_error(10045); return -1 }
+        if c != 0 { set_error(facts::WSAEOPNOTSUPP); return -1 }
         let Some(d) = fd(s) else { return -1 };
         let v = pieces(b, n);
         let mut m: libc::msghdr = std::mem::zeroed();
@@ -233,8 +237,8 @@ win! {
         if !o.is_null() { let p = match k32::get(s).as_deref() { Some(Thing::File(f)) => f.port.lock().unwrap().clone(), _ => None }; later::done(o, Ok(r as usize), p); }
         0
     }
-    fn WSARecv(s: Handle, b: usize, n: u32, got: *mut u32, f: *mut u32, o: *mut later::Over, c: usize) -> i32 { if c != 0 { set_error(10045); return -1 } receive(s, b, n, got, f, std::ptr::null_mut(), std::ptr::null_mut(), o) }
-    fn WSARecvFrom(s: Handle, b: usize, n: u32, got: *mut u32, f: *mut u32, a: *mut u8, k: *mut i32, o: *mut later::Over, c: usize) -> i32 { if c != 0 { set_error(10045); return -1 } receive(s, b, n, got, f, a, k, o) }
+    fn WSARecv(s: Handle, b: usize, n: u32, got: *mut u32, f: *mut u32, o: *mut later::Over, c: usize) -> i32 { if c != 0 { set_error(facts::WSAEOPNOTSUPP); return -1 } receive(s, b, n, got, f, std::ptr::null_mut(), std::ptr::null_mut(), o) }
+    fn WSARecvFrom(s: Handle, b: usize, n: u32, got: *mut u32, f: *mut u32, a: *mut u8, k: *mut i32, o: *mut later::Over, c: usize) -> i32 { if c != 0 { set_error(facts::WSAEOPNOTSUPP); return -1 } receive(s, b, n, got, f, a, k, o) }
     fn WSAGetOverlappedResult(s: Handle, o: *mut later::Over, n: *mut u32, wait: i32, f: *mut u32) -> i32 { if !f.is_null() { *f = 0; } later::GetOverlappedResult(s, o, n, wait) }
     fn getsockname(s: Handle, a: *mut u8, n: *mut i32) -> i32 { let Some(d) = fd(s) else { return -1 }; let (mut b, mut k) = ([0u8; 128], 128u32); if or_bad(libc::getsockname(d, b.as_mut_ptr() as _, &mut k) as isize) < 0 { return -1 } if to_windows(&b, k, a, n) { 0 } else { -1 } }
     fn getpeername(s: Handle, a: *mut u8, n: *mut i32) -> i32 { let Some(d) = fd(s) else { return -1 }; let (mut b, mut k) = ([0u8; 128], 128u32); if or_bad(libc::getpeername(d, b.as_mut_ptr() as _, &mut k) as isize) < 0 { return -1 } if to_windows(&b, k, a, n) { 0 } else { -1 } }
@@ -242,7 +246,7 @@ win! {
         let Some(d) = fd(s) else { return -1 };
         // (only one may have a port: that's how Linux is anyway)
         if (level, name) == (0xffff, !4) { return 0 }
-        let Some((l, o)) = setting(level, name) else { set_error(10042); return -1 };
+        let Some((l, o)) = setting(level, name) else { set_error(facts::WSAENOPROTOOPT); return -1 };
         let mut b = [0u8; 64];
         let n = (n.max(0) as usize).min(64);
         std::ptr::copy_nonoverlapping(v, b.as_mut_ptr(), n);
@@ -256,21 +260,21 @@ win! {
     }
     fn getsockopt(s: Handle, level: i32, name: i32, v: *mut u8, n: *mut i32) -> i32 {
         let Some(d) = fd(s) else { return -1 };
-        let Some((l, o)) = setting(level, name) else { set_error(10042); return -1 };
+        let Some((l, o)) = setting(level, name) else { set_error(facts::WSAENOPROTOOPT); return -1 };
         let mut b = [0u8; 64];
         let mut k = 64;
         if or_bad(libc::getsockopt(d, l, o, b.as_mut_ptr() as _, &mut k) as isize) < 0 { return -1 }
         let eight = |o: usize| i64::from_le_bytes(b[o..o + 8].try_into().unwrap());
         let first = i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
         let out: Vec<u8> = match (level, name) { (0xffff, 0x80) => [b[0], b[1], b[4], b[5]].into(), (0xffff, 0x1005 | 0x1006) => ((eight(0) * 1000 + eight(8) / 1000) as i32).to_le_bytes().into(), (0xffff, 0x1007) if first != 0 => { *libc::__errno_location() = first; (said() as i32).to_le_bytes().into() } _ => b[..k as usize].into() };
-        if (*n as usize) < out.len() && *n < 1 { set_error(10014); return -1 }
+        if (*n as usize) < out.len() && *n < 1 { set_error(facts::WSAEFAULT); return -1 }
         let m = out.len().min(*n as usize);
         std::ptr::copy_nonoverlapping(out.as_ptr(), v, m);
         *n = m as i32;
         0
     }
     fn ioctlsocket(s: Handle, what: u32, v: *mut u32) -> i32 { let Some(d) = fd(s) else { return -1 }; match what { 0x8004_667e => { let f = libc::fcntl(d, libc::F_GETFL); or_bad(libc::fcntl(d, libc::F_SETFL, if *v != 0 { f | libc::O_NONBLOCK } else { f & !libc::O_NONBLOCK }) as isize) } 0x4004_667f => { let mut n = 0i32; let r = or_bad(libc::ioctl(d, libc::FIONREAD, &mut n) as isize); *v = n as u32; r } _ => { set_error(BAD_ARG); -1 } } }
-    fn WSAIoctl(s: Handle, what: u32, from: *mut u32, n: u32, to: usize, room: u32, got: *mut u32, o: usize, c: usize) -> i32 { if !got.is_null() { *got = 0; } if matches!(what, 0x8004_667e) { return ioctlsocket(s, what, from) } set_error(10045); -1 }
+    fn WSAIoctl(s: Handle, what: u32, from: *mut u32, n: u32, to: usize, room: u32, got: *mut u32, o: usize, c: usize) -> i32 { if !got.is_null() { *got = 0; } if matches!(what, 0x8004_667e) { return ioctlsocket(s, what, from) } set_error(facts::WSAEOPNOTSUPP); -1 }
     fn select(n: i32, r: usize, wr: usize, e: usize, t: *const [i32; 2]) -> i32 {
         let all = [(set_of(r), libc::POLLIN | libc::POLLRDHUP), (set_of(wr), libc::POLLOUT), (set_of(e), libc::POLLPRI)];
         let mut p = Vec::new();
@@ -322,9 +326,9 @@ win! {
     fn FreeAddrInfoW(p: usize) { let_go(p) }
     fn getnameinfo(a: *const u8, n: i32, h: *mut u8, hn: u32, s: *mut u8, sn: u32, f: i32) -> i32 { match names(a, n, f) { Ok((x, y)) => { if !h.is_null() && put(x.as_bytes(), h, hn as usize) as usize > x.len() || !s.is_null() && put(y.as_bytes(), s, sn as usize) as usize > y.len() { return 122 } 0 } Err(e) => e } }
     fn GetNameInfoW(a: *const u8, n: i32, h: *mut u16, hn: u32, s: *mut u16, sn: u32, f: i32) -> i32 { match names(a, n, f) { Ok((x, y)) => { let (x, y) = (w(&x), w(&y)); if !h.is_null() && put(&x, h, hn as usize) as usize > x.len() || !s.is_null() && put(&y, s, sn as usize) as usize > y.len() { return 122 } 0 } Err(e) => e } }
-    fn gethostname(to: *mut u8, n: i32) -> i32 { let t = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default(); if put(t.trim().as_bytes(), to, n as usize) as usize > t.trim().len() { set_error(10014); return -1 } 0 }
+    fn gethostname(to: *mut u8, n: i32) -> i32 { let t = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default(); if put(t.trim().as_bytes(), to, n as usize) as usize > t.trim().len() { set_error(facts::WSAEFAULT); return -1 } 0 }
     fn gethostbyname(n: *const u8) -> usize { let mut p = 0; let h = [0, 2, 1, 0]; let name = narrow(n); if ask(Some(name.clone()), None, h.as_ptr(), &mut p, false) != 0 { return 0 } let (mut q, mut all) = (p, Vec::new()); while q != 0 { let a = address(q, 2) as *const u8; all.push(std::slice::from_raw_parts(a.add(4), 4).to_vec()); q = address(q, 3); } let_go(p); host(&name, libc::AF_INET, all) }
-    fn gethostbyaddr(a: *const u8, n: i32, f: i32) -> usize { let b = std::slice::from_raw_parts(a, n as usize).to_vec(); let mut s = [0u8; 28]; s[0] = f as u8; let at = if f == 2 { 4 } else { 8 }; if at + b.len() > 28 { set_error(10014); return 0 } s[at..at + b.len()].copy_from_slice(&b); match names(s.as_ptr(), if f == 2 { 16 } else { 28 }, 4) { Ok((h, _)) => host(&h, family(f), vec![b]), Err(_) => { set_error(11001); 0 } } }
+    fn gethostbyaddr(a: *const u8, n: i32, f: i32) -> usize { let b = std::slice::from_raw_parts(a, n as usize).to_vec(); let mut s = [0u8; 28]; s[0] = f as u8; let at = if f == 2 { 4 } else { 8 }; if at + b.len() > 28 { set_error(facts::WSAEFAULT); return 0 } s[at..at + b.len()].copy_from_slice(&b); match names(s.as_ptr(), if f == 2 { 16 } else { 28 }, 4) { Ok((h, _)) => host(&h, family(f), vec![b]), Err(_) => { set_error(facts::WSAHOST_NOT_FOUND); 0 } } }
     fn inet_addr(t: *const u8) -> u32 { let t = narrow(t);
         // (also the old ways to say one: fewer parts, and numbers in hex)
         let p: Vec<u32> = match t.trim().split('.').map(|n| if let Some(h) = n.strip_prefix("0x") { u32::from_str_radix(h, 16).ok() } else if n.len() > 1 && n.starts_with('0') { u32::from_str_radix(n, 8).ok() } else { n.parse().ok() }).collect() { Some(p) => p, None => return u32::MAX };
@@ -332,8 +336,8 @@ win! {
         if first.len() > 3 || first.iter().any(|n| *n > 255) || (*last as u64) >> (32 - first.len() * 8) != 0 { return u32::MAX }
         first.iter().enumerate().fold(*last, |a, (i, n)| a | n << (24 - i * 8)).to_be() }
     fn inet_ntoa(a: u32) -> *mut u8 { thread_local! { static B: std::cell::Cell<[u8; 16]> = const { std::cell::Cell::new([0; 16]) }; } B.with(|b| { let p = b.as_ptr() as *mut u8; put(Ipv4Addr::from(a.to_le_bytes()).to_string().as_bytes(), p, 16); p }) }
-    fn inet_pton(f: i32, t: *const u8, to: *mut u8) -> i32 { match f { 2 => match narrow(t).parse::<Ipv4Addr>() { Ok(a) => { std::ptr::copy_nonoverlapping(a.octets().as_ptr(), to, 4); 1 } Err(_) => 0 }, 23 => match narrow(t).parse::<Ipv6Addr>() { Ok(a) => { std::ptr::copy_nonoverlapping(a.octets().as_ptr(), to, 16); 1 } Err(_) => 0 }, _ => { set_error(10047); -1 } } }
-    fn inet_ntop(f: i32, a: *const u8, to: *mut u8, n: usize) -> *mut u8 { let t = match f { 2 => Ipv4Addr::from(*(a as *const [u8; 4])).to_string(), 23 => Ipv6Addr::from(*(a as *const [u8; 16])).to_string(), _ => { set_error(10047); return std::ptr::null_mut() } }; if t.len() >= n { set_error(BAD_ARG); return std::ptr::null_mut() } put(t.as_bytes(), to, n); to }
-    fn WSAAddressToStringA(a: *const u8, n: u32, i: usize, to: *mut u8, room: *mut u32) -> i32 { let Some(t) = to_linux(a, n as i32).and_then(|(b, _)| in_words(&b, true)) else { set_error(BAD_ARG); return -1 }; let had = *room as usize; *room = t.len() as u32 + 1; if t.len() >= had { set_error(10014); return -1 } put(t.as_bytes(), to, had); 0 }
-    fn WSAAddressToStringW(a: *const u8, n: u32, i: usize, to: *mut u16, room: *mut u32) -> i32 { let Some(t) = to_linux(a, n as i32).and_then(|(b, _)| in_words(&b, true)) else { set_error(BAD_ARG); return -1 }; let had = *room as usize; *room = t.len() as u32 + 1; if t.len() >= had { set_error(10014); return -1 } put(&w(&t), to, had); 0 }
+    fn inet_pton(f: i32, t: *const u8, to: *mut u8) -> i32 { match f { 2 => match narrow(t).parse::<Ipv4Addr>() { Ok(a) => { std::ptr::copy_nonoverlapping(a.octets().as_ptr(), to, 4); 1 } Err(_) => 0 }, 23 => match narrow(t).parse::<Ipv6Addr>() { Ok(a) => { std::ptr::copy_nonoverlapping(a.octets().as_ptr(), to, 16); 1 } Err(_) => 0 }, _ => { set_error(facts::WSAEAFNOSUPPORT); -1 } } }
+    fn inet_ntop(f: i32, a: *const u8, to: *mut u8, n: usize) -> *mut u8 { let t = match f { 2 => Ipv4Addr::from(*(a as *const [u8; 4])).to_string(), 23 => Ipv6Addr::from(*(a as *const [u8; 16])).to_string(), _ => { set_error(facts::WSAEAFNOSUPPORT); return std::ptr::null_mut() } }; if t.len() >= n { set_error(BAD_ARG); return std::ptr::null_mut() } put(t.as_bytes(), to, n); to }
+    fn WSAAddressToStringA(a: *const u8, n: u32, i: usize, to: *mut u8, room: *mut u32) -> i32 { let Some(t) = to_linux(a, n as i32).and_then(|(b, _)| in_words(&b, true)) else { set_error(BAD_ARG); return -1 }; let had = *room as usize; *room = t.len() as u32 + 1; if t.len() >= had { set_error(facts::WSAEFAULT); return -1 } put(t.as_bytes(), to, had); 0 }
+    fn WSAAddressToStringW(a: *const u8, n: u32, i: usize, to: *mut u16, room: *mut u32) -> i32 { let Some(t) = to_linux(a, n as i32).and_then(|(b, _)| in_words(&b, true)) else { set_error(BAD_ARG); return -1 }; let had = *room as usize; *room = t.len() as u32 + 1; if t.len() >= had { set_error(facts::WSAEFAULT); return -1 } put(&w(&t), to, had); 0 }
 }

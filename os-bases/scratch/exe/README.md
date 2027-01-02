@@ -24,6 +24,9 @@ Ellison, zlib license).
 - `system.rs`, `later.rs`, `access.rs`, `net.rs`, `console.rs`: other programs, timers and drives; reads that go on, pipes with a name and watched folders; who you
   are; the network; the terminal. `fds.rs`, `crt_more.rs`: the C library's numbers for files, and the rest of it. `cpp.rs`: C++ errors. `last.rs`: what
   a text program wants of the .dlls for windows, used only while nothing else has it.
+- `cmd/`: the command prompt, our own: .bat and .cmd files, `cmd /c …`, and the C library's `system`. Where Windows has cmd.exe a small file stands for it. What it can: everything
+  of the language (set, if, for, call, goto, setlocal, pipes, files in place of the screen) and copy, move, del, ren, md, rd, type, dir, mklink, start and the small ones. Programs that come with Windows
+  beside it (findstr, xcopy, reg, where, timeout…) aren't here yet, and it says so by name. `rd /s` and `del *` refuse a whole drive and your own folder.
 - `trace.rs`: with `BRACKHORN_EXE_TRACE=1` each of our functions a 64 bit program calls is written down with what it's given: the quickest way to find what
   goes wrong. `BRACKHORN_EXE_LOG=1` says what couldn't be opened, and the registers when it stops. `BRACKHORN_DLLS` is a folder with others' finished .dlls.
 
@@ -74,6 +77,12 @@ only from Microsoft's own words and from sources under a free license, and never
   those files are under the Windows SDK's license, and nothing of them is here). XAudio2 2.7: SharpDX (MIT). Functions asked for by number: oleaut32 from pefile (MIT), dsound
   from DirectX-Wrappers (zlib), XInput's 100 and 108 from SDL (zlib), and xinput1_3's 2 to 8 from the list of exports of
   nefarius' DsHidMini (BSD-3-Clause, `XInputBridge/XInput.def`), which stands in for that .dll. Microsoft's own .dlls aren't opened for this: their license only speaks of installing and using them, and forbids taking them apart.
+- **Files, other programs, the network, the terminal, who you are, the registry**: their error numbers, constants and structs are in `src/facts.rs` too; the test in `laid_out.rs`
+  holds every place we write by hand against it.
+- **What no list of Microsoft's has**, and so isn't checked by a test against one: most of a process' own block (RTL_USER_PROCESS_PARAMETERS: the metadata only names the
+  program's path and its line; where the standard files and the flags are is general knowledge); the tables behind C++ errors (`cpp.rs`: FuncInfo, ThrowInfo and the
+  names of types), from LLVM's sources (Apache-2.0 with LLVM exception), which write the same tables, and Microsoft's post "Making C++ Exception Handling Smaller on x64"; and what the C library keeps to itself (FILE, lconv, its
+  names of days and months). Real programs made by Microsoft's compilers, clang and mingw's run in the tests, which is what shows these are right. None of it is from Wine, ReactOS or mingw's headers.
 - **Vulkan and OpenGL**: Khronos' own lists (above).
 
 A new fact goes into the lists at the top of `tools/windows.py`, and the file is made again.

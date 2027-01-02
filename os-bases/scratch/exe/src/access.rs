@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use crate::{k32::{self, other, Other, Thing}, more, path, win::*};
+use crate::{facts, k32::{self, other, Other, Thing}, more, path, win::*};
 
 // ---- a SID: 1, how many numbers, whose they are (6 bytes), the numbers
 pub fn sid(who: u8, parts: &[u32]) -> Vec<u8> { let mut v = vec![1, parts.len() as u8, 0, 0, 0, 0, 0, who]; for p in parts { v.extend(p.to_le_bytes()); } v }
@@ -105,11 +105,11 @@ unsafe fn hand_out(d: Option<Vec<u8>>, out: [*mut usize; 4], sd: *mut usize) -> 
 const ALL: &[(&str, u64)] = &[("SeCreateTokenPrivilege", 2), ("SeAssignPrimaryTokenPrivilege", 3), ("SeLockMemoryPrivilege", 4), ("SeIncreaseQuotaPrivilege", 5), ("SeTcbPrivilege", 7), ("SeSecurityPrivilege", 8), ("SeTakeOwnershipPrivilege", 9), ("SeLoadDriverPrivilege", 10), ("SeSystemtimePrivilege", 12), ("SeIncreaseBasePriorityPrivilege", 14), ("SeCreatePagefilePrivilege", 15), ("SeBackupPrivilege", 17), ("SeRestorePrivilege", 18), ("SeShutdownPrivilege", 19), ("SeDebugPrivilege", 20), ("SeChangeNotifyPrivilege", 23), ("SeUndockPrivilege", 25), ("SeManageVolumePrivilege", 28), ("SeImpersonatePrivilege", 29), ("SeIncreaseWorkingSetPrivilege", 33), ("SeTimeZonePrivilege", 34), ("SeCreateSymbolicLinkPrivilege", 35)];
 /// The ones an ordinary user has.
 const RIGHTS: [u64; 5] = [23, 19, 25, 33, 34];
-fn right(n: &str, id: *mut u64) -> i32 { match ALL.iter().find(|x| x.0.eq_ignore_ascii_case(n)) { Some(x) => { unsafe { id.write_unaligned(x.1); } 1 } None => { set_error(1313); 0 } } }
+fn right(n: &str, id: *mut u64) -> i32 { match ALL.iter().find(|x| x.0.eq_ignore_ascii_case(n)) { Some(x) => { unsafe { id.write_unaligned(x.1); } 1 } None => { set_error(facts::ERROR_NO_SUCH_PRIVILEGE); 0 } } }
 
 win! {
     fn OpenProcessToken(h: Handle, access: u32, to: *mut Handle) -> i32 { *to = token(); 1 }
-    fn OpenThreadToken(h: Handle, access: u32, own: i32, to: *mut Handle) -> i32 { *to = 0; if AS.with(|a| a.get()) { *to = token(); return 1 } set_error(1008); 0 }
+    fn OpenThreadToken(h: Handle, access: u32, own: i32, to: *mut Handle) -> i32 { *to = 0; if AS.with(|a| a.get()) { *to = token(); return 1 } set_error(facts::ERROR_NO_TOKEN); 0 }
     fn ImpersonateSelf(level: u32) -> i32 { AS.with(|a| a.set(true)); 1 }
     fn RevertToSelf() -> i32 { AS.with(|a| a.set(false)); 1 }
     fn DuplicateToken(h: Handle, level: u32, to: *mut Handle) -> i32 { if other(h, |_: &Token| ()).is_none() { return 0 } *to = token(); 1 }
@@ -119,19 +119,19 @@ win! {
         let room = room as usize;
         let small = |v: u32| fill(to, room, need, v.to_le_bytes().to_vec(), Vec::new());
         match what {
-            1 => fill(to, room, need, vec![0; 2 * long()], vec![(0, me().clone())]),
-            2 => { let g = groups(); let one = long() * 2; let mut head = vec![0u8; long() + g.len() * one]; head[..4].copy_from_slice(&(g.len() as u32).to_le_bytes()); for i in 0..g.len() { head[long() * 2 + i * one] = 7; } fill(to, room, need, head, g.into_iter().enumerate().map(|(i, s)| (long() + i * one, s)).collect()) }
-            3 => { let mut v = 5u32.to_le_bytes().to_vec(); for r in RIGHTS { v.extend(r.to_le_bytes()); v.extend(if r == 23 { 3u32 } else { 0 }.to_le_bytes()); } fill(to, room, need, v, Vec::new()) }
-            4 => fill(to, room, need, vec![0; long()], vec![(0, me().clone())]),
-            5 => fill(to, room, need, vec![0; long()], vec![(0, sid(5, &[32, 545]))]),
-            8 | 12 => small(1),
-            18 => small(1),
-            20 | 21 | 23 | 24 | 26 | 29 => small(0),
-            25 => { let mut head = vec![0; 2 * long()]; head[long()] = 0x60; fill(to, room, need, head, vec![(0, sid(16, &[8192]))]) }
+            facts::TokenUser => fill(to, room, need, vec![0; 2 * long()], vec![(0, me().clone())]),
+            facts::TokenGroups => { let g = groups(); let one = long() * 2; let mut head = vec![0u8; long() + g.len() * one]; head[..4].copy_from_slice(&(g.len() as u32).to_le_bytes()); for i in 0..g.len() { head[long() * 2 + i * one] = 7; } fill(to, room, need, head, g.into_iter().enumerate().map(|(i, s)| (long() + i * one, s)).collect()) }
+            facts::TokenPrivileges => { let mut v = 5u32.to_le_bytes().to_vec(); for r in RIGHTS { v.extend(r.to_le_bytes()); v.extend(if r == 23 { 3u32 } else { 0 }.to_le_bytes()); } fill(to, room, need, v, Vec::new()) }
+            facts::TokenOwner => fill(to, room, need, vec![0; long()], vec![(0, me().clone())]),
+            facts::TokenPrimaryGroup => fill(to, room, need, vec![0; long()], vec![(0, sid(5, &[32, 545]))]),
+            facts::TokenType | facts::TokenSessionId => small(1),
+            facts::TokenElevationType => small(1),
+            facts::TokenElevation | facts::TokenHasRestrictions | facts::TokenVirtualizationAllowed | facts::TokenVirtualizationEnabled | facts::TokenUIAccess | facts::TokenIsAppContainer => small(0),
+            facts::TokenIntegrityLevel => { let mut head = vec![0; 2 * long()]; head[long()] = 0x60; fill(to, room, need, head, vec![(0, sid(16, &[8192]))]) }
             _ => { set_error(err::PARAMETER); 0 }
         }
     }
-    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(1337); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; 1 }
+    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; 1 }
     fn LookupPrivilegeValueW(pc: usize, n: *const u16, to: *mut u64) -> i32 { right(&wide(n), to) }
     fn LookupPrivilegeValueA(pc: usize, n: *const u8, to: *mut u64) -> i32 { right(&narrow(n), to) }
     // (it works, and the error says that not all of them were to be had: that's how Windows answers somebody who isn't an administrator)
@@ -148,13 +148,13 @@ win! {
     fn InitializeSid(s: *mut u8, who: *const u8, n: u8) -> i32 { *s = 1; *s.add(1) = n; std::ptr::copy_nonoverlapping(who, s.add(2), 6); 1 }
     fn AllocateAndInitializeSid(who: *const u8, n: u8, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32, h: u32, to: *mut usize) -> i32 { let s = libc::calloc(1, 8 + 32) as *mut u8; InitializeSid(s, who, n); for (i, v) in [a, b, c, d, e, f, g, h].into_iter().take(n as usize).enumerate() { *(s.add(8 + i * 4) as *mut u32) = v; } *to = s as usize; 1 }
     fn FreeSid(s: usize) -> usize { libc::free(s as _); 0 }
-    fn CreateWellKnownSid(k: u32, d: usize, to: *mut u8, room: *mut u32) -> i32 { let s = match k { 1 => sid(1, &[0]), 2 => sid(2, &[0]), 11 => sid(5, &[4]), 17 => sid(5, &[11]), 22 => sid(5, &[18]), 26 => sid(5, &[32, 544]), 27 => sid(5, &[32, 545]), _ => { set_error(err::PARAMETER); return 0 } }; let had = *room as usize; *room = s.len() as u32; if to.is_null() || had < s.len() { set_error(err::ROOM); return 0 } std::ptr::copy_nonoverlapping(s.as_ptr(), to, s.len()); 1 }
+    fn CreateWellKnownSid(k: u32, d: usize, to: *mut u8, room: *mut u32) -> i32 { let s = match k { facts::WinWorldSid => sid(1, &[0]), facts::WinLocalSid => sid(2, &[0]), facts::WinInteractiveSid => sid(5, &[4]), facts::WinAuthenticatedUserSid => sid(5, &[11]), facts::WinLocalSystemSid => sid(5, &[18]), facts::WinBuiltinAdministratorsSid => sid(5, &[32, 544]), facts::WinBuiltinUsersSid => sid(5, &[32, 545]), _ => { set_error(err::PARAMETER); return 0 } }; let had = *room as usize; *room = s.len() as u32; if to.is_null() || had < s.len() { set_error(err::ROOM); return 0 } std::ptr::copy_nonoverlapping(s.as_ptr(), to, s.len()); 1 }
     fn IsWellKnownSid(s: *const u8, k: u32) -> i32 { let mut b = [0u8; 68]; let mut n = 68; (CreateWellKnownSid(k, 0, b.as_mut_ptr(), &mut n) != 0 && sid_at(s).is_some_and(|s| s == &b[..n as usize])) as i32 }
-    fn ConvertSidToStringSidW(s: *const u8, to: *mut usize) -> i32 { let Some(s) = sid_at(s) else { set_error(1337); return 0 }; let v = w(&said(s)); let p = k32::LocalAlloc(0, v.len() * 2 + 2); put(&v, p as *mut u16, v.len() + 1); *to = p; 1 }
-    fn ConvertSidToStringSidA(s: *const u8, to: *mut usize) -> i32 { let Some(s) = sid_at(s) else { set_error(1337); return 0 }; let v = said(s); let p = k32::LocalAlloc(0, v.len() + 1); put(v.as_bytes(), p as *mut u8, v.len() + 1); *to = p; 1 }
-    fn ConvertStringSidToSidW(t: *const u16, to: *mut usize) -> i32 { let Some(s) = read_sid(&wide(t)) else { set_error(1337); return 0 }; let p = k32::LocalAlloc(0, s.len()); std::ptr::copy_nonoverlapping(s.as_ptr(), p as *mut u8, s.len()); *to = p; 1 }
-    fn LookupAccountSidW(pc: usize, s: *const u8, n: *mut u16, nn: *mut u32, d: *mut u16, dn: *mut u32, k: *mut u32) -> i32 { let Some((a, b, kind)) = sid_at(s).and_then(name_of) else { set_error(1332); return 0 }; let (a, b) = (w(&a), w(&b)); let ok = (*nn as usize) > a.len() && (*dn as usize) > b.len(); if !ok { *nn = a.len() as u32 + 1; *dn = b.len() as u32 + 1; set_error(err::ROOM); return 0 } *nn = put(&a, n, *nn as usize); *dn = put(&b, d, *dn as usize); *k = kind; 1 }
-    fn LookupAccountSidA(pc: usize, s: *const u8, n: *mut u8, nn: *mut u32, d: *mut u8, dn: *mut u32, k: *mut u32) -> i32 { let Some((a, b, kind)) = sid_at(s).and_then(name_of) else { set_error(1332); return 0 }; let ok = (*nn as usize) > a.len() && (*dn as usize) > b.len(); if !ok { *nn = a.len() as u32 + 1; *dn = b.len() as u32 + 1; set_error(err::ROOM); return 0 } *nn = put(a.as_bytes(), n, *nn as usize); *dn = put(b.as_bytes(), d, *dn as usize); *k = kind; 1 }
+    fn ConvertSidToStringSidW(s: *const u8, to: *mut usize) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; let v = w(&said(s)); let p = k32::LocalAlloc(0, v.len() * 2 + 2); put(&v, p as *mut u16, v.len() + 1); *to = p; 1 }
+    fn ConvertSidToStringSidA(s: *const u8, to: *mut usize) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; let v = said(s); let p = k32::LocalAlloc(0, v.len() + 1); put(v.as_bytes(), p as *mut u8, v.len() + 1); *to = p; 1 }
+    fn ConvertStringSidToSidW(t: *const u16, to: *mut usize) -> i32 { let Some(s) = read_sid(&wide(t)) else { set_error(facts::ERROR_INVALID_SID); return 0 }; let p = k32::LocalAlloc(0, s.len()); std::ptr::copy_nonoverlapping(s.as_ptr(), p as *mut u8, s.len()); *to = p; 1 }
+    fn LookupAccountSidW(pc: usize, s: *const u8, n: *mut u16, nn: *mut u32, d: *mut u16, dn: *mut u32, k: *mut u32) -> i32 { let Some((a, b, kind)) = sid_at(s).and_then(name_of) else { set_error(facts::ERROR_NONE_MAPPED); return 0 }; let (a, b) = (w(&a), w(&b)); let ok = (*nn as usize) > a.len() && (*dn as usize) > b.len(); if !ok { *nn = a.len() as u32 + 1; *dn = b.len() as u32 + 1; set_error(err::ROOM); return 0 } *nn = put(&a, n, *nn as usize); *dn = put(&b, d, *dn as usize); *k = kind; 1 }
+    fn LookupAccountSidA(pc: usize, s: *const u8, n: *mut u8, nn: *mut u32, d: *mut u8, dn: *mut u32, k: *mut u32) -> i32 { let Some((a, b, kind)) = sid_at(s).and_then(name_of) else { set_error(facts::ERROR_NONE_MAPPED); return 0 }; let ok = (*nn as usize) > a.len() && (*dn as usize) > b.len(); if !ok { *nn = a.len() as u32 + 1; *dn = b.len() as u32 + 1; set_error(err::ROOM); return 0 } *nn = put(a.as_bytes(), n, *nn as usize); *dn = put(b.as_bytes(), d, *dn as usize); *k = kind; 1 }
 
     fn MapGenericMask(m: *mut u32, to: *const [u32; 4]) { for i in 0..4 { let b = 0x8000_0000u32 >> i; if *m & b != 0 { *m = *m & !b | (*to)[i]; } } }
     fn AccessCheck(sd: usize, h: Handle, want: u32, map: *const [u32; 4], set: *mut u32, n: *mut u32, got: *mut u32, yes: *mut i32) -> i32 {
