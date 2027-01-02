@@ -83,7 +83,8 @@ jobs:
             (cd d && exec python3 -m http.server 8765 >/dev/null 2>&1) & web=$!; sleep 1; try bb-wget 'needle here' $b wget -q -O - http://127.0.0.1:8765/a.txt; kill $web; fi
           if [ -f jq.exe ]; then echo '{"a":[1,2,{"b":"é"}]}' > j.json; try jq '^"é"$' $r jq.exe '.a[2].b' j.json; IN=j.json try jq-stdin '^3$' $r jq.exe '.a|length'; try jq-math '^1.41421' $r jq.exe -n '2|sqrt'; fi
           # (made with Go, which stops its own threads all the time)
-          if [ -f fzf.exe ]; then try fzf-version '^0.56' $r fzf.exe --version; IN=d/in/many.txt try fzf-finds '^49999$' $r fzf.exe -f "^49999\$"; fi
+          if [ -f fzf.exe ]; then try fzf-version '^0.56' $r fzf.exe --version; IN=d/in/many.txt try fzf-finds '^49999$' $r fzf.exe -f "^49999\$"
+            BRACKHORN_EXE_TRACE=1 timeout 30 $r fzf.exe --version > t.txt 2>&1 < /dev/null || { echo "::error title=What fzf called last::$(grep -m1 -B25 'fatal error\|stopped working\|asked for' t.txt | one)"; echo; }; fi
           if [ -f ninja.exe ]; then mkdir -p n && printf 'rule s\n  command = Z:\\tmp\\w\\small.exe $out\nbuild one: s\nbuild two: s one\n' | sed 's/small.exe/small.exe/' > n/build.ninja; OK=1 try ninja 'small: one' $r ninja.exe -C n; fi
           get bat.zip https://github.com/sharkdp/bat/releases/download/v0.24.0/bat-v0.24.0-x86_64-pc-windows-msvc.zip && unzip -qoj bat.zip '*/bat.exe' && { needs bat bat.exe; try bat-plain 'needle here' $r bat.exe -pp d/a.txt; try bat-colors '38;' $r bat.exe --color always --style numbers j.json; }
           get hf.zip https://github.com/sharkdp/hyperfine/releases/download/v1.18.0/hyperfine-v1.18.0-x86_64-pc-windows-msvc.zip && unzip -qoj hf.zip '*/hyperfine.exe' && { needs hyperfine hyperfine.exe; OK=0 try hyperfine 'Time' $r hyperfine.exe -i -N --runs 3 'Z:/tmp/w/small.exe x'; }

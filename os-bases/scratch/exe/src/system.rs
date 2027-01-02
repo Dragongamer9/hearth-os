@@ -252,6 +252,14 @@ win! {
     fn CreateWaitableTimerExW(sec: usize, name: *const u16, flags: u32, access: u32) -> Handle { timer(flags & 1 != 0, wide(name)) }
     fn CreateWaitableTimerW(sec: usize, by_hand: i32, name: *const u16) -> Handle { timer(by_hand != 0, wide(name)) }
     fn CreateWaitableTimerA(sec: usize, by_hand: i32, name: *const u8) -> Handle { timer(by_hand != 0, narrow(name)) }
+    fn SetProcessPriorityBoost(h: Handle, off: i32) -> i32 { 1 }
+    // (waiting for oneself is how programs made with Go sleep for less than a millisecond)
+    fn NtWaitForSingleObject(h: Handle, alert: u8, at: *const i64) -> i32 {
+        if alert != 0 && crate::later::called() { return 0xc0 }
+        let left = (!at.is_null()).then(|| until(at.read_unaligned()));
+        if let (true, Some(t)) = (h == usize::MAX, left) { if t.is_zero() { std::thread::yield_now(); } else { crate::halt::rests(|| std::thread::sleep(t)); } return 0x102 }
+        match crate::sync::wait(&[h], false, left.map_or(u32::MAX, |t| t.as_nanos().div_ceil(1_000_000).min(u32::MAX as u128 - 1) as u32)) { u32::MAX => 0xc000_0008u32 as i32, n => n as i32 }
+    }
     fn SetWaitableTimer(h: Handle, at: *const i64, every: i32, f: usize, with: usize, wake: i32) -> i32 { if f != 0 { set_error(facts::ERROR_NOT_SUPPORTED); return 0 } other(h, |t: &Timer| { *t.at.lock().unwrap() = Some(Instant::now() + until(at.read_unaligned())); t.every.store(every.max(0) as u32, SeqCst); sync::ring(); }).is_some() as i32 }
     fn SetWaitableTimerEx(h: Handle, at: *const i64, every: i32, f: usize, with: usize, why: usize, late: u32) -> i32 { SetWaitableTimer(h, at, every, f, with, 0) }
     fn CancelWaitableTimer(h: Handle) -> i32 { other(h, |t: &Timer| *t.at.lock().unwrap() = None).is_some() as i32 }

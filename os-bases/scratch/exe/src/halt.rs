@@ -52,6 +52,9 @@ pub fn mine() -> Arc<Thread> {
 }
 fn here() { HERE.with(|h| h.set(true)); call(unsafe { libc::syscall(libc::SYS_gettid) } as u32); HERE.with(|h| h.set(false)); }
 
+/// On the way back to the program: one that was told to stop and couldn't in the middle of our code stands here.
+pub fn door() { let m = ME.with(|m| m.get()); if !m.is_null() && unsafe { (*m).count.load(SeqCst) } > 0 { here(); } }
+
 fn number() -> i32 { libc::SIGRTMIN() + 8 }
 fn call(id: u32) -> bool { unsafe { libc::syscall(libc::SYS_tgkill, libc::getpid(), id as i32, number()) == 0 } }
 pub unsafe fn set_up() {
@@ -139,7 +142,7 @@ fn stop(t: &Thread) -> Result<u32, u32> {
         // (either it stands, or it says that it can't just now)
         let asked = Instant::now();
         while h.stands.load(SeqCst) == 0 && h.not_now.load(SeqCst) == n && asked.elapsed() < Duration::from_millis(20) { wait(&h.stands, 0, 1); }
-        if h.stands.load(SeqCst) == 0 { if pause > 3 { std::thread::sleep(Duration::from_micros(20 << pause.min(6))); } else { std::thread::yield_now(); } pause += 1; }
+        if h.stands.load(SeqCst) == 0 { if pause > 3 { std::thread::sleep(Duration::from_micros(20 << pause.min(4))); } else { std::thread::yield_now(); } pause += 1; }
     }
 }
 fn go_on(h: &Halt) -> u32 { let was = h.count.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1)).unwrap_or(0); if was == 1 { crate::sync::wake(&h.count, i32::MAX); } was }

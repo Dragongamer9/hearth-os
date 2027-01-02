@@ -189,6 +189,8 @@ pub fn choice(rest: &str) -> u32 {
     let shown = if case { keys.clone() } else { keys.to_uppercase() };
     if !text.is_empty() { out(&format!("{text}{}", if quiet { "" } else { " " })); }
     if !quiet { out(&format!("[{}]?", shown.chars().map(String::from).collect::<Vec<_>>().join(","))); }
+    // (no time at all means no look at the keys either)
+    if let (Some(0), Some(n)) = (secs, usual.and_then(at)) { line(&usual.map(|c| if case { c } else { c.to_ascii_uppercase() }).unwrap_or_default().to_string()); return n }
     let end = secs.map(|n| Instant::now() + Duration::from_secs(n as u64));
     loop {
         let c = if end.is_none_or(|e| waits(e)) { key() } else { usual.map(|c| c as u8) };

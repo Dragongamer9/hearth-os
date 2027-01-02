@@ -355,6 +355,8 @@ unsafe extern "C" fn go(r: *mut Regs) -> u32 {
         Way::Missing(w) => run::asked_for(w),
         Way::Data(_) => 0,
     };
+    // (who's always calling us is hardly ever found in its own code: here it holds nothing of ours any more)
+    crate::halt::door();
     *t.add(0x34 / 4) = last_error();
     pop
 }
