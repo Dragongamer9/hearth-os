@@ -851,7 +851,7 @@ fn main() -> iced::Result {
         w.fullscreen = true;
     }
     iced::application(App::new, update, shown)
-        .title(|_: &App| "Hearth Retro".to_string())
+        .title(|_: &App| hearth_ui::words::shown("Hearth Retro".to_string().into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(w)

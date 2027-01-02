@@ -267,7 +267,7 @@ fn run_window(fullscreen: bool) {
                 .build()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(apptheme::named(tauri::generate_context!()))
         .expect("Hearth Connect couldn't start");
 }
 

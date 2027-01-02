@@ -30,7 +30,7 @@ pub fn collect() -> Info {
         battery: battery(),
         terminal: terminal(shell.as_deref()),
         shell,
-        hearth: hearth(image.as_ref()),
+        hearth: if crate::words::here() { osr.get("VERSION_ID").cloned() } else { hearth(image.as_ref()) },
         games: games(),
     }
 }

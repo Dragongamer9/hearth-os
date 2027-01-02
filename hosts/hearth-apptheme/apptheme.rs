@@ -31,6 +31,10 @@ mod editlayout;
 #[path = "onelog.rs"]
 pub mod onelog;
 
+// The name people read: Hearth, or Brackhorn where the app runs on that (shared with hearth-ui's apps).
+#[path = "words.rs"]
+pub mod words;
+
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use tauri::plugin::{Builder, TauriPlugin};
@@ -269,6 +273,59 @@ fn own_pages<R: Runtime>(app: &tauri::AppHandle<R>) {
     });
 }
 
+/// The app's own pages, with the name of the system it runs on put in as they're asked for.
+struct Said<R: Runtime>(Box<dyn tauri::Assets<R>>);
+
+impl<R: Runtime> tauri::Assets<R> for Said<R> {
+    fn setup(&self, app: &tauri::App<R>) {
+        self.0.setup(app)
+    }
+    fn get(&self, key: &tauri::utils::assets::AssetKey) -> Option<std::borrow::Cow<'_, [u8]>> {
+        let b = self.0.get(key)?;
+        let n: &str = key.as_ref();
+        if ![".html", ".js", ".mjs"].iter().any(|e| n.ends_with(e)) {
+            return Some(b);
+        }
+        match std::str::from_utf8(&b) {
+            Ok(t) => Some(words::page(t).into_bytes().into()),
+            _ => Some(b),
+        }
+    }
+    fn iter(&self) -> Box<tauri::utils::assets::AssetsIter<'_>> {
+        self.0.iter()
+    }
+    fn csp_hashes(&self, page: &tauri::utils::assets::AssetKey) -> Box<dyn Iterator<Item = tauri::utils::assets::CspHash<'_>> + '_> {
+        self.0.csp_hashes(page)
+    }
+}
+
+/// Nothing, for the moment the pages change hands.
+struct Gone;
+
+impl<R: Runtime> tauri::Assets<R> for Gone {
+    fn get(&self, _: &tauri::utils::assets::AssetKey) -> Option<std::borrow::Cow<'_, [u8]>> {
+        None
+    }
+    fn iter(&self) -> Box<tauri::utils::assets::AssetsIter<'_>> {
+        Box::new(std::iter::empty())
+    }
+    fn csp_hashes(&self, _: &tauri::utils::assets::AssetKey) -> Box<dyn Iterator<Item = tauri::utils::assets::CspHash<'_>> + '_> {
+        Box::new(std::iter::empty())
+    }
+}
+
+/// Round what every app starts from: `.run(apptheme::named(tauri::generate_context!()))`. On Hearth OS it's handed back as it is.
+pub fn named<R: Runtime>(mut ctx: tauri::Context<R>) -> tauri::Context<R> {
+    if words::here() {
+        let own = ctx.set_assets(Box::new(Gone));
+        ctx.set_assets(Box::new(Said(own)));
+        for w in &mut ctx.config_mut().app.windows {
+            w.title = words::word(&w.title).into_owned();
+        }
+    }
+    ctx
+}
+
 /// The plugin: the look in every page, and changes followed while the app is open.
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     onelog::begin(&editlayout::app_id());
@@ -280,6 +337,14 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             }
         })
         .register_asynchronous_uri_scheme_protocol("hearthedit", |_ctx, req, responder| edit_answer(req, responder))
+        .on_window_ready(|w| {
+            // (a window the app opens by its own words; a document's name comes later)
+            if let Ok(t) = w.title() {
+                if let std::borrow::Cow::Owned(new) = words::word(&t) {
+                    if new != t { let _ = w.set_title(&new); }
+                }
+            }
+        })
         .on_page_load(|webview, payload| {
             // A page opened after the look changed (the script above carries the look from the app's start).
             if matches!(payload.event(), PageLoadEvent::Finished) {

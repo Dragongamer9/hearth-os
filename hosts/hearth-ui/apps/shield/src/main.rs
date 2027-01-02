@@ -828,7 +828,7 @@ fn main() -> iced::Result {
         update,
         shown,
     )
-    .title(|_: &App| "Hearth Shield".to_string())
+    .title(|_: &App| hearth_ui::words::shown("Hearth Shield".to_string().into()).into_owned())
     .subscription(subscription)
     .theme(|a: &App| app::iced_theme(&a.p))
     .window(w)

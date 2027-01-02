@@ -297,6 +297,6 @@ fn main() {
                 }
             }
         })
-        .run(tauri::generate_context!())
+        .run(apptheme::named(tauri::generate_context!()))
         .expect("couldn't start Hearth Office");
 }

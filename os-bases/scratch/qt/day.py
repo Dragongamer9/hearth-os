@@ -9,7 +9,8 @@ work    a page written, saved and printed, the web, screenshots, the network's c
 looks   light and dark, with Hearth's own windows and somebody else's; 100 to 200 percent
 people  a slip at the lock screen and the right password straight after, sleep, a second person
 store, store-open, store-parts, store-bad, store-server   the Hearth Store's items (store_day.py)
-store-home, store-home-apps, store-home-ai   Home server (home_day.py)"""
+store-home, store-home-apps, store-home-ai   Home server (home_day.py)
+words   the name people read, seen at 100 and 150 percent, and in the Store's copies (words_day.py)"""
 import os
 import random
 import re
@@ -43,7 +44,7 @@ def start(tag, more=None):
                 [DISK] + [d for d in os.environ.get('DAY_MORE', '').split() if d])
 
 
-pc = start('day-' + PART)
+pc = start('day-' + PART, os.environ.get('DAY_OVER'))      # (DAY_OVER: a packed folder of things a part needs)
 
 
 def check(what, good, more=''):
@@ -785,5 +786,10 @@ def stores():
     store_day.run(sys.modules['__main__'])
 
 
+def words():
+    import words_day
+    words_day.run(sys.modules['__main__'])
+
+
 if __name__ == '__main__':
-    go({'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store', 'store-open', 'store-claude', 'store-parts', 'store-bad', 'store-server', 'store-home', 'store-home-apps', 'store-home-more', 'store-home-ai')}})
+    go({'words': words, 'files': files, 'work': work, 'looks': looks, 'people': people, 'sleep': sleep, **{p: stores for p in ('store', 'store-open', 'store-claude', 'store-parts', 'store-bad', 'store-server', 'store-home', 'store-home-apps', 'store-home-more', 'store-home-ai')}})

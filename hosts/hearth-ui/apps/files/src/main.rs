@@ -9,6 +9,8 @@ fn main() -> iced::Result {
     ) {
         return Ok(());
     }
+    // (folders are called Hearth: Pictures › Hearth)
+    hearth_ui::words::bare(false);
     // The first argument that isn't an option (or an option's value) is where to open.
     let mut open = String::new();
     let mut it = std::env::args().skip(1);

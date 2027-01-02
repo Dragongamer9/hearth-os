@@ -535,6 +535,8 @@ pub fn reap(mut child: std::process::Child) {
 pub fn detached(cmd: &[&str]) {
     use std::os::unix::process::CommandExt;
     if let Some((p, a)) = cmd.split_first() {
+        // (a notification is read: with the name of the system it's on)
+        let a: Vec<String> = a.iter().map(|x| if *p == "notify-send" { crate::words::shown((*x).into()).into_owned() } else { x.to_string() }).collect();
         let _ = Command::new(p).args(a).process_group(0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(reap);
     }
 }

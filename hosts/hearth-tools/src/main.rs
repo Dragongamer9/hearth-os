@@ -69,7 +69,7 @@ fn main() {
     let boot = json!({"app": id, "title": title, "page": opt("--page").unwrap_or_default(), "firstRun": args.iter().any(|a| a == "--first-run"), "fullscreen": fullscreen});
     #[cfg(target_os = "linux")]
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); }
-    let mut ctx = tauri::generate_context!();
+    let mut ctx = apptheme::named(tauri::generate_context!());
     // Each tool its own app id (Wayland), so the taskbar tells them apart; the .desktop files' StartupWMClass match.
     ctx.config_mut().identifier = format!("io.github.dragongamer9.hearth.{}", id.replace('-', ""));
     // GTK names a window on Wayland by the program's name, not by that: set too, before GTK starts (as hearth-time does). Without

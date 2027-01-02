@@ -72,7 +72,7 @@ fn title_bar<'a>(a: &'a App) -> E<'a, Msg> {
     if a.describe.open || a.describe.studio_editing() {
         name = name.push(container(hearth_ui::describe::editing::<Msg>(&p)).padding(look::pad(0.0, 0.0, 0.0, z(12.0))));
     }
-    let field = text_input("Search Hearth apps, parts and test versions", &a.search)
+    let field = text_input(&hearth_ui::words::word("Search Hearth apps, parts and test versions"), &a.search)
         .id(SEARCH_ID)
         .on_input(Msg::Search)
         .size(f(15.0))

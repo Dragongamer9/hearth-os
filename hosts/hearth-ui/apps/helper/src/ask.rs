@@ -91,7 +91,7 @@ pub fn run(file: &std::path::Path) -> ! {
         update,
         view,
     )
-    .title(|_: &App| "Hearth Helper is asking".to_string())
+    .title(|_: &App| hearth_ui::words::shown("Hearth Helper is asking".to_string().into()).into_owned())
     .subscription(subscription)
     .theme(|a: &App| app::iced_theme(&a.p))
     .window(w)

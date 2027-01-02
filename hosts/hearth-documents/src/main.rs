@@ -184,6 +184,6 @@ fn main() {
             let _ = w.set_focus();
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(apptheme::named(tauri::generate_context!()))
         .expect("couldn't start Hearth Documents");
 }

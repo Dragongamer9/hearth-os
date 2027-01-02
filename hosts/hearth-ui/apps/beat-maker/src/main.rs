@@ -1147,7 +1147,7 @@ fn main() -> iced::Result {
         std::process::exit(code);
     }
     iced::application(App::new, update, shown)
-        .title(|a: &App| format!("Hearth Beat Maker · {}", a.song.name))
+        .title(|a: &App| hearth_ui::words::shown(format!("Hearth Beat Maker · {}", a.song.name).into()).into_owned())
         .subscription(subscription)
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-beat-maker", (1600.0, 900.0), (1100.0, 680.0)))

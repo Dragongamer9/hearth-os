@@ -100,7 +100,7 @@ pub fn pointer_key(s: &str) -> String {
 }
 
 fn notify(words: &str) {
-    let _ = std::process::Command::new("notify-send").args(["-a", "Hearth Remap", "-t", "2500", "Hearth Remap", words]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    let _ = std::process::Command::new("notify-send").args(["-a", &*hearth_ui::words::word("Hearth Remap"), "-t", "2500", &*hearth_ui::words::word("Hearth Remap"), words]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
 }
 
 /// Reads one controller's events: ≡ (BTN_START) down and up.

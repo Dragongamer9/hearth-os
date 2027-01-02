@@ -188,7 +188,7 @@ fn main() {
                 .build()?;
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(apptheme::named(tauri::generate_context!()))
         .expect("Camera couldn't start")
         .run(|app, ev| {
             // The camera's light goes off with the window (a recording is finished first).

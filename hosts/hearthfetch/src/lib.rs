@@ -12,6 +12,10 @@ pub mod linux;
 #[cfg(windows)]
 pub mod windows;
 
+/// Which system this is (shared with Hearth's apps).
+#[path = "../../hearth-apptheme/words.rs"]
+pub mod words;
+
 pub use logo::Colors;
 use serde_json::{json, Map, Value};
 
@@ -38,7 +42,7 @@ pub struct Info {
     pub battery: Option<(u8, String)>,
     pub shell: Option<String>,
     pub terminal: Option<String>,
-    /// Hearth (Game Mode) on Linux, Ember on Windows, with its version.
+    /// Hearth (Game Mode) on Linux, Ember on Windows, with its version; on Brackhorn just its version.
     pub hearth: Option<String>,
     pub games: Option<usize>,
 }
