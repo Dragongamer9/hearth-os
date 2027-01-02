@@ -226,15 +226,30 @@ place = []
 check("a right click arrives", press(3), said("tray"))
 time.sleep(0.8)
 shot("lumen-tray-menu")
-def pick(row):
-    """A line of the menu, counted from below: it opens above the bar."""
-    x("mousemove", place[0], row, "click", 1)
+def pick(row, number):
+    """A line of its menu, by where it is on the picture: opened anew, clicked, and the program has to hear which."""
+    if not press(3):
+        return False
+    time.sleep(1)
+    x("mousemove", 1745, row, "click", 1)
+    return until(lambda: f"picked {number}" in said("tray"), 4)
 if place:
-    subprocess.run(["busctl", "--user", "--list"], env=env, stdout=open(f"{out}/lumen-bus.txt", "w"), stderr=subprocess.STDOUT)
     x("key", "Escape")
+    time.sleep(0.5)
+    check("a line of its menu", pick(873, 12), said("tray"))
+    time.sleep(1)
+    shot("lumen-tray-note")
+    check("what it says is taken", "note 1" in said("tray"), said("tray"))
+    check("a line of the menu in the menu", pick(941, 22), said("tray"))
+    time.sleep(3)
+    check("and the new icon is taken", "changed 1" in said("tray"), said("tray"))
     check("a left click opens its window", press(1) and one("windows.tray", "Door watcher", 6), (said("tray"), windows()))
     shot("lumen-tray-window")
     check("and both clicks were the right ones", "icon 5 204" in said("tray") and "icon 5 205" in said("tray") and "icon 5 202" in said("tray"), said("tray"))
+    check("it ends from its menu", pick(1009, 19) and until(lambda: i.poll() is not None, 5), said("tray"))
+    check("and takes its icon away", "gone 1" in said("tray") and i.poll() == 7, (i.poll(), said("tray")))
+    time.sleep(3)
+    shot("lumen-tray-gone")
 i.kill()
 for k in (p, q, files, portal, desk):
     k.kill()
