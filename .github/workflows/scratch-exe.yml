@@ -132,8 +132,8 @@ jobs:
           curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/ || { echo "::error title=DXVK::couldn't be had"; exit 1; }
           curl -fsSL --retry 3 -o vkd3d.tzst https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v2.14.1/vkd3d-proton-2.14.1.tar.zst && echo "ac70ccfe01d610b51ca67a0a44e4f24f5da29c665facc0c2faf47e0818d23168  vkd3d.tzst" | sha256sum -c && tar --zstd -xf vkd3d.tzst && mkdir -p twelve && cp vkd3d-proton-*/x64/*.dll twelve/ && cp twelve/*.dll dlls/
           export BRACKHORN_DLLS=/tmp/g/dlls DXVK_LOG_PATH=none DXVK_NO_VR=1
-          needs() { echo "::notice title=$1 still needs::$($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"; }
-          for d in dlls/*.dll; do needs $(basename $d) $d; done
+          # (GitHub shows ten notes of each kind at most: all of these are one)
+          echo "::notice title=Direct3D's .dlls still need::$(for d in dlls/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"
           # A program that doesn't end: where it is.
           try() { n=$1; shift; timeout 120 "$@" > $n.txt 2>&1; c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" $n.txt; then echo "::notice title=$n::$(grep -v '^info' $n.txt | one)"; else bad="$bad $n"; echo "::error title=$n ended with $c::$(grep -v '^info' $n.txt | tail -n 60 | one)"
             if [ $c = 124 ]; then "$@" > /dev/null 2>&1 & p=$!; sleep 15; echo "::error title=$n, where it hangs::$(sudo gdb -batch -nx -p $p -ex 'thread apply all bt 12' 2>&1 | grep '^#\|^Thread' | one)"; sudo kill -9 $p; fi; fi; }

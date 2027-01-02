@@ -71,6 +71,12 @@ win! {
     fn fmaxf(x: f32, y: f32) -> f32 { x.max(y) }
     fn lroundf(x: f32) -> i32 { x.round() as i32 }
     fn fminf(x: f32, y: f32) -> f32 { x.min(y) }
+    // As long as there's no registry, nothing is in it, which is what these say. `registry.rs` is asked first: once it has them, take these out.
+    fn RegOpenKeyA(k: Handle, name: *const u8, out: *mut Handle) -> u32 { err::NOT_FOUND }
+    fn RegOpenKeyExA(k: Handle, name: *const u8, o: u32, access: u32, out: *mut Handle) -> u32 { err::NOT_FOUND }
+    fn RegQueryValueExA(k: Handle, name: *const u8, r: usize, kind: *mut u32, to: *mut u8, n: *mut u32) -> u32 { err::HANDLE }
+    fn RegQueryValueExW(k: Handle, name: *const u16, r: usize, kind: *mut u32, to: *mut u8, n: *mut u32) -> u32 { err::HANDLE }
+    fn RegCloseKey(k: Handle) -> u32 { err::HANDLE }
     fn AllocateLocallyUniqueId(to: *mut u32) -> i32 { static N: AtomicU64 = AtomicU64::new(1000); let n = N.fetch_add(1, SeqCst); *to = n as u32; *to.add(1) = (n >> 32) as u32; 1 }
     // (when a program ends here its .dlls are left as they are, so none of them is ever asked anything during it)
     fn RtlDllShutdownInProgress() -> u8 { 0 }
