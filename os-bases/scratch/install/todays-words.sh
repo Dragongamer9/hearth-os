@@ -7,7 +7,7 @@ sudo python3 -B - "$repo" "$out/root" "$THEIRS" <<'PY'
 import os, re, subprocess, sys
 repo, root, theirs = sys.argv[1:4]
 TO = [('hosts/linux/desktop/', 'usr/share/nimbus/desktop/'), ('hosts/linux/session/nimbus-', 'bin/nimbus-'), ('hosts/hearth-tools/desktop/', 'usr/share/applications/'), ('os/system_files/usr/bin/', 'bin/'), ('os/system_files/usr/', 'usr/')]
-same = lambda t: re.sub(r'\b[Aa]n? (?=Hearth)', 'a ', re.sub(r'Brackhorn|Hearth OS', 'Hearth', t))
+same = lambda t: re.sub(r'\b[Aa]n? (?=Hearth)', 'a ', re.sub(r'Brackhorn|Hearth OS', 'Hearth', t.replace('brackhorn-', 'hearth-')))
 git = lambda *a: subprocess.run(['git', '-c', 'safe.directory=*', '-C', repo, *a], capture_output=True, text=True, check=True).stdout.split('\0')
 mine = set(git('diff', '--name-only', '-z', theirs, 'HEAD', '--', 'hosts', 'os'))
 n = 0

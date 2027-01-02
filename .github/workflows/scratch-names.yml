@@ -7,7 +7,7 @@ on:
     paths: ['os-bases/scratch/names.list', 'os-bases/scratch/test_words.py', 'os-bases/scratch/apps/app-keys.py', 'os-bases/scratch/install/todays-words.sh', 'os-bases/scratch/tests.d/37-*', 'os-bases/scratch/brand.py', 'os-bases/scratch/parts.d/99-names.sh', 'os-bases/scratch/log/**', 'os-bases/scratch/session/names.*', 'os-bases/scratch/tests.d/36-*', '.github/workflows/scratch-names.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-names, cancel-in-progress: true }
-env: { RUN: "53224522005", THEIRS: d7e65ce7f75f87cb32e88c79e182ade0d3942cf6, APPS: "53260890423", GH_TOKEN: "${{ github.token }}" }
+env: { RUN: "53224522005", THEIRS: d7e65ce7f75f87cb32e88c79e182ade0d3942cf6, APPS: "53268599819", GH_TOKEN: "${{ github.token }}" }
 jobs:
   rust:
     runs-on: ubuntu-24.04
@@ -48,8 +48,8 @@ jobs:
     needs: apps
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    # (95-one-log, 96-one-log-person, 97-one-log-apps and 77-updates-whole passed with it in run 53256060021: put them here again when the log or what's linked changes)
-    strategy: { fail-fast: false, matrix: { test: [36-names, 37-words, 30-session, 50-apps, 97-one-log-apps] } }
+    # (95-one-log, 96-one-log-person, 97-one-log-apps and 77-updates-whole passed with it in run 53256060021, 30-session, 50-apps and 97 with the words in 53268599819: put them here again when the log or what's linked changes)
+    strategy: { fail-fast: false, matrix: { test: [36-names, 37-words] } }
     steps:
       - uses: actions/checkout@v4
       - run: python3 os-bases/scratch/brand.py
