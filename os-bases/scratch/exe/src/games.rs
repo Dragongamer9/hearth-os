@@ -72,6 +72,12 @@ win! {
     fn lroundf(x: f32) -> i32 { x.round() as i32 }
     fn fminf(x: f32, y: f32) -> f32 { x.min(y) }
     fn AllocateLocallyUniqueId(to: *mut u32) -> i32 { static N: AtomicU64 = AtomicU64::new(1000); let n = N.fetch_add(1, SeqCst); *to = n as u32; *to.add(1) = (n >> 32) as u32; 1 }
+    // (when a program ends here its .dlls are left as they are, so none of them is ever asked anything during it)
+    fn RtlDllShutdownInProgress() -> u8 { 0 }
+    // Waiting for less than a thousandth of a second, for an even number of pictures: Linux wakes up within about 50 millionths, so that's what it says.
+    fn NtDelayExecution(alert: u8, t: *const i64) -> i32 { let t = *t; let left = if t < 0 { t.unsigned_abs() } else { (t as u64).saturating_sub(k32::filetime(std::time::SystemTime::now())) }; if left == 0 { std::thread::yield_now(); } else { std::thread::sleep(std::time::Duration::from_nanos(left.saturating_mul(100))); } 0 }
+    fn NtQueryTimerResolution(slow: *mut u32, fast: *mut u32, now: *mut u32) -> i32 { (*slow, *fast, *now) = (500, 500, 500); 0 }
+    fn NtSetTimerResolution(want: u32, set: u8, now: *mut u32) -> i32 { *now = 500; 0 }
     fn DeviceIoControl(h: Handle, what: u32, a: usize, n: u32, b: usize, m: u32, done: *mut u32, later: usize) -> i32 { set_error(if k32::get(h).is_some() { 1 } else { err::HANDLE }); 0 }
 }
 
