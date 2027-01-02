@@ -101,10 +101,10 @@ fn good(c: &Context) -> bool { let (low, high) = stack(); let s = c.at(RSP); s >
 
 // While a handler is asked, what's between it and the program is our own code, which has no notes. So each time the registers of the place that's
 // asked about are kept here, with how far down the stack that was: who comes to our code from inside goes on from there.
-thread_local! { static ASKED: std::cell::RefCell<Vec<(u64, *const Context)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+thread_local! { static ASKED: std::cell::RefCell<Vec<(u64, Box<Context>)>> = const { std::cell::RefCell::new(Vec::new()) }; }
 unsafe fn asking(h: Handler, r: *mut Record, frame: u64, c: *mut Context, d: *mut Dispatch) -> i32 {
     let here = &d as *const _ as u64;
-    ASKED.with(|a| { let mut a = a.borrow_mut(); a.retain(|x| x.0 > here); a.push((here, c)); });
+    ASKED.with(|a| { let mut a = a.borrow_mut(); a.retain(|x| x.0 > here); a.push((here, Box::new((*c).clone()))); });
     let said = h(r, frame, c, d);
     ASKED.with(|a| a.borrow_mut().retain(|x| x.0 > here));
     said
@@ -112,8 +112,8 @@ unsafe fn asking(h: Handler, r: *mut Record, frame: u64, c: *mut Context, d: *mu
 /// Past our own code to the program outside it; false when there's none.
 unsafe fn outward(c: &mut Context) -> bool {
     let sp = c.at(RSP);
-    let Some(x) = ASKED.with(|a| a.borrow().iter().filter(|x| x.0 > sp).min_by_key(|x| x.0).copied()) else { return false };
-    let next = (*x.1).clone();
+    let Some(x) = ASKED.with(|a| a.borrow().iter().filter(|x| x.0 > sp).min_by_key(|x| x.0).cloned()) else { return false };
+    let next = *x.1;
     if next.at(RSP) <= sp { return false }
     *c = next;
     true
