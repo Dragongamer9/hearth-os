@@ -72,6 +72,9 @@ impl Link {
     }
 }
 
+/// A shortcut's file, for who makes one without the object below (msi/).
+pub fn written(to: &str, with: &str, folder: &str, said: &str, icon: &str, number: i32, show: u32) -> Vec<u8> { Link { to: to.into(), said: said.into(), folder: folder.into(), with: with.into(), icon: icon.into(), number, show, keys: 0 }.bytes() }
+
 // ---- the object
 struct Shortcut { is: Mutex<Link>, file: Mutex<(String, bool)> }
 impl Shortcut { fn change(&self, f: impl FnOnce(&mut Link)) -> Hr { f(&mut self.is.lock().unwrap()); self.file.lock().unwrap().1 = true; OK } fn get<T>(&self, f: impl FnOnce(&Link) -> T) -> T { f(&self.is.lock().unwrap()) } }

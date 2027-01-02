@@ -82,7 +82,7 @@ impl Ini {
     }
 }
 /// What's asked of such a file: all names, all of a section's, or one value.
-fn profile(s: Option<String>, k: Option<String>, none: &str, f: &str) -> (String, bool) {
+pub fn profile(s: Option<String>, k: Option<String>, none: &str, f: &str) -> (String, bool) {
     let _one = ONE.lock().unwrap();
     let i = Ini::read(f);
     let list = |v: Vec<String>| (v.iter().map(|x| format!("{x}\0")).collect(), true);
@@ -98,7 +98,7 @@ unsafe fn listed<T: Copy + Default>(v: &[T], list: bool, to: *mut T, n: u32) -> 
     for i in 1..=n.min(2) { *to.add(n - i) = T::default(); }
     n as u32 - 2
 }
-fn write(s: &str, k: Option<String>, v: Option<String>, f: &str) -> i32 { let _one = ONE.lock().unwrap(); let mut i = Ini::read(f); i.set(s, k.as_deref(), v.as_deref()); i.write() }
+pub fn write(s: &str, k: Option<String>, v: Option<String>, f: &str) -> i32 { let _one = ONE.lock().unwrap(); let mut i = Ini::read(f); i.set(s, k.as_deref(), v.as_deref()); i.write() }
 unsafe fn opt(p: *const u16) -> Option<String> { (!p.is_null()).then(|| wide(p)) }
 unsafe fn opt_a(p: *const u8) -> Option<String> { (!p.is_null()).then(|| narrow(p)) }
 fn whole_number(t: &str) -> u32 { let t = t.trim(); let (m, t) = match t.strip_prefix('-') { Some(t) => (true, t), None => (false, t) }; let d: String = t.chars().take_while(char::is_ascii_digit).collect(); let v = d.parse::<i64>().unwrap_or(0) as u32; if m { v.wrapping_neg() } else { v } }

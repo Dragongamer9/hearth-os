@@ -5,6 +5,8 @@ use crate::{gdi::{self, region::Rect, text::{Asked, Font}}, win::*};
 
 #[path = "props.rs"]
 pub mod props;
+#[path = "page.rs"]
+pub mod page;
 
 /// `end`: what it ended with. `units`: how big a dialog unit is, four of one across and eight of the other down.
 struct Dlg { wide: bool, font: usize, own: bool, end: Option<isize>, default: u32, units: (i32, i32) }

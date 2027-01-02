@@ -135,7 +135,7 @@ pub unsafe fn open(what: &str, with: &str, folder: &str, child: Option<&mut usiz
     let page = what.split_once(':').is_some_and(|(s, _)| s.len() > 1 && s.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)));
     let real = path::real(what);
     if !page && !real.exists() && !path::real(&format!("{what}.exe")).exists() { return 2 }
-    if !page && (real.extension().is_some_and(|e| ["exe", "com", "bat", "cmd"].iter().any(|x| e.eq_ignore_ascii_case(x))) || !real.exists()) {
+    if !page && (real.extension().is_some_and(|e| ["exe", "com", "bat", "cmd", "msi"].iter().any(|x| e.eq_ignore_ascii_case(x))) || !real.exists()) {
         let line = convert::w0(&format!("\"{what}\"{}{with}", if with.is_empty() { "" } else { " " }));
         let (dir, si, mut pi) = (convert::w0(folder), [0u64; 13], [0usize; 3]);
         if k32::CreateProcessW(std::ptr::null(), line.as_ptr(), 0, 0, 0, 0, std::ptr::null(), if folder.is_empty() { std::ptr::null() } else { dir.as_ptr() }, si.as_ptr() as _, pi.as_mut_ptr()) == 0 { return last_error() as i32 }

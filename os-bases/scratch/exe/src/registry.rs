@@ -251,9 +251,15 @@ pub fn drop_value_at(p: &str, n: &str) -> u32 { change(|all| if places(p).iter()
 pub fn drop_key_at(p: &str) -> u32 { if !p.contains('\\') { return err::DENIED } change(|all| { let w = place(all, p); if all.remove(&w).is_some() { 0 } else { err::NOT_FOUND } }) }
 /// A key and all that's under it, as a .reg file says it.
 pub fn written(p: &str) -> Option<String> { let p = p.to_string(); with(|k| { let mut t = format!("{HEAD}\n"); let mut any = false; for w in places(&p) { if let Some(k) = k.all.at(&w) { any = true; write_out(k, &p, &mut t); } } any.then_some(t) }) }
+/// Changes that go in together, all of them or none.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Do { Make(String), Put(String, String, u32, Vec<u8>), DropKey(String), Drop(String, String) }
+pub fn do_all(all: Vec<Do>) -> u32 {
+    if all.iter().any(|d| match d { Do::Make(k) | Do::DropKey(k) | Do::Put(k, ..) | Do::Drop(k, _) => odd(k) || !["HKEY_LOCAL_MACHINE\\", "HKEY_CURRENT_USER\\", "HKEY_CLASSES_ROOT\\", "HKEY_USERS\\", "HKEY_CURRENT_CONFIG\\"].iter().any(|t| k.get(..t.len()).is_some_and(|h| h.eq_ignore_ascii_case(t))) } || matches!(d, Do::Put(_, n, ..) if odd(n))) { return err::PARAMETER }
+    change(|k| { for d in all { match d { Do::Make(p) => { let w = place(k, &p); k.make(&w); } Do::Put(p, n, kind, data) => { let w = place(k, &p); k.make(&w).put(&n, kind, data); } Do::DropKey(p) => { let w = place(k, &p); k.remove(&w); } Do::Drop(p, n) => { for w in places(&p) { if let Some(k) = k.at_mut(&w) { k.values.remove(&n.to_lowercase()); } } } } } 0 })
+}
 /// What a .reg file wants changed, all of it or nothing. `[-key]` and `"name"=-` take away. None: it isn't such a file.
 pub fn take_in(t: &str) -> Option<u32> {
-    enum Do { Make(String), Put(String, String, u32, Vec<u8>), DropKey(String), Drop(String, String) }
     let t = t.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace("\\\n", "");
     let mut lines = t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with(';'));
     if !matches!(lines.next()?, HEAD | "REGEDIT4") { return None }
@@ -266,8 +272,7 @@ pub fn take_in(t: &str) -> Option<u32> {
         let (kind, data) = value(v)?;
         all.push(Do::Put(k, name, kind, data));
     }
-    if all.iter().any(|d| match d { Do::Make(k) | Do::DropKey(k) | Do::Put(k, ..) | Do::Drop(k, _) => !["HKEY_LOCAL_MACHINE\\", "HKEY_CURRENT_USER\\", "HKEY_CLASSES_ROOT\\", "HKEY_USERS\\", "HKEY_CURRENT_CONFIG\\"].iter().any(|t| k.get(..t.len()).is_some_and(|h| h.eq_ignore_ascii_case(t))) }) { return Some(err::PARAMETER) }
-    Some(change(|k| { for d in all { match d { Do::Make(p) => { let w = place(k, &p); k.make(&w); } Do::Put(p, n, kind, data) => { let w = place(k, &p); k.make(&w).put(&n, kind, data); } Do::DropKey(p) => { let w = place(k, &p); k.remove(&w); } Do::Drop(p, n) => { for w in places(&p) { if let Some(k) = k.at_mut(&w) { k.values.remove(&n.to_lowercase()); } } } } } 0 }))
+    Some(do_all(all))
 }
 unsafe fn get(h: usize, sub: &str, n: &str, flags: u32, narrow_ones: bool, kind: *mut u32, to: *mut u8, room: *mut u32) -> u32 {
     let k = match look(h, sub) { Ok(k) => k, Err(e) => return e };

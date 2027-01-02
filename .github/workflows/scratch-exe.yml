@@ -288,6 +288,37 @@ jobs:
           echo "::notice title=Drawn right::$good"
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
 
+  # Installers made of tables (.msi): one of our own that uses what makers use, and real ones of free programs.
+  msi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 libxkbcommon-dev msitools gcab >/dev/null
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/exe/target, key: "exe-msi-${{ github.sha }}", restore-keys: "exe-msi-" }
+      - name: Build
+        run: |
+          say() { grep -A11 '^error\|panicked at\|FAILED\|^warning: unused' "$1" | head -c 28000 | split -C 3400 -d - /tmp/p.; for p in $(ls /tmp/p.* 2>/dev/null | head -9); do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' "$p" | sed 's/^/::error title=Installers::/'; echo; done; }
+          cd os-bases/scratch/exe; cargo build --release > /tmp/b.log 2>&1 || { say /tmp/b.log; exit 1; }
+          cargo test msi > /tmp/t.log 2>&1 || { say /tmp/t.log; exit 1; }
+          grep -A7 'src/msi\|user/page' /tmp/b.log | head -c 3000 | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | sed 's/^/::notice title=Warnings::/'; echo
+      - uses: actions/cache@v4
+        with: { path: /tmp/real-msi, key: exe-msi-programs-1 }
+      - name: Installers
+        run: |
+          set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; t=$PWD/os-bases/scratch/exe/tests; mkdir -p /tmp/real-msi /tmp/a && cd /tmp/a
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3900; }
+          for g in x86_64 i686; do $g-w64-mingw32-gcc -O2 -w -shared -Wl,--kill-at -o act-$g.dll $t/msi/act.c -lmsi > gcc.txt 2>&1 || { echo "::error title=The test's .dll::$(one < gcc.txt)"; exit 1; }; done; x86_64-w64-mingw32-gcc -O2 -o small.exe $t/small.c
+          get() { [ -s "/tmp/real-msi/$1" ] || curl -fsSL --retry 2 -m 200 -o "/tmp/real-msi/$1" "$2" || { rm -f "/tmp/real-msi/$1"; echo "::notice title=$1 couldn't be had::$2"; }; }
+          get 7z64.msi https://github.com/ip7z/7zip/releases/download/24.09/7z2409-x64.msi; get 7z32.msi https://github.com/ip7z/7zip/releases/download/24.09/7z2409.msi
+          get putty64.msi https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi; get putty32.msi https://the.earth.li/~sgtatham/putty/0.83/w32/putty-0.83-installer.msi
+          get gh.msi https://github.com/cli/cli/releases/download/v2.63.2/gh_2.63.2_windows_amd64.msi; get node.msi https://nodejs.org/dist/v20.18.1/node-v20.18.1-x64.msi; get cmake.msi https://github.com/Kitware/CMake/releases/download/v3.31.3/cmake-3.31.3-windows-x86_64.msi
+          timeout 900 python3 $t/msi/run.py $r act-x86_64.dll act-i686.dll small.exe /tmp/real-msi > said.txt 2>&1; c=$?; cat said.txt
+          grep -v '^ok' said.txt | grep -v '^WRONG' | one | sed 's/^/::notice title=Installers::/'; echo
+          [ $c = 0 ] && { echo "::notice title=Installers::all right, $(grep -c '^ok' said.txt) things"; exit 0; }
+          rm -f w.*; grep -a -A30 '^WRONG' said.txt | grep -av '^ok' | split -C 3600 -d - w.; for f in $(ls w.* | head -7); do echo "::error title=Installers::$(one < $f)"; echo; done; exit 1
+
   # Programs with windows, used as a person does on a desktop without a screen, and pictured.
   windows:
     runs-on: ubuntu-24.04

@@ -278,17 +278,20 @@ pub fn for_linux(code: u32) -> i32 { if code != 0 && code & 255 == 0 { 1 } else 
 pub const ENV: &str = "BRACKHORN_ENV";
 /// Where the line of a program that's started from here is.
 pub const LINE: &str = "BRACKHORN_LINE";
-pub fn start(file: &Path, args: &[String]) -> ! {
+pub fn start(file: &Path, args: &[String]) -> ! { start_with(file, args, None) }
+/// `then`: what's done with it instead of starting it, for a .dll that an installer brought (msi/own.rs): it's given where the .dll is, and says how it ended.
+pub fn start_with(file: &Path, args: &[String], then: Option<unsafe fn(usize) -> u32>) -> ! {
     crate::old::begin(file);
     let mut args = args.to_vec();
     path::set_up(file);
     with_code();
     crate::old::surroundings();
     args[0] = path::show(file);
+    let own = if then.is_some() { path::real(crate::msi::PLACE) } else { file.to_path_buf() };
     // (one that another program here started has the very line that one wrote: its first word can be anything)
     let line = match std::env::var(LINE) { Ok(l) if !l.is_empty() => { args = apart(&l); l } _ => line(&args) };
     std::env::remove_var(LINE);
-    let _ = ABOUT.set(About { file: file.into(), args, line });
+    let _ = ABOUT.set(About { file: own, args, line });
     let file = file.to_path_buf();
     let stack = std::fs::read(&file).ok().and_then(|d| pe::Pe::read(d).ok()).map_or(0, |p| p.stack);
     let t = std::thread::Builder::new().stack_size(stack.max(8 << 20)).spawn(move || unsafe {
@@ -315,6 +318,7 @@ pub fn start(file: &Path, args: &[String]) -> ! {
         crate::old::process(base);
         thread_rooms();
         pe::tell(Some(&new), 1);
+        if let Some(f) = then { end(f(base)) }
         let entry = pe::MODULES.lock().unwrap().iter().find(|m| m.base == base).map_or(0, |m| m.entry);
         if entry == 0 { say(&format!("{} has nothing to start", name())); libc::_exit(126) }
         end(inside(entry, p))

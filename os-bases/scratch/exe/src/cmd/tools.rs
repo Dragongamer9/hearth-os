@@ -5,8 +5,8 @@ use std::{collections::HashSet, path::{Path, PathBuf}, time::{Duration, Instant}
 use super::{files, line, pieces, screen, sum, wrong, yes};
 use crate::{k32, path, registry, system};
 
-pub const ALL: &[&str] = &["findstr", "find", "where", "xcopy", "timeout", "reg", "tasklist"];
-pub fn run(name: &str, rest: &str) -> u32 { match name { "findstr" => super::search::findstr(rest), "find" => super::search::find(rest), "where" => where_(rest), "xcopy" => xcopy(rest), "timeout" => timeout(rest), "reg" => reg(rest), "tasklist" => tasklist(rest), _ => 1 } }
+pub const ALL: &[&str] = &["findstr", "find", "where", "xcopy", "timeout", "reg", "tasklist", "msiexec"];
+pub fn run(name: &str, rest: &str) -> u32 { match name { "findstr" => super::search::findstr(rest), "find" => super::search::find(rest), "where" => where_(rest), "xcopy" => xcopy(rest), "timeout" => timeout(rest), "reg" => reg(rest), "tasklist" => tasklist(rest), "msiexec" => crate::msi::exec(rest), _ => 1 } }
 
 /// What's said, in larger pieces: a program that says a thousand lines isn't a thousand trips.
 #[derive(Default)]
