@@ -305,3 +305,26 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-windows-out
+
+  # Real games, as their makers publish them, played with keys, a mouse, sound and pictures. Nothing of them is kept in the repo.
+  games:
+    if: ${{ github.ref == 'refs/heads/hearth/exe-graphics' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev fonts-inter fonts-liberation fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 pulseaudio pulseaudio-utils gdb >/dev/null
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/exe/target, key: "exe-games-${{ github.sha }}", restore-keys: "exe-games-" }
+      - name: Play
+        run: |
+          mkdir -p /tmp/out; one() { sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}'; }
+          cd os-bases/scratch/exe; { cargo build --release && cargo build --release --example hand; } > /tmp/b.log 2>&1 || { echo "::error title=Games, the build::$(grep -A8 '^error' /tmp/b.log | head -c 3000 | one)"; exit 1; }
+          bash tests/games/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out > /tmp/out/said.txt 2>&1; c=$?
+          split -C 3200 -d /tmp/out/said.txt /tmp/s.; for p in $(ls /tmp/s.* | head -8); do echo "::$([ $c = 0 ] && echo notice || echo error) title=Games::$(one < $p)"; done; exit $c
+      - name: Pictures
+        if: ${{ always() }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows games: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-graphics-games
