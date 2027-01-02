@@ -37,7 +37,7 @@ win! {
 
     // (0: it couldn't be asked for, which is true: the desktop isn't told yet)
     fn SetThreadExecutionState(what: u32) -> u32 { 0 }
-    /// SYSTEM_POWER_STATUS: plugged in, what the battery is like, how full, a flag, seconds left, seconds when full.
+    // SYSTEM_POWER_STATUS: plugged in, what the battery is like, how full, a flag, seconds left, seconds when full.
     fn GetSystemPowerStatus(to: *mut u8) -> i32 {
         let read = |p: &std::path::Path, n: &str| std::fs::read_to_string(p.join(n)).map(|t| t.trim().to_string()).unwrap_or_default();
         let (mut plug, mut full) = (255u8, None);
