@@ -8,6 +8,8 @@ pub mod xinput;
 
 use crate::com::{Guid, Maker};
 
+#[cfg(test)]
+pub fn tables() -> Vec<(&'static [&'static str], &'static crate::com::Table)> { dinput::tables() }
 pub fn class(c: &Guid) -> Option<Maker> { dinput::class(c) }
 pub fn find(name: &str) -> Option<usize> { xinput::find(name).or_else(|| dinput::find(name)) }
 pub fn sig(name: &str) -> Option<crate::win::Sig> { xinput::sig(name).or_else(|| dinput::sig(name)) }

@@ -24,22 +24,22 @@
 
 use std::{ops::Deref, sync::{atomic::{AtomicU32, Ordering::*}, Mutex, OnceLock}};
 
-use crate::{k32, old, pe::{self, Asked}, win::*};
+use crate::{facts, k32, old, pe::{self, Asked}, win::*};
 
 pub type Hr = i32;
-pub const OK: Hr = 0;
+pub const OK: Hr = facts::S_OK;
 /// "Yes, but": S_FALSE.
-pub const NO: Hr = 1;
+pub const NO: Hr = facts::S_FALSE;
 pub const fn bad(n: u32) -> Hr { n as i32 }
-pub const NOT_DONE: Hr = bad(0x8000_4001);
-pub const NO_FACE: Hr = bad(0x8000_4002);
-pub const POINTER: Hr = bad(0x8000_4003);
-pub const FAIL: Hr = bad(0x8000_4005);
-pub const ARGUMENT: Hr = bad(0x8007_0057);
-pub const MEMORY: Hr = bad(0x8007_000e);
+pub const NOT_DONE: Hr = facts::E_NOTIMPL;
+pub const NO_FACE: Hr = facts::E_NOINTERFACE;
+pub const POINTER: Hr = facts::E_POINTER;
+pub const FAIL: Hr = facts::E_FAIL;
+pub const ARGUMENT: Hr = facts::E_INVALIDARG;
+pub const MEMORY: Hr = facts::E_OUTOFMEMORY;
 pub const NOT_FOUND: Hr = bad(0x8007_0490);
-const NO_CLASS: Hr = bad(0x8004_0154);
-const NO_GROUP: Hr = bad(0x8004_0110);      // (CLASS_E_NOAGGREGATION)
+const NO_CLASS: Hr = facts::REGDB_E_CLASSNOTREG;
+const NO_GROUP: Hr = facts::CLASS_E_NOAGGREGATION;
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -70,13 +70,12 @@ fn parsed(t: &str) -> Option<Guid> {
 }
 
 pub const IUNKNOWN: Guid = guid("00000000-0000-0000-C000-000000000046");
-const ICLASSFACTORY: Guid = guid("00000001-0000-0000-C000-000000000046");
-const IMALLOC: Guid = guid("00000002-0000-0000-C000-000000000046");
+use facts::{IID_IClassFactory as ICLASSFACTORY, IID_IMalloc as IMALLOC};
 
 // ---- objects of ours
 /// What a function takes and gives, each type's name and size: a 32 bit program is connected by that (old/mod.rs).
 pub type Types = (&'static [(&'static str, usize)], &'static [(&'static str, usize)]);
-pub struct Table { pub ids: &'static [Guid], pub calls: &'static [*const ()], pub types: &'static [Types], pub low: OnceLock<usize> }
+pub struct Table { pub ids: &'static [Guid], pub calls: &'static [*const ()], pub types: &'static [Types], pub names: &'static [&'static str], pub low: OnceLock<usize> }
 impl Table {
     /// The list as this program reads it: a 32 bit one gets one of 4 byte addresses.
     fn at(&self) -> *const *const () {
@@ -161,7 +160,7 @@ macro_rules! face {
         #[allow(non_snake_case, unused_variables)]
         pub static $name: crate::com::Table = {
             $( unsafe extern "win64" fn $n(this: *const crate::com::Face $(, $a: $ty)*) $(-> $r)? { let $me = crate::com::object::<$t>(this); $b } )*
-            crate::com::Table { ids: &[$($id),*], calls: &[$($first)* $($n as *const (),)*], types: &[$($types)* $((&[("usize", 8) $(, (stringify!($ty), size_of::<$ty>()))*], &[$((stringify!($r), size_of::<$r>()))?]),)*], low: std::sync::OnceLock::new() }
+            crate::com::Table { ids: &[$($id),*], calls: &[$($first)* $($n as *const (),)*], types: &[$($types)* $((&[("usize", 8) $(, (stringify!($ty), size_of::<$ty>()))*], &[$((stringify!($r), size_of::<$r>()))?]),)*], names: &[$(stringify!($n)),*], low: std::sync::OnceLock::new() }
         };
     };
 }
@@ -212,15 +211,18 @@ impl Drop for Low { fn drop(&mut self) { unsafe { libc::free(self.0 as _); } } }
 pub fn function(dll: &str, name: &str) -> Option<usize> { pe::address(pe::handle(dll)?, &Asked::Name(name.into())).filter(|a| *a != 0).map(old::back) }
 /// The ones where whoever calls takes the arguments off the stack again, in 32 bit: unlike every other function of Windows.
 pub const CALLER_CLEANS: &[&str] = &["X3DAudioInitialize", "X3DAudioCalculate", "CreateFX"];
+/// Where a part of a struct is in this program, by Microsoft's names for both (facts.rs). It's looked for each time: for what's rarely asked.
+pub fn place(of: &str, part: &str) -> usize { facts::STRUCTS.iter().find(|s| s.0 == of).and_then(|s| s.3.iter().find(|p| p.0 == part)).map_or(0, |p| if old::on() { p.2 } else { p.1 }) }
 /// The ones whose lists or structs a 32 bit program has differently and that aren't done for it.
-pub const ONLY_64: &[&str] = &["mmioGetInfo", "mmioSetInfo", "mmioAdvance"];
+pub const ONLY_64: &[&str] = &[];
 
-/// The names of the ones asked for by number: what these .dlls' own libraries do.
+/// The names of the ones asked for by number: what these .dlls' own libraries do. (oleaut32's as pefile lists them, MIT; dsound's from
+/// elishacloud's DirectX-Wrappers, zlib; XInput's two from SDL, zlib: for its others nobody we may read says the number)
 pub fn numbered(dll: &str, n: u16) -> Option<&'static str> {
     let all: &[(u16, &str)] = match dll {
         "oleaut32" => &[(2, "SysAllocString"), (3, "SysReAllocString"), (4, "SysAllocStringLen"), (5, "SysReAllocStringLen"), (6, "SysFreeString"), (7, "SysStringLen"), (8, "VariantInit"), (9, "VariantClear"), (10, "VariantCopy"), (11, "VariantCopyInd"), (12, "VariantChangeType"), (15, "SafeArrayCreate"), (16, "SafeArrayDestroy"), (17, "SafeArrayGetDim"), (18, "SafeArrayGetElemsize"), (19, "SafeArrayGetUBound"), (20, "SafeArrayGetLBound"), (21, "SafeArrayLock"), (22, "SafeArrayUnlock"), (23, "SafeArrayAccessData"), (24, "SafeArrayUnaccessData"), (25, "SafeArrayGetElement"), (26, "SafeArrayPutElement"), (149, "SysStringByteLen"), (150, "SysAllocStringByteLen"), (200, "GetErrorInfo"), (201, "SetErrorInfo"), (411, "SafeArrayCreateVector")],
         "dsound" => &[(1, "DirectSoundCreate"), (2, "DirectSoundEnumerateA"), (3, "DirectSoundEnumerateW"), (6, "DirectSoundCaptureCreate"), (7, "DirectSoundCaptureEnumerateA"), (8, "DirectSoundCaptureEnumerateW"), (9, "GetDeviceID"), (11, "DirectSoundCreate8"), (12, "DirectSoundCaptureCreate8")],
-        "xinput1_1" | "xinput1_2" | "xinput1_3" | "xinput1_4" | "xinput9_1_0" => &[(2, "XInputGetState"), (3, "XInputSetState"), (4, "XInputGetCapabilities"), (5, "XInputEnable"), (6, "XInputGetDSoundAudioDeviceGuids"), (7, "XInputGetBatteryInformation"), (8, "XInputGetKeystroke"), (10, "XInputGetAudioDeviceIds"), (100, "XInputGetStateEx"), (108, "XInputGetCapabilitiesEx")],
+        "xinput1_1" | "xinput1_2" | "xinput1_3" | "xinput1_4" | "xinput9_1_0" => &[(100, "XInputGetStateEx"), (108, "XInputGetCapabilitiesEx")],
         _ => &[],
     };
     all.iter().find(|x| x.0 == n).map(|x| x.1)
@@ -289,7 +291,7 @@ pub unsafe fn create(class: &Guid, outer: usize, iid: *const Guid, out: *mut usi
     let mut f = 0usize;
     let r = class_object(class, &ICLASSFACTORY, &mut f);
     if r < 0 { *out = 0; return r }
-    let r = ask!(f, 3, (usize, *const Guid, *mut usize) -> Hr, outer, iid, out);
+    let r = ask!(f, facts::at::IClassFactory_CreateInstance, (usize, *const Guid, *mut usize) -> Hr, outer, iid, out);
     ask!(f, 2, () -> u32,);
     r
 }
@@ -384,6 +386,70 @@ win! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// How a thing of ours travels, as facts.rs writes it: p an address, f a number with a point, 4 or 8 bytes.
+    fn travels(t: &(&str, usize)) -> char { match t { ("f32", _) => 'f', ("u64" | "i64" | "f64", _) => '8', (_, 8) => 'p', _ => '4' } }
+
+    /// Every list of functions a program gets is the one Microsoft writes down: the same functions in the same order, taking and giving the same.
+    #[test]
+    fn our_objects_are_what_microsoft_says_they_are() {
+        let same = |name: &str, t: &Table, f: &[(&str, &str, &str)]| {
+            let first = t.types.len() - t.names.len();
+            for (i, (n, takes, gives)) in f.iter().enumerate() {
+                let (a, b) = t.types[first + i];
+                let (a, b): (String, String) = (a[1..].iter().map(travels).collect(), b.iter().map(travels).collect());
+                assert_eq!((t.names[i], a.as_str(), b.as_str()), (*n, *takes, *gives), "{name}'s function {i}");
+            }
+        };
+        let mut seen = 0;
+        for (names, t) in [(&[][..], &FACTORY), (&[][..], &MALLOC)].into_iter().chain(crate::sound::tables()).chain(crate::pad::tables()) {
+            let mut all = 0;
+            for id in t.ids {
+                let Some(f) = facts::INTERFACES.iter().find(|f| f.1 == *id) else { assert!(crate::sound::OLD.contains(id), "{id} is no interface we know"); continue };
+                same(f.0, t, f.2);
+                all = all.max(f.2.len());
+            }
+            for n in names { let f = facts::INTERFACES.iter().find(|f| f.0 == *n).unwrap(); same(n, t, f.2); all = all.max(f.2.len()); }
+            assert_eq!(all, t.names.len(), "{:?} has more than Microsoft's", t.names);
+            seen += 1;
+        }
+        assert!(seen > 35);
+    }
+
+    /// And so are the structs, where we read and write them by hand: each part's place in a 64 and in a 32 bit program.
+    #[test]
+    fn our_structs_are_where_microsoft_has_them() {
+        let at = |s: &str, p: &str| { let f = facts::STRUCTS.iter().find(|f| f.0 == s).unwrap(); let x = f.3.iter().find(|x| x.0 == p).unwrap(); (x.1, x.2) };
+        let long = |s: &str| { let f = facts::STRUCTS.iter().find(|f| f.0 == s).unwrap(); (f.1, f.2) };
+        let both = |n| (n, n);
+        for (s, p, want) in [
+            ("WAVEFORMATEX", "nSamplesPerSec", both(4)), ("WAVEFORMATEX", "nBlockAlign", both(12)), ("WAVEFORMATEX", "wBitsPerSample", both(14)), ("WAVEFORMATEX", "cbSize", both(16)),
+            ("WAVEFORMATEXTENSIBLE", "dwChannelMask", both(20)), ("WAVEFORMATEXTENSIBLE", "SubFormat", both(24)),
+            ("WAVEHDR", "dwBufferLength", (8, 4)), ("WAVEHDR", "dwBytesRecorded", (12, 8)), ("WAVEHDR", "dwFlags", (24, 16)), ("WAVEHDR", "dwLoops", (28, 20)),
+            ("WAVEOUTCAPSW", "szPname", both(8)), ("WAVEOUTCAPSW", "dwFormats", both(72)), ("WAVEOUTCAPSW", "wChannels", both(76)), ("WAVEOUTCAPSW", "dwSupport", both(80)), ("WAVEOUTCAPSA", "dwFormats", both(40)),
+            ("WAVEINCAPSW", "dwFormats", both(72)), ("MMTIME", "u", both(4)),
+            ("DSBUFFERDESC", "dwBufferBytes", both(8)), ("DSBUFFERDESC", "lpwfxFormat", both(16)), ("DSCBUFFERDESC", "lpwfxFormat", both(16)), ("DSBPOSITIONNOTIFY", "hEventNotify", (8, 4)),
+            ("DS3DBUFFER", "vVelocity", both(16)), ("DS3DBUFFER", "dwInsideConeAngle", both(28)), ("DS3DBUFFER", "vConeOrientation", both(36)), ("DS3DBUFFER", "lConeOutsideVolume", both(48)), ("DS3DBUFFER", "flMinDistance", both(52)), ("DS3DBUFFER", "dwMode", both(60)),
+            ("DS3DLISTENER", "vOrientFront", both(28)), ("DS3DLISTENER", "vOrientTop", both(40)), ("DS3DLISTENER", "flDistanceFactor", both(52)), ("DS3DLISTENER", "flRolloffFactor", both(56)), ("DS3DLISTENER", "flDopplerFactor", both(60)),
+            ("XAUDIO2_VOICE_SENDS", "pSends", both(4)), ("XAUDIO2_SEND_DESCRIPTOR", "pOutputVoice", both(4)), ("XAUDIO2_EFFECT_CHAIN", "pEffectDescriptors", both(4)), ("XAUDIO2_EFFECT_DESCRIPTOR", "InitialState", (8, 4)), ("XAUDIO2_EFFECT_DESCRIPTOR", "OutputChannels", (12, 8)),
+            ("DIDEVICEOBJECTINSTANCEW", "guidType", both(4)), ("DIDEVICEOBJECTINSTANCEW", "dwOfs", both(20)), ("DIDEVICEOBJECTINSTANCEW", "dwType", both(24)), ("DIDEVICEOBJECTINSTANCEW", "dwFlags", both(28)), ("DIDEVICEOBJECTINSTANCEW", "tszName", both(32)),
+            ("DIDEVICEINSTANCEW", "guidProduct", both(20)), ("DIDEVICEINSTANCEW", "dwDevType", both(36)), ("DIDEVICEINSTANCEW", "tszInstanceName", both(40)), ("DIDEVICEINSTANCEW", "tszProductName", both(560)), ("DIDEVICEINSTANCEW", "wUsagePage", both(1096)), ("DIDEVICEINSTANCEA", "wUsagePage", both(576)),
+            ("DIDEVCAPS", "dwDevType", both(8)), ("DIDEVCAPS", "dwAxes", both(12)), ("DIDEVCAPS", "dwPOVs", both(20)),
+            ("DIDATAFORMAT", "dwFlags", both(8)), ("DIDATAFORMAT", "dwDataSize", both(12)), ("DIDATAFORMAT", "dwNumObjs", both(16)), ("DIDATAFORMAT", "rgodf", (24, 20)),
+            ("DIOBJECTDATAFORMAT", "dwOfs", (8, 4)), ("DIOBJECTDATAFORMAT", "dwType", (12, 8)), ("DIDEVICEOBJECTDATA", "dwSequence", both(12)), ("DIDEVICEOBJECTDATA", "uAppData", both(16)),
+            ("DIPROPHEADER", "dwObj", both(8)), ("DIPROPHEADER", "dwHow", both(12)), ("DIPROPDWORD", "dwData", both(16)), ("DIPROPRANGE", "lMax", both(20)), ("DIPROPPOINTER", "uData", both(16)),
+            ("XINPUT_STATE", "Gamepad", both(4)), ("XINPUT_GAMEPAD", "bLeftTrigger", both(2)), ("XINPUT_GAMEPAD", "sThumbLX", both(4)), ("XINPUT_GAMEPAD", "sThumbRY", both(10)), ("XINPUT_CAPABILITIES", "Flags", both(2)), ("XINPUT_CAPABILITIES", "Gamepad", both(4)), ("XINPUT_CAPABILITIES", "Vibration", both(16)),
+            ("XINPUT_KEYSTROKE", "Flags", both(4)), ("XINPUT_KEYSTROKE", "UserIndex", both(6)), ("SAFEARRAY", "cbElements", both(4)), ("SAFEARRAY", "cLocks", both(8)), ("SAFEARRAY", "pvData", (16, 12)), ("SAFEARRAY", "rgsabound", (24, 16)), ("SAFEARRAYBOUND", "lLbound", both(4)),
+            ("MULTI_QI", "pItf", (8, 4)), ("MULTI_QI", "hr", (16, 8)), ("AUDIO_VOLUME_NOTIFICATION_DATA", "fMasterVolume", both(20)), ("AUDIO_VOLUME_NOTIFICATION_DATA", "afChannelVolumes", both(28)), ("AudioClientProperties", "bIsOffload", both(4)),
+        ] { assert_eq!(at(s, p), want, "{s}.{p}"); }
+        for (s, want) in [
+            ("WAVEFORMATEX", both(18)), ("WAVEFORMATEXTENSIBLE", both(40)), ("WAVEOUTCAPSW", both(84)), ("WAVEOUTCAPSA", both(52)), ("WAVEINCAPSW", both(80)), ("DSBUFFERDESC", (40, 36)), ("DSCAPS", both(96)), ("DSBCAPS", both(20)), ("DSCCAPS", both(16)), ("DSCBCAPS", both(16)),
+            ("DSBPOSITIONNOTIFY", (16, 8)), ("DS3DBUFFER", both(64)), ("DS3DLISTENER", both(64)), ("XAUDIO2_VOICE_DETAILS", both(16)), ("XAUDIO2_SEND_DESCRIPTOR", (12, 8)), ("XAUDIO2_EFFECT_DESCRIPTOR", (16, 12)),
+            ("DIDEVICEOBJECTINSTANCEW", both(576)), ("DIDEVICEOBJECTINSTANCEA", both(316)), ("DIDEVICEOBJECTINSTANCE_DX3W", both(552)), ("DIDEVICEOBJECTINSTANCE_DX3A", both(292)), ("DIDEVICEINSTANCEW", both(1100)), ("DIDEVICEINSTANCEA", both(580)), ("DIDEVICEINSTANCE_DX3W", both(1080)),
+            ("DIDEVICEINSTANCE_DX3A", both(560)), ("DIDEVCAPS", both(44)), ("DIDEVCAPS_DX3", both(24)), ("DIDATAFORMAT", (32, 24)), ("DIOBJECTDATAFORMAT", (24, 16)), ("DIDEVICEOBJECTDATA", (24, 20)), ("XINPUT_STATE", both(16)), ("XINPUT_CAPABILITIES", both(20)), ("XINPUT_KEYSTROKE", both(8)),
+            ("XINPUT_BATTERY_INFORMATION", both(2)), ("MULTI_QI", (24, 12)), ("JOYINFO", both(16)), ("JOYINFOEX", both(52)),
+        ] { assert_eq!(long(s), want, "{s}"); }
+    }
 
     #[test]
     fn an_id_reads_and_writes_the_same() {

@@ -3,8 +3,9 @@
 use std::{f32::consts::PI, sync::{atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*}, Arc, Condvar, Mutex, OnceLock, Weak}, time::Duration};
 
 use super::{format, id_of, pulse::{self, tell, Device, Format, Kind, Stream}, written};
-use crate::{com::*, k32, win::*};
+use crate::{com::*, facts, k32, win::*};
 
+// DirectSound's own errors, as Microsoft's own dsound.h numbers them (README: "Where the facts come from").
 const NO_CONTROL: Hr = bad(0x8878_001e);
 const NOT_THIS: Hr = bad(0x8878_0032);
 const LEVEL: Hr = bad(0x8878_0046);
@@ -13,13 +14,13 @@ const NO_DRIVER: Hr = bad(0x8878_0078);
 const ALREADY: Hr = bad(0x8878_0082);
 const NOT_BEGUN: Hr = bad(0x8878_00aa);
 
-const SOUND: [Guid; 2] = [guid("279AFA83-4981-11CE-A521-0020AF0BE560"), guid("C50A7E93-F395-4834-9EF6-7FA99DE50966")];
-const RECORD: Guid = guid("B0210781-89CD-11D0-AF08-00A0C925CD16");
+const SOUND: [Guid; 2] = [facts::IID_IDirectSound, facts::IID_IDirectSound8];
+const RECORD: Guid = facts::IID_IDirectSoundCapture;
 pub fn class(c: &Guid) -> Option<Maker> {
     unsafe fn sound(iid: *const Guid, out: *mut usize) -> Hr { hand(Sounds { card: OnceLock::new(), level: AtomicU32::new(1) }, [&SOUNDS], iid, out) }
     unsafe fn record(iid: *const Guid, out: *mut usize) -> Hr { hand(Recorder { device: OnceLock::new() }, [&RECORDER], iid, out) }
-    const PLAY: [Guid; 2] = [guid("47D4D946-62E8-11CF-93BC-444553540000"), guid("3901CC3F-84B5-4FA4-BA35-AA8172B8A09B")];
-    const TAKE: [Guid; 2] = [guid("B0210780-89CD-11D0-AF08-00A0C925CD16"), guid("E4BCAC13-7F99-4908-9A8E-74E3BF24B6E1")];
+    const PLAY: [Guid; 2] = [facts::CLSID_DirectSound, facts::CLSID_DirectSound8];
+    const TAKE: [Guid; 2] = [facts::CLSID_DirectSoundCapture, facts::CLSID_DirectSoundCapture8];
     if PLAY.contains(c) { Some(sound) } else if TAKE.contains(c) { Some(record) } else { None }
 }
 /// Asked of a device itself (IMMDevice::Activate).
@@ -44,6 +45,14 @@ unsafe fn begin(g: *const Guid, iid: *const Guid, out: *mut usize) -> Hr {
     let _ = card.set(Card::new(d));
     hand(Sounds { card, level: AtomicU32::new(1) }, [&SOUNDS], iid, out)
 }
+
+// The flags written as numbers below are Microsoft's.
+const _: () = {
+    use facts::*;
+    assert!(DSBCAPS_PRIMARYBUFFER == 1 && DSBCAPS_LOCHARDWARE == 4 && DSBCAPS_LOCSOFTWARE == 8 && DSBCAPS_CTRL3D == 0x10 && DSBCAPS_CTRLFREQUENCY == 0x20 && DSBCAPS_CTRLPAN == 0x40 && DSBCAPS_CTRLVOLUME == 0x80 && DSBCAPS_CTRLPOSITIONNOTIFY == 0x100 && DSBCAPS_CTRLFX == 0x200 && DSBCAPS_MUTE3DATMAXDISTANCE == 0x2_0000);
+    assert!(DSBSTATUS_PLAYING == 1 && DSBSTATUS_LOOPING == 4 && DSBPLAY_LOOPING == 1 && DSBLOCK_FROMWRITECURSOR == 1 && DSBLOCK_ENTIREBUFFER == 2 && DSBPN_OFFSETSTOP == u32::MAX && DS3DMODE_HEADRELATIVE == 1 && DS3DMODE_DISABLE == 2);
+    assert!(DSCBLOCK_ENTIREBUFFER == 1 && DSCBSTART_LOOPING == 1 && DSCBSTATUS_CAPTURING == 1 && DSCBSTATUS_LOOPING == 2 && DSBFREQUENCY_MIN == 100 && DSBFREQUENCY_MAX == 200_000 && DSBVOLUME_MIN as i32 == -10000 && DSBPAN_RIGHT == 10000);
+};
 
 // ---- mixing
 /// A sound's samples: shared by the copies a game makes of it.
@@ -309,7 +318,7 @@ struct Buffer(Arc<Sound>);
 impl Drop for Buffer { fn drop(&mut self) { self.0.st.lock().unwrap().plays = false; } }
 fn clean(v: f32) -> bool { v.is_finite() }
 
-face! { BUFFER for Buffer: [guid("279AFA85-4981-11CE-A521-0020AF0BE560"), guid("6825A449-7524-4D82-920F-50E36AB3AB1E")] {
+face! { BUFFER for Buffer: [facts::IID_IDirectSoundBuffer, facts::IID_IDirectSoundBuffer8] {
     fn GetCaps(me, p: *mut [u32; 5]) -> Hr { if p.is_null() || (*p)[0] < 20 { return ARGUMENT } let s = &me.0; *p = [(*p)[0], if s.first { s.flags } else { s.flags & !4 | 8 }, if s.first { 32768 } else { s.memory.len as u32 }, 0, 0]; OK }
     fn GetCurrentPosition(me, play: *mut u32, write: *mut u32) -> Hr { let (a, b, _) = me.0.cursors(); if !play.is_null() { *play = a; } if !write.is_null() { *write = b; } OK }
     fn GetFormat(me, to: *mut u8, room: u32, n: *mut u32) -> Hr {
@@ -370,7 +379,7 @@ face! { BUFFER for Buffer: [guid("279AFA85-4981-11CE-A521-0020AF0BE560"), guid("
     fn GetObjectInPath(me, g: *const Guid, i: u32, iid: *const Guid, out: *mut usize) -> Hr { if out.is_null() { return POINTER } *out = 0; bad(0x8878_1161) }
 } }
 
-face! { MARKS for Buffer: [guid("B0210783-89CD-11D0-AF08-00A0C925CD16")] {
+face! { MARKS for Buffer: [facts::IID_IDirectSoundNotify] {
     fn SetNotificationPositions(me, n: u32, p: *const u8) -> Hr {
         if n > 0 && p.is_null() { return ARGUMENT }
         let all = marks(n, p);
@@ -383,7 +392,7 @@ face! { MARKS for Buffer: [guid("B0210783-89CD-11D0-AF08-00A0C925CD16")] {
 } }
 
 // Changes that should wait for CommitDeferredSettings are done at once: what a game sets for one picture then comes a few thousandths of a second apart.
-face! { SPACE for Buffer: [guid("279AFA86-4981-11CE-A521-0020AF0BE560")] {
+face! { SPACE for Buffer: [facts::IID_IDirectSound3DBuffer] {
     fn GetAllParameters(me, p: *mut Three) -> Hr { if p.is_null() { return ARGUMENT } *p = me.0.st.lock().unwrap().three; OK }
     fn GetConeAngles(me, a: *mut u32, b: *mut u32) -> Hr { let t = me.0.st.lock().unwrap().three; (*a, *b) = (t.inside, t.outside); OK }
     fn GetConeOrientation(me, v: *mut V3) -> Hr { *v = me.0.st.lock().unwrap().three.front; OK }
@@ -403,7 +412,7 @@ face! { SPACE for Buffer: [guid("279AFA86-4981-11CE-A521-0020AF0BE560")] {
     fn SetPosition(me, x: f32, y: f32, z: f32, how: u32) -> Hr { me.0.st.lock().unwrap().three.place = [x, y, z]; OK }
     fn SetVelocity(me, x: f32, y: f32, z: f32, how: u32) -> Hr { me.0.st.lock().unwrap().three.speed = [x, y, z]; OK }
 } }
-face! { LISTENER for Buffer: [guid("279AFA84-4981-11CE-A521-0020AF0BE560")] {
+face! { LISTENER for Buffer: [facts::IID_IDirectSound3DListener] {
     fn GetAllParameters(me, p: *mut Ear) -> Hr { if p.is_null() { return ARGUMENT } *p = *me.0.card.ear.lock().unwrap(); OK }
     fn GetDistanceFactor(me, v: *mut f32) -> Hr { *v = me.0.card.ear.lock().unwrap().distance; OK }
     fn GetDopplerFactor(me, v: *mut f32) -> Hr { *v = me.0.card.ear.lock().unwrap().doppler; OK }
@@ -466,7 +475,7 @@ impl Tape {
 }
 struct Take(Arc<Tape>);
 impl Drop for Take { fn drop(&mut self) { self.0.over.store(true, SeqCst); self.0.st.lock().unwrap().on = false; self.0.stream.stop(); self.0.more.notify_all(); } }
-face! { TAKE for Take: [guid("B0210782-89CD-11D0-AF08-00A0C925CD16"), guid("00990DF4-0DBB-4872-833E-6D303E80AEB6")] {
+face! { TAKE for Take: [facts::IID_IDirectSoundCaptureBuffer, facts::IID_IDirectSoundCaptureBuffer8] {
     fn GetCaps(me, p: *mut [u32; 4]) -> Hr { if p.is_null() || (*p)[0] != 16 { return ARGUMENT } *p = [16, me.0.flags, me.0.memory.len as u32, 0]; OK }
     fn GetCurrentPosition(me, take: *mut u32, read: *mut u32) -> Hr { let at = me.0.st.lock().unwrap().at as u32; if !take.is_null() { *take = at; } if !read.is_null() { *read = at; } OK }
     fn GetFormat(me, to: *mut u8, room: u32, n: *mut u32) -> Hr { let b = written(&me.0.stream.format); if to.is_null() { *n = 40; return OK } let k = 40.min(room as usize); std::ptr::copy_nonoverlapping(b.as_ptr(), to, k); if !n.is_null() { *n = k as u32; } OK }
@@ -489,7 +498,7 @@ face! { TAKE for Take: [guid("B0210782-89CD-11D0-AF08-00A0C925CD16"), guid("0099
     fn GetObjectInPath(me, g: *const Guid, i: u32, iid: *const Guid, out: *mut usize) -> Hr { if out.is_null() { return POINTER } *out = 0; bad(0x8878_1161) }
     fn GetFXStatus(me, n: u32, v: *mut u32) -> Hr { NOT_THIS }
 } }
-face! { TAKE_MARKS for Take: [guid("B0210783-89CD-11D0-AF08-00A0C925CD16")] {
+face! { TAKE_MARKS for Take: [facts::IID_IDirectSoundNotify] {
     fn SetNotificationPositions(me, n: u32, p: *const u8) -> Hr { if n > 0 && p.is_null() { return ARGUMENT } me.0.st.lock().unwrap().marks = marks(n, p); OK }
 } }
 
@@ -516,6 +525,9 @@ unsafe fn begin_record(g: *const Guid, out: *mut usize) -> Hr {
     let _ = c.set(d);
     hand(Recorder { device: c }, [&RECORDER], &RECORD, out)
 }
+
+#[cfg(test)]
+pub fn tables() -> Vec<(&'static [&'static str], &'static Table)> { [&SOUNDS, &BUFFER, &MARKS, &SPACE, &LISTENER, &RECORDER, &TAKE, &TAKE_MARKS].into_iter().map(|t| (&[][..], t)).collect() }
 
 win! {
     fn DirectSoundCreate(g: *const Guid, out: *mut usize, outer: usize) -> Hr { begin(g, &SOUND[0], out) }

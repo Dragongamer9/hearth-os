@@ -5,6 +5,7 @@ mod win;
 mod com;
 mod console;
 mod crt;
+mod facts;
 mod file;
 mod fmt;
 mod games;
