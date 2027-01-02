@@ -22,9 +22,11 @@ __declspec(noinline) int twice() { try { try { deep(0); } catch (int) { throw; }
 __declspec(noinline) int all() { try { deep(3); } catch (...) { return 7; } return -1; }
 
 static int filter(unsigned code) { order = order * 10 + 1; return code == 0xc0000005 || code == 0xe0000001; }
+// (clang only guards calls in a __try, so what goes wrong is in one)
+__declspec(noinline) int look(volatile int *p) { return *p; }
 __declspec(noinline) int guarded(volatile int *p) {
     int r = 0;
-    __try { __try { r = *p; } __finally { order = order * 10 + 2; } } __except (filter(_exception_code())) { r = 55; order = order * 10 + 3; }
+    __try { __try { r = look(p); } __finally { order = order * 10 + 2; } } __except (filter(_exception_code())) { r = 55; order = order * 10 + 3; }
     return r;
 }
 __declspec(noinline) int passed() { __try { __try { RaiseException(0xe0000001, 0, 0, 0); } __except (0) { return 1; } } __except (filter(_exception_code())) { return 2; } return 3; }
