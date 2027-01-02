@@ -38,3 +38,4 @@ jobs:
           # Programs people really use: what they'd still need. (only looked at here; a site that doesn't answer stops nothing)
           for u in https://frippery.org/files/busybox/busybox64.exe https://www.7-zip.org/a/7zr.exe; do curl -fsSL -m 60 -o real.exe "$u" || continue; echo "::notice title=$(basename $u) still needs::$($r --can real.exe 2>&1 | head -90 | tr '\n' ',')"; done
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+# try 1
