@@ -121,7 +121,7 @@ def setup():
 
 def games():
     """The layer, with this system's own loader."""
-    env = dict(os.environ, **ENV, PRETEND_CARD_MB='512', HOME='/tmp/me', XDG_CONFIG_HOME='/tmp/me/.config')
+    env = {**os.environ, **ENV, 'PRETEND_CARD_MB': '512', 'HOME': '/tmp/me', 'XDG_CONFIG_HOME': '/tmp/me/.config'}
     os.makedirs('/tmp/me', exist_ok=True)
     c, o = run(T + '/memory-try', 'pool', '1024', env=env)
     check(c == 1 and 'says it has 512 MB' in o and 'told no at 5' in o.replace('told no at 496', 'told no at 5'), 'without it a game that wants more than the card has is told no', o)

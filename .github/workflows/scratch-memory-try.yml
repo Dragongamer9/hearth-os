@@ -45,7 +45,8 @@ jobs:
           on='BRACKHORN_GAME_MEMORY=1 BRACKHORN_GAME_MEMORY_SET={"on":true,"sharedGb":2,"keepGb":2}'; bad=0
           t() { local want=$1 has="$2"; shift 2; c=0; "$@" > o 2>&1 || c=$?; echo "[$c] $*" | cut -c1-90 >> r; cat o >> r; [ $c = "$want" ] && grep -qE "$has" o || { bad=1; echo "^^^ WRONG: wanted $want and $has" >> r; }; }
           t 1 'told no at' p/memory-try pool 1024
-          t 0 'got 1024 MB of 1024, told no 0 times, 0 pieces' env $on p/memory-try pool 1024
+          t 0 'pretend card: 400 MB on the card' env $on p/memory-try pool 1024
+          grep -q 'got 1024 MB of 1024, told no 0 times, 0 pieces' o || { bad=1; echo '^^^ WRONG: not all of it, or not right' >> r; }
           t 0 'late: Err' env $on p/memory-try late
           t 0 'pretend card: 4[0-9][0-9] MB on the card' env $on p/memory-try frame
           t 0 'pretend card: 0 MB on the card, 0 MB' env $on p/memory-try threads

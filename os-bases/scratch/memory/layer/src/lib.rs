@@ -1,7 +1,7 @@
 //! The pool layer (VK_LAYER_BRACKHORN_memory): a game gets the graphics card's memory and a share of the PC's as one pool.
 //!
 //! It's a Vulkan layer that is never loaded by itself: Vulkan's loader only takes it where BRACKHORN_GAME_MEMORY=1 is set, and only
-//! `brackhorn-memory game` sets that, for a game somebody turned it on for and that has no guard against cheating (../src/guard.rs). It:
+//! `brackhorn-memory game` sets that, for a game somebody turned it on for and that has no guard against cheating (../src/games.rs). It:
 //! - tells the game the card has its own memory and the share of the PC's, so it doesn't take the card for full;
 //! - puts new memory in the PC's once the card is 80 % full, in a kind of memory everything that used the card's allows;
 //! - when the driver has none left on the card, tries the PC's before the game is told no;
@@ -397,6 +397,10 @@ unsafe extern "system" fn allocate_memory(dev: vk::Device, ai: *const vk::Memory
             if d.card.is_some_and(|h| d.real.memory_types[a.memory_type_index as usize & 31].heap_index == h) {
                 d.on_card.insert(vk::Handle::as_raw(*out), size);
                 d.on_card_total += size;
+                // What the driver said is up to 100 ms old: many pieces asked for in that time count too.
+                if let Some(b) = &mut d.budget_cache {
+                    b.1 += size;
+                }
             }
         }
         return r;
@@ -479,6 +483,9 @@ unsafe extern "system" fn free_memory(dev: vk::Device, mem: vk::DeviceMemory, al
         }
         if let Some(n) = d.on_card.remove(&raw) {
             d.on_card_total = d.on_card_total.saturating_sub(n);
+            if let Some(b) = &mut d.budget_cache {
+                b.1 = b.1.saturating_sub(n);
+            }
         }
         d.free
     };

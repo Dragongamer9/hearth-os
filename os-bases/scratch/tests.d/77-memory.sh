@@ -25,7 +25,7 @@ line() { sed "s/ hearth.test=1//; s|\$| $1|" "$w/cmdline.0" | tr -d '\n' > "$w/c
 # (the serial line's own screen card loads ttm, the part of the kernel that takes the amount; AMD's own driver isn't shown here)
 try() { # NAME, its steps on stdin: a start that gets to the screen
   steps "$1"; line "hearth.test=1 hearth.test.run=/dev/vdb"; MEM=12288 "$here/run-disk.sh" "$w/mem.img" "$w/$1" "$w/$1.steps" || fail "$1"; }
-cut() { # NAME TEXT: an ordinary start, its power cut once it has said TEXT
+power_cut() { # NAME TEXT: an ordinary start, its power cut once it has said TEXT
   local log="$w/$1" pid; line "loglevel=4"
   timeout 300 qemu-system-x86_64 $([ -w /dev/kvm ] && echo -enable-kvm -cpu host) -m 12288 -smp 2 -display none -serial "file:$log" \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "file=$w/mem.img,format=raw,if=virtio,cache=writethrough" -nic none & pid=$!
@@ -36,12 +36,12 @@ look='for _ in $(seq 60); do [ -e /run/hearth/drivers-loaded ] && break; sleep 1
 uses='the graphics may use'
 try gm1 < <(echo "$look"'brackhorn-memory limit 30 && exit 1; brackhorn-memory limit 7')
 own="$(said gm1 | sed -n 's/^.*PAGES \([0-9]*\).*/\1/p' | head -1)"; [ "${own:-0}" -gt 1000000 ] || fail "ttm isn't there: '$own'"
-cut gm2 "$uses 7 GB"
+power_cut gm2 "$uses 7 GB"
 try gm3 < <(echo "$look[ \"\$P\" = $own ] || exit 1; brackhorn-memory limit 6"); has gm3 GRAPHICS-MEMORY-WENT-BACK
 try gm4 < <(echo "$look[ \"\$P\" = 1572864 ]"); has gm4 "6 GB works: it stays"
-cut gm5 "$uses 6 GB"
+power_cut gm5 "$uses 6 GB"
 try gm6 < <(echo "$look[ \"\$P\" = 1572864 ]"); hasnt gm6 WENT-BACK
-cut gm7 "$uses 6 GB"; cut gm8 "$uses 6 GB"
+power_cut gm7 "$uses 6 GB"; power_cut gm8 "$uses 6 GB"
 try gm9 < <(echo "$look[ \"\$P\" = $own ]"); has gm9 "the last two starts with it never got to the screen"
 # an amount that leaves nothing for programs, and a file that's damaged: the PC starts, with Linux's own
 try gm10 < <(echo "$look"'echo "{\"gb\": 11, \"state\": \"good\"}" > /data/system/graphics-memory.json')
