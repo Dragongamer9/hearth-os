@@ -11,7 +11,17 @@ unsafe fn only_on(tid: i32, mask: usize) -> Option<usize> {
     Some((0..64).filter(|i| libc::CPU_ISSET(*i, &was)).map(|i| 1usize << i).sum())
 }
 
+// A list that many threads put things on and take them off: the first one, and how many, each as long as an address. What's on it leads to the next itself.
+static LISTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+unsafe fn long_at(p: usize) -> usize { if crate::old::on() { *(p as *const u32) as usize } else { *(p as *const usize) } }
+unsafe fn set_long(p: usize, v: usize) { if crate::old::on() { *(p as *mut u32) = v as u32 } else { *(p as *mut usize) = v } }
+fn second() -> usize { if crate::old::on() { 4 } else { 8 } }
+
 win! {
+    fn InterlockedPushEntrySList(h: usize, e: usize) -> usize { let _l = LISTS.lock().unwrap(); let was = long_at(h); set_long(e, was); set_long(h, e); set_long(h + second(), long_at(h + second()) + 1); was }
+    fn InterlockedPopEntrySList(h: usize) -> usize { let _l = LISTS.lock().unwrap(); let e = long_at(h); if e != 0 { set_long(h, long_at(e)); set_long(h + second(), long_at(h + second()) - 1); } e }
+    fn InterlockedFlushSList(h: usize) -> usize { let _l = LISTS.lock().unwrap(); let e = long_at(h); set_long(h, 0); set_long(h + second(), 0); e }
+    fn QueryDepthSList(h: usize) -> u16 { let _l = LISTS.lock().unwrap(); long_at(h + second()) as u16 }
     fn lstrcpynA(to: *mut u8, t: *const u8, n: i32) -> *mut u8 { if n > 0 { let k = libc::strnlen(t as _, n as usize - 1); std::ptr::copy(t, to, k); *to.add(k) = 0; } to }
     fn lstrcpynW(to: *mut u16, t: *const u16, n: i32) -> *mut u16 { if n > 0 { let mut k = 0; while k < n as usize - 1 && *t.add(k) != 0 { k += 1; } std::ptr::copy(t, to, k); *to.add(k) = 0; } to }
     fn InitializeSListHead(h: *mut u64) { *h = 0; *h.add(1) = 0 }
@@ -55,18 +65,7 @@ win! {
     // (names of files are UTF-8 either way here)
     fn SetFileApisToOEM() {}
     fn SetFileApisToANSI() {}
-    // What a device can do besides reading and writing: none of ours has any of it, which Windows says with "incorrect function".
-    fn DeviceIoControl(h: Handle, code: u32, from: usize, n: u32, to: usize, room: u32, got: *mut u32, o: usize) -> i32 { if !got.is_null() { *got = 0; } set_error(1); 0 }
     // One letter (given instead of an address), or a whole text in its place.
     fn CharUpperW(t: usize) -> usize { let up = |c: u16| char::from_u32(c as u32).and_then(|c| { let mut u = c.to_uppercase(); u.next().filter(|_| u.next().is_none()) }).map_or(c, |u| u as u32 as u16); if t < 65536 { return up(t as u16) as usize } let mut p = t as *mut u16; while *p != 0 { *p = up(*p); p = p.add(1); } t }
     fn CharLowerW(t: usize) -> usize { let low = |c: u16| char::from_u32(c as u32).and_then(|c| c.to_lowercase().next()).map_or(c, |u| u as u32 as u16); if t < 65536 { return low(t as u16) as usize } let mut p = t as *mut u16; while *p != 0 { *p = low(*p); p = p.add(1); } t }
-    // What a user is allowed: an ordinary one, who has none of the special rights. Asking for one is answered the way Windows answers such a user.
-    fn OpenProcessToken(h: Handle, access: u32, out: *mut Handle) -> i32 { *out = k32::add(k32::Thing::Event { by_hand: true, on: std::sync::Mutex::new(true) }); 1 }
-    fn LookupPrivilegeValueW(pc: *const u16, name: *const u16, id: *mut u64) -> i32 {
-        const ALL: &[(&str, u64)] = &[("SeCreateTokenPrivilege", 2), ("SeAssignPrimaryTokenPrivilege", 3), ("SeLockMemoryPrivilege", 4), ("SeIncreaseQuotaPrivilege", 5), ("SeTcbPrivilege", 7), ("SeSecurityPrivilege", 8), ("SeTakeOwnershipPrivilege", 9), ("SeLoadDriverPrivilege", 10), ("SeSystemtimePrivilege", 12), ("SeIncreaseBasePriorityPrivilege", 14), ("SeCreatePagefilePrivilege", 15), ("SeBackupPrivilege", 17), ("SeRestorePrivilege", 18), ("SeShutdownPrivilege", 19), ("SeDebugPrivilege", 20), ("SeChangeNotifyPrivilege", 23), ("SeManageVolumePrivilege", 28), ("SeImpersonatePrivilege", 29), ("SeCreateSymbolicLinkPrivilege", 35)];
-        let n = wide(name);
-        match ALL.iter().find(|x| x.0.eq_ignore_ascii_case(&n)) { Some(x) => { id.write_unaligned(x.1); 1 } None => { set_error(1313); 0 } }
-    }
-    fn LookupPrivilegeValueA(pc: *const u8, name: *const u8, id: *mut u64) -> i32 { let mut n = w(&narrow(name)); n.push(0); LookupPrivilegeValueW(std::ptr::null(), n.as_ptr(), id) }
-    fn AdjustTokenPrivileges(h: Handle, off: i32, new: usize, n: u32, was: *mut u32, got: *mut u32) -> i32 { if !was.is_null() { *was = 0; } if !got.is_null() { *got = 4; } set_error(if off != 0 { 0 } else { 1300 }); 1 }
 }

@@ -19,12 +19,13 @@ pub fn also(n: &str) -> &str {
 }
 
 /// What programs read straight from the library.
-pub const DATA: &[&str] = &["_iob", "_fmode", "_commode", "_acmdln", "_wcmdln", "__initenv", "__winitenv", "_adjust_fdiv", "_environ", "_wenviron", "__argc", "__argv", "__wargv", "__mb_cur_max", "_pctype", "_osver", "_winver", "_winmajor", "_winminor", "_HUGE"];
+pub const DATA: &[&str] = &["_iob", "_fmode", "_commode", "_acmdln", "_wcmdln", "__initenv", "__winitenv", "_adjust_fdiv", "_environ", "_wenviron", "__argc", "__argv", "__wargv", "__mb_cur_max", "_pctype", "_osver", "_winver", "_winmajor", "_winminor", "_HUGE", "_timezone", "_daylight", "_tzname"];
 pub fn data(n: &str) -> Option<usize> {
     let n = also(n);
-    if let "_iob" | "_fmode" | "_commode" | "_acmdln" | "_wcmdln" | "__initenv" | "__winitenv" = n { return crt::other(n) }
+    if let "_environ" | "_wenviron" | "_iob" | "_fmode" | "_commode" | "_acmdln" | "_wcmdln" | "__initenv" | "__winitenv" = n { return crt::other(n) }
+    if let "_timezone" | "_daylight" | "_tzname" = n { return crate::crt_more::find(n) }
     let v: u64 = match n {
-        "_environ" => lists().env as u64, "_wenviron" => lists().wenv as u64, "__argc" => lists().argc as u64, "__argv" => lists().argv as u64, "__wargv" => lists().wargv as u64,
+        "__argc" => lists().argc as u64, "__argv" => lists().argv as u64, "__wargv" => lists().wargv as u64,
         "__mb_cur_max" => 1, "_pctype" => unsafe { let s = crt::sig("__pctype_func")?; let f: extern "win64" fn() -> usize = std::mem::transmute(s.at); f() as u64 },
         "_osver" => 22631, "_winver" => 0xa00, "_winmajor" => 10, "_HUGE" => f64::INFINITY.to_bits(), "_adjust_fdiv" | "_winminor" => 0,
         _ => return None,
@@ -65,6 +66,8 @@ pub fn raw(n: &str) -> Option<(Raw, u32)> {
         "sscanf" => |r| unsafe { r.eax = crt::scan(&narrow(a(r, 0) as _), &narrow(a(r, 1) as _), rest(r, 2)) as u32 },
         "scanf" => |r| unsafe { r.eax = crt::scan_line(std_stream(0), &narrow(a(r, 0) as _), rest(r, 1)) as u32 },
         "fscanf" => |r| unsafe { r.eax = crt::scan_line(a(r, 0) as usize, &narrow(a(r, 1) as _), rest(r, 2)) as u32 },
+        "_spawnl" | "_spawnlp" => |r| unsafe { r.eax = crate::fds::listed(r.arg(0) as i32, r.arg(1) as usize, rest(r, 2) as usize, true) as u32 },
+        "_execl" | "_execlp" => |r| unsafe { r.eax = crate::fds::listed(2, r.arg(0) as usize, rest(r, 1) as usize, true) as u32 },
         "_setjmp" | "_setjmp3" | "setjmp" => |r| unsafe { remember(r) },
         "longjmp" => |r| unsafe { go_back(r) },
         "_except_handler3" => seh::handler3,
@@ -121,7 +124,7 @@ unsafe fn stat(p: &std::path::Path, to: *mut u8, big: bool) -> i32 {
     for (i, v) in [m.atime(), m.mtime(), m.ctime()].into_iter().enumerate() { *(to.add(t + i * 4) as *mut i32) = v as i32; }
     0
 }
-fn by_fd(n: i32) -> std::path::PathBuf { format!("/proc/self/fd/{n}").into() }
+fn by_fd(n: i32) -> std::path::PathBuf { crate::fds::raw(n).unwrap_or_default() }
 
 win! {
     // (a 32 bit program's time_t is 4 bytes, unless it asks for the one with 64 in its name)

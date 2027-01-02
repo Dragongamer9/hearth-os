@@ -8,8 +8,15 @@ use crate::{file, k32, run, sync, win::*};
 /// Ones we have for 64 bit with other structs: each has its own version below.
 pub const NOT_SAME: &[&str] = &[
     "CreateProcessA", "CreateProcessW", "GetStartupInfoA", "GetStartupInfoW", "VirtualQuery", "GetSystemInfo", "GetNativeSystemInfo", "GlobalMemoryStatusEx", "IsWow64Process", "FormatMessageA", "FormatMessageW",
-    "ReadFile", "WriteFile", "GetOverlappedResult", "WaitForMultipleObjects", "WaitForMultipleObjectsEx", "InitializeSListHead", "CommandLineToArgvW",
+    "WaitForMultipleObjects", "WaitForMultipleObjectsEx", "InitializeSListHead", "CommandLineToArgvW",
     "InitializeCriticalSection", "InitializeCriticalSectionEx", "InitializeCriticalSectionAndSpinCount", "DeleteCriticalSection", "EnterCriticalSection", "TryEnterCriticalSection", "LeaveCriticalSection", "SleepConditionVariableCS",
+];
+/// And ones that are only for 64 bit so far.
+pub const NOT_YET: &[&str] = &[
+    // (errors are another thing in 32 bit: old/seh.rs)
+    "AddVectoredExceptionHandler", "RemoveVectoredExceptionHandler",
+    // (the C library's own lists of times)
+    "_Gettnames", "_W_Gettnames",
 ];
 
 /// Functions of the parts others make (windows, registry, network) that were looked through: nothing in them is another size in a 32 bit program, or the
@@ -42,15 +49,6 @@ unsafe fn start_info(si: *const u8) -> [u64; 13] {
 }
 unsafe fn started(r: i32, to: *mut u32, p: &[usize; 3]) -> i32 { if r != 0 { *to = p[0] as u32; *to.add(1) = p[1] as u32; *to.add(2) = p[2] as u32; *to.add(3) = (p[2] >> 32) as u32; } r }
 
-/// OVERLAPPED: Internal, InternalHigh, where in the file (8), and an event.
-unsafe fn overlapped(o: *mut u32, go: impl FnOnce(*mut usize) -> i32) -> i32 {
-    if o.is_null() { return go(std::ptr::null_mut()) }
-    let mut b = [*o as usize, *o.add(1) as usize, *o.add(2) as usize | (*o.add(3) as usize) << 32, *o.add(4) as usize];
-    let r = go(b.as_mut_ptr());
-    (*o, *o.add(1)) = (b[0] as u32, b[1] as u32);
-    r
-}
-
 unsafe fn handles(h: *const u32, n: u32) -> Vec<Handle> { (0..n as usize).map(|i| *h.add(i) as i32 as isize as usize).collect() }
 
 /// CRITICAL_SECTION: 24 bytes. The same as sync.rs' for 64 bit, in the places the header shows here.
@@ -82,7 +80,7 @@ unsafe fn exit(s: *mut Section) {
 win! {
     fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut u32) -> i32 { let (s, mut p) = (start_info(si), [0usize; 3]); started(k32::CreateProcessW(app, line, a, b, inherit, flags, env, dir, s.as_ptr() as _, p.as_mut_ptr()), out, &p) }
     fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut u32) -> i32 { let (s, mut p) = (start_info(si), [0usize; 3]); started(k32::CreateProcessA(app, line, a, b, inherit, flags, env, dir, s.as_ptr() as _, p.as_mut_ptr()), out, &p) }
-    fn GetStartupInfoW(p: *mut u32) { std::ptr::write_bytes(p, 0, 17); *p = 68; for i in 0..3 { *p.add(14 + i) = (i as u32 + 1) * 4; } }
+    fn GetStartupInfoW(p: *mut u32) { std::ptr::write_bytes(p, 0, 17); *p = 68; for (i, h) in file::three().into_iter().enumerate() { *p.add(14 + i) = h as u32; } }
     fn GetStartupInfoA(p: *mut u32) { GetStartupInfoW(p) }
 
     fn VirtualQuery(at: usize, out: *mut u32, n: usize) -> usize {
@@ -143,11 +141,8 @@ win! {
         r
     }
 
-    fn ReadFile(h: Handle, to: *mut u8, n: u32, got: *mut u32, o: *mut u32) -> i32 { overlapped(o, |o| unsafe { file::ReadFile(h, to, n, got, o) }) }
-    fn WriteFile(h: Handle, from: *const u8, n: u32, put: *mut u32, o: *mut u32) -> i32 { overlapped(o, |o| unsafe { file::WriteFile(h, from, n, put, o) }) }
-    fn GetOverlappedResult(h: Handle, o: *mut u32, n: *mut u32, w: i32) -> i32 { overlapped(o, |o| unsafe { file::GetOverlappedResult(h, o, n, w) }) }
     fn WaitForMultipleObjects(n: u32, h: *const u32, every: i32, ms: u32) -> u32 { sync::wait(&handles(h, n), every != 0, ms) }
-    fn WaitForMultipleObjectsEx(n: u32, h: *const u32, every: i32, ms: u32, alert: i32) -> u32 { sync::wait(&handles(h, n), every != 0, ms) }
+    fn WaitForMultipleObjectsEx(n: u32, h: *const u32, every: i32, ms: u32, alert: i32) -> u32 { if alert != 0 && crate::later::called() { return 192 } sync::wait(&handles(h, n), every != 0, ms) }
 
     fn InitializeCriticalSection(s: *mut Section) { begin(s) }
     fn InitializeCriticalSectionEx(s: *mut Section, spin: u32, flags: u32) -> i32 { begin(s); 1 }
@@ -181,6 +176,7 @@ win! {
     fn SetUnhandledExceptionFilter(f: u32) -> u32 { seh::last_word(f) }
     fn RtlPcToFileHeader(pc: usize, base: *mut u32) -> usize { let b = crate::pe::module_at(pc).map_or(0, |m| m.0); *base = b as u32; b }
 
+    fn WSAWaitForMultipleEvents(n: u32, h: *const u32, every: i32, ms: u32, alert: i32) -> u32 { WaitForMultipleObjectsEx(n, h, every, ms, alert) }
     fn lstrcpyA(to: *mut u8, t: *const u8) -> *mut u8 { libc::strcpy(to as _, t as _); to }
     fn lstrcatA(to: *mut u8, t: *const u8) -> *mut u8 { libc::strcat(to as _, t as _); to }
     fn lstrcmpA(a: *const u8, b: *const u8) -> i32 { narrow(a).cmp(&narrow(b)) as i32 }
