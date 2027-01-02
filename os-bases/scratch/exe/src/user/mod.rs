@@ -169,6 +169,8 @@ pub unsafe fn create(mut c: Create) -> usize {
     if child && !w(c.parent, |_| ()).is_some() { set_error(if c.parent == 0 { 1406 } else { 1400 }); return 0 }
     // (a box to type in or a list with a thin line gets the same one as with a deep edge)
     if class.ours && child && matches!(class.name.as_str(), "Edit" | "ListBox") && c.style & WS_BORDER != 0 { c.style &= !WS_BORDER; c.ex |= WS_EX_CLIENTEDGE; }
+    // (and a field with a list draws its line itself)
+    if class.ours && class.name == "ComboBox" { c.ex &= !(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE); }
     let (sw, sh) = look::screen();
     if c.style & WS_CAPTION == WS_CAPTION || c.style & (WS_CHILD | WS_POPUP) == 0 { c.style |= WS_CLIPSIBLINGS; }
     if c.style & (WS_CHILD | WS_POPUP) == 0 { c.style |= WS_CAPTION; }

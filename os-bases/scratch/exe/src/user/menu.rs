@@ -516,7 +516,13 @@ win! {
     fn LoadMenuW(m: usize, n: *const u16) -> usize { load(m, &Named::w(n)) }
     fn LoadMenuA(m: usize, n: *const u8) -> usize { load(m, &Named::a(n)) }
     fn GetMenu(h: usize) -> usize { of(h) }
-    fn SetMenu(h: usize, m: usize) -> i32 { if w(h, |w| if w.child() { false } else { w.id = m; true }) != Some(true) { return 0 } bar_changed(h); 1 }
+    fn SetMenu(h: usize, m: usize) -> i32 {
+        let Some((had, hidden, r)) = w(h, |w| if w.child() { None } else { Some((std::mem::replace(&mut w.id, m), !w.is(WS_VISIBLE), w.rect)) }).flatten() else { return 0 };
+        bar_changed(h);
+        // (ours is higher than Windows': a window that got one before it's seen grows by that, or its last row would be cut off)
+        if had == 0 && m != 0 && hidden { super::place(h, 0, 0, 0, r.w(), r.h() + look::menu_bar() - look::scaled(20), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); }
+        1
+    }
     fn DrawMenuBar(h: usize) -> i32 { bar_changed(h); 1 }
     fn GetSystemMenu(h: usize, back: i32) -> usize { if !exists(h) { return 0 } system_of(h, back != 0) }
     fn GetSubMenu(h: usize, k: i32) -> usize { look_at(h, k as u32, true, |i| i.sub).unwrap_or(0) }

@@ -31,4 +31,7 @@ WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman sway -c $w/s
 for i in $(seq 50); do export SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.*.sock 2>/dev/null | head -1); [ -n "$SWAYSOCK" ] && swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0.1; done
 export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep '^wayland-[0-9]*$' | head -1)
 timeout 240 python3 use.py "$r" "$hand" $w "$out"; c=$?
-kill $s; exit $c
+kill $s
+# What a program was doing when it stopped, in the machine's words.
+for t in "$out"/*.txt; do x=$(grep -o '([^ ()]*\.exe+0x[0-9a-f]*)' "$t" | head -1 | tr -d '()'); [ -n "$x" ] || continue; f=$(find $w -name "${x%+*}" | head -1); b=$(objdump -p "$f" | awk '/^ImageBase/ {print $2}'); a=$((16#$b + ${x#*+})); echo "$x:"; objdump -d -M intel --start-address=$((a - 200)) --stop-address=$((a + 40)) "$f" | tail -n +7; done
+exit $c

@@ -105,12 +105,12 @@ pub unsafe fn draw_frame(h: usize) {
         let b = super::bar_size();
         let hole = Rect::new(inner.l, inner.t, inner.r + if v { b } else { 0 }, inner.b + if u { b } else { 0 }).moved(sx, sy);
         out.clip = region::minus_one(&out.clip, &hole);
-        let soft = class_is(h, "Edit") || class_is(h, "ListBox") || class_is(h, "ComboLBox") || ex & WS_EX_CLIENTEDGE != 0;
+        let soft = class_is(h, "Edit") || class_is(h, "ListBox") || class_is(h, "ComboLBox") || class_is(h, "Static") || ex & WS_EX_CLIENTEDGE != 0;
         let focus = us(|u| u.focus) == h && class_is(h, "Edit");
         if !child { out.fill(&size, &Ink::Solid(l.field_line), 13); }
         else if soft {
             out.solid(size, behind(h));
-            let fill = if class_is(h, "Edit") || class_is(h, "ListBox") { swap(field_color(h)) } else { l.field };
+            let fill = if class_is(h, "Edit") || class_is(h, "ListBox") { swap(field_color(h)) } else if class_is(h, "Static") { behind(h) } else { l.field };
             out.round(size, look::fine(6.0), Some(fill), Some(if focus { (l.accent, look::fine(2.0)) } else { (l.field_line, look::fine(1.0).max(1.0)) }));
         } else { for r in [Rect::new(0, 0, size.r, 1), Rect::new(0, size.b - 1, size.r, size.b), Rect::new(0, 0, 1, size.b), Rect::new(size.r - 1, 0, size.r, size.b)] { out.solid(r, l.field_line); } }
         desk::stirred();
