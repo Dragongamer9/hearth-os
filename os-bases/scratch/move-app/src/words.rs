@@ -109,7 +109,7 @@ pub fn left(from: u64, done: u64, all: u64, secs: f32) -> String {
     if done <= from || secs < 4.0 || all <= done {
         return String::new();
     }
-    let min = ((all - done) as f32 / ((done - from) as f32 / secs) / 60.0).ceil() as u32;
+    let min = ((all - done) as f32 / ((done - from) as f32 / secs) / 60.0 - 0.05).ceil() as u32;
     match min { 0 | 1 => ", about a minute left".into(), m if m > 90 => format!(", about {} hours left", m.div_ceil(60)), m => format!(", about {m} minutes left") }
 }
 
