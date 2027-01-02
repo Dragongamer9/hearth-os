@@ -4,6 +4,9 @@ use std::sync::atomic::{AtomicU64, Ordering::*};
 
 use crate::{k32, path, win::*};
 
+/// The C library's: their caller takes what it gave off the stack. (a 32 bit program's other functions do that themselves)
+pub const CALLER_CLEANS: &[&str] = &["fmaxf", "fminf", "lroundf"];
+
 win! {
     fn fmaxf(x: f32, y: f32) -> f32 { x.max(y) }
     fn lroundf(x: f32) -> i32 { x.round() as i32 }

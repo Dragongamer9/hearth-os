@@ -15,6 +15,13 @@ function's page). No Windows files, no leaked Windows code, and no code of Wine'
   `games.rs`: small things Direct3D's .dlls ask for.
 - `k32.rs` and the files beside it: kernel32. `crt.rs`: the C library most programs use (msvcrt and the newer ucrt).
 
+- `registry.rs`: the registry, as .reg text in the program's space (`registry/user.reg` the person's part, `registry/machine.reg` the rest).
+- `system.rs`, `later.rs`, `access.rs`, `net.rs`, `console.rs`: other programs, timers and drives; reads that go on, pipes with a name and watched folders; who you
+  are; the network; the terminal. `fds.rs`, `crt_more.rs`: the C library's numbers for files, and the rest of it. `cpp.rs`: C++ errors. `last.rs`: what
+  a text program wants of the .dlls for windows, used only while nothing else has it.
+- `trace.rs`: with `BRACKHORN_EXE_TRACE=1` each of our functions a 64 bit program calls is written down with what it's given: the quickest way to find what
+  goes wrong. `BRACKHORN_EXE_LOG=1` says what couldn't be opened, and the registers when it stops. `BRACKHORN_DLLS` is a folder with others' finished .dlls.
+
     brackhorn-exe PROGRAM.exe ARGS…        runs it
     brackhorn-exe --can PROGRAM.exe        says what it asks for that isn't here yet (ends with 3 when something is missing)
 
@@ -35,7 +42,16 @@ Order: programs that only print text (now), windows and menus, installers, sound
 
 Direct3D 8 to 11 is DXVK's finished .dlls (zlib license), Direct3D 12 vkd3d-proton's (LGPL-2.1): unchanged, in the folder `BRACKHORN_DLLS` names, never
 in the repo. They run on our core like a program's own .dll and draw through our vulkan-1.dll. `tests/graphics` draws the same triangle with Vulkan,
-OpenGL and Direct3D 9, 11 and 12, reads it back and checks it; the pictures go to the branch hearth/exe-graphics-out.
+OpenGL and Direct3D 8 to 12, in 64 and in 32 bit, reads it back and checks it; the pictures go to the branch hearth/exe-graphics-out. `d3d10.rs` is the
+front door of Direct3D 10 (making a device), which DXVK leaves to others; effects and making shaders of their text aren't there.
+
+**In 32 bit** nearly every structure of Vulkan's is another size, because of the addresses in it. `vulkan/narrow.rs` lists each one's two layouts and what
+each function takes, made from Khronos' list by `tools/vulkan.py` too; `vulkan/small.rs` writes them over by it, on the way in and back. The tests hold the
+list against Khronos' own header, for both kinds of compiler. OpenGL needs that only for a few lists of addresses. Not offered in 32 bit: video decoding and
+encoding, and VK_EXT_debug_report (VK_EXT_debug_utils is there).
+*The card's memory* has to be where the program reaches it. Mostly it is by itself, since nothing above is free. When a driver puts it further up all the
+same, it's told where (VK_EXT_map_memory_placed); one that can't be told gives the program VK_ERROR_MEMORY_MAP_FAILED, and it's said in words: a game then
+most likely won't start. All of a program's memory and what it sees of the card's share its 2 or 4 GB, as on Windows.
 
 **A window.** Until somebody says what Wayland knows it by, what's drawn for it is seen by nobody. Four small functions say it, all giving `None` now:
 `surface_of` and `size_of_window` (vulkan.rs), `desktop` and `window_of` (opengl.rs). They want libwayland's own pointers (wl_display, wl_surface), which
