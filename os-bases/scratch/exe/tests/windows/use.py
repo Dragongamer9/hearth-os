@@ -203,9 +203,8 @@ def puttygen(h):
         return
     shot("puttygen")
     h("key alt+g", "wait 200")
-    for i in range(60):
-        h(f"move {w['x'] + 60 + i * 37 % 300} {w['y'] + 60 + i * 23 % 120}")
-    time.sleep(4)
+    h(*[f"move {w['x'] + 60 + i * 37 % 500} {w['y'] + 70 + i * 23 % 120}" for i in range(620)])
+    time.sleep(5)
     shot("puttygen-key")
     sway(f"[con_id={w['id']}]", "kill")
     time.sleep(0.5)

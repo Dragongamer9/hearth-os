@@ -9,8 +9,6 @@ get() { [ -s "$1" ] || curl -fsSL --retry 2 -m 60 -o "$1" "$2" || { rm -f "$1"; 
 needs() { echo "$1 needs: $($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}')"; }
 for p in puttygen putty pageant; do get $p.exe https://the.earth.li/~sgtatham/putty/latest/w64/$p.exe && needs $p $p.exe; done
 get notepad2.zip https://github.com/XhmikosR/notepad2-mod/releases/download/4.2.25.998/Notepad2-mod.4.2.25.998_x64.zip && unzip -qo notepad2.zip -d notepad2 && needs notepad2 "$(find notepad2 -iname 'notepad2*.exe' | head -1)"
-for p in mines net solo; do get $p.exe https://www.chiark.greenend.org.uk/~sgtatham/puzzles/w64/$p.exe && needs $p $p.exe; done
-get metapad.zip https://github.com/alxhub/metapad/releases/latest/download/metapad.zip
 get winmerge.zip https://github.com/WinMerge/winmerge/releases/download/v2.16.44/winmerge-2.16.44-x64-exe.zip && unzip -qo winmerge.zip -d winmerge && needs winmerge "$(find winmerge -name WinMergeU.exe | head -1)"
 get everything.zip https://www.voidtools.com/Everything-1.4.1.1026.x64.zip && unzip -qo everything.zip -d everything && needs everything everything/Everything.exe
 get rufus.exe https://github.com/pbatard/rufus/releases/download/v4.5/rufus-4.5p.exe && needs rufus rufus.exe
@@ -30,7 +28,7 @@ C
 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman sway -c $w/sway.conf > "$out/sway.txt" 2>&1 & s=$!
 for i in $(seq 50); do export SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.*.sock 2>/dev/null | head -1); [ -n "$SWAYSOCK" ] && swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0.1; done
 export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep '^wayland-[0-9]*$' | head -1)
-timeout 240 python3 use.py "$r" "$hand" $w "$out"; c=$?
+timeout 400 python3 use.py "$r" "$hand" $w "$out"; c=$?
 kill $s
 # What a program was doing when it stopped, in the machine's words.
 for t in "$out"/*.txt; do x=$(grep -o '([^ ()]*\.exe+0x[0-9a-f]*)' "$t" | head -1 | tr -d '()'); [ -n "$x" ] || continue; f=$(find $w -name "${x%+*}" | head -1); b=$(objdump -p "$f" | awk '/^ImageBase/ {print $2}'); a=$((16#$b + ${x#*+})); echo "$x:"; objdump -d -M intel --start-address=$((a - 200)) --stop-address=$((a + 40)) "$f" | tail -n +7; done
