@@ -1,0 +1,36 @@
+picked 2
+picked 4
+left 2
+left 4
+check 3 1
+sorted by 0 up, first Attic.skt
+checked, all right
+picked 0
+picked 1
+picked 2
+left 0
+left 1
+left 2
+picked 3
+left 3
+picked 1
+left 1
+picked 0
+open 0
+right 0
+check 0 1
+sorted by 1 up, first Cabin
+sorted by 1 down, first Kitchen.skt
+column 0 is 320 wide
+column 1 to 0
+column 1 to 1
+left 1
+picked 0
+renamed Big kitchen
+command 10
+command 23
+command 22
+command 21
+command 20
+tab 1
+ALL RIGHT

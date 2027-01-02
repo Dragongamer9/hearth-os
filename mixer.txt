@@ -1,0 +1,106 @@
+knob volume at 133 138 151 156
+knob balance at 161 196 179 214
+knob part at 22 253 40 271
+knob up at 368 173 386 191
+band 1 at 0 0 286 30
+band 2 at 286 0 720 30
+band 3 at 0 31 720 61
+rows 2
+arrows more at 120 310 140 336
+arrows hex at 160 310 180 336
+arrows turn at 300 310 350 336
+checked, all right
+volume drag 54
+volume drag 69
+volume put 69
+volume done 69
+knob volume at 214 138 232 156
+volume page less 49
+volume done 49
+knob volume at 158 138 176 156
+volume more 50
+volume done 50
+knob volume at 161 138 179 156
+volume more 51
+volume done 51
+knob volume at 164 138 182 156
+volume first 0
+volume done 0
+knob volume at 22 138 40 156
+volume last 100
+volume done 100
+knob volume at 300 138 318 156
+volume less 99
+volume done 99
+knob volume at 297 138 315 156
+balance put 0
+balance done 0
+knob balance at 161 196 179 214
+balance less -1
+balance done -1
+knob balance at 158 196 176 214
+up drag 5
+up drag 10
+up put 10
+up done 10
+knob up at 368 270 386 288
+more is 999
+more done
+more is 1000
+more done
+more is 1001
+more done
+more is 1002
+more is 1003
+more is 1004
+more is 1005
+more is 1006
+more is 1007
+more is 1008
+more is 1009
+more is 1010
+more is 1011
+more is 1012
+more is 1013
+more is 1014
+more is 1015
+more is 1016
+more is 1017
+more done
+more is 5000
+more done
+more is 5000
+more done
+more is 4999
+more done
+hex is 17
+hex done
+hex is 18
+hex done
+hex says no at 18
+hex done
+turn is 3
+turn done
+turn is 0
+turn done
+command 10
+takes 2
+other order
+band 1 at 0 0 159 30
+band 2 at 159 0 720 30
+band 3 at 0 31 720 61
+rows 2
+what's missing in 1, data 7
+takes 2
+other order
+band 2 at 0 0 608 30
+band 1 at 608 0 720 30
+band 3 at 0 31 720 61
+rows 2
+takes 1
+other order
+band 2 at 0 0 720 30
+band 3 at 0 31 610 61
+band 1 at 610 31 720 61
+rows 2
+ALL RIGHT
