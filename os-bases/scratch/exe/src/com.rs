@@ -75,7 +75,9 @@ use facts::{IID_IClassFactory as ICLASSFACTORY, IID_IMalloc as IMALLOC};
 // ---- objects of ours
 /// What a function takes and gives, each type's name and size: a 32 bit program is connected by that (old/mod.rs).
 pub type Types = (&'static [(&'static str, usize)], &'static [(&'static str, usize)]);
-pub struct Table { pub ids: &'static [Guid], pub calls: &'static [*const ()], pub types: &'static [Types], pub names: &'static [&'static str], pub low: OnceLock<usize> }
+pub struct Table { pub ids: &'static [Guid], pub calls: &'static [*const ()], pub types: &'static [Types], /// (for the test that holds them against Microsoft's)
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub names: &'static [&'static str], pub low: OnceLock<usize> }
 impl Table {
     /// The list as this program reads it: a 32 bit one gets one of 4 byte addresses.
     fn at(&self) -> *const *const () {
