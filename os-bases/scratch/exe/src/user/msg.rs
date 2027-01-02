@@ -108,7 +108,7 @@ fn to_paint(only: usize) -> Option<usize> {
             if u.wins[t].thread != me || u.wins[t].style & WS_VISIBLE == 0 { continue }
             let mut all = Vec::new();
             u.tree(*t, &mut all);
-            if let Some(h) = all.into_iter().find(|h| { let w = &u.wins[h]; !w.stale.is_empty() && !w.mute && (only == 0 || *h == only) && u.seen(*h) }) { return Some(h) }
+            if let Some(h) = all.into_iter().find(|h| { let w = &u.wins[h]; !w.stale.is_empty() && !u.muted(*h) && (only == 0 || *h == only) && u.seen(*h) }) { return Some(h) }
         }
         None
     })
@@ -349,7 +349,7 @@ win! {
             }
             WM_PAINT => { let mut p = paint::Ps::default(); paint::BeginPaint(h, &mut p); paint::EndPaint(h, &p); 0 }
             WM_PRINT | WM_PRINTCLIENT => 0,
-            WM_SETREDRAW => { let spoiled = w(h, |w| { w.mute = a == 0; !w.stale.is_empty() }).unwrap_or(false); if a != 0 && spoiled { poke(me()); } 0 }
+            WM_SETREDRAW => { let spoiled = w(h, |w| { w.mute = a == 0; !w.stale.is_empty() || !w.kids.is_empty() }).unwrap_or(false); if a != 0 && spoiled { poke(me()); } 0 }
             WM_CLOSE => { super::destroy(h, true); 0 }
             WM_SETTEXT => { let t = if b == 0 { Vec::new() } else { crate::win::w(&wide(b as _)) }; w(h, |w| w.text = t); super::title_changed(h); 1 }
             WM_GETTEXT => { let t = w(h, |w| w.text.clone()).unwrap_or_default(); convert::put_most(&t, b as *mut u16, a, true) }

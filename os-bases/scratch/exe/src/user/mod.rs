@@ -111,6 +111,8 @@ impl User {
     pub fn rect_of(&self, h: usize) -> Rect { let Some(w) = self.wins.get(&h) else { return Rect::default() }; if w.child() { let o = self.origin(w.parent); w.rect.moved(o.x, o.y) } else { w.rect } }
     pub fn seen(&self, h: usize) -> bool { let mut h = h; while let Some(w) = self.wins.get(&h) { if w.style & WS_VISIBLE == 0 { return false } if !w.child() { return true } h = w.parent; } false }
     /// It and everything in it, front ones last.
+    /// Whether it, or what it's in, isn't to be drawn for now.
+    pub fn muted(&self, mut h: usize) -> bool { while let Some(w) = self.wins.get(&h) { if w.mute { return true } if !w.child() { return false } h = w.parent; } false }
     /// A window and all in it, in the order they're painted: where two lie over each other, what was made later is what's seen (an installer's page over the
     /// strip that the other pages have at the top).
     pub fn tree(&self, h: usize, out: &mut Vec<usize>) { if let Some(w) = self.wins.get(&h) { out.push(h); for k in &w.kids { self.tree(*k, out); } } }
@@ -170,8 +172,16 @@ pub struct Create { pub ex: u32, pub class: Named, pub text: Vec<u16>, pub style
 pub struct Cs { pub with: usize, pub inst: usize, pub menu: usize, pub parent: usize, pub h: i32, pub w: i32, pub y: i32, pub x: i32, pub style: u32, pub text: *const u16, pub class: *const u16, pub ex: u32 }
 pub const DEFAULT: i32 = i32::MIN;
 
+/// Windows' own kinds of window that aren't here yet: said by name, as a function would be. Most programs end without a word when they don't get one.
+fn not_yet(n: &Named) {
+    const ALL: &[&str] = &["SysListView32", "SysHeader32", "SysTabControl32", "ToolbarWindow32", "ReBarWindow32", "ComboBoxEx32", "SysDateTimePick32", "SysMonthCal32", "SysAnimate32", "SysIPAddress32", "SysPager", "NativeFontCtl", "SysLink", "msctls_hotkey32", "MDIClient"];
+    static SAID: Lock<Vec<&str>> = Lock::new(Vec::new());
+    let Named::Text(t) = n else { return };
+    if let Some(k) = ALL.iter().find(|k| k.eq_ignore_ascii_case(t)) { let mut s = SAID.lock(); if !s.contains(k) { s.push(k); eprintln!("The program asked for something our runner doesn't have yet: {k} (a kind of window)"); } }
+}
+
 pub unsafe fn create(mut c: Create) -> usize {
-    let Some(class) = class_named(&c.class, c.inst) else { set_error(1407); return 0 };
+    let Some(class) = class_named(&c.class, c.inst) else { not_yet(&c.class); set_error(1407); return 0 };
     let child = c.style & (WS_CHILD | WS_POPUP) == WS_CHILD;
     if child && !w(c.parent, |_| ()).is_some() { set_error(if c.parent == 0 { 1406 } else { 1400 }); return 0 }
     // (a box to type in or a list with a thin line gets the same one as with a deep edge)
@@ -301,7 +311,7 @@ pub unsafe fn place(h: usize, after: usize, x: i32, y: i32, cx: i32, cy: i32, fl
         if !child { limits_told(h); let f = w(h, |w| w.cap > 0).unwrap_or(false); if p.flags & SWP_FRAMECHANGED != 0 { desk::tell(Do::Framed(h, f)); } }
     } else if child && moved && visible { paint::spoil(h, None, true); w(h, |w| w.frame = true); }
     if p.flags & SWP_NOZORDER == 0 && child && visible { paint::spoil(h, None, true); w(h, |w| w.frame = true); }
-    if !child && (sized || moved) && w(h, |w| w.open && w.popup).unwrap_or(false) { open(h); }
+    if !child && (sized || moved) && w(h, |w| w.is(WS_VISIBLE) && (w.popup || !w.open)).unwrap_or(false) { open(h); }
     if p.flags & SWP_SHOWWINDOW != 0 { reveal(h); }
     if p.flags & SWP_HIDEWINDOW != 0 { conceal(h); }
     if p.flags & SWP_NOACTIVATE == 0 && !child && p.flags & SWP_HIDEWINDOW == 0 && seen(h) { input::activate(h, false); }
@@ -336,6 +346,8 @@ fn open(h: usize) {
     let Some((top, kind)) = us(|u| {
         let w = u.wins.get(&h)?;
         let top = w.top.clone()?;
+        // (one without any size is only there to own others, as Delphi's programs have it: nobody could see it. It's opened when it gets one)
+        if w.rect.w() <= 0 || w.rect.h() - w.cap <= 0 { return None }
         let framed = w.cap > 0;
         // A window without a title bar that belongs to another is a menu, a list or a tip: it hangs on that one.
         let on = Some(w.owner).filter(|o| u.wins.get(o).is_some_and(|w| w.open)).or_else(|| Some(u.active).filter(|a| *a != h && u.wins.get(a).is_some_and(|w| w.open))).or_else(|| u.tops.iter().copied().find(|t| *t != h && u.wins[t].open));
@@ -362,7 +374,7 @@ fn open(h: usize) {
 }
 unsafe fn reveal(h: usize) {
     if w(h, |w| { let was = w.is(WS_VISIBLE); w.style |= WS_VISIBLE; was }).unwrap_or(true) { return }
-    w(h, |w| w.frame = true);
+    w(h, |w| (w.frame, w.mute) = (true, false));
     paint::spoil(h, None, true);
     if w(h, |w| !w.child()).unwrap_or(false) { open(h); }
 }
@@ -386,6 +398,8 @@ pub unsafe fn show(h: usize, how: i32) -> bool {
         return was
     }
     if how == 2 || how == 6 || how == 7 { if was { desk::tell(Do::Small(h)); } else { w(h, |w| w.style |= WS_MINIMIZE); reveal(h); desk::tell(Do::Small(h)); w(h, |w| w.style &= !WS_MINIMIZE); } return was }
+    // (one that wasn't to be drawn for a while is, from the moment it's shown: Windows has one switch for both)
+    if w(h, |w| std::mem::take(&mut w.mute)).unwrap_or(false) { paint::spoil(h, None, true); }
     let big = how == 3;
     if !child && big != (style & WS_MAXIMIZE != 0) && (big || matches!(how, 1 | 9)) {
         w(h, |w| if big { w.style |= WS_MAXIMIZE } else { w.style &= !WS_MAXIMIZE });

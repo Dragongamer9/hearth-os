@@ -223,7 +223,7 @@ def installed(exe, name, most=16):
             x("key", "Return")
         time.sleep(1)
     got = until(lambda: entries(name), 15)
-    logs = "".join(open(f, errors="replace").read()[-500:] for f in glob.glob(f"{home}/.local/share/brackhorn/windows/*/*.txt") + glob.glob(f"{home}/.local/share/brackhorn/windows/*/log*"))
+    logs = "".join(open(f, errors="replace").read()[-500:] for f in glob.glob(f"{home}/.local/share/brackhorn/windows/*.log"))
     check(f"{exe}: {name} is in Start", got, ([os.path.basename(f) for f in glob.glob(f"{home}/.local/share/applications/*")], windows(), said(exe)[-300:], logs[-700:]))
     time.sleep(1)
     for v in windows("brackhorn-windows"):
@@ -248,7 +248,13 @@ for exe, name, title in (("putty-setup.exe", "PuTTY", "PuTTY Configuration"), ("
     if v:
         print(name, "→", v["title"])
         x("mousemove", v["rect"][0] + v["rect"][2] - 20, v["rect"][1] + 15, "click", 1)
+    else:
+        for v in windows("brackhorn-programs"):
+            x("key", "Escape")
     check(f"{name}: and it ends", until(lambda: k.poll() is not None, 10), windows())
+import shutil
+for f in glob.glob(f"{home}/.local/share/brackhorn/windows/*.log"):
+    shutil.copy(f, f"{out}/start-{os.path.basename(f)}.txt")
 for k in (p, q, files, portal, desk):
     k.kill()
 print("ALL RIGHT" if not wrong else "WRONG: " + ", ".join(wrong))
