@@ -230,6 +230,8 @@ enum Way {
     Raw(Raw, u32),
     /// one of many that one function does, with what that needs to know which
     With(unsafe fn(&mut Regs, usize), usize, u32),
+    /// a window procedure of ours that the program has
+    Proc(usize),
     /// no function but something to read
     Data(usize),
     Missing(String),
@@ -339,6 +341,7 @@ unsafe extern "C" fn go(r: *mut Regs) -> u32 {
         Way::With(f, what, n) => { f(r, *what); *n }
         Way::Same { sig, takes, own_stack } => { let n = pass_on(r, s, sig, takes, None); if *own_stack { n } else { 0 } }
         Way::Shaped { sig, takes, at, shape } => pass_on(r, s, sig, takes, Some((*at, shape))),
+        Way::Proc(p) => { user::called(r, *p); 16 }
         Way::Missing(w) => run::asked_for(w),
         Way::Data(_) => 0,
     };

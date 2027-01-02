@@ -27,16 +27,20 @@ fn proc_out(p: usize) -> u32 {
     let p = if p < 65536 { p } else { convert::stand_in(p, true) };
     let mut all = STUBS.lock().unwrap();
     if let Some(x) = all.iter().find(|x| x.0 == p) { return x.1 }
-    let a = super::new_stub("a window procedure of ours".into(), Way::With(called, p, 16)) as u32;
+    let a = super::new_stub("a window procedure of ours".into(), Way::Proc(p)) as u32;
     all.push((p, a));
     a
 }
 static STUBS: Mutex<Vec<(usize, u32)>> = Mutex::new(Vec::new());
-unsafe fn called(r: &mut Regs, p: usize) { r.eax = to_proc(p, r.arg(0) as usize, r.arg(1), longer(r.arg(2)), r.arg(3), convert::real(p, true).1) as u32; }
+pub unsafe fn called(r: &mut Regs, p: usize) { r.eax = to_proc(p, r.arg(0) as usize, r.arg(1), longer(r.arg(2)), r.arg(3), convert::real(p, true).1) as u32; }
 
 impl Shape {
+    /// A timer's message has the function to call in it: where that is in both forms.
+    unsafe fn timer(&self, short: usize, long: usize) -> Option<(*mut u32, *mut usize)> { (std::ptr::eq(self, &MSG) && *((short + 4) as *const u32) == WM_TIMER).then_some(((short + 12) as _, (long + 24) as _)) }
     /// From the program's form into ours: only what's different, so that what doesn't fit in four bytes stays as it was.
     unsafe fn widen(&self, short: usize, long: usize) {
+        let timer = self.timer(short, long);
+        let was = timer.map_or(0, |t| *t.1);
         for (to, from, n) in self.parts {
             let (to, from) = (long + *to as usize, short + *from as usize);
             match *n {
@@ -45,15 +49,17 @@ impl Shape {
                 n => std::ptr::copy(from as *const u8, to as *mut u8, n as usize),
             }
         }
+        if let Some((s, l)) = timer { *l = if proc_out(was) == *s { was } else { convert::real(proc_in(*s), true).0 }; }
     }
     /// From ours into the program's: only what's different too, because what nobody changed may be where nothing can be written.
     unsafe fn shorten(&self, long: usize, short: usize) {
-        for (from, to, n) in self.parts {
-            let (from, to) = (long + *from as usize, short + *to as usize);
+        let timer = std::ptr::eq(self, &MSG) && *((long + 8) as *const u32) == WM_TIMER;
+        for (at, to, n) in self.parts {
+            let (from, to) = (long + *at as usize, short + *to as usize);
             match *n {
                 LONG | CALL => {
                     let v = (from as *const usize).read_unaligned();
-                    let v = if *n == CALL { proc_out(v) } else { address_of(self.name, v as u64) };
+                    let v = if *n == CALL || timer && *at == 24 { proc_out(v) } else { address_of(self.name, v as u64) };
                     if (to as *const u32).read_unaligned() != v { (to as *mut u32).write_unaligned(v); }
                 }
                 n => if libc::memcmp(from as _, to as _, n as usize) != 0 { std::ptr::copy(from as *const u8, to as *mut u8, n as usize); },
