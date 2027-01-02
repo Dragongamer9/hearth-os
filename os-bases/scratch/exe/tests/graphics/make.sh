@@ -7,4 +7,5 @@ python3 -I shaders.py $to/inc/shaders.h
 { echo 'LIBRARY vulkan-1.dll'; echo EXPORTS; sed -n 's/^    named \(vk[A-Za-z0-9]*\)(.*/\1/p' ../../src/vulkan/calls.rs; echo vkCreateWin32SurfaceKHR; echo vkGetPhysicalDeviceWin32PresentationSupportKHR; } > $to/vulkan-1.def; $g-dlltool -d $to/vulkan-1.def -l $to/libvulkan-1.a
 $g-gcc -O2 -w -I$to/inc -o $to/vk.exe vk.c -L$to -lvulkan-1; gcc -O2 -w -I$to/inc -o $to/vk-linux vk.c -lvulkan
 $g-gcc -O2 -w -I$to/inc -o $to/d3d11.exe d3d11.c -ld3d11 -ldxgi; $g-gcc -O2 -w -o $to/d3d9.exe d3d9.c -ld3d9
+$g-gcc -O2 -w -o $to/gl.exe gl.c -lopengl32 -lgdi32
 $g-g++ -O2 -w -static -I$to/inc -o $to/d3d12.exe d3d12.cpp -ld3d12 -ldxgi

@@ -12,6 +12,7 @@ mod more;
 mod net;
 mod old;
 mod ole;
+mod opengl;
 mod path;
 mod pe;
 mod registry;

@@ -95,7 +95,7 @@ unsafe extern "C" fn k_given(t: Theirs, size: usize, kind: u32, scope: u32) { ru
 unsafe extern "C" fn k_taken(t: Theirs, size: usize, kind: u32, scope: u32) { run::at_home(); let f: extern "win64" fn(usize, usize, u32, u32) = std::mem::transmute((*t)[5]); f((*t)[0], size, kind, scope) }
 
 /// A function of the program's and what it wants with it, kept as long as it runs.
-fn called(f: usize, with: usize) -> usize {
+pub fn called(f: usize, with: usize) -> usize {
     static ALL: Mutex<Option<HashMap<(usize, usize), usize>>> = Mutex::new(None);
     *ALL.lock().unwrap().get_or_insert_with(HashMap::new).entry((f, with)).or_insert_with(|| Box::leak(Box::new([f, with])) as *const _ as usize)
 }
@@ -154,10 +154,10 @@ unsafe fn instance_exts(layer: u64) -> Result<Vec<Ext>, i32> { all_of(|n, p| lin
 // ---- windows
 /// What Wayland knows a program's window by: its connection (wl_display) and the window's surface (wl_surface). None: that window isn't on a screen, and
 /// what's drawn in it is seen by nobody. FOR `user/`: to be filled in where windows are made.
-fn surface_of(_window: Handle) -> Option<(usize, usize)> { None }
+pub fn surface_of(_window: Handle) -> Option<(usize, usize)> { None }
 /// How big the inside of that window is, in the pixels a program draws. FOR `user/` too: on Windows a picture to show is always as big as its window, and
 /// Wayland leaves it to the program.
-fn size_of_window(_window: Handle) -> Option<(u32, u32)> { None }
+pub fn size_of_window(_window: Handle) -> Option<(u32, u32)> { None }
 
 static SURFACES: Mutex<Vec<(u64, Handle)>> = Mutex::new(Vec::new());
 /// VkSurfaceCapabilitiesKHR: how big the pictures are (third and fourth number).

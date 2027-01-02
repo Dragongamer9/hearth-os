@@ -115,7 +115,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gdb mesa-vulkan-drivers libvulkan-dev glslang-tools zstd >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gdb mesa-vulkan-drivers libvulkan-dev libegl1 libgl1-mesa-dri glslang-tools zstd >/dev/null
       - name: Build
         run: |
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
@@ -139,6 +139,7 @@ jobs:
             if [ $c = 124 ]; then "$@" > /dev/null 2>&1 & p=$!; sleep 15; echo "::error title=$n, where it hangs::$(sudo gdb -batch -nx -p $p -ex 'thread apply all bt 12' 2>&1 | grep '^#\|^Thread' | one)"; sudo kill -9 $p; fi; fi; }
           try linux ./vk-linux linux.png
           try vulkan $r vk.exe
+          try opengl $r gl.exe
           try d3d11 $r d3d11.exe
           try d3d9 $r d3d9.exe
           # (its shader cache wants _fdopen, which comes with the registry and the rest of the C library: till then it's told to do without)
