@@ -48,20 +48,30 @@ unsafe fn open() -> Option<Egl> {
     let display = match desktop() { Some(d) => on(0x31d8, d, std::ptr::null()), None => on(0x31dd, 0, std::ptr::null()) };
     if !started(display) { return None }
     let mut e = Egl { address: get!(c"eglGetProcAddress"), error: get!(c"eglGetError"), bind: get!(c"eglBindAPI"), choose: get!(c"eglChooseConfig"), context: get!(c"eglCreateContext"), end: get!(c"eglDestroyContext"), unseen: get!(c"eglCreatePbufferSurface"), window: get!(c"eglCreateWindowSurface"), current: get!(c"eglMakeCurrent"), swap: get!(c"eglSwapBuffers"), wait: get!(c"eglSwapInterval"), display, formats: Vec::new() };
-    let kind = if desktop().is_some() { 5 } else { 1 };
+    // (on the desktop there's nothing but windows to draw in)
+    let about: unsafe extern "C" fn(usize, usize, i32, *mut i32) -> u32 = get!(c"eglGetConfigAttrib");
+    let kind = if desktop().is_some() { 4 } else { 1 };
     for (depth, stencil, samples) in [(24, 8, 0), (24, 8, 2), (24, 8, 4), (24, 8, 8), (0, 0, 0)] {
         let want = [0x3033, kind, 0x3040, 8, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3025, depth, 0x3026, stencil, 0x3032, (samples > 0) as i32, 0x3031, samples, 0x3038];
-        let (mut config, mut n) = (0, 0);
-        if (e.choose)(display, want.as_ptr(), &mut config, 1, &mut n) != 0 && n > 0 { e.formats.push(Format { config, depth, stencil, samples }); }
+        // In a window how see-through a dot is means nothing on Windows, and games leave anything there: there it's one without that.
+        let mut want = want;
+        if kind == 4 { want[11] = 0; }
+        let (mut all, mut n) = ([0usize; 128], 0);
+        if (e.choose)(display, want.as_ptr(), all.as_mut_ptr(), 128, &mut n) == 0 || n < 1 { continue }
+        let is = |c: usize, what: i32| { let mut v = 0; about(display, c, what, &mut v); v };
+        let config = all[..n as usize].iter().copied().find(|c| kind == 4 && is(*c, 0x3021) == 0 && is(*c, 0x3024) == 8 && is(*c, 0x3031) == samples).unwrap_or(all[0]);
+        e.formats.push(Format { config, depth, stencil, samples });
     }
     (!e.formats.is_empty()).then_some(e)
 }
 
-// ---- windows. FOR `user/`: these two, with `surface_of` and `size_of_window` in vulkan.rs, are all that's needed of it.
+// ---- windows
 /// The desktop's connection (wl_display), if the program has one. Asked once, before anything is drawn.
-fn desktop() -> Option<usize> { None }
+fn desktop() -> Option<usize> { crate::user::desk::display() }
 /// Which window that's for drawing in.
-fn window_of(_dc: usize) -> Option<Handle> { None }
+fn window_of(dc: usize) -> Option<Handle> { Some(crate::gdi::with(dc, 0, |d| d.hwnd)).filter(|h| *h != 0) }
+/// What a DC draws in: its window, which may give out another DC each time, or only itself.
+fn spot(dc: usize) -> usize { window_of(dc).unwrap_or(dc) }
 
 /// What's drawn in: each DC's pixel format, and the surface made for it with its first context. `real`: Wayland's own part of a window (wl_egl_window).
 struct Place { dc: usize, format: usize, surface: usize, real: usize, size: (u32, u32) }
@@ -74,7 +84,7 @@ unsafe fn wayland(n: &CStr) -> usize { static L: OnceLock<usize> = OnceLock::new
 /// The surface of a DC, made now if it has none, as big as its window is now.
 unsafe fn surface(e: &Egl, dc: usize, format: usize) -> usize {
     let mut all = PLACES.lock().unwrap();
-    let i = all.iter().position(|p| p.dc == dc).unwrap_or_else(|| { all.push(Place { dc, format, surface: 0, real: 0, size: (0, 0) }); all.len() - 1 });
+    let i = all.iter().position(|p| p.dc == spot(dc)).unwrap_or_else(|| { all.push(Place { dc: spot(dc), format, surface: 0, real: 0, size: (0, 0) }); all.len() - 1 });
     let p = &mut all[i];
     let window = window_of(dc);
     let size = window.and_then(crate::vulkan::size_of_window).unwrap_or((640, 480));
@@ -86,7 +96,9 @@ unsafe fn surface(e: &Egl, dc: usize, format: usize) -> usize {
             if make == 0 { return 0 }
             let make: unsafe extern "C" fn(usize, i32, i32) -> usize = std::mem::transmute(make);
             p.real = make(s, size.0.max(1) as i32, size.1.max(1) as i32);
-            p.surface = (e.window)(e.display, f.config, p.real, std::ptr::null());
+            // (a format that has see-through dots after all: the desktop is told not to look at them, EGL_EXT_present_opaque, if it can be)
+            p.surface = (e.window)(e.display, f.config, p.real, [0x31df, 1, 0x3038].as_ptr());
+            if p.surface == 0 { p.surface = (e.window)(e.display, f.config, p.real, std::ptr::null()); }
         } else {
             p.surface = (e.unseen)(e.display, f.config, [0x3057, size.0 as i32, 0x3056, size.1 as i32, 0x3038].as_ptr());
         }
@@ -163,7 +175,7 @@ unsafe fn tell_me(name: &str, ours: usize, f: Back, with: usize) {
 
 unsafe fn context(dc: usize, shared: usize, how: &[i32]) -> usize {
     let Some(e) = egl() else { set_error(2000); return 0 };
-    let format = PLACES.lock().unwrap().iter().find(|p| p.dc == dc).map_or(0, |p| p.format);
+    let format = PLACES.lock().unwrap().iter().find(|p| p.dc == spot(dc)).map_or(0, |p| p.format);
     // (ERROR_INVALID_PIXEL_FORMAT: one has to be picked first)
     let Some(f) = e.formats.get(format.wrapping_sub(1)) else { set_error(2000); return 0 };
     (e.bind)(0x30a2);
@@ -190,16 +202,16 @@ mod mine {
         // gdi32's: how what's drawn is kept.
         fn ChoosePixelFormat(dc: usize, want: usize) -> i32 { if egl().is_some() { 1 } else { 0 } }
         fn DescribePixelFormat(dc: usize, n: i32, size: u32, to: *mut u8) -> i32 { describe(n, size, to) }
-        fn GetPixelFormat(dc: usize) -> i32 { PLACES.lock().unwrap().iter().find(|p| p.dc == dc).map_or(0, |p| p.format as i32) }
+        fn GetPixelFormat(dc: usize) -> i32 { PLACES.lock().unwrap().iter().find(|p| p.dc == spot(dc)).map_or(0, |p| p.format as i32) }
         fn SetPixelFormat(dc: usize, n: i32, want: usize) -> i32 {
             if n < 1 || n as usize > egl().map_or(0, |e| e.formats.len()) { set_error(2000); return 0 }
             let mut all = PLACES.lock().unwrap();
             // (once for each window, as on Windows)
-            match all.iter().find(|p| p.dc == dc) { Some(p) if p.format != n as usize => { set_error(2000); 0 } Some(_) => 1, None => { all.push(Place { dc, format: n as usize, surface: 0, real: 0, size: (0, 0) }); 1 } }
+            match all.iter().find(|p| p.dc == spot(dc)) { Some(p) if p.format != n as usize => { set_error(2000); 0 } Some(_) => 1, None => { all.push(Place { dc: spot(dc), format: n as usize, surface: 0, real: 0, size: (0, 0) }); 1 } }
         }
         fn SwapBuffers(dc: usize) -> i32 {
             let Some(e) = egl() else { return 0 };
-            let s = PLACES.lock().unwrap().iter().find(|p| p.dc == dc).map_or((0, 0), |p| (p.surface, p.format));
+            let s = PLACES.lock().unwrap().iter().find(|p| p.dc == spot(dc)).map_or((0, 0), |p| (p.surface, p.format));
             if s.0 == 0 { set_error(err::HANDLE); return 0 }
             let r = (e.swap)(e.display, s.0) as i32;
             surface(e, dc, s.1);

@@ -2,3 +2,5 @@
 cmake
 gcc-mingw-w64-i686
 gcc-mingw-w64-x86-64
+# the layout of the keyboard, for the windows of Windows programs (xkbcommon)
+libxkbcommon-dev

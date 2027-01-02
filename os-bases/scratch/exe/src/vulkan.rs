@@ -174,12 +174,17 @@ const WIN32: &[u8] = b"VK_KHR_win32_surface";
 unsafe fn instance_exts(layer: u64) -> Result<Vec<Ext>, i32> { all_of(|n, p| linux!(vkEnumerateInstanceExtensionProperties(layer => u64, n => *mut u32, p => *mut Ext) or -9)) }
 
 // ---- windows
-/// What Wayland knows a program's window by: its connection (wl_display) and the window's surface (wl_surface). None: that window isn't on a screen, and
-/// what's drawn in it is seen by nobody. FOR `user/`: to be filled in where windows are made.
-pub fn surface_of(_window: Handle) -> Option<(usize, usize)> { None }
-/// How big the inside of that window is, in the pixels a program draws. FOR `user/` too: on Windows a picture to show is always as big as its window, and
-/// Wayland leaves it to the program.
-pub fn size_of_window(_window: Handle) -> Option<(u32, u32)> { None }
+/// What Wayland knows a program's window by: its connection (wl_display) and the surface pictures for it go to (wl_surface). None: that window isn't on a
+/// screen, and what's drawn in it is seen by nobody.
+pub fn surface_of(window: Handle) -> Option<(usize, usize)> { crate::user::desk::game(window) }
+/// How big the inside of that window is, in the pixels a program draws: on Windows a picture to show is always as big as its window, and Wayland leaves it
+/// to the program.
+pub fn size_of_window(window: Handle) -> Option<(u32, u32)> { if !crate::user::exists(window) { return None } let r = crate::user::size_of(window, false); Some((r.w().max(1) as u32, r.h().max(1) as u32)) }
+
+/// Each row of pictures for a window, and how big the window was when it was made. Windows says when they don't fit any more, and games wait for that.
+static SWAPS: Mutex<Vec<(u64, Handle, (u32, u32))>> = Mutex::new(Vec::new());
+fn outgrown(swap: u64) -> bool { let s = SWAPS.lock().unwrap().iter().find(|s| s.0 == swap).copied(); s.is_some_and(|s| size_of_window(s.1).is_some_and(|n| n != s.2)) }
+const OUTGROWN: i32 = -1_000_001_004;
 
 static SURFACES: Mutex<Vec<(u64, Handle)>> = Mutex::new(Vec::new());
 /// VkSurfaceCapabilitiesKHR: how big the pictures are (third and fourth number).
@@ -373,6 +378,27 @@ mod mine {
             SURFACES.lock().unwrap().retain(|s| s.0 != surface);
             let f = real(At::vkDestroySurfaceKHR, c"vkDestroySurfaceKHR");
             if f != 0 { let f: unsafe extern "C" fn(u64, u64, Keeper) = std::mem::transmute(f); f(instance, surface, keeper.given()); }
+        }
+        fn vkCreateSwapchainKHR(device: u64, new: *const u64, keeper: Keeper, out: *mut u64) -> i32 {
+            // (VkSwapchainCreateInfoKHR: its surface is the fourth one. The size is asked before: a window that grows meanwhile has outgrown it)
+            let on = SURFACES.lock().unwrap().iter().find(|s| s.0 == *new.add(3)).map(|s| s.1);
+            let size = on.and_then(size_of_window);
+            let r = linux!(vkCreateSwapchainKHR(device => u64, new => *const u64, keeper.given() => Keeper, out => *mut u64) or -7);
+            if let (0, Some(w), Some(z)) = (r, on, size) { SWAPS.lock().unwrap().push((*out, w, z)); }
+            r
+        }
+        fn vkDestroySwapchainKHR(device: u64, swap: u64, keeper: Keeper) {
+            SWAPS.lock().unwrap().retain(|s| s.0 != swap);
+            let f = real(At::vkDestroySwapchainKHR, c"vkDestroySwapchainKHR");
+            if f != 0 { let f: unsafe extern "C" fn(u64, u64, Keeper) = std::mem::transmute(f); f(device, swap, keeper.given()); }
+        }
+        fn vkAcquireNextImageKHR(device: u64, swap: u64, wait: u64, signal: u64, fence: u64, out: u64) -> i32 {
+            if outgrown(swap) { return OUTGROWN }
+            linux!(vkAcquireNextImageKHR(device => u64, swap => u64, wait => u64, signal => u64, fence => u64, out => u64) or -7)
+        }
+        fn vkAcquireNextImage2KHR(device: u64, of: *const u64, out: u64) -> i32 {
+            if outgrown(*of.add(2)) { return OUTGROWN }
+            linux!(vkAcquireNextImage2KHR(device => u64, of => *const u64, out => u64) or -7)
         }
         fn vkGetPhysicalDeviceSurfaceCapabilitiesKHR(card: u64, surface: u64, caps: *mut u32) -> i32 {
             let r = linux!(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(card => u64, surface => u64, caps => *mut u32) or -7);
