@@ -360,7 +360,7 @@ Every item in the live list, how it's put in here, and what it lacked, is in `ap
   offered again, and what was there stays. `apps/also-for.json` says which Hearth OS versions count, what the built-in copies are as new
   as (**bring that up to date with every merge from bughunt**), what a copy must know to work here, and what can't work here with what to use instead.
 - **Programs for the whole PC** (`hearth-extra`, `init/src/extras.rs`, `apps/extras.json`): what Debian has in its image or gets with apt, and
-  isn't here: Tailscale, Podman, Syncthing, Ludusavi, restic, rclone, and Hearth AI from its `.deb`. They go *beside* the read-only system
+  isn't here: Tailscale, Podman, Syncthing, Ludusavi, restic, rclone, the Developer tools (`devtools/`), and Hearth AI from its `.deb`. They go *beside* the read-only system
   (`/data/system/extras`), with the administrator's password, through the same `hearth-admin system-part-install` the Store has for system parts.
   Nothing of them is used before the screen is up, none can take the place of a program the system has, and one that stops the PC
   within a minute, two starts in a row, is left off and said. System updates leave them alone and ask again whether they can run.
