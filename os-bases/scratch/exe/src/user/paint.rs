@@ -42,6 +42,12 @@ pub fn invalidate(h: usize, r: Option<&[Rect]>, erase: bool, kids: Option<bool>)
     let mut threads = Vec::new();
     us(|u| {
         let mut todo = vec![(h, r.map(|r| r.to_vec()))];
+        // (what lies over it is painted again too, or it would be gone)
+        if let Some((w, p)) = u.wins.get(&h).filter(|w| w.child() && w.style & WS_CLIPSIBLINGS == 0).and_then(|w| Some((w, u.wins.get(&w.parent)?))) {
+            let o = (w.rect.l + w.inner.l, w.rect.t + w.inner.t);
+            let mine: Region = match r { Some(r) => r.iter().map(|r| r.moved(o.0, o.1)).collect(), None => region::of(w.rect) };
+            for k in p.kids.iter().skip_while(|k| **k != h).skip(1) { let Some(c) = u.wins.get(k).filter(|c| c.style & WS_VISIBLE != 0) else { continue }; let hit: Region = mine.iter().filter(|r| !r.and(&c.rect).empty()).map(|r| r.moved(-c.rect.l - c.inner.l, -c.rect.t - c.inner.t)).collect(); if !hit.is_empty() { todo.push((*k, Some(hit))); } }
+        }
         while let Some((h, r)) = todo.pop() {
             let Some(w) = u.wins.get_mut(&h) else { continue };
             if w.style & WS_VISIBLE == 0 { continue }

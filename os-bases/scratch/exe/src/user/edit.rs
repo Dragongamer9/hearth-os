@@ -269,7 +269,8 @@ pub unsafe extern "win64" fn edit(h: usize, m: u32, a: usize, b: isize) -> isize
         WM_GETTEXT => { let t = ALL.with(h, |e| e.text.clone()).unwrap_or_default(); convert::put_most(&t, b as *mut u16, a, true) }
         WM_GETTEXTLENGTH => ALL.with(h, |e| e.text.len() as isize).unwrap_or(0),
         WM_ENABLE => { paint::spoil(h, None, true); w(h, |w| w.frame = true); 0 }
-        WM_GETDLGCODE => (DLGC_HASSETSEL | DLGC_WANTCHARS | DLGC_WANTARROWS | if s & MANY != 0 { DLGC_WANTALLKEYS } else { 0 }) as isize,
+        // (in a dialog Enter is its button's, unless the box said that it wants it itself: ES_WANTRETURN; Tab goes on and Escape closes)
+        WM_GETDLGCODE => (DLGC_HASSETSEL | DLGC_WANTCHARS | DLGC_WANTARROWS | if s & MANY != 0 && !(b != 0 && (a == 13 && s & 0x1000 == 0 || a == 9 || a == 27)) { DLGC_WANTALLKEYS } else { 0 }) as isize,
         WM_SETFOCUS => { let z = ALL.with(h, |e| e.high).unwrap_or(10); paint::CreateCaret(h, 0, look::scaled(1), z); caret(h); paint::ShowCaret(h); w(h, |w| w.frame = true); paint::again(h); notify(h, 0x100); 0 }
         WM_KILLFOCUS => { paint::DestroyCaret(); w(h, |w| w.frame = true); paint::again(h); notify(h, 0x200); 0 }
         WM_LBUTTONDOWN => { input::focus(h); input::SetCapture(h); let i = point(h, b); ALL.with(h, |e| { go(e, i, a & 4 != 0); e.drag = true; e.want = None; }); settle(h, true); 0 }

@@ -111,7 +111,9 @@ impl User {
     pub fn rect_of(&self, h: usize) -> Rect { let Some(w) = self.wins.get(&h) else { return Rect::default() }; if w.child() { let o = self.origin(w.parent); w.rect.moved(o.x, o.y) } else { w.rect } }
     pub fn seen(&self, h: usize) -> bool { let mut h = h; while let Some(w) = self.wins.get(&h) { if w.style & WS_VISIBLE == 0 { return false } if !w.child() { return true } h = w.parent; } false }
     /// It and everything in it, front ones last.
-    pub fn tree(&self, h: usize, out: &mut Vec<usize>) { if let Some(w) = self.wins.get(&h) { out.push(h); for k in w.kids.iter().rev() { self.tree(*k, out); } } }
+    /// A window and all in it, in the order they're painted: where two lie over each other, what was made later is what's seen (an installer's page over the
+    /// strip that the other pages have at the top).
+    pub fn tree(&self, h: usize, out: &mut Vec<usize>) { if let Some(w) = self.wins.get(&h) { out.push(h); for k in &w.kids { self.tree(*k, out); } } }
 }
 /// Which of our own kinds of window a procedure belongs to.
 pub fn class_with(proc: Proc) -> Option<String> { us(|u| u.classes.iter().find(|c| c.ours && c.proc == proc).map(|c| c.name.clone())) }
