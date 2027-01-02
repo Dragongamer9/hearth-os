@@ -48,6 +48,11 @@ fn close(h: Handle) -> bool {
     let gone = THINGS.lock().unwrap().get_mut((h / 4).wrapping_sub(1)).filter(|_| h % 4 == 0).and_then(Option::take);
     gone.is_some()
 }
+/// One with that name that somebody has open, or nothing.
+pub fn known(name: &str) -> Handle {
+    let t = NAMED.lock().unwrap().iter().find(|x| x.0 == name).and_then(|x| x.1.upgrade());
+    match t { Some(t) => give(t), None => { set_error(err::NOT_FOUND); 0 } }
+}
 /// One with a name is the same one for everybody in this program who knows the name.
 pub fn named(name: String, make: impl FnOnce() -> Thing) -> Handle {
     set_error(0);

@@ -59,7 +59,8 @@ impl Stream {
 }
 pub fn flush_all() { if let Ok(mut s) = STREAMS.try_lock() { if let Some(a) = s.as_mut() { for (_, x) in &mut a.0 { x.flush(); } } } }
 
-fn add(s: Stream) -> usize { let p = Box::leak(Box::new(Room([0; 6]))) as *mut Room as usize; streams(|a| a.push((p, s))); p }
+/// Programs made with mingw lock a file themselves: behind each FILE that isn't one of the first three is a CRITICAL_SECTION (its _FILEX), empty at first.
+fn add(s: Stream) -> usize { let p = Box::leak(Box::new([0usize; 16])) as *mut [usize; 16] as usize; streams(|a| a.push((p, s))); p }
 fn open_stream(name: &str, mode: &str) -> usize {
     let p = path::real(name);
     let mut o = OpenOptions::new();

@@ -43,7 +43,7 @@ jobs:
       - name: 32 bit programs
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          set +e; cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; mkdir -p /tmp/w32 && cd tests; g=i686-w64-mingw32; bad=""; w=/tmp/w32
+          set +e; cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; mkdir -p /tmp/w32 && cd tests; export BRACKHORN_SPACE=/tmp/w32/space; g=i686-w64-mingw32; bad=""; w=/tmp/w32
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
           wrong() { bad="$bad $1"; echo "::error title=32 bit, $1 ended with $2::$(one)"; echo; }
           $g-gcc -O1 -nostdlib -Wl,-e,_start -o $w/switch.exe switch.c -lkernel32
@@ -64,7 +64,7 @@ jobs:
           if command -v clang >/dev/null; then
             t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests
             clang --target=i686-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -c -o msvc.o $t/msvc.cpp > c.txt 2>&1 && $g-gcc -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1 || wrong "building msvc" 1 < c.txt
-            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || wrong msvc $c <<<"$said"; }
+            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; $g-objdump -x msvc.exe | head -90 | one | sed 's/^/::error title=msvc.exe is::/'; echo; }; }
           else echo "::notice title=32 bit::no clang here: errors as Microsoft's compilers make them weren't tried"; fi
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
       - name: Real published 32 bit programs
@@ -72,7 +72,7 @@ jobs:
         run: |
           set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; mkdir -p /tmp/real/in/deep && cd /tmp/real; bad=""
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
-          curl -fsSL -m 60 -o busybox.exe https://frippery.org/files/busybox/busybox.exe && echo "::notice title=busybox.exe (32 bit) still needs::$($r --can busybox.exe 2>&1 | head -90 | tr '\n' ',')"
+          curl -fsSL -m 60 -o busybox.exe https://frippery.org/files/busybox/busybox.exe && echo "::notice title=busybox.exe (32 bit) still needs::$($r --can busybox.exe 2>&1 | head -90 | tr '\n' ',')" || echo "::notice title=busybox.exe::the site doesn't answer"
           if curl -fsSL -m 60 -o 7zr.exe https://www.7-zip.org/a/7zr.exe; then
             $r --can 7zr.exe > needs.txt 2>&1 || echo "::notice title=7zr.exe still needs::$(head -90 needs.txt | tr '\n' ',')"
             cp /usr/bin/bash /usr/bin/git in/; seq 1 300000 > in/deep/numbers.txt; echo "é" > "in/deep/with é.txt"; : > in/empty

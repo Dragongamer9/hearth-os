@@ -13,6 +13,8 @@ pub fn raw(n: &str) -> Option<(Raw, u32)> {
     Some(match n {
         "_CxxThrowException" => (throw as Raw, 8),
         "__CxxFrameHandler" | "__CxxFrameHandler2" | "__CxxFrameHandler3" => (handler as Raw, 0),
+        // (the types a program has are there for as long as it runs: nothing to put away)
+        "??1type_info@@UAE@XZ" => ((|_| {}) as Raw, 0),
         _ => return None,
     })
 }
