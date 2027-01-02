@@ -197,7 +197,7 @@ def entries(name):
     import shlex
     for f in sorted(glob.glob(f"{home}/.local/share/applications/brackhorn-windows-*.desktop")):
         t = open(f).read()
-        if re.search(rf"^Name={re.escape(name)}$", t, re.M):
+        if re.search(rf"^Name={re.escape(name)}\b", t, re.M):
             return t, [a for a in shlex.split(re.search(r"^Exec=(.*)$", t, re.M)[1]) if a != "%f"]
     return None
 

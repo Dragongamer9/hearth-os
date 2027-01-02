@@ -671,7 +671,7 @@ def nsis(h):
     space = f"{folder}/nsis"
     env = {"BRACKHORN_SPACE": space, "BRACKHORN_EXE_LOG": "1"}
     there = f"{space}/C/Program Files (x86)/NSIS"
-    p = wizard(h, exe, "nsis", "NSIS", f"{there}/uninst-nsis.exe", env)
+    p = wizard(h, exe, "nsis", "NSIS", f"{there}/uninst-nsis.exe", {**env, "BRACKHORN_EXE_TRACE": "1"})
     if not p:
         return
     print("NSIS' shortcuts:", links(space))
@@ -679,6 +679,11 @@ def nsis(h):
         p.bad("it's not in its Start menu")
     with open(f"{folder}/small.nsi", "w") as f:
         f.write('Unicode true\nName "Small"\nOutFile "small-setup.exe"\nInstallDir "$PROGRAMFILES\\Small"\nRequestExecutionLevel user\nSilentInstall silent\nSection\nSetOutPath $INSTDIR\nFile small.nsi\nWriteRegStr HKCU "Software\\Small" "Where" "$INSTDIR"\nSectionEnd\n')
+    q = Program(f"{there}/NSIS.exe", **env)
+    if q.window("NSIS", 10):
+        shot("nsis-used")
+        clear()
+    q.end(0)
     r = subprocess.run([runner, f"{there}/makensis.exe", "small.nsi"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
     if r.returncode or not os.path.exists(f"{folder}/small-setup.exe"):
         p.bad(f"its makensis ended with {r.returncode}: {r.stdout[-600:]} {r.stderr[-600:]}")

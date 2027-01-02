@@ -34,15 +34,15 @@ static void CALLBACK tick(HWND h, UINT m, UINT_PTR id, DWORD now) {
     HWND apply = GetDlgItem(sheet, 0x3021), tabs = PropSheet_GetTabControl(sheet); WCHAR t[60];
     switch (step) {
     case 1: GetWindowTextW(sheet, t, 60); CHECK(!wcscmp(t, L"Sketches Properties") && TabCtrl_GetItemCount(tabs) == 2 && active[0] == 1 && PropSheet_GetCurrentPageHwnd(sheet) == pages[0] && IsWindowVisible(pages[0])); CHECK(apply && !IsWindowEnabled(apply)); PropSheet_Changed(sheet, pages[0]); CHECK(IsWindowEnabled(apply)); puts("look"); fflush(stdout); break;
-    case 2: PropSheet_PressButton(sheet, PSBTN_APPLYNOW); CHECK(applied == 1 && ended == 0 && !IsWindowEnabled(apply)); break;
+    case 2: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_APPLYNOW, 0); CHECK(applied == 1 && ended == 0 && !IsWindowEnabled(apply)); break;
     case 3: CHECK(!PropSheet_SetCurSel(sheet, 0, 1) && refused && PropSheet_GetCurrentPageHwnd(sheet) == pages[0]); step = 4; CHECK(PropSheet_SetCurSel(sheet, 0, 1) && IsWindowVisible(pages[1]) && !IsWindowVisible(pages[0]) && TabCtrl_GetCurSel(tabs) == 1 && active[1] == 1); break;
     case 5: GetWindowTextW(GetDlgItem(pages[1], 5), t, 60); CHECK(!wcscmp(t, L"Something")); puts("look again"); fflush(stdout); break;
-    case 6: PropSheet_PressButton(sheet, PSBTN_OK); CHECK(applied == 3 && ended == 2); break;
+    case 6: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_OK, 0); CHECK(applied == 3 && ended == 2); break;
     case 101: CHECK(!tabs && IsWindowEnabled(GetDlgItem(sheet, 0x3024)) && !IsWindowEnabled(GetDlgItem(sheet, 0x3023))); puts("look wizard"); fflush(stdout); break;
-    case 102: PropSheet_PressButton(sheet, PSBTN_NEXT); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[1] && IsWindowVisible(GetDlgItem(sheet, 0x3025))); break;
-    case 103: PropSheet_PressButton(sheet, PSBTN_BACK); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[0]); break;
-    case 104: PropSheet_PressButton(sheet, PSBTN_NEXT); PropSheet_PressButton(sheet, PSBTN_FINISH); break;
-    case 201: PropSheet_PressButton(sheet, PSBTN_CANCEL); break;
+    case 102: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_NEXT, 0); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[1] && IsWindowVisible(GetDlgItem(sheet, 0x3025))); break;
+    case 103: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_BACK, 0); CHECK(PropSheet_GetCurrentPageHwnd(sheet) == pages[0]); break;
+    case 104: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_NEXT, 0); SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_FINISH, 0); break;
+    case 201: SendMessageW(sheet, PSM_PRESSBUTTON, PSBTN_CANCEL, 0); break;
     }
 }
 int main(void) {

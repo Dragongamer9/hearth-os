@@ -371,8 +371,14 @@ win! {
     fn VerQueryValueW(b: *const u8, q: *const u16, to: *mut usize, n: *mut u32) -> i32 { match asked(b, &wide(q)) { Some((p, k, _)) => { *to = p; if !n.is_null() { *n = k; } 1 } None => 0 } }
     fn VerQueryValueA(b: *const u8, q: *const u8, to: *mut usize, n: *mut u32) -> i32 { match asked(b, &narrow(q)) { Some((p, k, t)) => { *to = if t { keep_a(&wide(p as _)) as usize } else { p }; if !n.is_null() { *n = k; } 1 } None => 0 } }
 }
-/// The version a file says it has. Only for what's in memory: the program and its own .dlls.
-fn version(f: &str) -> Option<&'static [u8]> { let p = path::real(f); let b = { let m = pe::MODULES.lock().unwrap(); let n = p.file_name()?.to_string_lossy().to_lowercase(); m.iter().find(|m| m.path == p || m.name.to_lowercase() == n).map(|m| m.base)? }; find_res(b, &Named::Id(16), &Named::Id(1)) }
+/// The version a file says it has: one in memory, or any other on the disk.
+fn version(f: &str) -> Option<Vec<u8>> {
+    let p = path::real(f);
+    let n = p.file_name()?.to_string_lossy().to_lowercase();
+    let of = |m: usize| find_res(m, &Named::Id(16), &Named::Id(1)).map(<[u8]>::to_vec);
+    let here = pe::MODULES.lock().unwrap().iter().find(|m| m.path == p || !p.is_file() && m.name.to_lowercase() == n).map(|m| m.base);
+    match here { Some(b) => of(b), None => looking(&p, of) }
+}
 /// VS_VERSIONINFO is blocks in blocks: how long, how long its value is, whether that's a text, its name, its value, and more of them.
 unsafe fn asked(b: *const u8, q: &str) -> Option<(usize, u32, bool)> {
     let mut at = b as usize;
