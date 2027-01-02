@@ -16,7 +16,7 @@ Release: later
 - [x] Hearth OS is damaged, and which part — os-bases/scratch/init/src/recovery.rs: "Hearth OS is damaged"
 - [x] It didn't finish starting, with the times — os-bases/scratch/init/src/recovery.rs: "It didn't finish starting"
 - [x] SUGGESTED FIX — os/recovery/src/ui/Board.qml: "SUGGESTED FIX"
-- [x] Reinstall Hearth OS, keeping your files, and what that does — os-bases/scratch/init/src/recovery.rs: "Reinstall Hearth OS, keeping your files"
+- [x] Reinstall Hearth OS, keeping your files, and what that does — os-bases/scratch/init/src/recovery.rs: "Reinstall Brackhorn, keeping your files"
 - [x] Its button, marked — os-bases/scratch/init/src/recovery.rs: "Reinstall, keeping my files"
 - [x] OTHER TOOLS — os/recovery/src/ui/Board.qml: "OTHER TOOLS"
 - [x] Start the previous version — os/recovery/src/ui/shell.qml: "Start the previous version"

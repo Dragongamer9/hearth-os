@@ -50,17 +50,17 @@ debian_starts un1 "$pc" "$v" unready; has un1 IS-UNREADY; has un1 "damaged or ch
 table "$pc" > "$w/table.after"; diff "$w/table.before" "$w/table.after" || fail "the partitions aren't what they were"
 
 # ---- the power goes: while the system is read into memory, and at moments of the move. Debian starts each time, and it goes on from there
-cut() { # NAME WORDS: the virtual PC is switched off the moment it says so
+power_goes() { # NAME WORDS: the virtual PC is switched off the moment it says so
   MEM=$big start_it "$1" "$pc" both "$v" & local p=$! i
   for i in $(seq 1200); do grep -aqF -- "$2" "$w/$1" 2>/dev/null && break; kill -0 $p 2>/dev/null || break; sleep 0.25; done
   grep -aqF -- "$2" "$w/$1" || fail "$1 never said: $2"
   sudo pkill -9 -f "qemu-system-x86_64.*file=$pc" || true; wait $p || true
 }
-ready cut0; cut cutA "the system is in memory"
+ready cut0; power_goes cutA "the system is in memory"
 debian_starts cutA1 "$pc" "$v" asked; has cutA1 '"stopped":true'
-ready cut1; cut cutB '"stage":"room"'
+ready cut1; power_goes cutB '"stage":"room"'
 debian_starts cutB1 "$pc" "$v" asked; has cutB1 '"stopped":true'
-ready cut2; cut cutC '"stage":"download"'
+ready cut2; power_goes cutC '"stage":"download"'
 debian_starts cutC1 "$pc" "$v" asked; has cutC1 '"stopped":true'
 
 # ---- and the whole way
