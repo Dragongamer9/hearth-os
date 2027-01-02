@@ -11,7 +11,7 @@ static M: Lock<Mouse> = Lock::new(Mouse { at: Point { x: 0, y: 0 }, keys: [0; 25
 
 pub fn cursor() -> Point { M.lock().at }
 /// Puts it somewhere, as far as the program knows. Gives where it was.
-pub fn put(p: Point) -> Point { std::mem::replace(&mut M.lock().at, p) }
+pub fn place(p: Point) -> Point { std::mem::replace(&mut M.lock().at, p) }
 /// The program doesn't show it: counted away, or chosen to be none.
 pub fn hidden() -> bool { let m = M.lock(); m.hidden < 0 || (m.chosen && m.cursor == 0) }
 /// The one there should be now, or none because somebody else has it.
@@ -127,7 +127,7 @@ pub unsafe fn turn(h: usize, r: Raw) {
         }
         Raw::By(x, y) => {
             let c = cursor();
-            put(super::hold::within(h, Point { x: c.x.saturating_add(x), y: c.y.saturating_add(y) }));
+            place(super::hold::within(h, Point { x: c.x.saturating_add(x), y: c.y.saturating_add(y) }));
             if !super::raw::only(super::raw::MOUSE) { mouse(h, WM_MOUSEMOVE, 0); }
             super::common::mouse_moved(false);
         }

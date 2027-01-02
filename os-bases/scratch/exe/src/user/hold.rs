@@ -44,7 +44,7 @@ pub fn settle() {
         Now::In(h, c) => {
             // (it's brought inside first: from outside it would only be kept out)
             let p = into(at, &c);
-            if p != at { input::put(p); tell(h, p, Want::There); msg::raw(h, Raw::By(0, 0)); }
+            if p != at { input::place(p); tell(h, p, Want::There); msg::raw(h, Raw::By(0, 0)); }
             if let Some(r) = inside(h) { tell(h, p, Want::In(c.moved(-r.l, -r.t))); }
         }
         Now::Free => {}
@@ -71,7 +71,7 @@ win! {
         let (Some((top, r)), true) = (front(), desk::holds()) else { set_error(err::DENIED); return 0 };
         let c = H.lock().clip;
         let p = into(Point { x, y }, &c.unwrap_or_else(desk::whole));
-        let was = input::put(p);
+        let was = input::place(p);
         if input::hidden() { H.lock().put = true; settle(); } else if p != was {
             let now = H.lock().now;
             desk::tell(Do::Hold(top, { let p = into(p, &r); (p.x - r.l, p.y - r.t) }, Want::There));
