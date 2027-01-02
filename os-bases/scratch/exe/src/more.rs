@@ -11,7 +11,17 @@ unsafe fn only_on(tid: i32, mask: usize) -> Option<usize> {
     Some((0..64).filter(|i| libc::CPU_ISSET(*i, &was)).map(|i| 1usize << i).sum())
 }
 
+// A list that many threads put things on and take them off: the first one, and how many, each as long as an address. What's on it leads to the next itself.
+static LISTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+unsafe fn long_at(p: usize) -> usize { if crate::old::on() { *(p as *const u32) as usize } else { *(p as *const usize) } }
+unsafe fn set_long(p: usize, v: usize) { if crate::old::on() { *(p as *mut u32) = v as u32 } else { *(p as *mut usize) = v } }
+fn second() -> usize { if crate::old::on() { 4 } else { 8 } }
+
 win! {
+    fn InterlockedPushEntrySList(h: usize, e: usize) -> usize { let _l = LISTS.lock().unwrap(); let was = long_at(h); set_long(e, was); set_long(h, e); set_long(h + second(), long_at(h + second()) + 1); was }
+    fn InterlockedPopEntrySList(h: usize) -> usize { let _l = LISTS.lock().unwrap(); let e = long_at(h); if e != 0 { set_long(h, long_at(e)); set_long(h + second(), long_at(h + second()) - 1); } e }
+    fn InterlockedFlushSList(h: usize) -> usize { let _l = LISTS.lock().unwrap(); let e = long_at(h); set_long(h, 0); set_long(h + second(), 0); e }
+    fn QueryDepthSList(h: usize) -> u16 { let _l = LISTS.lock().unwrap(); long_at(h + second()) as u16 }
     fn InitializeSListHead(h: *mut u64) { *h = 0; *h.add(1) = 0 }
     fn SystemFunction036(p: usize, n: u32) -> u8 { (libc::getrandom(p as _, n as usize, 0) == n as isize) as u8 }
     fn BCryptGenRandom(a: usize, p: usize, n: u32, f: u32) -> i32 { let mut done = 0; while done < n as usize { let r = libc::getrandom((p + done) as _, (n as usize - done).min(256), 0); if r <= 0 { return -1 } done += r as usize; } 0 }

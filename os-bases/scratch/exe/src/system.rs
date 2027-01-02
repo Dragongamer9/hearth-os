@@ -48,6 +48,12 @@ unsafe fn shot(h: Handle, to: *mut u8, begin: bool, wide_ones: bool) -> i32 {
     match r { Some(true) => 1, Some(false) => { set_error(err::NO_MORE); 0 } None => 0 }
 }
 
+// ---- several programs as one (a job): who's in it, and that they end together when that's asked for
+struct Team { all: Mutex<Vec<Arc<Thing>>>, together: std::sync::atomic::AtomicBool }
+impl Other for Team { fn ready(&self, _: bool) -> bool { false } }
+impl Team { fn new() -> Thing { Thing::Other(Box::new(Team { all: Mutex::new(Vec::new()), together: false.into() })) } fn stop(&self) { for t in self.all.lock().unwrap().iter() { if let Thing::Program(p) = &**t { p.stop(); } } } }
+impl Drop for Team { fn drop(&mut self) { if self.together.load(SeqCst) { self.stop(); } } }
+
 // ---- timers
 struct Timer { at: Mutex<Option<Instant>>, every: AtomicU32, by_hand: bool }
 impl Other for Timer {
@@ -156,6 +162,23 @@ pub unsafe fn zone(year: Option<i32>, z: *mut u8) -> u32 {
     if summer.is_none() { 0 } else if at(now).tm_isdst > 0 { 2 } else { 1 }
 }
 
+/// A date or a time the way a pattern says: yyyy, MMMM, dddd, hh, tt and the like, what's between ' as it is.
+fn pattern(how: &str, p: &k32::Parts) -> String {
+    use crate::crt_more::{DAYS, MONTHS};
+    let c: Vec<char> = how.chars().collect();
+    let (mut o, mut i) = (String::new(), 0);
+    while i < c.len() {
+        if c[i] == '\'' { i += 1; while i < c.len() && !(c[i] == '\'' && c.get(i + 1) != Some(&'\'')) { if c[i] == '\'' { i += 1; } o.push(c[i]); i += 1; } i += 1; continue }
+        let n = c[i..].iter().take_while(|x| **x == c[i]).count();
+        let two = |v: u16| if n > 1 { format!("{v:02}") } else { v.to_string() };
+        let (day, month) = (DAYS[p[2] as usize % 7], MONTHS[(p[1] as usize + 11) % 12]);
+        o += &match (c[i], n) { ('y', 1 | 2) => two(p[0] % 100), ('y', _) => format!("{:04}", p[0]), ('M', 1 | 2) => two(p[1]), ('M', 3) => month[..3].into(), ('M', _) => month.into(), ('d', 1 | 2) => two(p[3]), ('d', 3) => day[..3].into(), ('d', _) => day.into(), ('h', _) => two((p[4] + 11) % 12 + 1), ('H', _) => two(p[4]), ('m', _) => two(p[5]), ('s', _) => two(p[6]), ('t', n) => if p[4] < 12 { "AM" } else { "PM" }[..n.min(2)].into(), (x, n) => x.to_string().repeat(n) };
+        i += n;
+    }
+    o
+}
+unsafe fn said(how: &str, t: *const k32::Parts, to: *mut u16, n: i32) -> i32 { let p = if t.is_null() { let mut p: k32::Parts = [0; 8]; k32::GetLocalTime(&mut p); p } else { t.read_unaligned() }; let v = w(&pattern(how, &p)); if n == 0 { return v.len() as i32 + 1 } if v.len() >= n as usize { set_error(err::ROOM); return 0 } put(&v, to, n as usize) as i32 + 1 }
+
 win! {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle { if !alive(pid) { set_error(err::PARAMETER); return 0 } if !ours(pid) { set_error(err::DENIED); return 0 } k32::add(Thing::Other(Box::new(Someone(pid)))) }
     fn CreateToolhelp32Snapshot(what: u32, pid: u32) -> Handle { if what & 2 == 0 { set_error(50); return BAD } k32::add(Thing::Other(Box::new(Shots(Mutex::new((everybody(), 0)))))) }
@@ -242,7 +265,21 @@ win! {
 
     fn GetCurrentProcessorNumber() -> u32 { libc::sched_getcpu().max(0) as u32 }
     fn FlushProcessWriteBuffers() { libc::syscall(libc::SYS_membarrier, 1, 0); std::sync::atomic::fence(SeqCst) }
-    fn QueryInformationJobObject(h: Handle, k: u32, to: usize, n: u32, r: usize) -> i32 { set_error(50); 0 }
+    fn CreateJobObjectW(sec: usize, name: *const u16) -> Handle { k32::named(wide(name), Team::new) }
+    fn CreateJobObjectA(sec: usize, name: *const u8) -> Handle { k32::named(narrow(name), Team::new) }
+    // (what such a program starts itself isn't in it, and this program can't be put in one)
+    fn AssignProcessToJobObject(h: Handle, program: Handle) -> i32 { let Some(t) = k32::get(program).filter(|t| matches!(**t, Thing::Program(_))) else { set_error(if program == BAD { err::DENIED } else { err::HANDLE }); return 0 }; other(h, |j: &Team| j.all.lock().unwrap().push(t)).is_some() as i32 }
+    fn TerminateJobObject(h: Handle, code: u32) -> i32 { other(h, Team::stop).is_some() as i32 }
+    // Of its limits only "they all end when it's closed" is one we have.
+    fn SetInformationJobObject(h: Handle, kind: u32, from: *const u32, n: u32) -> i32 { if !matches!(kind, 2 | 9) { set_error(50); return 0 } let limits = *from.add(4); if limits & !0x2c00 != 0 { set_error(50); return 0 } other(h, |j: &Team| j.together.store(limits & 0x2000 != 0, SeqCst)).is_some() as i32 }
+    fn QueryInformationJobObject(h: Handle, kind: u32, to: *mut u64, n: u32, got: *mut u32) -> i32 {
+        if kind != 1 || n < 48 { set_error(if kind == 1 { 24 } else { 50 }); return 0 }
+        let Some((used, all, on)) = other(h, |j: &Team| { let a = j.all.lock().unwrap(); a.iter().fold(([0u64; 2], a.len(), 0), |mut s, t| { if let Thing::Program(p) = &**t { let u = p.used(); s.0[0] += u[0]; s.0[1] += u[1]; s.2 += !p.ended() as usize; } s }) }) else { return 0 };
+        for (i, v) in [used[1], used[0], used[1], used[0], (all as u64) << 32, on as u64].into_iter().enumerate() { to.add(i).write_unaligned(v); }
+        if !got.is_null() { *got = 48; }
+        1
+    }
+    fn IsProcessInJob(h: Handle, job: Handle, yes: *mut i32) -> i32 { *yes = 0; 1 }
     fn GetLargePageMinimum() -> usize { 0 }
     fn InitializeProcThreadAttributeList(l: usize, n: u32, f: u32, size: *mut usize) -> i32 { let need = 48 + n as usize * 24; let had = *size; *size = need; if l == 0 || had < need { set_error(err::ROOM); return 0 } std::ptr::write_bytes(l as *mut u8, 0, need); 1 }
     // (which handles the other program gets, and who started it: here it gets those that are for it anyway)
@@ -254,6 +291,10 @@ win! {
     fn IsBadStringPtrW(p: usize, n: usize) -> i32 { IsBadReadPtr(p, 2) }
     fn IsBadReadPtr(p: usize, n: usize) -> i32 { let b = [0u8; 1]; let ok = |a: usize| { let (x, y) = (libc::iovec { iov_base: b.as_ptr() as _, iov_len: 1 }, libc::iovec { iov_base: a as _, iov_len: 1 }); libc::process_vm_readv(libc::getpid(), &x, 1, &y, 1, 0) == 1 }; if n == 0 { return 0 } let mut a = p; while a < p + n { if !ok(a) { return 1 } a = (a & !4095) + 4096; } !ok(p + n - 1) as i32 }
 
+    fn GetDateFormatW(l: u32, f: u32, t: *const k32::Parts, how: *const u16, to: *mut u16, n: i32) -> i32 { let how = if how.is_null() { if f & 2 != 0 { "dddd, MMMM d, yyyy" } else { "M/d/yyyy" }.to_string() } else { wide(how) }; said(&how, t, to, n) }
+    fn GetTimeFormatW(l: u32, f: u32, t: *const k32::Parts, how: *const u16, to: *mut u16, n: i32) -> i32 { let how = if how.is_null() { if f & 2 != 0 { "h:mm tt" } else { "h:mm:ss tt" }.to_string() } else { wide(how) }; said(&how, t, to, n) }
+    fn GetDateFormatEx(l: *const u16, f: u32, t: *const k32::Parts, how: *const u16, to: *mut u16, n: i32, c: usize) -> i32 { GetDateFormatW(0, f, t, how, to, n) }
+    fn GetTimeFormatEx(l: *const u16, f: u32, t: *const k32::Parts, how: *const u16, to: *mut u16, n: i32) -> i32 { GetTimeFormatW(0, f, t, how, to, n) }
     fn AreFileApisANSI() -> i32 { 1 }
     fn LocaleNameToLCID(n: *const u16, f: u32) -> u32 { if n.is_null() || *n == 0 || wide(n).eq_ignore_ascii_case("en-US") { 0x409 } else { set_error(err::PARAMETER); 0 } }
     fn LCIDToLocaleName(l: u32, to: *mut u16, n: i32, f: u32) -> i32 { let v = w("en-US"); if n > 0 { put(&v, to, n as usize); } v.len() as i32 + 1 }
@@ -323,3 +364,9 @@ win! {
 }
 /// What the program's own permissions say about a file, for who asks for them in Windows' words.
 pub fn mode(p: &std::path::Path) -> Option<(u32, bool, bool)> { let m = std::fs::metadata(p).ok()?; let me = unsafe { libc::getuid() }; Some((m.permissions().mode(), m.uid() == me || me == 0, m.is_dir())) }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_date_the_way_a_pattern_says() { let p = [2027, 1, 6, 2, 0, 5, 9, 0]; for (h, t) in [("dddd, MMMM d, yyyy", "Saturday, January 2, 2027"), ("M/dd/yy ddd", "1/02/27 Sat"), ("h:mm:ss tt", "12:05:09 AM"), ("HH'h 'm't''s'", "00h 5t's")] { assert_eq!(super::pattern(h, &p), t); } }
+}

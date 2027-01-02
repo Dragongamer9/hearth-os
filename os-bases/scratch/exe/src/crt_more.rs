@@ -14,8 +14,8 @@ pub fn numbers() -> usize {
         Box::leak(v.into_boxed_slice()).as_ptr() as usize
     })
 }
-const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+pub const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+pub const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /// ":Sun:Sunday:Mon:Monday…", as the C++ library wants them, in memory that it gives back itself.
 fn names(all: &[&str]) -> String { all.iter().map(|n| format!(":{}:{n}", &n[..3])).collect() }
 unsafe fn given_w(t: &str) -> *mut u16 { let v = w(t); let p = libc::malloc(v.len() * 2 + 2) as *mut u16; put(&v, p, v.len() + 1); p }
