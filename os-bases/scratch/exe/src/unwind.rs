@@ -215,16 +215,16 @@ macro_rules! registers { ($at:literal, $top:literal) => { concat!(
     "movups [", $at, "+0x220], xmm8\nmovups [", $at, "+0x230], xmm9\nmovups [", $at, "+0x240], xmm10\nmovups [", $at, "+0x250], xmm11\nmovups [", $at, "+0x260], xmm12\nmovups [", $at, "+0x270], xmm13\nmovups [", $at, "+0x280], xmm14\nmovups [", $at, "+0x290], xmm15\n",
     "mov rax, [", $top, "]\nmov [", $at, "+0xf8], rax\nlea rax, [", $top, "+8]\nmov [", $at, "+0x98], rax\n") } }
 global_asm!(
-    "brackhorn_capture:", registers!("rcx", "rsp"), "mov rax, [rcx+0x78]", "ret",
-    "brackhorn_raise:", "sub rsp, 0x508", registers!("rsp+0x30", "rsp+0x508"), "lea rax, [rsp+0x30]", "mov [rsp+0x20], rax", "call {raise}", "add rsp, 0x508", "ret",
-    "brackhorn_unwind:", "sub rsp, 0x518", registers!("rsp+0x40", "rsp+0x518"), "mov rax, [rsp+0x540]", "mov [rsp+0x20], rax", "mov qword ptr [rsp+0x28], 0", "lea rax, [rsp+0x40]", "mov [rsp+0x30], rax", "call {leave}", "ud2",
-    "brackhorn_restore:", "ldmxcsr [rcx+0x34]",
+    ".globl brackhorn_capture", "brackhorn_capture:", registers!("rcx", "rsp"), "mov rax, [rcx+0x78]", "ret",
+    ".globl brackhorn_raise", "brackhorn_raise:", "sub rsp, 0x508", registers!("rsp+0x30", "rsp+0x508"), "lea rax, [rsp+0x30]", "mov [rsp+0x20], rax", "call {raise}", "add rsp, 0x508", "ret",
+    ".globl brackhorn_unwind", "brackhorn_unwind:", "sub rsp, 0x518", registers!("rsp+0x40", "rsp+0x518"), "mov rax, [rsp+0x540]", "mov [rsp+0x20], rax", "mov qword ptr [rsp+0x28], 0", "lea rax, [rsp+0x40]", "mov [rsp+0x30], rax", "call {leave}", "ud2",
+    ".globl brackhorn_restore", "brackhorn_restore:", "ldmxcsr [rcx+0x34]",
     "movups xmm0, [rcx+0x1a0]", "movups xmm1, [rcx+0x1b0]", "movups xmm2, [rcx+0x1c0]", "movups xmm3, [rcx+0x1d0]", "movups xmm4, [rcx+0x1e0]", "movups xmm5, [rcx+0x1f0]", "movups xmm6, [rcx+0x200]", "movups xmm7, [rcx+0x210]",
     "movups xmm8, [rcx+0x220]", "movups xmm9, [rcx+0x230]", "movups xmm10, [rcx+0x240]", "movups xmm11, [rcx+0x250]", "movups xmm12, [rcx+0x260]", "movups xmm13, [rcx+0x270]", "movups xmm14, [rcx+0x280]", "movups xmm15, [rcx+0x290]",
     "mov rax, [rcx+0x78]", "mov rdx, [rcx+0x88]", "mov rbx, [rcx+0x90]", "mov rbp, [rcx+0xa0]", "mov rsi, [rcx+0xa8]", "mov rdi, [rcx+0xb0]", "mov r8, [rcx+0xb8]", "mov r9, [rcx+0xc0]", "mov r10, [rcx+0xc8]", "mov r11, [rcx+0xd0]",
     "mov r12, [rcx+0xd8]", "mov r13, [rcx+0xe0]", "mov r14, [rcx+0xe8]", "mov r15, [rcx+0xf0]",
     "mov rsp, [rcx+0x98]", "push qword ptr [rcx+0xf8]", "mov rcx, [rcx+0x80]", "ret",
-    "brackhorn_fault:", "and rsp, -16", "sub rsp, 32", "call {fault}", "ud2",
+    ".globl brackhorn_fault", "brackhorn_fault:", "and rsp, -16", "sub rsp, 32", "call {fault}", "ud2",
     raise = sym raise, leave = sym leave, fault = sym fault,
 );
 extern "win64" {

@@ -225,7 +225,6 @@ maths! { sin sin, cos cos, tan tan, asin asin, acos acos, atan atan, sinh sinh, 
 mod mf { extern "C" { pub fn sinf(x: f32) -> f32; pub fn cosf(x: f32) -> f32; pub fn tanf(x: f32) -> f32; pub fn sqrtf(x: f32) -> f32; pub fn floorf(x: f32) -> f32; pub fn ceilf(x: f32) -> f32; pub fn expf(x: f32) -> f32; pub fn logf(x: f32) -> f32; pub fn powf(x: f32, y: f32) -> f32; pub fn fmodf(x: f32, y: f32) -> f32; pub fn roundf(x: f32) -> f32; pub fn atan2f(x: f32, y: f32) -> f32; } }
 
 pub fn find(n: &str) -> Option<usize> { main::find(n).or_else(|| maths::find(n)) }
-use main::*;
 mod main {
     use super::*;
     win! {

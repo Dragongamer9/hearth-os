@@ -186,7 +186,6 @@ static TLS: Mutex<Vec<bool>> = Mutex::new(Vec::new());
 static LATE: Mutex<Vec<Option<usize>>> = Mutex::new(Vec::new());
 thread_local! { static MORE: std::cell::RefCell<HashMap<u32, usize>> = std::cell::RefCell::new(HashMap::new()); static FLS: std::cell::RefCell<HashMap<u32, usize>> = std::cell::RefCell::new(HashMap::new()); }
 unsafe fn slot() -> *mut usize { (run::teb() + 0x1480) as *mut usize }
-static ALONE: AtomicUsize = AtomicUsize::new(0);
 
 fn module(name: &str) -> usize {
     if name.is_empty() { return pe::MODULES.lock().unwrap().iter().find(|m| !m.dll).map_or(0, |m| m.base) }

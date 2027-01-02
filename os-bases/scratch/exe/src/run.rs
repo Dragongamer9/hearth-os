@@ -10,7 +10,7 @@ pub fn about() -> &'static About { ABOUT.get().expect("a program is running") }
 
 // Into the program, and out of it from anywhere deep inside (ExitThread): what Windows' calling convention says must stay is put back.
 global_asm!(
-    "brackhorn_enter:",
+    ".globl brackhorn_enter", "brackhorn_enter:",
     "push rbp", "push rbx", "push rsi", "push rdi", "push r12", "push r13", "push r14", "push r15",
     "sub rsp, 200",
     "movaps [rsp+32], xmm6", "movaps [rsp+48], xmm7", "movaps [rsp+64], xmm8", "movaps [rsp+80], xmm9", "movaps [rsp+96], xmm10",
@@ -21,7 +21,7 @@ global_asm!(
     "movaps xmm11, [rsp+112]", "movaps xmm12, [rsp+128]", "movaps xmm13, [rsp+144]", "movaps xmm14, [rsp+160]", "movaps xmm15, [rsp+176]",
     "add rsp, 200",
     "pop r15", "pop r14", "pop r13", "pop r12", "pop rdi", "pop rsi", "pop rbx", "pop rbp", "ret",
-    "brackhorn_leave:", "mov rsp, rcx", "mov eax, edx", "jmp 2b",
+    ".globl brackhorn_leave", "brackhorn_leave:", "mov rsp, rcx", "mov eax, edx", "jmp 2b",
 );
 extern "win64" {
     fn brackhorn_enter(what: usize, with: usize, way_out: *mut usize) -> u32;
