@@ -583,7 +583,7 @@ fn install<'a>(a: &'a App) -> E<'a> {
     let what = match a.job { Job::Install | Job::Beside => "Installing Brackhorn", Job::Step => "Setting up Brackhorn", Job::TakeOut => "Taking Brackhorn out" };
     let secs = a.began.map_or(0.0, |t| t.elapsed().as_secs_f32());
     let lead = format!("{}. Keep the PC plugged in and turned on.", left(pct, secs).unwrap_or(if a.text.is_empty() { "Starting".into() } else { a.text.trim_end_matches('.').to_string() }));
-    let lead = if a.job == Job::Step { format!("{}. Your files aren’t touched.", left(pct, secs).unwrap_or("Starting".into())) } else { lead };
+    let lead = if a.job == Job::Step { format!("{}. Your files aren’t touched.", left(pct, secs).unwrap_or("This takes about 10 minutes".into())) } else { lead };
     let ring = stack![draw::ring(v, pct, size), container(draw::beast(size * 0.66)).center_x(size).center_y(size)];
     whole_screen(a, column![ring, gap(1.0, 40.0 * k), title_(format!("{what}, {pct:.0}%"), 52.0 * k, v.text, 1.1, true), gap(1.0, 12.0 * k), txt(lead, 24.0 * k, Weight::Normal, v.muted).align_x(Center), gap(1.0, 48.0 * k), list, if a.job == Job::Step { column![gap(1.0, 40.0 * k), txt("If the power goes, turn the PC on again: Hearth OS starts, and the update can go on from there.", 19.0 * k, Weight::Normal, v.muted).align_x(Center)] } else { column![] }])
 }
@@ -594,7 +594,7 @@ fn done<'a>(a: &'a App) -> E<'a> {
     let (title, words) = match a.job {
         Job::Install => ("Brackhorn is ready", match stays { Some(s) => format!("Take out the USB stick, then restart.\n{s} is still there: hold a key while the PC starts to pick it."), None => "Take out the USB stick, then restart.".into() }),
         Job::Beside => ("Brackhorn is ready", "Take out the USB stick, then restart. Brackhorn starts once, for you to look around.\nAfter that Hearth OS starts again, until you say \"Keep using this one\".".into()),
-        Job::Step => ("Brackhorn is ready", "Starting it now.\nAfter this once Hearth OS starts again, until you say \"Keep using this one\".".into()),
+        Job::Step => ("Brackhorn is ready", "Starting it now, for you to look around.\nAfter that Hearth OS starts again, until you say \"Keep using this one\".".into()),
         Job::TakeOut => ("Everything is as it was", "Brackhorn is gone and the drive has its room back.\nTake out the USB stick, then restart into Hearth OS.".into()),
     };
     let c = column![
