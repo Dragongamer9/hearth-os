@@ -2,7 +2,7 @@
 
 use std::{cell::RefCell, collections::{HashMap, VecDeque}, sync::{atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering::SeqCst}, Arc, Mutex}};
 
-use super::{convert, desk, exists, input, look, me, menu, n::*, pack, paint, rect_of, res, scroll, seen, top_of, us, w, Cs, Lock};
+use super::{convert, desk, drop::Way, exists, input, look, me, menu, n::*, pack, paint, rect_of, res, scroll, seen, top_of, us, w, Cs, Lock};
 use crate::{gdi, gdi::region::{Point, Rect}, sync, win::*};
 
 /// MSG, as it is in memory.

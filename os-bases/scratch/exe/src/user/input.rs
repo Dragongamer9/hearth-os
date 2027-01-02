@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::{desk, exists, look, me, menu, misc, msg::{self, Raw}, n::*, pack, paint, res, top_of, us, w, Lock};
-use crate::{gdi::region::Point, path, win::*};
+use crate::{gdi::region::Point, win::*};
 
 struct Mouse { at: Point, keys: [u8; 256], last: (usize, u32, u32, Point), over: usize, watch: Option<(usize, u32, u32, u32)>, cursor: usize, hidden: i32, /// the program said which one at least once
     chosen: bool, alone: u32, cues: bool, text: Option<HashMap<u32, String>> }
