@@ -14,7 +14,7 @@ pub struct Out { b: Vec<u8>, pub gone: bool }
 impl Out {
     pub fn put(&mut self, t: &[u8]) { self.b.extend(t); if self.b.len() > 65536 { self.now(); } }
     /// (whoever listened may have heard enough: then there's nobody to go on for)
-    pub fn now(&mut self) { let mut b = &self.b[..]; while !b.is_empty() && !self.gone { let n = unsafe { libc::write(1, b.as_ptr() as _, b.len()) }; if n > 0 { b = &b[n as usize..]; } else if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted { self.gone = true; } } self.b.clear(); }
+    pub fn now(&mut self) { let all = std::mem::take(&mut self.b); let mut b = &all[..]; while !b.is_empty() && !self.gone { let n = unsafe { libc::write(1, b.as_ptr() as _, b.len()) }; if n > 0 { b = &b[n as usize..]; } else if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted { self.gone = true; } } }
 }
 
 // ---- where
