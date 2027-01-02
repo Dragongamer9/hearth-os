@@ -11,6 +11,7 @@ pub mod dialog;
 pub mod edit;
 pub mod images;
 pub mod input;
+pub mod layer;
 pub mod list;
 pub mod look;
 pub mod menu;
@@ -20,6 +21,7 @@ pub mod n;
 pub mod paint;
 pub mod res;
 pub mod scroll;
+pub mod tray;
 pub mod tree;
 
 use std::{collections::HashMap, sync::{atomic::{AtomicU64, Ordering::SeqCst}, Arc, Mutex, MutexGuard}};
@@ -198,7 +200,7 @@ pub unsafe fn create(mut c: Create) -> usize {
     if msg::send(h, WM_NCCREATE, 0, &cs as *const Cs as isize) == 0 { if exists(h) { destroy(h, false); } return 0 }
     if !exists(h) { return 0 }
     measure(h);
-    if !child { us(|u| if let Some(w) = u.wins.get_mut(&h) { w.top = Some(Top::new(h, w.thread, w.rect.w(), w.rect.h() - w.cap)); }); }
+    if !child { us(|u| if let Some(w) = u.wins.get_mut(&h) { w.top = Some(Top::new(h, w.thread, w.rect.w(), w.rect.h() - w.cap)); }); layer::changed(h); }
     if msg::send(h, WM_CREATE, 0, &cs as *const Cs as isize) == -1 { if exists(h) { destroy(h, true); } return 0 }
     if !exists(h) { return 0 }
     // (one of the desktop's hears how big it is when it's first shown: many keep what they need for that only after this)
@@ -264,6 +266,8 @@ fn gone(h: usize) {
     });
     if top { desk::tell(Do::Close(h)); }
     if menu != 0 { menu::destroy(menu); }
+    layer::gone(h);
+    tray::window_gone(h);
     gdi::window_gone(h);
     msg::window_gone(h);
 }
@@ -414,5 +418,5 @@ pub unsafe fn sized(h: usize, cw: i32, ch: i32, serial: u32, states: u32) {
 pub fn title_changed(h: usize) { if let Some(t) = w(h, |w| (w.open && !w.popup).then(|| String::from_utf16_lossy(&w.text))).flatten() { desk::tell(Do::Title(h, t)); } }
 
 /// Every function here, by name.
-pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)) }
-pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)) }
+pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }

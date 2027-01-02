@@ -209,7 +209,7 @@ pub fn icon_of(h: usize, small: bool) -> usize {
 fn program_icon() -> Option<Named> { unsafe { let (_, r) = root(0)?; let k = entries(r, r).into_iter().find(|e| e.0 == Named::Id(14))?; entries(r, k.1).into_iter().next().map(|e| e.0) } }
 
 /// What a program says it is (its version's FileDescription, which Windows' own bar shows too), or else its file's name.
-fn called() -> String {
+pub fn called() -> String {
     let f = &crate::run::about().file;
     let said = unsafe {
         version(&f.to_string_lossy()).and_then(|v| {
@@ -247,6 +247,15 @@ pub fn icon_changed(h: usize) {
     if entry.exists() { return }
     let _ = std::fs::create_dir_all(entry.parent().unwrap());
     let _ = std::fs::write(entry, format!("[Desktop Entry]\nType=Application\nName={}\nExec=brackhorn-exe \"{}\"\nIcon={id}\nNoDisplay=true\n", called().replace('\\', "/"), crate::run::about().file.display().to_string().replace(['"', '\\', '$', '`', '%'], "")));
+}
+/// An icon as D-Bus wants it: in each size it has, how wide, how high, and its dots, see-through first and not made weaker by it.
+pub fn dots(i: usize) -> Vec<(i32, i32, Vec<u8>)> {
+    let Some(p) = pic(i) else { return Vec::new() };
+    let mut all: Vec<Arc<Bits>> = match &p.from { Some((m, name)) => [16, 32, 48, 64].iter().filter_map(|n| from_group(*m, name, *n, false)).map(|p| p.bits).collect(), None => vec![p.bits.clone()] };
+    if all.is_empty() { all.push(p.bits.clone()); }
+    all.sort_by_key(|b| b.w);
+    all.dedup_by_key(|b| b.w);
+    all.iter().map(|b| { let mut v = Vec::with_capacity((b.w * b.h * 4) as usize); for y in 0..b.h { for x in 0..b.w { let p = b.get(x, y); let a = p >> 24; let f = |s: u32| if a == 0 { 0 } else { ((p >> s & 255) * 255 / a).min(255) as u8 }; v.extend([a as u8, f(16), f(8), f(0)]); } } (b.w, b.h, v) }).collect()
 }
 fn written(b: &Bits, to: &std::path::Path) -> bool {
     let Ok(f) = std::fs::File::create(to) else { return false };
