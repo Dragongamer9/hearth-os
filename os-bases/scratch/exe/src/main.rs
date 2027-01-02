@@ -17,6 +17,7 @@ mod fds;
 mod laid_out;
 mod last;
 mod later;
+mod links;
 mod file;
 mod fmt;
 mod games;

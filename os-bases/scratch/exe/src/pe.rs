@@ -104,12 +104,15 @@ fn is_ours(dll: &str) -> bool { dll.starts_with("api-ms-win-") || matches!(dll, 
 
 fn ours(name: &str) -> Option<usize> {
     if crate::old::on() { return crate::old::stub(name) }
-    let found = crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::said::find(name)).or_else(|| crate::com::find(name)).or_else(|| crate::sound::find(name)).or_else(|| crate::pad::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::cpp::find(name)).or_else(|| crate::system::find(name)).or_else(|| crate::later::find(name)).or_else(|| crate::access::find(name)).or_else(|| crate::fds::find(name)).or_else(|| crate::crt_more::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name)).or_else(|| crate::last::find(name)).or_else(|| crate::vulkan::find(name)).or_else(|| crate::opengl::find(name)).or_else(|| crate::screens::find(name)).or_else(|| crate::d3d10::find(name)).or_else(|| crate::games::find(name)).or_else(|| crate::devices::find(name));
+    let found = crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::links::find(name)).or_else(|| crate::said::find(name)).or_else(|| crate::com::find(name)).or_else(|| crate::sound::find(name)).or_else(|| crate::pad::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::cpp::find(name)).or_else(|| crate::system::find(name)).or_else(|| crate::later::find(name)).or_else(|| crate::access::find(name)).or_else(|| crate::fds::find(name)).or_else(|| crate::crt_more::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name)).or_else(|| crate::last::find(name)).or_else(|| crate::vulkan::find(name)).or_else(|| crate::opengl::find(name)).or_else(|| crate::screens::find(name)).or_else(|| crate::d3d10::find(name)).or_else(|| crate::games::find(name)).or_else(|| crate::devices::find(name));
     if crate::trace::on() { found.map(|a| crate::trace::with(name, a)) } else { found }
 }
 
 /// One that's asked for by its number in that .dll.
 fn by_number(dll: &str, n: u16) -> Option<usize> { ours(crate::old::by_number(dll, n)?) }
+
+/// A program file the way it is in memory, only to look at what it carries with it.
+pub fn looked_at(file: &Path) -> Option<Vec<u8>> { Some(Pe::read(std::fs::read(file).ok()?).ok()?.image()) }
 
 /// The program's own .dll beside it, or else a finished one of somebody else's that sits on top of ours (the folder BRACKHORN_DLLS names, or the system's).
 pub fn beside(folder: &Path, dll: &str) -> Option<PathBuf> {

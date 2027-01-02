@@ -290,7 +290,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 libxkbcommon-dev fonts-inter fonts-liberation fonts-noto-core fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 gcc-mingw-w64-i686 binutils-mingw-w64-i686 libxkbcommon-dev fonts-inter fonts-liberation fonts-noto-core fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 >/dev/null
       - uses: actions/cache@v4
         with: { path: os-bases/scratch/exe/target, key: "exe-windows-${{ github.sha }}", restore-keys: "exe-windows-" }
       - name: Build
@@ -300,16 +300,21 @@ jobs:
         run: |
           cd os-bases/scratch/exe; cargo build --release --example hand > /tmp/h.log 2>&1 || { cp /tmp/h.log /tmp/out/hand.txt; echo "::error title=The tests' hand::$(grep -A6 '^error' /tmp/h.log | head -c 3000 | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
           bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out > /tmp/out/said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=Windows::all right" || { echo "::error title=Programs with windows::$(tail -c 3000 /tmp/out/said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+      - name: The same, 32 bit ones
+        if: ${{ !cancelled() }}
+        run: |
+          cd os-bases/scratch/exe; [ -x target/release/examples/hand ] || exit 0
+          bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out/32 32 > /tmp/out/said32.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=Windows, 32 bit::all right" || { echo "::error title=32 bit programs with windows::$(tail -c 3000 /tmp/out/said32.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
       # Pictures and logs, to be looked at: on a branch of their own, which holds only the newest.
       - name: Out
-        if: ${{ always() && github.ref == 'refs/heads/hearth/exe-windows' }}
+        if: ${{ always() && contains(fromJSON('["hearth/exe-windows", "hearth/exe-old", "hearth/exe-sound"]'), github.ref_name) }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-windows-out
+          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/${GITHUB_REF_NAME}-out
 
   # The same on Brackhorn's own desktop (github.com/Brackhorn/Desktop, public), next to its Files and on its bar. It's built once for each of its versions.
   lumen:
-    if: github.ref == 'refs/heads/hearth/exe-windows' || github.ref == 'refs/heads/hearth/exe-try'
+    if: github.ref == 'refs/heads/hearth/exe-windows' || github.ref == 'refs/heads/hearth/exe-try' || github.ref == 'refs/heads/hearth/exe-old'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions: { contents: write }
@@ -336,10 +341,10 @@ jobs:
           cd os-bases/scratch/exe; cargo build --release > /tmp/out/build.txt 2>&1 || { echo "::error title=The build::$(grep -A8 '^error' /tmp/out/build.txt | head -c 3000 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
           bash tests/windows/lumen.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out > /tmp/out/lumen-said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=On the desktop::all right" || { echo "::error title=On the desktop::$(tail -c 3000 /tmp/out/lumen-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
       - name: Out
-        if: ${{ always() && github.ref == 'refs/heads/hearth/exe-windows' }}
+        if: ${{ always() && github.ref != 'refs/heads/hearth/exe-try' }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs on the desktop: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-lumen-out
+          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs on the desktop: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/${{ github.ref == 'refs/heads/hearth/exe-old' && 'hearth/exe-old-lumen-out' || 'hearth/exe-lumen-out' }}
 
   # Real games, as their makers publish them, played with keys, a mouse, sound and pictures. Nothing of them is kept in the repo.
   games:

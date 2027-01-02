@@ -1,4 +1,4 @@
-//! What games ask about devices before they play: raw mice and keyboards, what's plugged in, the screen's colors, old music devices, and not to sleep. Where
+//! What games ask about devices before they play: what's plugged in, the screen's colors, old music devices, and not to sleep. Where
 //! there's nothing behind it yet it says no the way Windows does, and games go on without it or another way: none of these says yes and does nothing.
 
 use crate::{k32, win::*};
@@ -9,15 +9,6 @@ const NO_MORE: u32 = 259;
 const NO_DEVICE: u32 = 2;
 
 win! {
-    // Raw input (mouse and keys as the hardware says them): none yet, so games take the mouse from its messages.
-    fn GetRawInputDeviceList(list: usize, n: *mut u32, size: u32) -> u32 { if n.is_null() { set_error(err::PARAMETER); return u32::MAX } *n = 0; 0 }
-    fn RegisterRawInputDevices(list: usize, n: u32, size: u32) -> i32 { set_error(NOT_SUPPORTED); 0 }
-    fn GetRegisteredRawInputDevices(list: usize, n: *mut u32, size: u32) -> u32 { *n = 0; 0 }
-    fn GetRawInputData(h: Handle, what: u32, to: usize, n: *mut u32, head: u32) -> u32 { set_error(err::HANDLE); u32::MAX }
-    fn GetRawInputBuffer(to: usize, n: *mut u32, head: u32) -> u32 { *n = 0; 0 }
-    fn GetRawInputDeviceInfoA(h: Handle, what: u32, to: usize, n: *mut u32) -> u32 { set_error(err::HANDLE); u32::MAX }
-    fn GetRawInputDeviceInfoW(h: Handle, what: u32, to: usize, n: *mut u32) -> u32 { set_error(err::HANDLE); u32::MAX }
-
     // Being told of what's plugged in (controllers are looked for again by XInput and DirectInput themselves).
     fn RegisterDeviceNotificationW(to: Handle, what: usize, how: u32) -> Handle { set_error(NOT_SUPPORTED); 0 }
     fn RegisterDeviceNotificationA(to: Handle, what: usize, how: u32) -> Handle { set_error(NOT_SUPPORTED); 0 }
