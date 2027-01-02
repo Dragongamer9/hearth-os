@@ -1,0 +1,240 @@
+//! Starting a program, its threads, and how it ends.
+
+use std::{arch::{asm, global_asm}, path::{Path, PathBuf}, sync::{Mutex, OnceLock}};
+
+use crate::{path, pe, win::*};
+
+pub struct About { pub file: PathBuf, pub args: Vec<String>, pub line: String }
+pub static ABOUT: OnceLock<About> = OnceLock::new();
+pub fn about() -> &'static About { ABOUT.get().expect("a program is running") }
+
+// Into the program, and out of it from anywhere deep inside (ExitThread): what Windows' calling convention says must stay is put back.
+global_asm!(
+    "brackhorn_enter:",
+    "push rbp", "push rbx", "push rsi", "push rdi", "push r12", "push r13", "push r14", "push r15",
+    "sub rsp, 200",
+    "movaps [rsp+32], xmm6", "movaps [rsp+48], xmm7", "movaps [rsp+64], xmm8", "movaps [rsp+80], xmm9", "movaps [rsp+96], xmm10",
+    "movaps [rsp+112], xmm11", "movaps [rsp+128], xmm12", "movaps [rsp+144], xmm13", "movaps [rsp+160], xmm14", "movaps [rsp+176], xmm15",
+    "mov [r8], rsp", "mov rax, rcx", "mov rcx, rdx", "call rax",
+    "2:",
+    "movaps xmm6, [rsp+32]", "movaps xmm7, [rsp+48]", "movaps xmm8, [rsp+64]", "movaps xmm9, [rsp+80]", "movaps xmm10, [rsp+96]",
+    "movaps xmm11, [rsp+112]", "movaps xmm12, [rsp+128]", "movaps xmm13, [rsp+144]", "movaps xmm14, [rsp+160]", "movaps xmm15, [rsp+176]",
+    "add rsp, 200",
+    "pop r15", "pop r14", "pop r13", "pop r12", "pop rdi", "pop rsi", "pop rbx", "pop rbp", "ret",
+    "brackhorn_leave:", "mov rsp, rcx", "mov eax, edx", "jmp 2b",
+);
+extern "win64" {
+    fn brackhorn_enter(what: usize, with: usize, way_out: *mut usize) -> u32;
+    fn brackhorn_leave(way_out: usize, code: u32) -> !;
+}
+
+thread_local! { static OUT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+
+/// A word of this thread's block.
+pub fn teb_u32(at: usize, set: Option<u32>) -> u32 {
+    let mut v: u32;
+    unsafe {
+        if let Some(s) = set { asm!("mov gs:[{0}], {1:e}", in(reg) at, in(reg) s); return s }
+        asm!("mov {0:e}, gs:[{1}]", out(reg) v, in(reg) at);
+    }
+    v
+}
+pub fn teb() -> usize { let v: usize; unsafe { asm!("mov {0}, gs:[0x30]", out(reg) v); } v }
+
+fn room(n: usize) -> usize { unsafe { libc::mmap(std::ptr::null_mut(), n, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0) as usize } }
+unsafe fn set<T>(at: usize, v: T) { (at as *mut T).write_unaligned(v) }
+
+fn peb() -> usize {
+    static P: OnceLock<usize> = OnceLock::new();
+    *P.get_or_init(|| room(8192))
+}
+
+/// The block every thread has, as winternl.h and the debugger's own types show it: programs read some of it themselves.
+unsafe fn make_teb() {
+    let t = room(0x3000);
+    let (mut low, mut high) = (0usize, 0usize);
+    let mut a: libc::pthread_attr_t = std::mem::zeroed();
+    if libc::pthread_getattr_np(libc::pthread_self(), &mut a) == 0 {
+        let (mut p, mut n) = (std::ptr::null_mut(), 0);
+        libc::pthread_attr_getstack(&a, &mut p, &mut n);
+        (low, high) = (p as usize, p as usize + n);
+        libc::pthread_attr_destroy(&mut a);
+    }
+    set(t + 0x08, high);
+    set(t + 0x10, low);
+    set(t + 0x30, t);
+    set(t + 0x40, std::process::id() as u64);
+    set(t + 0x48, libc::syscall(libc::SYS_gettid) as u64);
+    set(t + 0x58, room(4096));
+    set(t + 0x60, peb());
+    // (gs is free on Linux: threads here use fs)
+    libc::syscall(libc::SYS_arch_prctl, 0x1001usize, t);
+}
+
+/// What each module keeps per thread, for this one: also after a .dll came later.
+pub unsafe fn thread_rooms() {
+    let all = *((teb() + 0x58) as *const usize) as *mut usize;
+    for (n, p) in pe::thread_room() {
+        let p0 = all.add(n as usize);
+        if n < 512 && *p0 == 0 { *p0 = p; } else { libc::free(p as _); }
+    }
+}
+
+/// Runs something of the program's in this thread, and gives what it ended with.
+pub unsafe fn inside(what: usize, with: usize) -> u32 {
+    let mut out = 0usize;
+    let p = &mut out as *mut usize;
+    OUT.with(|o| o.set(p as usize));
+    brackhorn_enter(what, with, p)
+}
+
+pub unsafe fn leave(code: u32) -> ! {
+    let out = OUT.with(|o| *(o.get() as *const usize));
+    brackhorn_leave(out, code)
+}
+
+pub fn end(code: u32) -> ! {
+    crate::crt::flush_all();
+    unsafe { libc::_exit(code as i32) }
+}
+
+/// A new thread of the program's.
+pub fn thread(what: usize, with: usize, stack: usize, started: impl FnOnce(u32) + Send + 'static, ended: impl FnOnce(u32) + Send + 'static) -> std::io::Result<()> {
+    std::thread::Builder::new().stack_size(stack.max(2 << 20)).spawn(move || unsafe {
+        make_teb();
+        started(libc::syscall(libc::SYS_gettid) as u32);
+        thread_rooms();
+        pe::tell(None, 2);
+        let code = inside(what, with);
+        pe::tell(None, 3);
+        ended(code);
+    }).map(|_| ())
+}
+
+/// Called in place of a function that isn't here.
+pub unsafe extern "win64" fn asked_for(what: *const String) -> ! {
+    say(&format!("{} asked for something our runner doesn't have yet: {}", name(), *what));
+    end(120)
+}
+
+fn name() -> String { about().file.file_name().unwrap_or_default().to_string_lossy().into_owned() }
+fn say(t: &str) { let t = format!("{t}\n"); unsafe { libc::write(2, t.as_ptr() as _, t.len()); } }
+
+extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
+    unsafe {
+        let ip = (*(ctx as *const libc::ucontext_t)).uc_mcontext.gregs[libc::REG_RIP as usize] as usize;
+        let what = match sig { libc::SIGSEGV | libc::SIGBUS => format!("it used memory at {:#x} that isn't there", (*info).si_addr() as usize), libc::SIGILL => "it ran something this processor doesn't know".into(), libc::SIGFPE => "it divided by zero".into(), _ => "it stopped itself".into() };
+        // (said where in the program, so the log helps; never waits for a lock here)
+        let at = pe::MODULES.try_lock().ok().and_then(|m| m.iter().find(|m| ip >= m.base && ip < m.base + m.size).map(|m| format!("{}+{:#x}", m.name, ip - m.base))).unwrap_or_else(|| format!("{ip:#x}, in our runner"));
+        say(&format!("{} stopped working: {what} ({at})", name()));
+        libc::_exit(if sig == libc::SIGFPE { 148 } else { 5 });
+    }
+}
+
+/// The line Windows would have started it with.
+pub fn line(args: &[String]) -> String {
+    args.iter().map(|a| {
+        if !a.is_empty() && !a.contains([' ', '\t', '"']) { return a.clone() }
+        let (mut o, mut slashes) = ("\"".to_string(), 0);
+        for c in a.chars() {
+            if c == '\\' { slashes += 1; continue }
+            o.push_str(&"\\".repeat(if c == '"' { slashes * 2 + 1 } else { slashes }));
+            slashes = 0;
+            o.push(c);
+        }
+        o.push_str(&"\\".repeat(slashes * 2));
+        o + "\""
+    }).collect::<Vec<_>>().join(" ")
+}
+
+/// And taken apart again, by the rules in Microsoft's "Parsing C command-line arguments".
+pub fn apart(line: &str) -> Vec<String> {
+    let c: Vec<char> = line.chars().collect();
+    let (mut out, mut i) = (Vec::new(), 0);
+    while i < c.len() {
+        while i < c.len() && (c[i] == ' ' || c[i] == '\t') { i += 1; }
+        if i >= c.len() { break }
+        let (mut word, mut quoted) = (String::new(), false);
+        while i < c.len() && (quoted || !(c[i] == ' ' || c[i] == '\t')) {
+            let mut n = 0;
+            while i < c.len() && c[i] == '\\' { n += 1; i += 1; }
+            if i < c.len() && c[i] == '"' {
+                word.push_str(&"\\".repeat(n / 2));
+                if n % 2 == 1 { word.push('"'); } else if quoted && c.get(i + 1) == Some(&'"') { word.push('"'); i += 1; } else { quoted = !quoted; }
+                i += 1;
+            } else {
+                word.push_str(&"\\".repeat(n));
+                if n == 0 && i < c.len() { word.push(c[i]); i += 1; }
+            }
+        }
+        out.push(word);
+    }
+    out
+}
+
+pub fn start(file: &Path, args: &[String]) -> ! {
+    let mut args = args.to_vec();
+    path::set_up(file);
+    args[0] = path::show(file);
+    let line = line(&args);
+    let _ = ABOUT.set(About { file: file.into(), args, line });
+    let file = file.to_path_buf();
+    let stack = std::fs::read(&file).ok().and_then(|d| pe::Pe::read(d).ok()).map_or(0, |p| p.stack);
+    let t = std::thread::Builder::new().stack_size(stack.max(8 << 20)).spawn(move || unsafe {
+        make_teb();
+        static mut OTHER: [u8; 65536] = [0; 65536];
+        let s = libc::stack_t { ss_sp: &raw mut OTHER as _, ss_flags: 0, ss_size: 65536 };
+        libc::sigaltstack(&s, std::ptr::null_mut());
+        for sig in [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE] {
+            let mut a: libc::sigaction = std::mem::zeroed();
+            a.sa_sigaction = crashed as *const () as usize;
+            a.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
+            libc::sigaction(sig, &a, std::ptr::null_mut());
+        }
+        let mut new = Vec::new();
+        let base = match pe::load(&file, &mut new) { Ok(b) => b, Err(e) => { say(&format!("{}: {e}", name())); libc::_exit(126) } };
+        let p = peb();
+        set(p + 0x10, base);
+        set(p + 0x30, crate::k32::HEAP);
+        set(p + 0x118, 10u32);
+        set(p + 0x11c, 0u32);
+        set(p + 0x120, 22631u16);
+        set(p + 0x124, 2u32);
+        thread_rooms();
+        pe::tell(Some(&new), 1);
+        let entry = pe::MODULES.lock().unwrap().iter().find(|m| m.base == base).map_or(0, |m| m.entry);
+        if entry == 0 { say(&format!("{} has nothing to start", name())); libc::_exit(126) }
+        end(inside(entry, p))
+    });
+    if let Ok(t) = t { let _ = t.join(); }
+    // (the first thread can end before the others: the program goes on until they do, or one ends it)
+    loop { std::thread::park(); }
+}
+
+static LATE: Mutex<()> = Mutex::new(());
+
+/// A .dll asked for while it runs.
+pub unsafe fn later(file: &Path) -> Result<usize, String> {
+    let _one = LATE.lock().unwrap();
+    let mut new = Vec::new();
+    let b = pe::load(file, &mut new)?;
+    thread_rooms();
+    pe::tell(Some(&new), 1);
+    Ok(b)
+}
+
+pub fn not_found(e: &str) { set_error(err::NO_MODULE); if std::env::var_os("BRACKHORN_EXE_LOG").is_some() { say(e); } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_comes_apart_into_what_it_was_made_from() {
+        for a in [vec!["C:\\a b\\x.exe", "one", "two words", "", "say \"hi\"", "ends\\", "a b\\", "\\\\\"", "é"], vec!["x"]] {
+            let a: Vec<String> = a.into_iter().map(String::from).collect();
+            assert_eq!(apart(&line(&a)), a, "{}", line(&a));
+        }
+        assert_eq!(apart(r#"x "a""b" c\\d"#), ["x", "a\"b", "c\\\\d"]);
+    }
+}

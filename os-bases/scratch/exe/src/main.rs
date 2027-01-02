@@ -1,0 +1,32 @@
+//! Runs a Windows program: see README.md.
+#[macro_use]
+mod win;
+mod crt;
+mod file;
+mod fmt;
+mod k32;
+mod more;
+mod path;
+mod pe;
+mod run;
+mod sync;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (can, rest) = match args.first().map(String::as_str) {
+        Some("--can") => (true, &args[1..]),
+        Some(a) if !a.starts_with("--") => (false, &args[..]),
+        _ => { eprintln!("brackhorn-exe [--can] PROGRAM.exe [ARGS…]"); std::process::exit(2) }
+    };
+    let Some(program) = rest.first() else { eprintln!("Which program?"); std::process::exit(2) };
+    let file = match std::fs::canonicalize(program) { Ok(f) => f, Err(e) => { eprintln!("{program}: {e}"); std::process::exit(127) } };
+    if can {
+        match pe::missing(&file) {
+            Ok(m) if m.is_empty() => println!("everything it asks for is here"),
+            Ok(m) => { for (dll, name) in m { println!("{dll} {name}"); } std::process::exit(3) }
+            Err(e) => { eprintln!("{program}: {e}"); std::process::exit(126) }
+        }
+        return;
+    }
+    run::start(&file, rest);
+}

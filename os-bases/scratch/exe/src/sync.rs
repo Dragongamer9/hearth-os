@@ -1,0 +1,163 @@
+//! What threads wait for, and how they keep out of each other's way.
+
+use std::{sync::{atomic::{AtomicU32, AtomicUsize, Ordering::*}, Arc, Condvar, Mutex}, time::{Duration, Instant}};
+
+use crate::{k32::{self, Thing}, run, win::*};
+
+/// One bell for everything that's waited for: whoever changes something rings it, whoever waits looks again.
+static BELL: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
+pub fn ring() { *BELL.0.lock().unwrap() += 1; BELL.1.notify_all(); }
+
+fn me() -> u32 { run::teb_u32(0x48, None) }
+
+/// Whether it can be had now, and takes it when it's one that's taken.
+fn ready(t: &Thing, take: bool) -> bool {
+    match t {
+        Thing::Event { by_hand, on } => { let mut o = on.lock().unwrap(); let r = *o; if r && take && !by_hand { *o = false; } r }
+        Thing::Lock(l) => { let mut l = l.lock().unwrap(); let free = l.1 == 0 || l.0 == me(); if free && take { *l = (me(), l.1 + 1); } free }
+        Thing::Count(c) => { let mut c = c.lock().unwrap(); let r = c.0 > 0; if r && take { c.0 -= 1; } r }
+        Thing::Thread(t) => t.ended.lock().unwrap().is_some(),
+        Thing::Program(p) => p.ended(),
+        _ => true,
+    }
+}
+
+pub const WAIT_FAILED: u32 = u32::MAX;
+pub fn wait(all: &[Handle], every: bool, ms: u32) -> u32 {
+    let mut things: Vec<Arc<Thing>> = Vec::new();
+    for h in all { match k32::get(*h) { Some(t) => things.push(t), None => { if *h == BAD - 1 { things.push(Arc::new(Thing::Event { by_hand: true, on: Mutex::new(false) })); continue } set_error(err::HANDLE); return WAIT_FAILED } } }
+    let until = (ms != u32::MAX).then(|| Instant::now() + Duration::from_millis(ms as u64));
+    // (another program ending rings no bell of ours: it's looked at now and then)
+    let ask = things.iter().any(|t| matches!(**t, Thing::Program(_)));
+    let mut bell = BELL.0.lock().unwrap();
+    loop {
+        if every { if things.iter().all(|t| ready(t, false)) { for t in &things { ready(t, true); } return 0 } }
+        else if let Some(i) = things.iter().position(|t| ready(t, true)) { return i as u32 }
+        let left = until.map(|u| u.saturating_duration_since(Instant::now()));
+        if left == Some(Duration::ZERO) { return 258 }
+        let nap = match (left, ask) { (Some(l), true) => Some(l.min(Duration::from_millis(5))), (None, true) => Some(Duration::from_millis(5)), (l, false) => l };
+        bell = match nap { Some(n) => BELL.1.wait_timeout(bell, n).unwrap().0, None => BELL.1.wait(bell).unwrap() };
+    }
+}
+
+fn nap(a: &AtomicU32, was: u32, ms: Option<u32>) -> bool {
+    let t = ms.filter(|m| *m != u32::MAX).map(|m| libc::timespec { tv_sec: (m / 1000) as _, tv_nsec: (m % 1000) as i64 * 1_000_000 });
+    let r = unsafe { libc::syscall(libc::SYS_futex, a as *const _, libc::FUTEX_WAIT | libc::FUTEX_PRIVATE_FLAG, was, t.as_ref().map_or(std::ptr::null(), |t| t as *const _)) };
+    !(r == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ETIMEDOUT))
+}
+fn wake(a: *const AtomicU32, n: i32) { unsafe { libc::syscall(libc::SYS_futex, a, libc::FUTEX_WAKE | libc::FUTEX_PRIVATE_FLAG, n); } }
+
+/// CRITICAL_SECTION as its header shows it: how often (0xc) and who (0x10). Our own word is where its lock count is.
+#[repr(C)]
+pub struct Section { debug: usize, lock: AtomicU32, times: u32, owner: AtomicUsize, rest: [usize; 2] }
+
+unsafe fn enter(s: *mut Section, only_try: bool) -> bool {
+    let s = &mut *s;
+    let me = me() as usize;
+    if s.owner.load(Relaxed) == me { s.times += 1; return true }
+    if s.lock.compare_exchange(0, 1, Acquire, Relaxed).is_err() {
+        if only_try { return false }
+        for _ in 0..100 { if s.lock.load(Relaxed) == 0 { break } std::hint::spin_loop(); }
+        while s.lock.swap(2, Acquire) != 0 { nap(&s.lock, 2, None); }
+    }
+    s.owner.store(me, Relaxed);
+    s.times = 1;
+    true
+}
+unsafe fn exit(s: *mut Section) {
+    let s = &mut *s;
+    s.times = s.times.wrapping_sub(1);
+    if s.times != 0 { return }
+    s.owner.store(0, Relaxed);
+    if s.lock.swap(0, Release) == 2 { wake(&s.lock, 1); }
+}
+unsafe fn begin(s: *mut Section) { s.write(Section { debug: 0, lock: AtomicU32::new(0), times: 0, owner: AtomicUsize::new(0), rest: [0; 2] }) }
+
+// An SRWLOCK: 0 free, MAX one that writes, else how many read.
+const WRITES: u32 = u32::MAX;
+unsafe fn write_lock(l: *const AtomicU32, only_try: bool) -> bool {
+    loop { match (*l).compare_exchange(0, WRITES, Acquire, Relaxed) { Ok(_) => return true, Err(_) if only_try => return false, Err(v) => { nap(&*l, v, None); } } }
+}
+unsafe fn read_lock(l: *const AtomicU32, only_try: bool) -> bool {
+    loop {
+        let v = (*l).load(Relaxed);
+        if v == WRITES { if only_try { return false } nap(&*l, v, None); continue }
+        if (*l).compare_exchange(v, v + 1, Acquire, Relaxed).is_ok() { return true }
+    }
+}
+unsafe fn read_unlock(l: *const AtomicU32) { if (*l).fetch_sub(1, Release) == 1 { wake(l, i32::MAX); } }
+unsafe fn write_unlock(l: *const AtomicU32) { (*l).store(0, Release); wake(l, i32::MAX); }
+
+/// A condition variable counts: waiting is until it has counted on.
+unsafe fn until_woken(c: *const AtomicU32, was: u32, ms: u32) -> i32 { if nap(&*c, was, Some(ms)) { 1 } else { set_error(err::TIMEOUT); 0 } }
+
+fn event(by_hand: bool, on: bool, name: String) -> Handle { k32::named(name, || Thing::Event { by_hand, on: Mutex::new(on) }) }
+fn lock(mine: bool, name: String) -> Handle { k32::named(name, || Thing::Lock(Mutex::new(if mine { (me(), 1) } else { (0, 0) }))) }
+fn count(n: i32, most: i32, name: String) -> Handle { k32::named(name, || Thing::Count(Mutex::new((n, most)))) }
+
+win! {
+    fn InitializeCriticalSection(s: *mut Section) { begin(s) }
+    fn InitializeCriticalSectionEx(s: *mut Section, spin: u32, flags: u32) -> i32 { begin(s); 1 }
+    fn InitializeCriticalSectionAndSpinCount(s: *mut Section, spin: u32) -> i32 { begin(s); 1 }
+    fn DeleteCriticalSection(s: *mut Section) { begin(s) }
+    fn EnterCriticalSection(s: *mut Section) { enter(s, false); }
+    fn TryEnterCriticalSection(s: *mut Section) -> i32 { enter(s, true) as i32 }
+    fn LeaveCriticalSection(s: *mut Section) { exit(s) }
+    fn InitializeSRWLock(l: *mut usize) { *l = 0 }
+    fn AcquireSRWLockExclusive(l: *const AtomicU32) { write_lock(l, false); }
+    fn TryAcquireSRWLockExclusive(l: *const AtomicU32) -> u8 { write_lock(l, true) as u8 }
+    fn ReleaseSRWLockExclusive(l: *const AtomicU32) { write_unlock(l) }
+    fn AcquireSRWLockShared(l: *const AtomicU32) { read_lock(l, false); }
+    fn TryAcquireSRWLockShared(l: *const AtomicU32) -> u8 { read_lock(l, true) as u8 }
+    fn ReleaseSRWLockShared(l: *const AtomicU32) { read_unlock(l) }
+    fn InitializeConditionVariable(c: *mut usize) { *c = 0 }
+    fn WakeConditionVariable(c: *const AtomicU32) { (*c).fetch_add(1, SeqCst); wake(c, 1) }
+    fn WakeAllConditionVariable(c: *const AtomicU32) { (*c).fetch_add(1, SeqCst); wake(c, i32::MAX) }
+    fn SleepConditionVariableCS(c: *const AtomicU32, s: *mut Section, ms: u32) -> i32 { let was = (*c).load(SeqCst); exit(s); let r = until_woken(c, was, ms); enter(s, false); r }
+    fn SleepConditionVariableSRW(c: *const AtomicU32, l: *const AtomicU32, ms: u32, flags: u32) -> i32 {
+        let was = (*c).load(SeqCst);
+        if flags & 1 != 0 { read_unlock(l) } else { write_unlock(l) }
+        let r = until_woken(c, was, ms);
+        if flags & 1 != 0 { read_lock(l, false); } else { write_lock(l, false); }
+        r
+    }
+    fn InitOnceExecuteOnce(o: *mut AtomicU32, f: extern "win64" fn(*mut AtomicU32, usize, *mut usize) -> i32, with: usize, out: *mut usize) -> i32 {
+        loop {
+            match (*o).compare_exchange(0, 1, SeqCst, SeqCst) {
+                Ok(_) => { let r = f(o, with, out); (*o).store(if r != 0 { 2 } else { 0 }, SeqCst); wake(o, i32::MAX); return r }
+                Err(2) => return 1,
+                Err(v) => { nap(&*o, v, None); }
+            }
+        }
+    }
+    fn WaitOnAddress(a: *const AtomicU32, than: *const u32, size: usize, ms: u32) -> i32 {
+        if size == 4 { return until_woken(a, *than, ms) }
+        // (Linux waits for four bytes: the others are looked at again and again)
+        let t = Instant::now();
+        while libc::memcmp(a as _, than as _, size) == 0 { if ms != u32::MAX && t.elapsed().as_millis() as u32 >= ms { set_error(err::TIMEOUT); return 0 } std::thread::sleep(Duration::from_micros(200)); }
+        1
+    }
+    fn WakeByAddressSingle(a: *const AtomicU32) { wake(a, 1) }
+    fn WakeByAddressAll(a: *const AtomicU32) { wake(a, i32::MAX) }
+    fn CreateEventW(sec: usize, by_hand: i32, on: i32, name: *const u16) -> Handle { event(by_hand != 0, on != 0, wide(name)) }
+    fn CreateEventA(sec: usize, by_hand: i32, on: i32, name: *const u8) -> Handle { event(by_hand != 0, on != 0, narrow(name)) }
+    fn CreateEventExW(sec: usize, name: *const u16, flags: u32, access: u32) -> Handle { event(flags & 1 != 0, flags & 2 != 0, wide(name)) }
+    fn SetEvent(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Event { on, .. }) => { *on.lock().unwrap() = true; ring(); 1 } _ => { set_error(err::HANDLE); 0 } } }
+    fn ResetEvent(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Event { on, .. }) => { *on.lock().unwrap() = false; 1 } _ => { set_error(err::HANDLE); 0 } } }
+    fn CreateMutexW(sec: usize, mine: i32, name: *const u16) -> Handle { lock(mine != 0, wide(name)) }
+    fn CreateMutexA(sec: usize, mine: i32, name: *const u8) -> Handle { lock(mine != 0, narrow(name)) }
+    fn ReleaseMutex(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Lock(l)) => { let mut l = l.lock().unwrap(); if l.1 == 0 || l.0 != me() { set_error(288); return 0 } l.1 -= 1; drop(l); ring(); 1 } _ => { set_error(err::HANDLE); 0 } } }
+    fn CreateSemaphoreW(sec: usize, n: i32, most: i32, name: *const u16) -> Handle { count(n, most, wide(name)) }
+    fn CreateSemaphoreA(sec: usize, n: i32, most: i32, name: *const u8) -> Handle { count(n, most, narrow(name)) }
+    fn CreateSemaphoreExW(sec: usize, n: i32, most: i32, name: *const u16, flags: u32, access: u32) -> Handle { count(n, most, wide(name)) }
+    fn ReleaseSemaphore(h: Handle, by: i32, was: *mut i32) -> i32 {
+        match k32::get(h).as_deref() {
+            Some(Thing::Count(c)) => { let mut c = c.lock().unwrap(); if by <= 0 || c.0 as i64 + by as i64 > c.1 as i64 { set_error(298); return 0 } if !was.is_null() { *was = c.0; } c.0 += by; drop(c); ring(); 1 }
+            _ => { set_error(err::HANDLE); 0 }
+        }
+    }
+    fn WaitForSingleObject(h: Handle, ms: u32) -> u32 { wait(&[h], false, ms) }
+    fn WaitForSingleObjectEx(h: Handle, ms: u32, alert: i32) -> u32 { wait(&[h], false, ms) }
+    fn WaitForMultipleObjects(n: u32, h: *const Handle, every: i32, ms: u32) -> u32 { wait(std::slice::from_raw_parts(h, n as usize), every != 0, ms) }
+    fn WaitForMultipleObjectsEx(n: u32, h: *const Handle, every: i32, ms: u32, alert: i32) -> u32 { wait(std::slice::from_raw_parts(h, n as usize), every != 0, ms) }
+}
