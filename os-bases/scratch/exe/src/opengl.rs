@@ -27,7 +27,7 @@ type Name = *const libc::c_char;
 struct Egl {
     address: unsafe extern "C" fn(Name) -> usize, error: unsafe extern "C" fn() -> i32, bind: unsafe extern "C" fn(u32) -> u32,
     choose: unsafe extern "C" fn(usize, *const i32, *mut usize, i32, *mut i32) -> u32, context: unsafe extern "C" fn(usize, usize, usize, *const i32) -> usize, end: unsafe extern "C" fn(usize, usize) -> u32,
-    unseen: unsafe extern "C" fn(usize, usize, *const i32) -> usize, window: unsafe extern "C" fn(usize, usize, usize, *const i32) -> usize, close: unsafe extern "C" fn(usize, usize) -> u32,
+    unseen: unsafe extern "C" fn(usize, usize, *const i32) -> usize, window: unsafe extern "C" fn(usize, usize, usize, *const i32) -> usize,
     current: unsafe extern "C" fn(usize, usize, usize, usize) -> u32, swap: unsafe extern "C" fn(usize, usize) -> u32, wait: unsafe extern "C" fn(usize, i32) -> u32,
     display: usize, formats: Vec<Format>,
 }
@@ -44,7 +44,7 @@ unsafe fn open() -> Option<Egl> {
     // (on the desktop; or, for drawing nobody sees, without any)
     let display = match desktop() { Some(d) => on(0x31d8, d, std::ptr::null()), None => on(0x31dd, 0, std::ptr::null()) };
     if !started(display) { return None }
-    let mut e = Egl { address: get!(c"eglGetProcAddress"), error: get!(c"eglGetError"), bind: get!(c"eglBindAPI"), choose: get!(c"eglChooseConfig"), context: get!(c"eglCreateContext"), end: get!(c"eglDestroyContext"), unseen: get!(c"eglCreatePbufferSurface"), window: get!(c"eglCreateWindowSurface"), close: get!(c"eglDestroySurface"), current: get!(c"eglMakeCurrent"), swap: get!(c"eglSwapBuffers"), wait: get!(c"eglSwapInterval"), display, formats: Vec::new() };
+    let mut e = Egl { address: get!(c"eglGetProcAddress"), error: get!(c"eglGetError"), bind: get!(c"eglBindAPI"), choose: get!(c"eglChooseConfig"), context: get!(c"eglCreateContext"), end: get!(c"eglDestroyContext"), unseen: get!(c"eglCreatePbufferSurface"), window: get!(c"eglCreateWindowSurface"), current: get!(c"eglMakeCurrent"), swap: get!(c"eglSwapBuffers"), wait: get!(c"eglSwapInterval"), display, formats: Vec::new() };
     let kind = if desktop().is_some() { 5 } else { 1 };
     for (depth, stencil, samples) in [(24, 8, 0), (24, 8, 2), (24, 8, 4), (24, 8, 8), (0, 0, 0)] {
         let want = [0x3033, kind, 0x3040, 8, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3025, depth, 0x3026, stencil, 0x3032, (samples > 0) as i32, 0x3031, samples, 0x3038];
