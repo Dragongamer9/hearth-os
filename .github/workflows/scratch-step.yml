@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: ['hearth/step-try']
-    paths: ['os-bases/scratch/step/**', 'os-bases/scratch/init/**', 'os-bases/scratch/tests.d/98-*', '.github/workflows/scratch-step.yml']
-permissions: { contents: read, actions: read }
+    paths: ['os-bases/scratch/step/**', 'os-bases/scratch/init/**', 'os-bases/scratch/tests.d/9[89]-*', 'os-bases/scratch/session/drive_step.py', 'os-bases/scratch/install/app/**', '.github/workflows/scratch-step.yml']
+permissions: { contents: write, actions: read }
 concurrency: { group: scratch-step, cancel-in-progress: true }
 env: { RUN: "53171277575", GH_TOKEN: "${{ github.token }}" }
 jobs:
@@ -21,18 +21,23 @@ jobs:
   move:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { test: [98-without-a-stick, 99-update-itself] } }
     steps:
       - uses: actions/checkout@v4
       - name: The system of a finished run, with this branch's own programs in it
         run: |
-          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > s.log 2>&1 && bash os-bases/scratch/install/todays-programs.sh out >> s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
+          SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > s.log 2>&1 && INSTALLER="${{ startsWith(matrix.test, '99-') && '1' || '' }}" bash os-bases/scratch/install/todays-programs.sh out >> s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
       - name: In virtual PCs
         run: |
-          c=0; bash os-bases/scratch/tests.d/98-without-a-stick.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
-          [ $c = 1 ] || { echo "::notice title=Without a stick::$(tail -1 m.log)"; exit 0; }
+          c=0; bash os-bases/scratch/tests.d/${{ matrix.test }}.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
+          [ $c = 1 ] || { echo "::notice title=${{ matrix.test }}::$(tail -1 m.log)"; exit 0; }
           grep -aE 'FAILED|STOPPED|WRONG|NOT RIGHT' m.log | head -12 | cut -c1-500 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=What was wrong::/'; echo
           tail -70 m.log | cut -c1-320 > e; split -C 3600 -d e e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=Log $f::/"; echo; done; exit 1
+      - if: always() && hashFiles('out/install-test/hearth-scratch-*.png') != ''
+        run: |
+          mkdir p; cd p; cp ../out/install-test/hearth-scratch-*.png .; git init -q; git checkout -q --orphan p; git add .; git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "The setup's screens"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" p:refs/heads/ci/step-pictures
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: step-logs, path: 'out/install-test/*.txt', retention-days: 7, if-no-files-found: ignore }
+        with: { name: "step-logs-${{ matrix.test }}", path: "out/install-test/*.txt\nout/install-test/hearth-scratch-*.png", retention-days: 7, if-no-files-found: ignore }
 # try 4
