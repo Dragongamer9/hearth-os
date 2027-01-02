@@ -9,17 +9,17 @@
 static int over, on, mid, said[2]; static LONG x, y, buttons; static char way[16]; static HWND win; static IDirectInputDevice8W *d; static int legacy;
 #define CHECK(c) do { if (!(c)) printf("WRONG line %d: %s (%lu)\n", __LINE__, #c, GetLastError()); } while (0)
 static POINT middle(void) { RECT r; GetClientRect(win, &r); POINT p = { r.right / 2, r.bottom / 2 }; ClientToScreen(win, &p); return p; }
-static void listen(DWORD flags) { RAWINPUTDEVICE r = { 1, 2, flags, flags & RIDEV_REMOVE ? 0 : win }; CHECK(RegisterRawInputDevices(&r, 1, sizeof r)); }
+static void hear(DWORD flags) { RAWINPUTDEVICE r = { 1, 2, flags, flags & RIDEV_REMOVE ? 0 : win }; CHECK(RegisterRawInputDevices(&r, 1, sizeof r)); }
 static void begin(void) {
     RECT r; POINT a; x = y = 0; on = 1; GetClientRect(win, &r); MapWindowPoints(win, 0, (POINT *)&r, 2);
     if (!strcmp(way, "box")) { RECT b = { r.left + 100, r.top + 100, r.left + 300, r.top + 200 }, c; CHECK(ClipCursor(&b)); CHECK(GetClipCursor(&c) && EqualRect(&b, &c)); GetCursorPos(&a); CHECK(PtInRect(&b, a)); }
     else if (!strcmp(way, "direct")) CHECK(IDirectInputDevice8_Acquire(d) == 0);
-    else { ShowCursor(FALSE); if (strcmp(way, "middle")) listen(!strcmp(way, "only") ? RIDEV_NOLEGACY : 0); if (!strcmp(way, "raw")) CHECK(ClipCursor(&r)); if (!strcmp(way, "middle")) { a = middle(); CHECK(SetCursorPos(a.x, a.y)); POINT b; GetCursorPos(&b); CHECK(a.x == b.x && a.y == b.y); mid = 1; } }
+    else { ShowCursor(FALSE); if (strcmp(way, "middle")) hear(!strcmp(way, "only") ? RIDEV_NOLEGACY : 0); if (!strcmp(way, "raw")) CHECK(ClipCursor(&r)); if (!strcmp(way, "middle")) { a = middle(); CHECK(SetCursorPos(a.x, a.y)); POINT b; GetCursorPos(&b); CHECK(a.x == b.x && a.y == b.y); mid = 1; } }
     printf("go\n");
 }
 static void stop(void) {
     on = mid = 0; if (!strcmp(way, "direct")) CHECK(IDirectInputDevice8_Unacquire(d) == 0);
-    else if (strcmp(way, "box")) { if (strcmp(way, "middle")) listen(RIDEV_REMOVE); ShowCursor(TRUE); }
+    else if (strcmp(way, "box")) { if (strcmp(way, "middle")) hear(RIDEV_REMOVE); ShowCursor(TRUE); }
     CHECK(ClipCursor(0)); RECT c; GetClipCursor(&c); CHECK(c.left <= 0 && c.right >= GetSystemMetrics(SM_CXSCREEN)); printf("free\n");
 }
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
