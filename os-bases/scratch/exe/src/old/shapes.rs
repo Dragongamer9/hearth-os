@@ -90,6 +90,10 @@ pub static NMTBGETINFOTIPW: Shape = Shape { name: "NMTBGETINFOTIPW", long: 48, s
 pub static NMTBDISPINFOW: Shape = Shape { name: "NMTBDISPINFOW", long: 64, short: 36, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8), (32, 20, 0xfffe), (40, 24, 4), (48, 28, 0xfffe), (56, 32, 4)] };
 pub static NMTBHOTITEM: Shape = Shape { name: "NMTBHOTITEM", long: 40, short: 24, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 12)] };
 pub static NMREBARCHILDSIZE: Shape = Shape { name: "NMREBARCHILDSIZE", long: 64, short: 52, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 40)] };
+pub static NMREBARCHEVRON: Shape = Shape { name: "NMREBARCHEVRON", long: 64, short: 44, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8), (32, 20, 0xfffe), (40, 24, 16), (56, 40, 0xfffe)] };
+pub static NMREBAR: Shape = Shape { name: "NMREBAR", long: 48, short: 32, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 16), (40, 28, 0xfffe)] };
+pub static NMRBAUTOSIZE: Shape = Shape { name: "NMRBAUTOSIZE", long: 64, short: 48, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 36)] };
+pub static NMTRBTHUMBPOSCHANGING: Shape = Shape { name: "NMTRBTHUMBPOSCHANGING", long: 32, short: 20, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8)] };
 pub static PSHNOTIFY: Shape = Shape { name: "PSHNOTIFY", long: 32, short: 16, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 0xfffe)] };
 pub static NMTVCUSTOMDRAW: Shape = Shape { name: "NMTVCUSTOMDRAW", long: 96, short: 60, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe), (80, 48, 12)] };
 pub static NMLVCUSTOMDRAW: Shape = Shape { name: "NMLVCUSTOMDRAW", long: 136, short: 104, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe), (80, 48, 56)] };
@@ -185,6 +189,10 @@ pub fn noticed(code: u32, who: &str) -> &'static Shape {
         (0xfffffd33 | 0xfffffd34, _) => &NMTBDISPINFOW,
         (0xfffffd37, _) => &NMTBHOTITEM,
         (0xfffffcb9, _) => &NMREBARCHILDSIZE,
+        (0xfffffcb7, _) => &NMREBARCHEVRON,
+        (0xfffffcbd | 0xfffffcbc | 0xfffffcbb | 0xfffffcba, _) => &NMREBAR,
+        (0xfffffcbe, _) => &NMRBAUTOSIZE,
+        (0xfffffa22, _) => &NMTRBTHUMBPOSCHANGING,
         (0xffffff38 | 0xffffff37 | 0xffffff36 | 0xffffff35 | 0xffffff33 | 0xffffff32 | 0xffffff31 | 0xffffff30 | 0xffffff2f, _) => &PSHNOTIFY,
         _ => &NMHDR,
     }

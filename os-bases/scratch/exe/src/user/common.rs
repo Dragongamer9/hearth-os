@@ -11,6 +11,9 @@ pub fn register() {
     ours("SysListView32", CS_HREDRAW | CS_VREDRAW, super::listview::list as *const () as usize, 8, 0, 32512);
     ours("SysTabControl32", CS_HREDRAW | CS_VREDRAW, super::tabs::tabs as *const () as usize, 8, 0, 32512);
     ours("ToolbarWindow32", CS_HREDRAW | CS_VREDRAW, super::toolbar::bar as *const () as usize, 8, 0, 32512);
+    ours("msctls_trackbar32", CS_HREDRAW | CS_VREDRAW, super::slider::slider as *const () as usize, 8, 0, 32512);
+    ours("msctls_updown32", CS_HREDRAW | CS_VREDRAW, super::updown::arrows as *const () as usize, 8, 0, 32512);
+    ours("ReBarWindow32", CS_HREDRAW | CS_VREDRAW, super::rebar::rebar as *const () as usize, 8, 0, 32512);
     ours("tooltips_class32", 0, tips as *const () as usize, 8, 0, 32512);
 }
 

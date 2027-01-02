@@ -420,6 +420,117 @@ def lists(h):
     p.end(77)
 
 
+def mixer(h):
+    """Sliders, the small arrows beside a number, and a strip with bands."""
+    p = Program("mixer.exe")
+    w = p.window("Mixer", 15)
+    if not w:
+        p.p.kill()
+        return
+    p.says("checked")
+    if "WRONG" in p.said():
+        p.bad("its own checks: " + " / ".join(l for l in p.said().splitlines() if "WRONG" in l))
+    x, y = w["x"], w["y"]
+
+    def place(name):
+        """Where the program last said that is, on the screen: its left, top, right and bottom."""
+        l = [l for l in p.said().splitlines() if l.startswith(name + " at ")][-1]
+        a = [int(v) for v in l.split(" at ")[1].split()]
+        return a[0] + x, a[1] + y, a[2] + x, a[3] + y
+
+    def middle(name):
+        a = place(name)
+        return (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
+
+    last = lambda who: [l for l in p.said().splitlines() if l.startswith(who + " ")][-1]
+    h("move 1200 700", "wait 200")
+    shot("mixer")
+    # taken and moved, with its number over it
+    kx, ky = middle("knob volume")
+    h(f"move {kx} {ky}", "down", f"move {kx + 40} {ky}", f"move {kx + 80} {ky}", "wait 200")
+    shot("mixer-held")
+    h("up", "wait 150")
+    p.says("volume drag")
+    p.says("volume put")
+    if not 66 <= int(last("volume").split()[-1]) <= 73:
+        p.bad(f"80 dots of 276 from 40 isn't {last('volume')}")
+    nx, _ = middle("knob volume")
+    if abs(nx - kx - 80) > 2:
+        p.bad(f"the knob went {nx - kx} instead of 80")
+    # a click beside it, the keys, the wheel
+    h(f"move {x + 30} {ky}", "click", "wait 150")
+    p.says("volume page less")
+    now = int(last("volume").split()[-1])
+    h("key right", "key right", "wait 100")
+    p.says(f"volume more {now + 2}")
+    h("key home", "wait 100")
+    p.says("volume first 0")
+    h("key end", "wait 100")
+    p.says("volume last 100")
+    h("wheel -1", "wait 100")
+    p.says("volume less 99")
+    bx, by = middle("knob balance")
+    h(f"move {bx} {by}", "click", "wait 100", "key left", "wait 100")
+    p.says("balance less -1")
+    kx, ky = middle("knob up")
+    h(f"move {kx} {ky}", "down", f"move {kx} {ky + 30}", f"move {kx} {ky + 400}", "up", "wait 150")
+    p.says("up put 10")
+    shot("mixer-moved")
+    # a number: one more, held down, and typed
+    l, t, r, b = place("arrows more")
+    h(f"move {(l + r) // 2} {t + 7}", "click", "wait 100", "click", "wait 100")
+    p.says("more is 1000")
+    shot("mixer-number")
+    h("key up", "wait 100")
+    p.says("more is 1001")
+    h("down", "wait 1200", "up", "wait 100")
+    if int(last("more is").split()[-1]) < 1006:
+        p.bad("held down it didn't go on")
+    h("key home", "hold shift", "key end", "let shift", "text 4999", "key up", "wait 100")
+    p.says("more is 5000")
+    h("key up", "key down", "wait 100")
+    p.says("more is 4999")
+    l, t, r, b = place("arrows hex")
+    h(f"move {(l + r) // 2} {t + 7}", "click", "wait 60", "click", "wait 60", "click", "wait 100")
+    p.says("hex is 18")
+    p.says("hex says no at 18")
+    l, t, r, b = place("arrows turn")
+    h(f"move {l + 10} {(t + b) // 2}", "click", "wait 100")
+    p.says("turn is 3")
+    h(f"move {r - 10} {(t + b) // 2}", "click", "wait 100")
+    p.says("turn is 0")
+    # the strip: a button in it, a band made narrower, then past the other, then into the next row
+    l, t, r, b = place("band 1")
+    h(f"move {l + 30} {(t + b) // 2}", "click", "wait 100")
+    p.says("command 10")
+    l, t, r, b = place("band 2")
+    h(f"move {l + 7} {(t + b) // 2}", "down", f"move {l - 50} {(t + b) // 2}", f"move {l - 120} {(t + b) // 2}", "up", "wait 250")
+    p.says("takes 2")
+    p.says("other order")
+    shot("mixer-narrow")
+    n = place("band 2")
+    if abs(n[0] - l + 120) > 9:
+        p.bad(f"the band went {n[0] - l} instead of -120")
+    h(f"move {n[0] - 9} {(t + b) // 2}", "click", "wait 150")
+    p.says("what's missing in 1, data 7")
+    h(f"move {n[0] + 7} {(t + b) // 2}", "down", f"move {n[0] - 40} {(t + b) // 2}", f"move {x - 20} {(t + b) // 2}", f"move {x - 30} {(t + b) // 2}", "up", "wait 250")
+    if place("band 2")[0] != x or place("band 1")[0] <= x:
+        p.bad("the two bands didn't change places")
+    shot("mixer-other-order")
+    l, t, r, b = place("band 3")
+    a = place("band 1")
+    h(f"move {a[0] + 7} {(a[1] + a[3]) // 2}", "down", f"move {a[0] + 7} {(t + b) // 2}", f"move {a[0] + 9} {(t + b) // 2}", "up", "wait 250")
+    if place("band 1")[1] <= place("band 2")[1] or place("band 1")[1] != place("band 3")[1]:
+        p.bad("the band isn't in the next row")
+    shot("mixer-next-row")
+    sway(f"[con_id={w['id']}]", "resize set 480 380")
+    time.sleep(0.5)
+    shot("mixer-small-window")
+    sway(f"[con_id={w['id']}]", "kill")
+    p.says("ALL RIGHT")
+    p.end(77)
+
+
 def puttygen(h):
     """PuTTY's key maker: a real program, as its maker publishes it."""
     if not os.path.exists(f"{folder}/real/puttygen.exe"):
@@ -625,7 +736,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: mixer(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")
