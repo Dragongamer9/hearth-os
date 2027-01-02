@@ -151,22 +151,57 @@ def gzdoom(h):
     g.over()
 
 
+LINUX = {"LD_LIBRARY_PATH": f"{folder}/sdl/lib", "SDL_VIDEODRIVER": "wayland"}
+DEMO = ["-iwad", f"{folder}/wads/freedoom1.wad", "-window", "-geometry", "960x720", "-nosound", "-nogui", "-timedemo", "demo1"]
+HERE, THERE = [runner, f"{folder}/choc64/chocolate-doom.exe", *DEMO], [f"{folder}/doom-build/src/chocolate-doom", *DEMO]
+
+
+def once(cmd, env):
+    """Milliseconds for each picture, the processor's for each (ours and the graphics driver's), and what it said."""
+    a = os.times()
+    try:
+        r = subprocess.run(cmd, env={**os.environ, **env}, capture_output=True, text=True, errors="replace", timeout=90)
+    except subprocess.TimeoutExpired as e:
+        return None, 0, f"didn't end: {(e.stdout or b'')[-200:]} {(e.stderr or b'')[-300:]}"
+    b, t = os.times(), r.stdout + r.stderr
+    busy = b.children_user + b.children_system - a.children_user - a.children_system
+    for l in t.splitlines():
+        if "gametics" in l:
+            w = l[l.index("timed"):].split()
+            return float(w[4]) / 35 * 1000 / float(w[1]), busy * 1000 / float(w[1]), t
+        if "ms each" in l:
+            return float(l.split()[2]), busy * 1000 / float(l.split()[0]), t
+    return None, 0, f"ended with {r.returncode}: {t[-400:]}"
+
+
 def timed():
-    """Doom's own measure: a recorded game drawn as fast as it goes, here and by the same game made for Linux."""
-    for who, cmd in (("here", [runner, f"{folder}/choc64/chocolate-doom.exe"]), ("Linux' own", ["/usr/games/chocolate-doom"])):
-        for how in ((), ("count",)) if who == "here" else ((),):
-            best = ""
-            for _ in range(1 if how else 3):
-                try:
-                    r = subprocess.run([*cmd, "-iwad", f"{folder}/wads/freedoom1.wad", "-window", "-geometry", "960x720", "-nosound", "-nogui", "-timedemo", "demo1"], env={**os.environ, **({"BRACKHORN_EXE_TRACE": "count"} if how else {})}, capture_output=True, text=True, errors="replace", timeout=60)
-                    for l in r.stderr.splitlines():
-                        if l.startswith("COUNTED"):
-                            print(l)
-                    t = [l for l in (r.stdout + r.stderr).splitlines() if "gametics" in l]
-                except subprocess.TimeoutExpired as e:
-                    t = ["didn't end: " + str((e.stdout or b"")[-200:]) + str((e.stderr or b"")[-200:])]
-                best = max(best, t[0] if t else f"ended with {r.returncode}: {(r.stdout + r.stderr)[-300:]}", key=lambda l: float(l.split("(")[1].split()[0]) if "fps" in l else 0)
-            print("TIMED", who, *how, best, flush=True)
+    """What a picture costs, here and on Linux, the same game with the same SDL drawing the same way, one after the other so the PC's moods are shared."""
+    cases = [(f"Doom, {how}, {who}", cmd, {**env, "SDL_RENDER_DRIVER": how}) for how in ("opengl", "software") for who, cmd, env in (("here", HERE, {}), ("Linux", THERE, LINUX))]
+    cases.append(("Doom, Direct3D 9 by DXVK, here", HERE, {"SDL_RENDER_DRIVER": "direct3d"}))
+    lib = next((os.path.dirname(f"{d}/x") for d, _, f in os.walk(f"{folder}/native") if "libdxvk_d3d9.so" in f and "32" not in d), "")
+    cases += [("only pictures, DXVK, here", [runner, f"{folder}/pictures.exe"], {}), ("only pictures, DXVK, Linux", [f"{folder}/pictures-linux"], {**LINUX, "LD_LIBRARY_PATH": f"{lib}:{folder}/sdl/lib", "DXVK_WSI_DRIVER": "SDL2"})]
+    got = {c[0]: [] for c in cases}
+    for _ in range(3):
+        for name, cmd, env in cases:
+            ms, busy, t = once(cmd, env)
+            got[name].append((ms, busy) if ms else None)
+            if not ms:
+                print("TIMED", name, t, flush=True)
+    for name, v in got.items():
+        v = sorted(x for x in v if x)
+        if v:
+            print(f"TIMED {name}: {v[0][0]:.2f} ms a picture ({', '.join(f'{x[0]:.2f}' for x in v)}), the processor {v[0][1]:.2f} ms", flush=True)
+    for l in once(HERE, {"BRACKHORN_EXE_TRACE": "count"})[2].splitlines():
+        if l.startswith("COUNTED"):
+            print(l)
+    # Where the time goes, a thousand times a second.
+    for name, cmd, env in cases:
+        f = f"/tmp/perf.{abs(hash(name))}"
+        r = subprocess.run(["perf", "record", "-q", "-e", "cpu-clock", "-F", "999", "-o", f, "--", *cmd], env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "map"}, capture_output=True, text=True, errors="replace")
+        with open(f"{out}/where-{name.replace(', ', '-').replace(' ', '-')}.txt", "w") as o:
+            for by in ("comm,dso", "dso,sym"):
+                p = subprocess.run(["perf", "report", "-i", f, "--stdio", "--percent-limit", "0.4", "--sort", by], capture_output=True, text=True, errors="replace")
+                o.write(f"{name} by {by}\n" + "\n".join(l for l in p.stdout.splitlines() if l.strip() and not l.startswith("#")) + "\n" + p.stderr[-600:] + r.stderr[-300:] + "\n\n")
 
 
 h = Hand()

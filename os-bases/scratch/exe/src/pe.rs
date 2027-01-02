@@ -145,6 +145,15 @@ pub struct Tls { from: usize, len: usize, zeros: usize, pub index: u32, calls: u
 
 pub struct Module { pub base: usize, pub size: usize, pub name: String, pub path: PathBuf, pub entry: usize, pub stack: usize, pub dll: bool, names: HashMap<String, usize>, numbers: HashMap<u32, usize>, pub tls: Option<Tls>, notes: (usize, usize) }
 
+/// Every function a module names, and each module's beginning and end, by address. (for trace.rs)
+pub fn where_all() -> Vec<(usize, String)> {
+    let Ok(m) = MODULES.try_lock() else { return Vec::new() };
+    let mut all: Vec<(usize, String)> = m.iter().flat_map(|m| m.names.iter().map(|(n, a)| (*a, format!("[{}] {n}", m.name))).chain([(m.base, format!("[{}] ", m.name)), (m.base + m.size, "[nothing] ".into())])).filter(|x| x.0 != 0).collect();
+    all.sort();
+    all.dedup_by_key(|x| x.0);
+    all
+}
+
 pub static MODULES: Mutex<Vec<Module>> = Mutex::new(Vec::new());
 
 /// Our own ones have an address too, for GetModuleHandle: a page that begins like a program does.

@@ -1,5 +1,6 @@
 //! For who looks for what goes wrong: with BRACKHORN_EXE_TRACE every function of ours a (64 bit) program calls is written down with what it's given.
 //! With BRACKHORN_EXE_TRACE=count they're only counted, and said when it ends: how often each was called, the most first.
+//! With BRACKHORN_EXE_TRACE=map nothing is written down: when it ends, /tmp/perf-NUMBER.map says what's where in its .dlls, for Linux' `perf`.
 
 use std::{arch::global_asm, collections::HashMap, sync::{atomic::{AtomicU64, Ordering::Relaxed}, Mutex, OnceLock}};
 
@@ -11,6 +12,10 @@ static ENTRIES: Mutex<Vec<&'static Entry>> = Mutex::new(Vec::new());
 fn counting() -> bool { static C: OnceLock<bool> = OnceLock::new(); *C.get_or_init(|| std::env::var_os("BRACKHORN_EXE_TRACE").is_some_and(|v| v == "count")) }
 /// When the program ends: what was called most.
 pub fn counted() {
+    if std::env::var_os("BRACKHORN_EXE_TRACE").is_some_and(|v| v == "map") {
+        let t: String = crate::pe::where_all().windows(2).map(|w| format!("{:x} {:x} {}\n", w[0].0, w[1].0 - w[0].0, w[0].1)).collect();
+        let _ = std::fs::write(format!("/tmp/perf-{}.map", std::process::id()), t);
+    }
     if !on() || !counting() { return }
     let Ok(e) = ENTRIES.try_lock() else { return };
     let mut e: Vec<(u64, &str)> = e.iter().map(|e| (e.times.load(Relaxed), e.name.as_str())).filter(|e| e.0 > 0).collect();
@@ -48,7 +53,7 @@ unsafe extern "win64" fn say(e: *const Entry, a: *const [usize; 4]) {
     set_error(was);
 }
 
-pub fn on() -> bool { static ON: OnceLock<bool> = OnceLock::new(); *ON.get_or_init(|| std::env::var_os("BRACKHORN_EXE_TRACE").is_some()) }
+pub fn on() -> bool { static ON: OnceLock<bool> = OnceLock::new(); *ON.get_or_init(|| std::env::var_os("BRACKHORN_EXE_TRACE").is_some_and(|v| v != "map")) }
 /// The same function, written down each time. What isn't a function (the library's own words) stays as it is.
 pub fn with(name: &str, at: usize) -> usize {
     static CODE: OnceLock<Vec<(usize, usize)>> = OnceLock::new();

@@ -10,6 +10,8 @@ get freedoom.zip 3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f5
 get choc64.zip 7de2fc8cc891773df4c67698174ad16167ad3d0cead793f7d7e9438abb2e2fd2 $G/chocolate-doom/chocolate-doom/releases/download/chocolate-doom-3.1.0/chocolate-doom-3.1.0-win64.zip || exit 2
 get gzdoom.zip 9548f7bb7d62b13f914e6be653570ac0c4e8b95e11105f00c62362a5bdf5a6fc $G/ZDoom/gzdoom/releases/download/g4.12.2/gzdoom-4-12-2-windows.zip || exit 2
 mkdir -p dlls; tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/; unzip -qoj freedoom.zip '*/freedoom1.wad' -d wads; for g in choc64 gzdoom; do unzip -qo $g.zip -d $g; cp wads/freedoom1.wad $g/; done
+bash "$here/linux.sh" $w "$here" > "$out/linux.txt" 2>&1 || { echo "The games for Linux weren't made:"; tail -n 15 "$out/linux.txt"; }
+x86_64-w64-mingw32-g++ -O2 -w -static -o pictures.exe "$here/pictures.cpp" -ld3d9 || exit 2
 needs() { echo "$(basename "$1") needs: $($r --can "$1" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}')"; }
 needs choc64/chocolate-doom.exe; needs gzdoom/gzdoom.exe
 export XDG_RUNTIME_DIR=/tmp/runtime; mkdir -p -m 700 $XDG_RUNTIME_DIR; rm -rf "$HOME/.local/share/brackhorn/windows"
@@ -28,5 +30,5 @@ export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep '^wayland-[0-9]*$' | head -1
 pulseaudio -n --daemonize=no --exit-idle-time=-1 -L module-native-protocol-unix -L "module-null-sink sink_name=null rate=48000" > "$out/pulse.txt" 2>&1 & q=$!
 for i in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.1; done
 export BRACKHORN_DLLS=$w/dlls DXVK_LOG_PATH=none DXVK_NO_VR=1 DXVK_LOG_LEVEL=warn BRACKHORN_EXE_LOG=1
-timeout 500 python3 "$here/play.py" "$r" "$hand" $w "$out"; c=$?
+timeout 1200 python3 "$here/play.py" "$r" "$hand" $w "$out"; c=$?
 kill $s $q; exit $c

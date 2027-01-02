@@ -28,7 +28,7 @@ Ellison, zlib license).
   of the language (set, if, for, call, goto, setlocal, pipes, files in place of the screen) and copy, move, del, ren, md, rd, type, dir, mklink, start and the small ones. Programs that come with Windows
   beside it (findstr, xcopy, reg, where, timeout…) aren't here yet, and it says so by name. `rd /s` and `del *` refuse a whole drive and your own folder.
 - `trace.rs`: with `BRACKHORN_EXE_TRACE=1` each of our functions a 64 bit program calls is written down with what it's given: the quickest way to find what
-  goes wrong. `BRACKHORN_EXE_LOG=1` says what couldn't be opened, and the registers when it stops. `BRACKHORN_DLLS` is a folder with others' finished .dlls.
+  goes wrong. `=count` only counts them, `=map` tells `perf` what's where. `BRACKHORN_EXE_LOG=1` says what couldn't be opened, and the registers when it stops. `BRACKHORN_DLLS` is a folder with others' finished .dlls.
 
     brackhorn-exe PROGRAM.exe ARGS…        runs it
     brackhorn-exe --can PROGRAM.exe        says what it asks for that isn't here yet (ends with 3 when something is missing)

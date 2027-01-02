@@ -345,11 +345,11 @@ jobs:
   games:
     if: ${{ github.ref == 'refs/heads/hearth/exe-graphics' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev fonts-inter fonts-liberation fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 pulseaudio pulseaudio-utils chocolate-doom gdb >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev fonts-inter fonts-liberation fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 pulseaudio pulseaudio-utils gdb g++-mingw-w64-x86-64 cmake libwayland-dev wayland-protocols libegl-dev libgl-dev libgles-dev libsdl2-dev libsdl2-mixer-dev libsdl2-net-dev libsamplerate0-dev libpng-dev libfluidsynth-dev linux-tools-common linux-tools-azure linux-tools-$(uname -r) >/dev/null && sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
       - uses: actions/cache@v4
         with: { path: os-bases/scratch/exe/target, key: "exe-games-${{ github.sha }}", restore-keys: "exe-games-" }
       - name: Play
