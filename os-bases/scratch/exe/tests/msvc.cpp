@@ -34,9 +34,13 @@ __declspec(noinline) int passed() { __try { __try { RaiseException(0xe0000001, 0
 extern "C" void start() {
     int v = 9;
     CHECK(guarded(&v) == 9 && order == 2); order = 0;
+    printf("guarded\n");
     CHECK(guarded((int *)16) == 55 && order == 123); CHECK(passed() == 2);
+    printf("caught\n");
     CHECK(take(0) == 42); CHECK(gone == 11); gone = 0;
+    printf("by reference\n");
     CHECK(take(1) == 200 && take(2) == 't'); CHECK(gone == 22); gone = 0;
+    printf("thrown again\n");
     CHECK(twice() == 43 && gone == 1); gone = 0; CHECK(all() == 7); CHECK(gone == 101);
     printf(wrong ? "%d WRONG\n" : "ALL RIGHT\n", wrong);
     exit(wrong ? 1 : 79);

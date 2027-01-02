@@ -51,6 +51,18 @@ impl Context {
         for (o, v) in [(EDI, r.edi), (ESI, r.esi), (EBX, r.ebx), (EDX, r.edx), (ECX, r.ecx), (EAX, r.eax), (EBP, r.ebp), (EIP, r.ret), (FLAGS, r.flags), (ESP, r.sp() + pop)] { c.set(o, v); }
         c
     }
+    /// For who looks for what went wrong: the registers, and what on the stack is an address in the program.
+    unsafe fn say(&self) {
+        eprintln!("eip {:#x} esp {:#x} ebp {:#x} eax {:#x} ebx {:#x} ecx {:#x} edx {:#x} esi {:#x} edi {:#x}", self.at(EIP), self.at(ESP), self.at(EBP), self.at(EAX), self.at(EBX), self.at(ECX), self.at(EDX), self.at(ESI), self.at(EDI));
+        let mut p = self.at(ESP) & !3;
+        let mut n = 0;
+        while p < stack().1 && n < 24 {
+            let v = *(p as usize as *const u32);
+            if let Some(m) = crate::pe::module_at(v as usize) { eprint!(" {:#x}:{:#x}", p, v as usize - m.0); n += 1; }
+            p += 4;
+        }
+        eprintln!();
+    }
     /// On with the program, just so.
     unsafe fn go(&self) -> ! {
         let mut m = Fx([0; 128]);
@@ -91,6 +103,7 @@ unsafe fn nobody(rec: &mut Record, ctx: &mut Context) -> ! {
         let p = [low(rec), low(ctx)];
         if call(f, [low(&p), 0, 0, 0]) == u32::MAX { ctx.go() }
     }
+    if std::env::var_os("BRACKHORN_EXE_LOG").is_some() { ctx.say(); }
     let mut r = unwind::Record { code: rec.code, flags: rec.flags, next: 0, at: rec.at as u64, count: rec.count, info: [0; 15] };
     for (a, b) in r.info.iter_mut().zip(rec.info) { *a = b as u64; }
     run::stopped(&r, ctx.at(EIP) as usize)
