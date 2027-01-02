@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering::*};
 
-use crate::{k32, sync, win::*};
+use crate::{k32, path, sync, win::*};
 
 extern "C" { static timezone: libc::c_long; static daylight: i32; static tzname: [*mut u8; 2]; }
 
@@ -71,6 +71,13 @@ win! {
     fn fmaxf(x: f32, y: f32) -> f32 { x.max(y) }
     fn lroundf(x: f32) -> i32 { x.round() as i32 }
     fn fminf(x: f32, y: f32) -> f32 { x.min(y) }
+    fn ReplaceFileA(old: *const u8, new: *const u8, kept: *const u8, how: u32, a: usize, b: usize) -> i32 {
+        let (old, new) = (path::real(&narrow(old)), path::real(&narrow(new)));
+        if !old.is_file() { set_error(err::NOT_FOUND); return 0 }
+        if !kept.is_null() { let k = path::real(&narrow(kept)); let _ = std::fs::remove_file(&k); if let Err(e) = std::fs::hard_link(&old, &k) { set_error(from_io(&e)); return 0 } }
+        ok(std::fs::rename(new, old))
+    }
+    fn FreeLibraryAndExitThread(h: usize, code: u32) { crate::run::leave(code) }
     // As long as there's no registry, nothing is in it, which is what these say. `registry.rs` is asked first: once it has them, take these out.
     fn RegOpenKeyA(k: Handle, name: *const u8, out: *mut Handle) -> u32 { err::NOT_FOUND }
     fn RegOpenKeyExA(k: Handle, name: *const u8, o: u32, access: u32, out: *mut Handle) -> u32 { err::NOT_FOUND }

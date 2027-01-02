@@ -141,7 +141,8 @@ jobs:
           try vulkan $r vk.exe
           try d3d11 $r d3d11.exe
           try d3d9 $r d3d9.exe
-          try d3d12 $r d3d12.exe
+          # (its shader cache wants _fdopen, which comes with the registry and the rest of the C library: till then it's told to do without)
+          try d3d12 env VKD3D_SHADER_CACHE_PATH=0 $r d3d12.exe
           mkdir out; mv *.png *.txt out/; cd out; ls -l
           if [ "$GITHUB_REF_NAME" = hearth/exe-graphics ]; then git init -q; git config user.name Dragongamer9; git config user.email Dragongamer9@users.noreply.github.com; git add -A; git commit -qm "What Windows programs drew"; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-graphics-out; fi
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
