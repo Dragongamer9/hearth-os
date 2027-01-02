@@ -6,10 +6,11 @@ use crate::win::*;
 pub unsafe fn run(p: usize, h: usize, m: u32, a: usize, b: isize) -> isize { let f: extern "win64" fn(usize, u32, usize, isize) -> isize = std::mem::transmute(p); f(h, m, a, b) }
 
 /// What a program gets for a window procedure that's written for the other kind of letters: a number that CallWindowProc knows.
-const STAND: usize = 0xffff_0000_0000;
+/// (a small one: no function is there, also not in a 32 bit program)
+const STAND: usize = 0x8000;
 static STANDS: std::sync::Mutex<Vec<(usize, bool)>> = std::sync::Mutex::new(Vec::new());
 pub fn stand_in(p: usize, wide: bool) -> usize { let mut s = STANDS.lock().unwrap(); let i = s.iter().position(|x| *x == (p, wide)).unwrap_or_else(|| { s.push((p, wide)); s.len() - 1 }); STAND + i }
-pub fn real(p: usize, wide: bool) -> (usize, bool) { if p >= STAND { STANDS.lock().unwrap().get(p - STAND).copied().unwrap_or((0, wide)) } else { (p, wide) } }
+pub fn real(p: usize, wide: bool) -> (usize, bool) { if (STAND..65536).contains(&p) { STANDS.lock().unwrap().get(p - STAND).copied().unwrap_or((0, wide)) } else { (p, wide) } }
 
 /// Whether a list keeps texts, or only numbers its owner draws.
 fn texts(h: usize, combo: bool) -> bool { w(h, |w| if combo { w.style & 0x30 == 0 || w.style & 0x200 != 0 } else { w.style & 0x30 == 0 || w.style & 0x40 != 0 }).unwrap_or(true) }
@@ -95,8 +96,8 @@ pub fn w0(t: &str) -> Vec<u16> { let mut v = crate::win::w(t); v.push(0); v }
 unsafe fn wide_of(p: *const u16) -> Vec<u8> { wide(p).into_bytes() }
 
 win! {
-    fn CallWindowProcW(p: usize, h: usize, m: u32, a: usize, b: isize) -> isize { let (p, k) = real(p, true); call(p, k, true, h, m, a, b) }
-    fn CallWindowProcA(p: usize, h: usize, m: u32, a: usize, b: isize) -> isize { let (p, k) = real(p, false); call(p, k, false, h, m, a, b) }
+    fn CallWindowProcW(p: Back, h: usize, m: u32, a: usize, b: isize) -> isize { let (p, k) = real(p, true); call(p, k, true, h, m, a, b) }
+    fn CallWindowProcA(p: Back, h: usize, m: u32, a: usize, b: isize) -> isize { let (p, k) = real(p, false); call(p, k, false, h, m, a, b) }
     fn DefWindowProcA(h: usize, m: u32, a: usize, b: isize) -> isize { call(super::msg::DefWindowProcW as *const () as usize, true, false, h, m, a, b) }
     fn DefDlgProcA(h: usize, m: u32, a: usize, b: isize) -> isize { call(dialog::DefDlgProcW as *const () as usize, true, false, h, m, a, b) }
     fn SendDlgItemMessageW(d: usize, id: i32, m: u32, a: usize, b: isize) -> isize { super::msg::SendMessageW(dialog::GetDlgItem(d, id), m, a, b) }

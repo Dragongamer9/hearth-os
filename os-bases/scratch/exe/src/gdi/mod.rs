@@ -171,6 +171,8 @@ unsafe fn get_object(h: usize, n: i32, to: *mut u8, wide_ones: bool) -> i32 {
 }
 fn header(b: &Bits) -> Vec<u8> { let mut v = Vec::new(); for x in [40, b.w as u32, if b.step > 0 { -b.h } else { b.h } as u32, 1 | (b.bpp as u32) << 16, if b.five_six_five { 3 } else { 0 }, (draw::stride(b.w, b.bpp) * b.h as usize) as u32, 0, 0, 0, 0] { v.extend(x.to_le_bytes()); } v }
 
+/// A picture as it's copied: what it's like, then its pixels, the bottom row first.
+pub fn packed(b: &Bits) -> Vec<u8> { let c = Bits::new(b.w, b.h, 32, false, Vec::new(), true); for y in 0..b.h { for x in 0..b.w { c.set(x, y, b.get(x, y)); } } let mut v = header(&c); v.extend_from_slice(unsafe { std::slice::from_raw_parts(c.base as *const u8, draw::stride(c.w, 32) * c.h as usize) }); v }
 /// What BITMAPINFO says.
 pub struct Info { pub w: i32, pub h: i32, pub down: bool, pub bpp: u16, pub colors: Vec<u32>, pub five: bool, pub packed: u32, pub len: usize, size: usize }
 pub unsafe fn info(p: *const u8) -> Option<Info> {
@@ -728,11 +730,11 @@ win! {
     fn ExtTextOutW(h: usize, x: i32, y: i32, f: u32, r: *const Rect, t: *const u16, n: u32, dx: *const i32) -> i32 { text_out(h, x, y, f, r, slice(t, n as i32), dx) }
     fn ExtTextOutA(h: usize, x: i32, y: i32, f: u32, r: *const Rect, t: *const u8, n: u32, dx: *const i32) -> i32 { let v = letters(t, n as i32); text_out(h, x, y, f, r, &v, if v.len() == n as usize { dx } else { std::ptr::null() }) }
     fn PolyTextOutW(h: usize, p: *const u8, n: i32) -> i32 { for i in 0..n.max(0) as usize { let p = p.add(i * 56); ExtTextOutW(h, *(p as *const i32), *(p as *const i32).add(1), *(p as *const u32).add(6), p.add(28) as _, *(p.add(16) as *const usize) as _, *(p as *const u32).add(2), *(p.add(48) as *const usize) as _); } 1 }
-    fn EnumFontFamiliesExW(h: usize, lf: *const u8, f: usize, with: isize, flags: u32) -> i32 { let a = asked_w(lf); each_family(h, &a.name, a.charset, f, with, true) }
-    fn EnumFontFamiliesExA(h: usize, lf: *const u8, f: usize, with: isize, flags: u32) -> i32 { let a = asked_a(lf); each_family(h, &a.name, a.charset, f, with, false) }
-    fn EnumFontFamiliesW(h: usize, n: *const u16, f: usize, with: isize) -> i32 { each_family(h, &wide(n), 0, f, with, true) }
-    fn EnumFontFamiliesA(h: usize, n: *const u8, f: usize, with: isize) -> i32 { each_family(h, &narrow(n), 0, f, with, false) }
-    fn EnumFontsW(h: usize, n: *const u16, f: usize, with: isize) -> i32 { each_family(h, &wide(n), 0, f, with, true) }
+    fn EnumFontFamiliesExW(h: usize, lf: *const u8, f: Back, with: isize, flags: u32) -> i32 { let a = asked_w(lf); each_family(h, &a.name, a.charset, f, with, true) }
+    fn EnumFontFamiliesExA(h: usize, lf: *const u8, f: Back, with: isize, flags: u32) -> i32 { let a = asked_a(lf); each_family(h, &a.name, a.charset, f, with, false) }
+    fn EnumFontFamiliesW(h: usize, n: *const u16, f: Back, with: isize) -> i32 { each_family(h, &wide(n), 0, f, with, true) }
+    fn EnumFontFamiliesA(h: usize, n: *const u8, f: Back, with: isize) -> i32 { each_family(h, &narrow(n), 0, f, with, false) }
+    fn EnumFontsW(h: usize, n: *const u16, f: Back, with: isize) -> i32 { each_family(h, &wide(n), 0, f, with, true) }
 
     fn CreateRectRgn(l: i32, t: i32, r: i32, b: i32) -> usize { give(Obj::Region(region::of(Rect::new(l, t, r, b).sorted()))) }
     fn CreateRectRgnIndirect(r: *const Rect) -> usize { give(Obj::Region(region::of((*r).sorted()))) }

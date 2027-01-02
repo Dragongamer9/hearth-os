@@ -259,8 +259,8 @@ win! {
     fn LockResource(p: usize) -> usize { p }
     fn FreeResource(p: usize) -> i32 { 0 }
     fn SizeofResource(m: usize, n: usize) -> u32 { if n == 0 { return 0 } note_data(n).map_or(0, |d| d.1 as u32) }
-    fn EnumResourceNamesW(m: usize, k: *const u16, f: usize, with: isize) -> i32 { each_name(m, Named::w(k), f, with, true) }
-    fn EnumResourceNamesA(m: usize, k: *const u8, f: usize, with: isize) -> i32 { each_name(m, Named::a(k), f, with, false) }
+    fn EnumResourceNamesW(m: usize, k: *const u16, f: Back, with: isize) -> i32 { each_name(m, Named::w(k), f, with, true) }
+    fn EnumResourceNamesA(m: usize, k: *const u8, f: Back, with: isize) -> i32 { each_name(m, Named::a(k), f, with, false) }
     fn LoadStringW(m: usize, id: u32, to: *mut u16, n: i32) -> i32 { let Some(t) = string(m, id) else { if n > 0 { *to = 0; } return 0 }; if n == 0 { *(to as *mut usize) = t.as_ptr() as usize; return t.len() as i32 } super::convert::put_most(t, to, n as usize, true) as i32 }
     fn LoadStringA(m: usize, id: u32, to: *mut u8, n: i32) -> i32 { if n <= 0 { return 0 } *to = 0; let Some(t) = string(m, id) else { return 0 }; super::convert::put_most(String::from_utf16_lossy(t).as_bytes(), to, n as usize, true) as i32 }
     fn LoadIconW(m: usize, n: *const u16) -> usize { load_pic(m, Named::w(n), 0, 0, false, 0, false) }

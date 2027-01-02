@@ -54,6 +54,8 @@ pub fn post(h: usize, m: u32, a: usize, b: isize) -> bool {
     queue(t).add(|q| q.posted.push_back(Msg { h, m, a, b, time: now(), x: p.x, y: p.y, ..Msg::default() }));
     true
 }
+/// A timer of our own, that no window has: it comes as a message to none, with this number.
+pub fn own_timer(id: usize, ms: u32) { mine().add(|i| { i.timers.retain(|t| t.h != 0 || t.id != id); i.timers.push(Timer { h: 0, id, every: ms, next: now64() + ms as u64, call: 0 }); }); }
 /// A message made out of what the desktop said.
 pub fn made(h: usize, m: u32, a: usize, b: isize) { let p = input::cursor(); mine().inner.lock().unwrap().made.push_back(Msg { h, m, a, b, time: now(), x: p.x, y: p.y, ..Msg::default() }); }
 
@@ -157,7 +159,7 @@ unsafe fn get(to: *mut Msg, h: usize, least: u32, most: u32, take: bool, wait: b
     *to = m;
     Some(m)
 }
-unsafe fn dispatch(m: &Msg, wide: bool) -> isize {
+pub unsafe fn dispatch(m: &Msg, wide: bool) -> isize {
     if m.m == WM_TIMER && m.b != 0 { let f: extern "win64" fn(usize, u32, usize, u32) = std::mem::transmute(m.b); f(m.h, m.m, m.a, now()); return 0 }
     if m.h == 0 { return 0 }
     let mut a = m.a;
@@ -298,7 +300,7 @@ win! {
     fn AttachThreadInput(a: u32, b: u32, on: i32) -> i32 { 1 }
     fn IsGUIThread(make: i32) -> i32 { 1 }
 
-    fn SetTimer(h: usize, id: usize, ms: u32, call: usize) -> usize {
+    fn SetTimer(h: usize, id: usize, ms: u32, call: Back) -> usize {
         let t = if h == 0 { me() } else { match w(h, |w| w.thread) { Some(t) => t, None => { set_error(1400); return 0 } } };
         let ms = ms.clamp(10, 0x7fff_ffff);
         let q = queue(t);
@@ -311,10 +313,10 @@ win! {
         if h == 0 { id } else { id.max(1) }
     }
     fn KillTimer(h: usize, id: usize) -> i32 { let t = if h == 0 { me() } else { w(h, |w| w.thread).unwrap_or(me()) }; let q = queue(t); let mut i = q.inner.lock().unwrap(); let n = i.timers.len(); i.timers.retain(|t| t.h != h || t.id != id); (i.timers.len() != n) as i32 }
-    fn SetCoalescableTimer(h: usize, id: usize, ms: u32, call: usize, late: u32) -> usize { SetTimer(h, id, ms, call) }
+    fn SetCoalescableTimer(h: usize, id: usize, ms: u32, call: Back, late: u32) -> usize { SetTimer(h, id, ms, call) }
 
-    fn SetWindowsHookExW(kind: i32, call: usize, m: usize, t: u32) -> usize { if !matches!(kind, -1 | 2 | 3 | 4 | 5) { set_error(err::PARAMETER); return 0 } static NEXT: AtomicU32 = AtomicU32::new(1); let id = NEXT.fetch_add(1, SeqCst) as usize * 4 + 0x2_0000; HOOKS.lock().push(Hook { id, kind, call, thread: t }); id }
-    fn SetWindowsHookExA(kind: i32, call: usize, m: usize, t: u32) -> usize { SetWindowsHookExW(kind, call, m, t) }
+    fn SetWindowsHookExW(kind: i32, call: Back, m: usize, t: u32) -> usize { if !matches!(kind, -1 | 2 | 3 | 4 | 5) { set_error(err::PARAMETER); return 0 } static NEXT: AtomicU32 = AtomicU32::new(1); let id = NEXT.fetch_add(1, SeqCst) as usize * 4 + 0x2_0000; HOOKS.lock().push(Hook { id, kind, call, thread: t }); id }
+    fn SetWindowsHookExA(kind: i32, call: Back, m: usize, t: u32) -> usize { SetWindowsHookExW(kind, call, m, t) }
     fn UnhookWindowsHookEx(h: usize) -> i32 { let mut a = HOOKS.lock(); let n = a.len(); a.retain(|x| x.id != h); (a.len() != n) as i32 }
     fn CallNextHookEx(h: usize, code: i32, a: usize, b: isize) -> isize { let id = IN.with(|i| i.get()); let Some(k) = ({ let x = HOOKS.lock(); let k = x.iter().find(|x| x.id == id).map(|x| x.kind); k }) else { return 0 }; hook(k, id, code, a, b) }
     fn CallMsgFilterW(m: *const Msg, code: i32) -> i32 { hook_filter(code, &*m) as i32 }

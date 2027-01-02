@@ -5,7 +5,7 @@ on:
   push:
     branches: ['hearth/exe-*']
     paths: ['os-bases/scratch/exe/**', '.github/workflows/scratch-exe.yml']
-permissions: { contents: read }
+permissions: { contents: write }
 concurrency: { group: "scratch-exe-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   exe:
@@ -13,14 +13,16 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb libxkbcommon-dev fonts-inter fonts-liberation fonts-noto-core fontconfig sway grim pkg-config >/dev/null
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/exe/target, key: "exe-${{ github.sha }}", restore-keys: "exe-" }
       - name: Build and its own tests
         id: build
         run: |
           say() { grep -A11 '^error\|panicked at\|FAILED\|^warning: unused' "$1" | head -c 28000 | split -C 3400 -d - /tmp/p.; for p in $(ls /tmp/p.* 2>/dev/null | head -9); do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' "$p" | sed 's/^/::error title=Windows programs::/'; echo; done; }
           cd os-bases/scratch/exe
-          cargo build --release > /tmp/b.log 2>&1 || { say /tmp/b.log; exit 1; }
-          cargo test > /tmp/t.log 2>&1 || { say /tmp/t.log; exit 1; }
+          mkdir -p /tmp/out; cargo build --release > /tmp/b.log 2>&1 || { cp /tmp/b.log /tmp/out/build.txt; say /tmp/b.log; exit 1; }; cp /tmp/b.log /tmp/out/build.txt
+          cargo test > /tmp/t.log 2>&1 || { cp /tmp/t.log /tmp/out/tests.txt; say /tmp/t.log; exit 1; }
           grep -h '^test result' /tmp/t.log | sed 's/^/::notice title=Tests::/'
       - name: Real programs
         run: |
@@ -39,8 +41,8 @@ jobs:
           # (new memory is full of rubbish here: what counts on it being empty is found at once, not now and then)
           fresh; said=$(MALLOC_PERTURB_=165 timeout 20 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || { bad="$bad rubbish"; echo "::error title=all.exe with rubbish in new memory ended with $c::$(one <<<"$said")"; fresh; export MALLOC_PERTURB_=165; where $r all.exe one "two words" 'say "hi"'; unset MALLOC_PERTURB_; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
-          said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
-          $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
+          said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "PaintDesktop (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
+          $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 PaintDesktop" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
           said=$(timeout 20 $r crash.exe 2>&1); [ $? = 5 ] && grep -q "before" <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || { bad="$bad crash"; echo "::error title=crash.exe::$(one <<<"$said")"; }
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || { bad="$bad plus"; echo "::error title=plus.exe ended with $c::$(one <<<"$said")"; $r --can plus.exe | one | sed 's/^/::error title=plus.exe asks for::/'; echo; }
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || { bad="$bad throw"; echo "::error title=C++ that throws ended with $c::$(one <<<"$said")"; }
@@ -107,3 +109,9 @@ jobs:
           else echo "::notice title=7zr.exe::the site doesn't answer: not tried"; fi
           curl -fsSL -m 60 -o setup.exe https://www.7-zip.org/a/7z2301.exe && echo "::notice title=7-Zip's own 32 bit installer still needs::$($r --can setup.exe 2>&1 | head -90 | tr '\n' ',')"
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+      # Pictures and logs, to be looked at: on a branch of their own, which holds only the newest.
+      - name: Out
+        if: ${{ always() && github.ref == 'refs/heads/hearth/exe-windows' }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-windows-out

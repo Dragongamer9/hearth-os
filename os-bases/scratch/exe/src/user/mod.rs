@@ -4,6 +4,7 @@
 pub mod button;
 pub mod clip;
 pub mod combo;
+pub mod common;
 pub mod convert;
 pub mod desk;
 pub mod dialog;
@@ -164,7 +165,6 @@ pub unsafe fn create(mut c: Create) -> usize {
     let Some(class) = class_named(&c.class, c.inst) else { set_error(1407); return 0 };
     let child = c.style & (WS_CHILD | WS_POPUP) == WS_CHILD;
     if child && !w(c.parent, |_| ()).is_some() { set_error(if c.parent == 0 { 1406 } else { 1400 }); return 0 }
-    if !child && !desk::there() { no_desktop(); }
     let (sw, sh) = look::screen();
     if c.style & WS_CAPTION == WS_CAPTION || c.style & (WS_CHILD | WS_POPUP) == 0 { c.style |= WS_CLIPSIBLINGS; }
     if c.style & (WS_CHILD | WS_POPUP) == 0 { c.style |= WS_CAPTION; }
@@ -204,7 +204,7 @@ pub unsafe fn create(mut c: Create) -> usize {
     if exists(h) { h } else { 0 }
 }
 fn w16(t: &str) -> Vec<u16> { crate::win::w(t) }
-fn no_desktop() { static ONCE: std::sync::Once = std::sync::Once::new(); ONCE.call_once(|| eprintln!("There's no desktop here to show its windows on.")); }
+fn no_desktop() -> ! { eprintln!("There's no desktop here to show its windows on."); run::end(1) }
 pub fn exists(h: usize) -> bool { us(|u| u.wins.get(&h).is_some_and(|w| !w.dying)) }
 pub fn pack(x: i32, y: i32) -> isize { ((y as u32 & 0xffff) << 16 | x as u32 & 0xffff) as i32 as isize }
 pub fn unpack(l: isize) -> Point { Point { x: l as i16 as i32, y: (l >> 16) as i16 as i32 } }
@@ -314,6 +314,7 @@ fn limits_told(h: usize) {
 
 /// Puts a window that's visible on the desktop.
 fn open(h: usize) {
+    if !desk::there() { no_desktop() }
     let (sw, sh) = look::screen();
     let Some((top, kind)) = us(|u| {
         let w = u.wins.get(&h)?;
@@ -403,6 +404,5 @@ pub unsafe fn sized(h: usize, cw: i32, ch: i32, serial: u32, states: u32) {
 pub fn title_changed(h: usize) { if let Some(t) = w(h, |w| (w.open && !w.popup).then(|| String::from_utf16_lossy(&w.text))).flatten() { desk::tell(Do::Title(h, t)); } }
 
 /// Every function here, by name.
-pub fn find(name: &str) -> Option<usize> {
-    misc::find(name).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name))
-}
+pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)) }

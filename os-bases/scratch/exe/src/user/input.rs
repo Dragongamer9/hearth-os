@@ -1,14 +1,12 @@
 //! Mouse and keys, which window gets them, and which one is in front.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::collections::HashMap;
 
 use super::{desk, exists, look, me, menu, misc, msg::{self, Raw}, n::*, pack, paint, res, top_of, us, w, Lock};
 use crate::{gdi::region::Point, path, win::*};
 
 struct Mouse { at: Point, keys: [u8; 256], last: (usize, u32, u32, Point), over: usize, watch: Option<(usize, u32, u32, u32)>, cursor: usize, hidden: i32, alone: u32, cues: bool, text: Option<HashMap<u32, String>> }
 static M: Lock<Mouse> = Lock::new(Mouse { at: Point { x: 0, y: 0 }, keys: [0; 256], last: (0, 0, 0, Point { x: 0, y: 0 }), over: 0, watch: None, cursor: 0, hidden: 0, alone: 0, cues: false, text: None });
-/// Files that were dropped on a window, until it has looked at them.
-pub static DROPPED: Mutex<Vec<(usize, Point, Vec<String>)>> = Mutex::new(Vec::new());
 
 pub fn cursor() -> Point { M.lock().at }
 pub fn cues() -> bool { M.lock().cues }
@@ -118,12 +116,13 @@ pub unsafe fn turn(h: usize, r: Raw) {
             let Some((l, t)) = w(h, |w| (w.rect.l, w.rect.t + w.cap)) else { return };
             let p = Point { x: l + x, y: t + y };
             let new = { let mut m = M.lock(); let over = m.over; std::mem::replace(&mut m.at, p) != p || over == 0 };
-            if new { mouse(h, WM_MOUSEMOVE, 0); }
+            if new { mouse(h, WM_MOUSEMOVE, 0); super::common::mouse_moved(false); }
         }
         Raw::Left => { let was = std::mem::take(&mut M.lock().over); leave(was, 0); if menu::on() { msg::made(menu::MENU, WM_MOUSELEAVE, 0, 0); } }
         Raw::Button(b, down) => {
             let (vk, m, more) = match b { 0x110 => (1, WM_LBUTTONDOWN, 0), 0x111 => (2, WM_RBUTTONDOWN, 0), 0x112 => (4, WM_MBUTTONDOWN, 0), 0x113 => (5, WM_XBUTTONDOWN, 1), 0x114 => (6, WM_XBUTTONDOWN, 2), _ => return };
             { let mut k = M.lock(); k.keys[vk] = if down { 0x80 | (k.keys[vk] & 1 ^ 1) } else { k.keys[vk] & 1 }; k.alone = 0; }
+            if down { super::common::mouse_moved(true); }
             mouse(h, if down { m } else { m + 1 }, more);
         }
         Raw::Wheel(by, across) => {
@@ -194,7 +193,7 @@ pub unsafe fn turn(h: usize, r: Raw) {
             under(h, p, &mut all);
             let Some(to) = all.into_iter().find(|h| w(*h, |w| w.ex & WS_EX_ACCEPTFILES != 0).unwrap_or(false)) else { return };
             let o = super::origin(to);
-            let id = { let mut d = DROPPED.lock().unwrap(); let id = 0x5_0000 + (msg::now() as usize & 0xffff) * 4; d.push((id, Point { x: p.x - o.x, y: p.y - o.y }, files.iter().map(|f| path::show(f)).collect())); id };
+            let id = crate::shell::drop_list(&files.iter().map(|f| path::show(f)).collect::<Vec<_>>(), Point { x: p.x - o.x, y: p.y - o.y });
             msg::post(to, WM_DROPFILES, id, 0);
         }
         Raw::Copied => super::clip::changed(),

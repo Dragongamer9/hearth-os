@@ -76,7 +76,7 @@ struct Out { mode: (i32, i32), logical: (i32, i32), scale: i32 }
 
 struct St {
     qh: QueueHandle<St>, compositor: Option<wl_compositor::WlCompositor>, shm: Option<wl_shm::WlShm>, base: Option<XdgWmBase>, decos: Option<ZxdgDecorationManagerV1>, fracs: Option<WpFractionalScaleManagerV1>, views: Option<WpViewporter>, shapes: Option<WpCursorShapeManagerV1>, outs: Option<ZxdgOutputManagerV1>, datas: Option<wl_data_device_manager::WlDataDeviceManager>,
-    seat: Option<wl_seat::WlSeat>, pointer: Option<wl_pointer::WlPointer>, shaper: Option<WpCursorShapeDeviceV1>, device: Option<wl_data_device::WlDataDevice>, outputs: HashMap<u32, (wl_output::WlOutput, Out)>,
+    seat: Option<wl_seat::WlSeat>, pointer: Option<wl_pointer::WlPointer>, keyboard: Option<wl_keyboard::WlKeyboard>, finger: Option<wl_touch::WlTouch>, shaper: Option<WpCursorShapeDeviceV1>, device: Option<wl_data_device::WlDataDevice>, outputs: HashMap<u32, (wl_output::WlOutput, Out)>,
     all: Vec<Sfc>, over: usize, enter: u32, pressed: u32, last: u32, keys_to: usize, wheel: (f64, f64), at: (f64, f64), touch: Option<i32>,
     cursor_surface: Option<wl_surface::WlSurface>, cursor_buf: Option<Buf>, cursor: Cursor,
     ctx: xkb::Context, keys: Option<xkb::State>, compose: Option<xkb::compose::State>, rate: (i32, i32), again: Option<(u32, Instant)>,
@@ -344,7 +344,7 @@ fn run(rx: mpsc::Receiver<Do>, bell: i32, told: mpsc::Sender<Info>) {
     let mut q = conn.new_event_queue::<St>();
     let qh = q.handle();
     let _registry = conn.display().get_registry(&qh, ());
-    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, shaper: None, device: None, outputs: HashMap::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, offers: Vec::new(), selection: None, source: None, drag: None };
+    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, keyboard: None, finger: None, shaper: None, device: None, outputs: HashMap::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, offers: Vec::new(), selection: None, source: None, drag: None };
     if q.roundtrip(&mut st).is_err() || st.compositor.is_none() || st.base.is_none() { return }
     if let Some(m) = &st.outs { for (n, (o, _)) in &st.outputs { m.get_xdg_output(o, &qh, *n); } }
     if let (Some(m), Some(s)) = (&st.datas, &st.seat) { st.device = Some(m.get_data_device(s, &qh, ())); }
@@ -483,9 +483,10 @@ impl Dispatch<wl_callback::WlCallback, usize> for St {
 impl Dispatch<wl_seat::WlSeat, ()> for St {
     fn event(st: &mut Self, s: &wl_seat::WlSeat, e: wl_seat::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
         let wl_seat::Event::Capabilities { capabilities: WEnum::Value(c) } = e else { return };
-        if c.contains(wl_seat::Capability::Pointer) && st.pointer.is_none() { let p = s.get_pointer(qh, ()); st.shaper = st.shapes.as_ref().map(|m| m.get_pointer(&p, qh, ())); st.pointer = Some(p); }
-        if c.contains(wl_seat::Capability::Keyboard) { s.get_keyboard(qh, ()); }
-        if c.contains(wl_seat::Capability::Touch) { s.get_touch(qh, ()); }
+        // (what was unplugged is let go of, or a new one would speak twice)
+        match (c.contains(wl_seat::Capability::Pointer), st.pointer.is_some()) { (true, false) => { let p = s.get_pointer(qh, ()); st.shaper = st.shapes.as_ref().map(|m| m.get_pointer(&p, qh, ())); st.pointer = Some(p); } (false, true) => { if let Some(x) = st.shaper.take() { x.destroy(); } if let Some(p) = st.pointer.take() { if p.version() >= 3 { p.release(); } } st.enter = 0; } _ => {} }
+        match (c.contains(wl_seat::Capability::Keyboard), st.keyboard.is_some()) { (true, false) => st.keyboard = Some(s.get_keyboard(qh, ())), (false, true) => { if let Some(k) = st.keyboard.take() { if k.version() >= 3 { k.release(); } } st.again = None; } _ => {} }
+        match (c.contains(wl_seat::Capability::Touch), st.finger.is_some()) { (true, false) => st.finger = Some(s.get_touch(qh, ())), (false, true) => { if let Some(t) = st.finger.take() { if t.version() >= 3 { t.release(); } } } _ => {} }
     }
 }
 impl Dispatch<wl_pointer::WlPointer, ()> for St {
