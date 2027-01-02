@@ -1,6 +1,6 @@
 //! oleaut32's texts and values: what programs hand each other when they use COM's ways of writing things down.
 
-use crate::{k32, win::*};
+use crate::k32;
 
 // A BSTR: its length in bytes is in the 4 before it, and it ends with a 0 that isn't counted.
 unsafe fn text(from: *const u8, n: usize) -> usize {

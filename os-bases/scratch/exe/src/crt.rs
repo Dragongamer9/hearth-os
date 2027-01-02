@@ -447,7 +447,7 @@ mod main {
     fn rewind(f: usize) { seek(f, 0, 0); clearerr(f) }
     fn setvbuf(f: usize, b: usize, m: i32, n: usize) -> i32 { if m == 4 { on(f, (), |s| s.screen = true); } 0 }
     fn setbuf(f: usize, b: usize) { if b == 0 { on(f, (), |s| s.screen = true); } }
-    fn _fileno(f: usize) -> i32 { (0..3).find(|i| f == std_stream(i)).map_or_else(|| on(f, -1, |s| s.file.as_raw_fd()), |i| i as i32) }
+    fn _fileno(f: usize) -> i32 { (0..3).find(|i| f == std_stream(*i)).map_or_else(|| on(f, -1, |s| s.file.as_raw_fd()), |i| i as i32) }
     fn _isatty(n: i32) -> i32 { if libc::isatty(n) == 1 { 64 } else { 0 } }
     fn _setmode(n: i32, m: i32) -> i32 { if (0..3).contains(&n) { on(std_stream(n as usize), (), |s| s.text = m & 0x8000 == 0); } 0x4000 }
     fn _get_osfhandle(n: i32) -> isize { if (0..3).contains(&n) { (n as isize + 1) * 4 } else { -1 } }
