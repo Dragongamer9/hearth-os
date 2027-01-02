@@ -152,8 +152,7 @@ impl St {
                 t.set_title(title);
                 t.set_app_id(app_id());
                 if let Some(p) = self.all.iter().find(|s| s.top.hwnd == parent).and_then(|s| s.toplevel.as_ref()) { t.set_parent(Some(p)); }
-                t.set_min_size(log(least.0), log(least.1));
-                t.set_max_size(log(most.0), log(most.1));
+                limit(&t, [log(least.0), log(least.1)], [log(most.0), log(most.1)]);
                 if let Some(d) = &self.decos { let d = d.get_toplevel_decoration(&t, qh, ()); d.set_mode(if framed { zxdg_toplevel_decoration_v1::Mode::ServerSide } else { zxdg_toplevel_decoration_v1::Mode::ClientSide }); s.deco = Some(d); }
                 if big { t.set_maximized(); }
                 if full { t.set_fullscreen(None); }
@@ -300,7 +299,7 @@ impl St {
             Do::Open(t, k) => self.open(t, k),
             Do::Close(h) => self.close(h),
             Do::Title(h, t) => if let Some(t2) = self.of(h).and_then(|s| s.toplevel.as_ref()) { t2.set_title(t); },
-            Do::Limits(h, a, b) => if let Some(s) = self.of(h) { let k = s.top.scale.load(Relaxed) as f64 / 120.0; let l = |v: i32| (v as f64 / k).round() as i32; if let Some(t) = &s.toplevel { t.set_min_size(l(a.0), l(a.1)); t.set_max_size(l(b.0), l(b.1)); } },
+            Do::Limits(h, a, b) => if let Some(s) = self.of(h) { let k = s.top.scale.load(Relaxed) as f64 / 120.0; let l = |v: i32| (v as f64 / k).round() as i32; if let Some(t) = &s.toplevel { limit(t, [l(a.0), l(a.1)], [l(b.0), l(b.1)]); } },
             Do::Big(h, on) => if let Some(t) = self.of(h).and_then(|s| s.toplevel.as_ref()) { if on { t.set_maximized() } else { t.unset_maximized() } },
             Do::Full(h, on) => if let Some(t) = self.of(h).and_then(|s| s.toplevel.as_ref()) { if on { t.set_fullscreen(None) } else { t.unset_fullscreen() } },
             Do::Small(h) => if let Some(t) = self.of(h).and_then(|s| s.toplevel.as_ref()) { t.set_minimized(); },
@@ -461,6 +460,12 @@ impl Buf {
 }
 
 /// What the desktop knows the program by: its icon and its place on the bar.
+/// The least and the most a window can be. (the desktop closes a program that says less than nothing, or a most below its least; 0 is "no limit")
+fn limit(t: &XdgToplevel, least: [i32; 2], most: [i32; 2]) {
+    let a = least.map(|v| v.max(0));
+    t.set_min_size(a[0], a[1]);
+    t.set_max_size(if most[0] > 0 { most[0].max(a[0]) } else { 0 }, if most[1] > 0 { most[1].max(a[1]) } else { 0 });
+}
 pub fn app_id() -> String { std::env::var("BRACKHORN_APP_ID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| format!("windows.{}", crate::run::about().file.file_stem().unwrap_or_default().to_string_lossy().to_lowercase().replace(' ', "-"))) }
 
 fn receive(o: &wl_data_offer::WlDataOffer, mime: String, then: impl FnOnce(Option<Vec<u8>>) + Send + 'static) {

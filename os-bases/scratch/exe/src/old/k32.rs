@@ -15,6 +15,8 @@ pub const NOT_SAME: &[&str] = &[
 pub const NOT_YET: &[&str] = &[
     // (the C library's own lists of times)
     "_Gettnames", "_W_Gettnames",
+    // (tells of memory with the 64 bit struct)
+    "VirtualQueryEx",
 ];
 
 pub fn raw(n: &str) -> Option<(Raw, u32)> {

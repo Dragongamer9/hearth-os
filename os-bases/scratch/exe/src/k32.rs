@@ -561,7 +561,6 @@ win! {
     fn FreeLibrary(h: usize) -> i32 { 1 }
     fn DisableThreadLibraryCalls(h: usize) -> i32 { 1 }
     fn GetProcAddress(h: usize, n: *const u8) -> usize { function(h, n) }
-    fn SetDllDirectoryW(n: *const u16) -> i32 { 1 }
     fn SetDefaultDllDirectories(f: u32) -> i32 { 1 }
     fn EncodePointer(p: usize) -> usize { p }
     fn DecodePointer(p: usize) -> usize { p }

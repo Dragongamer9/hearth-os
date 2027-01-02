@@ -24,6 +24,7 @@ mod fmt;
 mod games;
 mod gdi;
 mod k32;
+mod modern;
 mod more;
 mod net;
 mod old;

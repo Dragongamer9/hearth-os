@@ -270,6 +270,7 @@ fn way(name: &str) -> Option<Way> {
         // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
         .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
         .or_else(|| same(name, crate::secure::sig(name), true))
+        .or_else(|| if k32::NOT_YET.contains(&name) { None } else { same(name, crate::modern::sig(name), true).or_else(|| same(name, crate::modern::c::sig(name), false)) })
         .or_else(|| same(name, crate::crt::sig(name), false))
         .or_else(|| same(name, crate::games::sig(name).or_else(|| crate::devices::sig(name)), !crate::games::CALLER_CLEANS.contains(&name)))
         .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::fds::sig(name).or_else(|| crate::crt_more::sig(name)), false) })
@@ -283,7 +284,7 @@ pub fn by_number(dll: &str, n: u16) -> Option<&'static str> {
     let list: &[(u16, &str)] = match dll {
         "comctl32" => &[(6, "CreateStatusWindowA"), (17, "InitCommonControls"), (380, "LoadIconMetric"), (381, "LoadIconWithScaleDown"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc")],
         // (the old one has the same numbers for the same ones)
-        "ws2_32" | "wsock32" => &[(1, "accept"), (2, "bind"), (3, "closesocket"), (4, "connect"), (5, "getpeername"), (6, "getsockname"), (7, "getsockopt"), (8, "htonl"), (9, "htons"), (10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa"), (13, "listen"), (14, "ntohl"), (15, "ntohs"), (16, "recv"), (17, "recvfrom"), (18, "select"), (19, "send"), (20, "sendto"), (21, "setsockopt"), (22, "shutdown"), (23, "socket"), (51, "gethostbyaddr"), (52, "gethostbyname"), (53, "getprotobyname"), (54, "getprotobynumber"), (55, "getservbyname"), (56, "getservbyport"), (57, "gethostname"), (111, "WSAGetLastError"), (112, "WSASetLastError"), (115, "WSAStartup"), (116, "WSACleanup"), (151, "__WSAFDIsSet")],
+        "ws2_32" | "wsock32" => &[(1, "accept"), (2, "bind"), (3, "closesocket"), (4, "connect"), (5, "getpeername"), (6, "getsockname"), (7, "getsockopt"), (8, "htonl"), (9, "htons"), (10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa"), (13, "listen"), (14, "ntohl"), (15, "ntohs"), (16, "recv"), (17, "recvfrom"), (18, "select"), (19, "send"), (20, "sendto"), (21, "setsockopt"), (22, "shutdown"), (23, "socket"), (51, "gethostbyaddr"), (52, "gethostbyname"), (53, "getprotobyname"), (54, "getprotobynumber"), (55, "getservbyname"), (56, "getservbyport"), (57, "gethostname"), (103, "WSAAsyncGetHostByName"), (108, "WSACancelAsyncRequest"), (111, "WSAGetLastError"), (112, "WSASetLastError"), (115, "WSAStartup"), (116, "WSACleanup"), (151, "__WSAFDIsSet")],
         _ => &[],
     };
     list.iter().find(|x| x.0 == n).map(|x| x.1).or_else(|| crate::com::numbered(dll, n))

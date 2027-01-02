@@ -329,7 +329,12 @@ win! {
         match how {
             0 | 4 => (1..128).find(|k| key(*k, 0, false).2 == c || matches!((c, k), (0xa0, 42) | (0xa1, 54) | (0xa2, 29) | (0xa4, 56))).map_or(0, |k| key(k, 0, false).0),
             1 | 3 => (1..128).map(|k| key(k, 0, false)).find(|k| k.0 == c & 0xff && k.1 == (c & 0xe000 != 0)).map_or(0, |k| k.2),
-            2 => match c { 0x30..=0x39 | 0x41..=0x5a => c, _ => desk::LETTERS.lock().unwrap().iter().find(|l| !l.2 && key(l.1, 0, false).2 == c).map_or(0, |l| l.0.to_ascii_uppercase() as u32) },
+            2 => match c {
+                8 | 9 | 13 | 27 | 32 | 0x30..=0x39 | 0x41..=0x5a => c,
+                // (the keys beside the others: digits, then * + - . /)
+                0x60..=0x69 => c - 0x30,
+                0x6a | 0x6b | 0x6d..=0x6f => c - 0x40,
+                _ => desk::LETTERS.lock().unwrap().iter().find(|l| !l.2 && key(l.1, 0, false).2 == c).map_or(0, |l| l.0.to_ascii_uppercase() as u32) },
             _ => 0,
         }
     }

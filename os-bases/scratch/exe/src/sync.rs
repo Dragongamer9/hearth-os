@@ -128,6 +128,18 @@ pub unsafe fn until_woken(c: *const AtomicU32, was: u32, ms: u32) -> i32 { if na
 fn event(by_hand: bool, on: bool, name: String) -> Handle { k32::named(name, || Thing::Event { by_hand, on: Mutex::new(on) }) }
 fn lock(mine: bool, name: String) -> Handle { k32::named(name, || Thing::Lock(Mutex::new(if mine { (me(), 1) } else { (0, 0) }))) }
 fn count(n: i32, most: i32, name: String) -> Handle { k32::named(name, || Thing::Count(Mutex::new((n, most)))) }
+/// Something that's done once (INIT_ONCE, as long as an address): 0 not yet, 1 somebody is at it, and after that what came of it, with 2 in its two lowest bits.
+/// Nothing when it's ours to do now.
+unsafe fn once(o: *mut AtomicU32, wait: bool) -> Option<usize> {
+    loop {
+        match (*o).compare_exchange(0, 1, SeqCst, SeqCst) {
+            Ok(_) => return None,
+            Err(v) if v & 3 == 2 => return Some(crate::com::word(o as usize) & !3),
+            Err(v) => if wait { nap(&*o, v, None); } else { return Some(0) },
+        }
+    }
+}
+unsafe fn once_done(o: *mut AtomicU32, with: Option<usize>) { if !crate::old::on() { *(o as *mut u32).add(1) = with.map_or(0, |w| (w as u64 >> 32) as u32); } (*o).store(with.map_or(0, |w| w as u32 & !3 | 2), SeqCst); wake(o, i32::MAX); }
 
 win! {
     fn InitializeCriticalSection(s: *mut Section) { begin(s) }
@@ -156,13 +168,25 @@ win! {
         r
     }
     fn InitOnceExecuteOnce(o: *mut AtomicU32, f: extern "win64" fn(*mut AtomicU32, usize, *mut usize) -> i32, with: usize, out: *mut usize) -> i32 {
-        loop {
-            match (*o).compare_exchange(0, 1, SeqCst, SeqCst) {
-                Ok(_) => { let r = f(o, with, out); (*o).store(if r != 0 { 2 } else { 0 }, SeqCst); wake(o, i32::MAX); return r }
-                Err(facts::ERROR_FILE_NOT_FOUND) => return 1,
-                Err(v) => { nap(&*o, v, None); }
-            }
+        match once(o, true) {
+            Some(had) => { if !out.is_null() { *out = had; } 1 }
+            None => { let r = f(o, with, out); once_done(o, (r != 0).then(|| if out.is_null() { 0 } else { crate::com::word(out as usize) })); r }
         }
+    }
+    fn InitOnceInitialize(o: *mut AtomicU32) { once_done(o, None) }
+    // flags: 1 only asks whether it's done, 2 lets several do it at once and the first to be done wins
+    fn InitOnceBeginInitialize(o: *mut AtomicU32, f: u32, open: *mut i32, out: *mut usize) -> i32 {
+        let done = (*o).load(SeqCst) & 3 == 2;
+        if !done && f & 1 != 0 { set_error(31); return 0 }
+        if !done && f & 2 != 0 { *open = 1; return 1 }
+        match once(o, true) { Some(had) => { *open = 0; if !out.is_null() { *out = had; } } None => *open = 1 }
+        1
+    }
+    fn InitOnceComplete(o: *mut AtomicU32, f: u32, with: usize) -> i32 {
+        if f & 4 != 0 { once_done(o, None); return 1 }
+        if f & 2 != 0 && once(o, false).is_some() { set_error(31); return 0 }
+        once_done(o, Some(with));
+        1
     }
     fn WaitOnAddress(a: *const AtomicU32, than: *const u32, size: usize, ms: u32) -> i32 {
         // (Linux waits for four bytes that begin at a whole four: a smaller one is part of them, of a bigger one the first half is looked at)

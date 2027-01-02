@@ -2,8 +2,10 @@
 # asked.sh RUNNER FOLDER   what modern games, their engines and what they bring along ask Windows for that isn't here yet, the most asked first.
 # They're only looked at (--can), never run, and nothing of them is kept.
 r=$1; cd "$2"; here=$(cd "$(dirname "$0")" && pwd); mkdir -p asked; cd asked; G=https://github.com; : > all.txt
+# (not Windows' own, or finished ones of somebody else's that come with the system)
+theirs='sdl2|openal32|lib.*|msvcp.*|qt5.*|concrt140|lua51|glew32|mpg123|amd_.*|ffmpeg|dxgi|d3d[0-9]*|d3dcompiler_47|love|zlib1|xe.*|steam_api64'
 # NAME ADDRESS FILES...   (each name is counted once, however many of its .dlls ask for the same)
-look() { n=$1; u=$2; shift 2; for f in "$@"; do t=$n-$(basename "$f" | tr ' ' '_'); [ -s "$t" ] || python3 "$here/piece.py" "$u" "$f" "$t" - 2>&1 | tail -1; [ ! -s "$t" ] || "$r" --can "$t" 2>&1 | grep -v '^everything' | sed "s#^#$n $t #" >> all.txt; done; }
+look() { n=$1; u=$2; shift 2; for f in "$@"; do t=$n-$(basename "$f" | tr ' ' '_'); [ -s "$t" ] || python3 "$here/piece.py" "$u" "$f" "$t" - 2>&1 | tail -1; [ ! -s "$t" ] || "$r" --can "$t" 2>&1 | grep -v '^everything' | grep -viE "^($theirs) " | sed "s#^#$n $t #" >> all.txt; done; }
 K=SuperTuxKart-1.4-win/stk-code/build-x86_64/bin; L=love-11.5-win64
 look gzdoom $G/ZDoom/gzdoom/releases/download/g4.12.2/gzdoom-4-12-2-windows.zip gzdoom.exe &
 look taisei $G/taisei-project/taisei/releases/download/v1.4.2/Taisei-1.4.2-windows-x86_64.zip taisei.exe ANGLE/libEGL.dll ANGLE/libGLESv2.dll &

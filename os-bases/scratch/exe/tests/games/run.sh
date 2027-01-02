@@ -30,6 +30,8 @@ more) dooms
   get taisei.zip ce78461fc535095c4e3e0a9be89b659fe0bd18a28c6e023e3c0c63a65aea2586 $G/taisei-project/taisei/releases/download/v1.4.2/Taisei-1.4.2-windows-x86_64.zip && unzip -qo taisei.zip -d taisei && rm taisei.zip
   get unity.zip a2584d57e7d9b0ba3cdde9b75b0db2a818b5327af657b2833c03759148fe557e $G/Interkarma/daggerfall-unity/releases/download/v1.1.1/dfu_windows_64bit-v1.1.1.zip && unzip -qo unity.zip -d unity
   get jumpy.zip fe5bb3e70d1f1a5083e3e8e21ae0dc33ed3d5b3335e8efae72d1f6e2655e14e1 $G/fishfolk/jumpy/releases/download/v0.12.2/jumpy-v0.12.2-x86_64-pc-windows-msvc.zip && unzip -qo jumpy.zip -d jumpy
+  # (what a program asks for to turn its HLSL into what a card runs: Microsoft's own, which games bring along, out of Electron's)
+  [ -s jumpy/jumpy-v0.12.2/d3dcompiler_47.dll ] || python3 "$here/piece.py" $G/electron/electron/releases/download/v33.2.0/electron-v33.2.0-win32-x64.zip d3dcompiler_47.dll jumpy/jumpy-v0.12.2/d3dcompiler_47.dll af7b99be1b8770c0e4d18e43b04e81d11bdeb667fa6b07ade7a88f4c5676bf9a
   # Godot makes a Windows game of a project on any system: its own finished .exe, and beside it the game's things in a .pck.
   get godot.zip 6bcc59dfd1d670e918c77eae06e82b9dc5699de13d353dc3a4b3b6b307b6dc06 ${GODOT}_linux.x86_64.zip && get shooter.tgz ca318b98891362aba3c5f47ac28f4196d5038ed3e0827a65ebe6cf7c74f60a41 $G/KenneyNL/Starter-Kit-FPS/archive/185fd2326d74a5cf858cffc616f87cf9696f9cc0.tar.gz && { [ -s godot.exe ] || python3 "$here/piece.py" ${GODOT}_export_templates.tpz templates/windows_release_x86_64.exe godot.exe f9cb815a32a1ae3a73ad8699ed2b068cb76fe01636d7e8538243056fac05f37b; } && {
     unzip -qo godot.zip; mkdir -p shooter shooter-from; tar xzf shooter.tgz -C shooter-from --strip-components=1

@@ -54,6 +54,13 @@ class Game:
         if not self.w:
             self.bad("there's no window")
             self.where()
+            if (self.p.poll() or 0) < 0:
+                # It crashed: once more, watched.
+                with open(f"{out}/{name}-crash.txt", "w") as f:
+                    subprocess.run(["timeout", "90", "gdb", "-batch", "-nx", "-ex", "set width 220", "-ex", "handle SIGSEGV SIG32 SIG33 SIG34 SIG35 SIG36 SIG37 SIG38 SIG39 nostop noprint pass", "-ex", "run", "-ex", "bt 40", "-ex", "info registers", "-ex", "info proc mappings", "--args", *([runner] if runner else []), f"{folder}/{exe}", *args], stdout=f, stderr=f, stdin=subprocess.DEVNULL, cwd=os.path.dirname(f"{folder}/{exe}"), env={**os.environ, **env})
+                with open(f"{out}/{name}-calls.txt", "w") as f:
+                    r = subprocess.run(["timeout", "60", *([runner] if runner else []), f"{folder}/{exe}", *args], capture_output=True, cwd=os.path.dirname(f"{folder}/{exe}"), env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "1"})
+                    f.write((r.stdout + r.stderr)[-60000:].decode(errors="replace"))
         time.sleep(3)
         self.w = window(title) or self.w
 
@@ -194,7 +201,7 @@ def gzdoom_vulkan(h):
 
 def there():
     """The same GZDoom made for Linux."""
-    e = next((os.path.relpath(f, folder) for f in glob.glob(f"{folder}/gzlinux/**/gzdoom", recursive=True) if os.path.isfile(f) and os.access(f, os.X_OK)), None)
+    e = "gzlinux/opt/gzdoom/gzdoom"
     return e, {"runner": None, "SDL_VIDEODRIVER": "wayland"}
 
 
@@ -299,7 +306,7 @@ def once(cmd, env):
             return float(w[4]) / 35 * 1000 / float(w[1]), busy * 1000 / float(w[1]), t
         if "ms each" in l:
             # (the processor's only while it drew, as the program itself has it: not what starting costs)
-            return float(l.split()[2]), float(l.split()[6]), t
+            return float(l.split()[2]), float(l.split()[7]), t
     return None, 0, f"ended with {r.returncode}: {t[-400:]}"
 
 
