@@ -63,13 +63,14 @@ fn ask(a: &Ask) -> zbus::Result<Option<Got>> {
 unsafe fn ask_for(owner: usize, a: Ask) -> Option<Got> {
     let owner = if user::exists(owner) { user::top_of(owner) } else { 0 };
     let on = owner != 0 && user::w(owner, |w| w.style & WS_DISABLED == 0).unwrap_or(false);
+    let had = user::us(|u| u.focus);
     if on { input::ReleaseCapture(); input::EnableWindow(owner, 0); }
     let (tx, rx) = std::sync::mpsc::channel();
     let me = user::me();
-    std::thread::spawn(move || { let _ = tx.send(ask(&a).map_err(|e| e.to_string())); msg::poke(me); crate::sync::ring(); });
+    std::thread::spawn(move || { let _ = tx.send(ask(&a).map_err(|e| e.to_string())); msg::nudge(me); });
     let got = std::cell::RefCell::new(None);
     msg::until(|_| false, &|| { if got.borrow().is_none() { *got.borrow_mut() = rx.try_recv().ok(); } got.borrow().is_some() });
-    if on { input::EnableWindow(owner, 1); }
+    if on { input::EnableWindow(owner, 1); input::resumed(owner, had); }
     match got.into_inner() {
         Some(Ok(g)) => g,
         Some(Err(e)) => { eprintln!("the desktop's file window: {e}"); dialog::say(owner, "The desktop's window to open and save files doesn't answer. Try again in a moment.", "", 0x10); None }
@@ -118,12 +119,12 @@ unsafe fn file_name(p: *mut u8, save: bool, two: bool) -> i32 {
 static FAULT: std::sync::Mutex<u32> = std::sync::Mutex::new(0);
 
 /// Opens something the way the desktop does: a program runs, a page or a file goes to what opens it.
-unsafe fn open(what: &str, with: &str, folder: &str) -> i32 {
+pub unsafe fn open(what: &str, with: &str, folder: &str) -> i32 {
     if what.is_empty() { return 2 }
     let page = what.split_once(':').is_some_and(|(s, _)| s.len() > 1 && s.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)));
     let real = path::real(what);
     if !page && !real.exists() && !path::real(&format!("{what}.exe")).exists() { return 2 }
-    if !page && (real.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) || !real.exists()) {
+    if !page && (real.extension().is_some_and(|e| ["exe", "com", "bat", "cmd"].iter().any(|x| e.eq_ignore_ascii_case(x))) || !real.exists()) {
         let line = convert::w0(&format!("\"{what}\"{}{with}", if with.is_empty() { "" } else { " " }));
         let (dir, si, mut pi) = (convert::w0(folder), [0u64; 13], [0usize; 3]);
         if k32::CreateProcessW(std::ptr::null(), line.as_ptr(), 0, 0, 0, 0, std::ptr::null(), if folder.is_empty() { std::ptr::null() } else { dir.as_ptr() }, si.as_ptr() as _, pi.as_mut_ptr()) == 0 { return last_error() as i32 }

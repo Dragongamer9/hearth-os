@@ -324,6 +324,7 @@ fn limits_told(h: usize) {
 /// Puts a window that's visible on the desktop.
 fn open(h: usize) {
     if !desk::there() { no_desktop() }
+    res::icon_changed(h);
     let (sw, sh) = look::screen();
     let Some((top, kind)) = us(|u| {
         let w = u.wins.get(&h)?;

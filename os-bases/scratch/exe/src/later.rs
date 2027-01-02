@@ -3,7 +3,7 @@
 
 use std::{cell::RefCell, collections::{HashMap, VecDeque}, fs::File, os::{fd::{AsRawFd, FromRawFd, OwnedFd, RawFd}, linux::net::SocketAddrExt, unix::net::{SocketAddr, UnixListener, UnixStream}}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, Ordering::SeqCst}, Arc, Condvar, Mutex, Weak}, time::{Duration, Instant}};
 
-use crate::{file::{self, Open}, k32::{self, Other, Thing}, run, sync, win::*};
+use crate::{facts, file::{self, Open}, k32::{self, Other, Thing}, run, sync, win::*};
 
 // ---- an OVERLAPPED: how it went, how much, from where, the event that's set. Its addresses are 4 bytes in a 32 bit program, so it's only used through these.
 pub type Over = usize;
@@ -43,12 +43,12 @@ pub unsafe fn begin(f: &Open, o: *mut Over, what: impl FnOnce(&AtomicBool) -> Re
         ON_THE_WAY.lock().unwrap().retain(|x| !Arc::ptr_eq(&x.2, &stop));
         unsafe { done(at as *mut Over, r, port) }
     });
-    Err(997)
+    Err(facts::ERROR_IO_PENDING)
 }
 /// Until there's something to read, or it's called off.
 pub fn until(f: &File, what: i16, stop: &AtomicBool) -> Result<(), u32> {
     loop {
-        if stop.load(SeqCst) { return Err(995) }
+        if stop.load(SeqCst) { return Err(facts::ERROR_OPERATION_ABORTED) }
         let mut p = libc::pollfd { fd: f.as_raw_fd(), events: what, revents: 0 };
         if unsafe { libc::poll(&mut p, 1, 50) } != 0 { return Ok(()) }
     }
@@ -106,9 +106,9 @@ pub fn open_pipe(n: &str, flags: u32) -> Handle {
     }
 }
 fn make_pipe(name: &str, open: u32, mode: u32, sec: usize) -> Handle {
-    let Some(n) = pipe_name(name) else { set_error(123); return BAD };
+    let Some(n) = pipe_name(name) else { set_error(facts::ERROR_INVALID_NAME); return BAD };
     // (ones that keep each message apart aren't here)
-    if mode & 6 != 0 { set_error(50); return BAD }
+    if mode & 6 != 0 { set_error(facts::ERROR_NOT_SUPPORTED); return BAD }
     let mut all = PIPES.lock().unwrap();
     let all = all.get_or_insert_with(HashMap::new);
     let there = all.get(&n).and_then(Weak::upgrade);
@@ -132,7 +132,7 @@ fn take(f: &Open, p: &Pipe, stop: Option<&AtomicBool>) -> Result<(), u32> {
             // (the pipe's own number stays: who has come is put in its place)
             Ok((s, _)) if mine(s.as_raw_fd()) => { let _ = s.set_nonblocking(false); unsafe { libc::dup3(s.as_raw_fd(), f.file.as_raw_fd(), libc::O_CLOEXEC); } *there = true; }
             Ok(_) => {}
-            Err(_) if stop.is_some_and(|s| s.load(SeqCst)) => return Err(536),
+            Err(_) if stop.is_some_and(|s| s.load(SeqCst)) => return Err(facts::ERROR_PIPE_LISTENING),
             Err(_) => { let mut q = libc::pollfd { fd: p.listen.0.as_raw_fd(), events: libc::POLLIN, revents: 0 }; unsafe { libc::poll(&mut q, 1, 50); } }
         }
     }
@@ -217,13 +217,13 @@ win! {
         let Some(Thing::File(f)) = t.as_deref() else { set_error(err::HANDLE); return 0 };
         let mut any = 0;
         for x in ON_THE_WAY.lock().unwrap().iter().filter(|x| x.1 == f as *const Open as usize && (o == 0 || x.0 == o)) { x.2.store(true, SeqCst); any = 1; }
-        if any == 0 { set_error(1168); }
+        if any == 0 { set_error(facts::ERROR_NOT_FOUND); }
         any
     }
     fn CancelIo(h: Handle) -> i32 { CancelIoEx(h, 0); 1 }
     // (read at once, and said the next time the program waits in a way that lets it be called)
-    fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
-    fn WriteFileEx(h: Handle, what: *const u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::write(h, what, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
+    fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(facts::ERROR_IO_PENDING) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
+    fn WriteFileEx(h: Handle, what: *const u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::write(h, what, n as usize, own.as_mut_ptr()); let r = if r == Err(facts::ERROR_IO_PENDING) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
     fn QueueUserAPC(f: Back, thread: Handle, with: usize) -> u32 { let id = k32::GetThreadId(thread); if id == run::teb_u32(0x48, None) { CALLS.with(|c| c.borrow_mut().push_back((f, [with, 0, 0]))); } else { FOR_OTHERS.lock().unwrap().push((id, f, with)); sync::ring(); } 1 }
 
     fn CreateIoCompletionPort(h: Handle, port: Handle, key: usize, threads: u32) -> Handle {
@@ -234,7 +234,7 @@ win! {
     fn PostQueuedCompletionStatus(port: Handle, n: u32, key: usize, o: usize) -> i32 { k32::other(port, |p: &IsPort| p.0.say(n, key, o, 0)).is_some() as i32 }
     fn GetQueuedCompletionStatus(port: Handle, n: *mut u32, key: *mut usize, o: *mut usize, ms: u32) -> i32 {
         let Some(p) = k32::other(port, |p: &IsPort| p.0.clone()) else { *o = 0; return 0 };
-        let Some((k, ke, at, e)) = p.next(ms) else { *o = 0; set_error(258); return 0 };
+        let Some((k, ke, at, e)) = p.next(ms) else { *o = 0; set_error(facts::WAIT_TIMEOUT); return 0 };
         (*n, *key, *o) = (k, ke, at);
         if e != 0 { set_error(e); return 0 }
         1
@@ -244,7 +244,7 @@ win! {
         *had = 0;
         let mut wait = ms;
         while *had < room { let Some((k, key, at, e)) = p.next(wait) else { break }; let all = [key, at, if e == 0 { 0 } else { WRONG | e as usize }, k as usize]; let i = *had as usize; if old() { *(to as *mut [u32; 4]).add(i) = all.map(|v| v as u32) } else { *(to as *mut [usize; 4]).add(i) = all } *had += 1; wait = 0; }
-        if *had == 0 { set_error(258); return 0 }
+        if *had == 0 { set_error(facts::WAIT_TIMEOUT); return 0 }
         1
     }
 
@@ -253,10 +253,10 @@ win! {
     fn ConnectNamedPipe(h: Handle, o: *mut Over) -> i32 {
         let t = k32::get(h);
         let Some((f, p)) = (match t.as_deref() { Some(Thing::File(f)) => f.pipe.as_ref().map(|p| (f, p)), _ => None }) else { set_error(err::HANDLE); return 0 };
-        if connected(f, false).is_ok() { set_error(535); return 0 }
+        if connected(f, false).is_ok() { set_error(facts::ERROR_PIPE_CONNECTED); return 0 }
         if !f.later || o.is_null() { return match take(f, p, None) { Ok(()) => 1, Err(e) => { set_error(e); 0 } } }
         let t = t.clone();
-        if let Err(e) = begin(f, o, move |stop| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; while connected(f, false).is_err() { if stop.load(SeqCst) { return Err(995) } let Some(p) = &f.pipe else { break }; let mut q = libc::pollfd { fd: p.listen.0.as_raw_fd(), events: libc::POLLIN, revents: 0 }; libc::poll(&mut q, 1, 50); } Ok(0) }) { set_error(e); }
+        if let Err(e) = begin(f, o, move |stop| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; while connected(f, false).is_err() { if stop.load(SeqCst) { return Err(facts::ERROR_OPERATION_ABORTED) } let Some(p) = &f.pipe else { break }; let mut q = libc::pollfd { fd: p.listen.0.as_raw_fd(), events: libc::POLLIN, revents: 0 }; libc::poll(&mut q, 1, 50); } Ok(0) }) { set_error(e); }
         0
     }
     fn DisconnectNamedPipe(h: Handle) -> i32 { file::with(h, 0, |f| { let Some(p) = &f.pipe else { set_error(err::HANDLE); return 0 }; let mut t = p.there.lock().unwrap(); if *t { if let Ok(n) = File::open("/dev/null") { libc::shutdown(f.file.as_raw_fd(), libc::SHUT_RDWR); libc::dup3(n.as_raw_fd(), f.file.as_raw_fd(), libc::O_CLOEXEC); } *t = false; } 1 }) }
@@ -265,7 +265,7 @@ win! {
         let name = format!("@{}", String::from_utf8_lossy(a.as_abstract_name().unwrap_or_default()));
         if std::fs::read_to_string("/proc/net/unix").is_ok_and(|t| t.lines().any(|l| l.ends_with(&name))) { 1 } else { set_error(err::NOT_FOUND); 0 }
     }
-    fn SetNamedPipeHandleState(h: Handle, mode: *const u32, a: usize, b: usize) -> i32 { file::with(h, 0, |f| { if mode.is_null() { return 1 } if *mode & 2 != 0 { set_error(50); return 0 } let fl = libc::fcntl(f.file.as_raw_fd(), libc::F_GETFL); libc::fcntl(f.file.as_raw_fd(), libc::F_SETFL, if *mode & 1 != 0 { fl | libc::O_NONBLOCK } else { fl & !libc::O_NONBLOCK }); 1 }) }
+    fn SetNamedPipeHandleState(h: Handle, mode: *const u32, a: usize, b: usize) -> i32 { file::with(h, 0, |f| { if mode.is_null() { return 1 } if *mode & 2 != 0 { set_error(facts::ERROR_NOT_SUPPORTED); return 0 } let fl = libc::fcntl(f.file.as_raw_fd(), libc::F_GETFL); libc::fcntl(f.file.as_raw_fd(), libc::F_SETFL, if *mode & 1 != 0 { fl | libc::O_NONBLOCK } else { fl & !libc::O_NONBLOCK }); 1 }) }
 
     fn ReadDirectoryChangesW(h: Handle, to: usize, room: u32, deep: i32, filter: u32, n: *mut u32, o: *mut Over, f: Back) -> i32 {
         let t = k32::get(h);
@@ -274,7 +274,7 @@ win! {
         if l.is_none() { *l = Looks::new(&d.path, deep != 0, filter).map(Arc::new); }
         let Some(looks) = l.clone() else { set_error(err::PARAMETER); return 0 };
         drop(l);
-        if f != 0 { set_error(50); return 0 }
+        if f != 0 { set_error(facts::ERROR_NOT_SUPPORTED); return 0 }
         let root = d.path.clone();
         if d.later && !o.is_null() { if let Err(e) = begin(d, o, move |stop| looks.read(&root, to, room as usize, stop)) { if e != 997 { set_error(e); return 0 } } return 1 }
         match looks.read(&root, to, room as usize, &AtomicBool::new(false)) { Ok(k) => { if !n.is_null() { *n = k as u32; } 1 } Err(e) => { set_error(e); 0 } }
@@ -283,14 +283,14 @@ win! {
     // ---- the same underneath, as the kernel's own functions are called
     fn NtReadFile(h: Handle, event: Handle, f: usize, with: usize, how: usize, to: *mut u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::read(h, to, n as usize, o)) }
     fn NtWriteFile(h: Handle, event: Handle, f: usize, with: usize, how: usize, what: *const u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::write(h, what, n as usize, o)) }
-    fn RtlNtStatusToDosError(s: u32) -> u32 { match s { 0 => 0, 0x103 => 997, 0xc000_0011 => 38, 0xc000_014b => err::PIPE, 0xc000_00b0 => 233, 0xc000_00b1 => 232, 0xc000_0008 => err::HANDLE, 0xc000_0022 => err::DENIED, 0xc000_0034 | 0xc000_000f => err::NOT_FOUND, 0xc000_003a => err::PATH, 0xc000_0035 => err::ALREADY, 0xc000_000d => err::PARAMETER, 0xc000_0017 => err::MEMORY, 0xc000_0023 => err::ROOM, 0xc000_007f => err::FULL, 0xc000_0005 => 998, 0xc000_0120 => 995, 0x8000_0005 => 234, 0xc000_0043 => err::SHARING, 0xc000_0101 => err::NOT_EMPTY, 0xc000_00bb => 50, s if s & 0xffff_0000 == WRONG as u32 => s & 0xffff, _ => 317 } }
+    fn RtlNtStatusToDosError(s: u32) -> u32 { match s { 0 => 0, facts::STATUS_PENDING => facts::ERROR_IO_PENDING, facts::STATUS_END_OF_FILE => facts::ERROR_HANDLE_EOF, facts::STATUS_PIPE_BROKEN => err::PIPE, facts::STATUS_PIPE_DISCONNECTED => facts::ERROR_PIPE_NOT_CONNECTED, facts::STATUS_PIPE_CLOSING => facts::ERROR_NO_DATA, 0xc000_0008 => err::HANDLE, 0xc000_0022 => err::DENIED, 0xc000_0034 | 0xc000_000f => err::NOT_FOUND, 0xc000_003a => err::PATH, 0xc000_0035 => err::ALREADY, 0xc000_000d => err::PARAMETER, 0xc000_0017 => err::MEMORY, facts::STATUS_BUFFER_TOO_SMALL => err::ROOM, facts::STATUS_DISK_FULL => err::FULL, facts::STATUS_ACCESS_VIOLATION => facts::ERROR_NOACCESS, facts::STATUS_CANCELLED => facts::ERROR_OPERATION_ABORTED, facts::STATUS_BUFFER_OVERFLOW => facts::ERROR_MORE_DATA, facts::STATUS_SHARING_VIOLATION => err::SHARING, facts::STATUS_DIRECTORY_NOT_EMPTY => err::NOT_EMPTY, 0xc000_00bb => facts::ERROR_NOT_SUPPORTED, s if s & 0xffff_0000 == WRONG as u32 => s & 0xffff, _ => facts::ERROR_MR_MID_NOT_FOUND } }
 }
 unsafe fn wait_for(o: *mut Over) -> Result<usize, u32> { while how(o) == GOING_ON { sync::listen(20); } match how(o) { 0 => Ok(much(o)), e => Err(e as u32 & 0xffff) } }
 unsafe fn nt(h: Handle, event: Handle, place: usize, from: *const i64, f: impl FnOnce(*mut Over) -> Result<usize, u32>) -> u32 {
     let mut own = own(if from.is_null() { 0 } else { *from as u64 });
     let mut r = f(if from.is_null() && !k32::get(h).is_some_and(|t| matches!(&*t, Thing::File(f) if f.later)) { std::ptr::null_mut() } else { own.as_mut_ptr() });
-    if r == Err(997) { r = wait_for(own.as_mut_ptr()); }
-    let s = match r { Ok(_) => 0, Err(38) => 0xc000_0011, Err(err::PIPE) => 0xc000_014b, Err(err::HANDLE) => 0xc000_0008, Err(err::DENIED) => 0xc000_0022, Err(err::FULL) => 0xc000_007f, Err(e) => WRONG as u32 | e };
+    if r == Err(facts::ERROR_IO_PENDING) { r = wait_for(own.as_mut_ptr()); }
+    let s = match r { Ok(_) => 0, Err(facts::ERROR_HANDLE_EOF) => 0xc000_0011, Err(err::PIPE) => 0xc000_014b, Err(err::HANDLE) => 0xc000_0008, Err(err::DENIED) => 0xc000_0022, Err(err::FULL) => 0xc000_007f, Err(e) => WRONG as u32 | e };
     // (IO_STATUS_BLOCK begins as an OVERLAPPED does)
     set_how(place as _, s as usize);
     set_much(place as _, r.unwrap_or(0));
