@@ -103,6 +103,7 @@ jobs:
       # The C groundwork is kept after every run, even a failed one: each library built has its own stamp (its recipe
       # line), so the next run builds only what's new or changed.
       - name: The C groundwork, from source (libinput, xkbcommon, pixman, wayland, libdrm, seatd, Mesa)
+        timeout-minutes: 270      # (a step that runs out of time is a failure, and what's built is still kept below; a job that does is cancelled, and nothing is)
         run: |
           os-bases/scratch/cbase.sh out 2>&1 | tee cbase.log; test ${PIPESTATUS[0]} -eq 0 || { { grep -B2 -A14 -iE '(^|[^a-z])error' cbase.log || tail -40 cbase.log; } | head -120 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=C groundwork::/'; echo; exit 1; }
           grep '^::notice' cbase.log | sed 's/^::notice title=[^:]*:://' | head -12 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Downloads not checked yet::/'; echo
