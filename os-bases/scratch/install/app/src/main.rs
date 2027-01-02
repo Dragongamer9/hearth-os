@@ -206,6 +206,8 @@ pub struct App {
     pub turn: u32,
     pub t: u32,
     pub hold: Option<(Instant, Using)>,
+    /// When that was last looked at: what a PC that's stuck for a moment takes isn't holding.
+    hold_seen: Option<Instant>,
     pad_since: Option<(Instant, Dir)>,
     pub bt: Option<News>,
     pub wired: Vec<String>,
@@ -284,7 +286,7 @@ impl App {
     fn new() -> (App, Task<Msg>) {
         let mut a = App {
             v: looks::vars(false), what: What::Install, start: Start::Desktop, vol: None, wired_net: false, big: false, peek: false, more: false, whole: false, from: None, began: None, at: At::Splash, focus: String::new(), over: String::new(), field: F::Full, using: Using::Keys, size: Size::new(1280.0, 800.0),
-            modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), found_old: None, nth: 0, skip: false, job: Job::Install, drives: None, cur: 0, pick: None, picked: String::new(),
+            modal: None, osk: None, shift: false, symbols: false, toast: None, turn: 0, t: 0, hold: None, hold_seen: None, pad_since: None, bt: None, wired: Vec::new(), devs: Vec::new(), found_old: None, nth: 0, skip: false, job: Job::Install, drives: None, cur: 0, pick: None, picked: String::new(),
             wifi: None, scanning: false, joining: None, full: String::new(), user: String::new(), host: String::new(), pw: String::new(), pw2: String::new(), wifi_pw: String::new(), user_own: false, host_own: false,
             touched: Vec::new(), none: false, ask: true, zones: pc::zones(), zone: "America/Chicago".into(), found: false, zone_picked: false, region: "America".into(), layout: "us", pct: 0.0, stage: String::new(),
             text: String::new(), error: String::new(), told: String::new(), still: hearth_ui::motion::reduced(),
@@ -377,7 +379,7 @@ impl App {
                 self.open_modal(Box_::Password(Net { name: "Casa Wifi 5G".into(), signal: 90, locked: true, here: false }));
             }
             "review-free" => self.pick = Some((0, true)),
-            "erase-hold" => self.hold = Some((Instant::now() - Duration::from_millis(900), self.using)),
+            "erase-hold" => (self.hold, self.hold_seen) = (Some((Instant::now() - Duration::from_millis(900), self.using)), Some(Instant::now())),
             "keyboard" => self.open_osk(F::Full),
             "install" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Brackhorn".into()),
             "failed" => self.error = "That drive isn't the one you picked any more (was something plugged in or taken out?). Nothing was changed: pick it again.".into(),
@@ -657,7 +659,7 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
             using(a, if finger { Using::Finger } else { Using::Mouse });
             focus(a, &n);
             if stops::kind(&n) == Some(Kind::Hold) {
-                a.hold = Some((Instant::now(), a.using));
+                (a.hold, a.hold_seen) = (Some((Instant::now(), a.using)), None);
             }
         }
         Msg::Touch(Touch::Click(n, finger)) => {
@@ -696,7 +698,11 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
             if how == Using::Pad && !held::now().a {
                 return let_go(a);
             }
-            if since.elapsed().as_secs_f32() >= HOLD {
+            // (it's looked at every 30 ms; after a longer gap the finger may have gone long ago, and that's only heard now)
+            let now = Instant::now();
+            let since = since + now.duration_since(a.hold_seen.unwrap_or(since)).saturating_sub(Duration::from_millis(100));
+            (a.hold, a.hold_seen) = (Some((since, how)), Some(now));
+            if now.duration_since(since).as_secs_f32() >= HOLD {
                 a.hold = None;
                 return act(a, "erase");
             }
@@ -914,7 +920,7 @@ fn press(a: &mut App) -> Task<Msg> {
     match stops::kind(&n) {
         Some(Kind::Hold) => {
             if a.hold.is_none() {
-                a.hold = Some((Instant::now(), a.using));
+                (a.hold, a.hold_seen) = (Some((Instant::now(), a.using)), None);
             }
         }
         Some(Kind::Input) => match field_of(&n) {
@@ -1479,7 +1485,11 @@ mod tests {
         }
         assert_eq!(a.at, At::Confirm);
         key(&mut a, Named::Enter, true);
+        // a PC that was stuck since the press: that isn't holding
         a.hold = Some((Instant::now() - Duration::from_millis(1600), Using::Keys));
+        let _ = update(&mut a, Msg::HoldOn);
+        assert!(a.at == At::Confirm && a.hold.is_some());
+        (a.hold, a.hold_seen) = (Some((Instant::now() - Duration::from_millis(1600), Using::Keys)), Some(Instant::now()));
         let _ = update(&mut a, Msg::HoldOn);
         assert_eq!(a.at, At::You);
         // and installing only starts from the last screen
