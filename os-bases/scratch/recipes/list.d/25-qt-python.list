@@ -10,6 +10,8 @@ python           3.13.11 https://www.python.org/ftp/python/3.13.11/Python-3.13.1
 dbus-python      1.4.0   https://files.pythonhosted.org/packages/ff/24/63118050c7dd7be04b1ccd60eab53fef00abe844442e1b6dec92dae505d6/dbus-python-1.4.0.tar.gz 991666e498f60dbf3e49b8b7678f5559b8a65034fdf61aae62cdecdb7d89c770 qt-pymeson -Dtests=disabled -Ddoc=disabled
 pygobject        3.54.5  https://files.pythonhosted.org/packages/d3/a5/68f883df1d8442e3b267cb92105a4b2f0de819bd64ac9981c2d680d3f49f/pygobject-3.54.5.tar.gz b6656f6348f5245606cf15ea48c384c7f05156c75ead206c1b246c80a22fb585 qt-pymeson -Dtests=false -Dpycairo=disabled
 python-evdev     1.9.2   https://files.pythonhosted.org/packages/63/fe/a17c106a1f4061ce83f04d14bcedcfb2c38c7793ea56bfb906a6fadae8cb/evdev-1.9.2.tar.gz 5d3278892ce1f92a74d6bf888cc8525d9f68af85dbe336c95d1c87fb8f423069 qt-evdev
+# What Handheld Daemon talks to a handheld's own controller with: without it the ROG Ally's sticks and buttons do nothing (Jan 2, 2027).
+hidapi           0.15.0  https://github.com/libusb/hidapi/archive/refs/tags/hidapi-0.15.0.tar.gz 5d84dec684c27b97b921d2f3b73218cb773cf4ea915caee317ac8fc73cef8136 cmake -DBUILD_SHARED_LIBS=ON -DHIDAPI_WITH_LIBUSB=OFF -DHIDAPI_BUILD_HIDTEST=OFF
 python-yaml      6.0.3   https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f qt-yaml
 # The descriptions gi reads to call GLib, GObject and Gio (typelibs), from the same GLib as ../list.
 glib-typelibs    2.84.0  https://download.gnome.org/sources/glib/2.84/glib-2.84.0.tar.xz f8823600cb85425e2815cfad82ea20fdaa538482ab74e7293d58b3f64a5aff6a qt-typelibs

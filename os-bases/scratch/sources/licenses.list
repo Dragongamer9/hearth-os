@@ -98,6 +98,7 @@ gzip GPL-3.0-or-later
 harfbuzz MIT-Modern-Variant
 hhd LGPL-2.1-or-later
 hicolor-icon-theme GPL-2.0-only
+hidapi BSD-3-Clause
 hostapd BSD-3-Clause | hostapd/README
 hwdata GPL-2.0-or-later OR XFree86-1.1
 icu Unicode-3.0

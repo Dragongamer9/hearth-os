@@ -1,0 +1,39 @@
+# The built-in controller of a handheld (os-bases/scratch/devices/test_ally_pad.py) on the system of a finished run (RUN): without hidapi it
+# has to fail as it did on the owner's ROG Xbox Ally, with it a stick and a button come through. Nothing is published.
+name: Brackhorn OS, a handheld's controller
+on:
+  push:
+    branches: ['hearth/pad-try']
+    paths: ['os-bases/scratch/devices/test_ally_pad.py', '.github/workflows/scratch-pad-try.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-pad-try, cancel-in-progress: true }
+env: { RUN: "53265841553", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  pad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > s.log 2>&1 || { tail -30 s.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; exit 1; }
+      - run: |
+          mkdir h; (cd h; apt-get download libhidapi-hidraw0 >/dev/null 2>&1; dpkg-deb -x ./*.deb .; cp -L usr/lib/x86_64-linux-gnu/libhidapi-hidraw.so.0 .)
+          cat > try.sh <<'S'
+          . os-bases/scratch/install/vm.sh
+          printf 'mkdir -p /run/test && mount -o ro /dev/vdb /run/test && exec bash /run/test/run.sh\n' > "$w/pad-check"
+          rm -f "${w:?}/pad.sqfs"; mksquashfs "$out/root" "$w/pad.sqfs" -all-root -comp zstd -Xcompression-level 3 -noappend -quiet \
+            -p "usr/share/hearth/checks.d/76-firmware.sh f 755 0 0 cat $w/pad-check" -wildcards -e 'usr/share/hearth/checks.d/*' 'usr/share/hearth/layers/*' 'usr/share/hearth/proton/*'
+          SYSTEM="$w/pad.sqfs" "$here/disk.sh" "$out" "$w/pad.img" 'good=a' empty 'hearth.test.only=1 hearth.test.parts=1 loglevel=4'
+          steps pad "$here/devices/test_ally_pad.py" h/libhidapi-hidraw.so.0 <<'X'
+          exec > /dev/console 2>&1
+          echo "PAD without: $(python3 -B /run/test/test_ally_pad.py 2>&1 | tail -1 | tail -c 400)"
+          LD_LIBRARY_PATH=/run/test timeout 90 python3 -B /run/test/test_ally_pad.py 2>&1 | tail -30 | sed 's/^/PAD with: /'
+          echo "PAD rights: $(ls -l /dev/uhid /dev/uinput | tr '\n' ' ')"
+          X
+          "$here/run-disk.sh" "$w/pad.img" "$w/pad" "$w/pad.steps" || true
+          said pad | grep -a '^PAD' || said pad | tail -40
+          S
+          sed -n '1,$p' try.sh > os-bases/scratch/tests.d/zz-try.sh; sed -i 's#^\. os-bases.*#. "$(dirname "$0")/../install/vm.sh"#' os-bases/scratch/tests.d/zz-try.sh
+          bash os-bases/scratch/tests.d/zz-try.sh out > n.log 2>&1 || true
+          tr '\r' '\n' < n.log | tail -45 | cut -c1-500 > e; awk 'BEGIN{ORS="%0A"} {print}' e | sed 's/^/::notice title=Said::/'; echo
+          grep -q '^PAD with: a pretend ROG Ally: the stick and A' e
+# try 1

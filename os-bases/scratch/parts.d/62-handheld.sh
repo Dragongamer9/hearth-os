@@ -16,7 +16,7 @@ else
   # The Legion Go's power limits through Linux's own drivers, where there's no acpi_call (devices/handheld-lenovo-linux.patch; tried in the
   # started system by checks.d/62-handheld.sh). A new version it doesn't fit stops the build.
   patch -s -p2 -d "$site" < "$here/devices/handheld-lenovo-linux.patch"
-  mkdir -p "$root/usr/share/hearth/checks.d/handheld" && cp "$here/devices/test_lenovo_power.py" "$root/usr/share/hearth/checks.d/handheld/"
+  mkdir -p "$root/usr/share/hearth/checks.d/handheld" && cp "$here/devices/test_lenovo_power.py" "$here/devices/test_ally_pad.py" "$root/usr/share/hearth/checks.d/handheld/"
   # Its commands (hhd, hhdctl), as its own list names them: "hhd = hhd.__main__:main".
   sed -n '/^\[console_scripts\]/,/^\[/p' "$site"/hhd-*.dist-info/entry_points.txt | sed -n 's/^\([a-z][a-z.]*\) *= *\([a-zA-Z_.]*\):\([a-zA-Z_]*\).*/\1 \2 \3/p' | while read -r n m fn; do
     printf '#!/bin/python3\nimport sys\nsys.path.insert(0, "/usr/lib/hhd/site")\nfrom %s import %s\nsys.exit(%s())\n' "$m" "$fn" "$fn" > "$root/bin/$n"; chmod 755 "$root/bin/$n"
@@ -30,6 +30,10 @@ else
   rm -f "$root/usr/lib/udev/rules.d/83-hhd-user.rules"
   sed -i -E 's/MODE(:?)="06[0-9]6"/MODE\1="0660"/g; s/, *TAG\+="uaccess"//g' "$root"/usr/lib/udev/rules.d/*hhd*.rules
   if grep -nE 'TAG\+="uaccess"|isa0060|0666|0777' "$root"/usr/lib/udev/rules.d/*hhd*.rules; then echo "error: Handheld Daemon's rules still open things to every program"; exit 1; fi
+  # Its rules also take the ROG Ally's whole controller away from everything, whether it runs or not. Only its raw side here: it hides
+  # the rest itself once it has its own copy of the controller, so the sticks still do something if it ever doesn't start.
+  sed -i -E '/idVendor\}=="0b05"/s/^SUBSYSTEMS=="usb\|hidraw", /KERNEL=="hidraw*", /' "$root"/usr/lib/udev/rules.d/83-hhd.rules
+  [ "$(grep -c '^KERNEL=="hidraw\*", ATTRS{idVendor}=="0b05"' "$root/usr/lib/udev/rules.d/83-hhd.rules")" = 2 ] || { echo "error: Handheld Daemon's rules for the ROG Ally aren't the ones known here"; exit 1; }
   for f in "$h"/share/dbus-1/system.d/*.conf; do [ -f "$f" ] && install -Dm644 "$f" "$root/usr/share/dbus-1/system.d/$(basename "$f")"; done
   mkdir -p "$root/usr/share" && basename "$(ls -d "$site"/hhd-*.dist-info)" .dist-info | sed 's/^hhd-//' > "$root/usr/share/hearth-hhd-version"
   # The battery's charge limit, the processor's turbo and the power mode for plugged in and on battery, as you set them in

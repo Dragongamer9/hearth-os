@@ -9,5 +9,7 @@ names = sorted(e.name for e in entry_points(group='hhd.plugins'))
 print('plugins:', ' '.join(names))
 sys.exit(0 if any('rog_ally' in n for n in names) else 1)
 P
+# A pretend ROG Ally's sticks and buttons reach the controller games see.
+/bin/python3 -B /usr/share/hearth/checks.d/handheld/test_ally_pad.py || exit 1
 # The Legion Go's power modes and limits through Linux's own drivers, on made-up files that answer as the kernel's do.
 /bin/python3 -B /usr/share/hearth/checks.d/handheld/test_lenovo_power.py
