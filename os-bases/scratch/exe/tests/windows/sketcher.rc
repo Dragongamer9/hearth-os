@@ -80,6 +80,7 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "ProductName", "Sketcher"
+      VALUE "FileDescription", "Sketcher, a drawing program"
     END
   END
   BLOCK "VarFileInfo"

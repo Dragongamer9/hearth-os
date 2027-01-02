@@ -208,23 +208,45 @@ pub fn icon_of(h: usize, small: bool) -> usize {
 }
 fn program_icon() -> Option<Named> { unsafe { let (_, r) = root(0)?; let k = entries(r, r).into_iter().find(|e| e.0 == Named::Id(14))?; entries(r, k.1).into_iter().next().map(|e| e.0) } }
 
-/// The desktop finds a program's icon by its name. For one that isn't installed that's told here, once, without putting it in Start.
+/// What a program says it is (its version's FileDescription, which Windows' own bar shows too), or else its file's name.
+fn called() -> String {
+    let f = &crate::run::about().file;
+    let said = unsafe {
+        version(&f.to_string_lossy()).and_then(|v| {
+            let all = asked(v.as_ptr(), "VarFileInfo\\Translation").filter(|a| a.1 >= 4).map(|a| format!("{:04x}{:04x}", two(a.0), two(a.0 + 2)));
+            all.into_iter().chain(["040904b0".into(), "040904e4".into(), "000004b0".into()]).find_map(|l: String| asked(v.as_ptr(), &format!("StringFileInfo\\{l}\\FileDescription")).map(|a| wide(a.0 as _)))
+        })
+    };
+    let clean = |t: String| t.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string();
+    said.map(clean).filter(|t| !t.is_empty() && t.chars().count() <= 60).unwrap_or_else(|| f.file_stem().unwrap_or_default().to_string_lossy().into_owned())
+}
+/// The desktop finds a program's icon and name by its id. For one that isn't installed they're put down here, once, before its first window is there and
+/// without putting it in Start: the icon among the person's own ones by that id, and an entry that says what it's called.
 pub fn icon_changed(h: usize) {
     if !desk::there() || !desk::OWN_ID.load(std::sync::atomic::Ordering::SeqCst) { return }
     static DONE: Mutex<usize> = Mutex::new(0);
     let i = icon_of(h, false);
     if i == 0 || !us(|u| u.wins.get(&h).is_some_and(|w| w.top.is_some() && w.owner == 0)) || std::mem::replace(&mut *DONE.lock().unwrap(), i) != 0 { return }
-    let Some(p) = [256, 64, 48, 32].iter().find_map(|n| { let p = pic(i)?; match &p.from { Some((m, name)) => from_group(*m, name, *n, false), None => Some(p) } }) else { return };
     let home = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"));
     let id = desk::app_id();
-    let (apps, pics) = (home.join("applications"), home.join("brackhorn/windows/icons"));
-    let entry = apps.join(format!("{id}.desktop"));
+    let mut any = false;
+    // (at last, for one that has none of the usual sizes: what it has, made that big)
+    for (n, made) in [(256, false), (128, false), (64, false), (48, false), (32, false), (16, false), (48, true)] {
+        let to = home.join(format!("icons/hicolor/{n}x{n}/apps/{id}.png"));
+        if to.exists() || made && any { any = true; continue }
+        let Some(p) = pic(i).and_then(|p| match &p.from { Some((m, name)) => from_group(*m, name, n, false), None => Some((*p).clone()) }) else { continue };
+        // (only the sizes it really has: the desktop makes the others out of those)
+        let p = if made { resized(&p, n, n) } else { p };
+        if p.bits.w != n || p.bits.h != n { continue }
+        let _ = std::fs::create_dir_all(to.parent().unwrap());
+        // (never half of one: it may be looked at right now)
+        let part = to.with_extension(format!("part{}", std::process::id()));
+        if !written(&p.bits, &part) || std::fs::rename(&part, &to).is_err() { let _ = std::fs::remove_file(&part); } else { any = true; }
+    }
+    let entry = home.join(format!("applications/{id}.desktop"));
     if entry.exists() { return }
-    let _ = (std::fs::create_dir_all(&apps), std::fs::create_dir_all(&pics));
-    let to = pics.join(format!("{id}.png"));
-    if !written(&p.bits, &to) { return }
-    let name = crate::run::about().file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let _ = std::fs::write(entry, format!("[Desktop Entry]\nType=Application\nName={name}\nExec=brackhorn-exe \"{}\"\nIcon={}\nNoDisplay=true\n", crate::run::about().file.display().to_string().replace(['"', '\\', '$', '`', '%'], ""), to.display()));
+    let _ = std::fs::create_dir_all(entry.parent().unwrap());
+    let _ = std::fs::write(entry, format!("[Desktop Entry]\nType=Application\nName={}\nExec=brackhorn-exe \"{}\"\nIcon={id}\nNoDisplay=true\n", called().replace('\\', "/"), crate::run::about().file.display().to_string().replace(['"', '\\', '$', '`', '%'], "")));
 }
 fn written(b: &Bits, to: &std::path::Path) -> bool {
     let Ok(f) = std::fs::File::create(to) else { return false };

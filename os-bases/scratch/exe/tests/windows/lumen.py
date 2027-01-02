@@ -1,0 +1,180 @@
+"""Windows programs on Brackhorn's own desktop, used as a person does: their place on the bar, their title bars, moving and snapping them, and the desktop's
+own window to save. lumen.py RUNNER FOLDER OUT"""
+import glob, json, os, re, socket, subprocess, sys, threading, time
+
+runner, folder, out = sys.argv[1:4]
+run, home, wrong = os.environ["XDG_RUNTIME_DIR"], os.environ["HOME"], []
+W, H = 1920, 1080
+
+
+def check(name, ok, more=""):
+    print("ok   " if ok else "WRONG", name, "" if ok else f"· {more}", flush=True)
+    if not ok:
+        wrong.append(name)
+
+
+def until(f, wait=10):
+    end = time.time() + wait
+    while time.time() < end:
+        v = f()
+        if v:
+            return v
+        time.sleep(0.1)
+    return f()
+
+
+def x(*a):
+    return subprocess.run(["xdotool", *map(str, a)], capture_output=True, text=True).stdout
+
+
+def shot(name):
+    time.sleep(0.7)
+    subprocess.run(["import", "-window", "root", f"{out}/{name}.png"])
+
+
+log = open(f"{out}/lumen-desktop.txt", "w")
+desk = subprocess.Popen(["brackhorn", "--nested"], stdout=log, stderr=log)
+line = until(lambda: next(iter(glob.glob(f"{run}/brackhorn-*.settings")), None), 30)
+if not line:
+    print("the desktop didn't start")
+    sys.exit(1)
+time.sleep(3)
+me = x("search", "--onlyvisible", "--name", ".").split()[-1]
+x("windowmove", me, 0, 0, "windowsize", me, W, H)
+time.sleep(1.5)
+x("windowfocus", me)
+env = dict(os.environ, WAYLAND_DISPLAY=re.search(r"brackhorn-(.+)\.settings$", line)[1])
+env.pop("DISPLAY")
+subprocess.run(["dbus-update-activation-environment", *[f"{k}={env[k]}" for k in ("WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_RUNTIME_DIR", "HOME", "PATH")]])
+portal = subprocess.Popen(["/usr/libexec/xdg-desktop-portal", "-v"], env=env, stdout=open(f"{out}/lumen-portal.txt", "w"), stderr=subprocess.STDOUT)
+
+
+def windows(app=""):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(5)
+    s.connect(line)
+    s.sendall(b'{"windows": true}\n')
+    v = json.loads(s.makefile().readline())
+    s.close()
+    return [w for w in v["windows"] if app in w["app"]]
+
+
+def one(app, title="", wait=15):
+    return until(lambda: next((w for w in windows(app) if title in w["title"] and w["rect"]), None), wait)
+
+
+def start(name, *a):
+    f = open(f"{out}/lumen-{name}.txt", "w+")
+    return subprocess.Popen(a, env=env, cwd=folder, stdout=f, stderr=f)
+
+
+def said(name):
+    return open(f"{out}/lumen-{name}.txt", errors="replace").read()
+
+
+def drag(a, b, c, d, hold=None):
+    x("mousemove", a, b, "mousedown", 1)
+    for i in range(1, 21):
+        x("mousemove", int(a + (c - a) * i / 20), int(b + (d - b) * i / 20))
+        time.sleep(0.03)
+    time.sleep(0.3)
+    if hold:
+        shot(hold)
+    x("mouseup", 1)
+    time.sleep(1)
+
+
+files = start("files", "brackhorn-files", f"{home}/Documents")
+check("Files is there", one("files"))
+p = start("sketcher", runner, "sketcher.exe")
+s = one("windows.sketcher")
+check("Sketcher is there", s, windows())
+if s:
+    time.sleep(1)
+    shot("lumen-sketcher")
+    for f in ("icons/hicolor/32x32/apps/windows.sketcher.png", "applications/windows.sketcher.desktop"):
+        check(f"{f} was put down", os.path.exists(f"{home}/.local/share/{f}"))
+    print(open(f"{home}/.local/share/applications/windows.sketcher.desktop").read())
+    a = s["rect"]
+    # by its title bar
+    drag(a[0] + 300, a[1] + 15, a[0] + 420, a[1] + 75)
+    b = one("windows.sketcher")["rect"]
+    check("it's moved by its title bar", abs(b[0] - a[0] - 120) < 3 and abs(b[1] - a[1] - 60) < 3 and b[2:] == a[2:], (a, b))
+    # to the left edge, and off it again
+    drag(b[0] + 300, b[1] + 15, 1, 500, "lumen-snap-before")
+    c = one("windows.sketcher")["rect"]
+    check("it takes the left half", c[0] < 15 and 900 < c[2] <= 960, c)
+    until(lambda: re.findall(r"size (\d+) ", said("sketcher"))[-1:] == [str(c[2])], 3)
+    sizes = re.findall(r"size (\d+) (\d+)", said("sketcher"))
+    check("and the program knows how big it is", sizes and abs(int(sizes[-1][0]) - c[2]) <= 2, (sizes[-3:], c))
+    shot("lumen-snapped")
+    drag(c[0] + 300, c[1] + 15, 900, 300)
+    d = one("windows.sketcher")["rect"]
+    check("and is as big as before when it's taken off", abs(d[2] - a[2]) <= 2 and abs(d[3] - a[3]) <= 2, (a, d))
+    # a double click on its title bar, twice
+    for big in (True, False):
+        d = one("windows.sketcher")["rect"]
+        x("mousemove", d[0] + 300, d[1] + 15, "click", "--repeat", 2, "--delay", 80, 1)
+        time.sleep(1.2)
+        check("maximized" if big else "and back", one("windows.sketcher")["maximized"] == big)
+        if big:
+            shot("lumen-maximized")
+    # the desktop's own window to save
+    x("key", "alt+f")
+    time.sleep(0.5)
+    shot("lumen-menu")
+    x("key", "a")
+    k = one("picker", wait=12)
+    check("the desktop's window to save is there", k, windows())
+    if k:
+        time.sleep(1)
+        shot("lumen-save")
+        x("key", "Return")
+        check("and its answer arrives", until(lambda: "save 1 River house 2.skt" in said("sketcher"), 6), said("sketcher")[-300:])
+    else:
+        x("key", "Escape")
+
+# a real one, talking to somebody
+there = socket.create_server(("127.0.0.1", 0))
+
+
+def other():
+    c, _ = there.accept()
+    c.sendall(b"Welcome to the other side.\r\n\x1b[1;32mgreen\x1b[0m \x1b[1;33myellow\x1b[0m \x1b[44m blue \x1b[0m\r\n")
+    while True:
+        b = c.recv(100)
+        if not b:
+            return
+        c.sendall(b)
+
+
+threading.Thread(target=other, daemon=True).start()
+q = start("putty", runner, "real/putty.exe", "-raw", "127.0.0.1", "-P", str(there.getsockname()[1]))
+t = one("windows.putty", "PuTTY")
+check("PuTTY is there", t, windows())
+if t:
+    time.sleep(1)
+    r = t["rect"]
+    drag(r[0] + 200, r[1] + 15, 1100 + 200, 480 + 15)
+    x("type", "--delay", 40, "echo hello")
+    x("key", "Return")
+    shot("lumen-all")
+    r = one("windows.putty")["rect"]
+    check("PuTTY stands where it was put", abs(r[0] - 1100) < 4 and abs(r[1] - 480) < 4, r)
+    # closed with the title bar's own button: it asks, in a window of its own
+    x("mousemove", r[0] + r[2] - 20, r[1] + 15, "click", 1)
+    check("its question is there", one("windows.putty", "Exit Confirmation", 6), windows())
+    shot("lumen-putty-asks")
+    x("key", "Return")
+    check("and it's gone", until(lambda: not windows("windows.putty"), 6), windows())
+    check("without a fault", until(lambda: q.poll() is not None, 5) and q.poll() == 0, (q.poll(), said("putty")[-300:]))
+if s:
+    d = one("windows.sketcher")
+    if d:
+        r = d["rect"]
+        x("mousemove", r[0] + r[2] - 20, r[1] + 15, "click", 1)
+    check("the title bar closes Sketcher", until(lambda: p.poll() is not None, 6) and "close" in said("sketcher"), (p.poll(), said("sketcher")[-300:]))
+for k in (p, q, files, portal, desk):
+    k.kill()
+print("ALL RIGHT" if not wrong else "WRONG: " + ", ".join(wrong))
+sys.exit(1 if wrong else 0)
