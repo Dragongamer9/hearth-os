@@ -1,4 +1,4 @@
-"""Brackhorn's own desktop in a window of 1920 x 1080, for the tests that use it (lumen.py, lumen-big.py): importing this starts it."""
+"""Brackhorn's own desktop in a window of 1920 x 1080, for the tests that use it (lumen.py): importing this starts it."""
 import glob, json, os, re, socket, subprocess, sys, time
 
 runner, folder, out = sys.argv[1:4]

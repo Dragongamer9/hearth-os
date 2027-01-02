@@ -345,15 +345,13 @@ jobs:
           sudo install -Dm644 /tmp/desk-bin/wallpaper.jpg /usr/share/brackhorn/wallpaper.jpg
           cd os-bases/scratch/exe; cargo build --release > /tmp/out/build.txt 2>&1 || { echo "::error title=The build::$(grep -A8 '^error' /tmp/out/build.txt | head -c 3000 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
           bash tests/windows/lumen.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out > /tmp/out/lumen-said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=On the desktop::all right" || { echo "::error title=On the desktop::$(tail -c 3000 /tmp/out/lumen-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
-      - name: At 150 %, in the light look
+      # (on a screen of its own, which the kernel makes up)
+      - name: The mouse held in place, and at 150 % in the light look
         if: ${{ !cancelled() }}
         run: |
-          cd os-bases/scratch/exe; bash tests/windows/lumen.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out big > /tmp/out/lumen-big-said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=At 150 %::all right" || { echo "::error title=At 150 %::$(tail -c 3000 /tmp/out/lumen-big-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
-      - name: The mouse held in place
-        if: ${{ !cancelled() }}
-        run: |
-          cd os-bases/scratch/exe; bash tests/windows/lumen-held.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out > /tmp/out/held-said.txt 2>&1; c=$?
-          case $c in 0) echo "::notice title=The mouse held::all right";; 3) echo "::warning title=The mouse held::not tried: $(tail -n 2 /tmp/out/held-said.txt | tr '\n' ' ')";; *) echo "::error title=The mouse held::$(tail -c 3000 /tmp/out/held-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1;; esac
+          cd os-bases/scratch/exe; bad=""
+          for k in held big; do bash tests/windows/lumen-real.sh $PWD/target/release/brackhorn-exe /tmp/desk-bin /tmp/out $k > /tmp/out/$k-said.txt 2>&1; c=$?
+          case $c in 0) echo "::notice title=On a screen of its own, $k::all right";; 3) echo "::warning title=On a screen of its own, $k::not tried: $(tail -n 2 /tmp/out/$k-said.txt | tr '\n' ' ')";; *) bad="$bad $k"; echo "::error title=On a screen of its own, $k::$(tail -c 3000 /tmp/out/$k-said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; echo;; esac; done; [ -z "$bad" ]
       - name: Out
         if: ${{ always() && github.ref != 'refs/heads/hearth/exe-try' }}
         env: { GH_TOKEN: "${{ github.token }}" }
