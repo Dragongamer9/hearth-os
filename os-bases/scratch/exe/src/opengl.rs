@@ -14,11 +14,14 @@ macro_rules! calls { ($( $how:ident $n:ident($($a:ident: $t:ty),*) -> $r:ty; )*)
         use super::*;
         $( #[allow(non_snake_case, clippy::too_many_arguments)] pub unsafe extern "win64" fn $n($($a: $t),*) -> $r { let f: unsafe extern "C" fn($($t),*) -> $r = std::mem::transmute(NOW[At::$n as usize].load(Relaxed)); f($($a),*) } )*
     }
+    /// The same with what it takes, for a 32 bit program.
+    pub fn types(name: &str) -> Option<crate::win::Sig> { match name { $( stringify!($n) => { const TAKES: &[(&str, usize)] = &[$( (stringify!($t), size_of::<$t>()) ),*]; const GIVES: &[(&str, usize)] = if size_of::<$r>() == 0 { &[] } else { &[(stringify!($r), size_of::<$r>())] }; Some(crate::win::Sig { at: turned::$n as *const () as usize, takes: TAKES, gives: GIVES }) } )* _ => None } }
     /// Its place in our list, the function a program calls, and whether opengl32.dll itself has it by name.
     pub fn look(name: &str) -> Option<(usize, usize, bool)> { match name { $( stringify!($n) => Some((At::$n as usize, turned::$n as *const () as usize, matches!(stringify!($how).as_bytes(), b"named"))), )* _ => None } }
 } }
 mod calls;
-use calls::{look, COUNT};
+mod narrow;
+use calls::{look, types, COUNT};
 
 static NOW: [AtomicUsize; COUNT] = [const { AtomicUsize::new(0) }; COUNT];
 
@@ -124,10 +127,15 @@ pub fn find(name: &str) -> Option<usize> {
     if run::ABOUT.get().is_some() && !unsafe { load(at, name) } { NOW[at].store(nothing as *const () as usize, Release); }
     Some(f)
 }
+/// For a 32 bit program: whether it's one that's here (as `find`, or asked for and found), and isn't one whose lists nobody knows the length of.
+fn there(name: &str) -> bool { find(name).is_some() || (!narrow::NOT_HERE.contains(&name) && look(name).is_some_and(|l| NOW[l.0].load(Acquire) != 0)) || (later(name) && mine::find(name).is_some()) }
+pub fn narrowed(name: &str) -> Option<(usize, u32)> { if name.starts_with("gl") && there(name) { crate::vulkan::small::link(narrow::CALLS, name, look(name)?.1) } else { None } }
+pub fn sig(name: &str) -> Option<Sig> { if !there(name) { return None } mine::sig(name).or_else(|| types(name)) }
+
 /// The ones of wgl that are only to be had by asking.
 fn later(n: &str) -> bool { n.starts_with("wgl") && (n.ends_with("ARB") || n.ends_with("EXT")) }
 
-const SAID: &CStr = c"WGL_ARB_extensions_string WGL_EXT_extensions_string WGL_ARB_pixel_format WGL_ARB_multisample WGL_ARB_create_context WGL_ARB_create_context_profile WGL_EXT_swap_control";
+const SAID: &str = "WGL_ARB_extensions_string WGL_EXT_extensions_string WGL_ARB_pixel_format WGL_ARB_multisample WGL_ARB_create_context WGL_ARB_create_context_profile WGL_EXT_swap_control";
 
 /// What one pixel format has, by the numbers of WGL_ARB_pixel_format.
 fn has(f: &Format, all: usize, what: i32) -> i32 {
@@ -215,15 +223,15 @@ mod mine {
         fn wglGetPixelFormat(dc: usize) -> i32 { GetPixelFormat(dc) }
         fn wglSetPixelFormat(dc: usize, n: i32, want: usize) -> i32 { SetPixelFormat(dc, n, want) }
 
-        fn wglCreateContext(dc: usize) -> Handle { context(dc, 0, &[0x3038]) }
-        fn wglDeleteContext(c: Handle) -> i32 {
+        fn wglCreateContext(dc: usize) -> usize { context(dc, 0, &[0x3038]) }
+        fn wglDeleteContext(c: usize) -> i32 {
             let Some(e) = egl() else { return 0 };
             if !CONTEXTS.lock().unwrap().iter().any(|x| x.0 == c) { set_error(err::HANDLE); return 0 }
             if CURRENT.get().0 == c { wglMakeCurrent(0, 0); }
             CONTEXTS.lock().unwrap().retain(|x| x.0 != c);
             (e.end)(e.display, c) as i32
         }
-        fn wglMakeCurrent(dc: usize, c: Handle) -> i32 {
+        fn wglMakeCurrent(dc: usize, c: usize) -> i32 {
             let Some(e) = egl() else { return 0 };
             (e.bind)(0x30a2);
             if c == 0 { CURRENT.set((0, 0)); return (e.current)(e.display, 0, 0, 0) as i32 }
@@ -233,20 +241,21 @@ mod mine {
             CURRENT.set((c, dc));
             1
         }
-        fn wglGetCurrentContext() -> Handle { CURRENT.get().0 }
+        fn wglGetCurrentContext() -> usize { CURRENT.get().0 }
         fn wglGetCurrentDC() -> usize { CURRENT.get().1 }
         fn wglGetProcAddress(name: *const libc::c_char) -> usize {
             if name.is_null() { return 0 }
             let Ok(t) = CStr::from_ptr(name).to_str() else { return 0 };
-            if later(t) { return super::mine::find(t).unwrap_or(0) }
-            match look(t) { Some((at, f, false)) if load(at, t) => super::mine::find(t).unwrap_or(f), _ => { set_error(err::NO_PROC); 0 } }
+            let small = |f: usize| if crate::old::on() { crate::old::stub(t).unwrap_or(0) } else { f };
+            if later(t) { return super::mine::find(t).map_or(0, small) }
+            match look(t) { Some((at, f, false)) if load(at, t) => small(super::mine::find(t).unwrap_or(f)), _ => { set_error(err::NO_PROC); 0 } }
         }
 
-        fn wglGetExtensionsStringARB(dc: usize) -> Name { SAID.as_ptr() }
-        fn wglGetExtensionsStringEXT() -> Name { SAID.as_ptr() }
+        fn wglGetExtensionsStringARB(dc: usize) -> usize { static T: OnceLock<usize> = OnceLock::new(); *T.get_or_init(|| { let p = crate::old::malloc(SAID.len() + 1); put(SAID.as_bytes(), p as *mut u8, SAID.len() + 1); p }) }
+        fn wglGetExtensionsStringEXT() -> usize { wglGetExtensionsStringARB(0) }
         fn wglSwapIntervalEXT(n: i32) -> i32 { let Some(e) = egl() else { return 0 }; EVERY.with(|x| x.set(n)); (e.wait)(e.display, n.abs()) as i32 }
         fn wglGetSwapIntervalEXT() -> i32 { EVERY.with(Cell::get) }
-        fn wglCreateContextAttribsARB(dc: usize, shared: Handle, asked: *const i32) -> Handle {
+        fn wglCreateContextAttribsARB(dc: usize, shared: usize, asked: *const i32) -> usize {
             let (mut how, mut p) = (Vec::new(), asked);
             while !p.is_null() && *p != 0 {
                 let (k, v) = (*p, *p.add(1));

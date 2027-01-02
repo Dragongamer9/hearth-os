@@ -4,11 +4,12 @@
 
 use std::{collections::HashMap, ffi::CStr, sync::{atomic::{AtomicU64, AtomicUsize, Ordering::*}, Mutex, OnceLock}};
 
-use crate::{run, win::*};
+use crate::{old, run, win::*};
 
 /// How something goes from the program to Linux: nearly always just as it is.
 trait Given: Copy { #[inline(always)] unsafe fn given(self) -> Self { self } }
 impl Given for u64 {}
+impl Given for usize {}
 impl Given for u32 {}
 impl Given for i32 {}
 impl Given for u16 {}
@@ -34,6 +35,8 @@ macro_rules! calls { ($( $how:ident $n:ident($($a:ident: $t:ty),*) -> $r:ty; )*)
     pub fn look(name: &str) -> Option<(usize, usize, bool)> { match name { $( stringify!($n) => Some((At::$n as usize, turned::$n as *const () as usize, matches!(stringify!($how).as_bytes(), b"named"))), )* _ => None } }
 } }
 mod calls;
+mod narrow;
+pub mod small;
 use calls::{look, At, COUNT};
 
 /// Linux' own functions: the ones called now, and the ones that are right for every graphics card there is. With only one in use its driver is called
@@ -45,8 +48,7 @@ static INSTANCE: AtomicU64 = AtomicU64::new(0);
 
 fn library() -> usize { static L: OnceLock<usize> = OnceLock::new(); *L.get_or_init(|| unsafe { libc::dlopen(c"libvulkan.so.1".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) as usize }) }
 /// Whether this PC has Vulkan at all: without it vulkan-1.dll isn't here either, as on a Windows without a driver.
-/// (nor for a 32 bit program yet: nearly every structure is another size there)
-pub fn here() -> bool { !crate::old::on() && library() != 0 }
+pub fn here() -> bool { library() != 0 }
 unsafe fn exported(name: &CStr) -> usize { if here() { libc::dlsym(library() as _, name.as_ptr()) as usize } else { 0 } }
 unsafe fn ask(instance: u64, name: &CStr) -> usize {
     static F: OnceLock<usize> = OnceLock::new();
@@ -76,7 +78,20 @@ pub fn find(name: &str) -> Option<usize> {
     Some(mine::find(name).unwrap_or(f))
 }
 
+/// The same for a 32 bit program: what small.rs needs to know of it, and how many bytes it takes off the stack.
+pub fn narrowed(name: &str) -> Option<(usize, u32)> {
+    if !name.starts_with("vk") { return None }
+    let f = match find(name) {
+        Some(f) => f,
+        // (one that was asked for and found: every other isn't in vulkan-1.dll)
+        None => { let (at, f, _) = look(name)?; if NOW[at].load(Acquire) == 0 { return None } mine::find(name).unwrap_or(f) }
+    };
+    small::of_vulkan(name, f)
+}
+
 // ---- what calls the program back
+/// An address the program gave: of a 32 bit one only 4 bytes count.
+fn whole(p: usize) -> usize { if old::on() { p as u32 as usize } else { p } }
 unsafe fn kept_by(k: Keeper) -> Keeper {
     static ALL: Mutex<Option<HashMap<[usize; 6], usize>>> = Mutex::new(None);
     let was = *k.0;
@@ -88,8 +103,8 @@ unsafe fn kept_by(k: Keeper) -> Keeper {
     }) as *const [usize; 6])
 }
 type Theirs = *const [usize; 6];
-unsafe extern "C" fn k_give(t: Theirs, size: usize, align: usize, scope: u32) -> usize { run::at_home(); let f: extern "win64" fn(usize, usize, usize, u32) -> usize = std::mem::transmute((*t)[1]); f((*t)[0], size, align, scope) }
-unsafe extern "C" fn k_more(t: Theirs, p: usize, size: usize, align: usize, scope: u32) -> usize { run::at_home(); let f: extern "win64" fn(usize, usize, usize, usize, u32) -> usize = std::mem::transmute((*t)[2]); f((*t)[0], p, size, align, scope) }
+unsafe extern "C" fn k_give(t: Theirs, size: usize, align: usize, scope: u32) -> usize { run::at_home(); let f: extern "win64" fn(usize, usize, usize, u32) -> usize = std::mem::transmute((*t)[1]); whole(f((*t)[0], size, align, scope)) }
+unsafe extern "C" fn k_more(t: Theirs, p: usize, size: usize, align: usize, scope: u32) -> usize { run::at_home(); let f: extern "win64" fn(usize, usize, usize, usize, u32) -> usize = std::mem::transmute((*t)[2]); whole(f((*t)[0], p, size, align, scope)) }
 unsafe extern "C" fn k_take(t: Theirs, p: usize) { run::at_home(); let f: extern "win64" fn(usize, usize) = std::mem::transmute((*t)[3]); f((*t)[0], p) }
 unsafe extern "C" fn k_given(t: Theirs, size: usize, kind: u32, scope: u32) { run::at_home(); let f: extern "win64" fn(usize, usize, u32, u32) = std::mem::transmute((*t)[4]); f((*t)[0], size, kind, scope) }
 unsafe extern "C" fn k_taken(t: Theirs, size: usize, kind: u32, scope: u32) { run::at_home(); let f: extern "win64" fn(usize, usize, u32, u32) = std::mem::transmute((*t)[5]); f((*t)[0], size, kind, scope) }
@@ -99,7 +114,12 @@ pub fn called(f: usize, with: usize) -> usize {
     static ALL: Mutex<Option<HashMap<(usize, usize), usize>>> = Mutex::new(None);
     *ALL.lock().unwrap().get_or_insert_with(HashMap::new).entry((f, with)).or_insert_with(|| Box::leak(Box::new([f, with])) as *const _ as usize)
 }
-unsafe extern "C" fn said(how: u32, kind: u32, what: u64, t: *const [usize; 2]) -> u32 { run::at_home(); let f: extern "win64" fn(u32, u32, u64, usize) -> u32 = std::mem::transmute((*t)[0]); f(how, kind, what, (*t)[1]) }
+unsafe extern "C" fn said(how: u32, kind: u32, what: u64, t: *const [usize; 2]) -> u32 {
+    run::at_home();
+    let f: extern "win64" fn(u32, u32, u64, usize) -> u32 = std::mem::transmute((*t)[0]);
+    if old::on() { let w = small::told(narrow::SAID, what as usize); return f(how, kind, w.at() as u64, (*t)[1]) }
+    f(how, kind, what, (*t)[1])
+}
 #[allow(clippy::too_many_arguments)]
 unsafe extern "C" fn reported(how: u32, kind: u32, object: u64, at: usize, code: i32, who: usize, what: usize, t: *const [usize; 2]) -> u32 { run::at_home(); let f: extern "win64" fn(u32, u32, u64, usize, i32, usize, usize, usize) -> u32 = std::mem::transmute((*t)[0]); f(how, kind, object, at, code, who, what, (*t)[1]) }
 
@@ -146,6 +166,8 @@ unsafe fn answer(v: Vec<Ext>, n: *mut u32, to: *mut Ext) -> i32 {
     *n = m as u32;
     if m < v.len() { 5 } else { 0 }
 }
+/// What a 32 bit program can't have yet isn't offered to it.
+fn offered(e: &Ext) -> bool { !old::on() || !narrow::NOT_HERE.iter().any(|n| n.as_bytes() == ext_name(e)) }
 const WAYLAND: &[u8] = b"VK_KHR_wayland_surface";
 const UNSEEN: &[u8] = b"VK_EXT_headless_surface";
 const WIN32: &[u8] = b"VK_KHR_win32_surface";
@@ -170,6 +192,69 @@ unsafe fn sized(surface: u64, caps: *mut u32) {
     if *caps.add(2) != u32::MAX { return }
     let w = SURFACES.lock().unwrap().iter().find(|s| s.0 == surface).map(|s| s.1);
     if let Some((x, y)) = w.and_then(size_of_window) { (*caps.add(2), *caps.add(3)) = (x, y); }
+}
+
+// ---- the card's memory where a 32 bit program reaches it
+// Nearly always it's there by itself: nothing above is free (old/mod.rs), so that's where Linux puts what a driver asks for. But a driver may keep a place of
+// its own from before, or choose one. Then it's told where, which takes VK_EXT_map_memory_placed; a driver without that can't show this program its memory,
+// and that's said: to the program as Vulkan has it (VK_ERROR_MEMORY_MAP_FAILED), and in words.
+/// Devices whose driver can be told.
+static PLACED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+/// How big each piece of the card's memory is. (only kept for 32 bit programs)
+static SIZES: Mutex<Option<HashMap<u64, u64>>> = Mutex::new(None);
+const PLACE: &[u8] = b"VK_EXT_map_memory_placed";
+const MAP2: &[u8] = b"VK_KHR_map_memory2";
+
+/// VkDeviceCreateInfo in eights: with what it takes to say where memory goes, when this card's driver can. `keep`: what the new one points to.
+unsafe fn with_places(card: u64, new: &mut [u64; 9], keep: &mut (Vec<u64>, [u64; 4])) -> bool {
+    let Ok(all) = all_of(|n, p| linux!(vkEnumerateDeviceExtensionProperties(card => u64, 0 => u64, n => *mut u32, p => *mut Ext) or -3)) else { return false };
+    if ![PLACE, MAP2].iter().all(|w| all.iter().any(|e| ext_name(e) == *w)) { return false }
+    // (VkPhysicalDeviceMapMemoryPlacedFeaturesEXT, behind VkPhysicalDeviceFeatures2)
+    let mut can = [1_000_272_000u64, 0, 0, 0];
+    let mut ask = [0u64; 32];
+    (ask[0], ask[1]) = (1_000_059_000, can.as_mut_ptr() as u64);
+    linux!(vkGetPhysicalDeviceFeatures2(card => u64, ask.as_mut_ptr() => *mut u64) or 0);
+    if std::ptr::read_volatile(&can[2]) as u32 == 0 { return false }
+    let names = if new[6] as u32 == 0 { &[] } else { std::slice::from_raw_parts(new[7] as *const u64, new[6] as u32 as usize) };
+    keep.0 = names.to_vec();
+    for (w, c) in [(PLACE, c"VK_EXT_map_memory_placed"), (MAP2, c"VK_KHR_map_memory2")] { if !names.iter().any(|n| CStr::from_ptr(*n as _).to_bytes() == w) { keep.0.push(c.as_ptr() as u64); } }
+    (new[6], new[7]) = (keep.0.len() as u64, keep.0.as_ptr() as u64);
+    let mut p = new[1] as *mut u64;
+    while !p.is_null() { if *(p as *const u32) == 1_000_272_000 { *(p.add(2) as *mut u32) = 1; return true } p = *p.add(1) as *mut u64; }
+    keep.1 = [1_000_272_000, new[1], 1, 0];
+    new[1] = keep.1.as_ptr() as u64;
+    true
+}
+/// What a driver gave as the address of its memory, moved to where the program reaches it if it doesn't there.
+unsafe fn within_reach(device: u64, memory: u64, offset: u64, out: *mut usize) -> i32 {
+    if *out >> 32 == 0 { return 0 }
+    let far = (*out).wrapping_sub(offset as usize) & !4095;
+    linux!(vkUnmapMemory(device => u64, memory => u64) or 0);
+    *out = 0;
+    // (nothing up there may be left free, or the program's next memory would be there: see old/mod.rs)
+    let n = SIZES.lock().unwrap().as_ref().and_then(|s| s.get(&memory).copied()).unwrap_or(4096) as usize;
+    libc::mmap(far as _, n.next_multiple_of(4096), libc::PROT_NONE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE | libc::MAP_FIXED_NOREPLACE, -1, 0);
+    let failed = |why: &str| { static SAID: std::sync::Once = std::sync::Once::new(); SAID.call_once(|| eprintln!("This graphics driver's memory is out of a 32 bit program's reach: {why}")); -5 };
+    if !PLACED.lock().unwrap().contains(&device) { return failed("the driver can't be told where to put it (VK_EXT_map_memory_placed)") }
+    let Some(size) = SIZES.lock().unwrap().as_ref().and_then(|s| s.get(&memory).copied()) else { return failed("how big it is isn't known") };
+    // All of it, from a place that's a whole number of 64 KB, which is as much as any card asks for.
+    const SIXTY: usize = 65536;
+    let all = size as usize + 2 * SIXTY;
+    let room = libc::mmap(std::ptr::null_mut(), all, libc::PROT_NONE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE, -1, 0);
+    if room == libc::MAP_FAILED || room as usize >> 32 != 0 { return failed("there isn't enough room left below 4 GB") }
+    let (room, end) = (room as usize, room as usize + all);
+    let at = room.next_multiple_of(SIXTY);
+    let to = (at + size as usize).next_multiple_of(4096);
+    if at > room { libc::munmap(room as _, at - room); }
+    libc::munmap(to as _, end - to);
+    let place = [1_000_272_002u64, 0, at as u64];
+    let how = [1_000_271_000u64, place.as_ptr() as u64, 1, memory, 0, u64::MAX];
+    // (flags are four bytes, and so is what's beside them: a structure in eights is right as long as that's 0)
+    let mut got = 0usize;
+    let r = linux!(vkMapMemory2KHR(device => u64, how.as_ptr() => *const u64, &mut got => *mut usize) or -5);
+    if r != 0 || got >> 32 != 0 { libc::munmap(at as _, to - at); return failed("it was told where, and didn't") }
+    *out = got + offset as usize;
+    0
 }
 
 #[repr(C)]
@@ -208,14 +293,14 @@ mod mine {
         fn vkEnumerateInstanceExtensionProperties(layer: u64, n: *mut u32, to: *mut Ext) -> i32 {
             let all = match instance_exts(layer) { Ok(a) => a, Err(e) => return e };
             let can = layer == 0 && all.iter().any(|e| [WAYLAND, UNSEEN].contains(&ext_name(e)));
-            let mut all: Vec<Ext> = all.into_iter().filter(|e| !matches!(ext_name(e), WAYLAND | b"VK_KHR_xcb_surface" | b"VK_KHR_xlib_surface" | b"VK_EXT_acquire_xlib_display" | b"VK_EXT_acquire_drm_display")).collect();
+            let mut all: Vec<Ext> = all.into_iter().filter(|e| !matches!(ext_name(e), WAYLAND | b"VK_KHR_xcb_surface" | b"VK_KHR_xlib_surface" | b"VK_EXT_acquire_xlib_display" | b"VK_EXT_acquire_drm_display" | b"VK_LUNARG_direct_driver_loading") && offered(e)).collect();
             if can { let mut e = [0; 260]; e[..WIN32.len()].copy_from_slice(WIN32); e[256] = 6; all.push(e); }
             answer(all, n, to)
         }
         fn vkEnumerateDeviceExtensionProperties(card: u64, layer: u64, n: *mut u32, to: *mut Ext) -> i32 {
             // (what gives out Linux' own numbers for files means nothing to a Windows program)
             match all_of(|n, p| linux!(vkEnumerateDeviceExtensionProperties(card => u64, layer => u64, n => *mut u32, p => *mut Ext) or -3)) {
-                Ok(a) => answer(a.into_iter().filter(|e| !matches!(ext_name(e), b"VK_KHR_external_memory_fd" | b"VK_KHR_external_semaphore_fd" | b"VK_KHR_external_fence_fd" | b"VK_EXT_external_memory_dma_buf" | b"VK_EXT_device_memory_report")).collect(), n, to),
+                Ok(a) => answer(a.into_iter().filter(|e| !matches!(ext_name(e), b"VK_KHR_external_memory_fd" | b"VK_KHR_external_semaphore_fd" | b"VK_KHR_external_fence_fd" | b"VK_EXT_external_memory_dma_buf" | b"VK_EXT_device_memory_report") && offered(e)).collect(), n, to),
                 Err(e) => e,
             }
         }
@@ -237,7 +322,10 @@ mod mine {
         }
         fn vkCreateDevice(card: u64, new: u64, keeper: Keeper, out: *mut u64) -> i32 {
             let mut d = DEVICES.lock().unwrap();
-            let r = linux!(vkCreateDevice(card => u64, new => u64, keeper.given() => Keeper, out => *mut u64) or -3);
+            let (mut mine, mut kept) = (*(new as *const [u64; 9]), (Vec::new(), [0; 4]));
+            let placed = old::on() && with_places(card, &mut mine, &mut kept);
+            let r = linux!(vkCreateDevice(card => u64, if placed { mine.as_ptr() as u64 } else { new } => u64, keeper.given() => Keeper, out => *mut u64) or -3);
+            if r == 0 && placed { PLACED.lock().unwrap().push(*out); }
             if r == 0 { d.push(*out); for (n, w) in NOW.iter().zip(&WIDE) { let w = w.load(Acquire); if w != 0 { n.store(w, Release); } } }
             r
         }
@@ -247,6 +335,24 @@ mod mine {
             let f: unsafe extern "C" fn(u64, Keeper) = std::mem::transmute(f);
             f(device, keeper.given());
             DEVICES.lock().unwrap().retain(|d| *d != device);
+            PLACED.lock().unwrap().retain(|d| *d != device);
+        }
+        fn vkAllocateMemory(device: u64, how: *const [u64; 4], keeper: Keeper, out: *mut u64) -> i32 {
+            let r = linux!(vkAllocateMemory(device => u64, how => *const [u64; 4], keeper.given() => Keeper, out => *mut u64) or -1);
+            if r == 0 && old::on() { SIZES.lock().unwrap().get_or_insert_with(HashMap::new).insert(*out, (*how)[2]); }
+            r
+        }
+        fn vkMapMemory(device: u64, memory: u64, offset: u64, size: u64, flags: u32, out: *mut usize) -> i32 {
+            let r = linux!(vkMapMemory(device => u64, memory => u64, offset => u64, size => u64, flags => u32, out => *mut usize) or -5);
+            if r == 0 && old::on() { within_reach(device, memory, offset, out) } else { r }
+        }
+        fn vkMapMemory2(device: u64, how: *const [u64; 6], out: *mut usize) -> i32 {
+            let r = linux!(vkMapMemory2(device => u64, how => *const [u64; 6], out => *mut usize) or -5);
+            if r == 0 && old::on() && (*how)[2] as u32 & 1 == 0 { within_reach(device, (*how)[3], (*how)[4], out) } else { r }
+        }
+        fn vkMapMemory2KHR(device: u64, how: *const [u64; 6], out: *mut usize) -> i32 {
+            let r = linux!(vkMapMemory2KHR(device => u64, how => *const [u64; 6], out => *mut usize) or -5);
+            if r == 0 && old::on() && (*how)[2] as u32 & 1 == 0 { within_reach(device, (*how)[3], (*how)[4], out) } else { r }
         }
         fn vkCreateDebugUtilsMessengerEXT(instance: u64, new: u64, keeper: Keeper, out: *mut u64) -> i32 {
             let h = hanging(new);

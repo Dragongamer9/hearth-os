@@ -192,7 +192,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gdb libxkbcommon-dev mesa-vulkan-drivers libvulkan-dev libegl1 libgl1-mesa-dri glslang-tools zstd >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb libxkbcommon-dev mesa-vulkan-drivers libvulkan-dev libegl1 libgl1-mesa-dri glslang-tools zstd >/dev/null
       - name: Build
         run: |
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
@@ -203,25 +203,34 @@ jobs:
       - name: Pictures
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; cd /tmp/g; bad=""
+          set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; cd /tmp/g; bad=""; good=""
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
           # Other people's finished .dlls, unchanged and never kept in the repo: DXVK (zlib license), vkd3d-proton (LGPL-2.1).
-          curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/ || { echo "::error title=DXVK::couldn't be had"; exit 1; }
-          curl -fsSL --retry 3 -o vkd3d.tzst https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v2.14.1/vkd3d-proton-2.14.1.tar.zst && echo "ac70ccfe01d610b51ca67a0a44e4f24f5da29c665facc0c2faf47e0818d23168  vkd3d.tzst" | sha256sum -c && tar --zstd -xf vkd3d.tzst && mkdir -p twelve && cp vkd3d-proton-*/x64/*.dll twelve/ && cp twelve/*.dll dlls/
+          curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/ && cp dxvk-*/x32/*.dll 32/dlls/ || { echo "::error title=DXVK::couldn't be had"; exit 1; }
+          curl -fsSL --retry 3 -o vkd3d.tzst https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v2.14.1/vkd3d-proton-2.14.1.tar.zst && echo "ac70ccfe01d610b51ca67a0a44e4f24f5da29c665facc0c2faf47e0818d23168  vkd3d.tzst" | sha256sum -c && tar --zstd -xf vkd3d.tzst && cp vkd3d-proton-*/x64/*.dll dlls/ && cp vkd3d-proton-*/x86/*.dll 32/dlls/
           export BRACKHORN_DLLS=/tmp/g/dlls DXVK_LOG_PATH=none DXVK_NO_VR=1
           # (GitHub shows ten notes of each kind at most: all of these are one)
           echo "::notice title=Direct3D's .dlls still need::$(for d in dlls/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"
           # A program that doesn't end: where it is.
-          try() { n=$1; shift; timeout 120 "$@" > $n.txt 2>&1; c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" $n.txt; then echo "::notice title=$n::$(grep -v '^info' $n.txt | one)"; else bad="$bad $n"; echo "::error title=$n ended with $c::$(grep -v '^info' $n.txt | tail -n 60 | one)"
+          try() { n=$1; shift; timeout 120 "$@" > $n.txt 2>&1; c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" $n.txt; then good="$good $n"; else bad="$bad $n"; echo "::error title=$n ended with $c::$(grep -v '^info' $n.txt | tail -n 60 | one)"
             if [ $c = 124 ]; then "$@" > /dev/null 2>&1 & p=$!; sleep 15; echo "::error title=$n, where it hangs::$(sudo gdb -batch -nx -p $p -ex 'thread apply all bt 12' 2>&1 | grep '^#\|^Thread' | one)"; sudo kill -9 $p; fi; fi; }
           try linux ./vk-linux linux.png
-          try vulkan $r vk.exe
-          try opengl $r gl.exe
-          try d3d11 $r d3d11.exe
-          try d3d9 $r d3d9.exe
-          try d3d12 $r d3d12.exe
+          # (the last one's shader cache wants _fdopen, which comes with the registry and the rest of the C library: till then it's told to do without)
+          export VKD3D_SHADER_CACHE_PATH=0
+          all="vulkan:vk opengl:gl d3d8:d3d8 d3d9:d3d9 d3d10:d3d10 d3d11:d3d11 d3d12:d3d12"
+          for p in $all; do try ${p%%:*} $r ${p##*:}.exe; done
+          # The same programs in 32 bit, with the same .dlls in 32 bit.
+          cd 32; export BRACKHORN_DLLS=/tmp/g/32/dlls
+          echo "::notice title=32 bit, Direct3D's .dlls still need::$(for d in dlls/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"
+          for p in $all; do try 32-${p%%:*} $r ${p##*:}.exe; done
+          # A driver whose memory is far above what the program reaches: it's told where to put it, or it can't be, and then that's said.
+          mkdir -p far; for p in vk d3d11 d3d9; do cp $p.exe far/; (cd far; VK_ADD_LAYER_PATH=/tmp/g/far VK_INSTANCE_LAYERS=VK_LAYER_TEST_far timeout 120 $r $p.exe > ../far-$p.txt 2>&1); c=$?; [ $c = 77 ] && grep -q "far: told where" far-$p.txt && good="$good 32-far-$p" || { bad="$bad 32-far-$p"; echo "::error title=32 bit, $p with memory far up, ended with $c::$(grep -v '^info' far-$p.txt | tail -n 40 | one)"; }; done
+          (cd far; FAR_DEAF=1 VK_ADD_LAYER_PATH=/tmp/g/far VK_INSTANCE_LAYERS=VK_LAYER_TEST_far timeout 120 $r vk.exe > ../far-deaf.txt 2>&1); c=$?; [ $c = 1 ] && grep -q "out of a 32 bit program's reach" far-deaf.txt && grep -q "gave -5" far-deaf.txt && good="$good 32-far-and-deaf" || { bad="$bad 32-far-and-deaf"; echo "::error title=32 bit, memory far up and can't be moved, ended with $c::$(one < far-deaf.txt)"; }
+          for f in *.png; do mv $f ../32-$f; done; mv *.txt ..; cd ..
+          echo "::notice title=How long calls take::$(grep -h TIMES linux.txt vulkan.txt 32-vulkan.txt | one)"
           mkdir out; mv *.png *.txt out/; cd out; ls -l
           if [ "$GITHUB_REF_NAME" = hearth/exe-graphics ]; then git init -q; git config user.name Dragongamer9; git config user.email Dragongamer9@users.noreply.github.com; git add -A; git commit -qm "What Windows programs drew"; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/exe-graphics-out; fi
+          echo "::notice title=Drawn right::$good"
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
 
   # Programs with windows, used as a person does on a desktop without a screen, and pictured.

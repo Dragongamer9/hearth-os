@@ -8,6 +8,7 @@ mod access;
 mod cpp;
 mod crt;
 mod crt_more;
+mod d3d10;
 mod fds;
 mod last;
 mod later;

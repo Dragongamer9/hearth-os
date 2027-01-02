@@ -4,7 +4,29 @@ use std::sync::atomic::{AtomicU64, Ordering::*};
 
 use crate::{k32, path, win::*};
 
+extern "C" { static timezone: libc::c_long; static daylight: i32; static tzname: [*mut u8; 2]; }
+
+/// The C library's: their caller takes what it gave off the stack. (a 32 bit program's other functions do that themselves)
+pub const CALLER_CLEANS: &[&str] = &["__timezone", "__daylight", "__tzname", "fmaxf", "fminf", "lroundf"];
+
+/// The C library's numbers of the time zone, where a 32 bit program reaches them too: seconds, whether there's a summer time, and two names.
+fn zone() -> usize {
+    static Z: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *Z.get_or_init(|| unsafe {
+        libc::tzset();
+        let p = crate::com::Low::room(32);
+        (*(p.at() as *mut i32), *((p.at() + 4) as *mut i32)) = (timezone as i32, daylight);
+        for i in 0..2 { let t = narrow(tzname[i]); let l = crate::com::Low::room(t.len() + 1); put(t.as_bytes(), l.at() as *mut u8, t.len() + 1); crate::com::set_word(p.at() + 8 + i * crate::com::long(), l.at()); std::mem::forget(l); }
+        let at = p.at();
+        std::mem::forget(p);
+        at
+    })
+}
+
 win! {
+    fn __timezone() -> usize { zone() }
+    fn __daylight() -> usize { zone() + 4 }
+    fn __tzname() -> usize { zone() + 8 }
     fn fmaxf(x: f32, y: f32) -> f32 { x.max(y) }
     fn lroundf(x: f32) -> i32 { x.round() as i32 }
     fn fminf(x: f32, y: f32) -> f32 { x.min(y) }
