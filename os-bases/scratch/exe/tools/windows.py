@@ -163,7 +163,7 @@ def layout(n, long):
         raise SystemExit('no layout of ' + n)
     packed = re.search(r'packed\((\d+)\)', m.group(1))
     most, at, big, out = int(packed.group(1)) if packed else 99, 0, 1, []
-    for f, t in re.findall(r'^\s*pub (\w+): (.+?),$', m.group(3), re.M):
+    for f, t in re.findall(r'^\s*pub (?:r#)?(\w+): (.+?),$', m.group(3), re.M):
         s, a = size(t, long)
         a = min(a, most)
         big = max(big, a)
@@ -200,7 +200,7 @@ def split(t):
 def functions(n):
     body = re.search(r'pub struct %s_Vtbl \{\n(.*?)\n\}' % n, ALL, re.S).group(1)
     out = []
-    for f, t in re.findall(r'^\s*pub (\w+): (.+?),$', body, re.M):
+    for f, t in re.findall(r'^\s*pub (?:r#)?(\w+): (.+?),$', body, re.M):
         if f == 'base__':
             b = last(t)[:-5]
             out += [] if b == 'IUnknown' else functions(b)

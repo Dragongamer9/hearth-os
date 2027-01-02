@@ -138,7 +138,7 @@ def flat(t, long):
         raise SystemExit('what is ' + t)
     packed = re.search(r'packed\((\d+)\)', m.group(1))
     most, at, big, out = int(packed.group(1)) if packed else 99, 0, 1, []
-    fields = re.findall(r'^\s*pub (\w+): (.+?),$', m.group(3), re.M)
+    fields = re.findall(r'^\s*pub (?:r#)?(\w+): (.+?),$', m.group(3), re.M)
     # (of things in the same place, the last: every one of them that we meet begins the same, and TVINSERTSTRUCT's first is longer than most programs have)
     for f, t in fields if m.group(2) == 'struct' else fields[-1:]:
         s, a, p = flat(t, long)

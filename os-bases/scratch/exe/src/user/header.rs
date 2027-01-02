@@ -97,7 +97,7 @@ unsafe fn draw(h: usize) {
             if own & CDRF_NOTIFYPOSTPAINT != 0 { c.stage = CDDS_ITEMPOSTPAINT; note(h, NM_CUSTOMDRAW, &mut c); }
         }
         // where the one that's being moved would go
-        if moving { s.round(Rect::new(at - look::scaled(1), look::scaled(3), at + look::scaled(1).max(1), r.b - look::scaled(3)), 2.0, Some(l.accent), None); }
+        if moving { let at = at.clamp(look::scaled(1), (r.r - look::scaled(1)).max(look::scaled(1))); s.round(Rect::new(at - look::scaled(1), look::scaled(3), at + look::scaled(1).max(1), r.b - look::scaled(3)), 2.0, Some(l.accent), None); }
         if whole & CDRF_NOTIFYPOSTPAINT != 0 { note(h, NM_CUSTOMDRAW, &mut Drawn { stage: CDDS_POSTPAINT, dc: d, r, ..Drawn::default() }); }
     })
 }

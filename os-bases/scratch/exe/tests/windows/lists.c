@@ -11,13 +11,13 @@ static int wrong; static HWND top, bar, tab, list, status, many; static HIMAGELI
 struct file { const WCHAR *name; int size; const WCHAR *kind; int picture; } files[] = { { L"Cabin", 0, L"Folder", 0 }, { L"River", 0, L"Folder", 0 }, { L"River house.skt", 214, L"Sketch", 1 }, { L"Notes for the porch roof.txt", 3, L"Text", 2 }, { L"Kitchen.skt", 1820, L"Sketch", 1 }, { L"Budget.txt", 12, L"Text", 2 }, { L"Garage door.skt", 96, L"Sketch", 1 }, { L"Attic.skt", 410, L"Sketch", 1 } };
 enum { FILES = sizeof files / sizeof files[0] };
 
-// pictures made here: a folder, a sketch, a sheet
+// pictures made here, of plain rectangles: a folder, a sketch, a sheet
+static void fill(HDC d, int l, int t, int r, int b, COLORREF c) { RECT q = { l, t, r, b }; HBRUSH h = CreateSolidBrush(c); FillRect(d, &q, h); DeleteObject(h); }
 static void picture(HDC d, int kind, int z) {
-    HBRUSH b; HPEN none = (HPEN)GetStockObject(NULL_PEN); SelectObject(d, none); int u = z / 16;
-    if (kind == 0) { b = CreateSolidBrush(RGB(214, 150, 24)); SelectObject(d, b); RoundRect(d, u, 2 * u, 8 * u, 8 * u, 2 * u, 2 * u); SelectObject(d, GetStockObject(NULL_BRUSH)); DeleteObject(b); b = CreateSolidBrush(RGB(252, 190, 50)); SelectObject(d, b); RoundRect(d, u, 4 * u, 15 * u + 1, 14 * u + 1, 2 * u, 2 * u); }
-    else if (kind == 1) { b = CreateSolidBrush(RGB(38, 120, 190)); SelectObject(d, b); RoundRect(d, u, u, 15 * u + 1, 15 * u + 1, 5 * u, 5 * u); SelectObject(d, GetStockObject(NULL_BRUSH)); DeleteObject(b); b = CreateSolidBrush(RGB(250, 250, 250)); SelectObject(d, b); POINT p[3] = { { 8 * u, 4 * u }, { 12 * u, 11 * u }, { 4 * u, 11 * u } }; Polygon(d, p, 3); }
-    else { b = CreateSolidBrush(RGB(236, 236, 240)); SelectObject(d, b); RoundRect(d, 3 * u, u, 13 * u + 1, 15 * u + 1, 2 * u, 2 * u); SelectObject(d, GetStockObject(NULL_BRUSH)); DeleteObject(b); b = CreateSolidBrush(RGB(150, 150, 160)); for (int i = 0; i < 4; i++) { RECT r = { 5 * u, (4 + i * 2) * u + i * u / 2, (i == 3 ? 9 : 11) * u, (4 + i * 2) * u + i * u / 2 + (u > 1 ? u : 1) }; FillRect(d, &r, b); } SelectObject(d, GetStockObject(NULL_BRUSH)); }
-    SelectObject(d, GetStockObject(NULL_BRUSH)); DeleteObject(b);
+    int u = z / 16;
+    if (kind == 0) { fill(d, u, 3 * u, 7 * u, 6 * u, RGB(214, 150, 24)); fill(d, u, 5 * u, 15 * u, 13 * u, RGB(252, 190, 50)); }
+    else if (kind == 1) { fill(d, 2 * u, u, 14 * u, 15 * u, RGB(38, 120, 190)); fill(d, u, 2 * u, 15 * u, 14 * u, RGB(38, 120, 190)); for (int i = 0; i < 8 * u; i++) fill(d, 8 * u - i / 2 - 1, 4 * u + i, 8 * u + i / 2 + 1, 4 * u + i + 1, RGB(250, 250, 250)); }
+    else { fill(d, 3 * u, u, 13 * u, 15 * u, RGB(236, 236, 240)); for (int i = 0; i < 4; i++) fill(d, 5 * u, (4 + i * 2) * u, (i == 3 ? 9 : 11) * u, (4 + i * 2) * u + u, RGB(150, 150, 160)); }
 }
 static HIMAGELIST pictures(int z) {
     HIMAGELIST l = ImageList_Create(z, z, ILC_COLOR32 | ILC_MASK, 3, 0); HDC s = GetDC(0), d = CreateCompatibleDC(s);
@@ -42,6 +42,9 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) {
         if (n->code == TTN_GETDISPINFOW) { NMTTDISPINFOW *t = (NMTTDISPINFOW *)b; if (n->idFrom == 11) lstrcpyW(t->szText, L"Opens one you have"); return 0; }
         if (n->hwndFrom == tab && n->code == TCN_SELCHANGE) { int i = TabCtrl_GetCurSel(tab); printf("tab %d\n", i); ShowWindow(list, i == 0 ? SW_SHOW : SW_HIDE); ShowWindow(many, i == 1 ? SW_SHOW : SW_HIDE); return 0; }
         if (n->hwndFrom == many && n->code == LVN_GETDISPINFOW) { LVITEMW *i = &((NMLVDISPINFOW *)b)->item; asked++; if (i->mask & LVIF_TEXT) { if (i->iSubItem) wsprintfW(i->pszText, L"%d KB", i->iItem % 977); else wsprintfW(i->pszText, L"Row %d", i->iItem + 1); } if (i->mask & LVIF_IMAGE) i->iImage = i->iItem % 3; return 0; }
+        // (what its header says comes here as well)
+        if (n->hwndFrom == ListView_GetHeader(list) && n->code == HDN_ENDDRAG) { NMHEADERW *e = (NMHEADERW *)b; printf("column %d to %d\n", e->iItem, e->pitem->mask & HDI_ORDER ? e->pitem->iOrder : -1); return 0; }
+        if (n->hwndFrom == ListView_GetHeader(list) && n->code == HDN_ENDTRACKW) { NMHEADERW *e = (NMHEADERW *)b; printf("column %d is %d wide\n", e->iItem, e->pitem->cxy); return 0; }
         if (n->hwndFrom != list) return 0;
         if (n->code == LVN_GETDISPINFOW) { LVITEMW *i = &((NMLVDISPINFOW *)b)->item; if (i->mask & LVIF_TEXT && i->iSubItem == 2) lstrcpynW(i->pszText, files[i->lParam].kind, i->cchTextMax); return 0; }
         if (n->code == LVN_COLUMNCLICK) { sort_by(((NMLISTVIEW *)b)->iSubItem); return 0; }

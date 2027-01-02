@@ -348,6 +348,10 @@ def lists(h):
     h(f"move {list_x + 120} {y + first}", "click", "wait 150")
     p.says("picked 0")
     shot("lists-picked")
+    # (the names of the columns are still there when only the list was painted again)
+    names = seen(list_x, y + first - 36, 200, 20)
+    if not any(max(names(i, j)) > 110 for i in range(4, 60) for j in range(20)):
+        p.bad("the columns' names are gone")
     h("hold shift", "key down", "key down", "let shift", "wait 150")
     p.says("picked 1")
     p.says("picked 2")
@@ -371,10 +375,13 @@ def lists(h):
     # wider, by its edge; then to another place
     h(f"move {list_x + 260} {y + first - 26}", "down", f"move {list_x + 280} {y + first - 26}", f"move {list_x + 320} {y + first - 26}", "up", "wait 150")
     h(f"move {list_x + 380} {y + first - 26}", "down", f"move {list_x + 300} {y + first - 26}", f"move {list_x + 60} {y + first - 26}", "wait 100")
+    p.says("column 0 is 320 wide")
     shot("lists-moving")
     h("up", "wait 150")
+    p.says("column 1 to 0")
     shot("lists-moved")
     h(f"move {list_x + 60} {y + first - 26}", "down", f"move {list_x + 200} {y + first - 26}", f"move {list_x + 440} {y + first - 26}", "up", "wait 150")
+    p.says("column 1 to 1")
     # a name written where it stands
     h(f"move {list_x + 120} {y + first}", "click", "wait 900", "click", "wait 900")
     shot("lists-renaming")
@@ -385,7 +392,6 @@ def lists(h):
     shot("lists-tip")
     h("click", "wait 100")
     p.says("command 10")
-    views = [w2 for w2 in range(4)]
     bar_end = None
     for i in range(w["w"] - 1, 0, -1):
         # (the last button is where the row's last lines are)

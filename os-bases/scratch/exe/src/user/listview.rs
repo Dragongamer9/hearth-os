@@ -558,7 +558,8 @@ pub unsafe extern "win64" fn list(h: usize, m: u32, a: usize, b: isize) -> isize
     if m == WM_NCCREATE {
         let s = style(h);
         ALL.put(h, List { items: Vec::new(), states: Vec::new(), cols: Vec::new(), head: 0, font: 0, big: 0, small: 0, marks: 0, back: USUAL, ink: NONE, paper: NONE, ex: 0, view: match s & LVS_TYPEMASK { LVS_REPORT => LV_VIEW_DETAILS, LVS_SMALLICON => LV_VIEW_SMALLICON, LVS_LIST => LV_VIEW_LIST, _ => LV_VIEW_ICON }, top: 0, sx: 0, sy: 0, row: 20, wide: 0, space: (0, 0), anchor: 0, asked: 0, press: None, hot: -1, busy: false, field: (0, -1), typed: (String::new(), 0), tips: 0 });
-        w(h, |w| if w.style & WS_BORDER != 0 { w.style &= !WS_BORDER; w.ex |= WS_EX_CLIENTEDGE; });
+        // (its header, and a field that's written in, lie on it: they aren't painted over)
+        w(h, |w| { w.style |= WS_CLIPCHILDREN; if w.style & WS_BORDER != 0 { w.style &= !WS_BORDER; w.ex |= WS_EX_CLIENTEDGE; } });
         return msg::DefWindowProcW(h, m, a, b)
     }
     if !ALL.has(h) { return msg::DefWindowProcW(h, m, a, b) }

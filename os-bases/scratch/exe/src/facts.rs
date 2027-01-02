@@ -957,7 +957,7 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("NMLVCACHEHINT", 32, 20, &[("hdr", 0, 0), ("iFrom", 24, 12), ("iTo", 28, 16)]),
     ("NMLVFINDITEMW", 72, 40, &[("hdr", 0, 0), ("iStart", 24, 12), ("lvfi", 32, 16)]),
     ("NMLVODSTATECHANGE", 40, 28, &[("hdr", 0, 0), ("iFrom", 24, 12), ("iTo", 28, 16), ("uNewState", 32, 20), ("uOldState", 36, 24)]),
-    ("HDITEMW", 64, 44, &[("mask", 0, 0), ("cxy", 4, 4), ("pszText", 8, 8), ("hbm", 16, 12), ("cchTextMax", 24, 16), ("fmt", 28, 20), ("lParam", 32, 24), ("iImage", 40, 28), ("iOrder", 44, 32), ("pvFilter", 48, 36), ("state", 56, 40)]),
+    ("HDITEMW", 72, 48, &[("mask", 0, 0), ("cxy", 4, 4), ("pszText", 8, 8), ("hbm", 16, 12), ("cchTextMax", 24, 16), ("fmt", 28, 20), ("lParam", 32, 24), ("iImage", 40, 28), ("iOrder", 44, 32), ("type", 48, 36), ("pvFilter", 56, 40), ("state", 64, 44)]),
     ("HDLAYOUT", 16, 8, &[("prc", 0, 0), ("pwpos", 8, 4)]),
     ("HDHITTESTINFO", 16, 16, &[("pt", 0, 0), ("flags", 8, 8), ("iItem", 12, 12)]),
     ("NMHEADERW", 40, 24, &[("hdr", 0, 0), ("iItem", 24, 12), ("iButton", 28, 16), ("pitem", 32, 20)]),
