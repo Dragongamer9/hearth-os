@@ -218,7 +218,7 @@ unsafe fn execute(p: *mut u8, two: bool) -> i32 {
     *(p.add(104) as *mut usize) = 0;
     let quiet = how & 0x400 != 0;
     let mut child = 0;
-    let r = if matches!(verb.as_str(), "" | "open" | "runas" | "explore") { shell::open(&what, &with, &folder, Some(&mut child)) } else { 31 };
+    let r = if matches!(verb.as_str(), "" | "open" | "runas" | "explore") { crate::access::raised(verb == "runas", || shell::open(&what, &with, &folder, Some(&mut child))) } else { 31 };
     *(p.add(56) as *mut usize) = r as usize;
     if r > 32 { if how & 0x40 != 0 { *(p.add(104) as *mut usize) = child; } else if child != 0 { k32::CloseHandle(child); } return 1 }
     let e = match r { 2 => err::NOT_FOUND, 3 => err::PATH, 5 => err::DENIED, 31 => 1155, e => e as u32 };

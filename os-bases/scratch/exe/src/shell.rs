@@ -186,8 +186,8 @@ win! {
     fn GetFileTitleW(f: *const u16, to: *mut u16, n: u16) -> i16 { let t = wide(f); let t = w(t.rsplit(['\\', '/']).next().unwrap_or("")); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(&t, to, n as usize, true); 0 }
     fn GetFileTitleA(f: *const u8, to: *mut u8, n: u16) -> i16 { let t = narrow(f); let t = t.rsplit(['\\', '/']).next().unwrap_or(""); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(t.as_bytes(), to, n as usize, true); 0 }
 
-    fn ShellExecuteW(h: usize, verb: *const u16, what: *const u16, with: *const u16, folder: *const u16, show: i32) -> isize { let v = wide(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } open(&wide(what), &wide(with), &wide(folder), None) as isize }
-    fn ShellExecuteA(h: usize, verb: *const u8, what: *const u8, with: *const u8, folder: *const u8, show: i32) -> isize { let v = narrow(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } open(&narrow(what), &narrow(with), &narrow(folder), None) as isize }
+    fn ShellExecuteW(h: usize, verb: *const u16, what: *const u16, with: *const u16, folder: *const u16, show: i32) -> isize { let v = wide(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } crate::access::raised(v == "runas", || open(&wide(what), &wide(with), &wide(folder), None)) as isize }
+    fn ShellExecuteA(h: usize, verb: *const u8, what: *const u8, with: *const u8, folder: *const u8, show: i32) -> isize { let v = narrow(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } crate::access::raised(v == "runas", || open(&narrow(what), &narrow(with), &narrow(folder), None)) as isize }
     fn ShellAboutW(h: usize, app: *const u16, more: *const u16, icon: usize) -> i32 { let t = wide(app); let (a, b) = t.split_once('#').unwrap_or((&t, &t)); dialog::say(h, &format!("{b}\n\n{}", wide(more)), a, 0x40); 1 }
 
     // (printing isn't here yet: a program finds no printer, as on a PC without one)
