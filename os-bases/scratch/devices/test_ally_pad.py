@@ -103,7 +103,7 @@ def copy():
 
 
 try:
-    out = until(lambda: woke.is_set() and copy())
+    out = until(copy)
     if not out:
         sys.exit('WRONG the controller games see never came: ' + ', '.join(evdev.InputDevice(p).name for p in evdev.list_devices()))
     seen = {}
