@@ -126,6 +126,7 @@ win! {
     fn DuplicateTokenEx(h: Handle, access: u32, sec: usize, level: u32, kind: u32, to: *mut Handle) -> i32 { DuplicateToken(h, level, to) }
     fn GetTokenInformation(h: Handle, what: u32, to: *mut u8, room: u32, need: *mut u32) -> i32 {
         if other(h, |_: &Token| ()).is_none() { return 0 }
+        if crate::trace::on() { eprintln!("Token {what} {room} chief {}", chief()); }
         let room = room as usize;
         let small = |v: u32| fill(to, room, need, v.to_le_bytes().to_vec(), Vec::new());
         match what {
@@ -142,7 +143,7 @@ win! {
             _ => { set_error(err::PARAMETER); 0 }
         }
     }
-    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; 1 }
+    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { if crate::trace::on() { eprintln!("Member {:?} chief {}", sid_at(s), chief()); } let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; 1 }
     fn IsUserAnAdmin() -> i32 { chief() as i32 }
     fn LookupPrivilegeValueW(pc: usize, n: *const u16, to: *mut u64) -> i32 { right(&wide(n), to) }
     fn LookupPrivilegeValueA(pc: usize, n: *const u8, to: *mut u64) -> i32 { right(&narrow(n), to) }

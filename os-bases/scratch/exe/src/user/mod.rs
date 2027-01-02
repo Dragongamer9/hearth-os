@@ -174,10 +174,13 @@ pub struct Create { pub ex: u32, pub class: Named, pub text: Vec<u16>, pub style
 pub struct Cs { pub with: usize, pub inst: usize, pub menu: usize, pub parent: usize, pub h: i32, pub w: i32, pub y: i32, pub x: i32, pub style: u32, pub text: *const u16, pub class: *const u16, pub ex: u32 }
 pub const DEFAULT: i32 = i32::MIN;
 
+static SAID: Lock<Vec<&str>> = Lock::new(Vec::new());
+static OPENED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Whether a kind of window was missing, and nothing was ever seen of the program.
+pub fn unseen() -> bool { !OPENED.load(std::sync::atomic::Ordering::SeqCst) && !SAID.lock().is_empty() }
 /// Windows' own kinds of window that aren't here yet: said by name, as a function would be. Most programs end without a word when they don't get one.
 fn not_yet(n: &Named) {
     const ALL: &[&str] = &["SysListView32", "SysHeader32", "SysTabControl32", "ToolbarWindow32", "ReBarWindow32", "ComboBoxEx32", "SysDateTimePick32", "SysMonthCal32", "SysAnimate32", "SysIPAddress32", "SysPager", "NativeFontCtl", "SysLink", "msctls_hotkey32", "MDIClient"];
-    static SAID: Lock<Vec<&str>> = Lock::new(Vec::new());
     let Named::Text(t) = n else { return };
     if let Some(k) = ALL.iter().find(|k| k.eq_ignore_ascii_case(t)) { let mut s = SAID.lock(); if !s.contains(k) { s.push(k); eprintln!("The program asked for something our runner doesn't have yet: {k} (a kind of window)"); } }
 }
@@ -370,6 +373,7 @@ fn open(h: usize) {
         w.popup = popup;
         Some((top, kind))
     }) else { return };
+    OPENED.store(true, std::sync::atomic::Ordering::SeqCst);
     desk::tell(Do::Open(top, kind));
     desk::stirred();
     limits_told(h);

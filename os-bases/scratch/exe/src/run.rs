@@ -105,6 +105,8 @@ pub unsafe fn leave(code: u32) -> ! {
 }
 
 pub fn end(code: u32) -> ! {
+    // (one that ended because a kind of window isn't here, before anybody saw it, didn't end well, whatever it says: who started it has to hear that)
+    let code = if code == 0 && crate::user::unseen() { 120 } else { code };
     crate::crt::flush_all();
     crate::console::put_back();
     tell_code(code);

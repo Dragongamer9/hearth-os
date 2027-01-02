@@ -522,6 +522,16 @@ def inno(h):
     there = f"{space}/C/Program Files (x86)/PuTTY"
     p = wizard(h, exe, "inno", "Setup", f"{there}/unins000.exe", env)
     if not p:
+        import re
+        print("what it asks for:", re.findall(rb"requestedExecutionLevel[^>]*>", open(exe, "rb").read()))
+        q = Program(exe, **env, BRACKHORN_EXE_TRACE="1")
+        time.sleep(3)
+        t = q.said().split("\n")
+        at = next((i for i, l in enumerate(t) if "Token" in l), 0)
+        print("\n".join(l[:160] for l in t if re.search("Token|Member|Sid|Admin|Privil", l))[:2500], f"({len(t)} lines)")
+        print("\n".join(l[:160] for l in t[-12:]))
+        clear()
+        q.end(1)
         return
     print("PuTTY's shortcuts:", links(space))
     if not any(l.endswith("PuTTY.lnk") for l in links(space)):
