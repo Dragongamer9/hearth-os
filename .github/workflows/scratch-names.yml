@@ -21,7 +21,8 @@ jobs:
   names:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { test: [36-names, 95-one-log, 96-one-log-person, 97-one-log-apps, 77-updates-whole] } }
+    # (95-one-log, 96-one-log-person, 97-one-log-apps and 77-updates-whole passed with it in run 53256060021: put them here again when the log or what's linked changes)
+    strategy: { fail-fast: false, matrix: { test: [36-names] } }
     steps:
       - uses: actions/checkout@v4
       - run: python3 os-bases/scratch/brand.py

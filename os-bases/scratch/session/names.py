@@ -40,6 +40,8 @@ say('%d names: %d links, %d that run under their old name, %d the desktop has' %
 # ---- every one of them leads to its program, and every old one is still there
 put('/tmp/lead.sh', r'''while read -r old new how; do
   [ -x "/bin/$old" ] || [ -L "/bin/$old" ] || echo "WRONG: $old is gone"
+  # (an extra of the Store's: its command leads nowhere until somebody gets it, by either name)
+  if [ ! -e "/bin/$old" ] && [ "$how" = link ] && [ "$(readlink "/bin/$new")" = "$old" ]; then echo "later $new"; continue; fi
   case $how in
     link) [ "$(readlink -f "/bin/$new")" = "$(readlink -f "/bin/$old")" ] && [ "$(command -v "$new")" != "" ] || echo "WRONG: $new isn't $old" ;;
     run) [ -x "/bin/$new" ] && [ "$(tail -1 "/bin/$new")" = "exec /bin/$old \"\$@\"" ] || echo "WRONG: $new doesn't start $old" ;;
@@ -49,6 +51,7 @@ done < /usr/share/brackhorn/names
 for f in /bin/hearth-* /bin/nimbus-* /bin/hearthfetch /bin/nimbus; do grep -q "^${f##*/} " /usr/share/brackhorn/names || echo "WRONG: ${f##*/} has no new name"; done
 echo looked''')
 t = pc.run('bash /tmp/lead.sh', 120)[0]
+later = set(re.findall(r'^later (\S+)', t, re.M))
 check('each leads to the right program, and the old ones are all there', t.split('\n')[-1:] == ['looked'] and 'WRONG' not in t, t[:900])
 
 # ---- and runs it: those that act by the name they're called by, and some of the others
@@ -107,7 +110,7 @@ def tab(keys):
 
 t = tab(r'brackhorn-\t\t')
 offered = set(re.findall(r'\bbrackhorn-[\w-]+', t))
-want = {n[1] for n in names if n[2] != 'theirs'} | {'brackhorn-settings', 'brackhorn-files', 'brackhorn-terminal'}
+want = {n[1] for n in names if n[2] != 'theirs'} - later | {'brackhorn-settings', 'brackhorn-files', 'brackhorn-terminal'}
 check('Tab offers every new name', want <= offered, sorted(want - offered)[:20])
 for keys in (r'brackhorn-\t\t', r'h\t\t', r'hear\t\t', r'n\t\t', r'nimb\t\t', r'\t\t', r'true; hea\t\t'):
     t = tab(keys)
@@ -116,6 +119,11 @@ for keys in (r'brackhorn-\t\t', r'h\t\t', r'hear\t\t', r'n\t\t', r'nimb\t\t', r'
 check('Tab still offers the rest', 'head' in tab(r'hea\t\t'))
 t = tab(r'hearth-dri\t')
 check('Tab after an old name puts the new one there', 'brackhorn-drives' in t, t)
+t = tab(r'nimbus-ses\t')
+check("nimbus-session's is its own, not hearth-session's", 'brackhorn-desktop-session' in t, t)
+pc.run(r"mkdir -p /tmp/tab-home/bin; printf '#!/bin/sh\n' > /tmp/tab-home/bin/hearth-from-the-store; chmod +x /tmp/tab-home/bin/hearth-from-the-store")
+t = tab(r'PATH=$PATH:/tmp/tab-home/bin\nhearth-from\t')
+check('one without a new name is offered as it is', 'hearth-from-the-store' in t, t)
 t = tab(r'/bin/hearth-dri\t')
 check('a whole path is left as it is', '/bin/hearth-drives' in t, t)
 t = tab(r'hearth-log show start -n 1\n')

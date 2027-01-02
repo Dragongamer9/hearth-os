@@ -77,6 +77,8 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   `tests.d/72-install-screens.sh` installs from the USB stick with the keyboard and starts the result (`session/drive_install.py`).
   `tests.d/35-first-day.sh` is the least a first day needs, on a PC that starts from its own drive at 1920x1080; the long parts
   (`qt/life.sh`) run in `scratch-everyday.yml`, on the same built system.
+- **Our commands' names**: `names.list`. Each hearth-… and nimbus-… is brackhorn-… too (`parts.d/99-names.sh`, the last part: links, or a tiny program where the
+  old name matters), Tab offers only the new ones (`session/names.bash`), and the log says them. The old ones are still the real ones. `tests.d/36-names.sh`.
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Installing, updating and starting (the install part, Dec 23, 2026)
