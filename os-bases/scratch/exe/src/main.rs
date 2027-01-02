@@ -26,6 +26,7 @@ mod gdi;
 mod k32;
 mod modern;
 mod more;
+mod msi;
 mod net;
 mod old;
 mod ole;
@@ -57,13 +58,14 @@ fn main() {
     let Some(program) = rest.first() else { eprintln!("Which program?"); std::process::exit(2) };
     let file = match std::fs::canonicalize(program) { Ok(f) => f, Err(e) => { eprintln!("{program}: {e}"); std::process::exit(127) } };
     if can {
-        match pe::missing(&file) {
+        match if msi::is_package(&file) { msi::missing(&file) } else { pe::missing(&file) } {
             Ok(m) if m.is_empty() => println!("everything it asks for is here"),
             Ok(m) => { for (dll, name) in m { println!("{dll} {name}"); } std::process::exit(3) }
             Err(e) => { eprintln!("{program}: {e}"); std::process::exit(126) }
         }
         return;
     }
+    if msi::own::asked() { msi::own::start(&file) }
     if cmd::is_ours(&file) { cmd::start(&file, rest) }
     run::start(&file, rest);
 }

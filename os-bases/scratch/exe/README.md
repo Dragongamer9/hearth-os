@@ -111,6 +111,23 @@ click does, and what they put in their Start menu is opened from the desktop's S
   texts (WM_COPYDATA), and FindWindow doesn't look in other programs yet.
 - Formatted text (Rich Edit) is shown without its looks. Files that are deleted go into the desktop's Trash when a program asks for that.
 
+### Installers made of tables (.msi)
+
+An .msi has no program in it: it's a database that says which files go where, and Windows' own msiexec carries it out. `src/msi/` is ours: `brackhorn-exe x.msi`, or
+`msiexec /i x.msi` from a program or the command prompt. It's from Microsoft's pages on Windows Installer; the numbers programs ask msi.dll's functions by are the order of
+the names on Microsoft's own list, held against what real installers' .dlls ask for.
+
+- `db.rs` reads the tables (and answers the SQL that installers' .dlls ask), `cab.rs` unpacks the files, `says.rs` knows texts with [names] in them and conditions.
+- `steps.rs`: each standard step says what's to be done; `work.rs` does it, and can undo all of it: when something goes wrong, or is called off, everything is as it was,
+  an older version that was to be replaced included.
+- `own.rs`, `api.rs`: steps of the maker's own. A .dll's function runs in a process of its own, 32 or 64 bit as it is.
+- `ask.rs`: one page of ours with the licence, instead of the maker's pages; then how far it is. So folders and parts can't be picked with the mouse; on a line they can
+  (INSTALLDIR=…, ADDLOCAL=…).
+- What can't be done is said by name, and then nothing is left behind: scripts (VBScript, JScript), files spread over several cabinets, patches (.msp), changes to a package
+  (.mst), .NET's shared parts and ODBC. Windows' services are put down but don't run: the person is told at the end.
+- Tests: `tests/msi/`. `make.py` makes an installer that uses what makers use, `run.py` puts it in, lets it go wrong and takes it off, and compares real ones file by
+  file with what msiextract finds in them.
+
 ## 32 bit programs
 
 Most installers and many older programs are 32 bit. Brackhorn has no 32 bit Linux libraries and needs none: a 64 bit process may run 32 bit code, by a far

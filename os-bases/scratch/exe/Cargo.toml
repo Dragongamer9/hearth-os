@@ -13,6 +13,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki = { package = "rustls-webpki", version = "0.103", default-features = false, features = ["ring", "std"] }
 ring = "0.17"
 flate2 = "1"
+# Installers that are a database (.msi): the file they are, and what their files are packed with.
+cfb = "0.16"
+lzxd = "0.2"
+miniz_oxide = "0.8"
 ab_glyph = "0.2"
 ab_glyph_rasterizer = "0.1"
 fontdb = "0.23"

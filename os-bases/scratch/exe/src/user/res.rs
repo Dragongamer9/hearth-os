@@ -391,7 +391,7 @@ win! {
     fn VerQueryValueA(b: *const u8, q: *const u8, to: *mut usize, n: *mut u32) -> i32 { match asked(b, &narrow(q)) { Some((p, k, t)) => { *to = if t { keep_a(&wide(p as _)) as usize } else { p }; if !n.is_null() { *n = k; } 1 } None => 0 } }
 }
 /// The version a file says it has: one in memory, or any other on the disk.
-fn version(f: &str) -> Option<Vec<u8>> {
+pub fn version(f: &str) -> Option<Vec<u8>> {
     let p = path::real(f);
     let n = p.file_name()?.to_string_lossy().to_lowercase();
     let of = |m: usize| find_res(m, &Named::Id(16), &Named::Id(1)).map(<[u8]>::to_vec);

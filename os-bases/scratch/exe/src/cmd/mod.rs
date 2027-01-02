@@ -21,7 +21,7 @@ const STANDS: &str = "Windows has a small program here. Brackhorn has its own, b
 const SAYS: &str = "Windows keeps its command prompt here. Brackhorn has its own, built into what runs Windows programs, and starts that one instead.\r\n";
 
 /// So that a program that looks whether there is one finds it. (one that somebody put there themselves stays)
-pub fn put_in(space: &Path) { let d = space.join("C/Windows/System32"); for (n, t) in std::iter::once(("cmd", SAYS)).chain(tools::ALL.iter().map(|n| (*n, STANDS))) { let p = d.join(format!("{n}.exe")); if !p.exists() { let _ = std::fs::write(p, t); } } }
+pub fn put_in(space: &Path) { let d = space.join("C/Windows/System32"); for (n, t) in std::iter::once(("cmd", SAYS)).chain(tools::ALL.iter().map(|n| (*n, STANDS))) { let p = d.join(format!("{n}.exe")); if !p.exists() { let _ = std::fs::write(p, t); } } let p = space.join("C/Windows/SysWOW64/msiexec.exe"); if !p.exists() { let _ = std::fs::create_dir_all(p.parent().unwrap()).and_then(|_| std::fs::write(p, STANDS)); } }
 fn is_batch(p: &Path) -> bool { p.extension().is_some_and(|e| e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd")) }
 /// Which of ours a file stands for, by what's in it: one of the same name that somebody else made is theirs.
 fn stands_for(p: &Path) -> Option<&'static str> {
@@ -31,9 +31,13 @@ fn stands_for(p: &Path) -> Option<&'static str> {
     (std::fs::metadata(p).ok()?.len() == t.len() as u64 && std::fs::read(p).ok()? == t.as_bytes()).then_some(n)
 }
 fn is_it(p: &Path) -> bool { stands_for(p).is_some() }
-pub fn is_ours(p: &Path) -> bool { is_batch(p) || is_it(p) }
+pub fn is_ours(p: &Path) -> bool { is_batch(p) || is_it(p) || crate::msi::is_package(p) }
 /// A .bat isn't started by itself: it's the command prompt with a line that names it.
-pub fn line_for(file: &Path, line: &str) -> Option<(PathBuf, String)> { is_batch(file).then(|| (path::real(PLACE), format!("{PLACE} /s /c \"\"{}\"{}\"", path::show(file), first(line).1))) }
+pub fn line_for(file: &Path, line: &str) -> Option<(PathBuf, String)> {
+    // (an installer without a program in it is opened with Windows' own)
+    if crate::msi::is_package(file) { return Some((path::real(crate::msi::PLACE), format!("{} /i \"{}\"{}", crate::msi::PLACE, path::show(file), first(line).1))) }
+    is_batch(file).then(|| (path::real(PLACE), format!("{PLACE} /s /c \"\"{}\"{}\"", path::show(file), first(line).1)))
+}
 /// A line's first word, without its quotes, and all that comes after it.
 fn first(line: &str) -> (String, &str) {
     let l = line.trim_start();
@@ -101,7 +105,7 @@ fn short_clock(m: &libc::tm) -> String { format!("{:02}:{:02} {}", (m.tm_hour + 
 
 const OURS: &[&str] = &["echo", "set", "goto", "call", "exit", "shift", "setlocal", "endlocal", "cd", "chdir", "pushd", "popd", "copy", "move", "del", "erase", "ren", "rename", "md", "mkdir", "rd", "rmdir", "type", "dir", "cls", "ver", "title", "pause", "path", "prompt", "rem", "date", "time", "start", "break", "color", "mklink", "chcp"];
 /// Programs that come with Windows and that .bat files count on: said by name, so that it's clear what's missing.
-const WINDOWS_OWN: &[&str] = &["assoc", "attrib", "certutil", "choice", "cscript", "expand", "fc", "ftype", "icacls", "ipconfig", "more", "msiexec", "net", "netsh", "ping", "powershell", "regedit", "regsvr32", "robocopy", "rundll32", "sc", "schtasks", "sort", "takeown", "taskkill", "tree", "verify", "vol", "whoami", "wmic", "wscript"];
+const WINDOWS_OWN: &[&str] = &["assoc", "attrib", "certutil", "choice", "cscript", "expand", "fc", "ftype", "icacls", "ipconfig", "more", "net", "netsh", "ping", "powershell", "regedit", "regsvr32", "robocopy", "rundll32", "sc", "schtasks", "sort", "takeown", "taskkill", "tree", "verify", "vol", "whoami", "wmic", "wscript"];
 
 /// Takes over from the runner: never comes back.
 pub fn start(file: &Path, args: &[String]) -> ! {
@@ -113,7 +117,8 @@ pub fn start(file: &Path, args: &[String]) -> ! {
     std::env::remove_var(run::LINE);
     let all = line_for(file, &all).map_or(all, |l| l.1);
     // (one part of a file can call itself again and again: that takes room)
-    let which = stands_for(file).filter(|n| *n != "cmd");
+    let which = if crate::msi::is_package(file) { Some("msiexec") } else { stands_for(file).filter(|n| *n != "cmd") };
+    if which == Some("msiexec") { crate::msi::about(); }
     let t = std::thread::Builder::new().stack_size(256 << 20).spawn(move || { unsafe { run::at_home(); } let code = match which { Some(n) => tools::run(n, first(&all).1), None => Shell::new(&all).begin() }; run::tell_code(code); unsafe { libc::_exit(run::for_linux(code)) } });
     if let Ok(t) = t { let _ = t.join(); }
     unsafe { libc::_exit(1) }
