@@ -29,16 +29,35 @@ jobs:
           $g-gcc -O2 -shared -o /tmp/w/twice.dll twice.c -Wl,--out-implib,/tmp/w/libtwice.a; for p in small missing crash; do $g-gcc -O2 -o /tmp/w/$p.exe $p.c; done
           $g-gcc -O2 -o /tmp/w/all.exe all.c -L/tmp/w -ltwice; $g-g++ -O2 -static -o /tmp/w/plus.exe plus.cpp
           cd /tmp/w
-          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { LOUD=1 timeout 5 $r all.exe one "two words" 'say "hi"' 2>&1 | tail -3 | one | sed 's/^/::error title=Where it hangs::/'; echo; }; }
-          n=0; for i in $(seq 1 30); do timeout 20 $r all.exe one "two words" 'say "hi"' > again.txt 2>&1; [ $? = 77 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || { bad="$bad again"; echo "::error title=all.exe again: $n of 30 went wrong::$(one < bad.txt)"; }
+          # (what one run left behind isn't the next one's: every space begins empty)
+          fresh() { rm -rf "$HOME/.local/share/brackhorn/windows"; }
+          # Where a program that doesn't end is: every thread's place in our runner.
+          where() { "$@" > hang.txt 2>&1 & p=$!; sleep 6; if kill -0 $p 2>/dev/null; then { tail -n 3 hang.txt; for t in /proc/$p/task/*; do echo "$(basename $t) $(cut -d' ' -f3 $t/stat) $(sudo cat $t/wchan) $(sudo cat $t/syscall)"; done; sudo gdb -batch -nx -p $p -ex 'set width 250' -ex 'thread apply all bt 25' -ex 'thread apply all info registers rip rsp rcx rdx rax' -ex 'thread apply all x/6i $rip' 2>&1 | grep -v '^\[New\|^warning\|debuginfod'; } > w.txt; sudo kill -9 $p; echo "::error title=Where it hangs::$(one < w.txt)"; echo; fi; wait $p 2>/dev/null; }
+          fresh
+          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }
+          n=0; for i in $(seq 1 30); do fresh; timeout 20 $r all.exe one "two words" 'say "hi"' > again.txt 2>&1; [ $? = 77 ] || { n=$((n+1)); cp again.txt bad.txt; [ $n -gt 2 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }; done; [ $n = 0 ] || { bad="$bad again"; echo "::error title=all.exe again: $n of 30 went wrong::$(one < bad.txt)"; }
+          # (new memory is full of rubbish here: what counts on it being empty is found at once, not now and then)
+          fresh; said=$(MALLOC_PERTURB_=165 timeout 20 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || { bad="$bad rubbish"; echo "::error title=all.exe with rubbish in new memory ended with $c::$(one <<<"$said")"; fresh; export MALLOC_PERTURB_=165; where $r all.exe one "two words" 'say "hi"'; unset MALLOC_PERTURB_; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
           said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
           $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
           said=$(timeout 20 $r crash.exe 2>&1); [ $? = 5 ] && grep -q "before" <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || { bad="$bad crash"; echo "::error title=crash.exe::$(one <<<"$said")"; }
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || { bad="$bad plus"; echo "::error title=plus.exe ended with $c::$(one <<<"$said")"; $r --can plus.exe | one | sed 's/^/::error title=plus.exe asks for::/'; echo; }
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || { bad="$bad throw"; echo "::error title=C++ that throws ended with $c::$(one <<<"$said")"; }
-          # Programs people really use: what they'd still need. (only looked at here; a site that doesn't answer stops nothing)
-          for u in https://frippery.org/files/busybox/busybox64.exe https://www.7-zip.org/a/7zr.exe; do curl -fsSL -m 60 -o real.exe "$u" || continue; echo "::notice title=$(basename $u) still needs::$($r --can real.exe 2>&1 | head -90 | tr '\n' ',')"; done
+          # Programs people really use, as their makers publish them. (a site that doesn't answer stops nothing)
+          get() { [ -s "$1" ] || curl -fsSL --retry 2 -m 90 -o "$1" "$2" || { rm -f "$1"; echo "::notice title=$1 couldn't be had::$2"; return 1; }; }
+          needs() { echo "::notice title=$1 still needs::$($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"; }
+          mkdir -p /tmp/real && cd /tmp/real
+          get busybox64.exe https://frippery.org/files/busybox/busybox64.exe && needs busybox busybox64.exe
+          get rg.zip https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-x86_64-pc-windows-msvc.zip && unzip -qoj rg.zip '*/rg.exe' && needs ripgrep rg.exe
+          get fd.zip https://github.com/sharkdp/fd/releases/download/v10.2.0/fd-v10.2.0-x86_64-pc-windows-msvc.zip && unzip -qoj fd.zip '*/fd.exe' && needs fd fd.exe
+          get 7z.7z https://github.com/ip7z/7zip/releases/download/24.09/7z2409-extra.7z && 7z e -y -o7z 7z.7z 'x64/*' >/dev/null && ls 7z && needs 7za 7z/7za.exe
+          get jq.exe https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe && needs jq jq.exe
+          get cmake.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip && unzip -qoj cmake.zip ninja.exe && needs ninja ninja.exe
+          # Wine's own finished .dlls (LGPL-2.1-or-later), unchanged, out of Ubuntu's package: some sit on top of ours. Nothing of them is kept in the repo.
+          (mkdir -p /tmp/wine && cd /tmp/wine && apt-get download libwine >/dev/null 2>&1 && dpkg -x libwine_*.deb . && rm -f *.deb); W=/tmp/wine/usr/lib/x86_64-linux-gnu/wine/x86_64-windows; ls $W | wc -l
+          for d in msvcp140 msvcp140_1 msvcp140_2 msvcp140_atomic_wait concrt140 msvcp_win; do [ -f $W/$d.dll ] && needs $d $W/$d.dll; done
+          cd /tmp/w
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
       - name: 32 bit programs
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -69,7 +88,6 @@ jobs:
           if command -v clang >/dev/null; then
             t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests
             clang --target=i686-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -fno-addrsig -c -o msvc.o $t/msvc.cpp > c.txt 2>&1 && $g-gcc -s -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1 || wrong "building msvc" 1 < c.txt
-            $g-gcc -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o whole.exe msvc.o -lmsvcrt -lkernel32; $r --can whole.exe > whole.txt 2>&1 || { $g-objdump -h whole.exe | grep '^ *[0-9]' >> whole.txt; echo "::notice title=one that's read wrong::$(one < whole.txt)"; }
             [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; { BRACKHORN_EXE_LOG=1 timeout 20 $r msvc.exe 2>&1 | tail -4; $g-objdump -d msvc.exe | cut -f1,3 | tr -s ' ' | grep -v '^$\|nop' | head -330; } > d.txt; split -C 3300 d.txt d.; for p in $(ls d.a? | head -1); do one < $p | sed 's/^/::error title=msvc.exe is::/'; echo; done; }; }
           else echo "::notice title=32 bit::no clang here: errors as Microsoft's compilers make them weren't tried"; fi
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }

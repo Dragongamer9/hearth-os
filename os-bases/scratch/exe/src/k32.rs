@@ -204,6 +204,7 @@ unsafe fn open_module(name: &str) -> usize {
     for p in places {
         if p.is_file() { return match run::later(&p) { Ok(b) => b, Err(e) => { run::not_found(&format!("{with}: {e}")); 0 } } }
     }
+    if let Some(p) = pe::beside(&by, &with) { return match run::later(&p) { Ok(b) => b, Err(e) => { run::not_found(&format!("{with}: {e}")); 0 } } }
     run::not_found(&format!("{with} isn't here"));
     0
 }

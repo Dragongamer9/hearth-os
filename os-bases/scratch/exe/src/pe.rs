@@ -107,9 +107,11 @@ fn ours(name: &str) -> Option<usize> {
     crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
 }
 
-/// The program's own .dll beside it.
-fn beside(folder: &Path, dll: &str) -> Option<PathBuf> {
-    std::fs::read_dir(folder).ok()?.flatten().find(|e| plain(&e.file_name().to_string_lossy()) == dll && e.file_name().to_string_lossy().to_lowercase().ends_with(".dll")).map(|e| e.path())
+/// The program's own .dll beside it, or else a finished one of somebody else's that sits on top of ours (the folder BRACKHORN_DLLS names).
+pub fn beside(folder: &Path, dll: &str) -> Option<PathBuf> {
+    let d = plain(dll);
+    let look = |f: &Path| std::fs::read_dir(f).ok()?.flatten().find(|e| { let n = e.file_name().to_string_lossy().to_lowercase(); n.ends_with(".dll") && plain(&n) == d }).map(|e| e.path());
+    look(folder).or_else(|| look(Path::new(&std::env::var_os("BRACKHORN_DLLS")?)))
 }
 
 /// Everything it and its own .dlls ask for that isn't here yet.
