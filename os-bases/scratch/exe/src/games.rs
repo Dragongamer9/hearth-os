@@ -39,6 +39,7 @@ fn files() -> *mut sync::Section { FILES.as_ptr() as _ }
 
 win! {
     fn mbrtowc(to: *mut u16, t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize { letter(to, t, n, kept) }
+    fn mbrlen(t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize { letter(std::ptr::null_mut(), t, n, kept) }
     fn wcrtomb(to: *mut u8, c: u16, kept: *mut [u8; 8]) -> usize {
         if to.is_null() { return 1 }
         let Some(c) = char::from_u32(c as u32) else { return wrong() };
@@ -68,6 +69,7 @@ win! {
     fn _unlock_file(f: usize) { sync::LeaveCriticalSection(files()) }
     fn _crt_at_quick_exit(f: usize) -> i32 { -1 }
     fn fmaxf(x: f32, y: f32) -> f32 { x.max(y) }
+    fn lroundf(x: f32) -> i32 { x.round() as i32 }
     fn fminf(x: f32, y: f32) -> f32 { x.min(y) }
     fn AllocateLocallyUniqueId(to: *mut u32) -> i32 { static N: AtomicU64 = AtomicU64::new(1000); let n = N.fetch_add(1, SeqCst); *to = n as u32; *to.add(1) = (n >> 32) as u32; 1 }
     fn DeviceIoControl(h: Handle, what: u32, a: usize, n: u32, b: usize, m: u32, done: *mut u32, later: usize) -> i32 { set_error(if k32::get(h).is_some() { 1 } else { err::HANDLE }); 0 }

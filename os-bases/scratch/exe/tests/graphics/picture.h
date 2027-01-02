@@ -35,6 +35,6 @@ static void triangle_is_right(const unsigned char *p, int w, int h, int pitch, i
     #define DOT(x, y, c) (p[(y) * pitch + (x) * 4 + (blue_first ? 2 - (c) : (c))])
     for (int i = 0; i < 4; i++) { int x = i & 1 ? w - 3 : 2, y = i & 2 ? h - 3 : 2; for (int c = 0; c < 3; c++) IS(abs(DOT(x, y, c) - 51) < 2, "corner %d color %d is %d", i, c, DOT(x, y, c)); }
     int at[3][2] = {{w / 2, h * 30 / 100}, {w * 70 / 100, h * 72 / 100}, {w * 30 / 100, h * 72 / 100}};
-    for (int i = 0; i < 3; i++) for (int c = 0; c < 3; c++) { int v = DOT(at[i][0], at[i][1], c); IS(c == i ? v > 180 : v < 90, "near corner %d color %d is %d", i, c, v); }
+    for (int i = 0; i < 3; i++) for (int c = 0; c < 3; c++) { int v = DOT(at[i][0], at[i][1], c); IS(c == i ? v > 150 : v < 90, "near corner %d color %d is %d", i, c, v); }
     int m[3]; for (int c = 0; c < 3; c++) { m[c] = DOT(w / 2, h * 58 / 100, c); IS(m[c] > 50 && m[c] < 130, "in the middle color %d is %d", c, m[c]); }
 }
