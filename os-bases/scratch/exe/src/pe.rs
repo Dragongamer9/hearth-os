@@ -110,11 +110,13 @@ fn ours(name: &str) -> Option<usize> {
 /// One that's asked for by its number in that .dll.
 fn by_number(dll: &str, n: u16) -> Option<usize> { ours(crate::old::by_number(dll, n)?) }
 
-/// The program's own .dll beside it, or else a finished one of somebody else's that sits on top of ours (the folder BRACKHORN_DLLS names).
+/// The program's own .dll beside it, or else a finished one of somebody else's that sits on top of ours (the folder BRACKHORN_DLLS names, or the system's).
 pub fn beside(folder: &Path, dll: &str) -> Option<PathBuf> {
     let d = plain(dll);
     let look = |f: &Path| std::fs::read_dir(f).ok()?.flatten().find(|e| { let n = e.file_name().to_string_lossy().to_lowercase(); n.ends_with(".dll") && plain(&n) == d }).map(|e| e.path());
-    look(folder).or_else(|| look(Path::new(&std::env::var_os("BRACKHORN_DLLS")?)))
+    // (where the system has them: 32 bit ones have the same names, so a folder of their own)
+    let system = || { let p = Path::new("/usr/share/brackhorn/windows"); look(&if crate::old::on() { p.join("32") } else { p.into() }) };
+    look(folder).or_else(|| look(Path::new(&std::env::var_os("BRACKHORN_DLLS")?))).or_else(system)
 }
 
 /// Everything it and its own .dlls ask for that isn't here yet.

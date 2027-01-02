@@ -198,7 +198,7 @@ unsafe fn shut(h: Handle, record: bool) -> u32 {
     l.tell.say(h, if record { facts::MM_WIM_CLOSE } else { facts::MM_WOM_CLOSE }, 0);
     0
 }
-unsafe fn place(l: &Line, t: *mut u32) -> u32 {
+unsafe fn position(l: &Line, t: *mut u32) -> u32 {
     if t.is_null() { return BAD_PARAMETER }
     let f = &l.stream.format;
     let (sent, zero) = { let q = l.q.lock().unwrap(); (q.sent / f.frame() as u64, q.zero / f.frame() as u64) };
@@ -365,7 +365,7 @@ win! {
         0
     }
     fn waveOutBreakLoop(h: Handle) -> u32 { let Some(l) = line(h, false) else { return BAD_HANDLE }; if let Some(b) = &mut l.q.lock().unwrap().back { b.1 = 1; } 0 }
-    fn waveOutGetPosition(h: Handle, t: *mut u32, n: u32) -> u32 { match line(h, false) { Some(l) => place(&l, t), None => BAD_HANDLE } }
+    fn waveOutGetPosition(h: Handle, t: *mut u32, n: u32) -> u32 { match line(h, false) { Some(l) => position(&l, t), None => BAD_HANDLE } }
     fn waveOutGetVolume(h: Handle, v: *mut u32) -> u32 { if v.is_null() { return BAD_PARAMETER } *v = match line(h, false) { Some(l) => l.volume.load(SeqCst), None => match pulse::server() { Some(s) => { let x = (s.session().0 * 65535.0) as u32; x << 16 | x } None => return NO_DRIVER } }; 0 }
     fn waveOutSetVolume(h: Handle, v: u32) -> u32 {
         let (a, b) = ((v & 0xffff) as f32 / 65535.0, (v >> 16) as f32 / 65535.0);
@@ -403,7 +403,7 @@ win! {
         0
     }
     fn waveInReset(h: Handle) -> u32 { let Some(l) = line(h, true) else { return BAD_HANDLE }; l.stream.stop(); l.q.lock().unwrap().paused = true; for b in l.all_back() { l.back(b); } l.stream.reset(); l.q.lock().unwrap().sent = 0; 0 }
-    fn waveInGetPosition(h: Handle, t: *mut u32, n: u32) -> u32 { match line(h, true) { Some(l) => place(&l, t), None => BAD_HANDLE } }
+    fn waveInGetPosition(h: Handle, t: *mut u32, n: u32) -> u32 { match line(h, true) { Some(l) => position(&l, t), None => BAD_HANDLE } }
     fn waveInGetID(h: Handle, id: *mut u32) -> u32 { match line(h, true) { Some(l) => { *id = l.n; 0 } None => BAD_HANDLE } }
     fn waveInMessage(h: Handle, m: u32, a: usize, b: usize) -> u32 { NOT_DONE }
     fn waveInGetErrorTextW(e: u32, to: *mut u16, n: u32) -> u32 { put(&w(words(e)), to, n as usize); 0 }
@@ -429,7 +429,8 @@ win! {
         riff(h, BAD_HANDLE, |r| {
             let want = match flags & 0x70 { facts::MMIO_FINDRIFF => Some((u32::from_le_bytes(*b"RIFF"), (*c).kind)), facts::MMIO_FINDLIST => Some((u32::from_le_bytes(*b"LIST"), (*c).kind)), facts::MMIO_FINDCHUNK => Some(((*c).id, 0)), _ => None };
             let end = if parent.is_null() { r.n } else { ((*parent).data as usize + (*parent).size as usize).min(r.n) };
-            let four = |o: usize| r.all().get(o..o + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]));
+            let b = std::slice::from_raw_parts(r.b.at() as *const u8, r.n);
+            let four = |o: usize| b.get(o..o + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]));
             while r.at + 8 <= end {
                 let (Some(id), Some(size)) = (four(r.at), four(r.at + 4)) else { break };
                 let data = r.at + 8;

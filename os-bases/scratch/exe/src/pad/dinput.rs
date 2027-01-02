@@ -21,11 +21,11 @@ mod prop { pub const ROOM: usize = 1; pub const RELATIVE: usize = 2; pub const S
 
 /// Where a thing's state comes from.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum From { Axis(u16), /// both triggers on one axis, as Windows shows an Xbox controller's: the left one up, the right one down
+pub(super) enum From { Axis(u16), /// both triggers on one axis, as Windows shows an Xbox controller's: the left one up, the right one down
     Both(u16, u16), Button(u16), Hat(u16), Key(u8), Move(u8), Click(u8) }
 /// One thing of a device. `kind`: what it is (a bit) and which of those it is, as DirectInput writes that down.
 #[derive(Clone, Debug)]
-struct Thing { guid: Guid, kind: u32, from: From, name: String }
+pub(super) struct Thing { pub guid: Guid, pub kind: u32, pub from: From, name: String }
 
 const ABS: u32 = facts::DIDFT_ABSAXIS;
 const REL: u32 = facts::DIDFT_RELAXIS;
@@ -33,7 +33,7 @@ const PUSH: u32 = facts::DIDFT_PSHBUTTON;
 const HAT: u32 = facts::DIDFT_POV;
 
 /// A controller's things, in the order its maker's Windows driver has them.
-fn things(p: &Pad) -> Vec<Thing> {
+pub(super) fn things(p: &Pad) -> Vec<Thing> {
     let has = |c: u16| p.axes.iter().any(|a| a.code == c);
     let (mut out, mut n) = (Vec::new(), 0);
     let mut put = |guid, from, name: &str| { out.push(Thing { guid, kind: ABS | n << 8, from, name: name.into() }); n += 1; };
@@ -88,7 +88,7 @@ fn everything() -> Vec<Is> { [Is::Mouse, Is::Keyboard].into_iter().filter(Is::th
 
 /// How an axis is shown: between which numbers, and which part around the middle and at the ends counts as being there (in ten thousandths).
 #[derive(Clone, Copy)]
-struct Shown { least: i32, most: i32, dead: u32, full: u32 }
+pub(super) struct Shown { pub least: i32, pub most: i32, pub dead: u32, pub full: u32 }
 fn along(part: f64, s: &Shown) -> i32 {
     let (x, dead, full) = (part * 2.0 - 1.0, s.dead as f64 / 10000.0, s.full as f64 / 10000.0);
     let far = if x.abs() <= dead { 0.0 } else if x.abs() >= full { 1.0 } else { (x.abs() - dead) / (full - dead).max(1e-9) };
@@ -96,7 +96,7 @@ fn along(part: f64, s: &Shown) -> i32 {
     let mid = (a + b) / 2.0;
     (mid + (b - a) / 2.0 * far.copysign(x) + 1e-6).floor() as i32
 }
-fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
+pub(super) fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
     let part = |c: u16| axes.iter().find(|a| a.code == c).filter(|a| a.most > a.least).map_or(0.5, |a| (s.axes[c as usize].clamp(a.least, a.most) as f64 - a.least as f64) / (a.most as f64 - a.least as f64));
     match t.from {
         From::Axis(c) => along(part(c), how),

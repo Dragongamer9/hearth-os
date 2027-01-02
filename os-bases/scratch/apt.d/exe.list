@@ -1,0 +1,4 @@
+# Windows programs' own parts (parts.d/42-windows-programs.sh): FAudio is built for Windows
+cmake
+gcc-mingw-w64-i686
+gcc-mingw-w64-x86-64
