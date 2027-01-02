@@ -7,7 +7,7 @@ use crate::{path, pe::{self, Asked}, run, win::*};
 pub const HEAP: usize = 0x10_0000;
 
 pub struct Thread { pub ended: Mutex<Option<u32>>, pub id: AtomicU32, gate: (Mutex<u32>, std::sync::Condvar) }
-pub struct Program { child: Mutex<std::process::Child>, code: Mutex<Option<u32>>, id: u32, began: SystemTime, used: Mutex<[u64; 2]> }
+pub struct Program { child: Mutex<std::process::Child>, code: Mutex<Option<u32>>, id: u32, began: SystemTime, used: Mutex<[u64; 2]>, paused: Mutex<bool> }
 impl Program {
     /// (asked of Linux ourselves, because it says how long it worked only once: here)
     pub fn ended(&self) -> bool {
@@ -19,6 +19,8 @@ impl Program {
         *c = Some(if libc::WIFSIGNALED(s) { 0xC000_0000 | libc::WTERMSIG(s) as u32 } else { libc::WEXITSTATUS(s) as u32 });
         true
     }
+    /// Goes on, when it was told to wait. Gives how often it had been told.
+    pub fn go_on(&self) -> u32 { let was = std::mem::replace(&mut *self.paused.lock().unwrap(), false); if was && !self.ended() { unsafe { libc::kill(self.id as i32, libc::SIGCONT); } } was as u32 }
     pub fn stop(&self) { if !self.ended() { let _ = self.child.lock().unwrap().kill(); } }
     /// How long it worked, in the system and by itself, in tenths of a microsecond.
     pub fn used(&self) -> [u64; 2] { self.ended(); *self.used.lock().unwrap() }
@@ -255,7 +257,7 @@ unsafe fn function(h: usize, name: *const u8) -> usize {
 }
 
 /// Another program: a Windows one the way this one runs, in the same space.
-unsafe fn start_program(app: String, line: String, folder: String, env: Option<Vec<(String, String)>>, std: Option<[Handle; 3]>, inherit: bool, out: *mut usize) -> i32 {
+unsafe fn start_program(app: String, line: String, folder: String, env: Option<Vec<(String, String)>>, std: Option<[Handle; 3]>, inherit: bool, paused: bool, out: *mut usize) -> i32 {
     let args = run::apart(&line);
     let program = if app.is_empty() { args.first().cloned().unwrap_or_default() } else { app };
     let mut file = path::real(&program);
@@ -277,7 +279,9 @@ unsafe fn start_program(app: String, line: String, folder: String, env: Option<V
     match c.spawn() {
         Ok(child) => {
             let id = child.id();
-            let p = Arc::new(Thing::Program(Program { child: Mutex::new(child), code: Mutex::new(None), id, began: SystemTime::now(), used: Mutex::new([0; 2]) }));
+            // (one that's to wait until it's told to go on: it hasn't come to the program's own code yet)
+            if paused { libc::kill(id as i32, libc::SIGSTOP); }
+            let p = Arc::new(Thing::Program(Program { child: Mutex::new(child), code: Mutex::new(None), id, began: SystemTime::now(), used: Mutex::new([0; 2]), paused: Mutex::new(paused) }));
             *out = give(p.clone());
             *out.add(1) = give(p);
             *(out.add(2) as *mut u32) = id;
@@ -373,8 +377,8 @@ win! {
     fn DebugBreak() { run::end(0x8000_0003) }
     fn OutputDebugStringA(t: *const u8) {}
     fn OutputDebugStringW(t: *const u16) {}
-    fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut usize) -> i32 { start_program(wide(app), wide(line), wide(dir), if flags & 0x400 != 0 { env_block(env) } else { env_block(env as *const u8) }, std_of(si), inherit != 0, out) }
-    fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut usize) -> i32 { start_program(narrow(app), narrow(line), narrow(dir), env_block(env), std_of(si), inherit != 0, out) }
+    fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut usize) -> i32 { start_program(wide(app), wide(line), wide(dir), if flags & 0x400 != 0 { env_block(env) } else { env_block(env as *const u8) }, std_of(si), inherit != 0, flags & 4 != 0, out) }
+    fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut usize) -> i32 { start_program(narrow(app), narrow(line), narrow(dir), env_block(env), std_of(si), inherit != 0, flags & 4 != 0, out) }
 
     fn CreateThread(sec: usize, stack: usize, f: Back, with: usize, flags: u32, id: *mut u32) -> Handle {
         let t = Arc::new(Thread { ended: Mutex::new(None), id: AtomicU32::new(0), gate: (Mutex::new((flags & 4 != 0) as u32), std::sync::Condvar::new()) });
@@ -391,7 +395,8 @@ win! {
         if !id.is_null() { *id = t.id.load(SeqCst); }
         add(Thing::Thread(t))
     }
-    fn ResumeThread(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Thread(t)) => { let mut g = t.gate.0.lock().unwrap(); let was = *g; *g = was.saturating_sub(1); t.gate.1.notify_all(); was } _ => 0 } }
+    fn ResumeThread(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Thread(t)) => { let mut g = t.gate.0.lock().unwrap(); let was = *g; *g = was.saturating_sub(1); t.gate.1.notify_all(); was } Some(Thing::Program(p)) => p.go_on(), _ => { set_error(err::HANDLE); u32::MAX } } }
+    fn NtResumeProcess(h: Handle) -> u32 { match get(h).as_deref() { Some(Thing::Program(p)) => { p.go_on(); 0 } _ => 0xc000_0008 } }
     fn ExitThread(code: u32) { run::leave(code) }
     fn GetExitCodeThread(h: Handle, c: *mut u32) -> i32 { *c = match get(h).as_deref() { Some(Thing::Thread(t)) => t.ended.lock().unwrap().unwrap_or(259), _ => 259 }; 1 }
     fn SetThreadPriority(h: Handle, p: i32) -> i32 { 1 }

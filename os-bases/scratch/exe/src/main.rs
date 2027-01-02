@@ -31,6 +31,7 @@ mod shell;
 mod sound;
 mod sync;
 mod system;
+mod trace;
 mod unwind;
 mod user;
 mod vulkan;
