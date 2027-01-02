@@ -99,7 +99,7 @@ fn text(m: &[u8], at: usize) -> String {
 fn plain(dll: &str) -> String { let d = dll.rsplit(['\\', '/']).next().unwrap_or(dll).to_lowercase(); d.strip_suffix(".dll").unwrap_or(&d).to_string() }
 
 /// The ones that are ours.
-const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "winmm", "uxtheme", "dwmapi", "imm32"];
+const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "winmm", "uxtheme", "dwmapi", "imm32", "msimg32", "shcore"];
 fn is_ours(dll: &str) -> bool { dll.starts_with("api-ms-win-") || matches!(dll, "kernelbase" | "msvcrt") || OURS.contains(&dll) }
 
 fn ours(name: &str) -> Option<usize> {

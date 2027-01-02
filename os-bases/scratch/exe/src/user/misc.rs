@@ -400,6 +400,7 @@ win! {
     fn IsCharUpperA(c: u8) -> i32 { c.is_ascii_uppercase() as i32 }
     fn IsCharLowerW(c: u16) -> i32 { char::from_u32(c as u32).is_some_and(char::is_lowercase) as i32 }
     fn IsCharLowerA(c: u8) -> i32 { c.is_ascii_lowercase() as i32 }
+    fn _ismbblead(c: u32) -> i32 { 0 }
     fn CharToOemA(a: *const u8, b: *mut u8) -> i32 { std::ptr::copy(a, b, libc::strlen(a as _) + 1); 1 }
     fn OemToCharA(a: *const u8, b: *mut u8) -> i32 { std::ptr::copy(a, b, libc::strlen(a as _) + 1); 1 }
     fn CharToOemBuffA(a: *const u8, b: *mut u8, n: u32) -> i32 { std::ptr::copy(a, b, n as usize); 1 }
