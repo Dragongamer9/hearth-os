@@ -122,7 +122,8 @@ const NOT_SUPPORTED: u32 = 50;
 type Each = extern "win64" fn(Handle, usize, *mut [i32; 4], isize) -> i32;
 
 win! {
-    fn EnumDisplayMonitors(dc: usize, inside: *const [i32; 4], f: Each, with: isize) -> i32 {
+    fn EnumDisplayMonitors(dc: usize, inside: *const [i32; 4], f: Back, with: isize) -> i32 {
+        let f: Each = std::mem::transmute(f);
         for (i, s) in screens().into_iter().enumerate() {
             let mut r = [s.x, s.y, s.x + s.w, s.y + s.h];
             if !inside.is_null() { let c = *inside; r = [r[0].max(c[0]), r[1].max(c[1]), r[2].min(c[2]), r[3].min(c[3])]; if r[0] >= r[2] || r[1] >= r[3] { continue } }

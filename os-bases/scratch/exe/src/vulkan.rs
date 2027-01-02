@@ -45,7 +45,8 @@ static INSTANCE: AtomicU64 = AtomicU64::new(0);
 
 fn library() -> usize { static L: OnceLock<usize> = OnceLock::new(); *L.get_or_init(|| unsafe { libc::dlopen(c"libvulkan.so.1".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) as usize }) }
 /// Whether this PC has Vulkan at all: without it vulkan-1.dll isn't here either, as on a Windows without a driver.
-pub fn here() -> bool { library() != 0 }
+/// (nor for a 32 bit program yet: nearly every structure is another size there)
+pub fn here() -> bool { !crate::old::on() && library() != 0 }
 unsafe fn exported(name: &CStr) -> usize { if here() { libc::dlsym(library() as _, name.as_ptr()) as usize } else { 0 } }
 unsafe fn ask(instance: u64, name: &CStr) -> usize {
     static F: OnceLock<usize> = OnceLock::new();
