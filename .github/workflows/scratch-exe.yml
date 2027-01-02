@@ -355,7 +355,7 @@ jobs:
 
   # Real games, as their makers publish them, played with keys, a mouse, sound and pictures. Nothing of them is kept in the repo.
   games:
-    if: ${{ github.ref == 'refs/heads/hearth/exe-graphics' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ startsWith(github.ref, 'refs/heads/hearth/exe-graphics') || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy: { fail-fast: false, matrix: { part: [doom, more, asked, timed] } }
