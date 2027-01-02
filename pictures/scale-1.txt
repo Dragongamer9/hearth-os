@@ -1,0 +1,11 @@
+[2m2027-01-02T12:46:09.561776Z[0m [32m INFO[0m [2mbrackhorn[0m[2m:[0m starting Brackhorn [3mversion[0m[2m=[0m"0.1.0" [3mnested[0m[2m=[0mtrue
+[2m2027-01-02T12:46:09.561973Z[0m [32m INFO[0m [2mbrackhorn::config[0m[2m:[0m loaded config [3mfile[0m[2m=[0m"/home/runner/.config/brackhorn/config.toml"
+[2m2027-01-02T12:46:09.562983Z[0m [33m WARN[0m [2mwinit_x11::xdisplay[0m[2m:[0m error setting XSETTINGS; Xft options won't reload automatically
+[2m2027-01-02T12:46:09.570996Z[0m [32m INFO[0m [2mwinit_x11::window[0m[2m:[0m Guessed window scale factor: 1
+[2m2027-01-02T12:46:09.603821Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m listening on wayland socket [3msocket[0m[2m=[0m"wayland-1"
+[2m2027-01-02T12:46:09.717469Z[0m [32m INFO[0m [2mbrackhorn::theme[0m[2m:[0m generated palette [3mseed[0m[2m=[0m"#3c1c1b" [3mprimary[0m[2m=[0m"#f7630c"
+[2m2027-01-02T12:46:09.718434Z[0m [33m WARN[0m [2msmithay::backend::egl::error[0m[2m:[0m Erroneous EGL call didn't set EGLError
+[2m2027-01-02T12:46:09.824515Z[0m [31mERROR[0m [2msmithay::xwayland::xserver[0m[2m:[0m Xwayland terminated: signal: 6 (SIGABRT) (core dumped)
+[2m2027-01-02T12:46:56.269341Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Calculator" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 420, y: 39, width: 440, height: 678 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 440, height: 640 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:47:03.812808Z[0m [32m INFO[0m [2mbrackhorn::session[0m[2m:[0m asked to end [3msignal[0m[2m=[0m15
+[2m2027-01-02T12:47:03.822921Z[0m [32m INFO[0m [2mbrackhorn[0m[2m:[0m Brackhorn exited

@@ -1,0 +1,143 @@
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-terminal', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [270, 35, 740, 686], 'title': 'Home - Terminal'}]}
+{'point': [0.5, 0.4725], 'click': 'left'} -> {'is': 'done'}
+{'type': 'cd ~/games && clear'} -> {'is': 'done', 'typed': 19}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'ls -la'} -> {'is': 'done', 'typed': 6}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'grep -rn error logs'} -> {'is': 'done', 'typed': 19}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'cat notes.txt'} -> {'is': 'done', 'typed': 13}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-terminal', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [270, 35, 740, 686], 'title': 'games - Terminal'}]
+ok    the tab has the folder in its name
+{'type': 'clear; seq 60; echo the-last-one'} -> {'is': 'done', 'typed': 32}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+shift+a'} -> {'is': 'done', 'pressed': 'ctrl+shift+a'}
+{'type': 'cat > ~/all'} -> {'is': 'done', 'typed': 11}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+shift+v'} -> {'is': 'done', 'pressed': 'ctrl+shift+v'}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+d'} -> {'is': 'done', 'pressed': 'ctrl+d'}
+ok    Select all takes what is scrolled away too: 62 lines
+{'type': 'clear; echo only-this'} -> {'is': 'done', 'typed': 21}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+shift+a'} -> {'is': 'done', 'pressed': 'ctrl+shift+a'}
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+{'type': 'cat > ~/plain'} -> {'is': 'done', 'typed': 13}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+v'} -> {'is': 'done', 'pressed': 'ctrl+v'}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+d'} -> {'is': 'done', 'pressed': 'ctrl+d'}
+ok    Ctrl C copies what is chosen and Ctrl V pastes it
+{'type': 'sleep 60'} -> {'is': 'done', 'typed': 8}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+{'type': 'echo stopped > ~/stopped'} -> {'is': 'done', 'typed': 24}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    with nothing chosen Ctrl C stops a program
+{'type': 'seq 90'} -> {'is': 'done', 'typed': 6}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+shift+k'} -> {'is': 'done', 'pressed': 'ctrl+shift+k'}
+{'keys': 'ctrl+shift+a'} -> {'is': 'done', 'pressed': 'ctrl+shift+a'}
+{'type': 'cat > ~/cleared'} -> {'is': 'done', 'typed': 15}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+v'} -> {'is': 'done', 'pressed': 'ctrl+v'}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+d'} -> {'is': 'done', 'pressed': 'ctrl+d'}
+ok    Clear takes away what is scrolled away too
+{'type': 'clear'} -> {'is': 'done', 'typed': 5}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+shift+d'} -> {'is': 'done', 'pressed': 'ctrl+shift+d'}
+{'type': 'top -bn1 | head -n 8'} -> {'is': 'done', 'typed': 20}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'pwd > ~/right'} -> {'is': 'done', 'typed': 13}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    a part begins in the same folder
+{'keys': 'ctrl+shift+e'} -> {'is': 'done', 'pressed': 'ctrl+shift+e'}
+{'type': "printf '\\u256d\\u2500\\u2500\\u256e\\n\\u2502ok\\u2502\\n\\u2570\\u2500\\u2500\\u256f\\n'"} -> {'is': 'done', 'typed': 77}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'stty size > ~/small'} -> {'is': 'done', 'typed': 19}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+shift+Left'} -> {'is': 'done', 'pressed': 'ctrl+shift+Left'}
+{'keys': 'ctrl+shift+f'} -> {'is': 'done', 'pressed': 'ctrl+shift+f'}
+{'type': 'error'} -> {'is': 'done', 'typed': 5}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'point': [0.64453125, 0.5754], 'click': 'right'} -> {'is': 'done'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'ctrl+shift+w'} -> {'is': 'done', 'pressed': 'ctrl+shift+w'}
+{'type': 'stty size > ~/big'} -> {'is': 'done', 'typed': 17}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    closing a part gives its room to the one beside it: ['12', '47'] ['26', '47']
+{'keys': 'ctrl+shift+t'} -> {'is': 'done', 'pressed': 'ctrl+shift+t'}
+{'type': 'cd /var/log && clear && ls'} -> {'is': 'done', 'typed': 26}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-terminal', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [270, 35, 740, 686], 'title': 'log - Terminal'}]}
+ok    a second tab
+{'keys': 'ctrl+Tab'} -> {'is': 'done', 'pressed': 'ctrl+Tab'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-terminal', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [270, 35, 740, 686], 'title': 'games - Terminal'}]
+ok    back at the first
+{'keys': 'ctrl+Tab'} -> {'is': 'done', 'pressed': 'ctrl+Tab'}
+{'type': 'exit'} -> {'is': 'done', 'typed': 4}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-terminal', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [270, 35, 740, 686], 'title': 'games - Terminal'}]
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-terminal', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [270, 35, 740, 686], 'title': 'games - Terminal'}]
+ok    leaving the shell closes only its tab
+{'type': 'exit'} -> {'is': 'done', 'typed': 4}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-terminal', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': True, 'minimized': False, 'rect': [0, 0, 1280, 756], 'title': 'games - Terminal'}]}
+the window: 0 0 1280 756
+{'type': 'stty size > ~/big'} -> {'is': 'done', 'typed': 17}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'clear; ls; cat notes.txt'} -> {'is': 'done', 'typed': 24}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'point': [0.8578125, 0.02375], 'click': 'left'} -> {'is': 'done'}
+{'type': 'stty size > ~/beside'} -> {'is': 'done', 'typed': 20}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    the settings are beside the text: ['28', '114'], was ['28', '177']
+{'point': [0.88125, 0.18875], 'click': 'left'} -> {'is': 'done'}
+ok    another look is kept: {'colors': 1}
+{'point': [0.965625, 0.45], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.965625, 0.45], 'click': 'left'} -> {'is': 'done'}
+ok    see-through is kept
+{'keys': 'ctrl+plus'} -> {'is': 'done', 'pressed': 'ctrl+plus'}
+ok    bigger text is kept
+{'keys': 'ctrl+0'} -> {'is': 'done', 'pressed': 'ctrl+0'}
+ok    and as it was
+{'point': [0.7453125, 0.18875], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.8578125, 0.02375], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.8015625, 0.02375], 'click': 'left'} -> {'is': 'done'}
+ok    the quick keys are kept
+{'type': 'sleep 60'} -> {'is': 'done', 'typed': 8}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'point': [0.12890625, 0.9075], 'click': 'left'} -> {'is': 'done'}
+{'type': 'c'} -> {'is': 'done', 'typed': 1}
+{'type': 'echo quick > ~/quick'} -> {'is': 'done', 'typed': 20}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    Ctrl from the quick keys and a c stop a program
+{'point': [0.8296875, 0.02375], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'point': [0.2265625, 0.02375], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'type': 'echo $0 > ~/shell'} -> {'is': 'done', 'typed': 17}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    the arrow opens a shell in a new tab: /bin/bash
+{'type': 'exit'} -> {'is': 'done', 'typed': 4}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'ctrl+comma'} -> {'is': 'done', 'pressed': 'ctrl+comma'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    the keyboard goes through the settings
+{'keys': 'Up'} -> {'is': 'done', 'pressed': 'Up'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'type': "brackhorn-terminal -e sh -c 'echo ran > ~/ran' ; clear"} -> {'is': 'done', 'typed': 54}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    a program is opened in it with -e
+{'type': 'exit'} -> {'is': 'done', 'typed': 4}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    and the last one closes the window
+ALL RIGHT

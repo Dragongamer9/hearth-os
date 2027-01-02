@@ -1,0 +1,7 @@
+ok    the search box goes with its line 
+ok    and it comes back 
+ok    the third line puts the icons in the middle 
+ok    bar-size can't be 'huge' 
+ok    bar-names can't be 3 
+ok    bar-end can't be 'yes' 
+ALL RIGHT

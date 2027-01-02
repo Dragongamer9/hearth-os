@@ -1,0 +1,59 @@
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [150, 29, 980, 698], 'title': 'hosts-try - Notepad'
+ok    two files, two tabs
+{'keys': 'ctrl+End'} -> {'is': 'done', 'pressed': 'ctrl+End'}
+{'type': '192.168.1.20 server'} -> {'is': 'done', 'typed': 19}
+{'keys': 'ctrl+s'} -> {'is': 'done', 'pressed': 'ctrl+s'}
+ok    a system file is saved
+ok    and the one from before is kept
+{'keys': 'ctrl+Tab'} -> {'is': 'done', 'pressed': 'ctrl+Tab'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [150, 29, 980, 698], 'title': 'drives.py - Notepad'
+ok    the other tab
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'End'} -> {'is': 'done', 'pressed': 'End'}
+{'keys': 'ctrl+f'} -> {'is': 'done', 'pressed': 'ctrl+f'}
+{'type': 'full'} -> {'is': 'done', 'typed': 4}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'ctrl+End'} -> {'is': 'done', 'pressed': 'ctrl+End'}
+{'type': '    x = 1'} -> {'is': 'done', 'typed': 9}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'y = 2'} -> {'is': 'done', 'typed': 5}
+{'keys': 'ctrl+s'} -> {'is': 'done', 'pressed': 'ctrl+s'}
+ok    a new line begins under the one before
+{'keys': 'ctrl+n'} -> {'is': 'done', 'pressed': 'ctrl+n'}
+{'type': 'Leave at 6 AM. The tent, the grill and 2 lamps.'} -> {'is': 'done', 'typed': 47}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+{'type': 'Dont forget teh cooler and Neverdeep.'} -> {'is': 'done', 'typed': 37}
+{'keys': 'Left'} -> {'is': 'done', 'pressed': 'Left'}
+{'keys': 'Right'} -> {'is': 'done', 'pressed': 'Right'}
+teh is at (240.33333333333334, 169.83333333333334)
+{'point': [0.18776041666666668, 0.21229166666666668], 'click': 'right'} -> {'is': 'done'}
+{'point': [0.2111979166666667, 0.2572916666666667], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'ctrl+a'} -> {'is': 'done', 'pressed': 'ctrl+a'}
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+ok    a word is put right: 'Leave at 6 AM. The tent, the grill and 2 lamps.\nDont forget the cooler and Neverdeep.'
+{'keys': 'ctrl+a'} -> {'is': 'done', 'pressed': 'ctrl+a'}
+{'type': 'Leave at 6 AM. The tent, the grill and 2 lamps.'} -> {'is': 'done', 'typed': 47}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [150, 29, 980, 698], 'title': '*Untitled - Notepad'
+ok    what was not saved is there again
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [150, 29, 980, 698], 'title': '*Untitled - Notepad'
+{'keys': 'ctrl+w'} -> {'is': 'done', 'pressed': 'ctrl+w'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'point': [0.75, 0.75125], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'ctrl+a'} -> {'is': 'done', 'pressed': 'ctrl+a'}
+{'type': '/home/runner/work/Desktop/Desktop/home/Trip plan.txt'} -> {'is': 'done', 'typed': 52}
+{'keys': 'Enter'} -> {'is': 'done', 'pressed': 'Enter'}
+ok    and can be saved
+ok    nothing is kept after that: []
+{'keys': 'ctrl+w'} -> {'is': 'done', 'pressed': 'ctrl+w'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    closing the last tab closes it
+ALL RIGHT

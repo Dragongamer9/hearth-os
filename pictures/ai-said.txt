@@ -1,0 +1,24 @@
+{"windows": true} -> {"is":"done","windows":[{"app":"brackhorn-notepad","front":true,"fullscreen":false,"id":0,"maximized":false,"minimized":false,"rect":[150,29,980,698],"title":"Untitled - Notepad"}]}
+ok    Notepad is in the list, in front
+{"ai": {"who": "Robin", "doing": "Writing a note"}} -> {"is":"done"}
+ok    it may begin
+{"point": [0.5, 0.4725], "click": "left"} -> {"is":"done"}
+ok    it clicks
+{"type": "Fall trip: the tent, the grill & 2 lamps!\nBring John's map (the BIG one)."} -> {"is":"done","typed":73}
+ok    it types
+{"keys": "ctrl+Home"} -> {"is":"done","pressed":"ctrl+Home"}
+ok    it presses keys
+{"keys": "ctrl+alt+backspace"} -> {"error":"That would leave or end the desktop, so it isn't pressed.","is":"no"}
+ok    nothing that ends the desktop
+{"type": "ok \u6f22"} -> {"error":"This keyboard has no key for 漢. Copy it and paste it instead.","is":"no"}
+ok    nothing it has no key for
+{"point": [0.5, 0.05], "click": "left"} -> {"error":"That's the person's own bar. Only they press it.","is":"no"}
+ok    not the person's own bar
+{"window": 999999, "do": "close"} -> {"error":"That window isn't open any more.","is":"no"}
+ok    no window that is not there
+{"keys": "Enter"} -> {"error":"The person is being asked something. Only they answer it.","is":"no"}
+ok    while somebody is asked it keeps its hands off
+{"ai": {"on": false}} -> {"is":"done"}
+{"type": "x"} -> {"error":"The person is being asked something. Only they answer it.","is":"no"}
+ok    it can be stopped
+ALL RIGHT

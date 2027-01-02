@@ -1,0 +1,15 @@
+ok    a sum is copied with Enter 
+ok    an app opens with Enter 
+ok    nothing is kept before something is changed 
+ok    a tile goes where it is let go 
+ok    a group gets its name 
+ok    the cross takes a tile off 
+ok    it can be small 
+ok    it can be whole 
+ok    it can be big 
+ok    not a size there is none of 
+ok    it can look like Eleven 
+ok    it can look like Glass 
+ok    and back 
+ok    not a look there is none of 
+ALL RIGHT

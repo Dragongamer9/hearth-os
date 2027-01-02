@@ -1,0 +1,36 @@
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-server-screen', 'front': True, 'fullscreen': True, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [0, 0,
+ok    it comes up
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-server-screen', 'front': True, 'fullscreen': True, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [0, 0,
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-server-screen', 'front': True, 'fullscreen': True, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [0, 0,
+ok    across the whole screen
+{'keys': 'Right'} -> {'is': 'done', 'pressed': 'Right'}
+{'keys': 'Right'} -> {'is': 'done', 'pressed': 'Right'}
+{'keys': 'Right'} -> {'is': 'done', 'pressed': 'Right'}
+{'keys': 'Right'} -> {'is': 'done', 'pressed': 'Right'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    it dims: 0.104 to 0.036
+{'keys': 'a'} -> {'is': 'done', 'pressed': 'a'}
+ok    any key wakes it: 0.120
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-server-screen', 'front': True, 'fullscreen': True, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [0, 0,
+ok    and does nothing else
+{'keys': 'Left'} -> {'is': 'done', 'pressed': 'Left'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    everything is paused
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    and back again
+{'keys': 'Left'} -> {'is': 'done', 'pressed': 'Left'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    the edge that says an AI is at it goes around the whole screen: [247, 12] [247, 12]
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-server-screen', 'front': True, 'fullscreen': True, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [0, 0,
+ok    Game Mode asks first
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    Escape leaves
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-server-screen', 'front': True, 'fullscreen': True, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [0, 0,
+ok    it comes when nobody is here
+{'keys': 'a'} -> {'is': 'done', 'pressed': 'a'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    and goes when somebody is
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    not when nothing is on
+ALL RIGHT

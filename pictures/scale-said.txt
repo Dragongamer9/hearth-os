@@ -1,0 +1,61 @@
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+ok    it is still up at 100 % 
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+ok    popped at 125 % 
+     0.00 %
+ok    notifications at 125 % 
+     0.00 %
+WRONG sound at 125 % · 0.86 % of the picture is different
+     0.86 %
+ok    calendar at 125 % 
+     0.02 %
+ok    emoji at 125 % 
+     0.00 %
+ok    keyboard at 125 % 
+     0.00 %
+ok    start at 125 % 
+     0.01 %
+ok    overview at 125 % 
+     0.00 %
+ok    it is still up at 125 % 
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+ok    popped at 150 % 
+     0.00 %
+ok    notifications at 150 % 
+     0.00 %
+WRONG sound at 150 % · 0.85 % of the picture is different
+     0.85 %
+ok    calendar at 150 % 
+     0.00 %
+ok    emoji at 150 % 
+     0.00 %
+ok    keyboard at 150 % 
+     0.00 %
+ok    start at 150 % 
+     0.00 %
+ok    overview at 150 % 
+     0.00 %
+ok    it is still up at 150 % 
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+ok    popped at 200 % 
+     0.00 %
+ok    notifications at 200 % 
+     0.00 %
+WRONG sound at 200 % · 0.84 % of the picture is different
+     0.84 %
+ok    calendar at 200 % 
+     0.00 %
+ok    emoji at 200 % 
+     0.00 %
+ok    keyboard at 200 % 
+     0.00 %
+ok    start at 200 % 
+     0.00 %
+ok    overview at 200 % 
+     0.00 %
+ok    it is still up at 200 % 
+WRONG: sound at 125 %, sound at 150 %, sound at 200 %

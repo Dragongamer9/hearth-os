@@ -1,0 +1,53 @@
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [140, 29
+{'point': [0.15, 0.67625], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': True, 'minimized': False, 'rect': [0, 0, 1280,
+ok    it is out of the way
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    a part is taken: [[740, 325]]
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [140, 29
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [140, 29
+ok    its name is in the title
+{'keys': 'ctrl+shift+c'} -> {'is': 'done', 'pressed': 'ctrl+shift+c'}
+ok    the words: 'Order 20418\nTwo floor mats for a 2020 truck, crew cab.\n\nThey come on Tuesday, January 5.\n\nCard used 5555 4444 3333\n\nQuestions? Call before Friday at 5 PM.\nLine '
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [140, 29
+{'keys': '4'} -> {'is': 'done', 'pressed': '4'}
+{'keys': '3'} -> {'is': 'done', 'pressed': '3'}
+{'keys': '5'} -> {'is': 'done', 'pressed': '5'}
+{'point': [0.515625, 0.41], 'click': 'left'} -> {'is': 'done'}
+{'type': 'Be home'} -> {'is': 'done', 'typed': 7}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': '6'} -> {'is': 'done', 'pressed': '6'}
+{'keys': '7'} -> {'is': 'done', 'pressed': '7'}
+{'point': [0.4765625, 0.3475], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.5, 0.3475], 'click': 'left'} -> {'is': 'done'}
+{'keys': '2'} -> {'is': 'done', 'pressed': '2'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [140, 29
+ok    it asks first
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'ctrl+z'} -> {'is': 'done', 'pressed': 'ctrl+z'}
+{'keys': 'ctrl+s'} -> {'is': 'done', 'pressed': 'ctrl+s'}
+ok    what is drawn is saved
+ok    the card is not to be read: 'foraer 20418\nTwo floor mats fora 2020 truck, crew cab.\n\n——S\n\nLine 7 of the long page, number 88022\nLine 8 of the long page, number 6801 Be home\nLine 9 of the long page, number 41421\n\nLine 10 of the lo'
+{'keys': '1'} -> {'is': 'done', 'pressed': '1'}
+{'keys': 'ctrl+s'} -> {'is': 'done', 'pressed': 'ctrl+s'}
+ok    cut: [275, 111]
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+ok    copied: 'image/png\n'
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [140, 29
+{'point': [0.3390625, 0.67625], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 3, 'maximized': False, 'minimized': False, 'rect': [140, 29
+ok    a long page: [[275, 111], [892, 2747]]
+ok    every line is there once: [7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 28, 24, 25, 26, 27, 28, 29, 20, 31, 22, 33, 34, 35, 36, 37, 38, 29, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 98, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 11, 112, 113, 114, 115, 116, 117, 118, 119, 120]
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-screenshot', 'front': True, 'fullscreen': False, 'id': 3, 'maximized': False, 'minimized': False, 'rect': [140, 29
+{'point': [0.27109375, 0.67625], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    the screen: [1280, 800]
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': True, 'minimized': False, 'rect': [0, 0, 1280,
+ok    it closes
+ALL RIGHT

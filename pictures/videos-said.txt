@@ -1,0 +1,31 @@
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'c'} -> {'is': 'done', 'pressed': 'c'}
+{'keys': 's'} -> {'is': 'done', 'pressed': 's'}
+{'keys': 's'} -> {'is': 'done', 'pressed': 's'}
+{'keys': 'q'} -> {'is': 'done', 'pressed': 'q'}
+x 10764623
+ x 12766262
+
+ok    it plays: 10.8 to 12.8
+{'keys': 'greater'} -> {'is': 'done', 'pressed': 'greater'}
+{'keys': 'greater'} -> {'is': 'done', 'pressed': 'greater'}
+{'keys': 'greater'} -> {'is': 'done', 'pressed': 'greater'}
+{'keys': 'greater'} -> {'is': 'done', 'pressed': 'greater'}
+ok    twice as fast: 14.3 to 18.3
+ok    the media keys' way in stops it
+ok    and it went where it was asked: 31.9
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    it closes
+ok    and remembers where it was
+ok    it goes on from there: 35.5
+{'keys': 'n'} -> {'is': 'done', 'pressed': 'n'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-videos', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [80, 27, 1120, 702], 'title': 'Up north, part 2.mp4'
+ok    the next one is part 2, not part 10
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-videos', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [80, 27, 1120, 702], 'title': 'Up north, part 10.mp4
+ok    and the one after it comes by itself
+{'keys': 'q'} -> {'is': 'done', 'pressed': 'q'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    it closes again
+ALL RIGHT

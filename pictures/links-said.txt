@@ -1,0 +1,19 @@
+ok    nothing typed goes anywhere before a network is picked 
+ok    a network with a password is joined 
+ok    with its name and the password that was typed 
+1798893920.716 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+1798893920.717 Get /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles.Profiles
+1798893920.717 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+1798893922.716 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+1798893922.717 Get /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles.Profiles
+1798893922.717 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+1798893924.716 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+1798893924.716 Get /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles.Profiles
+1798893924.716 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+1798893926.716 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+1798893926.716 Get /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles.Profiles
+1798893926.716 GetAll /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles
+ok    an icon that was slid stays there 
+ok    the desktop is still up 
+ok    and nothing fell over 
+ALL RIGHT

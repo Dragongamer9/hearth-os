@@ -1,0 +1,83 @@
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-monitor', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [90, 43, 11
+ok    it opens
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'point': [0.33359375, 0.0975], 'click': 'left'} -> {'is': 'done'}
+{'type': '15496'} -> {'is': 'done', 'typed': 5}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Delete'} -> {'is': 'done', 'pressed': 'Delete'}
+ok    what was chosen has ended
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'type': '15543'} -> {'is': 'done', 'typed': 5}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Delete'} -> {'is': 'done', 'pressed': 'Delete'}
+ok    one that will not is not killed by itself
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-monitor', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': True, 'minimized': False, 'rect': [0, 0, 1280,
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'point': [0.2328125, 0.0975], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-monitor', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': True, 'minimized': False, 'rect': [0, 0, 1280,
+ok    it reads made-up answers too
+{'type': '51240'} -> {'is': 'done', 'typed': 5}
+{'keys': 'Down'} -> {'is': 'done', 'pressed': 'Down'}
+{'keys': 'Right'} -> {'is': 'done', 'pressed': 'Right'}
+{'keys': 'Menu'} -> {'is': 'done', 'pressed': 'Menu'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+ok    cpu stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+ok    cpu-settings stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+ok    memory stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+ok    memory-settings stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+ok    disk stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+ok    disk-settings stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+ok    wifi stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+ok    wifi-settings stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+ok    gpu stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+ok    gpu-tuning stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+ok    battery stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+ok    battery-settings stays open
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-monitor', 'front': True, 'fullscreen': False, 'id': 14, 'maximized': True, 'minimized': False, 'rect': [0, 0, 1280
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Down'} -> {'is': 'done', 'pressed': 'ctrl+Page_Down'}
+{'keys': 'ctrl+Page_Up'} -> {'is': 'done', 'pressed': 'ctrl+Page_Up'}
+{'point': [0.1078125, 0.90625], 'click': 'left'} -> {'is': 'done'}
+{'type': 'Back up photos'} -> {'is': 'done', 'typed': 14}
+{'keys': 'Tab'} -> {'is': 'done', 'pressed': 'Tab'}
+{'type': 'backup-photos'} -> {'is': 'done', 'typed': 13}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': 'ctrl+Page_Up'} -> {'is': 'done', 'pressed': 'ctrl+Page_Up'}
+{'keys': 'ctrl+Page_Up'} -> {'is': 'done', 'pressed': 'ctrl+Page_Up'}
+{'keys': 'ctrl+Page_Up'} -> {'is': 'done', 'pressed': 'ctrl+Page_Up'}
+{'keys': 'ctrl+Page_Up'} -> {'is': 'done', 'pressed': 'ctrl+Page_Up'}
+{'keys': 'ctrl+Page_Up'} -> {'is': 'done', 'pressed': 'ctrl+Page_Up'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+ok    it closes
+ALL RIGHT

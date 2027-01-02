@@ -1,0 +1,33 @@
+{'type': '12*(3+4)'} -> {'is': 'done', 'typed': 8}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+ok    adding up: '84'
+{'keys': 'ctrl+2'} -> {'is': 'done', 'pressed': 'ctrl+2'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-calculator', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [420, 39
+ok    Advanced is wider
+{'keys': 'ctrl+3'} -> {'is': 'done', 'pressed': 'ctrl+3'}
+{'type': '26.5'} -> {'is': 'done', 'typed': 4}
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+ok    miles to kilometers: '42.64762'
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-calculator', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [420, 39
+{'point': [0.36328125, 0.25625], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-calculator', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [420, 39
+ok    Escape only shuts the list
+{'keys': 'ctrl+4'} -> {'is': 'done', 'pressed': 'ctrl+4'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+{'keys': 'Page_Down'} -> {'is': 'done', 'pressed': 'Page_Down'}
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+ok    between two dates: '181 days'
+{'keys': 'alt+F4'} -> {'is': 'done', 'pressed': 'alt+F4'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    it closes
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-calculator', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [420, 39
+ok    and is where it was
+{'keys': 'ctrl+3'} -> {'is': 'done', 'pressed': 'ctrl+3'}
+{'keys': 'alt+F4'} -> {'is': 'done', 'pressed': 'alt+F4'}
+ALL RIGHT

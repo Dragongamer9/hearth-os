@@ -1,0 +1,11 @@
+[2m2027-01-02T12:41:38.103557Z[0m [32m INFO[0m [2mbrackhorn[0m[2m:[0m starting Brackhorn [3mversion[0m[2m=[0m"0.1.0" [3mnested[0m[2m=[0mtrue
+[2m2027-01-02T12:41:38.103609Z[0m [32m INFO[0m [2mbrackhorn::config[0m[2m:[0m no config file, using defaults [3mpath[0m[2m=[0m"/home/runner/.config/brackhorn/config.toml"
+[2m2027-01-02T12:41:38.104584Z[0m [33m WARN[0m [2mwinit_x11::xdisplay[0m[2m:[0m error setting XSETTINGS; Xft options won't reload automatically
+[2m2027-01-02T12:41:38.112625Z[0m [33m WARN[0m [2mwinit_x11::util::randr[0m[2m:[0m XRandR reported that the display's 0mm in size, which is certifiably insane
+[2m2027-01-02T12:41:38.112648Z[0m [32m INFO[0m [2mwinit_x11::window[0m[2m:[0m Guessed window scale factor: 1
+[2m2027-01-02T12:41:38.145876Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m listening on wayland socket [3msocket[0m[2m=[0m"wayland-1"
+[2m2027-01-02T12:41:38.259488Z[0m [32m INFO[0m [2mbrackhorn::theme[0m[2m:[0m generated palette [3mseed[0m[2m=[0m"#3c1c1b" [3mprimary[0m[2m=[0m"#f7630c"
+[2m2027-01-02T12:41:38.260563Z[0m [33m WARN[0m [2msmithay::backend::egl::error[0m[2m:[0m Erroneous EGL call didn't set EGLError
+[2m2027-01-02T12:41:38.367997Z[0m [31mERROR[0m [2msmithay::xwayland::xserver[0m[2m:[0m Xwayland terminated: signal: 6 (SIGABRT) (core dumped)
+[2m2027-01-02T12:41:54.796915Z[0m [32m INFO[0m [2mbrackhorn::session[0m[2m:[0m asked to end [3msignal[0m[2m=[0m15
+[2m2027-01-02T12:41:54.806874Z[0m [32m INFO[0m [2mbrackhorn[0m[2m:[0m Brackhorn exited

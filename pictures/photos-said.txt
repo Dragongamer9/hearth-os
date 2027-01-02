@@ -1,0 +1,30 @@
+{'keys': 'super+Up'} -> {'is': 'done', 'pressed': 'super+Up'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-viewer', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': True, 'minimized': False, 'rect': [0, 0, 1280, 756], 'title': 'Lake at sunset.jpg'}]}
+{'keys': 'e'} -> {'is': 'done', 'pressed': 'e'}
+{'point': [0.84365234375, 0.19875], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.7953125, 0.26375], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.916015625, 0.5625], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.898203125, 0.425], 'click': 'left'} -> {'is': 'done'}
+{'point': [0.80703125, 0.68375], 'click': 'left'} -> {'is': 'done'}
+ok    a square copy is saved: 1200x1200
+ok    and the photo itself is as it was
+{'keys': 'i'} -> {'is': 'done', 'pressed': 'i'}
+{'keys': 'i'} -> {'is': 'done', 'pressed': 'i'}
+{'keys': 'e'} -> {'is': 'done', 'pressed': 'e'}
+{'keys': 'r'} -> {'is': 'done', 'pressed': 'r'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'ctrl+s'} -> {'is': 'done', 'pressed': 'ctrl+s'}
+ok    saving over it keeps the one from before in the Trash
+{'keys': 'Delete'} -> {'is': 'done', 'pressed': 'Delete'}
+ok    deleted
+{'keys': 'ctrl+z'} -> {'is': 'done', 'pressed': 'ctrl+z'}
+ok    and back
+{'keys': 'ctrl+c'} -> {'is': 'done', 'pressed': 'ctrl+c'}
+ok    copied as a picture: 'image/png\n'
+{'keys': 'F5'} -> {'is': 'done', 'pressed': 'F5'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': []}
+ok    it closes
+ALL RIGHT

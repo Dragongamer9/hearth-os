@@ -1,0 +1,56 @@
+{'point': [0.5, 0.475], 'click': 'left'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'type': 'Oil change is due at 48,200 miles'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'keys': 'ctrl+c'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'type': '1420 County Road 12'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'keys': 'ctrl+c'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'type': 'https://brackhorn.com'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'keys': 'ctrl+c'} -> done 
+{'keys': 'super+v'} -> done 
+{'keys': 'Down'} -> done 
+{'keys': 'Enter'} -> done 
+{'keys': 'super+period'} -> done 
+{'type': 'truck'} -> done 
+{'keys': 'Enter'} -> done 
+{'point': [0.94140625, 0.9725], 'click': 'left'} -> done 
+{'point': [0.94140625, 0.9725], 'click': 'left'} -> done 
+{'point': [0.9078125, 0.9725], 'click': 'left'} -> done 
+{'point': [0.5, 0.1125], 'click': 'left'} -> done 
+{'point': [0.275, 0.9725], 'click': 'left'} -> done 
+{'keys': 'Right'} -> done 
+{'keys': 'Enter'} -> done 
+{'keys': 'super+Tab'} -> done 
+{'keys': 'Escape'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'keys': 'BackSpace'} -> done 
+{'keys': 'ctrl+super+o'} -> done 
+{'keys': 'ctrl+super+o'} -> done 
+{'point': [0.390625, 0.25], 'click': 'left'} -> done 
+keyboard came by itself: True
+{'point': [0.390625, 0.25], 'click': 'left'} -> done 
+{'keys': 'super+h'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'keys': 'BackSpace'} -> done 
+{'keys': 'super+h'} -> done 
+{'keys': 'ctrl+a'} -> done 
+{'keys': 'ctrl+c'} -> done 
+said out loud: 'Meet me at the truck stop at noon. ' stream,16000,1
+format,5.200000
+
+typed by talking: True
+{'point': [0.390625, 0.25], 'click': 'left'} -> done 
+{'keys': 'super+equal'} -> done 
+{'keys': 'super+equal'} -> done 
+{'keys': 'super+minus'} -> done 
+{'keys': 'super+i'} -> done 
+{'keys': 'alt+F4'} -> done 
+{'keys': 'Super_L'} -> done 
+{'type': 'settings'} -> done 
+{'keys': 'Enter'} -> done 
+{'keys': 'super+i'} -> done 
+Settings is the app: True 1 0 1 1

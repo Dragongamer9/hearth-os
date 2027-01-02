@@ -1,0 +1,51 @@
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [150, 29, 9
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.64921875, 0.285], 'click': 'left'} -> {'is': 'done'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 1, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.6609375, 0.36375], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [150, 29, 9
+ok    it is out of the way
+{'point': [0.1640625, 0.85875], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': 'p'} -> {'is': 'done', 'pressed': 'p'}
+{'keys': 'p'} -> {'is': 'done', 'pressed': 'p'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    it is saved
+['/home/runner/work/Desktop/Desktop/home/Videos/Recordings/Red Road - Notepad.mp4'] {'long': 9.227, 'size': [980, 698], 'kind': 'h264', 'rate': '60/1', 'sounds': 2} [150, 29, 980, 698]
+ok    a window as it is: {'long': 9.227, 'size': [980, 698], 'kind': 'h264', 'rate': '60/1', 'sounds': 2}
+ok    named after it: ['/home/runner/work/Desktop/Desktop/home/Videos/Recordings/Red Road - Notepad.mp4']
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.709375, 0.285], 'click': 'left'} -> {'is': 'done'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.70859375, 0.44125], 'click': 'left'} -> {'is': 'done'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.7109375, 0.36375], 'click': 'left'} -> {'is': 'done'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 2, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.6125, 0.51875], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+{'keys': 'ctrl+shift+r'} -> {'is': 'done', 'pressed': 'ctrl+shift+r'}
+ok    a part is saved
+ok    a part, small, without sound: ['/home/runner/work/Desktop/Desktop/home/Videos/Recordings/Part of the screen, Jan 2 1.00 PM.mkv'] {'long': 4.266, 'size': [320, 180], 'kind': 'h264', 'rate': '30/1', 'sounds': 0}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 3, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.7078125, 0.75], 'click': 'left'} -> {'is': 'done'}
+{'keys': 'p'} -> {'is': 'done', 'pressed': 'p'}
+{'keys': 'p'} -> {'is': 'done', 'pressed': 'p'}
+{'keys': 'Return'} -> {'is': 'done', 'pressed': 'Return'}
+ok    a memo is saved
+ok    a voice memo: ['/home/runner/work/Desktop/Desktop/home/Videos/Recordings/Voice memo, Jan 2 1.00 PM.m4a'] {'long': 5.005167, 'size': None, 'kind': None, 'rate': None, 'sounds': 1}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-recorder', 'front': True, 'fullscreen': False, 'id': 3, 'maximized': False, 'minimized': False, 'rect': [310, 29, 
+{'point': [0.7171875, 0.59875], 'click': 'left'} -> {'is': 'done'}
+{'watch': True} -> {'access': {'colors': 'none', 'contrast': False, 'flash': False, 'keyboard': False, 'keyboard_by_itself': True, 'one_key': False, 'text': 100, 'zoom': True}, 'b
+ok    the desktop keeps the last while: {'on': True, 'runs': True, 'seconds': 60}
+{'keys': 'super+alt+r'} -> {'is': 'done', 'pressed': 'super+alt+r'}
+ok    and it is saved
+ok    the last minute: ['/home/runner/work/Desktop/Desktop/home/Videos/Recordings/Last minute, Jan 2 1.00 PM.mp4'] {'long': 12.172167, 'size': [1280, 800], 'kind': 'h264', 'rate': '120/1', 'sounds': 1}
+{'point': [0.7171875, 0.59875], 'click': 'left'} -> {'is': 'done'}
+{'watch': True} -> {'access': {'colors': 'none', 'contrast': False, 'flash': False, 'keyboard': False, 'keyboard_by_itself': True, 'one_key': False, 'text': 100, 'zoom': True}, 'b
+ok    nothing is kept any more
+{'keys': 'Escape'} -> {'is': 'done', 'pressed': 'Escape'}
+{'windows': True} -> {'is': 'done', 'windows': [{'app': 'brackhorn-notepad', 'front': True, 'fullscreen': False, 'id': 0, 'maximized': False, 'minimized': False, 'rect': [150, 29, 9
+ok    it closes
+ALL RIGHT

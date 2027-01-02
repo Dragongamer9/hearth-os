@@ -1,0 +1,26 @@
+[2m2027-01-02T12:42:57.979308Z[0m [32m INFO[0m [2mbrackhorn[0m[2m:[0m starting Brackhorn [3mversion[0m[2m=[0m"0.1.0" [3mnested[0m[2m=[0mtrue
+[2m2027-01-02T12:42:57.979348Z[0m [32m INFO[0m [2mbrackhorn::config[0m[2m:[0m no config file, using defaults [3mpath[0m[2m=[0m"/home/runner/.config/brackhorn/config.toml"
+[2m2027-01-02T12:42:57.980119Z[0m [33m WARN[0m [2mwinit_x11::xdisplay[0m[2m:[0m error setting XSETTINGS; Xft options won't reload automatically
+[2m2027-01-02T12:42:57.987876Z[0m [33m WARN[0m [2mwinit_x11::util::randr[0m[2m:[0m XRandR reported that the display's 0mm in size, which is certifiably insane
+[2m2027-01-02T12:42:57.987900Z[0m [32m INFO[0m [2mwinit_x11::window[0m[2m:[0m Guessed window scale factor: 1
+[2m2027-01-02T12:42:58.018963Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m listening on wayland socket [3msocket[0m[2m=[0m"wayland-1"
+[2m2027-01-02T12:42:58.134431Z[0m [32m INFO[0m [2mbrackhorn::theme[0m[2m:[0m generated palette [3mseed[0m[2m=[0m"#3c1c1b" [3mprimary[0m[2m=[0m"#f7630c"
+[2m2027-01-02T12:42:58.135449Z[0m [33m WARN[0m [2msmithay::backend::egl::error[0m[2m:[0m Erroneous EGL call didn't set EGLError
+[2m2027-01-02T12:42:58.268009Z[0m [31mERROR[0m [2msmithay::xwayland::xserver[0m[2m:[0m Xwayland terminated: signal: 6 (SIGABRT) (core dumped)
+[2m2027-01-02T12:42:58.963778Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"*Untitled - Notepad" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 150, y: 29, width: 980, height: 698 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 980, height: 660 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:43:33.211158Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Calculator" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 420, y: 39, width: 440, height: 678 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 440, height: 640 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:43:33.227123Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Home - Terminal" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 270, y: 35, width: 740, height: 686 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 740, height: 648 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:43:33.227262Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Home — Files" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 90, y: 9, width: 1100, height: 738 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1100, height: 700 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:43:43.589835Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m Wayland client disconnected [3mclient_id[0m[2m=[0mInnerClientId { id: 2, serial: 4 } [3mreason[0m[2m=[0mConnectionClosed
+[2m2027-01-02T12:43:43.600203Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m Wayland client disconnected [3mclient_id[0m[2m=[0mInnerClientId { id: 3, serial: 5 } [3mreason[0m[2m=[0mConnectionClosed
+[2m2027-01-02T12:43:43.600221Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m Wayland client disconnected [3mclient_id[0m[2m=[0mInnerClientId { id: 1, serial: 3 } [3mreason[0m[2m=[0mConnectionClosed
+[2m2027-01-02T12:44:25.169691Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m Wayland client disconnected [3mclient_id[0m[2m=[0mInnerClientId { id: 1, serial: 6 } [3mreason[0m[2m=[0mConnectionClosed
+python3: can't open file '/usr/share/nimbus/desktop/shell/hearth-pc-panel': [Errno 2] No such file or directory
+[2m2027-01-02T12:44:28.281110Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Settings" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 64, y: 36, width: 1152, height: 684 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1152, height: 646 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:44:32.701288Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m Wayland client disconnected [3mclient_id[0m[2m=[0mInnerClientId { id: 1, serial: 7 } [3mreason[0m[2m=[0mConnectionClosed
+python3: can't open file '/usr/share/nimbus/desktop/shell/hearth-pc-panel': [Errno 2] No such file or directory
+[2m2027-01-02T12:44:38.732802Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Settings" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 64, y: 36, width: 1152, height: 684 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1152, height: 646 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:44:45.077566Z[0m [32m INFO[0m [2mbrackhorn::session[0m[2m:[0m asked to end [3msignal[0m[2m=[0m15
+[2m2027-01-02T12:44:45.088945Z[0m [32m INFO[0m [2mbrackhorn[0m[2m:[0m Brackhorn exited
+Io error: Io error: Broken pipe (os error 32)Broken pipe
+ (os error 32)
