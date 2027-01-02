@@ -1,10 +1,10 @@
 //! DirectInput 8: controllers the older way, each with the buttons and axes it had on Windows, and keyboard and mouse. Keyboard and mouse come from
 //! the program's own windows (user32): nobody may listen to them past the window that has them.
 
-use std::{collections::VecDeque, sync::{atomic::{AtomicU64, Ordering::*}, Arc, Mutex}, time::Duration};
+use std::{collections::VecDeque, sync::{atomic::{AtomicBool, AtomicU64, Ordering::*}, Arc, Mutex}, time::Duration};
 
-use super::{all, Axis, Pad, State};
-use crate::{com::{self, *}, facts, k32, run, sound::{id_of, pulse::tell}, win::*};
+use super::{all, heard::{self, What}, Axis, Pad, State};
+use crate::{com::*, facts, k32, run, sound::{id_of, pulse::tell}, win::*};
 
 const LOST: Hr = facts::DIERR_INPUTLOST;
 const NOT_TAKEN: Hr = facts::DIERR_NOTACQUIRED;
@@ -53,23 +53,19 @@ pub(super) fn things(p: &Pad) -> Vec<Thing> {
     out
 }
 
-/// DirectInput's number for a key, and the one user32 knows it by.
-const KEYS: &[(u8, u8)] = &[
-    (0x01, 0x1b), (0x02, b'1'), (0x03, b'2'), (0x04, b'3'), (0x05, b'4'), (0x06, b'5'), (0x07, b'6'), (0x08, b'7'), (0x09, b'8'), (0x0a, b'9'), (0x0b, b'0'), (0x0c, 0xbd), (0x0d, 0xbb), (0x0e, 0x08), (0x0f, 0x09),
-    (0x10, b'Q'), (0x11, b'W'), (0x12, b'E'), (0x13, b'R'), (0x14, b'T'), (0x15, b'Y'), (0x16, b'U'), (0x17, b'I'), (0x18, b'O'), (0x19, b'P'), (0x1a, 0xdb), (0x1b, 0xdd), (0x1c, 0x0d), (0x1d, 0xa2),
-    (0x1e, b'A'), (0x1f, b'S'), (0x20, b'D'), (0x21, b'F'), (0x22, b'G'), (0x23, b'H'), (0x24, b'J'), (0x25, b'K'), (0x26, b'L'), (0x27, 0xba), (0x28, 0xde), (0x29, 0xc0), (0x2a, 0xa0), (0x2b, 0xdc),
-    (0x2c, b'Z'), (0x2d, b'X'), (0x2e, b'C'), (0x2f, b'V'), (0x30, b'B'), (0x31, b'N'), (0x32, b'M'), (0x33, 0xbc), (0x34, 0xbe), (0x35, 0xbf), (0x36, 0xa1), (0x37, 0x6a), (0x38, 0xa4), (0x39, 0x20), (0x3a, 0x14),
-    (0x3b, 0x70), (0x3c, 0x71), (0x3d, 0x72), (0x3e, 0x73), (0x3f, 0x74), (0x40, 0x75), (0x41, 0x76), (0x42, 0x77), (0x43, 0x78), (0x44, 0x79), (0x45, 0x90), (0x46, 0x91), (0x47, 0x67), (0x48, 0x68), (0x49, 0x69), (0x4a, 0x6d),
-    (0x4b, 0x64), (0x4c, 0x65), (0x4d, 0x66), (0x4e, 0x6b), (0x4f, 0x61), (0x50, 0x62), (0x51, 0x63), (0x52, 0x60), (0x53, 0x6e), (0x56, 0xe2), (0x57, 0x7a), (0x58, 0x7b), (0x9d, 0xa3), (0xb5, 0x6f), (0xb7, 0x2c), (0xb8, 0xa5),
-    (0xc5, 0x13), (0xc7, 0x24), (0xc8, 0x26), (0xc9, 0x21), (0xcb, 0x25), (0xcd, 0x27), (0xcf, 0x23), (0xd0, 0x28), (0xd1, 0x22), (0xd2, 0x2d), (0xd3, 0x2e), (0xdb, 0x5b), (0xdc, 0x5c), (0xdd, 0x5d),
+/// DirectInput's numbers of the keys there are.
+const KEYS: &[u8] = &[
+    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19,
+    0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32,
+    0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b,
+    0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x56, 0x57, 0x58, 0x9c, 0x9d, 0xa0, 0xae, 0xb0, 0xb5, 0xb7, 0xb8, 0xc5, 0xc7, 0xc8, 0xc9, 0xcb, 0xcd,
+    0xcf, 0xd0, 0xd1, 0xd2, 0xd3, 0xdb, 0xdc, 0xdd,
 ];
-fn key_down(vk: u8) -> bool { let Some(f) = com::function("user32", "GetAsyncKeyState") else { return false }; let f: extern "win64" fn(i32) -> i16 = unsafe { std::mem::transmute(f) }; f(vk as i32) < 0 }
-fn pointer() -> (i32, i32) { let mut p = [0i32; 2]; if let Some(f) = com::function("user32", "GetCursorPos") { let f: extern "win64" fn(*mut i32) -> i32 = unsafe { std::mem::transmute(f) }; f(p.as_mut_ptr()); } (p[0], p[1]) }
 
 #[derive(Clone)]
 enum Is { Pad(Arc<Pad>), Keyboard, Mouse }
 impl Is {
-    fn there(&self) -> bool { match self { Is::Pad(_) => true, Is::Keyboard => com::function("user32", "GetAsyncKeyState").is_some(), Is::Mouse => com::function("user32", "GetCursorPos").is_some() && com::function("user32", "GetAsyncKeyState").is_some() } }
+    fn there(&self) -> bool { matches!(self, Is::Pad(_)) || crate::user::desk::there() }
     fn guid(&self) -> Guid { match self { Is::Keyboard => KEYBOARD, Is::Mouse => MOUSE, Is::Pad(p) => id_of(&format!("{:04x}:{:04x} {} {}", p.vendor, p.product, p.name, if p.slot < 99 { p.slot.to_string() } else { p.path.clone() })) } }
     /// (made of its numbers, as Windows does: programs know controllers by it)
     fn product(&self) -> Guid { match self { Is::Pad(p) => Guid((p.product as u32) << 16 | p.vendor as u32, 0, 0, *b"\0\0PIDVID"), i => i.guid() } }
@@ -78,9 +74,9 @@ impl Is {
     fn things(&self) -> Vec<Thing> {
         match self {
             Is::Pad(p) => things(p),
-            Is::Keyboard => KEYS.iter().map(|k| Thing { guid: KEY, kind: PUSH | (k.0 as u32) << 8, from: From::Key(k.1), name: format!("Key {:02X}", k.0) }).collect(),
-            Is::Mouse => [(X, 0, "X-axis"), (Y, 1, "Y-axis")].into_iter().map(|(guid, n, t)| Thing { guid, kind: REL | (n as u32) << 8, from: From::Move(n), name: t.into() })
-                .chain([1, 2, 4, 5, 6].into_iter().enumerate().map(|(i, k)| Thing { guid: BUTTON, kind: PUSH | (i as u32) << 8, from: From::Click(k), name: format!("Button {i}") })).collect(),
+            Is::Keyboard => KEYS.iter().map(|k| Thing { guid: KEY, kind: PUSH | (*k as u32) << 8, from: From::Key(*k), name: format!("Key {k:02X}") }).collect(),
+            Is::Mouse => [(X, 0, "X-axis"), (Y, 1, "Y-axis"), (Z, 2, "Wheel")].into_iter().map(|(guid, n, t)| Thing { guid, kind: REL | (n as u32) << 8, from: From::Move(n), name: t.into() })
+                .chain((0..5).map(|i| Thing { guid: BUTTON, kind: PUSH | (i as u32) << 8, from: From::Click(i), name: format!("Button {i}") })).collect(),
         }
     }
 }
@@ -111,13 +107,15 @@ pub(super) fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
 #[derive(Clone, Copy)]
 struct Slot { at: u32, kind: u32, which: Option<usize> }
 struct Kept { at: u32, value: i32, when: u32, n: u32, word: usize }
-struct Live { slots: Vec<Slot>, size: u32, relative: bool, taken: bool, room: usize, kept: VecDeque<Kept>, over: bool, n: u32, shown: Vec<Shown>, words: Vec<usize>, pad: State, read: u64, was: Vec<i32>, spot: (i32, i32), moved: [i32; 2], event: Handle }
-struct Device { is: Is, things: Vec<Thing>, l: Mutex<Live>, watch: AtomicU64 }
+struct Live { slots: Vec<Slot>, size: u32, relative: bool, taken: bool, room: usize, kept: VecDeque<Kept>, over: bool, n: u32, shown: Vec<Shown>, words: Vec<usize>, pad: State, read: u64, was: Vec<i32>, moved: [i32; 3], event: Handle }
+struct Device { is: Is, things: Vec<Thing>, l: Mutex<Live>, watch: AtomicU64, watchers: Arc<AtomicU64>, alone: AtomicBool }
+/// The mouse is let go of with the device that had it.
+impl Drop for Device { fn drop(&mut self) { if let Is::Mouse = self.is { crate::user::hold::direct(&self.watch as *const AtomicU64 as usize, None); } } }
 
 fn new(is: Is) -> Device {
     let things = is.things();
     let n = things.len();
-    Device { is, l: Mutex::new(Live { slots: Vec::new(), size: 0, relative: false, taken: false, room: 0, kept: VecDeque::new(), over: false, n: 0, shown: vec![Shown { least: 0, most: 65535, dead: 0, full: 10000 }; n], words: vec![0; n], pad: State::default(), read: 0, was: vec![0; n], spot: (0, 0), moved: [0; 2], event: 0 }), things, watch: AtomicU64::new(0) }
+    Device { is, l: Mutex::new(Live { slots: Vec::new(), size: 0, relative: false, taken: false, room: 0, kept: VecDeque::new(), over: false, n: 0, shown: vec![Shown { least: 0, most: 65535, dead: 0, full: 10000 }; n], words: vec![0; n], pad: State::default(), read: 0, was: vec![0; n], moved: [0; 3], event: 0 }), things, watch: AtomicU64::new(0), watchers: Arc::default(), alone: AtomicBool::new(false) }
 }
 
 impl Device {
@@ -143,9 +141,15 @@ impl Device {
                 look(l, unsafe { k32::GetTickCount() });
             }
             _ => {
-                let when = unsafe { k32::GetTickCount() };
-                if let Is::Mouse = self.is { let p = pointer(); for (n, d) in [p.0 - l.spot.0, p.1 - l.spot.1].into_iter().enumerate() { if d != 0 { l.moved[n] += d; any = true; self.keep(l, n, d, when); } } l.spot = p; }
-                for (i, t) in self.things.iter().enumerate() { if let From::Key(k) | From::Click(k) = t.from { let v = if key_down(k) { 0x80 } else { 0 }; if v != l.was[i] { l.was[i] = v; any = true; self.keep(l, i, v, when); } } }
+                let (new, next) = heard::since(l.read);
+                l.read = next;
+                for (when, w) in new {
+                    let (from, v) = match w { What::Key(k, down) => (From::Key(k), down as i32 * 0x80), What::Click(k, down) => (From::Click(k), down as i32 * 0x80), What::Move(n, d) => (From::Move(n), d) };
+                    let Some(i) = self.things.iter().position(|t| t.from == from) else { continue };
+                    if let From::Move(n) = from { l.moved[n as usize] += v; } else if l.was[i] == v { continue } else { l.was[i] = v; }
+                    any = true;
+                    self.keep(l, i, v, when);
+                }
             }
         }
         Ok(any)
@@ -157,13 +161,14 @@ impl Device {
 /// Watches a device for a program that wants an event when something happens.
 unsafe extern "win64" fn watching(d: usize) -> u32 {
     let d = object::<Device>(d as *const Face);
-    let me = d.watch.load(SeqCst);
+    let (me, watchers) = (d.watch.load(SeqCst), d.watchers.clone());
     while d.watch.load(SeqCst) == me {
         let e = { let mut l = d.l.lock().unwrap(); if !l.taken || l.event == 0 { break } match d.catch_up(&mut l) { Ok(true) | Err(_) => l.event, Ok(false) => 0 } };
         if e != 0 { tell(e); }
         std::thread::sleep(Duration::from_millis(4));
     }
     release(d.at(0) as *const Face);
+    watchers.fetch_sub(1, SeqCst);
     0
 }
 
@@ -262,14 +267,22 @@ macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name 
         let mut l = me.l.lock().unwrap();
         if l.taken { return NO }
         if l.slots.is_empty() { return ARGUMENT }
-        match &me.is { Is::Pad(p) => { let Some((s, _)) = p.now() else { return LOST }; l.read = p.since(u64::MAX).1; for (i, t) in me.things.iter().enumerate() { l.was[i] = value(t, &p.axes, &s, &l.shown[i]); } l.pad = s; } i => { if !i.there() { return LOST } l.spot = pointer(); l.moved = [0; 2]; for w in &mut l.was { *w = 0; } } }
+        match &me.is { Is::Pad(p) => { let Some((s, _)) = p.now() else { return LOST }; l.read = p.since(u64::MAX).1; for (i, t) in me.things.iter().enumerate() { l.was[i] = value(t, &p.axes, &s, &l.shown[i]); } l.pad = s; } i => { if !i.there() { return LOST } l.read = heard::since(u64::MAX).1; l.moved = [0; 3]; for (i, t) in me.things.iter().enumerate() { l.was[i] = match t.from { From::Key(k) => heard::key(k), From::Click(k) => heard::click(k), _ => false } as i32 * 0x80; } } }
         l.taken = true;
+        if let Is::Mouse = me.is { crate::user::hold::direct(&me.watch as *const AtomicU64 as usize, Some(me.alone.load(SeqCst))); }
         l.kept.clear();
         l.over = false;
-        if l.event != 0 { me.watch.fetch_add(1, SeqCst); add(me.at(0) as *const Face); if run::thread(watching as *const () as usize, me.at(0), 0, |_| {}, |_| {}).is_err() { release(me.at(0) as *const Face); } }
+        if l.event != 0 { me.watch.fetch_add(1, SeqCst); me.watchers.fetch_add(1, SeqCst); add(me.at(0) as *const Face); if run::thread(watching as *const () as usize, me.at(0), 0, |_| {}, |_| {}).is_err() { me.watchers.fetch_sub(1, SeqCst); release(me.at(0) as *const Face); } }
         OK
     }
-    fn Unacquire(me) -> Hr { let mut l = me.l.lock().unwrap(); me.watch.fetch_add(1, SeqCst); if std::mem::replace(&mut l.taken, false) { OK } else { NO } }
+    fn Unacquire(me) -> Hr {
+        me.watch.fetch_add(1, SeqCst);
+        let was = std::mem::replace(&mut me.l.lock().unwrap().taken, false);
+        if let Is::Mouse = me.is { crate::user::hold::direct(&me.watch as *const AtomicU64 as usize, None); }
+        // (whoever watches lets go of it first: a program counts on nobody else having it)
+        for _ in 0..100 { if me.watchers.load(SeqCst) == 0 { break } std::thread::sleep(Duration::from_millis(1)); }
+        if was { OK } else { NO }
+    }
     fn GetDeviceState(me, size: u32, to: *mut u8) -> Hr {
         if to.is_null() { return POINTER }
         let mut l = me.l.lock().unwrap();
@@ -282,7 +295,7 @@ macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name 
             let v = match s.which { Some(i) => match me.things[i].from { From::Move(n) => l.moved[n as usize], _ if l.relative && me.things[i].kind & 3 != 0 => l.was[i] - before[i], _ => l.was[i] }, None if s.kind & HAT != 0 => -1, None => 0 };
             if s.kind & PUSH != 0 && s.kind & (3 | HAT) == 0 { *to.add(s.at as usize) = v as u8; } else { (to.add(s.at as usize) as *mut i32).write_unaligned(v); }
         }
-        l.moved = [0; 2];
+        l.moved = [0; 3];
         OK
     }
     fn GetDeviceData(me, each: u32, to: *mut u8, n: *mut u32, flags: u32) -> Hr {
@@ -322,7 +335,7 @@ macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name 
         OK
     }
     fn SetEventNotification(me, h: Handle) -> Hr { let mut l = me.l.lock().unwrap(); if l.taken { return TAKEN } l.event = h; OK }
-    fn SetCooperativeLevel(me, window: Handle, how: u32) -> Hr { if how & 3 == 0 || how & 3 == 3 || how & 12 == 0 || how & 12 == 12 { return ARGUMENT } OK }
+    fn SetCooperativeLevel(me, window: Handle, how: u32) -> Hr { if how & 3 == 0 || how & 3 == 3 || how & 12 == 0 || how & 12 == 12 { return ARGUMENT } me.alone.store(how & facts::DISCL_EXCLUSIVE != 0, SeqCst); OK }
     fn GetObjectInfo(me, p: *mut u8, which: u32, how: u32) -> Hr {
         if p.is_null() { return POINTER }
         let l = me.l.lock().unwrap();
@@ -397,13 +410,6 @@ win! {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn keys_have_microsofts_numbers() {
-        for (n, vk) in [(facts::DIK_ESCAPE, 0x1b), (facts::DIK_1, 0x31), (facts::DIK_0, 0x30), (facts::DIK_MINUS, 0xbd), (facts::DIK_EQUALS, 0xbb), (facts::DIK_BACK, 0x8), (facts::DIK_TAB, 0x9), (facts::DIK_Q, 0x51), (facts::DIK_P, 0x50), (facts::DIK_RETURN, 0xd), (facts::DIK_LCONTROL, 0xa2), (facts::DIK_A, 0x41), (facts::DIK_L, 0x4c), (facts::DIK_LSHIFT, 0xa0), (facts::DIK_Z, 0x5a), (facts::DIK_M, 0x4d), (facts::DIK_RSHIFT, 0xa1), (facts::DIK_MULTIPLY, 0x6a), (facts::DIK_LMENU, 0xa4), (facts::DIK_SPACE, 0x20), (facts::DIK_F1, 0x70), (facts::DIK_F10, 0x79), (facts::DIK_NUMPAD7, 0x67), (facts::DIK_NUMPAD0, 0x60), (facts::DIK_F12, 0x7b), (facts::DIK_RCONTROL, 0xa3), (facts::DIK_RMENU, 0xa5), (facts::DIK_UP, 0x26), (facts::DIK_LEFT, 0x25), (facts::DIK_DELETE, 0x2e), (facts::DIK_APPS, 0x5d)] { assert!(KEYS.contains(&(n as u8, vk)), "{n:#x}"); }
-        // (and no other ones: each of the list is one of these or between two that follow each other)
-        assert!(KEYS.windows(2).all(|k| k[0].0 < k[1].0));
-    }
 
     #[test]
     fn axes_go_where_the_program_wants_them() {

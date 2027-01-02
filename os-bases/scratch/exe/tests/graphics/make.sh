@@ -16,7 +16,7 @@ for g in x86_64-w64-mingw32 i686-w64-mingw32; do
   $g-gcc -w -I$to/inc -c -o $o/sizes.o $to/sizes-$([ -z "$k" ] && echo 64 || echo 32).c
   python3 -I names.py ../../src/vulkan/calls.rs $k > $o/vulkan-1.def; $g-dlltool $k -d $o/vulkan-1.def -l $o/libvulkan-1.a
   $g-gcc -O2 -w -static-libgcc -I$to/inc -o $o/vk.exe vk.c -L$o -lvulkan-1
-  $g-gcc -O2 -w -static-libgcc -I$to/inc -o $o/d3d11.exe d3d11.c -ld3d11 -ldxgi; $g-gcc -O2 -w -static-libgcc -o $o/d3d9.exe d3d9.c -ld3d9; $g-gcc -O2 -w -static-libgcc -o $o/d3d8.exe d3d8.c
+  $g-gcc -O2 -w -static-libgcc -I$to/inc -o $o/d3d11.exe d3d11.c -ld3d11 -ldxgi; $g-gcc -O2 -w -static-libgcc -o $o/d3d9.exe d3d9.c -ld3d9 -lgdi32; $g-gcc -O2 -w -static-libgcc -o $o/d3d8.exe d3d8.c
   $g-gcc -O2 -w -static-libgcc -I$to/inc -o $o/d3d10.exe d3d10.c -ldxgi; $g-gcc -O2 -w -static-libgcc -o $o/gl.exe gl.c -lopengl32 -lgdi32
   $g-g++ -O2 -w -static -I$to/inc -o $o/d3d12.exe d3d12.cpp -ld3d12 -ldxgi
 done
