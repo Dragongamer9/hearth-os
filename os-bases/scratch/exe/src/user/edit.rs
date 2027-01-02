@@ -88,7 +88,7 @@ impl Edit {
 }
 
 /// The part of the box texts are in.
-fn area(h: usize) -> Rect { let r = super::size_of(h, false); let pad = look::scaled(4); let m = ALL.with(h, |e| e.margins).unwrap_or_default(); let framed = w(h, |w| w.ex & WS_EX_CLIENTEDGE != 0 || w.style & WS_BORDER != 0).unwrap_or(false); let p = if framed { pad } else { look::scaled(1) }; Rect::new(r.l + p + m.0, r.t, (r.r - p - m.1).max(r.l + p + m.0), r.b) }
+fn area(h: usize) -> Rect { let r = super::size_of(h, false); let pad = look::scaled(6); let m = ALL.with(h, |e| e.margins).unwrap_or_default(); let framed = w(h, |w| w.ex & WS_EX_CLIENTEDGE != 0 || w.style & WS_BORDER != 0).unwrap_or(false); let p = if framed { pad } else { look::scaled(1) }; Rect::new(r.l + p + m.0, r.t, (r.r - p - m.1).max(r.l + p + m.0), r.b) }
 fn style(h: usize) -> u32 { w(h, |w| w.style).unwrap_or(0) }
 fn wraps(s: u32) -> bool { s & MANY != 0 && s & (SIDEWAYS | WS_HSCROLL) == 0 }
 /// How far down its first line is: one line alone is in the middle.

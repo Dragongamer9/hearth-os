@@ -116,7 +116,7 @@ pub fn takes_files(h: usize) -> bool { us(|u| { let mut all = Vec::new(); u.tree
 /// How much of a window its frame takes on each side: left, top, right, bottom. The title bar is the desktop's, but it counts.
 pub fn frame(style: u32, ex: u32, menu: bool) -> Rect {
     if style & (WS_CHILD | WS_POPUP) != WS_CHILD && style & WS_CAPTION == WS_CAPTION { return Rect::new(0, look::title() + if menu { look::menu_bar() } else { 0 }, 0, 0) }
-    let n = if ex & WS_EX_CLIENTEDGE != 0 { look::scaled(2) } else if style & WS_BORDER != 0 || ex & WS_EX_STATICEDGE != 0 { 1 } else { 0 };
+    let n = if ex & WS_EX_CLIENTEDGE != 0 { look::scaled(3) } else if style & WS_BORDER != 0 || ex & WS_EX_STATICEDGE != 0 { 1 } else { 0 };
     Rect::new(n, n + if menu && style & WS_CHILD == 0 { look::menu_bar() } else { 0 }, n, n)
 }
 pub fn bar_size() -> i32 { look::scaled(14) }
@@ -165,6 +165,8 @@ pub unsafe fn create(mut c: Create) -> usize {
     let Some(class) = class_named(&c.class, c.inst) else { set_error(1407); return 0 };
     let child = c.style & (WS_CHILD | WS_POPUP) == WS_CHILD;
     if child && !w(c.parent, |_| ()).is_some() { set_error(if c.parent == 0 { 1406 } else { 1400 }); return 0 }
+    // (a box to type in or a list with a thin line gets the same one as with a deep edge)
+    if class.ours && child && matches!(class.name.as_str(), "Edit" | "ListBox") && c.style & WS_BORDER != 0 { c.style &= !WS_BORDER; c.ex |= WS_EX_CLIENTEDGE; }
     let (sw, sh) = look::screen();
     if c.style & WS_CAPTION == WS_CAPTION || c.style & (WS_CHILD | WS_POPUP) == 0 { c.style |= WS_CLIPSIBLINGS; }
     if c.style & (WS_CHILD | WS_POPUP) == 0 { c.style |= WS_CAPTION; }

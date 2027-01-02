@@ -69,7 +69,7 @@ pub fn stirred() { if !STIRRED.swap(true, SeqCst) { ring(); } }
 pub fn flush() { if STIRRED.load(SeqCst) && !READY.swap(true, SeqCst) { ring(); } }
 
 struct Buf { buffer: wl_buffer::WlBuffer, at: usize, len: usize, w: i32, h: i32, busy: bool, stale: Rect }
-struct Sfc { top: Arc<Top>, surface: wl_surface::WlSurface, xdg: XdgSurface, toplevel: Option<XdgToplevel>, popup: Option<XdgPopup>, deco: Option<ZxdgToplevelDecorationV1>, frac: Option<WpFractionalScaleV1>, view: Option<WpViewport>, bufs: Vec<Buf>, ready: bool, waiting: bool, first: bool, told: Option<(i32, i32)>, next: (i32, i32, u32), serial: u32, parent: usize }
+struct Sfc { top: Arc<Top>, surface: wl_surface::WlSurface, xdg: XdgSurface, toplevel: Option<XdgToplevel>, popup: Option<XdgPopup>, deco: Option<ZxdgToplevelDecorationV1>, frac: Option<WpFractionalScaleV1>, view: Option<WpViewport>, bufs: Vec<Buf>, ready: bool, waiting: bool, first: bool, told: Option<(i32, i32)>, next: (i32, i32, u32), serial: u32, agreed: u32, parent: usize }
 
 #[derive(Default, Clone, Copy)]
 struct Out { mode: (i32, i32), logical: (i32, i32), scale: i32 }
@@ -101,7 +101,7 @@ impl St {
         let view = self.views.as_ref().map(|v| v.get_viewport(&surface, qh, ()));
         let scale = top.scale.load(Relaxed) as f64 / 120.0;
         let size = { let b = top.bits(); (b.w, b.h) };
-        let mut s = Sfc { top: top.clone(), surface, xdg, toplevel: None, popup: None, deco: None, frac, view, bufs: Vec::new(), ready: false, waiting: false, first: true, told: None, next: (0, 0, 0), serial: 0, parent: 0 };
+        let mut s = Sfc { top: top.clone(), surface, xdg, toplevel: None, popup: None, deco: None, frac, view, bufs: Vec::new(), ready: false, waiting: false, first: true, told: None, next: (0, 0, 0), serial: 0, agreed: 0, parent: 0 };
         let log = |v: i32| (v as f64 / scale).round() as i32;
         match kind {
             Kind::Window { title, parent, least, most, framed, big, full } => {
@@ -168,7 +168,7 @@ impl St {
             let Some(f) = k.and_then(|k| s.bufs.get_mut(k)) else { continue };
             f.fill(&b, edge, s.top.round.load(Relaxed) as f32, scale);
             f.busy = true;
-            if ack != 0 { s.xdg.ack_configure(ack); } else if s.serial != 0 { s.xdg.ack_configure(s.serial); }
+            if ack != 0 { s.agree(ack); } else if s.serial != 0 { let n = s.serial; s.agree(n); }
             s.serial = 0;
             let log = |v: i32| (v as f64 / scale).round().max(1.0) as i32;
             let (lw, lh) = match s.told { Some(t) if ((t.0 as f64 * scale).round() as i32 - b.w).abs() <= 1 && ((t.1 as f64 * scale).round() as i32 - b.h).abs() <= 1 => t, _ => (log(b.w), log(b.h)) };
@@ -262,6 +262,8 @@ impl St {
 }
 
 impl Sfc {
+    /// Says yes to what the desktop wants. (never to something older than what was agreed to already: that's against its rules)
+    fn agree(&mut self, n: u32) { if self.agreed == 0 || n.wrapping_sub(self.agreed) as i32 > 0 { self.xdg.ack_configure(n); self.agreed = n; } }
     fn end(self) {
         for b in &self.bufs { b.end(); }
         if let Some(d) = self.deco { d.destroy(); }
@@ -450,7 +452,7 @@ impl Dispatch<XdgSurface, usize> for St {
             msg::raw(*h, Raw::Sized { w: 0, h: 0, serial: 0, states });
         }
         s.serial = serial;
-        if !s.first { s.xdg.ack_configure(serial); s.serial = 0; s.surface.commit(); }
+        if !s.first { s.agree(serial); s.serial = 0; s.surface.commit(); }
     }
 }
 impl Dispatch<XdgToplevel, usize> for St {
