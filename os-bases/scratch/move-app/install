@@ -1,0 +1,19 @@
+#!/bin/sh
+# "Update to Brackhorn" into the app list of this PC with Hearth OS, for the person who runs it. Nothing else is changed; `install remove` takes it out again.
+set -e
+here="$(cd "$(dirname "$0")" && pwd)"; apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
+if [ "${1:-}" = remove ]; then rm -f "$apps/brackhorn-update.desktop" "$icons/brackhorn-update.png" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/brackhorn-update-after.desktop"; echo "Taken out of the app list."; exit 0; fi
+mkdir -p "$apps" "$icons"; cp "$here/brackhorn-update.png" "$icons/brackhorn-update.png"
+cat > "$apps/brackhorn-update.desktop" <<D
+[Desktop Entry]
+Type=Application
+Name=Update to Brackhorn
+Comment=Move this PC to Brackhorn, and back if you like
+Exec="$here/brackhorn-update"
+Icon=brackhorn-update
+Categories=System;
+StartupWMClass=brackhorn-update
+D
+update-desktop-database "$apps" 2>/dev/null || true
+echo "Update to Brackhorn is in your apps now. It opens by itself:"
+[ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { setsid "$here/brackhorn-update" >/dev/null 2>&1 & }

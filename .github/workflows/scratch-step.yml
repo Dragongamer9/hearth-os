@@ -27,6 +27,19 @@ jobs:
       - name: The system of a finished run, with this branch's own programs in it
         run: |
           SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > s.log 2>&1 && INSTALLER="${{ startsWith(matrix.test, '99-') && '1' || '' }}" bash os-bases/scratch/install/todays-programs.sh out >> s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
+      - name: The app for Hearth OS, packed
+        if: startsWith(matrix.test, '99-')
+        run: |
+          sudo apt-get install -y -qq libwayland-dev libxkbcommon-dev pkg-config >/dev/null; sudo chmod -R a+rX out/root 2>/dev/null || true
+          os-bases/scratch/move-app/pack.sh out/root app.tar.gz > p.log 2>&1 || { grep -A12 '^error' p.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Packed::/'; tail -8 p.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Packed::/'; exit 1; }
+          tar xzf app.tar.gz; a="$(echo '{"do": "look"}' | sudo brackhorn-update/hearth-move serve brackhorn-update/has.json 2>&1 | tail -1)"; echo "$a"
+          # (this machine has no Hearth OS: it has to say so, in words, as its answer)
+          echo "$a" | jq -e '.re == "look" and (.error | contains("Hearth OS"))' || { echo "::error title=Its root part::$a"; exit 1; }
+          HOME=$PWD/h brackhorn-update/install; grep -q brackhorn-update h/.local/share/applications/brackhorn-update.desktop
+          echo "::notice title=Packed::$(du -m app.tar.gz | cut -f1) MB, $(tail -7 p.log | awk '{print $NF, $3}' | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(matrix.test, '99-')
+        with: { name: brackhorn-update, path: app.tar.gz, retention-days: 14, compression-level: 0 }
       - name: In virtual PCs
         run: |
           c=0; bash os-bases/scratch/tests.d/${{ matrix.test }}.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
@@ -41,3 +54,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "step-logs-${{ matrix.test }}", path: "out/install-test/*.txt\nout/install-test/hearth-scratch-*.png", retention-days: 7, if-no-files-found: ignore }
 # try 5
+
