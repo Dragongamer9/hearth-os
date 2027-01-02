@@ -222,7 +222,11 @@ def keys(h):
     p.says("ready")
     x, y = w["x"] + 100, w["y"] + 100
     h(f"move {x} {y}", "wait 200", f"move {x + 40} {y - 25}", "wait 200")
-    p.says("moved 40 -25 0")
+    # (the first one is from wherever the mouse was before)
+    at = [tuple(map(int, l.split()[1:])) for l in p.said().splitlines() if l.startswith("moved")]
+    first, last = at[0] if len(at) > 1 else (0, 0, 0), at[-1] if at else (0, 0, 0)
+    if (last[0] - first[0], last[1] - first[1], last[2]) != (40, -25, 0):
+        p.bad(f"the mouse went 40 right and 25 up, not {at}")
     h("key a")
     p.says("key 1e down\nkey 1e up")
     p.says("rang")
@@ -235,7 +239,7 @@ def keys(h):
     p.says("button 0 down")
     p.says("button 0 up\nbutton 1 down\nbutton 1 up")
     h("wheel 1", "wait 200")
-    p.says("moved 40 -25 -120")
+    p.says(f"moved {last[0]} {last[1]} -120")
     sway(f"[con_id={w['id']}]", "kill")
     p.says("released 0 0")
     p.says("ALL RIGHT")

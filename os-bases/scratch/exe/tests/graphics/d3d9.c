@@ -18,8 +18,8 @@ int main(void) {
     OK(IDirect3DDevice9_SetRenderState(d, D3DRS_LIGHTING, FALSE)); OK(IDirect3DDevice9_SetRenderState(d, D3DRS_CULLMODE, D3DCULL_NONE)); OK(IDirect3DDevice9_SetRenderState(d, D3DRS_ZENABLE, FALSE)); OK(IDirect3DDevice9_SetFVF(d, D3DFVF_XYZRHW | D3DFVF_DIFFUSE));
     OK(IDirect3DDevice9_DrawPrimitiveUP(d, D3DPT_TRIANGLELIST, 1, v, sizeof v[0])); OK(IDirect3DDevice9_EndScene(d)); OK(IDirect3DDevice9_GetRenderTargetData(d, rt, back));
     D3DLOCKED_RECT l; OK(IDirect3DSurface9_LockRect(back, &l, 0, D3DLOCK_READONLY)); picture("d3d9.png", l.pBits, W, H, l.Pitch, 1); triangle_is_right(l.pBits, W, H, l.Pitch, 1); IDirect3DSurface9_UnlockRect(back);
-    // and drawn on the old way too, which goes through Windows' own drawing
-    { HDC h; RECT r = { 10, 10, 30, 30 }; OK(IDirect3DSurface9_GetDC(back, &h)); HBRUSH b = CreateSolidBrush(RGB(200, 100, 50)); FillRect(h, &r, b); DeleteObject(b); IS(GetPixel(h, 20, 20) == RGB(200, 100, 50), "%#lx", GetPixel(h, 20, 20)); OK(IDirect3DSurface9_ReleaseDC(back, h));
+    // and drawn on the old way too, which goes through Windows' own drawing (32 bit programs have that only once they have windows)
+    if (sizeof(void *) == 8 || GetProcAddress(GetModuleHandleA("gdi32.dll"), "D3DKMTCreateDCFromMemory")) { HDC h; RECT r = { 10, 10, 30, 30 }; OK(IDirect3DSurface9_GetDC(back, &h)); HBRUSH b = CreateSolidBrush(RGB(200, 100, 50)); FillRect(h, &r, b); DeleteObject(b); IS(GetPixel(h, 20, 20) == RGB(200, 100, 50), "%#lx", GetPixel(h, 20, 20)); OK(IDirect3DSurface9_ReleaseDC(back, h));
       OK(IDirect3DSurface9_LockRect(back, &l, 0, D3DLOCK_READONLY)); DWORD in = *(DWORD *)((char *)l.pBits + 29 * l.Pitch + 29 * 4), out = *(DWORD *)((char *)l.pBits + 30 * l.Pitch + 30 * 4); IDirect3DSurface9_UnlockRect(back); IS((in & 0xffffff) == 0xc86432 && (out & 0xffffff) == 0x333333, "%#lx %#lx", in, out); }
     IDirect3DSurface9_Release(rt); IDirect3DSurface9_Release(back); IDirect3DDevice9_Release(d); IDirect3D9_Release(d9);
     printf("%s\n", wrong ? "NOT RIGHT" : "ALL RIGHT"); fflush(stdout);

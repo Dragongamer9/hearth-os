@@ -108,12 +108,12 @@ pub(super) fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
 struct Slot { at: u32, kind: u32, which: Option<usize> }
 struct Kept { at: u32, value: i32, when: u32, n: u32, word: usize }
 struct Live { slots: Vec<Slot>, size: u32, relative: bool, taken: bool, room: usize, kept: VecDeque<Kept>, over: bool, n: u32, shown: Vec<Shown>, words: Vec<usize>, pad: State, read: u64, was: Vec<i32>, moved: [i32; 3], event: Handle }
-struct Device { is: Is, things: Vec<Thing>, l: Mutex<Live>, watch: AtomicU64 }
+struct Device { is: Is, things: Vec<Thing>, l: Mutex<Live>, watch: AtomicU64, watchers: Arc<AtomicU64> }
 
 fn new(is: Is) -> Device {
     let things = is.things();
     let n = things.len();
-    Device { is, l: Mutex::new(Live { slots: Vec::new(), size: 0, relative: false, taken: false, room: 0, kept: VecDeque::new(), over: false, n: 0, shown: vec![Shown { least: 0, most: 65535, dead: 0, full: 10000 }; n], words: vec![0; n], pad: State::default(), read: 0, was: vec![0; n], moved: [0; 3], event: 0 }), things, watch: AtomicU64::new(0) }
+    Device { is, l: Mutex::new(Live { slots: Vec::new(), size: 0, relative: false, taken: false, room: 0, kept: VecDeque::new(), over: false, n: 0, shown: vec![Shown { least: 0, most: 65535, dead: 0, full: 10000 }; n], words: vec![0; n], pad: State::default(), read: 0, was: vec![0; n], moved: [0; 3], event: 0 }), things, watch: AtomicU64::new(0), watchers: Arc::default() }
 }
 
 impl Device {
@@ -159,13 +159,14 @@ impl Device {
 /// Watches a device for a program that wants an event when something happens.
 unsafe extern "win64" fn watching(d: usize) -> u32 {
     let d = object::<Device>(d as *const Face);
-    let me = d.watch.load(SeqCst);
+    let (me, watchers) = (d.watch.load(SeqCst), d.watchers.clone());
     while d.watch.load(SeqCst) == me {
         let e = { let mut l = d.l.lock().unwrap(); if !l.taken || l.event == 0 { break } match d.catch_up(&mut l) { Ok(true) | Err(_) => l.event, Ok(false) => 0 } };
         if e != 0 { tell(e); }
         std::thread::sleep(Duration::from_millis(4));
     }
     release(d.at(0) as *const Face);
+    watchers.fetch_sub(1, SeqCst);
     0
 }
 
@@ -268,10 +269,16 @@ macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name 
         l.taken = true;
         l.kept.clear();
         l.over = false;
-        if l.event != 0 { me.watch.fetch_add(1, SeqCst); add(me.at(0) as *const Face); if run::thread(watching as *const () as usize, me.at(0), 0, |_| {}, |_| {}).is_err() { release(me.at(0) as *const Face); } }
+        if l.event != 0 { me.watch.fetch_add(1, SeqCst); me.watchers.fetch_add(1, SeqCst); add(me.at(0) as *const Face); if run::thread(watching as *const () as usize, me.at(0), 0, |_| {}, |_| {}).is_err() { me.watchers.fetch_sub(1, SeqCst); release(me.at(0) as *const Face); } }
         OK
     }
-    fn Unacquire(me) -> Hr { let mut l = me.l.lock().unwrap(); me.watch.fetch_add(1, SeqCst); if std::mem::replace(&mut l.taken, false) { OK } else { NO } }
+    fn Unacquire(me) -> Hr {
+        me.watch.fetch_add(1, SeqCst);
+        let was = std::mem::replace(&mut me.l.lock().unwrap().taken, false);
+        // (whoever watches lets go of it first: a program counts on nobody else having it)
+        for _ in 0..100 { if me.watchers.load(SeqCst) == 0 { break } std::thread::sleep(Duration::from_millis(1)); }
+        if was { OK } else { NO }
+    }
     fn GetDeviceState(me, size: u32, to: *mut u8) -> Hr {
         if to.is_null() { return POINTER }
         let mut l = me.l.lock().unwrap();
