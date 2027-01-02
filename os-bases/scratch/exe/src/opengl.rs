@@ -46,11 +46,18 @@ unsafe fn open() -> Option<Egl> {
     if !started(display) { return None }
     let mut e = Egl { address: get!(c"eglGetProcAddress"), error: get!(c"eglGetError"), bind: get!(c"eglBindAPI"), choose: get!(c"eglChooseConfig"), context: get!(c"eglCreateContext"), end: get!(c"eglDestroyContext"), unseen: get!(c"eglCreatePbufferSurface"), window: get!(c"eglCreateWindowSurface"), current: get!(c"eglMakeCurrent"), swap: get!(c"eglSwapBuffers"), wait: get!(c"eglSwapInterval"), display, formats: Vec::new() };
     // (on the desktop there's nothing but windows to draw in)
+    let about: unsafe extern "C" fn(usize, usize, i32, *mut i32) -> u32 = get!(c"eglGetConfigAttrib");
     let kind = if desktop().is_some() { 4 } else { 1 };
     for (depth, stencil, samples) in [(24, 8, 0), (24, 8, 2), (24, 8, 4), (24, 8, 8), (0, 0, 0)] {
         let want = [0x3033, kind, 0x3040, 8, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3025, depth, 0x3026, stencil, 0x3032, (samples > 0) as i32, 0x3031, samples, 0x3038];
-        let (mut config, mut n) = (0, 0);
-        if (e.choose)(display, want.as_ptr(), &mut config, 1, &mut n) != 0 && n > 0 { e.formats.push(Format { config, depth, stencil, samples }); }
+        // In a window how see-through a dot is means nothing on Windows, and games leave anything there: there it's one without that.
+        let mut want = want;
+        if kind == 4 { want[11] = 0; }
+        let (mut all, mut n) = ([0usize; 128], 0);
+        if (e.choose)(display, want.as_ptr(), all.as_mut_ptr(), 128, &mut n) == 0 || n < 1 { continue }
+        let is = |c: usize, what: i32| { let mut v = 0; about(display, c, what, &mut v); v };
+        let config = all[..n as usize].iter().copied().find(|c| kind == 4 && is(*c, 0x3021) == 0 && is(*c, 0x3024) == 8 && is(*c, 0x3031) == samples).unwrap_or(all[0]);
+        e.formats.push(Format { config, depth, stencil, samples });
     }
     (!e.formats.is_empty()).then_some(e)
 }
@@ -86,7 +93,7 @@ unsafe fn surface(e: &Egl, dc: usize, format: usize) -> usize {
             if make == 0 { return 0 }
             let make: unsafe extern "C" fn(usize, i32, i32) -> usize = std::mem::transmute(make);
             p.real = make(s, size.0.max(1) as i32, size.1.max(1) as i32);
-            // How see-through a dot is means nothing on Windows, and games leave anything there: the desktop is told so (EGL_EXT_present_opaque), if it can be.
+            // (a format that has see-through dots after all: the desktop is told not to look at them, EGL_EXT_present_opaque, if it can be)
             p.surface = (e.window)(e.display, f.config, p.real, [0x31df, 1, 0x3038].as_ptr());
             if p.surface == 0 { p.surface = (e.window)(e.display, f.config, p.real, std::ptr::null()); }
         } else {
