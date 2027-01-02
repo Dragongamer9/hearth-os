@@ -143,7 +143,12 @@ unsafe extern "win64" fn v_sscanf(a: Args) -> i32 { scan(&narrow(*a as _), &narr
 pub unsafe fn scan_line(s: usize, f: &str, a: Args) -> i32 { let mut b = Vec::new(); on(s, (), |s| while let Some(c) = s.byte() { if c == b'\n' && !b.is_empty() { break } b.push(c); }); if b.is_empty() { return -1 } scan(&String::from_utf8_lossy(&b), f, a) }
 unsafe extern "win64" fn v_scanf(a: Args) -> i32 { scan_line(three(), &narrow(*a as _), a.add(1)) }
 unsafe extern "win64" fn v_fscanf(a: Args) -> i32 { scan_line(*a as usize, &narrow(*a.add(1) as _), a.add(2)) }
-many! { "printf" => v_printf, "fprintf" => v_fprintf, "sprintf" => v_sprintf, "sprintf_s" => v_sprintf_s, "_snprintf" => v_snprintf, "_snprintf_s" => v_snprintf_s, "_scprintf" => v_scprintf, "wprintf" => v_wprintf, "fwprintf" => v_fwprintf, "swprintf_s" => v_swprintf_s, "_snwprintf" => v_snwprintf, "sscanf" => v_sscanf, "scanf" => v_scanf, "fscanf" => v_fscanf }
+// (their words come one after the other, up to an empty one: _spawnl, and _execl, which starts another in this one's place)
+unsafe extern "win64" fn v_spawnl(a: Args) -> i32 { fds::listed(*a as i32, *a.add(1) as usize, a.add(2) as usize, false) as i32 }
+unsafe extern "win64" fn v_spawnlp(a: Args) -> i32 { fds::listed(*a as i32, *a.add(1) as usize, a.add(2) as usize, true) as i32 }
+unsafe extern "win64" fn v_execl(a: Args) -> i32 { fds::listed(2, *a as usize, a.add(1) as usize, false) as i32 }
+unsafe extern "win64" fn v_execlp(a: Args) -> i32 { fds::listed(2, *a as usize, a.add(1) as usize, true) as i32 }
+many! { "_spawnl" => v_spawnl, "_spawnlp" => v_spawnlp, "_execl" => v_execl, "_execlp" => v_execlp, "printf" => v_printf, "fprintf" => v_fprintf, "sprintf" => v_sprintf, "sprintf_s" => v_sprintf_s, "_snprintf" => v_snprintf, "_snprintf_s" => v_snprintf_s, "_scprintf" => v_scprintf, "wprintf" => v_wprintf, "fwprintf" => v_fwprintf, "swprintf_s" => v_swprintf_s, "_snwprintf" => v_snwprintf, "sscanf" => v_sscanf, "scanf" => v_scanf, "fscanf" => v_fscanf }
 
 // ---- going somewhere else in the program: what C's setjmp keeps, in our own order
 global_asm!(

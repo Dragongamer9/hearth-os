@@ -91,6 +91,8 @@ unsafe fn spawn(mode: i32, name: &str, args: Vec<String>, env: Option<Vec<String
     match mode { 1 | 3 => pi[0] as isize, 4 => { k32::close(pi[0]); 0 } _ => { let mut c = 0; crate::sync::wait(&[pi[0]], false, u32::MAX); k32::GetExitCodeProcess(pi[0], &mut c); k32::close(pi[0]); if mode == 2 { run::end(c) } c as i32 as isize } }
 }
 
+pub unsafe fn listed(mode: i32, name: usize, args: usize, look: bool) -> isize { let n = narrow(name as _); spawn(mode, &if look { along(&n) } else { n }, list(args), None) }
+
 win! {
     fn _isatty(n: i32) -> i32 { if handle(n).is_none() { set_errno(libc::EBADF); } if screen(n) { 64 } else { 0 } }
     fn _setmode(n: i32, m: i32) -> i32 { let text = m & 0x8000 == 0; let Some(was) = all(|a| a.get_mut(n as usize)?.as_mut().map(|f| std::mem::replace(&mut f.text, text))) else { set_errno(libc::EBADF); return -1 }; crt::text(n, text); if was { 0x4000 } else { 0x8000 } }

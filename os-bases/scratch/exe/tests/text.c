@@ -44,7 +44,7 @@ static void registry(void) {
 
 static void numbers(void) {
     char b[100] = {0}; int p[2], n; struct _stat64 st;
-    int f = _open("numbers.txt", _O_CREAT | _O_TRUNC | _O_RDWR | _O_TEXT, _S_IREAD | _S_IWRITE); CHECK(f > 2 && f < 10); CHECK(_write(f, "one\ntwo\n", 8) == 8); CHECK(_lseek(f, 0, SEEK_END) == 10); CHECK(_lseek(f, 0, SEEK_SET) == 0 && _read(f, b, 99) == 8); SAME(b, "one\ntwo\n");
+    int f = _open("numbers.txt", _O_CREAT | _O_TRUNC | _O_RDWR | _O_TEXT, _S_IREAD | _S_IWRITE); CHECK(f > 2 && f < 10); CHECK(_write(f, "one\ntwo\n", 8) == 8); CHECK(_lseek(f, 0, SEEK_END) == 10); CHECK(_lseek(f, 0, SEEK_SET) == 0 && _read(f, b, 99) == 8); b[8] = 0; SAME(b, "one\ntwo\n");
     CHECK(!_fstat64(f, &st) && st.st_size == 10 && (st.st_mode & _S_IFREG)); int g = _dup(f); CHECK(g != f && _filelengthi64(g) == 10); CHECK(!_close(f) && _close(f) == -1 && !_close(g)); CHECK(_open("no such file", _O_RDONLY) == -1 && errno == ENOENT);
     CHECK(!_pipe(p, 512, _O_BINARY) && _write(p[1], "through", 7) == 7); _close(p[1]); memset(b, 0, 100); CHECK(_read(p[0], b, 99) == 7 && _read(p[0], b + 7, 9) == 0); SAME(b, "through"); _close(p[0]);
     // the program's own output somewhere else for a while, and another program's with it

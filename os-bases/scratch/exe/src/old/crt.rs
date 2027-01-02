@@ -66,6 +66,8 @@ pub fn raw(n: &str) -> Option<(Raw, u32)> {
         "sscanf" => |r| unsafe { r.eax = crt::scan(&narrow(a(r, 0) as _), &narrow(a(r, 1) as _), rest(r, 2)) as u32 },
         "scanf" => |r| unsafe { r.eax = crt::scan_line(std_stream(0), &narrow(a(r, 0) as _), rest(r, 1)) as u32 },
         "fscanf" => |r| unsafe { r.eax = crt::scan_line(a(r, 0) as usize, &narrow(a(r, 1) as _), rest(r, 2)) as u32 },
+        "_spawnl" | "_spawnlp" => |r| unsafe { r.eax = crate::fds::listed(r.arg(0) as i32, r.arg(1) as usize, rest(r, 2) as usize, true) as u32 },
+        "_execl" | "_execlp" => |r| unsafe { r.eax = crate::fds::listed(2, r.arg(0) as usize, rest(r, 1) as usize, true) as u32 },
         "_setjmp" | "_setjmp3" | "setjmp" => |r| unsafe { remember(r) },
         "longjmp" => |r| unsafe { go_back(r) },
         "_except_handler3" => seh::handler3,
