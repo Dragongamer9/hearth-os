@@ -150,6 +150,9 @@ fn rail(a: &App) -> E<'_, Msg> {
     let tn = tone(&p);
     let here = rail_of(&a.page, a);
     let n_up = a.ready().len() + a.parts_ready();
+    // as wide as its longest word: "Brackhorn" has no room in what was drawn for "Hearth", and nothing has with larger text
+    let word = |w: &str| ui::text_width(&hearth_ui::words::word(w), f(11.0), ui::weight(iced::font::Weight::Normal)) + 3.0;
+    let wide = [hearth_ui::app::NAME, "Settings", "Library"].into_iter().map(word).fold(z(64.0), f32::max);
     let item = |id: &'static str, g: G, label: &'static str, pg: Page, badge: usize| -> E<'_, Msg> {
         let on = here == id;
         let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(z(22.0))).style(look::bx(if on { accent() } else { Color::TRANSPARENT }, 2.0, None));
@@ -160,7 +163,7 @@ fn rail(a: &App) -> E<'_, Msg> {
         }
         let label_t = t(label, f(11.0), if on { tn.text } else { tn.muted });
         let cell = container(column![icon, label_t].spacing(z(5.0)).align_x(iced::Center))
-            .center_x(Length::Fixed(z(64.0)))
+            .center_x(Length::Fixed(wide))
             .padding(look::pad(z(9.0), 0.0, z(8.0), 0.0))
             .style(look::bx(if on { Pal::a(Color::WHITE, 0.06) } else { Color::TRANSPARENT }, 8.0, None));
         click(row![bar, cell].align_y(iced::Center), Some(Msg::Go(pg)))
@@ -175,7 +178,7 @@ fn rail(a: &App) -> E<'_, Msg> {
     c = c.push(Space::new().height(Length::Fill));
     c = c.push(item("library", G::List, "Library", Page::Updates, n_up));
     c = c.push(item("settings", G::Gear, "Settings", Page::Settings, 0));
-    container(c).width(Length::Fixed(z(76.0))).height(Length::Fill).into()
+    container(c).width(Length::Fixed(z(12.0) + wide)).height(Length::Fill).into()
 }
 
 /// The page title with what's on its right ("Checked 2 min ago · 3 updates", Check for updates).

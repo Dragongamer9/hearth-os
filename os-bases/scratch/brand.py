@@ -20,6 +20,7 @@ KEEP = ['Hearth OS on Debian', "Hearth OS on Debian's", 'Hearth OS (Debian)', 'H
         'Hearth logs']     # (the service that takes logs only takes text that starts so)
 WORD = re.compile(r'''(?<![\w/\\.\-@#$])Hearth( OS)?(?![\w/]|\\(?!')|-\w|\.\w)''')     # (Hearth\'s is a word too)
 BIG = re.compile(r'(?<![\w/\\.\-@#$])HEARTH OS(?![\w\-/])')
+CODE = re.compile(r'\btarget: Hearth(?=[;\s])')     # (Mantel's own object of that name, Hearth.qml)
 ALONE = re.compile(r'''(["'`])Hearth\1''')
 # alone in quotes and read all the same
 READ = [(re.compile(r'''(["']-a["'], ?["'])Hearth(["'])'''), r'\1Brackhorn\2'), (re.compile(r'''(\btext: ["'])Hearth(["'])'''), r'\1Brackhorn\2')]
@@ -117,7 +118,7 @@ def branded(text):
         text = how.sub(to, text)
     for k in KEEP:
         text = re.sub(re.escape(k), hold, text)
-    text = ALONE.sub(hold, text)
+    text = CODE.sub(hold, ALONE.sub(hold, text))
     text = BIG.sub('BRACKHORN', WORD.sub('Brackhorn', text))
     text = re.sub(r'\b([Aa])n Brackhorn', r'\1 Brackhorn', text)
     while '\0' in text:
