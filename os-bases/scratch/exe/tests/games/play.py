@@ -108,7 +108,12 @@ def part(w, x, y, x2, y2):
     return subprocess.run(["grim", "-t", "ppm", "-g", f"{g[0]},{g[1]} {g[2]}x{g[3]}", "-"], capture_output=True).stdout
 
 
-def played(g, h, ammo):
+# What each Doom is played with when nobody has changed it: the old one's arrows and Ctrl, GZDoom's W, A, S, D and the mouse (its own engine/defbinds.txt).
+OLD = ((("hold up", "wait 900", "let up"), "walked"), (("hold right", "wait 500", "let right"), "turned"), (("hold left", "wait 250", "let left"), "turned-back")), ("hold ctrl", "let ctrl")
+NEW = ((("hold w", "wait 900", "let w"), "walked"), (("hold d", "wait 600", "let d"), "sideways"), (("hold s", "wait 500", "let s"), "walked-back")), ("down", "up")
+
+
+def played(g, h, ammo, how=OLD):
     """The same for every Doom, once a level has begun: nothing moves by itself (or it's only a demo), the keys walk, turn and fire. `ammo`: where that's written."""
     a = g.shot("begun")
     time.sleep(1)
@@ -116,7 +121,7 @@ def played(g, h, ammo):
     if differ(a, b) > 0.15:
         g.bad(f"{differ(a, b):.3f} of the picture changed without a key: it's playing by itself")
     had = part(g.w, *ammo)
-    for keys, what in ((("hold up", "wait 900", "let up"), "walked"), (("hold right", "wait 500", "let right"), "turned"), (("hold left", "wait 250", "let left"), "turned-back")):
+    for keys, what in how[0]:
         h(*keys)
         b = g.shot(what)
         if differ(a, b) < 0.1:
@@ -124,9 +129,9 @@ def played(g, h, ammo):
         a = b
     if part(g.w, *ammo) != had:
         g.bad("the ammunition changed before a shot")
-    h("hold ctrl", "wait 120")
+    h(how[1][0], "wait 120")
     g.shot("fired")
-    h("let ctrl", "wait 900")
+    h(how[1][1], "wait 900")
     if part(g.w, *ammo) == had:
         g.bad("a shot took no ammunition")
     a = dots(g.w)
@@ -191,7 +196,7 @@ def gzdoom(h, name="gzdoom", exe="gzdoom/gzdoom.exe", back=0, **env):
         h("key enter", "wait 900", "key enter", "wait 900")
         g.shot("how-hard")
         h("key enter", "wait 5000")
-        played(g, h, (0, 82, 32, 100))
+        played(g, h, (0, 82, 32, 100), NEW)
     g.over()
 
 
