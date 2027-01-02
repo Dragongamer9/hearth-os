@@ -90,7 +90,14 @@ PICTURES = {'fastest': ('1', 'quarter_res'), 'balanced': ('4', 'quarter_res'), '
 FAMILY = os.environ.get('HEARTH_FAMILY_MOONLIGHT') or os.path.join(CONFIG_HOME, 'nimbus', 'family-moonlight.json')
 # Who is connected through it now, and what they get (written by Hearth Link, read by the prep command).
 FAMILY_SESSION = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-link', 'moonlight-session.json')
-KEY_RE = re.compile(r'^Hearth [0-9a-f]{8}$')
+KEY_RE = re.compile(r'^(?:Heart[h]|Brackhorn) ([0-9a-f]{8})$')      # (either name: a pairing made under the one before still counts)
+
+
+def same_key(a, b):
+    a, b = KEY_RE.match(a or ''), KEY_RE.match(b or '')
+    return bool(a and b and a[1] == b[1])
+
+
 TS_NETS = [ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48')]
 NAME_RE = re.compile(r"^[\w .'()-]{1,40}$")
 RELAY_TIP = "Your work network is blocking direct connections; it will feel laggier"
@@ -1083,12 +1090,12 @@ def family_cmd(a):
         return {'ok': True, 'port': sunshine_port(), 'running': unit_active(unit)}
     if sub == 'paired' and len(a) == 2 and KEY_RE.match(a[1]):
         cl, _ = clients()
-        return {'paired': any(c.get('name') == a[1] for c in cl)}
+        return {'paired': any(same_key(c.get('name'), a[1]) for c in cl)}
     if sub == 'forget' and len(a) == 2 and KEY_RE.match(a[1]):
         cl, _ = clients()
         n = 0
         for c in cl:
-            if c.get('name') == a[1]:
+            if same_key(c.get('name'), a[1]):
                 unpair(c['uuid'])
                 n += 1
         return {'ok': True, 'removed': n}

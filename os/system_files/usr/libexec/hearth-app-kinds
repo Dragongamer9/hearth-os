@@ -465,7 +465,7 @@ def own_apps(root, table, raw, installed, chosen, seen, odir, written):
             home = 'KDE'
         elif did in added.get('GNOME', ()):
             home = 'GNOME'
-        elif (seen is None or did in seen) and (HEARTH_ID.match(did) or fields.get('Name', '').startswith('Hearth')):
+        elif (seen is None or did in seen) and (HEARTH_ID.match(did) or fields.get('Name', '').lower().startswith(('hearth', 'brackhorn'))):
             home = 'Nimbus'
         if not home:
             continue

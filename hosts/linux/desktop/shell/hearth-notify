@@ -21,7 +21,7 @@ import hearth_settings_io as hsio
 CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
 FILE = os.path.join(CONFIG, 'nimbus', 'notify-apps.json')
 DEFAULTS = {'allow': True, 'sound': False, 'lockScreen': False, 'priority': 'normal'}
-HEARTH_APP = re.compile(r'^(hearth|nimbus|mantel|task manager)\b', re.I)   # NotifyRules.qml's isHearth
+HEARTH_APP = re.compile(r'^(hearth|brackhorn|nimbus|mantel|task manager)\b', re.I)   # NotifyRules.qml's isHearth
 VALUES = {'allow': ('on', 'off'), 'sound': ('on', 'off'), 'lockScreen': ('on', 'off'), 'priority': ('low', 'normal', 'high')}
 
 

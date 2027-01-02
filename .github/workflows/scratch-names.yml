@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['hearth/names-try']
-    paths: ['os-bases/scratch/names.list', 'os-bases/scratch/brand.py', 'os-bases/scratch/parts.d/99-names.sh', 'os-bases/scratch/log/**', 'os-bases/scratch/session/names.*', 'os-bases/scratch/tests.d/36-*', '.github/workflows/scratch-names.yml']
+    paths: ['os-bases/scratch/names.list', 'os-bases/scratch/test_words.py', 'os-bases/scratch/apps/app-keys.py', 'os-bases/scratch/install/todays-words.sh', 'os-bases/scratch/tests.d/37-*', 'os-bases/scratch/brand.py', 'os-bases/scratch/parts.d/99-names.sh', 'os-bases/scratch/log/**', 'os-bases/scratch/session/names.*', 'os-bases/scratch/tests.d/36-*', '.github/workflows/scratch-names.yml']
 permissions: { contents: read, actions: read }
 concurrency: { group: scratch-names, cancel-in-progress: true }
-env: { RUN: "53224522005", GH_TOKEN: "${{ github.token }}" }
+env: { RUN: "53224522005", THEIRS: d7e65ce7f75f87cb32e88c79e182ade0d3942cf6, APPS: "53271035675", GH_TOKEN: "${{ github.token }}" }
 jobs:
   rust:
     runs-on: ubuntu-24.04
@@ -15,21 +15,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          python3 os-bases/scratch/brand.py; python3 os-bases/scratch/log/python/test_hearth_log.py 2>&1 | tail -3
-          c=0; for d in log init programs/handy; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir t > t.log 2>&1 || c=1
+          python3 os-bases/scratch/apps/test_app_keys.py; python3 os-bases/scratch/test_words.py > w.log || { head -30 w.log | cut -c1-250 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Words::/'; echo; exit 1; }
+          python3 os-bases/scratch/test_kept_words.py; python3 os-bases/scratch/brand.py; python3 os-bases/scratch/test_kept_words.py; python3 os-bases/scratch/test_words.py | tail -3; python3 os-bases/scratch/log/python/test_hearth_log.py 2>&1 | tail -3
+          c=0; for d in log init programs/handy devices/sendlogs; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir t > t.log 2>&1 || c=1
             grep -aE '^(error|warning: unused)|^ *-->|panicked|left:|right:|test result|^ +\||^ *= ' t.log | head -60 | cut -c1-240 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::$([ $c = 0 ] && echo notice || echo error) title=$d::#"; echo; done; exit $c
+  # The apps with the words brand.py puts in them, those that changed only; kept, so that a whole run can use them (BUILT).
+  apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py; sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - run: |
+          gh run download "$RUN" -n scratch-built -D b && mkdir -p out && tar --zstd -xf b/built.tar.zst -C out && rm -rf b; df -h / | tail -1
+          # (and the apps an earlier run of this made, over them)
+          gh run download "$APPS" -n scratch-built-apps -D b && tar --zstd -xf b/built.tar.zst -C out && rm -rf b
+          os-bases/scratch/apps/tools.sh > t.log 2>&1 || { tail -30 t.log; exit 1; }
+          rustup target add x86_64-unknown-linux-gnu x86_64-unknown-linux-musl; stat -c '%n %Y' out/sysroot/.built-* | sort > when
+      - name: The apps
+        run: |
+          set -euo pipefail
+          here=$PWD/os-bases/scratch; out=$PWD/out; sys=$out/sysroot; CT=x86_64-unknown-linux-gnu
+          eval "$(sed -n '/^cbuild() {/,/^}/p' $here/build.sh)"
+          mkdir were; cp $sys/.apps/*.from were/; . $here/apps/build-apps.sh
+          new=; no=; while read -r b _; do ap_have "$b" || no+=" $b"; cmp -s "were/$b.from" "$sys/.apps/$b.from" || new+=" $b"; done < <(ap_list)
+          echo "::notice title=Built again::$new"; [ -z "$no" ] || { echo "::error title=Not built::$no"; exit 1; }
+          stat -c '%n %Y' out/sysroot/.built-* | sort | cmp - when && echo "::notice title=The groundwork::$(wc -l < when) libraries, none built again"
+      - run: cd out && find sysroot/.apps ! -type d -print0 | tar --zstd --null -T - -cf ../built.tar.zst && ls -la ../built.tar.zst
+      - uses: actions/upload-artifact@v4
+        with: { name: scratch-built-apps, path: built.tar.zst, retention-days: 14, compression-level: 0 }
   names:
+    needs: apps
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    # (95-one-log, 96-one-log-person, 97-one-log-apps and 77-updates-whole passed with it in run 53256060021: put them here again when the log or what's linked changes)
-    strategy: { fail-fast: false, matrix: { test: [36-names] } }
+    # (95-one-log, 96-one-log-person, 97-one-log-apps and 77-updates-whole passed with it in run 53256060021, 30-session, 50-apps and 97 with the words in 53268599819: put them here again when the log or what's linked changes)
+    strategy: { fail-fast: false, matrix: { test: [36-names, 37-words] } }
     steps:
       - uses: actions/checkout@v4
       - run: python3 os-bases/scratch/brand.py
       - name: The system of a finished run, with this branch's own programs and the new names in it
         run: |
           s=os-bases/scratch
-          { SYSTEM_RUN="$RUN" $s/ci-system.sh out && bash $s/install/todays-programs.sh out; } > s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
+          { SYSTEM_RUN="$RUN" $s/ci-system.sh out && bash $s/install/todays-programs.sh out && gh run download "$GITHUB_RUN_ID" -n scratch-built-apps -D ba && tar --zstd -xf ba/built.tar.zst -C ba && git fetch -q --depth=1 origin $THEIRS && bash $s/install/todays-words.sh out ba/sysroot/.apps && rm -rf ba; } > s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
           look() { sudo find out/root -xdev ! -type d -printf '%P %s %m %l\n' | sort > "$1"; }
           look before; sudo env root="$PWD/out/root" here="$PWD/$s" bash -euo pipefail $s/parts.d/99-names.sh; look after
           # only added, but for the file every shell reads

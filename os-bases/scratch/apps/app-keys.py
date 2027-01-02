@@ -2,7 +2,7 @@
 """What each of Hearth's apps is made from, as one short word a program: an app is built again only when its own source, a crate of
 Hearth's it uses, or a file those put inside themselves changed (before: when anything in hosts/hearth-* did, all of them, an hour).
 
-  app-keys.py [COMMIT]     "PROGRAM KEY" a line, for apps.list, as of COMMIT (HEAD)"""
+  app-keys.py [COMMIT]     "PROGRAM KEY" a line, for apps.list, as of COMMIT (none: as the files are here now)"""
 import hashlib
 import os
 import re
@@ -24,6 +24,13 @@ for line in git('ls-tree', '-r', AT).split('\n'):
         about, path = line.split('\t', 1)
         TREE[path] = about.split()[2]
 TEXT = {}
+# What's built is what lies here now, not what was committed: brand.py has put the name Brackhorn in it. So an app is built again when a word in it changed
+# there, and only then; and one built without those words doesn't count as this one.
+if AT == 'HEAD':
+    here = [f for f in git('diff', '--name-only', '--no-renames', 'HEAD').split('\n') if f in TREE and os.path.isfile(os.path.join(REPO, f))]
+    if here:
+        ids = subprocess.run(['git', '-C', REPO, 'hash-object', '--stdin-paths'], input='\n'.join(here) + '\n', capture_output=True, text=True, check=True).stdout.split()
+        TREE.update(zip(here, ids, strict=True))
 
 
 def read(path):

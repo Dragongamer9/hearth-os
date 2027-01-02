@@ -372,7 +372,7 @@ pub fn refresh_runner() {
 
 /// Hearth's own run.sh (its first comment line) that isn't the current one.
 fn needs_refresh(old: &str, new: &str) -> bool {
-    old != new && old.lines().nth(1).map(|l| l.starts_with("# Starts Battle.net for Hearth in its own Proton prefix")).unwrap_or(false)
+    old != new && old.lines().nth(1).map(|l| l.starts_with("# Starts Battle.net for ") && l.contains(" in its own Proton prefix")).unwrap_or(false)
 }
 
 /// 'text' for sh, with any ' inside kept.

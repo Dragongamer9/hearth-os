@@ -323,6 +323,7 @@ pub fn reset_room(room: &str) -> Map<String, Value> {
 }
 
 fn cap(s: &str) -> String {
+    if s == "hearth" { return "Hearth".into(); }      // (a saved word: what it's called now is put in with the other names)
     let mut c = s.chars();
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }

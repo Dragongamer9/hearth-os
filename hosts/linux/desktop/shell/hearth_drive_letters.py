@@ -407,9 +407,10 @@ def _c_segs(segs, ctx):
         name = 'Program Files (x86)' if x86 else 'Program Files'
         if len(segs) == 1:
             return {'path': C_ROOT + '/' + name}
-        for a in ctx.get('apps') or []:
-            if bool(a.get('x86')) == x86 and str(a.get('name', '')).lower() == low[1] and a.get('path'):
-                return {'path': _join(a['path'], segs[2:])}
+        for want in [low[1]] + (['brackhorn'] if low[1] == 'hearth' else []):      # (our own folder by the name it had before too)
+            for a in ctx.get('apps') or []:
+                if bool(a.get('x86')) == x86 and str(a.get('name', '')).lower() == want and a.get('path'):
+                    return {'path': _join(a['path'], segs[2:])}
         return {'error': 'There\'s no “%s” in %s' % (segs[1], name)}
     if low[0] == 'programdata':
         return {'path': _join('/var/lib', segs[1:])}

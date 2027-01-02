@@ -14,12 +14,12 @@ Singleton {
     readonly property var defaults: ({ allow: true, sound: false, lockScreen: false, priority: "normal" })
     // Hearth's own notifications (a lock warning, a settings file put back from its .bak, a pairing request) can't be
     // turned off: the rule for them always allows them, whatever the file says (hearth-notify refuses it too).
-    readonly property var hearthApp: /^(hearth|nimbus|mantel|task manager)\b/i
+    readonly property var hearthApp: /^(hearth|brackhorn|nimbus|mantel|task manager)\b/i
     function isHearth(app) { return !!app && hearthApp.test(app); }
     // Hearth's own warnings (1.14): never blocked by anything (an app rule, muting, Do Not Disturb, automatic quiet,
     // low priority). Urgent ones from any Hearth app, and anything from Hearth itself (not its apps like Hearth
     // Player): the system's own names, or the category "hearth.warning" a Hearth helper gives its warnings (not low ones).
-    readonly property var hearthSystem: /^(hearth|hearth os|hearth settings|hearth system|hearth updates|hearth security|hearth restore|nimbus|mantel|task manager)$/i
+    readonly property var hearthSystem: /^((hearth|brackhorn)( os| settings| system| updates| security| restore)?|nimbus|mantel|task manager)$/i
     function isHearthWarning(n) {
         if (!n || !isHearth(n.appName)) return false;
         let cat = "";

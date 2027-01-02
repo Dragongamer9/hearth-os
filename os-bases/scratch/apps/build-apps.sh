@@ -10,7 +10,8 @@ ap_sources() { local at="${1:-HEAD}"
   git -C "$ap_repo" ls-tree "$at" hosts/ | grep -P '\thosts/hearth'
   (cd "$ap_repo" && git grep -hE 'include(_str|_bytes)?!' "$at" -- 'hosts/hearth*/*.rs' | grep -oE '(linux/desktop|os/system_files|branding)/[A-Za-z0-9_/.-]+' | sort -u | sed 's#^linux/#hosts/linux/#' | xargs -r git ls-tree "$at" --)
 }
-ap_key="$( { ap_sources 2>/dev/null || echo "$RANDOM"; } | sha1sum | cut -c1-16)"
+# (and the words brand.py put in them, which no commit has)
+ap_key="$( { ap_sources 2>/dev/null || echo "$RANDOM"; git -C "$ap_repo" diff HEAD -- hosts os/system_files branding; } | sha1sum | cut -c1-16)"
 # zstd's static library is made for programs that aren't position independent; a crate that brings its own zstd would pick
 # it up instead of its own (hearth-link didn't link). Nothing uses it.
 rm -f "$sys/usr/lib/libzstd.a"
