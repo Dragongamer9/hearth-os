@@ -16,12 +16,12 @@ typedef struct { VkStructureType kind; const void *next; void *at; } Where;
 typedef struct { VkStructureType kind; const void *next; VkFlags how; VkDeviceMemory memory; VkDeviceSize offset, size; } How;
 enum { CAN = 1000272000, WHERE = 1000272002, N = 4096 };
 
-static PFN_vkGetInstanceProcAddr gi; static PFN_vkGetDeviceProcAddr gd; static VkInstance instance; static VkDevice dev;
+static PFN_vkGetInstanceProcAddr gi; static PFN_vkGetDeviceProcAddr gd; static VkInstance instance;
 static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
 static struct { VkDeviceMemory m; int fd; size_t n; void *own, *at; } all[N];
 static int deaf(void) { const char *e = getenv("FAR_DEAF"); return e && *e == '1'; }
 #define NEXT_I(f) ((PFN_##f)gi(instance, #f))
-#define NEXT_D(f) ((PFN_##f)gd(dev, #f))
+#define NEXT_D(f) ((PFN_##f)gd(d, #f))
 
 static VkResult VKAPI_CALL create_instance(const VkInstanceCreateInfo *c, const VkAllocationCallbacks *k, VkInstance *out) {
     VkLayerInstanceCreateInfo *l = (void *)c->pNext;
@@ -46,7 +46,7 @@ static VkResult VKAPI_CALL create_device(VkPhysicalDevice p, const VkDeviceCreat
     for (const Can *f = c->pNext; f; f = f->next) if (f->kind == CAN) on = f->placed;
     fprintf(stderr, "far: placed asked for %d, switched on %d\n", asked, on);
     VkDeviceCreateInfo d = *c; d.enabledExtensionCount = n; d.ppEnabledExtensionNames = names;
-    VkResult r = ((PFN_vkCreateDevice)g(instance, "vkCreateDevice"))(p, &d, k, out); free(names); if (!r) dev = *out; return r;
+    VkResult r = ((PFN_vkCreateDevice)g(instance, "vkCreateDevice"))(p, &d, k, out); free(names); return r;
 }
 static VkResult VKAPI_CALL allocate(VkDevice d, const VkMemoryAllocateInfo *c, const VkAllocationCallbacks *k, VkDeviceMemory *out) {
     size_t n = (c->allocationSize + 4095) & ~4095ull; int fd = memfd_create("far", 0); if (ftruncate(fd, n)) return VK_ERROR_OUT_OF_HOST_MEMORY;
