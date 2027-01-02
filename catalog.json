@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 361,
+  "serial": 362,
   "apps": [
     {
       "id": "command-center",
@@ -3009,6 +3009,76 @@
             }
           ]
         }
+      }
+    }
+  ],
+  "extras": [
+    {
+      "id": "developer-tools",
+      "name": "Developer tools",
+      "kind": "app",
+      "author": "Brackhorn",
+      "group": "apps",
+      "icon": "{}",
+      "from": "#fb923c",
+      "to": "#9a3412",
+      "tagline": "A C and C++ compiler, CMake, make and pkg-config",
+      "card": "Build C, C++ and Rust programs",
+      "about": "What's needed to build programs on this PC: the compiler Brackhorn itself is made with (GCC), a linker, make, CMake, Ninja and pkg-config, and the headers of the system's own libraries: sound (ALSA), Wayland, X11, Vulkan, devices (libudev) and more. Cargo finds it by itself. It works in every terminal and for jobs in the background, without a password.",
+      "licence": "GPL-3.0-or-later",
+      "site": "https://brackhorn.com",
+      "notes": [],
+      "part": {
+        "id": "developer-tools",
+        "version": "1.0.1",
+        "os": "scratch",
+        "path": "bin/cc",
+        "system": true,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/developer-tools-1.0.1/developer-tools-1.0.1.tar.gz",
+        "sha256": "5dda67aa9dcd7ca7994e39863493637fca20333f29b5a568330f8a18f6350132",
+        "size": 291682161,
+        "notes": [
+          "New in the Store"
+        ]
+      },
+      "put": {
+        "strip": 1,
+        "commands": {
+          "cc": "bin/cc",
+          "gcc": "bin/gcc",
+          "c++": "bin/c++",
+          "g++": "bin/g++",
+          "cpp": "bin/cpp",
+          "ld": "bin/ld",
+          "ld.bfd": "bin/ld.bfd",
+          "as": "bin/as",
+          "ar": "bin/ar",
+          "nm": "bin/nm",
+          "ranlib": "bin/ranlib",
+          "strip": "bin/strip",
+          "objcopy": "bin/objcopy",
+          "objdump": "bin/objdump",
+          "readelf": "bin/readelf",
+          "strings": "bin/strings",
+          "size": "bin/size",
+          "addr2line": "bin/addr2line",
+          "c++filt": "bin/c++filt",
+          "gcc-ar": "bin/gcc-ar",
+          "gcc-nm": "bin/gcc-nm",
+          "gcc-ranlib": "bin/gcc-ranlib",
+          "gcov": "bin/gcov",
+          "make": "bin/make",
+          "gmake": "bin/gmake",
+          "ninja": "bin/ninja",
+          "cmake": "bin/cmake",
+          "ctest": "bin/ctest",
+          "pkg-config": "bin/pkg-config",
+          "pkgconf": "bin/pkgconf"
+        },
+        "check": [
+          "cc",
+          "--version"
+        ]
       }
     }
   ]
