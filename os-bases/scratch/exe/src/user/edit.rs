@@ -1,33 +1,34 @@
 //! The box to type in: one line or many, with selecting, copying, and taking back.
 
-use super::{button::{notify, painted}, clip, convert, input, look, menu, msg, n::*, paint, scroll, us, w, Bar, Kept};
+use super::{button::{notify, painted}, clip, convert, input, look, menu, msg, n::*, paint, rich, scroll, us, w, Bar, Kept};
 use crate::{gdi::{self, region::Rect, text::Font}, win::*};
 
 #[derive(Clone)]
-struct Change { at: usize, old: Vec<u16>, new: Vec<u16> }
+pub(super) struct Change { at: usize, old: Vec<u16>, new: Vec<u16> }
 #[derive(Default)]
-struct Edit { text: Vec<u16>, from: usize, to: usize, font: usize, top: usize, left: i32, undo: Vec<Change>, redo: Vec<Change>, changed: bool, most: usize, dot: u32, margins: (i32, i32), lines: Vec<(usize, usize)>, want: Option<i32>, drag: bool, hint: String, tab: i32, high: i32 }
-static ALL: Kept<Edit> = Kept::new();
-const MANY: u32 = 4; const SECRET: u32 = 0x20; const SIDEWAYS: u32 = 0x80; const KEEPS: u32 = 0x100; const LOCKED: u32 = 0x800;
+/// `looks`: how each letter looks, where that can differ (rich.rs).
+pub(super) struct Edit { pub looks: Option<Box<rich::Looks>>, pub text: Vec<u16>, pub from: usize, pub to: usize, pub font: usize, pub top: usize, pub left: i32, pub undo: Vec<Change>, pub redo: Vec<Change>, changed: bool, pub most: usize, dot: u32, margins: (i32, i32), pub lines: Vec<(usize, usize)>, want: Option<i32>, drag: bool, hint: String, tab: i32, pub high: i32 }
+pub(super) static ALL: Kept<Edit> = Kept::new();
+pub(super) const MANY: u32 = 4; const SECRET: u32 = 0x20; const SIDEWAYS: u32 = 0x80; pub(super) const KEEPS: u32 = 0x100; pub(super) const LOCKED: u32 = 0x800;
 const NL: u16 = 10; const CR: u16 = 13;
 
 impl Edit {
-    fn font(&self) -> std::sync::Arc<Font> { if self.font == 0 { look::ui_font() } else { gdi::font(self.font) } }
-    fn selected(&self) -> (usize, usize) { (self.from.min(self.to), self.from.max(self.to)) }
+    pub fn font(&self) -> std::sync::Arc<Font> { if self.font == 0 { look::ui_font() } else { gdi::font(self.font) } }
+    pub fn selected(&self) -> (usize, usize) { (self.from.min(self.to), self.from.max(self.to)) }
     /// What's shown of a part: dots for a secret.
     fn shown(&self, a: usize, b: usize) -> Vec<u16> { let t = &self.text[a..b]; match char::from_u32(self.dot).filter(|c| *c != '\0') { Some(c) => vec![c as u32 as u16; t.len()], None => t.to_vec() } }
     /// Each letter's own width in a line, with tabs as far as they go.
     fn steps(&self, f: &Font, a: usize, b: usize) -> Vec<i32> {
         let mut x = 0;
         let tab = if self.tab > 0 { self.tab } else { f.average * 8 }.max(1);
+        if let Some(k) = &self.looks { return k.steps(&self.text[a..b], a, tab) }
         f.laid(&self.shown(a, b), 0).into_iter().map(|(c, n)| { let n = if c == '\t' { (x / tab + 1) * tab - x } else { n }; x += n; n }).collect()
     }
     /// Breaks the text into lines; `width`: where long ones are broken too.
     fn lay(&mut self, width: Option<i32>) {
         let f = self.font();
-        self.high = f.height().max(1);
-        let mut out = Vec::new();
-        let mut a = 0;
+        self.high = self.looks.as_ref().map_or(f.height(), |k| k.high().1).max(1);
+        let (mut out, mut a) = match &mut self.looks { Some(k) => k.still(&self.text, std::mem::take(&mut self.lines), width), None => (Vec::new(), 0) };
         loop {
             let end = self.text[a..].iter().position(|c| *c == NL).map(|i| a + i);
             let stop = end.unwrap_or(self.text.len());
@@ -49,7 +50,7 @@ impl Edit {
         }
         self.lines = out;
     }
-    fn line_of(&self, i: usize) -> usize { self.lines.iter().rposition(|l| l.0 <= i).unwrap_or(0) }
+    pub fn line_of(&self, i: usize) -> usize { self.lines.iter().rposition(|l| l.0 <= i).unwrap_or(0) }
     fn next(&self, i: usize) -> usize { let t = &self.text; if i >= t.len() { return t.len() } if t[i] == CR && t.get(i + 1) == Some(&NL) || (0xd800..0xdc00).contains(&t[i]) && i + 1 < t.len() { i + 2 } else { i + 1 } }
     fn prev(&self, i: usize) -> usize { if i == 0 { return 0 } let t = &self.text; if i >= 2 && (t[i - 1] == NL && t[i - 2] == CR || (0xdc00..0xe000).contains(&t[i - 1])) { i - 2 } else { i - 1 } }
     fn kind(c: u16) -> u8 { match char::from_u32(c as u32) { Some(c) if c.is_whitespace() => 0, Some(c) if c.is_alphanumeric() || c == '_' => 1, None => 1, _ => 2 } }
@@ -62,7 +63,9 @@ impl Edit {
     fn x_of(&self, f: &Font, i: usize) -> i32 { let l = self.lines[self.line_of(i)]; self.steps(f, l.0, i.clamp(l.0, l.1.max(l.0))).iter().sum() }
     fn at_x(&self, f: &Font, line: usize, x: i32) -> usize { let l = self.lines[line.min(self.lines.len() - 1)]; let mut at = 0; for (i, n) in self.steps(f, l.0, l.1).into_iter().enumerate() { if n > 0 && x < at + (n + 1) / 2 { return l.0 + i } at += n; } l.1 }
     /// Puts something in place of a part. What was there can be had back.
-    fn change(&mut self, a: usize, b: usize, new: &[u16], keep: bool) {
+    pub fn change(&mut self, a: usize, b: usize, new: &[u16], keep: bool) {
+        let lines = self.looks.as_mut().map(|k| { let n = rich::ends(new); k.changed(a, b, n.len()); n });
+        let new = lines.as_deref().unwrap_or(new);
         let old: Vec<u16> = self.text.splice(a..b, new.iter().copied()).collect();
         if keep {
             self.redo.clear();
@@ -76,10 +79,11 @@ impl Edit {
         self.changed |= keep;
         self.want = None;
     }
-    fn back(&mut self, redo: bool) -> bool {
+    pub fn back(&mut self, redo: bool) -> bool {
         let Some(c) = (if redo { self.redo.pop() } else { self.undo.pop() }) else { return false };
         let (gone, put) = if redo { (&c.old, &c.new) } else { (&c.new, &c.old) };
         self.text.splice(c.at..c.at + gone.len(), put.iter().copied());
+        if let Some(k) = &mut self.looks { k.changed(c.at, c.at + gone.len(), put.len()); }
         (self.from, self.to) = (c.at, c.at + put.len());
         if redo { self.undo.push(c); } else { self.redo.push(c); }
         self.changed = true;
@@ -89,16 +93,17 @@ impl Edit {
 
 /// The part of the box texts are in.
 fn area(h: usize) -> Rect { let r = super::size_of(h, false); let pad = look::scaled(6); let m = ALL.with(h, |e| e.margins).unwrap_or_default(); let framed = w(h, |w| w.ex & WS_EX_CLIENTEDGE != 0 || w.style & WS_BORDER != 0).unwrap_or(false); let p = if framed { pad } else { look::scaled(1) }; Rect::new(r.l + p + m.0, r.t, (r.r - p - m.1).max(r.l + p + m.0), r.b) }
-fn style(h: usize) -> u32 { w(h, |w| w.style).unwrap_or(0) }
+pub(super) fn style(h: usize) -> u32 { w(h, |w| w.style).unwrap_or(0) }
 fn wraps(s: u32) -> bool { s & MANY != 0 && s & (SIDEWAYS | WS_HSCROLL) == 0 }
 /// How far down its first line is: one line alone is in the middle.
 fn first(h: usize, s: u32, high: i32) -> i32 { if s & MANY != 0 { look::scaled(2) } else { ((super::size_of(h, false).h() - high) / 2).max(0) } }
 
 /// After anything changed: lines, scroll bars, the caret, and what's seen.
-unsafe fn settle(h: usize, follow: bool) {
+pub(super) unsafe fn settle(h: usize, follow: bool) {
     let (s, r) = (style(h), area(h));
     let Some((lines, high, wide)) = ALL.with(h, |e| {
-        e.lay(wraps(s).then_some(r.w()));
+        let wraps = e.looks.as_ref().map_or(wraps(s), |k| k.wraps && s & MANY != 0);
+        e.lay(wraps.then_some(r.w()));
         let f = e.font();
         let wide = if s & WS_HSCROLL != 0 && s & MANY != 0 { e.lines.iter().map(|l| e.steps(&f, l.0, l.1).iter().sum::<i32>()).max().unwrap_or(0) + f.average } else { 0 };
         (e.lines.len(), e.high, wide)
@@ -111,7 +116,7 @@ unsafe fn settle(h: usize, follow: bool) {
             if s & MANY != 0 { if line < e.top { e.top = line; } else if line >= e.top + fit { e.top = line + 1 - fit; } }
             let x = e.x_of(&f, e.to);
             let most: i32 = { let l = e.lines[line]; e.steps(&f, l.0, l.1).iter().sum() };
-            if !wraps(s) { if x - e.left > r.w() - look::scaled(1) { e.left = x - r.w() + look::scaled(1) + if s & MANY != 0 { r.w() / 4 } else { 0 }; } else if x < e.left { e.left = (x - r.w() / 4).max(0); } if s & MANY == 0 { e.left = e.left.min((most + look::scaled(1) - r.w()).max(0)); } } else { e.left = 0; }
+            if !e.looks.as_ref().map_or(wraps(s), |k| k.wraps && s & MANY != 0) { if x - e.left > r.w() - look::scaled(1) { e.left = x - r.w() + look::scaled(1) + if s & MANY != 0 { r.w() / 4 } else { 0 }; } else if x < e.left { e.left = (x - r.w() / 4).max(0); } if s & MANY == 0 { e.left = e.left.min((most + look::scaled(1) - r.w()).max(0)); } } else { e.left = 0; }
         });
     }
     ALL.with(h, |e| e.top = e.top.min(lines.saturating_sub(1)));
@@ -127,9 +132,9 @@ unsafe fn caret(h: usize) {
     let (s, r) = (style(h), area(h));
     if let Some((x, y)) = ALL.with(h, |e| { let f = e.font(); let line = e.line_of(e.to); let l = e.lines[line]; let all: i32 = e.steps(&f, l.0, l.1).iter().sum(); (r.l + side(s, r.w(), all) + e.x_of(&f, e.to) - e.left, first(h, s, e.high) + (line as i32 - e.top as i32) * e.high) }) { paint::SetCaretPos(x.min(r.r), y); }
 }
-unsafe fn told(h: usize) { notify(h, 0x400); if super::exists(h) { notify(h, 0x300); } }
+unsafe fn told(h: usize) { let both = ALL.with(h, |e| e.looks.as_ref().map_or(true, |k| k.tells & 1 != 0)).unwrap_or(false); notify(h, 0x400); if both && super::exists(h) { notify(h, 0x300); } }
 /// Types, pastes or takes out: as somebody using it does.
-unsafe fn put(h: usize, new: &[u16], user: bool) -> bool {
+pub(super) unsafe fn put(h: usize, new: &[u16], user: bool) -> bool {
     let s = style(h);
     if user && s & LOCKED != 0 { return false }
     let mut new = new.to_vec();
@@ -144,9 +149,9 @@ unsafe fn put(h: usize, new: &[u16], user: bool) -> bool {
     told(h);
     true
 }
-unsafe fn copy(h: usize) -> bool { if style(h) & SECRET != 0 { return false } let t = ALL.with(h, |e| { let (a, b) = e.selected(); e.text[a..b].to_vec() }).unwrap_or_default(); if t.is_empty() { return false } clip::put_text(h, &t); true }
+unsafe fn copy(h: usize) -> bool { if style(h) & SECRET != 0 { return false } let t = ALL.with(h, |e| { let (a, b) = e.selected(); let t = &e.text[a..b]; if e.looks.is_some() { rich::two(t) } else { t.to_vec() } }).unwrap_or_default(); if t.is_empty() { return false } clip::put_text(h, &t); true }
 unsafe fn paste(h: usize) { if let Some(t) = clip::text() { let t: Vec<u16> = crate::win::w(&t.replace("\r\n", "\n").replace('\n', "\r\n")); put(h, &t, true); } }
-fn point(h: usize, b: isize) -> usize { let (s, r, p) = (style(h), area(h), super::unpack(b)); ALL.with(h, |e| { let f = e.font(); let line = ((p.y - first(h, s, e.high)).div_euclid(e.high) + e.top as i32).clamp(0, e.lines.len() as i32 - 1) as usize; let l = e.lines[line]; let all: i32 = e.steps(&f, l.0, l.1).iter().sum(); e.at_x(&f, line, p.x - r.l - side(s, r.w(), all) + e.left) }).unwrap_or(0) }
+pub(super) fn point(h: usize, b: isize) -> usize { let (s, r, p) = (style(h), area(h), super::unpack(b)); ALL.with(h, |e| { let f = e.font(); let line = ((p.y - first(h, s, e.high)).div_euclid(e.high) + e.top as i32).clamp(0, e.lines.len() as i32 - 1) as usize; let l = e.lines[line]; let all: i32 = e.steps(&f, l.0, l.1).iter().sum(); e.at_x(&f, line, p.x - r.l - side(s, r.w(), all) + e.left) }).unwrap_or(0) }
 fn go(e: &mut Edit, to: usize, keep: bool) { e.to = to; if !keep { e.from = to; } }
 
 unsafe fn draw(h: usize) {
@@ -159,6 +164,8 @@ unsafe fn draw(h: usize) {
             let f = e.font();
             let ink = if s & WS_DISABLED != 0 { l.dim } else { ink };
             let within = Rect::new(r.l, all.t, r.r, all.b);
+            let (ink, up) = match &e.looks { Some(k) => { let (paper, ink) = k.colors(&l); sf.solid(all, paper); (if s & WS_DISABLED != 0 { l.dim } else { ink }, k.high().0) } None => (ink, f.up) };
+            let write = |x: i32, y: i32, row: &[(char, i32)], from: usize, ink: u32, sel: bool, within: &Rect| match &e.looks { Some(k) => k.draw(sf, x, y, row, from, ink, sel, within), None => f.draw(sf, x, y, row, ink, Some(within)) };
             if e.text.is_empty() && !e.hint.is_empty() && !focus { f.draw(sf, r.l, y0 + f.up, &f.laid(&crate::win::w(&e.hint), 0), l.dim, Some(&within)); }
             let (a, b) = if focus || s & KEEPS != 0 { e.selected() } else { (0, 0) };
             for (i, li) in e.lines.iter().enumerate().skip(e.top) {
@@ -168,7 +175,7 @@ unsafe fn draw(h: usize) {
                 let steps = e.steps(&f, li.0, li.1);
                 let x = r.l + side(s, r.w(), steps.iter().sum()) - e.left;
                 let row: Vec<(char, i32)> = f.laid(&t, 0).into_iter().zip(&steps).map(|(c, n)| (if c.0 == '\t' { ' ' } else { c.0 }, *n)).collect();
-                f.draw(sf, x, y + f.up, &row, ink, Some(&within));
+                write(x, y + up, &row, li.0, ink, false, &within);
                 let (sa, sb) = (a.clamp(li.0, li.1), b.clamp(li.0, li.1));
                 // (a line that's selected to its end shows that it is)
                 let more = a <= li.1 && b > li.1 && a < b && b >= e.lines.get(i + 1).map_or(usize::MAX, |n| n.0) && li.1 < e.text.len() && matches!(e.text[li.1], CR | NL);
@@ -177,7 +184,7 @@ unsafe fn draw(h: usize) {
                     let xb = x + steps[..sb - li.0].iter().sum::<i32>() + if more { f.average } else { 0 };
                     let sel = Rect::new(xa, y, xb, y + e.high).and(&within);
                     sf.solid(sel, l.select);
-                    f.draw(sf, x, y + f.up, &row, l.on_select, Some(&sel));
+                    write(x, y + up, &row, li.0, l.on_select, true, &sel);
                 }
             }
         });

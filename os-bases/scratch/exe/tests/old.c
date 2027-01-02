@@ -49,6 +49,7 @@ static EXCEPTION_DISPOSITION __cdecl outer(EXCEPTION_RECORD *r, void *f, CONTEXT
 }
 #define IN(p, f) struct place p = {0, f, 0}; asm volatile("movl %%fs:0, %%eax; movl %%eax, (%0); movl %0, %%fs:0" : : "r"(&p) : "eax", "memory")
 #define OUT(p) asm volatile("movl %0, %%fs:0" : : "r"(p.next) : "memory")
+static int asked_first; static LONG WINAPI before(EXCEPTION_POINTERS *p) { asked_first++; if (p->ExceptionRecord->ExceptionCode == 0xE0009999 && p->ExceptionRecord->ExceptionInformation[0] == 5) return EXCEPTION_CONTINUE_EXECUTION; return EXCEPTION_CONTINUE_SEARCH; }
 static void __attribute__((noinline)) thrower(void) { IN(a, inner); IN(b, inner); ULONG_PTR w[2] = {1, 77}; RaiseException(0xE0001234, 0, 2, w); printf("WRONG: came back\n"); wrong++; OUT(a); }
 
 int main(void) {
@@ -107,6 +108,8 @@ int main(void) {
     { IN(o, outer); if (!setjmp(out)) { thrower(); } else seen += 100; CHECK(fs(0) == (DWORD)&o); CHECK(seen == 102 && tidied == 2); RaiseException(0xE0005678, 0, 0, 0);
       int q; asm volatile("movl $12, %%eax; xorl %%edx, %%edx; xorl %%ecx, %%ecx; divl %%ecx" : "=a"(q) : : "ecx", "edx"); CHECK(q == 4); asm volatile("int3"); OUT(o); }
     CHECK(fs(0) == list);
+    { void *v = AddVectoredExceptionHandler(1, before); ULONG_PTR five = 5; CHECK(v); RaiseException(0xE0009999, 0, 1, &five); CHECK(asked_first == 1);
+      IN(o, outer); RaiseException(0xE0005678, 0, 0, 0); OUT(o); CHECK(asked_first == 2); CHECK(RemoveVectoredExceptionHandler(v) && !RemoveVectoredExceptionHandler(v)); }
 
     printf(wrong ? "%d WRONG\n" : "ALL RIGHT\n", wrong);
     return wrong ? 1 : 78;

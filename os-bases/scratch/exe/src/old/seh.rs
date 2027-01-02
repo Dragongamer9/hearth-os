@@ -1,7 +1,7 @@
 //! Errors in a 32 bit program: each function that wants to know of them puts itself at the front of a list on the stack, which begins at fs:[0]. That list is
 //! gone through, as Microsoft's "Structured Exception Handling" and the headers (EXCEPTION_RECORD, CONTEXT) describe it.
 
-use std::{arch::asm, sync::atomic::{AtomicU32, Ordering::SeqCst}};
+use std::{arch::asm, sync::{atomic::{AtomicU32, Ordering::SeqCst}, Mutex}};
 
 use super::{call, call_with, full, teb, Full, Raw, Regs};
 use crate::{run, unwind};
@@ -81,6 +81,9 @@ fn low<T>(p: *const T) -> u32 { p as usize as u32 }
 
 /// Asks each in turn. True when one put it right and the program goes on where it was.
 unsafe fn ask(rec: &mut Record, ctx: &mut Context) -> bool {
+    // (a copy: one of them may take itself off)
+    let before = FIRST_WORD.lock().unwrap().clone();
+    for f in before { let p = [low(rec), low(ctx)]; if call(f, [low(&p), 0, 0, 0]) == u32::MAX { return true } }
     let (bottom, top) = stack();
     let mut f = first();
     while f != u32::MAX {
@@ -92,6 +95,11 @@ unsafe fn ask(rec: &mut Record, ctx: &mut Context) -> bool {
     }
     false
 }
+
+/// Who's asked before the list on the stack.
+static FIRST_WORD: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+pub fn first_word(f: u32, first: bool) -> u32 { let mut v = FIRST_WORD.lock().unwrap(); if first { v.insert(0, f) } else { v.push(f) } f }
+pub fn no_first_word(f: u32) -> bool { let mut v = FIRST_WORD.lock().unwrap(); let n = v.len(); v.retain(|x| *x != f); v.len() < n }
 
 static LAST_WORD: AtomicU32 = AtomicU32::new(0);
 pub fn last_word(f: u32) -> u32 { LAST_WORD.swap(f, SeqCst) }

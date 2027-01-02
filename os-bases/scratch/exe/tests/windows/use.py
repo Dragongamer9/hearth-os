@@ -490,9 +490,25 @@ def game(h, kind, name):
     p.end(77)
 
 
+def rich():
+    p = Program("rich.exe")
+    p.says("ALL RIGHT")
+    w = p.window("Rich text")
+    if w:
+        shot("rich")
+        at = seen(w["x"] + 12, w["y"] + 12, 560, 190)
+        dots = [at(i, j) for j in range(0, 190) for i in range(0, 300)]
+        for what, yes in (("paper", lambda c: c == (0, 0, 90)), ("red", lambda c: c[0] > 200 and c[1] < 100), ("green", lambda c: c[1] > 200 and c[0] < 100)):
+            n = sum(map(yes, dots))
+            if n < 100:
+                p.bad(f"only {n} dots are {what}")
+        sway(f"[con_id={w['id']}]", "kill")
+    p.end(79)
+
+
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: puttygen(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, rich, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: puttygen(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

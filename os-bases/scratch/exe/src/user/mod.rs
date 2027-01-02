@@ -21,6 +21,7 @@ pub mod n;
 pub mod paint;
 pub mod raw;
 pub mod res;
+pub mod rich;
 pub mod scroll;
 pub mod tree;
 
@@ -150,6 +151,8 @@ fn standard() {
         ours("Button", CS_VREDRAW | CS_HREDRAW, button::button as *const () as usize, 8, 0, 32512);
         ours("Static", CS_VREDRAW | CS_HREDRAW, button::stat as *const () as usize, 8, 0, 32512);
         ours("Edit", 0, edit::edit as *const () as usize, 8, 0, 32513);
+        // (they come with riched20.dll and its like; nobody minds them being there before)
+        for (name, proc) in [("RichEdit20W", rich::wide_one as *const () as usize), ("RICHEDIT50W", rich::wide_one as *const () as usize), ("RichEdit20A", rich::narrow_one as *const () as usize), ("RICHEDIT", rich::narrow_one as *const () as usize)] { ours(name, 0, proc, 8, 0, 32513); }
         ours("ListBox", 0, list::list as *const () as usize, 8, 0, 32512);
         ours("ComboLBox", 0, list::list as *const () as usize, 8, 0, 32512);
         ours("ComboBox", CS_VREDRAW | CS_HREDRAW, combo::combo as *const () as usize, 8, 0, 32512);
