@@ -23,8 +23,34 @@ for f in git('ls-files', '-z', 'hosts/linux/desktop', 'hosts/linux/session', 'ho
     if new != old and (same(new) == same(old) or f in mine):
         open(os.path.join(root, to), 'w', encoding='utf-8').write(new)
         n += 1
+# What the parts copied somewhere else, or changed while building: line by line, where only the name is otherwise.
+by = {}
+for f in git('ls-files', '-z', 'hosts/linux', 'hosts/decky-shared', 'os/system_files', 'os-bases/scratch/session'):
+    p = os.path.join(repo, f)
+    if f and os.path.isfile(p) and not os.path.islink(p):
+        try:
+            for l in open(p, encoding='utf-8').read().split('\n'):
+                if 'rackhorn' in l:
+                    by.setdefault(os.path.basename(f), {})[same(l)] = l
+        except UnicodeDecodeError:
+            pass
+for top in ('usr/share/hearth', 'usr/share/nimbus', 'usr/libexec', 'bin'):
+    for d, _, names in os.walk(os.path.join(root, top)):
+        for b in names:
+            p = os.path.join(d, b)
+            if b not in by or os.path.islink(p):
+                continue
+            try:
+                old = open(p, encoding='utf-8').read()
+            except UnicodeDecodeError:
+                continue
+            new = '\n'.join(by[b].get(same(l), l) for l in old.split('\n'))
+            if new != old:
+                open(p, 'w', encoding='utf-8').write(new)
+                n += 1
 print('%d files with today\'s words' % n)
 PY
+sudo python3 -B "$s/parity/units.py" put "$out/root" > /dev/null
 while read -r b _ _ _ start; do
   case "$start" in part) to="usr/libexec/hearth/apps/$b" ;; bin) to="bin/$b" ;; nimbus) to=usr/lib/nimbus/nimbus ;; *) continue ;; esac
   [ -f "$apps/$b" ] && [ -f "$out/root/$to" ] || { echo "error: no $b"; exit 1; }

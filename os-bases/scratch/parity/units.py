@@ -7,6 +7,9 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent))
+import brand  # noqa: E402
+
 BUILD = REPO / 'os-bases/peppermint/build.sh'
 TOPS = (REPO / 'os/system_files/usr/lib/systemd', REPO / 'os-bases/peppermint/system_files/usr/lib/systemd')
 KINDS = ('.service', '.timer', '.path', '.socket')
@@ -104,7 +107,7 @@ def put(root):
         scope, text = next((k[0], t) for k, t in have.items() if k[1] == name)
         d = root / 'usr/lib/systemd' / scope
         d.mkdir(parents=True, exist_ok=True)
-        (d / name).write_text(text)
+        (d / name).write_text(brand.branded(text))      # (what they're called is read in Startup apps and Logs; Debian's own files aren't changed by brand.py)
         if name in MORE:
             (d / (name + '.d')).mkdir(exist_ok=True)
             (d / (name + '.d') / '10-scratch.conf').write_text('# Hearth from scratch (os-bases/scratch/parity/units.py)\n' + MORE[name])

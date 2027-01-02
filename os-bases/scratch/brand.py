@@ -82,6 +82,8 @@ def said_here(file, text):
     """What's only read in this one file."""
     for f, was, now in THERE:
         if f == file:
+            # (a name that has to stay, and that the rules above took for a word: put right, in a file that's been through here before too)
+            text = text.replace(branded(now), now)
             if was not in text and now not in text:
                 print('brand: %s no longer says %s' % (f, was), file=sys.stderr)
             text = text.replace(was, now)
