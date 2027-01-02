@@ -29,7 +29,8 @@ fn plain(w: &Way) -> Option<(usize, Vec<Takes>, Gives, u32)> {
 }
 
 /// Where the code around it is: what it ends with, where the 32 bit `ret` is said, where the program's own functions are made callable, and how much that is.
-pub struct Around { pub ret_to: usize, pub backs: usize, pub backs_len: u32, pub slow: usize }
+pub struct Around { pub ret_to: usize, pub backs: usize, pub backs_len: u32, pub slow: usize, /// How many threads are to stand, in 4 bytes down there, and where one goes then.
+    pub asked: usize, pub door: usize }
 
 /// The code for it, to be put at `at`. It's called in 32 bit, and begins with the jump into 64.
 fn written(at: usize, s: usize, to: usize, takes: &[Takes], gives: Gives, pop: u32, a: &Around) -> Vec<u8> {
@@ -98,6 +99,9 @@ fn written(at: usize, s: usize, to: usize, takes: &[Takes], gives: Gives, pop: u
         }
     }
     let done = c.len();
+    // (a thread that's told to stop while it was with us stands here, where it holds nothing: halt.rs)
+    code!(0x83, 0x3d); four!((a.asked as u32).wrapping_sub((at + c.len() + 5) as u32)); code!(0);    // cmp dword ptr [asked], 0
+    code!(0x0f, 0x85); let door = c.len(); four!(0);                                // jne door
     code!(0x4c, 0x8b, 0x9c, 0x24); four!(keep);                                     // mov r11, [rsp+keep]
     code!(0x8b, 0x8c, 0x24); four!(keep + 8);                                       // mov ecx, [rsp+keep+8]
     if gives != Gives::Eight { code!(0x8b, 0x94, 0x24); four!(keep + 12); }         // mov edx, [rsp+keep+12]
@@ -111,6 +115,12 @@ fn written(at: usize, s: usize, to: usize, takes: &[Takes], gives: Gives, pop: u
     }
     // (to a plain `ret` in 32 bit, which the processor has been expecting since the call)
     code!(0xff, 0x2d); four!((a.ret_to as u32).wrapping_sub((at + c.len() + 4) as u32));      // jmp far [ret_to]
+    let by = (c.len() - door - 4) as u32;
+    c[door..door + 4].copy_from_slice(&by.to_le_bytes());
+    code!(0x48, 0x89, 0x84, 0x24); four!(keep + 16); code!(0x48, 0x89, 0x94, 0x24); four!(keep + 24);      // what it gives is kept
+    code!(0x48, 0xb8); eight!(a.door); code!(0xff, 0xd0);                           // mov rax, door; call rax
+    code!(0x48, 0x8b, 0x84, 0x24); four!(keep + 16); code!(0x48, 0x8b, 0x94, 0x24); four!(keep + 24);
+    code!(0xe9); let back = (door as i64 + 4 - (c.len() as i64 + 4)) as i32; four!(back);
     if !slow.is_empty() {
         for j in slow { let by = (c.len() - j - 4) as u32; c[j..j + 4].copy_from_slice(&by.to_le_bytes()); }
         code!(0x48, 0x89, 0xc1, 0x48, 0xba); eight!(s);                             // mov rcx, rax; mov rdx, s
@@ -195,7 +205,7 @@ mod tests {
 
     #[test]
     fn a_short_way_is_the_same_length_wherever_it_is() {
-        let a = Around { ret_to: 0x10000, backs: 0x120000, backs_len: 1 << 20, slow: 0x1234_5678_9abc };
+        let a = Around { ret_to: 0x10000, backs: 0x120000, backs_len: 1 << 20, slow: 0x1234_5678_9abc, asked: 0x10008, door: 0x1234_5678_0000 };
         for g in [Gives::Nothing, Gives::One, Gives::Two, Gives::Four, Gives::Eight, Gives::F32, Gives::F64, Gives::Address] {
             let t = [Takes::Four, Takes::Eight, Takes::Signed, Takes::F32, Takes::F64, Takes::Either, Takes::Eight];
             assert_eq!(written(0, 1, 2, &t, g, 40, &a).len(), written(0x7f00_0010, 1, 2, &t, g, 40, &a).len());

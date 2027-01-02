@@ -36,6 +36,7 @@ mod run;
 mod said;
 mod screens;
 mod secure;
+mod shared;
 mod shell;
 mod sound;
 mod sync;

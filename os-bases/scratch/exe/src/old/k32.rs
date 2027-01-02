@@ -13,8 +13,6 @@ pub const NOT_SAME: &[&str] = &[
 ];
 /// And ones that are only for 64 bit so far.
 pub const NOT_YET: &[&str] = &[
-    // (errors are another thing in 32 bit: old/seh.rs)
-    "AddVectoredExceptionHandler", "RemoveVectoredExceptionHandler",
     // (the C library's own lists of times)
     "_Gettnames", "_W_Gettnames",
 ];
@@ -171,6 +169,8 @@ win! {
         p
     }
 
+    fn AddVectoredExceptionHandler(first: u32, f: u32) -> u32 { seh::first_word(f, first != 0) }
+    fn RemoveVectoredExceptionHandler(f: u32) -> u32 { seh::no_first_word(f) }
     fn SetUnhandledExceptionFilter(f: u32) -> u32 { seh::last_word(f) }
     fn RtlPcToFileHeader(pc: usize, base: *mut u32) -> usize { let b = crate::pe::module_at(pc).map_or(0, |m| m.0); *base = b as u32; b }
 

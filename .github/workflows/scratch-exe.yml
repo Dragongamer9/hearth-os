@@ -324,6 +324,34 @@ jobs:
         run: |
           cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: pictures and logs" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/${GITHUB_REF_NAME}-out
 
+  # Bigger programs people really use: git, Python, Node, ffmpeg, ones made with Go, and .NET's runtime. tests/people/run.sh says what each has to do.
+  people:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gdb libxkbcommon-dev unzip >/dev/null
+      - uses: actions/cache@v4
+        with: { path: /tmp/had2, key: "exe-people-1" }
+      - uses: actions/cache@v4
+        with: { path: os-bases/scratch/exe/target, key: "exe-people-target-${{ github.sha }}", restore-keys: "exe-people-target-" }
+      - name: Build
+        run: |
+          mkdir -p /tmp/out; cd os-bases/scratch/exe; cargo build --release > /tmp/out/build.txt 2>&1 || { echo "::error title=People's programs, the build::$(grep -A8 '^error' /tmp/out/build.txt | head -c 3600 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+      - name: Programs
+        run: |
+          one() { sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}'; }
+          bash os-bases/scratch/exe/tests/people/run.sh $PWD/os-bases/scratch/exe/target/release/brackhorn-exe /tmp/out > /tmp/out/said.txt 2>&1; c=$?
+          echo "::notice title=People's programs::$(tail -n 2 /tmp/out/said.txt | one)"; echo "::notice title=What they still need::$(head -c 3800 /tmp/out/needs.txt | one)"
+          [ $c = 0 ] || { echo "::error title=People's programs::$(head -c 3600 /tmp/out/wrong.txt | one)"; exit 1; }
+      # Everything said, and the last calls of what went wrong: on a branch of its own, which holds only the newest.
+      - name: Out
+        if: ${{ always() && github.ref == 'refs/heads/hearth/exe-text' }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd /tmp/out && git init -q && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com && git add -A && git commit -qm "Windows programs: what people's programs said" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/${GITHUB_REF_NAME}-out
+
   # The same on Brackhorn's own desktop (github.com/Brackhorn/Desktop, public), next to its Files and on its bar. It's built once for each of its versions.
   lumen:
     if: github.ref == 'refs/heads/hearth/exe-windows' || github.ref == 'refs/heads/hearth/exe-try' || github.ref == 'refs/heads/hearth/exe-old'

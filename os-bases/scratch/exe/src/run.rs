@@ -148,6 +148,7 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
 pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
         let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
+        if sig == libc::SIGSEGV && crate::shared::touched((*info).si_addr() as usize, g[libc::REG_ERR as usize] & 2 != 0) { return }
         let mut ip = g[libc::REG_RIP as usize] as usize;
         // (it called something that's nowhere: what counts is who did, and that's where it's said and handled)
         if ip < 65536 && !crate::old::on() { let sp = g[libc::REG_RSP as usize]; ip = *(sp as *const usize); g[libc::REG_RIP as usize] = ip as i64; g[libc::REG_RSP as usize] = sp + 8; }
@@ -276,6 +277,7 @@ pub const LINE: &str = "BRACKHORN_LINE";
 pub fn start(file: &Path, args: &[String]) -> ! {
     crate::old::begin(file);
     let mut args = args.to_vec();
+    unsafe { crate::shared::set_up(); }
     path::set_up(file);
     with_code();
     crate::old::surroundings();

@@ -79,7 +79,10 @@ const REGS: [(usize, i32); 7] = [(EDI, libc::REG_RDI), (ESI, libc::REG_RSI), (EB
 pub unsafe fn shown(s: &crate::halt::Seen, to: *mut u32) {
     let want = *to;
     let mut c = Context::new(s.maths.as_ptr());
+    let ours = s.regs[libc::REG_CSGSFS as usize] & 0xffff != 0x23;
     for (o, n) in REGS.into_iter().chain([(EIP, libc::REG_RIP), (FLAGS, libc::REG_EFL), (ESP, libc::REG_RSP)]) { c.set(o, s.regs[n as usize] as u32); }
+    // (in our own code: half of an address of ours could look like one of the program's)
+    if ours { c.set(EIP, super::way_in()); }
     // (the last part is the whole of the math registers, as newer programs ask for them)
     for (bit, from, n) in [(1, EBP, 6), (2, EDI, 6), (4, 0x8c, 4), (8, 0x1c, 28), (16, 4, 6), (32, MATHS, 128)] { if want & bit != 0 { std::ptr::copy_nonoverlapping(c.0.as_ptr().add(from / 4), to.add(from / 4), n); } }
 }
@@ -98,6 +101,8 @@ fn low<T>(p: *const T) -> u32 { p as usize as u32 }
 
 /// Asks each in turn. True when one put it right and the program goes on where it was.
 unsafe fn ask(rec: &mut Record, ctx: &mut Context) -> bool {
+    let all = FIRST_WORD.lock().unwrap().clone();
+    for f in all { let p = [low(rec), low(ctx)]; if call(f, [low(&p), 0, 0, 0]) == u32::MAX { return true } }
     let (bottom, top) = stack();
     let mut f = first();
     while f != u32::MAX {
@@ -110,6 +115,10 @@ unsafe fn ask(rec: &mut Record, ctx: &mut Context) -> bool {
     false
 }
 
+/// Who's asked before everybody on the list.
+static FIRST_WORD: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+pub fn first_word(f: u32, first: bool) -> u32 { let mut v = FIRST_WORD.lock().unwrap(); if first { v.insert(0, f) } else { v.push(f) } f }
+pub fn no_first_word(f: u32) -> u32 { let mut v = FIRST_WORD.lock().unwrap(); let n = v.len(); v.retain(|x| *x != f); (v.len() < n) as u32 }
 static LAST_WORD: AtomicU32 = AtomicU32::new(0);
 pub fn last_word(f: u32) -> u32 { LAST_WORD.swap(f, SeqCst) }
 
@@ -169,14 +178,18 @@ unsafe fn rtl_unwind(r: &mut Regs) {
 }
 
 /// The processor stopped something: the program's own code is asked about it as above, in our own it's over. Comes here with Linux' fs (see bh_crash).
-pub unsafe extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
+/// Gives 1 when everything stays as it was.
+pub unsafe extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) -> u8 {
     let u = &mut *(ctx as *mut libc::ucontext_t);
+    if sig == libc::SIGSEGV && crate::shared::touched((*info).si_addr() as usize, u.uc_mcontext.gregs[libc::REG_ERR as usize] & 2 != 0) { return 1 }
     let g = &mut u.uc_mcontext.gregs;
     let (bottom, top) = stack();
     let sp = g[libc::REG_RSP as usize] as u32;
-    if g[libc::REG_CSGSFS as usize] & 0xffff != 0x23 { return run::crashed(sig, info, ctx) }
+    if g[libc::REG_CSGSFS as usize] & 0xffff != 0x23 { run::crashed(sig, info, ctx); return 0 }
     // (its stack is used up, or isn't one: nobody can be asked there)
-    if sp < bottom + 8192 || sp > top { run::stopped(&unwind::Record { code: if sp < bottom + 8192 { 0xc000_00fd } else { 0xc000_0005 }, flags: 0, next: 0, at: 0, count: 2, info: { let mut i = [0; 15]; i[1] = (*info).si_addr() as u64; i } }, g[libc::REG_RIP as usize] as usize) }
+    // (programs made with Go have stacks of their own, anywhere, and somebody who's asked first)
+    let full = sp < bottom + 8192 && sp as u64 + 65536 > bottom as u64;
+    if full || (sp < bottom || sp > top) && FIRST_WORD.lock().unwrap().is_empty() { run::stopped(&unwind::Record { code: if full { 0xc000_00fd } else { 0xc000_0005 }, flags: 0, next: 0, at: 0, count: 2, info: { let mut i = [0; 15]; i[1] = (*info).si_addr() as u64; i } }, g[libc::REG_RIP as usize] as usize) }
     let (trap, addr) = (g[libc::REG_TRAPNO as usize], (*info).si_addr() as usize as u32);
     let mut ip = g[libc::REG_RIP as usize] as u32;
     let mut r = Record { code: 0xc000_0094, flags: 0, next: 0, at: 0, count: 0, info: [0; 15] };
@@ -210,6 +223,7 @@ pub unsafe extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut
     g[libc::REG_RIP as usize] = fault as *const () as i64;
     g[libc::REG_EFL as usize] &= !0x500;
     g[libc::REG_CSGSFS as usize] = g[libc::REG_CSGSFS as usize] & !0xffff | 0x33;
+    0
 }
 unsafe extern "C" fn fault(r: *mut Record, c: *mut Context) -> ! {
     if ask(&mut *r, &mut *c) { (*c).go() }

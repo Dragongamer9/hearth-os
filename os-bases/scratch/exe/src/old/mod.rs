@@ -47,6 +47,7 @@ global_asm!(
     ".p2align 3", ".globl bh_go_to", "bh_go_to:", ".quad 0",
     ".globl bh_ret_to", "bh_ret_to:", ".long 0", ".word 0x23", ".word 0",
     ".globl bh_pad_at", "bh_pad_at:", ".long 0",
+    ".globl bh_asked", "bh_asked:", ".long 0",
     // The program calls one of ours.
     ".p2align 4", ".globl bh_in64", "bh_in64:",
     "mov esp, esp", "lea rsp, [rsp-48]",
@@ -106,7 +107,10 @@ global_asm!(
     "call rax", "movq [rbx], xmm0", "lea rsp, [rbp-16]", "pop r12", "pop rbx", "pop rbp", "ret",
     // The processor stopped the program: first Linux' own fs again, without which nothing of ours works. (only Linux' block begins with its own address)
     ".globl bh_crash", "bh_crash:",
-    "rdfsbase rax", "cmp qword ptr fs:[0], rax", "je bh_own", "mov rax, qword ptr fs:[0x1c08]", "wrgsbase rax", "mov rax, qword ptr fs:[0x1c00]", "wrfsbase rax", "bh_own:", "jmp {crashed}",
+    "rdfsbase r10", "rdgsbase r11", "mov rax, r10", "cmp qword ptr fs:[0], rax", "je bh_own", "mov rax, qword ptr fs:[0x1c08]", "wrgsbase rax", "mov rax, qword ptr fs:[0x1c00]", "wrfsbase rax", "bh_own:",
+    // (back where it was when it only looked at the time: then both lead again where they did)
+    "push rbx", "push r12", "sub rsp, 8", "mov rbx, r10", "mov r12, r11", "call {crashed}", "test al, al", "je 2f", "wrfsbase rbx", "wrgsbase r12",
+    "2:", "add rsp, 8", "pop r12", "pop rbx", "ret",
     // A thread is to stop (halt.rs): the same, and afterwards both lead again where they did.
     ".globl bh_halt", "bh_halt:",
     "push rbx", "push r12", "sub rsp, 8", "rdfsbase rbx", "rdgsbase r12", "cmp qword ptr fs:[0], rbx", "je 2f", "mov rax, qword ptr fs:[0x1c08]", "wrgsbase rax", "mov rax, qword ptr fs:[0x1c00]", "wrfsbase rax",
@@ -114,7 +118,7 @@ global_asm!(
     crashed = sym seh::crashed, halted = sym crate::halt::halted,
 );
 extern "C" {
-    fn bh_low(); fn bh_in(); fn bh_in_to(); fn bh_pad(); fn bh_pad_to(); fn bh_ret(); fn bh_go_to(); fn bh_ret_to(); fn bh_pad_at(); fn bh_in64(); fn bh_with(); fn bh_call(); fn bh_back(); fn bh_pad64(); fn bh_low_end();
+    fn bh_low(); fn bh_in(); fn bh_in_to(); fn bh_pad(); fn bh_pad_to(); fn bh_ret(); fn bh_go_to(); fn bh_ret_to(); fn bh_pad_at(); fn bh_asked(); fn bh_in64(); fn bh_with(); fn bh_call(); fn bh_back(); fn bh_pad64(); fn bh_low_end();
     fn bh_full(f: *const Full) -> !;
     fn bh_ours(at: usize, args: *const u64, x: *mut u64) -> u64;
     fn bh_crash();
@@ -125,7 +129,11 @@ extern "C" {
 pub struct Full { pub edi: u32, pub esi: u32, pub ebp: u32, pub ebx: u32, pub edx: u32, pub ecx: u32, pub eax: u32, pub eip: u32, pub flags: u32, pub esp: u32, pub fx: usize }
 pub unsafe fn full(f: &Full) -> ! { bh_full(f) }
 pub fn crash_entry() -> usize { bh_crash as *const () as usize }
+/// Where the program's calls come in.
+pub fn way_in() -> u32 { low(bh_in) as u32 }
 pub fn halt_entry() -> usize { bh_halt as *const () as usize }
+/// One more thread (or one fewer) is to stand.
+pub fn asked(by: i32) { if on() { unsafe { (*(low(bh_asked) as *const std::sync::atomic::AtomicI32)).fetch_add(by, SeqCst); } } }
 /// On the way from the program to us or back.
 pub fn between(ip: usize) -> bool { let c = CODE.load(Relaxed); c != 0 && ip >= c && ip < c + FIRST + 2 * PIECES + QUICK }
 
@@ -314,7 +322,7 @@ fn new_stub(name: String, way: Way) -> usize {
     let s = s as usize;
     if s >> 32 != 0 { cant("our own memory isn't where it should be") }
     unsafe { piece(at, 0x68, s as u32, low(bh_in)); }
-    let around = quick::Around { ret_to: low(bh_ret_to), backs: CODE.load(Relaxed) + FIRST + PIECES, backs_len: PIECES as u32, slow: looked_at as *const () as usize };
+    let around = quick::Around { ret_to: low(bh_ret_to), backs: CODE.load(Relaxed) + FIRST + PIECES, backs_len: PIECES as u32, slow: looked_at as *const () as usize, asked: low(bh_asked), door: crate::halt::quick_door as *const () as usize };
     unsafe { quick::way(&*(s as *const Stub), at, CODE.load(Relaxed) + FIRST + 2 * PIECES, QUICK, &around) }.unwrap_or(at)
 }
 /// An address that a short way can't just hand on.

@@ -25,7 +25,7 @@ pub struct Halt {
     slowly: AtomicBool,
     steps: AtomicU32,
 }
-impl Halt { pub fn new(stopped: bool) -> Halt { Halt { count: AtomicU32::new(stopped as u32), ..Halt::default() } } }
+impl Halt { pub fn new(stopped: bool) -> Halt { if stopped { old::asked(1); } Halt { count: AtomicU32::new(stopped as u32), ..Halt::default() } } }
 
 thread_local! {
     static ME: Cell<*const Halt> = const { Cell::new(std::ptr::null()) };
@@ -60,6 +60,8 @@ fn here() { HERE.with(|h| h.set(true)); call(unsafe { libc::syscall(libc::SYS_ge
 
 /// On the way back to the program: one that was told to stop and couldn't in the middle of our code stands here.
 pub fn door() { let m = ME.with(|m| m.get()); if !m.is_null() && unsafe { (*m).count.load(SeqCst) } > 0 { here(); } }
+/// The same for the short ways of 32 bit programs (old/quick.rs).
+pub extern "win64" fn quick_door() { door() }
 
 fn number() -> i32 { libc::SIGRTMIN() + 8 }
 fn call(id: u32) -> bool { unsafe { libc::syscall(libc::SYS_tgkill, libc::getpid(), id as i32, number()) == 0 } }
@@ -173,6 +175,7 @@ fn stop(t: &Thread) -> Result<u32, u32> {
     look_around();
     let h = &t.halt;
     let was = h.count.fetch_add(1, SeqCst);
+    old::asked(1);
     let id = t.id.load(SeqCst);
     if id == crate::sync::me() { here(); return Ok(was) }
     let (end, mut pause) = (Instant::now() + Duration::from_secs(3), 0);
@@ -187,7 +190,7 @@ fn stop(t: &Thread) -> Result<u32, u32> {
         if h.stands.load(SeqCst) == 0 { if pause > 3 { std::thread::sleep(Duration::from_micros(20 << pause.min(4))); } else { std::thread::yield_now(); } pause += 1; if pause == 6 { h.slowly.store(true, SeqCst); } }
     }
 }
-fn go_on(h: &Halt) -> u32 { let was = h.count.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1)).unwrap_or(0); if was == 1 { crate::sync::wake(&h.count, i32::MAX); } was }
+fn go_on(h: &Halt) -> u32 { let was = h.count.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1)).unwrap_or(0); if was > 0 { old::asked(-1); } if was == 1 { crate::sync::wake(&h.count, i32::MAX); } was }
 pub fn resume(t: &Thread) -> u32 { go_on(&t.halt) }
 
 /// A thread's registers, as Linux has them.
