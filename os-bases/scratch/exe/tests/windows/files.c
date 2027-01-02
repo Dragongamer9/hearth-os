@@ -15,8 +15,8 @@ static int there(const WCHAR *n) { return GetFileAttributesW(in(n)) != INVALID_F
 static int doit(UINT what, const WCHAR *from, const WCHAR *to, int flags) { SHFILEOPSTRUCTW o = { 0, what, from, to, flags | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI, TRUE }; int r = SHFileOperationW(&o); CHECK(!o.fAnyOperationsAborted); return r; }
 static DWORD CALLBACK give(DWORD_PTR with, LPBYTE to, LONG n, LONG *got) { const char **p = (void *)with; int k = strlen(*p); if (k > 7) k = 7; if (k > n) k = n; memcpy(to, *p, k); *p += k; *got = k; return 0; }
 static DWORD CALLBACK take(DWORD_PTR with, LPBYTE from, LONG n, LONG *got) { strncat((char *)with, (char *)from, n); *got = n; return 0; }
-static int changes, picks, other; static CHARRANGE picked;
-static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) { if (m == WM_APP + 3 && a == 7 && b == 8) other |= 1; if (m == WM_APP + 4 && a == 9 && b == 10) other |= 2; if (m == WM_COMMAND && HIWORD(a) == EN_CHANGE) changes++; if (m == WM_NOTIFY && ((NMHDR *)b)->code == EN_SELCHANGE) { SELCHANGE *s = (void *)b; picks++; picked = s->chrg; CHECK(s->nmhdr.idFrom == 9); } return DefWindowProcW(h, m, a, b); }
+static int changes, picks, heard; static CHARRANGE picked;
+static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) { if (m == WM_APP + 3 && a == 7 && b == 8) heard |= 1; if (m == WM_APP + 4 && a == 9 && b == 10) heard |= 2; if (m == WM_COMMAND && HIWORD(a) == EN_CHANGE) changes++; if (m == WM_NOTIFY && ((NMHDR *)b)->code == EN_SELCHANGE) { SELCHANGE *s = (void *)b; picks++; picked = s->chrg; CHECK(s->nmhdr.idFrom == 9); } return DefWindowProcW(h, m, a, b); }
 
 int main(int n, char **v) {
     if (n > 2) { // the other half of a program: it leaves messages for a window of the first
@@ -55,7 +55,7 @@ int main(int n, char **v) {
     WCHAR other[MAX_PATH]; lstrcpyW(other, me); lstrcpyW(wcsrchr(other, '\\') + 1, L"sketcher.exe");
     CHECK(ExtractIconExW(other, -1, 0, 0, 0) >= 1 && ExtractIconExW(other, 0, big, small, 1) == 1 && big[0] && small[0] && !big[1] && !small[1] && DestroyIcon(big[0]) && DestroyIcon(small[0]));
     // a program that's started and waited for
-    SHELLEXECUTEINFOW x = { sizeof x, SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI, 0, L"open", me, L"once more", 0, SW_SHOW }; DWORD code = 0;
+    SHELLEXECUTEINFOW x = { sizeof x, SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI, 0, L"open", me, L"once", 0, SW_SHOW }; DWORD code = 0;
     CHECK(ShellExecuteExW(&x) && x.hProcess && (INT_PTR)x.hInstApp > 32 && WaitForSingleObject(x.hProcess, 10000) == WAIT_OBJECT_0 && GetExitCodeProcess(x.hProcess, &code) && code == 41 && CloseHandle(x.hProcess));
     x.lpFile = L"C:\\nothing here.exe"; CHECK(!ShellExecuteExW(&x) && GetLastError() == ERROR_FILE_NOT_FOUND && (INT_PTR)x.hInstApp == SE_ERR_FNF);
     // formatted text
@@ -72,7 +72,7 @@ int main(int n, char **v) {
     // a window of this program, from another one
     WCHAR args[60]; wsprintfW(args, L"%u %u", (UINT)(UINT_PTR)top, GetCurrentProcessId()); x.lpFile = me; x.lpParameters = args; CHECK(ShellExecuteExW(&x) && WaitForSingleObject(x.hProcess, 10000) == WAIT_OBJECT_0 && GetExitCodeProcess(x.hProcess, &code) && code == 42 && CloseHandle(x.hProcess));
     MSG m; DWORD until = GetTickCount() + 1500; puts("look"); fflush(stdout); while (GetTickCount() < until) { while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(10); }
-    CHECK(other == 3); doit(FO_DELETE, base, 0, 0); CHECK(GetFileAttributesW(base) == INVALID_FILE_ATTRIBUTES);
+    CHECK(heard == 3); doit(FO_DELETE, base, 0, 0); CHECK(GetFileAttributesW(base) == INVALID_FILE_ATTRIBUTES);
     if (!wrong) puts("ALL RIGHT"); else printf("%d WRONG\n", wrong);
     return wrong != 0;
 }

@@ -732,7 +732,7 @@ def nsis(h):
     # (closed without picking anything: a menu that's made with NSIS says 1 then)
     q.end(1)
     # (its compiler is a program for the terminal that needs msvcp60.dll, Microsoft's C++ library of 1998, which isn't here)
-    print("makensis needs:", subprocess.run([runner, "--can", f"{there}/makensis.exe"], capture_output=True, text=True).stdout.replace("\n", " ")[:300])
+    print("makensis needs:", subprocess.run([runner, "--can", f"{there}/Bin/makensis.exe"], capture_output=True, text=True).stdout.replace("\n", " ")[:300])
     u = Program(f"{there}/uninst-nsis.exe", **env)
     if until(lambda: any("NSIS" in (w["name"] or "") for w in windows()), 15):
         for i in range(6):
