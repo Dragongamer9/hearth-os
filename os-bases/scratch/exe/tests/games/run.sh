@@ -9,7 +9,7 @@ get dxvk.tgz d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8 $G
 get freedoom.zip 3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59 $G/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip || exit 2
 get choc64.zip 7de2fc8cc891773df4c67698174ad16167ad3d0cead793f7d7e9438abb2e2fd2 $G/chocolate-doom/chocolate-doom/releases/download/chocolate-doom-3.1.0/chocolate-doom-3.1.0-win64.zip || exit 2
 get gzdoom.zip 9548f7bb7d62b13f914e6be653570ac0c4e8b95e11105f00c62362a5bdf5a6fc $G/ZDoom/gzdoom/releases/download/g4.12.2/gzdoom-4-12-2-windows.zip || exit 2
-mkdir -p dlls; tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/; unzip -qoj freedoom.zip '*/freedoom1.wad' -d wads; for g in choc64 gzdoom; do unzip -qo $g.zip -d $g; cp -n wads/freedoom1.wad $g/; done
+mkdir -p dlls; tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/; unzip -qoj freedoom.zip '*/freedoom1.wad' -d wads; for g in choc64 gzdoom; do unzip -qo $g.zip -d $g; cp wads/freedoom1.wad $g/; done
 needs() { echo "$(basename "$1") needs: $($r --can "$1" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}')"; }
 needs choc64/chocolate-doom.exe; needs gzdoom/gzdoom.exe
 export XDG_RUNTIME_DIR=/tmp/runtime; mkdir -p -m 700 $XDG_RUNTIME_DIR; rm -rf "$HOME/.local/share/brackhorn/windows"

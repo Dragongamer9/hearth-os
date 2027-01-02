@@ -9,6 +9,7 @@ mod cpp;
 mod crt;
 mod crt_more;
 mod d3d10;
+mod devices;
 mod facts;
 mod fds;
 mod last;

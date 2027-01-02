@@ -43,7 +43,7 @@ class Game:
     def __init__(self, name, exe, title, *args, **env):
         self.name, self.log, self.shots = name, open(f"{out}/{name}.txt", "w+"), 0
         self.ear = subprocess.Popen(["parec", "-d", "null.monitor", "--format=s16le", "--rate=48000", "--channels=2", f"{folder}/{name}.raw"])
-        self.p = subprocess.Popen([runner, exe, *args], stdout=self.log, stderr=self.log, cwd=os.path.dirname(f"{folder}/{exe}"), env={**os.environ, **env})
+        self.p = subprocess.Popen([runner, f"{folder}/{exe}", *args], stdout=self.log, stderr=self.log, cwd=os.path.dirname(f"{folder}/{exe}"), env={**os.environ, **env})
         self.w, end = None, time.time() + 40
         while time.time() < end and self.p.poll() is None and not self.w:
             time.sleep(0.2)

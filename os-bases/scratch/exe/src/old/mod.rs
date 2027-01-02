@@ -260,7 +260,7 @@ fn way(name: &str) -> Option<Way> {
         // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
         .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
         .or_else(|| same(name, crate::crt::sig(name), false))
-        .or_else(|| same(name, crate::games::sig(name), !crate::games::CALLER_CLEANS.contains(&name)))
+        .or_else(|| same(name, crate::games::sig(name).or_else(|| crate::devices::sig(name)), !crate::games::CALLER_CLEANS.contains(&name)))
         .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::fds::sig(name).or_else(|| crate::crt_more::sig(name)), false) })
         // (games' pictures: Vulkan's structures are written over by lists of their own)
         .or_else(|| crate::vulkan::narrowed(name).or_else(|| crate::opengl::narrowed(name)).map(|(what, n)| Way::With(crate::vulkan::small::go, what, n)))
