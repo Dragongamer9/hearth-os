@@ -50,6 +50,8 @@ pub static TVSORTCB: Shape = Shape { name: "TVSORTCB", long: 24, short: 12, part
 pub static LVITEMW: Shape = Shape { name: "LVITEMW", long: 88, short: 60, parts: &[(0, 0, 20), (24, 20, 0xfffe), (32, 24, 8), (40, 32, 0xfffe), (48, 36, 12), (64, 48, 0xfffe), (72, 52, 0xfffe), (80, 56, 4)] };
 pub static LVCOLUMNW: Shape = Shape { name: "LVCOLUMNW", long: 56, short: 44, parts: &[(0, 0, 12), (16, 12, 0xfffe), (24, 16, 28)] };
 pub static LVFINDINFOW: Shape = Shape { name: "LVFINDINFOW", long: 40, short: 24, parts: &[(0, 0, 4), (8, 4, 0xfffe), (16, 8, 0xfffe), (24, 12, 12)] };
+pub static LVTILEINFO: Shape = Shape { name: "LVTILEINFO", long: 32, short: 20, parts: &[(0, 0, 12), (16, 12, 0xfffe), (24, 16, 0xfffe)] };
+pub static LVSETINFOTIP: Shape = Shape { name: "LVSETINFOTIP", long: 24, short: 20, parts: &[(0, 0, 8), (8, 8, 0xfffe), (16, 12, 8)] };
 pub static LVBKIMAGEW: Shape = Shape { name: "LVBKIMAGEW", long: 40, short: 24, parts: &[(0, 0, 4), (8, 4, 0xfffe), (16, 8, 0xfffe), (24, 12, 12)] };
 pub static LVGROUP: Shape = Shape { name: "LVGROUP", long: 152, short: 96, parts: &[(0, 0, 8), (8, 8, 0xfffe), (16, 12, 4), (24, 16, 0xfffe), (32, 20, 20), (56, 40, 0xfffe), (64, 44, 4), (72, 48, 0xfffe), (80, 52, 4), (88, 56, 0xfffe), (96, 60, 4), (104, 64, 0xfffe), (112, 68, 20), (136, 88, 0xfffe), (144, 92, 4)] };
 pub static TCITEMW: Shape = Shape { name: "TCITEMW", long: 40, short: 28, parts: &[(0, 0, 12), (16, 12, 0xfffe), (24, 16, 8), (32, 24, 0xfffe)] };
@@ -117,6 +119,8 @@ pub fn carried(m: u32, class: &str) -> Option<(&'static Shape, bool)> {
         (0x1005 | 0x104b | 0x1006 | 0x104c | 0x1007 | 0x104d | 0x102d | 0x1073 | 0x102e | 0x1074 | 0x102b, _) => (&LVITEMW, false),
         (0x1019 | 0x105f | 0x101a | 0x1060 | 0x101b | 0x1061, _) => (&LVCOLUMNW, false),
         (0x100d | 0x1053, _) => (&LVFINDINFOW, false),
+        (0x10a4 | 0x10a5, _) => (&LVTILEINFO, false),
+        (0x10ad, _) => (&LVSETINFOTIP, false),
         (0x1044 | 0x108a | 0x1045 | 0x108b, _) => (&LVBKIMAGEW, false),
         (0x1091 | 0x1093 | 0x1095, _) => (&LVGROUP, false),
         (0x1305 | 0x133c | 0x1306 | 0x133d | 0x1307 | 0x133e, _) => (&TCITEMW, false),
@@ -175,7 +179,7 @@ pub fn noticed(code: u32, who: &str) -> &'static Shape {
         (0xfffffdda, _) => &NMTCKEYDOWN,
         (0xfffffd44 | 0xfffffd30 | 0xfffffd3e | 0xfffffd3d | 0xfffffd3a, _) => &NMTOOLBARW,
         (0xfffffd32 | 0xfffffd31, _) => &NMTBGETINFOTIPW,
-        (0xfffffd33, _) => &NMTBDISPINFOW,
+        (0xfffffd33 | 0xfffffd34, _) => &NMTBDISPINFOW,
         (0xfffffd37, _) => &NMTBHOTITEM,
         (0xfffffcb9, _) => &NMREBARCHILDSIZE,
         (0xffffff38 | 0xffffff37 | 0xffffff36 | 0xffffff35 | 0xffffff33 | 0xffffff32 | 0xffffff31 | 0xffffff30 | 0xffffff2f, _) => &PSHNOTIFY,

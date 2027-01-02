@@ -13,6 +13,8 @@ fn with<T: Default>(h: usize, f: impl FnOnce(&mut Images) -> T) -> T { ALL.lock(
 fn give(i: Images) -> usize { let mut a = ALL.lock(); let (n, m) = a.get_or_insert_with(|| (0x0330_0000, HashMap::new())); *n += 4; m.insert(*n, i); *n }
 pub fn size(h: usize) -> (i32, i32) { with(h, |i| (i.w, i.h)) }
 pub fn paint(s: &Surf, h: usize, k: i32, x: i32, y: i32, off: bool) { if let Some(b) = with(h, |i| i.all.get(k as usize).cloned()) { s.blend(b.rect().moved(x, y), &b, b.rect(), if off { 100 } else { 255 }, true); } }
+/// The small sign that lies over a picture (a shortcut's arrow), by its number from 1.
+pub fn paint_over(s: &Surf, h: usize, n: u32, x: i32, y: i32) { let k = with(h, |i| i.over[(n & 15) as usize]); if n > 0 { paint(s, h, k, x, y, false); } }
 
 /// Cuts a wide picture into its parts, made see-through where the mask or a color says so.
 fn cut(w: i32, h: i32, b: &Bits, see: impl Fn(i32, i32, u32) -> bool) -> Vec<Arc<Bits>> {
