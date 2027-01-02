@@ -219,10 +219,10 @@ jobs:
           cd os-bases/scratch/exe; cargo build --release > /tmp/b.log 2>&1 || { echo "::error title=The build::$(grep -A11 '^error' /tmp/b.log | one)"; exit 1; }; r=$PWD/target/release/brackhorn-exe; t=$PWD/tests
           bash tests/graphics/make.sh /tmp/g > /tmp/m.log 2>&1; cd /tmp/g; export DXVK_LOG_PATH=none BRACKHORN_SPACE=/tmp/space
           echo "::notice title=The built-in Proton's .dlls still need::$(for d in /usr/share/brackhorn/windows/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3600)"
-          for p in d3d11 d3d9 d3d12; do said=$(timeout 120 env VKD3D_SHADER_CACHE_PATH=0 $r $p.exe 2>&1); c=$?; if [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said"; then echo "::notice title=$p::all right"
+          for p in d3d11 d3d9 d3d12; do said=$(timeout 120 env VKD3D_SHADER_CACHE_PATH=0 $r $p.exe 2>&1); c=$?; if [ $c = 77 ] && grep -aq "ALL RIGHT" <<<"$said"; then echo "::notice title=$p::all right"
           # Found and begun, and then it wants something of Windows' that we don't have yet: said by name, and no fault of the part's. Anything else is, and so is one of Direct3D's own.
-          elif [ $c = 120 ] && gap=$(grep -o "doesn't have yet: .*" <<<"$said") && ! grep -qiE "d3d|dxgi" <<<"$gap"; then echo "::warning title=$p finds the built-in Proton's .dlls, but draws nothing yet::$gap"
-          else bad="$bad $p"; echo "::error title=$p ended with $c::$(grep -v '^info' <<<"$said" | tail -n 40 | one)"; echo; fi; done
+          elif [ $c = 120 ] && gap=$(grep -ao "doesn't have yet: .*" <<<"$said") && ! grep -qiE "d3d|dxgi" <<<"$gap"; then echo "::warning title=$p finds the built-in Proton's .dlls, but draws nothing yet::$gap"
+          else bad="$bad $p"; echo "::error title=$p ended with $c::$(grep -av '^info' <<<"$said" | tail -n 40 | one)"; echo; fi; done
           # (no sound system here: it's enough that XAudio2 is found and says there's nothing to play on)
           for g in x86_64 i686; do $g-w64-mingw32-gcc -O2 -o s-$g.exe $t/sound.c -lole32 -lwinmm -ldsound -ldxguid -luuid; said=$(timeout 30 $r s-$g.exe xa27 440 0.1 2>&1); grep -q "0 devices" <<<"$said" || { bad="$bad xaudio-$g"; echo "::error title=XAudio2, $g::$(one <<<"$said")"; echo; }; done
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
