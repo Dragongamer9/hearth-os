@@ -14,7 +14,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 WHERE = ['hosts', 'os/branding', 'os/system_files', 'os/recovery', 'ui', 'os-bases/scratch']
 # other systems' own; what isn't ours; and what's kept from an earlier build by its very words (recipes, cbase.sh), or signed
-NOT = re.compile(r'(^|/)(archive|vendor|recipes|sources|devices(?!/sendlogs/)|android[a-z-]*|windows|node_modules|publish)/|^os-bases/scratch/(cbase\.sh|toolchain\.sh|kernel\.config|brand\.py|BUILT|init/src/moving\.rs|install/app/src/(look|pages|main)\.rs|install/debian-disk\.sh|session/drive_move\.py)$'
+NOT = re.compile(r'(^|/)(archive|vendor|recipes|sources|devices(?!/sendlogs/)|android[a-z-]*|windows|node_modules|publish)/|^os-bases/scratch/(cbase\.sh|toolchain\.sh|kernel\.config|brand\.py|BUILT|init/src/moving\.rs|init/src/moving/.*|init/src/bin/hearth-move\.rs|step/.*|move-app/.*|session/drive_step\.py|tests\.d/9[89]-.*|install/app/src/(look|pages|main)\.rs|install/debian-disk\.sh|session/drive_move\.py)$'
                  r'|catalog[^/]*\.json|\.(png|jpe?g|svg|webp|webm|woff2?|ttf|otf|ogg|wav|mp3|lock|md|sig|pub|patch|diff|csproj|cs)$')
 KEEP = ['Hearth OS on Debian', "Hearth OS on Debian's", 'Hearth OS (Debian)', 'Hearth OS from before', 'Hearth from before', 'Hearth-Organization',
         'Hearth logs']     # (the service that takes logs only takes text that starts so)
