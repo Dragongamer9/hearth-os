@@ -57,6 +57,18 @@ Hearth OS is found by what's on the drive, not only by those names: the first on
 7. **Living with both, for as long as they like.** Each start menu lists the other. "Remove the old system" is a button, never a timer: it takes out
    Debian's partitions, keeps `home`, and gives the room back. Until it's pressed, going back is one choice in a menu.
 
+## Without a stick
+
+`hearth-move` on Hearth OS (`init/src/moving/memory.rs`), asked by the app "Update to Brackhorn" (`move-app/`, its root part `init/src/moving/desk.rs`):
+
+1. `get`: the newest Brackhorn in the Store's signed list that has a `start.efi` (made with the system, `publish/make.sh`, WITH_START=1), into `/var/lib/brackhorn-setup`.
+2. `ready`: start.efi and a note of where the system is go on Debian's start-up partition, and BootNext asks for it **once**. Debian's own line is made sure of first.
+3. That start (`step/`) makes the stick again in memory, checks the system by the number inside start.efi, closes the drive, and starts the stick's own system from a drive
+   in memory (`hearth.step=1`). The installer's screen then runs `hearth-move step`, which is `run`, writes down how it went, and restarts.
+4. `brackhorn-after.service` on Debian looks how it went (`after`): for the app, and the setup's files are taken out again.
+
+It needs as much memory as the system is big and 1.8 GB. Tried in `tests.d/98` (a damaged download, too little memory, the power cut three times) and `99` (its own screen, nobody touching it).
+
 ## Going back, and what can differ then
 
 - Files, games and saves are the same ones: nothing to bring back.
