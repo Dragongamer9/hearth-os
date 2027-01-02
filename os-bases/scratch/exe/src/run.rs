@@ -81,6 +81,16 @@ pub unsafe fn thread_rooms() {
     }
 }
 
+/// A thread that isn't the program's (a graphics driver has its own) is about to call something in it: it gets what every thread there has.
+pub unsafe fn at_home() {
+    // (asked of Linux once for each thread: a driver can ask for memory a million times a second)
+    thread_local! { static HOME: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    if HOME.with(|h| h.replace(true)) { return }
+    let mut block = 0usize;
+    libc::syscall(libc::SYS_arch_prctl, 0x1004usize, &mut block);
+    if block == 0 { make_teb(); thread_rooms(); pe::tell(None, 2); }
+}
+
 /// Runs something of the program's in this thread, and gives what it ended with.
 pub unsafe fn inside(what: usize, with: usize) -> u32 {
     let mut out = 0usize;
@@ -134,7 +144,9 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
 pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
         let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
-        let ip = g[libc::REG_RIP as usize] as usize;
+        let mut ip = g[libc::REG_RIP as usize] as usize;
+        // (it called something that's nowhere: what counts is who did, and that's where it's said and handled)
+        if ip < 65536 && !crate::old::on() { let sp = g[libc::REG_RSP as usize]; ip = *(sp as *const usize); g[libc::REG_RIP as usize] = ip as i64; g[libc::REG_RSP as usize] = sp + 8; }
         let addr = (*info).si_addr() as u64;
         let (code, count, one) = match sig { libc::SIGSEGV | libc::SIGBUS => (0xc000_0005, 2, (g[libc::REG_ERR as usize] >> 1 & 1) as u64), libc::SIGILL => (0xc000_001d, 0, 0), _ => (0xc000_0094, 0, 0) };
         let mut r = unwind::Record { code, flags: 0, next: 0, at: ip as u64, count, info: [0; 15] };

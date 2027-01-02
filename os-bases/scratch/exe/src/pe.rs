@@ -99,12 +99,12 @@ fn text(m: &[u8], at: usize) -> String {
 fn plain(dll: &str) -> String { let d = dll.rsplit(['\\', '/']).next().unwrap_or(dll).to_lowercase(); d.strip_suffix(".dll").unwrap_or(&d).to_string() }
 
 /// The ones that are ours.
-const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "winmm", "uxtheme", "dwmapi", "imm32", "mmdevapi", "avrt", "dsound", "xaudio2_8", "xaudio2_9", "x3daudio1_7", "xapofx1_5", "xinput1_1", "xinput1_2", "xinput1_3", "xinput1_4", "xinput9_1_0", "dinput8"];
+const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "winmm", "uxtheme", "dwmapi", "imm32", "mmdevapi", "avrt", "dsound", "xaudio2_8", "xaudio2_9", "x3daudio1_7", "xapofx1_5", "xinput1_1", "xinput1_2", "xinput1_3", "xinput1_4", "xinput9_1_0", "dinput8", "vulkan-1", "opengl32"];
 fn is_ours(dll: &str) -> bool { dll.starts_with("api-ms-win-") || matches!(dll, "kernelbase" | "msvcrt") || OURS.contains(&dll) }
 
 fn ours(name: &str) -> Option<usize> {
     if crate::old::on() { return crate::old::stub(name) }
-    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::com::find(name)).or_else(|| crate::sound::find(name)).or_else(|| crate::pad::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
+    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::com::find(name)).or_else(|| crate::sound::find(name)).or_else(|| crate::pad::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name)).or_else(|| crate::vulkan::find(name)).or_else(|| crate::opengl::find(name)).or_else(|| crate::screens::find(name)).or_else(|| crate::games::find(name))
 }
 
 /// One that's asked for by its number in that .dll.
@@ -164,7 +164,7 @@ pub fn handle(name: &str) -> Option<usize> {
     let d = plain(name);
     let m = MODULES.lock().unwrap();
     if let Some(x) = m.iter().find(|m| plain(&m.name) == d || m.name == d) { return Some(x.base) }
-    is_ours(&d).then(|| our_page(&d))
+    (is_ours(&d) && (d != "vulkan-1" || crate::vulkan::here())).then(|| our_page(&d))
 }
 
 pub fn module_at(addr: usize) -> Option<(usize, PathBuf)> { MODULES.lock().unwrap().iter().find(|m| addr >= m.base && addr < m.base + m.size).map(|m| (m.base, m.path.clone())) }
