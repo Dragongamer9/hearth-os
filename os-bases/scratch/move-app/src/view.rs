@@ -153,7 +153,11 @@ fn pages(a: &App) -> E<'_> {
             let first = if can { "1. Press the button below. The PC restarts into its own settings." } else { "1. Restart the PC and open its own settings: often F2 or Delete as it starts, on a handheld volume down and power." };
             let how = container(column![
                 txt("How", 20.0 * k, Weight::Semibold, v.text),
-                txt(format!("{first}\n2. Find Secure Boot, often under Boot or Security, and set it to Off.\n3. Save and leave. Hearth OS starts again{}", if can { ", and this page opens by itself." } else { ": then open this again." }), 18.0 * k, Weight::Normal, v.muted).line_height(1.55),
+                column![
+                    txt(first, 18.0 * k, Weight::Normal, v.muted).line_height(1.45),
+                    row![txt("2. Find ", 18.0 * k, Weight::Normal, v.muted), txt("Secure Boot", 18.0 * k, Weight::Semibold, v.text), txt(", often under Boot or Security, and set it to Off.", 18.0 * k, Weight::Normal, v.muted).line_height(1.45)],
+                    txt(format!("3. Save and leave. Hearth OS starts again{}", if can { ", and this page opens by itself." } else { ": then open this again." }), 18.0 * k, Weight::Normal, v.muted).line_height(1.45),
+                ],
             ].spacing(6.0 * k)).padding([15.0 * k, 20.0 * k]).width(Fill).style(boxed(v.panel, 14.0 * k, (v.line, 1.0)));
             let mut foot = vec![btn(a, "close", "Not now", false), btn(a, "again", "Check again", !can)];
             if can {
@@ -197,7 +201,7 @@ fn pages(a: &App) -> E<'_> {
                 c = c.push(one(a, x, send, false));
             }
             let up = a.after["up"] == true;
-            page(a, hexagon(a, draw::BACK, BLUE), title, lead.into(), c.into(), if there { "Taking it off gives its room back.".into() } else { String::new() }, vec![btn(a, "takeoff", "Take Brackhorn off", false), btn(a, "once", if up { "Start Brackhorn" } else { "Try once more" }, true)])
+            page(a, hexagon(a, draw::LEFT, BLUE), title, lead.into(), c.into(), if there { "Taking it off gives its room back.".into() } else { String::new() }, vec![btn(a, "takeoff", "Take Brackhorn off", false), btn(a, "once", if up { "Start Brackhorn" } else { "Try once more" }, true)])
         }
         At::Wrong => page(a, hexagon(a, draw::WARN, IRON), "That didn’t work", "Nothing on this PC was changed.".into(), lines(a, &[words::line(Pic::Set, "What happened", a.why.clone(), Some(Sign::No))]), String::new(), vec![btn(a, "close", "Close", false), btn(a, "again", "Try again", true)]),
     }
