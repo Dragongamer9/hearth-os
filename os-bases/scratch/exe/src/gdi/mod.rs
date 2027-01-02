@@ -779,6 +779,7 @@ win! {
     fn EnumFontFamiliesW(h: usize, n: *const u16, f: Back, with: isize) -> i32 { each_family(h, &wide(n), 0, f, with, true) }
     fn EnumFontFamiliesA(h: usize, n: *const u8, f: Back, with: isize) -> i32 { each_family(h, &narrow(n), 0, f, with, false) }
     fn EnumFontsW(h: usize, n: *const u16, f: Back, with: isize) -> i32 { each_family(h, &wide(n), 0, f, with, true) }
+    fn EnumFontsA(h: usize, n: *const u8, f: Back, with: isize) -> i32 { each_family(h, &narrow(n), 0, f, with, false) }
 
     fn CreateRectRgn(l: i32, t: i32, r: i32, b: i32) -> usize { give(Obj::Region(region::of(Rect::new(l, t, r, b).sorted()))) }
     fn CreateRectRgnIndirect(r: *const Rect) -> usize { give(Obj::Region(region::of((*r).sorted()))) }

@@ -278,6 +278,15 @@ impl Looks {
     }
 }
 
+/// The same without saying what it was: only that something changed.
+struct Changed { looks: Looks, root: PathBuf }
+impl Changed { fn any(&self) -> bool { let mut q = libc::pollfd { fd: self.looks.fd.as_raw_fd(), events: libc::POLLIN, revents: 0 }; unsafe { libc::poll(&mut q, 1, 0) > 0 } } }
+impl k32::Other for Changed { fn ready(&self, _: bool) -> bool { self.any() } fn again(&self) -> Option<std::time::Duration> { Some(std::time::Duration::from_millis(20)) } }
+fn changes(n: &str, deep: bool, filter: u32) -> Handle {
+    let root = crate::path::real(n);
+    match Looks::new(&root, deep, filter) { Some(looks) => k32::add(Thing::Other(Box::new(Changed { looks, root }))), None => { set_error(err::NOT_FOUND); BAD } }
+}
+
 unsafe fn ex(o: *mut Over, f: usize, r: Result<usize, u32>) -> i32 {
     match r { Ok(k) => { CALLS.with(|c| c.borrow_mut().push_back((f, [0, k, o as usize]))); 1 } Err(e @ (err::PIPE | 38)) => { CALLS.with(|c| c.borrow_mut().push_back((f, [e as usize, 0, o as usize]))); 1 } Err(e) => { set_error(e); 0 } }
 }
@@ -371,6 +380,10 @@ win! {
     }
     fn CallNamedPipeA(n: *const u8, what: *const u8, k: u32, to: *mut u8, room: u32, got: *mut u32, ms: u32) -> i32 { let v: Vec<u16> = w(&narrow(n)).into_iter().chain([0]).collect(); CallNamedPipeW(v.as_ptr(), what, k, to, room, got, ms) }
 
+    fn FindFirstChangeNotificationW(n: *const u16, deep: i32, filter: u32) -> Handle { changes(&wide(n), deep != 0, filter) }
+    fn FindFirstChangeNotificationA(n: *const u8, deep: i32, filter: u32) -> Handle { changes(&narrow(n), deep != 0, filter) }
+    fn FindNextChangeNotification(h: Handle) -> i32 { k32::other(h, |c: &Changed| { let mut b = [0u8; 65536]; while c.any() && libc::read(c.looks.fd.as_raw_fd(), b.as_mut_ptr() as _, b.len()) > 0 {} if c.looks.deep { c.looks.add(&c.root, ""); } 1 }).unwrap_or(0) }
+    fn FindCloseChangeNotification(h: Handle) -> i32 { k32::CloseHandle(h) }
     fn ReadDirectoryChangesW(h: Handle, to: usize, room: u32, deep: i32, filter: u32, n: *mut u32, o: *mut Over, f: Back) -> i32 {
         let t = k32::get(h);
         let Some(Thing::File(d)) = t.as_deref() else { set_error(err::HANDLE); return 0 };

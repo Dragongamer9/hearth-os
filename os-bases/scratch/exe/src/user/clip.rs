@@ -18,7 +18,7 @@ fn own_text() -> Option<String> { let c = C.lock(); let g = |f: u32| c.all.iter(
 pub fn bytes(mime: &str) -> Vec<u8> {
     if mime == "text/uri-list" {
         let Some(b) = C.lock().all.iter().find(|x| x.0 == FILES).and_then(|x| x.1.clone()) else { return Vec::new() };
-        return unsafe { shell::dropped(b.as_ptr() as usize) }.iter().map(|f| format!("file://{}\r\n", said(&path::real(f)))).collect::<String>().into_bytes()
+        return list(&unsafe { shell::dropped(b.as_ptr() as usize) })
     }
     if mime == "image/bmp" {
         let Some(b) = C.lock().all.iter().find(|x| x.0 == DIB).and_then(|x| x.1.clone()) else { return Vec::new() };
@@ -30,6 +30,8 @@ pub fn bytes(mime: &str) -> Vec<u8> {
     }
     own_text().unwrap_or_default().replace("\r\n", "\n").into_bytes()
 }
+/// Files as Linux' programs hand them on.
+pub fn list(files: &[String]) -> Vec<u8> { files.iter().map(|f| format!("file://{}\r\n", said(&path::real(f)))).collect::<String>().into_bytes() }
 /// A path the way such a list has it: everything that isn't plain as %20.
 fn said(p: &std::path::Path) -> String { use std::os::unix::ffi::OsStrExt; p.as_os_str().as_bytes().iter().map(|b| if b.is_ascii_alphanumeric() || b"/-._~".contains(b) { (*b as char).to_string() } else { format!("%{b:02X}") }).collect() }
 

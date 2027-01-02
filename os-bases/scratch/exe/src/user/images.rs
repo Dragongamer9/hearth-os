@@ -11,6 +11,9 @@ static ALL: Lock<Option<(usize, HashMap<usize, Images>)>> = Lock::new(None);
 #[track_caller]
 fn with<T: Default>(h: usize, f: impl FnOnce(&mut Images) -> T) -> T { ALL.lock().as_mut().and_then(|a| a.1.get_mut(&h)).map(f).unwrap_or_default() }
 fn give(i: Images) -> usize { let mut a = ALL.lock(); let (n, m) = a.get_or_insert_with(|| (0x0330_0000, HashMap::new())); *n += 4; m.insert(*n, i); *n }
+/// A list of see-through pictures, and one more for it: for the shell's own (filing.rs).
+pub fn new(n: i32) -> usize { give(Images { w: n, h: n, all: Vec::new(), back: u32::MAX, over: [-1; 16] }) }
+pub fn put(h: usize, b: Arc<Bits>) -> i32 { with(h, |i| { i.all.push(b); i.all.len() as i32 }) - 1 }
 pub fn size(h: usize) -> (i32, i32) { with(h, |i| (i.w, i.h)) }
 pub fn paint(s: &Surf, h: usize, k: i32, x: i32, y: i32, off: bool) { if let Some(b) = with(h, |i| i.all.get(k as usize).cloned()) { s.blend(b.rect().moved(x, y), &b, b.rect(), if off { 100 } else { 255 }, true); } }
 /// The small sign that lies over a picture (a shortcut's arrow), by its number from 1.

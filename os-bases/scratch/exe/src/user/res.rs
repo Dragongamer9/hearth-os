@@ -185,7 +185,17 @@ fn load_pic(m: usize, name: Named, mut cx: i32, mut cy: i32, pointer: bool, flag
     if cx != 0 && (cx, cy) != (p.bits.w, p.bits.h) { p = resized(&p, cx, if cy == 0 { cx } else { cy }); } else if cx == 0 && !pointer && !file && p.bits.w != usual { p = resized(&p, usual, usual); }
     add(p)
 }
+/// The checks Windows had as one picture (OBM_CHECKBOXES): four beside each other, boxes, rings, and boxes half full. Programs measure it to know how big one is.
+fn checks() -> usize {
+    let z = look::scaled(13);
+    let b = Arc::new(Bits::screen(z * 4, z * 3));
+    let s = Surf { clip: region::of(b.rect()), bits: b.clone(), x: 0, y: 0, seen: None };
+    s.solid(b.rect(), look::look().page);
+    for i in 0..4 { let c = |row: i32| Rect::new(i * z, row * z, (i + 1) * z, (row + 1) * z).inner(1, 1); let (on, off) = (i & 1 != 0, i > 1); super::button::tick(&s, c(0), on as u32, off); super::button::ring(&s, c(1), on, off); super::button::tick(&s, c(2), on as u32 * 2, off); }
+    gdi::give(Obj::Bitmap(b))
+}
 fn load_bitmap(m: usize, name: &Named, cx: i32, cy: i32, flags: u32, file: bool) -> usize {
+    if m == 0 && !file && *name == Named::Id(32759) { return checks() }
     let whole;
     let d: &[u8] = if file { let Named::Text(t) = name else { return 0 }; let Ok(v) = std::fs::read(path::real(t)) else { set_error(err::NOT_FOUND); return 0 }; if v.get(..2) != Some(b"BM") || v.len() < 54 { return 0 } whole = v; &whole } else { let Some(d) = find_res(m, &Named::Id(2), name) else { set_error(1814); return 0 }; d };
     unsafe {
@@ -271,17 +281,23 @@ fn written(b: &Bits, to: &std::path::Path) -> bool {
     e.write_header().and_then(|mut w| w.write_image_data(&v)).is_ok()
 }
 
-/// The picture of a program file (or an .ico) as a .png: its n-th, or below 0 the one with that number.
-pub fn icon_to_file(from: &std::path::Path, n: i32, to: &std::path::Path) -> bool {
-    let sizes = [256, 64, 48, 32];
-    if from.extension().is_some_and(|e| e.eq_ignore_ascii_case("ico")) { return from_file(&path::show(from), 256, false).is_some_and(|p| written(&p.bits, to)) }
-    let Some(v) = pe::looked_at(from) else { return false };
+/// Looks at a program file that isn't running: its memory is only there for as long as that takes.
+fn looking<T>(from: &std::path::Path, f: impl FnOnce(usize) -> Option<T>) -> Option<T> {
+    let v = pe::looked_at(from)?;
     let m = v.as_ptr() as usize;
     LOOKED_AT.lock().unwrap().push(m);
-    let name = if n < 0 { Some(Named::Id(-n as u16)) } else { unsafe { root(m).and_then(|(_, r)| entries(r, entries(r, r).into_iter().find(|e| e.0 == Named::Id(14))?.1).into_iter().nth(n as usize).map(|e| e.0)) } };
-    let p = name.and_then(|n| sizes.iter().filter_map(|s| from_group(m, &n, *s, false)).max_by_key(|p| p.bits.w));
+    let r = f(m);
     LOOKED_AT.lock().unwrap().retain(|x| *x != m);
-    p.is_some_and(|p| written(&p.bits, to))
+    r
+}
+fn groups(m: usize) -> Vec<Named> { unsafe { let Some((_, r)) = root(m) else { return Vec::new() }; let Some(k) = entries(r, r).into_iter().find(|e| e.0 == Named::Id(14)) else { return Vec::new() }; entries(r, k.1).into_iter().map(|e| e.0).collect() } }
+fn is_ico(f: &std::path::Path) -> bool { f.extension().is_some_and(|e| e.eq_ignore_ascii_case("ico")) }
+/// How many icons a file has.
+pub fn pictures_in(f: &std::path::Path) -> usize { if is_ico(f) { f.is_file() as usize } else { looking(f, |m| Some(groups(m).len())).unwrap_or(0) } }
+/// One of them at a size: the n-th, or below 0 the one with that number.
+pub fn picture_of(f: &std::path::Path, n: i32, size: i32) -> Option<Arc<Bits>> {
+    let p = if is_ico(f) { from_file(&path::show(f), size, false) } else { looking(f, |m| { let name = if n < 0 { Named::Id(-n as u16) } else { groups(m).into_iter().nth(n as usize)? }; from_group(m, &name, size, false) }) }?;
+    Some(resized(&p, size, size).bits)
 }
 
 unsafe fn note_data(n: usize) -> Option<(usize, usize)> { let b = pe::module_at(n)?.0; Some((b + four(n) as usize, four(n + 4) as usize)) }
@@ -374,8 +390,14 @@ win! {
     fn VerQueryValueW(b: *const u8, q: *const u16, to: *mut usize, n: *mut u32) -> i32 { match asked(b, &wide(q)) { Some((p, k, _)) => { *to = p; if !n.is_null() { *n = k; } 1 } None => 0 } }
     fn VerQueryValueA(b: *const u8, q: *const u8, to: *mut usize, n: *mut u32) -> i32 { match asked(b, &narrow(q)) { Some((p, k, t)) => { *to = if t { keep_a(&wide(p as _)) as usize } else { p }; if !n.is_null() { *n = k; } 1 } None => 0 } }
 }
-/// The version a file says it has. Only for what's in memory: the program and its own .dlls.
-fn version(f: &str) -> Option<&'static [u8]> { let p = path::real(f); let b = { let m = pe::MODULES.lock().unwrap(); let n = p.file_name()?.to_string_lossy().to_lowercase(); m.iter().find(|m| m.path == p || m.name.to_lowercase() == n).map(|m| m.base)? }; find_res(b, &Named::Id(16), &Named::Id(1)) }
+/// The version a file says it has: one in memory, or any other on the disk.
+fn version(f: &str) -> Option<Vec<u8>> {
+    let p = path::real(f);
+    let n = p.file_name()?.to_string_lossy().to_lowercase();
+    let of = |m: usize| find_res(m, &Named::Id(16), &Named::Id(1)).map(<[u8]>::to_vec);
+    let here = pe::MODULES.lock().unwrap().iter().find(|m| m.path == p || !p.is_file() && m.name.to_lowercase() == n).map(|m| m.base);
+    match here { Some(b) => of(b), None => looking(&p, of) }
+}
 /// VS_VERSIONINFO is blocks in blocks: how long, how long its value is, whether that's a text, its name, its value, and more of them.
 unsafe fn asked(b: *const u8, q: &str) -> Option<(usize, u32, bool)> {
     let mut at = b as usize;

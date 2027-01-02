@@ -317,6 +317,8 @@ win! {
     fn RemoveVectoredExceptionHandler(f: usize) -> u32 { unwind::no_first_word(f) as u32 }
     fn IsBadStringPtrA(p: usize, n: usize) -> i32 { IsBadReadPtr(p, 1) }
     fn IsBadStringPtrW(p: usize, n: usize) -> i32 { IsBadReadPtr(p, 2) }
+    // (each page is written with what it has already)
+    fn IsBadWritePtr(p: usize, n: usize) -> i32 { let ok = |a: usize| { let mut b = [0u8; 1]; let (x, y) = (libc::iovec { iov_base: b.as_mut_ptr() as _, iov_len: 1 }, libc::iovec { iov_base: a as _, iov_len: 1 }); libc::process_vm_readv(libc::getpid(), &x, 1, &y, 1, 0) == 1 && libc::process_vm_writev(libc::getpid(), &x, 1, &y, 1, 0) == 1 }; if n == 0 { return 0 } let mut a = p; while a < p + n { if !ok(a) { return 1 } a = (a & !4095) + 4096; } (!ok(p + n - 1)) as i32 }
     fn IsBadReadPtr(p: usize, n: usize) -> i32 { let b = [0u8; 1]; let ok = |a: usize| { let (x, y) = (libc::iovec { iov_base: b.as_ptr() as _, iov_len: 1 }, libc::iovec { iov_base: a as _, iov_len: 1 }); libc::process_vm_readv(libc::getpid(), &x, 1, &y, 1, 0) == 1 }; if n == 0 { return 0 } let mut a = p; while a < p + n { if !ok(a) { return 1 } a = (a & !4095) + 4096; } !ok(p + n - 1) as i32 }
 
     fn GetDateFormatW(l: u32, f: u32, t: *const k32::Parts, how: *const u16, to: *mut u16, n: i32) -> i32 { let how = if how.is_null() { if f & 2 != 0 { "dddd, MMMM d, yyyy" } else { "M/d/yyyy" }.to_string() } else { wide(how) }; said(&how, t, to, n) }

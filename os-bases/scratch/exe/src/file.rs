@@ -156,7 +156,7 @@ fn rename(a: &str, b: &str, over: bool) -> i32 {
 }
 fn copy(a: &str, b: &str, not_over: bool) -> i32 { let (a, b) = (path::real(a), path::real(b)); if not_over && b.exists() { set_error(err::EXISTS); return 0 } done(&a, fs::copy(&a, &b).map(|_| ())) }
 fn make(n: &str) -> i32 { let p = path::real(n); match fs::create_dir(&p) { Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => { set_error(err::ALREADY); 0 } r => done(&p, r) } }
-fn remove(n: &str) -> i32 { let p = path::real(n); if p.is_dir() { set_error(err::DENIED); return 0 } if look(&p).is_some_and(|l| l.1 & 1 != 0) { set_error(err::DENIED); return 0 } let r = fs::remove_file(&p); if r.is_ok() { crate::links::gone(&p); } done(&p, r) }
+fn remove(n: &str) -> i32 { let p = path::real(n); if p.is_dir() { set_error(err::DENIED); return 0 } if look(&p).is_some_and(|l| l.1 & 1 != 0) { set_error(err::DENIED); return 0 } done(&p, fs::remove_file(&p)) }
 fn remove_folder(n: &str) -> i32 { let p = path::real(n); if p.is_file() { set_error(err::DIRECTORY); return 0 } done(&p, fs::remove_dir(&p)) }
 fn attrs(n: &str) -> u32 { look(&path::real(n)).map_or(u32::MAX, |l| l.1) }
 fn set_attrs(n: &str, a: u32) -> i32 { let p = path::real(n); let Some((m, _)) = look(&p) else { return 0 }; let mut q = m.permissions(); let mode = q.mode(); q.set_mode(if a & 1 != 0 { mode & !0o222 } else { mode | 0o200 }); done(&p, if m.is_dir() { Ok(()) } else { fs::set_permissions(&p, q) }) }
@@ -171,6 +171,15 @@ fn temp_name(dir: &str, pre: &str, unique: u32) -> Option<(String, u32)> {
     (0..65535u32).map(|i| (from + i) % 0xffff + 1).find_map(|n| { let name = format!("{dir}\\{pre}{n:x}.tmp"); let p = path::real(&name); match OpenOptions::new().write(true).create_new(true).open(&p) { Ok(_) => Some(Some((name, n))), Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None, Err(e) => { set_error(why(&p, &e)); Some(None) } } })?
 }
 unsafe fn full<T: Copy + Default>(all: Vec<T>, to: *mut T, n: u32, part: *mut *mut T, last: usize) -> u32 { let r = put(&all, to, n as usize); if !part.is_null() && r as usize == all.len() { *part = if last >= all.len() { std::ptr::null_mut() } else { to.add(last) }; } r }
+/// Where a file is that's only said by its name: in the folders that were said, or where programs look.
+fn search(dirs: &str, n: &str, end: &str) -> Option<String> {
+    let n = if end.is_empty() || n.rsplit(['\\', '/']).next().unwrap_or("").contains('.') { n.to_string() } else { format!("{n}{end}") };
+    let there = |t: String| path::real(&t).is_file().then_some(t);
+    if n.contains(['\\', '/', ':']) { return there(path::whole(&n)) }
+    let own = k32::module_path(0);
+    let dirs = if dirs.is_empty() { format!("{};.;C:\\Windows\\System32;C:\\Windows;{}", own.rsplit_once('\\').map_or("", |o| o.0), k32::env_get("PATH").unwrap_or_default()) } else { dirs.into() };
+    dirs.split(';').map(|d| d.trim().trim_matches('"')).filter(|d| !d.is_empty()).find_map(|d| there(path::whole(&format!("{}\\{n}", d.trim_end_matches('\\')))))
+}
 /// Where a read or a write with an OVERLAPPED begins.
 unsafe fn at(o: *mut Over) -> Option<u64> { (!o.is_null()).then(|| later::from(o)) }
 unsafe fn did(f: &Open, o: *mut Over, n: usize) { if !o.is_null() { later::done(o, Ok(n), f.port.lock().unwrap().clone()); } }
@@ -279,7 +288,10 @@ win! {
     fn FindClose(h: Handle) -> i32 { k32::CloseHandle(h) }
     fn GetFullPathNameW(n: *const u16, room: u32, to: *mut u16, part: *mut *mut u16) -> u32 { let t = path::whole(&wide(n)); let last = w(&t[..t.rfind('\\').map_or(0, |i| i + 1)]).len(); full(w(&t), to, room, part, last) }
     fn GetFullPathNameA(n: *const u8, room: u32, to: *mut u8, part: *mut *mut u8) -> u32 { let t = path::whole(&narrow(n)); let last = t.rfind('\\').map_or(0, |i| i + 1); full(t.into_bytes(), to, room, part, last) }
+    fn SearchPathW(dirs: *const u16, n: *const u16, end: *const u16, room: u32, to: *mut u16, part: *mut *mut u16) -> u32 { let Some(t) = search(&wide(dirs), &wide(n), &wide(end)) else { set_error(err::NOT_FOUND); return 0 }; let last = w(&t[..t.rfind('\\').map_or(0, |i| i + 1)]).len(); full(w(&t), to, room, part, last) }
+    fn SearchPathA(dirs: *const u8, n: *const u8, end: *const u8, room: u32, to: *mut u8, part: *mut *mut u8) -> u32 { let Some(t) = search(&narrow(dirs), &narrow(n), &narrow(end)) else { set_error(err::NOT_FOUND); return 0 }; let last = t.rfind('\\').map_or(0, |i| i + 1); full(t.into_bytes(), to, room, part, last) }
     fn GetLongPathNameW(n: *const u16, to: *mut u16, room: u32) -> u32 { put(&w(&wide(n)), to, room as usize) }
+    fn GetShortPathNameA(n: *const u8, to: *mut u8, room: u32) -> u32 { put(narrow(n).as_bytes(), to, room as usize) }
     fn GetShortPathNameW(n: *const u16, to: *mut u16, room: u32) -> u32 { put(&w(&wide(n)), to, room as usize) }
     fn GetFinalPathNameByHandleW(h: Handle, to: *mut u16, room: u32, f: u32) -> u32 { with(h, 0, |o| put(&w(&format!("\\\\?\\{}", path::show(&fs::canonicalize(&o.path).unwrap_or(o.path.clone())))), to, room as usize)) }
     fn GetCurrentDirectoryW(room: u32, to: *mut u16) -> u32 { put(&w(&path::here()), to, room as usize) }

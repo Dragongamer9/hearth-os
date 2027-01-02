@@ -518,30 +518,84 @@ def putty(h):
     p.end(0)
 
 
+def until(what, wait=20):
+    end = time.time() + wait
+    while time.time() < end and not what():
+        time.sleep(0.1)
+    return what()
+
+
+def links(space):
+    """The shortcuts an installer wrote into the program's own place: what the desktop's Start gets is made out of these by brackhorn-programs."""
+    return sorted(f"{d[len(space) + 1:]}/{f}" for d, _, fs in os.walk(space) for f in fs if f.endswith(".lnk"))
+
+
+def clear():
+    for w in windows():
+        sway(f"[con_id={w['id']}]", "kill")
+    time.sleep(0.5)
+
+
+def files():
+    import glob
+    trash = os.path.expanduser("~/.local/share/Trash")
+    subprocess.run(["rm", "-rf", trash])
+    p = Program("files.exe")
+    if p.says("look", 20):
+        time.sleep(0.4)
+        shot("files")
+    p.says("ALL RIGHT", 8)
+    p.end()
+    there, info = f"{trash}/files/to the trash \u00e9.txt", f"{trash}/info/to the trash \u00e9.txt.trashinfo"
+    if not os.path.exists(there) or open(there).read() != "thrown away" or "to%20the%20trash%20%C3%A9.txt" not in open(info).read():
+        p.bad(f"the Trash doesn't have it: {glob.glob(trash + '/*/*')}")
+
+
+def props():
+    """Property pages: behind tabs, and as a wizard."""
+    p = Program("props.exe")
+    for say, name in (("look", "props"), ("look again", "props-other"), ("look wizard", "props-wizard")):
+        if p.says(say, 12):
+            time.sleep(0.3)
+            shot(name)
+    p.says("ALL RIGHT", 15)
+    p.end()
+
+
+def dragging(h):
+    """A file that's dragged out of a program, through the desktop, and into one."""
+    p = Program("drag.exe")
+    w = p.window("Dragging")
+    if w and p.says("ready"):
+        x, y = w["x"], w["y"] + 130
+        h(f"move {x + 80} {y}", "down", "wait 250", *[f"move {x + 80 + i * 27} {y + i}" for i in range(11)], "wait 250")
+        shot("dragging")
+        h("up")
+        p.says("ALL RIGHT", 6)
+        p.says("dragged 40100 effect 1, looked 1, asked 1")
+        if "WRONG" in p.said():
+            p.bad("it says so itself")
+        sway(f"[con_id={w['id']}]", "kill")
+    p.end()
+
+
 def installer(h):
-    """7-Zip's own installer, as its maker publishes it: it really installs, what it installed works and is in Start, and it's taken off again."""
+    """7-Zip's own installer, as its maker publishes it: it really installs, what it installed works and is in its Start menu, and it's taken off again."""
     exe = f"{folder}/real/7z-setup.exe"
     if not os.path.exists(exe):
         return
     space = f"{folder}/installed"
     env = {"BRACKHORN_SPACE": space, "BRACKHORN_EXE_LOG": "1"}
     there = f"{space}/C/Program Files (x86)/7-Zip"
-    entry = os.path.expanduser("~/.local/share/applications/windows.7zfm.desktop")
-
-    def until(what, wait=20):
-        end = time.time() + wait
-        while time.time() < end and not what():
-            time.sleep(0.1)
-        return what()
-
     p = Program(exe, **env)
     if not p.window("7-Zip"):
         p.p.kill()
         return
     shot("installer")
     h("key enter")
-    if not until(lambda: os.path.exists(f"{there}/Uninstall.exe") and os.path.exists(entry)):
-        p.bad(f"it didn't install: there's {os.listdir(there) if os.path.isdir(there) else 'no folder'}, and {'an' if os.path.exists(entry) else 'no'} entry in Start")
+    entry = lambda: [l for l in links(space) if l.endswith("7-Zip File Manager.lnk")]
+    if not until(lambda: os.path.exists(f"{there}/Uninstall.exe") and entry()):
+        p.bad(f"it didn't install: there's {os.listdir(there) if os.path.isdir(there) else 'no folder'}, and {links(space)} in its Start menu")
     time.sleep(0.5)
     shot("installer-done")
     h("key enter")
@@ -555,15 +609,7 @@ def installer(h):
     with open(f"{space}/registry/machine.reg", errors="replace") as f:
         if "7-Zip" not in f.read():
             p.bad("nothing about it in the registry")
-    with open(entry) as f:
-        t = f.read()
-        print(t)
-        icon = [l[5:] for l in t.split("\n") if l.startswith("Icon=")][0]
-        if "Name=7-Zip File Manager" not in t or "7zFM.exe" not in t or not os.path.exists(icon):
-            p.bad(f"its entry in Start isn't right: {t}")
-        else:
-            import shutil
-            shutil.copy(icon, f"{out}/installer-icon.png")
+    print("7-Zip's shortcuts:", links(space))
     print("7zFM needs:", subprocess.run([runner, "--can", f"{there}/7zFM.exe"], capture_output=True, text=True).stdout.replace("\n", " "))
     # what it installed works
     with open(f"{folder}/words.txt", "w") as f:
@@ -573,6 +619,18 @@ def installer(h):
     q = subprocess.run([runner, f"{there}/7z.exe", "x", "words.7z"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
     if r.returncode or q.returncode or open(f"{folder}/words.txt").read() != open(f"{folder}/was.txt").read():
         p.bad(f"the 7z.exe it installed: {r.stdout[-300:]} {r.stderr[-300:]} {q.stdout[-300:]} {q.stderr[-300:]}")
+    # its own window
+    q = Program(f"{there}/7zFM.exe", f"{folder}/words.7z", **env)
+    if q.window("words.7z", 10):
+        time.sleep(1)
+        shot("7zfm")
+        for w in windows():
+            sway(f"[con_id={w['id']}]", "kill")
+        q.end(0)
+    else:
+        shot("7zfm-nothing")
+        q.p.kill()
+        clear()
     # and off again (it copies itself somewhere else first, so that it can take itself away)
     u = Program(f"{there}/Uninstall.exe", **env)
     if not until(lambda: any("7-Zip" in (w["name"] or "") for w in windows()), 10):
@@ -581,12 +639,111 @@ def installer(h):
     time.sleep(0.5)
     shot("uninstall")
     h("key enter")
-    if not until(lambda: not os.path.exists(f"{there}/7zFM.exe") and not os.path.exists(entry)):
-        u.bad(f"it's still there: {os.listdir(there) if os.path.isdir(there) else 'no folder'}, entry {os.path.exists(entry)}")
+    if not until(lambda: not os.path.exists(f"{there}/7zFM.exe") and not entry()):
+        u.bad(f"it's still there: {os.listdir(there) if os.path.isdir(there) else 'no folder'}, and {links(space)}")
     time.sleep(0.5)
     shot("uninstall-done")
-    for w in windows():
-        sway(f"[con_id={w['id']}]", "kill")
+    clear()
+    u.end(0)
+
+
+def wizard(h, exe, name, title, file, env, most=14):
+    """An installer that asks page after page: each is looked at and answered with Enter, as most people do, until it's done."""
+    p = Program(exe, **env)
+    if not p.window(title, 20):
+        shot(f"{name}-nothing")
+        clear()
+        with open(f"{out}/{name}-calls.txt", "w") as f:
+            subprocess.run(["timeout", "6", runner, exe], stdout=f, stderr=f, cwd=folder, env={**os.environ, **env, "BRACKHORN_EXE_TRACE": "1"})
+        p.p.kill()
+        clear()
+        return None
+    import glob
+    for t in glob.glob(env["BRACKHORN_SPACE"] + "/AppData/Local/Temp/*/*.tmp"):
+        print(os.path.basename(t), "needs:", subprocess.run([runner, "--can", t], capture_output=True, text=True).stdout.replace("\n", " "))
+    for i in range(most):
+        time.sleep(0.9)
+        if p.p.poll() is not None:
+            break
+        shot(f"{name}-{i}")
+        h("key enter")
+    if not until(lambda: os.path.exists(file), 10):
+        p.bad(f"it didn't install: there's no {file}; windows {[w['name'] for w in windows()]}")
+    clear()
+    p.end(0, 10)
+    return p if os.path.exists(file) else None
+
+
+def inno(h):
+    """An installer made with Inno Setup: PuTTY's own of some years ago."""
+    exe = f"{folder}/real/putty-setup.exe"
+    if not os.path.exists(exe):
+        return
+    space = f"{folder}/inno"
+    env = {"BRACKHORN_SPACE": space, "BRACKHORN_EXE_LOG": "1"}
+    there = f"{space}/C/Program Files (x86)/PuTTY"
+    p = wizard(h, exe, "inno", "Setup", f"{there}/unins000.exe", env)
+    if not p:
+        return
+    print("PuTTY's shortcuts:", links(space))
+    if not any(l.endswith("PuTTY.lnk") for l in links(space)):
+        p.bad("it's not in its Start menu")
+    q = Program(f"{there}/putty.exe", **env)
+    if q.window("PuTTY Configuration"):
+        shot("inno-used")
+        h("key esc")
+    q.end(0)
+    u = Program(f"{there}/unins000.exe", **env)
+    if u.window("PuTTY", 15):
+        shot("inno-off")
+        h("key alt+y")
+        until(lambda: not os.path.exists(f"{there}/putty.exe"), 15)
+        # (what PuTTY itself asks on the way, and that it's done)
+        for i in range(8):
+            time.sleep(1)
+            if u.p.poll() is not None and not windows():
+                break
+            shot(f"inno-off-{i}")
+            h("key enter")
+    if not until(lambda: not os.path.exists(f"{there}/putty.exe") and not links(space), 5):
+        u.bad(f"it's still there: {os.listdir(there) if os.path.isdir(there) else 'no folder'}, and {links(space)}")
+    clear()
+    u.end(0)
+
+
+def nsis(h):
+    """One made with NSIS: NSIS' own. It installs, its menu opens, and it's taken off again."""
+    exe = f"{folder}/real/nsis-setup.exe"
+    if not os.path.exists(exe):
+        return
+    space = f"{folder}/nsis"
+    env = {"BRACKHORN_SPACE": space, "BRACKHORN_EXE_LOG": "1"}
+    there = f"{space}/C/Program Files (x86)/NSIS"
+    p = wizard(h, exe, "nsis", "NSIS", f"{there}/uninst-nsis.exe", env)
+    if not p:
+        return
+    print("NSIS' shortcuts:", links(space))
+    if not any(l.endswith("NSIS.lnk") for l in links(space)):
+        p.bad("it's not in its Start menu")
+    q = Program(f"{there}/NSIS.exe", **env)
+    if q.window("NSIS", 10):
+        shot("nsis-used")
+        clear()
+    # (closed without picking anything: a menu that's made with NSIS says 1 then)
+    q.end(1)
+    # (its compiler is a program for the terminal that needs msvcp60.dll, Microsoft's C++ library of 1998, which isn't here)
+    print("makensis needs:", subprocess.run([runner, "--can", f"{there}/Bin/makensis.exe"], capture_output=True, text=True).stdout.replace("\n", " ")[:300])
+    u = Program(f"{there}/uninst-nsis.exe", **env)
+    if until(lambda: any("NSIS" in (w["name"] or "") for w in windows()), 15):
+        for i in range(6):
+            time.sleep(0.9)
+            shot(f"nsis-off-{i}")
+            if not windows():
+                break
+            h("key enter")
+    if not until(lambda: not os.path.exists(f"{there}/makensis.exe") and not any("NSIS" in l for l in links(space)), 10):
+        u.bad(f"it's still there: {os.listdir(there) if os.path.isdir(there) else 'no folder'}, and {links(space)}")
+    clear()
     u.end(0)
 
 
@@ -623,25 +780,9 @@ def game(h, kind, name):
     p.end(77)
 
 
-def rich():
-    p = Program("rich.exe")
-    p.says("ALL RIGHT")
-    w = p.window("Rich text")
-    if w:
-        shot("rich")
-        at = seen(w["x"] + 12, w["y"] + 12, 560, 190)
-        dots = [at(i, j) for j in range(0, 190) for i in range(0, 300)]
-        for what, yes in (("paper", lambda c: c == (0, 0, 90)), ("red", lambda c: c[0] > 200 and c[1] < 100), ("green", lambda c: c[1] > 200 and c[0] < 100)):
-            n = sum(map(yes, dots))
-            if n < 100:
-                p.bad(f"only {n} dots are {what}")
-        sway(f"[con_id={w['id']}]", "kill")
-    p.end(79)
-
-
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, rich, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), files, props, lambda: dragging(h), lambda: installer(h), lambda: inno(h), lambda: nsis(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

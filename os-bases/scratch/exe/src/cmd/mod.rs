@@ -655,7 +655,7 @@ impl Shell {
             match self.program(&name) {
                 Some(p) if p.extension().is_some_and(|e| ["exe", "com", "bat", "cmd"].iter().any(|x| e.eq_ignore_ascii_case(x))) => (p, rest.to_string()),
                 // (a page, a folder or a document: the desktop knows what opens it)
-                _ => return match unsafe { crate::shell::open(&name, "", "") } { n if n > 32 => 0, 2 => { wrong(&format!("The system cannot find the file {name}.")); 9059 } _ => wrong(&format!("Nothing here opens {name}.")) },
+                _ => return match unsafe { crate::shell::open(&name, "", "", None) } { n if n > 32 => 0, 2 => { wrong(&format!("The system cannot find the file {name}.")); 9059 } _ => wrong(&format!("Nothing here opens {name}.")) },
             }
         };
         self.start(&p, &l, folder.as_deref(), wait, !here && !wait)
