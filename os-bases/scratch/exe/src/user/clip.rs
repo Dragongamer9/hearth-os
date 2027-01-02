@@ -45,7 +45,7 @@ pub fn put_text(h: usize, t: &[u16]) { { let mut c = C.lock(); c.all = vec![(WID
 fn offer() {
     let all: Vec<u32> = C.lock().all.iter().map(|x| x.0).collect();
     let mut names: Vec<String> = Vec::new();
-    if all.iter().any(|f| matches!(f, WIDE | TEXT | OEM)) { names.extend(TEXTS.iter().map(|t| t.to_string())); }
+    if all.iter().any(|f| matches!(*f, WIDE | TEXT | OEM)) { names.extend(TEXTS.iter().map(|t| t.to_string())); }
     if all.contains(&FILES) { names.push("text/uri-list".into()); }
     if all.contains(&DIB) { names.push("image/bmp".into()); }
     desk::OURS.store(true, SeqCst);

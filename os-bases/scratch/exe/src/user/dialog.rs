@@ -157,7 +157,8 @@ unsafe fn by_letter(d: usize, c: char, from: usize) -> bool {
     fn go(u: &super::User, h: usize, out: &mut Vec<usize>) { if let Some(w) = u.wins.get(&h) { for k in &w.kids { if u.wins[k].style & WS_VISIBLE != 0 { out.push(*k); go(u, *k, out); } } } }
     us(|u| go(u, d, &mut list));
     let i = list.iter().position(|h| *h == from).map_or(0, |i| i + 1);
-    list.rotate_left(i % list.len().max(1));
+    let n = list.len().max(1);
+    list.rotate_left(i % n);
     for h in list {
         let code = msg::send(h, WM_GETDLGCODE, 0, 0) as u32;
         let (label, style) = (super::class_is(h, "Static") || code & DLGC_STATIC != 0, w(h, |w| w.style).unwrap_or(0));
@@ -308,7 +309,7 @@ pub unsafe fn say(parent: usize, text: &str, title: &str, f: u32) -> i32 {
     input::focus(on_first);
     wait_for(h, parent, on) as i32
 }
-unsafe extern "win64" fn answer(h: usize, m: u32, a: usize, b: isize) -> isize {
+unsafe extern "win64" fn answer(h: usize, m: u32, a: usize, _b: isize) -> isize {
     match m {
         WM_COMMAND if a >> 16 == 0 => { let id = a & 0xffff; if GetDlgItem(h, id as i32) != 0 { EndDialog(h, id as isize); } else if id == 2 && room(h, 16) == 0 { EndDialog(h, 1); } 1 }
         // (Ctrl C copies what it says, as people expect of it)

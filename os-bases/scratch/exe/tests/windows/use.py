@@ -1,0 +1,201 @@
+"""Uses programs with windows as a person does, on a desktop without a screen (sway), and pictures them.
+use.py RUNNER HAND FOLDER OUT   FOLDER: where the .exe files are; OUT: where the pictures go."""
+import json, os, subprocess, sys, time
+
+runner, hand, folder, out = sys.argv[1:5]
+wrong = []
+
+
+def sway(*a):
+    return json.loads(subprocess.run(["swaymsg", "-r", *a], capture_output=True, text=True).stdout or "null")
+
+
+class Hand:
+    def __init__(self, w, h):
+        self.p = subprocess.Popen([hand, str(w), str(h)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+
+    def __call__(self, *lines):
+        for l in lines:
+            self.p.stdin.write(l + "\n")
+            self.p.stdin.flush()
+            self.p.stdout.readline()
+        time.sleep(0.15)
+
+
+def windows(t=None, seen=None):
+    """Every window: its name, where its inside is, and whether it has the keys."""
+    t = t or sway("-t", "get_tree")
+    seen = [] if seen is None else seen
+    if t.get("pid") and t.get("type") in ("con", "floating_con") and t.get("app_id") is not None:
+        r, i = t["rect"], t["window_rect"]
+        seen.append({"name": t["name"], "app": t["app_id"], "x": r["x"] + i["x"], "y": r["y"] + i["y"], "w": i["width"], "h": i["height"], "on": t["focused"], "id": t["id"]})
+    for c in t.get("nodes", []) + t.get("floating_nodes", []):
+        windows(c, seen)
+    return seen
+
+
+def shot(name):
+    time.sleep(0.25)
+    subprocess.run(["grim", f"{out}/{name}.png"], check=False)
+
+
+class Program:
+    def __init__(self, exe, *args, **env):
+        self.exe, self.log = exe, open(f"{out}/{os.path.splitext(os.path.basename(exe))[0]}.txt", "w+")
+        self.p = subprocess.Popen([runner, exe, *args], stdout=self.log, stderr=self.log, cwd=folder, env={**os.environ, **env})
+
+    def said(self):
+        with open(self.log.name, errors="replace") as f:
+            return f.read()
+
+    def window(self, name, wait=8):
+        end = time.time() + wait
+        while time.time() < end:
+            for w in windows():
+                if name in (w["name"] or ""):
+                    time.sleep(0.2)
+                    return next((x for x in windows() if x["id"] == w["id"]), w)
+            if self.p.poll() is not None:
+                break
+            time.sleep(0.1)
+        self.bad(f"no window named {name!r}; there are {[w['name'] for w in windows()]}")
+        return None
+
+    def gone(self, name, wait=4):
+        end = time.time() + wait
+        while time.time() < end:
+            if not any(name in (w["name"] or "") for w in windows()):
+                return
+            time.sleep(0.1)
+        self.bad(f"{name!r} is still there")
+
+    def says(self, what, wait=3):
+        end = time.time() + wait
+        while time.time() < end:
+            if what in self.said():
+                return True
+            time.sleep(0.05)
+        self.bad(f"never said {what!r}")
+        return False
+
+    def bad(self, why):
+        line = sys._getframe(2).f_lineno
+        wrong.append(f"{os.path.basename(self.exe)}, line {line}: {why}. Its last words: {self.said()[-400:]!r}")
+        print("WRONG", wrong[-1], flush=True)
+
+    def end(self, code=0, wait=5):
+        try:
+            c = self.p.wait(wait)
+        except subprocess.TimeoutExpired:
+            self.bad("it didn't end")
+            self.p.kill()
+            return
+        if c != code:
+            self.bad(f"ended with {c}, not {code}")
+
+
+def first():
+    p = Program("first.exe")
+    time.sleep(0.9)
+    shot("first")
+    p.says("ALL RIGHT")
+    p.end()
+
+
+def draw(h):
+    p = Program("draw.exe")
+    p.says("ALL RIGHT")
+    w = p.window("Drawing")
+    if w:
+        shot("draw")
+        if (w["w"], w["h"]) != (660, 350):
+            p.bad(f"it's {w['w']} x {w['h']}")
+        sway(f"[con_id={w['id']}]", "kill")
+    p.end()
+
+
+def sketcher(h):
+    p = Program("sketcher.exe")
+    w = p.window("River house.skt - Sketcher")
+    if not w:
+        p.p.kill()
+        return
+    x, y = w["x"], w["y"]
+    bar = 32
+    shot("sketcher")
+    h(f"move {x + 500} {y + 300}", "click")
+    p.says(f"press 500 {300 - bar}")
+    p.says(f"let go 500 {300 - bar}")
+    h("wheel 1")
+    p.says("wheel -120")
+    h("text aB")
+    p.says("char 97\nchar 66")
+    # the menu with the mouse, as on the approved picture
+    h(f"move {x + 30} {y + 16}", "click", "wait 100", f"move {x + 120} {y + 50}", f"move {x + 120} {y + 32 + 5 + 32 * 3 + 16}", "wait 150")
+    shot("menu")
+    h(f"move {x + 230} {y + 16}", "wait 150", f"move {x + 180} {y + 90}", "wait 400")
+    shot("menu-view")
+    h("key esc", "key esc", "key esc", "wait 100")
+    # with the keys: Alt V G
+    h("key alt+v", "wait 200", "key g")
+    p.says("command 120 0")
+    h("key ctrl+g")
+    p.says("command 120 1")
+    shot("no-grid-and-back")
+    # a list that drops down
+    h(f"move {x + 300} {y + bar + 22}", "click", "wait 200", f"move {x + 300} {y + bar + 100}", "wait 100")
+    shot("drop-down")
+    h("click")
+    p.says("command 301 1")
+    h(f"move {x + 400} {y + bar + 22}", "click")
+    p.says("command 302 0")
+    shot("after-check")
+    # the other button's menu
+    h(f"move {x + 600} {y + 200}", "right", "wait 200")
+    shot("menu-here")
+    h(f"move {x + 640} {y + 205 + 16}", "click")
+    p.says("picked 401")
+    # a dialog, typed in
+    h("key alt+d", "wait 200", "key s", "wait 300")
+    d = p.window("Drawing settings")
+    if d:
+        shot("dialog")
+        h("text Mill", "key tab", "key ctrl+end", "key enter", "text and a dog", "wait 100", "key alt+c", "key down", "key tab", "key down", "key tab", "key right", "key tab", "key space", "key tab", "text pass", "wait 200")
+        shot("dialog-typed")
+        h("key enter")
+        p.says("settings name=Mill notes=Two windows//A red door//and a dog color=Roof green layer=2 corner=2 green=0 secret=pass")
+        p.says("ended 1")
+        p.gone("Drawing settings")
+    h("key alt+d", "wait 200", "key s", "wait 300", "key esc")
+    p.says("ended 2")
+    # boxes that ask
+    h("key ctrl+n", "wait 400")
+    if p.window("Sketcher"):
+        shot("question")
+        h("key n")
+        p.says("answer 7")
+    h("key alt+h", "wait 200", "key a", "wait 300")
+    a = p.window("About Sketcher")
+    if a:
+        shot("about")
+        h(f"move {a['x'] + a['w'] - 60} {a['y'] + a['h'] - 36}", "click")
+        p.says("answer 2")
+    # bigger, and back
+    sway(f"[con_id={w['id']}]", "resize set 900 600")
+    time.sleep(0.5)
+    shot("smaller")
+    w = p.window("River house.skt - Sketcher")
+    if w:
+        p.says(f"size {w['w']} {w['h'] - bar}")
+        sway(f"[con_id={w['id']}]", "kill")
+    p.says("close")
+    p.end(7)
+
+
+os.makedirs(out, exist_ok=True)
+h = Hand(1280, 800)
+for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h)):
+    t()
+open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
+print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")
+sys.exit(1 if wrong else 0)

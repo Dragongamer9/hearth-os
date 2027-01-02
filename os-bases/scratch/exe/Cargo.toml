@@ -18,6 +18,11 @@ wayland-protocols = { version = "0.32", features = ["client", "staging", "unstab
 xkbcommon = { version = "0.8", features = ["wayland"] }
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
 
+# A mouse and a keyboard for the tests (examples/hand.rs).
+[dev-dependencies]
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
 [profile.dev]
 panic = "abort"
 

@@ -109,6 +109,11 @@ jobs:
           else echo "::notice title=7zr.exe::the site doesn't answer: not tried"; fi
           curl -fsSL -m 60 -o setup.exe https://www.7-zip.org/a/7z2301.exe && echo "::notice title=7-Zip's own 32 bit installer still needs::$($r --can setup.exe 2>&1 | head -90 | tr '\n' ',')"
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+      - name: Programs with windows
+        if: ${{ success() || steps.build.outcome == 'success' }}
+        run: |
+          cd os-bases/scratch/exe; cargo build --release --example hand > /tmp/h.log 2>&1 || { cp /tmp/h.log /tmp/out/hand.txt; echo "::error title=The tests' hand::$(grep -A6 '^error' /tmp/h.log | head -c 3000 | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
+          bash tests/windows/run.sh $PWD/target/release/brackhorn-exe $PWD/target/release/examples/hand /tmp/out > /tmp/out/said.txt 2>&1; c=$?; [ $c = 0 ] && echo "::notice title=Windows::all right" || { echo "::error title=Programs with windows::$(tail -c 3000 /tmp/out/said.txt | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"; exit 1; }
       # Pictures and logs, to be looked at: on a branch of their own, which holds only the newest.
       - name: Out
         if: ${{ always() && github.ref == 'refs/heads/hearth/exe-windows' }}

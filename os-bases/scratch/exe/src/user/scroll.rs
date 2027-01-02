@@ -3,7 +3,7 @@
 use std::cell::Cell;
 
 use super::{desk, look, msg, n::*, paint, us, w, Bar};
-use crate::{gdi::{self, draw::mix, region::{Point, Rect}}, win::*};
+use crate::{gdi::{self, draw::mix, region::{Point, Rect}}};
 
 /// Whether the one that goes up and down, and the one that goes across, are there.
 pub fn shown(h: usize) -> (bool, bool) { w(h, |w| (w.style & WS_VSCROLL != 0, w.style & WS_HSCROLL != 0)).unwrap_or_default() }

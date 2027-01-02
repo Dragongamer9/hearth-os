@@ -207,7 +207,7 @@ impl Info {
         let b = Bits::screen(self.w, self.h);
         let d = std::slice::from_raw_parts(p as *const u8, if self.size > 0 { self.size } else { (self.w * self.h * 2) as usize });
         let (mut i, mut x, mut y) = (0, 0, self.h - 1);
-        let mut dot = |x: &mut i32, y: i32, c: u8| { if *x < self.w && y >= 0 { b.set(*x, y, self.colors.get(c as usize).copied().unwrap_or(0)); } *x += 1; };
+        let dot = |x: &mut i32, y: i32, c: u8| { if *x < self.w && y >= 0 { b.set(*x, y, self.colors.get(c as usize).copied().unwrap_or(0)); } *x += 1; };
         while i + 1 < d.len() {
             let (n, c) = (d[i], d[i + 1]);
             i += 2;

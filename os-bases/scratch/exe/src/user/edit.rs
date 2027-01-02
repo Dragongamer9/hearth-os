@@ -1,7 +1,7 @@
 //! The box to type in: one line or many, with selecting, copying, and taking back.
 
 use super::{button::{notify, painted}, clip, convert, input, look, menu, msg, n::*, paint, scroll, us, w, Bar, Kept};
-use crate::{gdi::{self, draw::swap, region::Rect, text::Font}, win::*};
+use crate::{gdi::{self, region::Rect, text::Font}, win::*};
 
 #[derive(Clone)]
 struct Change { at: usize, old: Vec<u16>, new: Vec<u16> }

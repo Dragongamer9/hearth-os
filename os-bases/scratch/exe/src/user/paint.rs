@@ -8,8 +8,8 @@ use crate::{gdi::{self, draw::{swap, Bits, Ink, Surf}, region::{self, Point, Rec
 /// Where a window's drawing goes: the desktop's window it's in, and the parts of it nothing else covers.
 pub fn aim(h: usize, whole: bool) -> Option<Surf> {
     us(|u| {
-        let (mut top, mut t) = (h, u.wins.get(&h)?);
-        while t.child() { top = t.parent; t = u.wins.get(&top)?; }
+        let mut t = u.wins.get(&h)?;
+        while t.child() { t = u.wins.get(&t.parent)?; }
         let desk = t.top.clone()?;
         if !u.seen(h) { return None }
         let bits = desk.bits();
