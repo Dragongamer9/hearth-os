@@ -4,4 +4,5 @@
 set -uo pipefail
 out="$(realpath "$1")"; here="$(cd "$(dirname "$0")/.." && pwd)"
 python3 -B "$here/apps/test_app_keys.py" || exit 1
+python3 -B "$here/test_kept_words.py" || exit 1
 sudo python3 -B "$here/test_words.py" "$out/root"

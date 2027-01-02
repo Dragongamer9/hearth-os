@@ -14,7 +14,8 @@ sys.path.insert(0, SHELL)
 
 
 def load(p):
-    s = importlib.util.spec_from_loader(re.sub(r'\W', '_', p), importlib.machinery.SourceFileLoader(p, os.path.join(SHELL, p)))
+    n = re.sub(r'\W', '_', p)
+    s = importlib.util.spec_from_loader(n, importlib.machinery.SourceFileLoader(n, os.path.join(SHELL, p)))
     m = importlib.util.module_from_spec(s)
     s.loader.exec_module(m)
     return m
