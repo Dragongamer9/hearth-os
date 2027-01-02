@@ -1,6 +1,8 @@
 //! Runs a Windows program: see README.md.
 #[macro_use]
 mod win;
+#[macro_use]
+mod com;
 mod console;
 mod crt;
 mod file;
@@ -9,11 +11,13 @@ mod gdi;
 mod k32;
 mod more;
 mod net;
+mod pad;
 mod path;
 mod pe;
 mod registry;
 mod run;
 mod shell;
+mod sound;
 mod sync;
 mod unwind;
 mod user;
