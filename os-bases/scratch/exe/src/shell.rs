@@ -66,7 +66,7 @@ unsafe fn ask_for(owner: usize, a: Ask) -> Option<Got> {
     if on { input::ReleaseCapture(); input::EnableWindow(owner, 0); }
     let (tx, rx) = std::sync::mpsc::channel();
     let me = user::me();
-    std::thread::spawn(move || { let _ = tx.send(ask(&a).map_err(|e| e.to_string())); msg::poke(me); crate::sync::ring(); });
+    std::thread::spawn(move || { let _ = tx.send(ask(&a).map_err(|e| e.to_string())); msg::nudge(me); });
     let got = std::cell::RefCell::new(None);
     msg::until(|_| false, &|| { if got.borrow().is_none() { *got.borrow_mut() = rx.try_recv().ok(); } got.borrow().is_some() });
     if on { input::EnableWindow(owner, 1); }

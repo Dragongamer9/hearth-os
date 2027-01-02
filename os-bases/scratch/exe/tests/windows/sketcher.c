@@ -1,6 +1,7 @@
 // The made-up program of the approved picture, as its makers would have written it for Windows: a menu, a row of standard parts, a drawing and a bar
 // at the bottom. It says on its output what it's told, for the test that uses it.
 #include <windows.h>
+#include <stdlib.h>
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
@@ -64,6 +65,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) {
         case ID_SETTINGS: printf("ended %d\n", (int)DialogBoxParamA(inst, MAKEINTRESOURCEA(2), h, settings, 42)); break;
         case ID_ABOUT: { char t[80]; LoadStringA(inst, 300, t, 80); printf("answer %d\n", MessageBoxA(h, t, "About Sketcher", MB_ICONINFORMATION | MB_OKCANCEL)); break; }
         case ID_NEW: printf("answer %d\n", MessageBoxA(h, "River house.skt was changed. Do you want to save what you changed before you begin a new drawing?", "Sketcher", MB_ICONQUESTION | MB_YESNOCANCEL)); break;
+        case ID_OPEN: { char n[300] = ""; OPENFILENAMEA o = {sizeof o}; o.hwndOwner = h; o.lpstrFilter = "Sketch (*.skt)\0*.skt\0Everything\0*.*\0"; o.lpstrFile = n; o.nMaxFile = 300; o.lpstrInitialDir = getenv("SKETCHES"); o.Flags = OFN_FILEMUSTEXIST; int ok = GetOpenFileNameA(&o); printf("open %d %s\n", ok, ok ? n + o.nFileOffset : ""); break; }
         case ID_SAVEAS: { char n[300] = "River house 2.skt"; OPENFILENAMEA o = {sizeof o}; o.hwndOwner = h; o.lpstrFilter = "Sketch (*.skt)\0*.skt\0Everything\0*.*\0"; o.lpstrFile = n; o.nMaxFile = 300; o.lpstrDefExt = "skt"; o.Flags = OFN_OVERWRITEPROMPT; int ok = GetSaveFileNameA(&o); printf("save %d %s\n", ok, ok ? n + o.nFileOffset : ""); break; }
         } return 0;
     case WM_CLOSE: printf("close\n"); DestroyWindow(h); return 0;

@@ -86,13 +86,14 @@ def drag(a, b, c, d, hold=None):
 
 files = start("files", "brackhorn-files", f"{home}/Documents")
 check("Files is there", one("files"))
+env["SKETCHES"] = "Z:" + f"{home}/Documents".replace("/", "\\")
 p = start("sketcher", runner, "sketcher.exe")
 s = one("windows.sketcher")
 check("Sketcher is there", s, windows())
 if s:
     time.sleep(1)
     shot("lumen-sketcher")
-    for f in ("icons/hicolor/32x32/apps/windows.sketcher.png", "applications/windows.sketcher.desktop"):
+    for f in ("icons/hicolor/64x64/apps/windows.sketcher.png", "applications/windows.sketcher.desktop"):
         check(f"{f} was put down", os.path.exists(f"{home}/.local/share/{f}"))
     print(open(f"{home}/.local/share/applications/windows.sketcher.desktop").read())
     a = s["rect"]
@@ -131,6 +132,21 @@ if s:
         shot("lumen-save")
         x("key", "Return")
         check("and its answer arrives", until(lambda: "save 1 River house 2.skt" in said("sketcher"), 6), said("sketcher")[-300:])
+        time.sleep(0.5)
+        # and to open, in the person's own folder; once it's called off, and once a file is picked with the mouse
+        x("key", "ctrl+o")
+        k = one("picker", wait=12)
+        check("its window to open is there", k, windows())
+        if k:
+            x("key", "Escape")
+            check("calling it off is an answer too", until(lambda: "open 0" in said("sketcher"), 6), said("sketcher")[-300:])
+            time.sleep(0.5)
+            x("key", "ctrl+o")
+            k = one("picker", wait=12)
+            time.sleep(1)
+            shot("lumen-open")
+            x("mousemove", k["rect"][0] + 326, k["rect"][1] + 160, "click", "--repeat", 2, "--delay", 80, 1)
+            check("a file that's picked arrives", until(lambda: "open 1 River house.skt" in said("sketcher"), 6), said("sketcher")[-300:])
     else:
         x("key", "Escape")
 
