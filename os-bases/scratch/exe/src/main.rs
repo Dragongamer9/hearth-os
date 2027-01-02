@@ -21,6 +21,7 @@ mod file;
 mod fmt;
 mod games;
 mod gdi;
+mod halt;
 mod k32;
 mod more;
 mod net;

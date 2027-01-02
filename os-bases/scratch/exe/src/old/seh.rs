@@ -74,6 +74,23 @@ impl Context {
     }
 }
 
+const REGS: [(usize, i32); 7] = [(EDI, libc::REG_RDI), (ESI, libc::REG_RSI), (EBX, libc::REG_RBX), (EDX, libc::REG_RDX), (ECX, libc::REG_RCX), (EAX, libc::REG_RAX), (EBP, libc::REG_RBP)];
+/// A stopped thread's registers (halt.rs), those that are asked for.
+pub unsafe fn shown(s: &crate::halt::Seen, to: *mut u32) {
+    let want = *to;
+    let mut c = Context::new(s.maths.as_ptr());
+    for (o, n) in REGS.into_iter().chain([(EIP, libc::REG_RIP), (FLAGS, libc::REG_EFL), (ESP, libc::REG_RSP)]) { c.set(o, s.regs[n as usize] as u32); }
+    // (the last part is the whole of the math registers, as newer programs ask for them)
+    for (bit, from, n) in [(1, EBP, 6), (2, EDI, 6), (4, 0x8c, 4), (8, 0x1c, 28), (16, 4, 6), (32, MATHS, 128)] { if want & bit != 0 { std::ptr::copy_nonoverlapping(c.0.as_ptr().add(from / 4), to.add(from / 4), n); } }
+}
+pub unsafe fn traps(c: *const u32) -> bool { *c & 16 != 0 && (1..7).any(|i| *c.add(i) != 0) }
+pub unsafe fn wanted(c: *const u32, s: &mut crate::halt::Seen) {
+    let (want, of) = (*c, |o: usize| *c.add(o / 4) as i64);
+    if want & 1 != 0 { for (o, n) in [(EBP, libc::REG_RBP), (EIP, libc::REG_RIP), (ESP, libc::REG_RSP)] { s.regs[n as usize] = of(o); } let f = &mut s.regs[libc::REG_EFL as usize]; *f = *f & !crate::halt::MAY | of(FLAGS) & crate::halt::MAY; }
+    if want & 2 != 0 { for (o, n) in &REGS[..6] { s.regs[*n as usize] = of(*o); } }
+    if want & 32 != 0 { std::ptr::copy_nonoverlapping(c.add(MATHS / 4), s.maths.as_mut_ptr(), 104); }
+}
+
 pub fn first() -> u32 { unsafe { *(teb() as *const u32) } }
 pub fn set_first(f: u32) { unsafe { *(teb() as *mut u32) = f } }
 fn stack() -> (u32, u32) { unsafe { let t = teb() as *const u32; (*t.add(2), *t.add(1)) } }

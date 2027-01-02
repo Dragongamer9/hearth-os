@@ -58,6 +58,10 @@ fn everybody() -> Vec<Shot> {
 }
 /// What runs, for tasklist: its name, its number and how much memory it has, in KB.
 pub fn tasks() -> Vec<(String, u32, u64)> { everybody().into_iter().map(|s| { let kb = std::fs::read_to_string(format!("/proc/{}/status", s.pid)).ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("VmRSS:")?.trim().split(' ').next()?.parse().ok())).unwrap_or(0); (s.name, s.pid, kb) }).collect() }
+/// Each one and who started it.
+pub fn parents() -> Vec<(u32, u32)> { everybody().into_iter().map(|s| (s.pid, s.from)).collect() }
+/// Ends one of ours at once. Who started us from outside isn't ours to end.
+pub fn kill(pid: u32) -> bool { ours(pid) && unsafe { libc::kill(pid as i32, libc::SIGKILL) == 0 } }
 // PROCESSENTRY32: size 0, use 4, id 8, heap 16, module 24, threads 28, from 32, priority 36, flags 40, name 44 (from the heap on 8 less in 32 bit)
 unsafe fn shot(h: Handle, to: *mut u8, begin: bool, wide_ones: bool) -> i32 {
     let r = other(h, |s: &Shots| {
@@ -132,7 +136,7 @@ impl Job {
             me.bell.notify_all();
         }));
     }
-    fn wait(&self, off: bool) { if off { self.off.store(1, SeqCst); } let mut g = self.going.lock().unwrap(); while *g > 0 { g = self.bell.wait(g).unwrap(); } self.off.store(0, SeqCst); }
+    fn wait(&self, off: bool) { if off { self.off.store(1, SeqCst); } let mut g = self.going.lock().unwrap(); while *g > 0 { g = crate::halt::rests(|| self.bell.wait(g).unwrap()); } self.off.store(0, SeqCst); }
 }
 
 // ---- drives

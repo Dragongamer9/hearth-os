@@ -52,7 +52,7 @@ pub fn until(f: &File, what: i16, stop: &AtomicBool) -> Result<(), u32> {
     loop {
         if stop.load(SeqCst) { return Err(facts::ERROR_OPERATION_ABORTED) }
         let mut p = libc::pollfd { fd: f.as_raw_fd(), events: what, revents: 0 };
-        if unsafe { libc::poll(&mut p, 1, 50) } != 0 { return Ok(()) }
+        if unsafe { libc::poll(&mut p, 1, 50) } > 0 { return Ok(()) }
     }
 }
 
@@ -76,7 +76,7 @@ impl Port {
         let mut s = self.said.lock().unwrap();
         loop {
             if let Some(x) = s.pop_front() { return Some(x) }
-            s = match end { None => self.bell.wait(s).unwrap(), Some(e) => { let left = e.saturating_duration_since(Instant::now()); if left.is_zero() { return None } self.bell.wait_timeout(s, left).unwrap().0 } };
+            s = match end { None => crate::halt::rests(|| self.bell.wait(s).unwrap()), Some(e) => { let left = e.saturating_duration_since(Instant::now()); if left.is_zero() { return None } self.bell.wait_timeout(s, left).unwrap().0 } };
         }
     }
 }

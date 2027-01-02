@@ -16,7 +16,7 @@ ROOT = os.path.join(sys.argv[1], 'src/Windows/Win32')
 FILES = ['Foundation', 'Graphics/Direct3D', 'Devices/HumanInterfaceDevice', 'Devices/FunctionDiscovery', 'Media', 'Media/Audio', 'Media/Audio/DirectSound', 'Media/Audio/Endpoints', 'Media/Audio/XAudio2',
          'Media/KernelStreaming', 'Media/Multimedia', 'System/Com', 'System/Com/StructuredStorage', 'System/Variant', 'UI/Input/XboxController', 'UI/Shell/PropertiesSystem',
          'Networking/WinSock', 'Security', 'Security/Authorization', 'Storage/FileSystem', 'System/Console', 'System/Diagnostics/ToolHelp', 'System/IO', 'System/Ioctl', 'System/JobObjects', 'System/Pipes', 'System/Registry',
-         'System/SystemInformation', 'System/SystemServices', 'System/Threading', 'System/Time', 'UI/Shell', '../Wdk/Graphics/Direct3D', 'Graphics/Gdi', 'UI/Controls', 'UI/Input', 'UI/WindowsAndMessaging', 'Security/Authentication/Identity', 'Security/Credentials', 'Security/Cryptography', 'Networking/WinHttp', 'Networking/WinInet', 'System/Com/Urlmon', 'System/WindowsProgramming']
+         'System/SystemInformation', 'System/SystemServices', 'System/Threading', 'System/Time', 'UI/Shell', '../Wdk/Graphics/Direct3D', 'Graphics/Gdi', 'UI/Controls', 'UI/Input', 'UI/WindowsAndMessaging', 'Security/Authentication/Identity', 'Security/Credentials', 'Security/Cryptography', 'Networking/WinHttp', 'Networking/WinInet', 'System/Com/Urlmon', 'System/WindowsProgramming', 'System/Diagnostics/Debug', 'System/Kernel']
 TEXT = {f: open(os.path.join(ROOT, f, 'mod.rs'), encoding='utf-8').read() for f in FILES}
 ALL = '\n'.join(TEXT.values())
 
@@ -48,7 +48,8 @@ HTTPSPolicyCallbackData INTERNET_ASYNC_RESULT INTERNET_BUFFERSW INTERNET_PER_CON
 INTERNET_PROXY_INFO SCHANNEL_CRED SCH_CREDENTIALS SecBuffer SecBufferDesc SecPkgContext_ApplicationProtocol SecPkgContext_CipherInfo
 SecPkgContext_ConnectionInfo SecPkgContext_Sizes SecPkgContext_StreamSizes SecPkgInfoW SecurityFunctionTableW TLS_PARAMETERS URL_COMPONENTS URL_COMPONENTSW
 WINHTTP_ASYNC_RESULT WINHTTP_CURRENT_USER_IE_PROXY_CONFIG WINHTTP_PROXY_INFO
-CRYPTPROTECT_PROMPTSTRUCT'''.split()
+CRYPTPROTECT_PROMPTSTRUCT
+CONTEXT WOW64_CONTEXT'''.split()
 CONSTANTS = '''S_OK S_FALSE E_NOTIMPL E_NOINTERFACE E_POINTER E_FAIL E_INVALIDARG E_OUTOFMEMORY REGDB_E_CLASSNOTREG CLASS_E_NOAGGREGATION CO_E_CLASSSTRING CO_E_NOTINITIALIZED RPC_E_CHANGED_MODE
 RPC_S_CALLPENDING CO_S_NOTALLINTERFACES CO_E_ERRORINDLL STG_E_ACCESSDENIED STG_E_INVALIDPARAMETER DISP_E_BADVARTYPE DISP_E_TYPEMISMATCH DISP_E_BADINDEX DISP_E_OVERFLOW DISP_E_ARRAYISLOCKED
 AUDCLNT_E_NOT_INITIALIZED AUDCLNT_E_ALREADY_INITIALIZED AUDCLNT_E_WRONG_ENDPOINT_TYPE AUDCLNT_E_DEVICE_INVALIDATED AUDCLNT_E_NOT_STOPPED AUDCLNT_E_BUFFER_TOO_LARGE

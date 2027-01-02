@@ -107,19 +107,27 @@ global_asm!(
     // The processor stopped the program: first Linux' own fs again, without which nothing of ours works. (only Linux' block begins with its own address)
     ".globl bh_crash", "bh_crash:",
     "rdfsbase rax", "cmp qword ptr fs:[0], rax", "je bh_own", "mov rax, qword ptr fs:[0x1c08]", "wrgsbase rax", "mov rax, qword ptr fs:[0x1c00]", "wrfsbase rax", "bh_own:", "jmp {crashed}",
-    crashed = sym seh::crashed,
+    // A thread is to stop (halt.rs): the same, and afterwards both lead again where they did.
+    ".globl bh_halt", "bh_halt:",
+    "push rbx", "push r12", "sub rsp, 8", "rdfsbase rbx", "rdgsbase r12", "cmp qword ptr fs:[0], rbx", "je 2f", "mov rax, qword ptr fs:[0x1c08]", "wrgsbase rax", "mov rax, qword ptr fs:[0x1c00]", "wrfsbase rax",
+    "2:", "call {halted}", "wrfsbase rbx", "wrgsbase r12", "add rsp, 8", "pop r12", "pop rbx", "ret",
+    crashed = sym seh::crashed, halted = sym crate::halt::halted,
 );
 extern "C" {
     fn bh_low(); fn bh_in(); fn bh_in_to(); fn bh_pad(); fn bh_pad_to(); fn bh_ret(); fn bh_go_to(); fn bh_ret_to(); fn bh_pad_at(); fn bh_in64(); fn bh_with(); fn bh_call(); fn bh_back(); fn bh_pad64(); fn bh_low_end();
     fn bh_full(f: *const Full) -> !;
     fn bh_ours(at: usize, args: *const u64, x: *mut u64) -> u64;
     fn bh_crash();
+    fn bh_halt();
 }
 /// Every register of a program: where it goes on. `fx`: the old and new math registers as the processor keeps them, or nothing.
 #[repr(C)]
 pub struct Full { pub edi: u32, pub esi: u32, pub ebp: u32, pub ebx: u32, pub edx: u32, pub ecx: u32, pub eax: u32, pub eip: u32, pub flags: u32, pub esp: u32, pub fx: usize }
 pub unsafe fn full(f: &Full) -> ! { bh_full(f) }
 pub fn crash_entry() -> usize { bh_crash as *const () as usize }
+pub fn halt_entry() -> usize { bh_halt as *const () as usize }
+/// On the way from the program to us or back.
+pub fn between(ip: usize) -> bool { let c = CODE.load(Relaxed); c != 0 && ip >= c && ip < c + FIRST + 2 * PIECES + QUICK }
 
 // ---- the room below 4 GB for code: the above, then a piece for each function of ours, one for each of the program's, and the short ways
 const PIECES: usize = 1 << 20;
@@ -268,6 +276,7 @@ fn way(name: &str) -> Option<Way> {
         // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
         .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
         .or_else(|| same(name, crate::secure::sig(name), true))
+        .or_else(|| if k32::NOT_SAME.contains(&name) { None } else { same(name, crate::halt::sig(name), true) })
         .or_else(|| same(name, crate::crt::sig(name), false))
         .or_else(|| same(name, crate::games::sig(name), !crate::games::CALLER_CLEANS.contains(&name)))
         .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::fds::sig(name).or_else(|| crate::crt_more::sig(name)), false) })
@@ -479,6 +488,7 @@ pub unsafe fn make_teb(teb64: usize, low: usize, high: usize) {
     let mut m: libc::sigset_t = std::mem::zeroed();
     libc::sigfillset(&mut m);
     for s in [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE, libc::SIGTRAP, libc::SIGABRT, libc::SIGSYS] { libc::sigdelset(&mut m, s); }
+    crate::halt::let_in(&mut m);
     libc::pthread_sigmask(libc::SIG_SETMASK, &m, std::ptr::null_mut());
 }
 /// A thread that ended gives its blocks back: there are only 2 GB for everything.

@@ -297,6 +297,7 @@ pub fn start(file: &Path, args: &[String]) -> ! {
             a.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
             libc::sigaction(sig, &a, std::ptr::null_mut());
         }
+        crate::halt::set_up();
         let mut new = Vec::new();
         let base = match pe::load(&file, &mut new) { Ok(b) => b, Err(e) => { say(&format!("{}: {e}", name())); libc::_exit(126) } };
         let p = peb();

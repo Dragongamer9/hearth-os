@@ -46,13 +46,13 @@ pub fn wait_or(all: &[Handle], every: bool, ms: u32, other: &dyn Fn() -> bool) -
         let left = until.map(|u| u.saturating_duration_since(Instant::now()));
         if left == Some(Duration::ZERO) { return 258 }
         let nap = things.iter().filter_map(ask).chain(left).min();
-        bell = match nap { Some(n) => BELL.1.wait_timeout(bell, n).unwrap().0, None => BELL.1.wait(bell).unwrap() };
+        bell = match nap { Some(n) => BELL.1.wait_timeout(bell, n).unwrap().0, None => crate::halt::rests(|| BELL.1.wait(bell).unwrap()) };
     }
 }
 
 pub fn nap(a: &AtomicU32, was: u32, ms: Option<u32>) -> bool {
     let t = ms.filter(|m| *m != u32::MAX).map(|m| libc::timespec { tv_sec: (m / 1000) as _, tv_nsec: (m % 1000) as i64 * 1_000_000 });
-    let r = unsafe { libc::syscall(libc::SYS_futex, a as *const _, libc::FUTEX_WAIT | libc::FUTEX_PRIVATE_FLAG, was, t.as_ref().map_or(std::ptr::null(), |t| t as *const _)) };
+    let r = crate::halt::rests(|| unsafe { libc::syscall(libc::SYS_futex, a as *const _, libc::FUTEX_WAIT | libc::FUTEX_PRIVATE_FLAG, was, t.as_ref().map_or(std::ptr::null(), |t| t as *const _)) });
     !(r == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ETIMEDOUT))
 }
 pub fn wake(a: *const AtomicU32, n: i32) { unsafe { libc::syscall(libc::SYS_futex, a, libc::FUTEX_WAKE | libc::FUTEX_PRIVATE_FLAG, n); } }

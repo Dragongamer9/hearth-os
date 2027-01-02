@@ -56,7 +56,7 @@ impl About {
 }
 
 /// What nobody means to empty: a whole drive, your own folder, and what these are in. An empty %name% before a \ is how that gets said.
-fn guarded(p: &Path) -> bool {
+pub fn guarded(p: &Path) -> bool {
     let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.into());
     let mut kept = vec![real(&path::real("C:\\")), real(&path::real("C:\\Users\\Public"))];
     kept.extend(std::env::var_os("HOME").map(|h| real(Path::new(&h))));
