@@ -33,6 +33,7 @@ mod registry;
 mod run;
 mod said;
 mod screens;
+mod secure;
 mod shell;
 mod sound;
 mod sync;

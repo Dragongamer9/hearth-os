@@ -259,6 +259,7 @@ fn way(name: &str) -> Option<Way> {
         .or_else(|| if k32::LOOKED_THROUGH.contains(&name) { same(name, crate::user::sig(name).or_else(|| crate::gdi::sig(name)).or_else(|| crate::shell::sig(name)), true) } else { None })
         // (COM, sound and controllers look at how wide the program is themselves, apart from the ones they name)
         .or_else(|| if crate::com::ONLY_64.contains(&name) { None } else { same(name, crate::com::sig(name).or_else(|| crate::sound::sig(name)).or_else(|| crate::pad::sig(name)), !crate::com::CALLER_CLEANS.contains(&name)) })
+        .or_else(|| same(name, crate::secure::sig(name), true))
         .or_else(|| same(name, crate::crt::sig(name), false))
         .or_else(|| same(name, crate::games::sig(name), !crate::games::CALLER_CLEANS.contains(&name)))
         .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::fds::sig(name).or_else(|| crate::crt_more::sig(name)), false) })
