@@ -35,6 +35,8 @@ jobs:
           fresh
           said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; echo "$said"; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || { bad="$bad all"; echo "::error title=all.exe ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }
           n=0; for i in $(seq 1 30); do fresh; timeout 20 $r all.exe one "two words" 'say "hi"' > again.txt 2>&1; [ $? = 77 ] || { n=$((n+1)); cp again.txt bad.txt; [ $n -gt 2 ] || { fresh; where $r all.exe one "two words" 'say "hi"'; }; }; done; [ $n = 0 ] || { bad="$bad again"; echo "::error title=all.exe again: $n of 30 went wrong::$(one < bad.txt)"; }
+          # (new memory is full of rubbish here: what counts on it being empty is found at once, not now and then)
+          fresh; said=$(MALLOC_PERTURB_=165 timeout 20 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || { bad="$bad rubbish"; echo "::error title=all.exe with rubbish in new memory ended with $c::$(one <<<"$said")"; fresh; export MALLOC_PERTURB_=165; where $r all.exe one "two words" 'say "hi"'; unset MALLOC_PERTURB_; }
           said=$(timeout 20 $r small.exe é 2>&1); [ $? = 9 ] && [ "$said" = "small: é" ] || { bad="$bad small"; echo "::error title=small.exe::$said"; }
           said=$(timeout 20 $r missing.exe 2>&1); [ $? = 120 ] && grep -q "MessageBoxA (USER32.dll)" <<<"$said" || { bad="$bad missing"; echo "::error title=missing.exe::$(one <<<"$said")"; }
           $r --can missing.exe > m.txt; [ $? = 3 ] && grep -q "user32 MessageBoxA" m.txt || { bad="$bad can"; echo "::error title=--can::$(one < m.txt)"; }
