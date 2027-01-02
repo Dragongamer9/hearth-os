@@ -306,7 +306,9 @@ macro_rules! devices { ($name:ident $id:literal $wide:literal) => { face! { $nam
         if !to.is_null() { for (i, e) in l.kept.iter().take(k).enumerate() { let p = to.add(i * each as usize); *(p as *mut [u32; 4]) = [e.at, e.value as u32, e.when, e.n]; if each != 16 { set_word(p as usize + 16, e.word); } } }
         if flags & 1 == 0 { l.kept.drain(..k); }
         *n = k as u32;
-        if std::mem::replace(&mut l.over, flags & 1 != 0 && l.over) { NO } else { OK }
+        let over = l.over;
+        if flags & 1 == 0 { l.over = false; }
+        if over { NO } else { OK }
     }
     fn SetDataFormat(me, p: *const u32) -> Hr {
         if p.is_null() { return POINTER }
