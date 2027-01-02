@@ -2,7 +2,7 @@
 //! whole pages and downloads (`winhttp.rs`, `wininet.rs`, both on `http.rs`). The secret part itself is rustls'; whom to trust is the system's own
 //! list (`trust.rs`), and one that isn't in order is refused, unless the program says by itself what it overlooks.
 pub mod afd;
-mod certs;
+pub mod certs;
 mod http;
 mod keep;
 mod net;

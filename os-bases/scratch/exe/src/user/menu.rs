@@ -89,6 +89,14 @@ fn bar(h: usize) -> Vec<Rect> {
     if let Some(k) = all.iter().position(|i| i.kind & RIGHT != 0) { let by = wide - look::scaled(9) - v.last().map_or(0, |r| r.r); if by > 0 { for r in &mut v[k..] { *r = r.moved(by, 0); } } }
     v
 }
+/// A window's bar, or one name on it (from 1), on the screen; its menu; and whether it's the one the keys are at.
+pub fn bar_info(h: usize, k: i32) -> Option<(Rect, usize, bool)> {
+    let (inner, o) = (w(h, |w| w.inner)?, super::rect_of(h));
+    let m = of(h);
+    if m == 0 { return None }
+    let r = if k == 0 { Rect::new(0, inner.t - look::menu_bar(), o.w(), inner.t) } else { *bar(h).get(k as usize - 1)? };
+    Some((r.moved(o.l, o.t), m, T.lock().as_ref().is_some_and(|t| t.owner == h && t.bar && (k == 0 || t.hot == k - 1))))
+}
 pub fn draw_bar(h: usize) {
     let (Some(s), Some((inner, wide))) = (paint::aim(h, true), w(h, |w| (w.inner, w.rect.w()))) else { return };
     let (l, f) = (look::look(), fonts().0);

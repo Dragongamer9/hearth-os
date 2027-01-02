@@ -44,6 +44,21 @@ fn load(m: usize, n: &Named, w: i32, mask: u32, kind: u32, flags: u32) -> usize 
     h
 }
 
+struct Drag { pointer: usize, shown: bool }
+static DRAG: Lock<Option<Drag>> = Lock::new(None);
+/// A pointer with a picture under it, half seen through, held where it was taken.
+fn dragged(b: &Arc<Bits>, x: i32, y: i32) -> usize {
+    let n = Arc::new(Bits::screen(b.w.max(x + 16), b.h.max(y + 24)));
+    let s = Surf { clip: region::of(n.rect()), bits: n.clone(), x: 0, y: 0, seen: None };
+    s.blend(b.rect(), b, b.rect(), 170, true);
+    let arrow: Vec<(f64, f64)> = [(0.0, 0.0), (0.0, 16.0), (4.0, 12.5), (6.5, 18.5), (9.0, 17.5), (6.5, 11.5), (11.5, 11.5)].iter().map(|p| (p.0 + x as f64 + 0.5, p.1 + y as f64 + 0.5)).collect();
+    // (what's drawn into it has to be there to be seen)
+    let mark = |c: u32, path: &gdi::draw::Path, round: bool| { let m = Arc::new(Bits::screen(n.w, n.h)); let t = Surf { clip: region::of(m.rect()), bits: m.clone(), x: 0, y: 0, seen: None }; if round { t.stroke(path, true, 2.0, 0xffffff, 13); } else { t.shape(path, true, true, &Ink::Solid(0xffffff), 13); } for y in 0..n.h { for x in 0..n.w { let a = m.get(x, y) & 255; if a > 0 { let u = n.get(x, y); let f = |s: u32| ((c >> s & 255) * a + (u >> s & 255) * (255 - a)) / 255; n.set(x, y, (a + (u >> 24) * (255 - a) / 255) << 24 | f(16) << 16 | f(8) << 8 | f(0)); } } } };
+    mark(0x000000, &vec![arrow.clone()], true);
+    mark(0xffffff, &vec![arrow], false);
+    res::pointer_from(n, x, y)
+}
+
 win! {
     fn ImageList_Create(w: i32, h: i32, f: u32, n: i32, more: i32) -> usize { if w <= 0 || h <= 0 { return 0 } give(Images { w, h, all: Vec::new(), back: u32::MAX, over: [-1; 16] }) }
     fn ImageList_Destroy(h: usize) -> i32 { ALL.lock().as_mut().and_then(|a| a.1.remove(&h)).is_some() as i32 }
@@ -72,5 +87,20 @@ win! {
     fn ImageList_GetIcon(h: usize, k: i32, f: u32) -> usize { let Some(b) = with(h, |i| i.all.get(k as usize).cloned()) else { return 0 }; res::from_bits(b) }
     fn ImageList_LoadImageW(m: usize, n: *const u16, w: i32, grow: i32, mask: u32, kind: u32, f: u32) -> usize { load(m, &Named::w(n), w, mask, kind, f) }
     fn ImageList_LoadImageA(m: usize, n: *const u8, w: i32, grow: i32, mask: u32, kind: u32, f: u32) -> usize { load(m, &Named::a(n), w, mask, kind, f) }
+    fn ImageList_Copy(to: usize, a: i32, from: usize, b: i32, f: u32) -> i32 { if to != from || a < 0 || b < 0 { return 0 } with(to, |i| { let (a, b) = (a as usize, b as usize); if a.max(b) >= i.all.len() { return 0 } if f & 1 != 0 { i.all.swap(a, b); } else { i.all[a] = i.all[b].clone(); } 1 }) }
+    // IMAGELISTDRAWPARAMS, of which that's all there is to it: the list, which one, where to, and how
+    fn ImageList_DrawIndirect(p: usize) -> i32 { let (l, q) = (crate::com::long(), |o: usize| crate::com::word(p + o)); let at = l.max(4); draw(q(at), *((p + at + l) as *const i32), q(at + 2 * l), *((p + at + 3 * l) as *const i32), *((p + at + 3 * l + 4) as *const i32), *((p + at + 3 * l + 32) as *const u32)) }
+    // What's shown beside the mouse while something is dragged: the mouse's own pointer with the picture under it.
+    fn ImageList_BeginDrag(h: usize, k: i32, x: i32, y: i32) -> i32 {
+        let Some(b) = with(h, |i| i.all.get(k as usize).cloned()) else { return 0 };
+        *DRAG.lock() = Some(Drag { pointer: dragged(&b, x.clamp(0, b.w), y.clamp(0, b.h)), shown: false });
+        1
+    }
+    fn ImageList_DragEnter(h: usize, x: i32, y: i32) -> i32 { ImageList_DragShowNolock(1) }
+    fn ImageList_DragLeave(h: usize) -> i32 { ImageList_DragShowNolock(0) }
+    fn ImageList_DragMove(x: i32, y: i32) -> i32 { let p = DRAG.lock().as_ref().filter(|d| d.shown).map(|d| d.pointer); if let Some(p) = p { super::input::SetCursor(p); } p.is_some() as i32 }
+    fn ImageList_DragShowNolock(on: i32) -> i32 { let Some(p) = DRAG.lock().as_mut().map(|d| { d.shown = on != 0; d.pointer }) else { return 0 }; super::input::SetCursor(if on != 0 { p } else { res::standard_cursor(32512) }); 1 }
+    fn ImageList_EndDrag() { let was = DRAG.lock().take(); if was.is_some() { super::input::SetCursor(res::standard_cursor(32512)); } }
+    fn ImageList_SetDragCursorImage(h: usize, k: i32, x: i32, y: i32) -> i32 { 1 }
     fn ImageList_GetImageInfo(h: usize, k: i32, p: *mut u8) -> i32 { let Some(b) = with(h, |i| i.all.get(k as usize).cloned()) else { return 0 }; *(p as *mut usize) = gdi::give(Obj::Bitmap(b.clone())); *(p.add(8) as *mut usize) = 0; *(p.add(24) as *mut Rect) = b.rect(); 1 }
 }

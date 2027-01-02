@@ -16,9 +16,11 @@ pub mod images;
 pub mod input;
 pub mod kit;
 pub mod layer;
+pub mod link;
 pub mod list;
 pub mod listview;
 pub mod look;
+pub mod mdi;
 pub mod marks;
 pub mod menu;
 pub mod misc;
@@ -189,7 +191,7 @@ static OPENED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 pub fn unseen() -> bool { !OPENED.load(std::sync::atomic::Ordering::SeqCst) && !SAID.lock().is_empty() }
 /// Windows' own kinds of window that aren't here yet: said by name, as a function would be. Most programs end without a word when they don't get one.
 fn not_yet(n: &Named) {
-    const ALL: &[&str] = &["SysListView32", "SysHeader32", "SysTabControl32", "ToolbarWindow32", "ComboBoxEx32", "SysDateTimePick32", "SysMonthCal32", "SysAnimate32", "SysIPAddress32", "SysPager", "NativeFontCtl", "SysLink", "msctls_hotkey32", "MDIClient"];
+    const ALL: &[&str] = &["ComboBoxEx32", "SysDateTimePick32", "SysMonthCal32", "SysAnimate32", "SysIPAddress32", "SysPager", "NativeFontCtl", "msctls_hotkey32"];
     let Named::Text(t) = n else { return };
     if let Some(k) = ALL.iter().find(|k| k.eq_ignore_ascii_case(t)) { let mut s = SAID.lock(); if !s.contains(k) { s.push(k); eprintln!("The program asked for something our runner doesn't have yet: {k} (a kind of window)"); } }
 }
@@ -455,5 +457,5 @@ pub unsafe fn sized(h: usize, cw: i32, ch: i32, serial: u32, states: u32) {
 pub fn title_changed(h: usize) { if let Some(t) = w(h, |w| (w.open && !w.popup).then(|| String::from_utf16_lossy(&w.text))).flatten() { desk::tell(Do::Title(h, t)); } }
 
 /// Every function here, by name.
-pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| toolbar::find(name)).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| dialog::props::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| drop::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
-pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| toolbar::sig(name)).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| dialog::props::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| drop::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }
+pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| toolbar::find(name)).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| dialog::props::find(name)).or_else(|| dialog::task::find(name)).or_else(|| mdi::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| drop::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| toolbar::sig(name)).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| dialog::props::sig(name)).or_else(|| dialog::task::sig(name)).or_else(|| mdi::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| drop::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }

@@ -12,6 +12,7 @@ pub fn register() {
     ours("SysTabControl32", CS_HREDRAW | CS_VREDRAW, super::tabs::tabs as *const () as usize, 8, 0, 32512);
     ours("ToolbarWindow32", CS_HREDRAW | CS_VREDRAW, super::toolbar::bar as *const () as usize, 8, 0, 32512);
     ours("ReBarWindow32", CS_HREDRAW | CS_VREDRAW, super::rebar::rebar as *const () as usize, 8, 0, 32512);
+    ours("SysLink", CS_HREDRAW | CS_VREDRAW, super::link::link as *const () as usize, 8, 0, 32512);
     ours("tooltips_class32", 0, tips as *const () as usize, 8, 0, 32512);
 }
 

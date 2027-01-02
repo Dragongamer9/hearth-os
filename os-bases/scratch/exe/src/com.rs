@@ -235,7 +235,7 @@ pub fn numbered(dll: &str, n: u16) -> Option<&'static str> {
 // ---- classes
 pub type Maker = unsafe fn(iid: *const Guid, out: *mut usize) -> Hr;
 /// The classes that are ours.
-fn ours(class: &Guid) -> Option<Maker> { crate::sound::class(class).or_else(|| crate::pad::class(class)).or_else(|| crate::links::class(class)) }
+fn ours(class: &Guid) -> Option<Maker> { crate::sound::class(class).or_else(|| crate::pad::class(class)).or_else(|| crate::links::class(class)).or_else(|| crate::pick::class(class)) }
 
 struct Factory(Maker);
 face! { FACTORY for Factory: [ICLASSFACTORY] {

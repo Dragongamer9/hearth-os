@@ -93,6 +93,7 @@ fn ours() -> bool { desk::OURS.load(SeqCst) || !desk::there() }
 pub fn has_text() -> bool { if ours() { C.lock().all.iter().any(|x| matches!(x.0, WIDE | TEXT | OEM)) } else { theirs(TEXTS).is_some() } }
 pub fn text() -> Option<String> { if ours() { render(WIDE); return own_text() } pasted(theirs(TEXTS)?).map(|b| String::from_utf8_lossy(&b).into_owned()) }
 pub fn put_text(h: usize, t: &[u16]) { { let mut c = C.lock(); c.all = vec![(WIDE, Some(two(t)))]; c.given.clear(); c.owner = h; } offer(); }
+pub fn put_all(all: Vec<(u32, Vec<u8>)>) { { let mut c = C.lock(); c.all = all.into_iter().map(|(k, b)| (k, Some(b))).collect(); c.given.clear(); c.owner = 0; } offer(); }
 
 /// Tells the desktop what can be pasted from here now.
 fn offer() {
@@ -112,13 +113,13 @@ pub fn changed() {
 fn render(f: u32) { let (o, want) = { let c = C.lock(); (c.owner, c.all.iter().any(|x| x.0 == f && x.1.is_none())) }; if want && exists(o) { unsafe { msg::send(o, WM_RENDERFORMAT, f as usize, 0); } } }
 
 /// Every kind there is now.
-fn formats() -> Vec<u32> {
+pub fn formats() -> Vec<u32> {
     let mut v: Vec<u32> = if ours() { C.lock().all.iter().map(|x| x.0).collect() } else { let o = desk::OFFERED.lock().unwrap().clone(); kinds(&o) };
     // (one text is as good as another, and so is a picture)
     for (a, b) in [(WIDE, TEXT), (WIDE, OEM), (TEXT, WIDE), (TEXT, OEM), (DIB, PICTURE), (DIB5, DIB)] { if v.contains(&a) && !v.contains(&b) { v.push(b); } }
     v
 }
-unsafe fn data(f: u32) -> usize {
+pub unsafe fn data(f: u32) -> usize {
     let at = desk::COPIED.load(SeqCst);
     { let mut c = C.lock(); if c.at != at { c.given.clear(); c.at = at; } if let Some(g) = c.given.iter().find(|g| g.0 == f) { return g.1 } }
     let h = if f == PICTURE {

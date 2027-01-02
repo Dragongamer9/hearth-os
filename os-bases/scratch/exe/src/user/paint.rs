@@ -193,7 +193,7 @@ pub fn lines(f: &Font, t: &str, width: i32, words: bool) -> Vec<String> {
     }
     out
 }
-fn dotted(f: &Font, t: &str, width: i32, path: bool) -> String {
+pub fn dotted(f: &Font, t: &str, width: i32, path: bool) -> String {
     let wd = |s: &str| f.width(&crate::win::w(s));
     if wd(t) <= width { return t.into() }
     if path { if let Some(i) = t.rfind(['\\', '/']) { let (mut a, b) = (t[..i].to_string(), &t[i..]); while !a.is_empty() && wd(&format!("{a}…{b}")) > width { a.pop(); } if !a.is_empty() { return format!("{a}…{b}") } } }

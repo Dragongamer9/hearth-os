@@ -105,6 +105,7 @@ pub static NMTBCUSTOMDRAW: Shape = Shape { name: "NMTBCUSTOMDRAW", long: 160, sh
 pub static NMTTCUSTOMDRAW: Shape = Shape { name: "NMTTCUSTOMDRAW", long: 88, short: 52, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe), (80, 48, 4)] };
 pub static NMCUSTOMDRAW: Shape = Shape { name: "NMCUSTOMDRAW", long: 80, short: 48, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe)] };
 pub static NMMOUSE: Shape = Shape { name: "NMMOUSE", long: 56, short: 32, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 0xfffe), (32, 16, 0xfffe), (40, 20, 8), (48, 28, 0xfffe)] };
+pub static NMLINK: Shape = Shape { name: "NMLINK", long: 4304, short: 4292, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4280)] };
 pub static NMHDR: Shape = Shape { name: "NMHDR", long: 24, short: 12, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4)] };
 
 /// What a message has behind lParam in a window of that kind, and whether there are as many as wParam says.
@@ -166,6 +167,8 @@ pub fn noticed(code: u32, who: &str) -> &'static Shape {
         (0xfffffffe, "SysListView32") => &NMITEMACTIVATE,
         (0xfffffffe, "msctls_statusbar32") => &NMMOUSE,
         (0xfffffffe, "ToolbarWindow32") => &NMMOUSE,
+        (0xfffffffe, "SysLink") => &NMLINK,
+        (0xfffffffc, "SysLink") => &NMLINK,
         (0xfffffffd, "SysListView32") => &NMITEMACTIVATE,
         (0xfffffffd, "msctls_statusbar32") => &NMMOUSE,
         (0xfffffffd, "ToolbarWindow32") => &NMMOUSE,

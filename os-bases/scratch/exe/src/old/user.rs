@@ -216,7 +216,7 @@ pub const NOT_YET: &[&str] = &["PolyTextOutW", "GetWindowLongPtrA", "GetWindowLo
 /// What a function of the parts with windows is here: as it's written down, apart from what's above.
 pub fn way(name: &str) -> Option<Way> {
     if NOT_YET.contains(&name) { return None }
-    let sig = own::sig(name).or_else(|| user::sig(name)).or_else(|| gdi::sig(name)).or_else(|| crate::shell::sig(name)).or_else(|| crate::links::sig(name)).or_else(|| crate::filing::sig(name)).or_else(|| crate::said::sig(name)).or_else(|| crate::screens::sig(name))?;
+    let sig = own::sig(name).or_else(|| user::sig(name)).or_else(|| gdi::sig(name)).or_else(|| crate::shell::sig(name)).or_else(|| crate::links::sig(name)).or_else(|| crate::filing::sig(name)).or_else(|| crate::lwapi::sig(name)).or_else(|| crate::pick::sig(name)).or_else(|| crate::stream::sig(name)).or_else(|| crate::wanted::sig(name)).or_else(|| crate::said::sig(name)).or_else(|| crate::screens::sig(name))?;
     let shaped = takes(name);
     let kinds: Vec<Kind> = sig.takes.iter().enumerate().map(|(i, t)| if shaped.is_some_and(|s| s.0 == i) { Kind::Long } else if SIGNED.contains(&(name, i)) { Kind::Signed } else { super::kind(t.0, t.1) }).collect();
     if kinds.contains(&Kind::Unknown) { return None }

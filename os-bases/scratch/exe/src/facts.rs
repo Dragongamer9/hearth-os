@@ -4,6 +4,9 @@
 
 use crate::com::{guid, Guid, Hr};
 
+pub const CALG_MD5: u32 = 32771;
+pub const FileOpenDialog: Guid = guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7");
+pub const FileSaveDialog: Guid = guid("C0B4E2F3-BA21-4773-8DBA-335EC946EB8B");
 pub const S_OK: Hr = 0x00000000u32 as i32;
 pub const S_FALSE: Hr = 0x00000001u32 as i32;
 pub const E_NOTIMPL: Hr = 0x80004001u32 as i32;
@@ -1236,6 +1239,15 @@ pub static INTERFACES: &[(&str, Guid, Functions)] = &[
     ("IPersist", guid("0000010C-0000-0000-C000-000000000046"), &[("GetClassID", "p", "4")]),
     ("IDataObject", guid("0000010E-0000-0000-C000-000000000046"), &[("GetData", "pp", "4"), ("GetDataHere", "pp", "4"), ("QueryGetData", "p", "4"), ("GetCanonicalFormatEtc", "pp", "4"), ("SetData", "pp4", "4"), ("EnumFormatEtc", "4p", "4"), ("DAdvise", "p4pp", "4"), ("DUnadvise", "4", "4"), ("EnumDAdvise", "p", "4")]),
     ("IEnumFORMATETC", guid("00000103-0000-0000-C000-000000000046"), &[("Next", "4pp", "4"), ("Skip", "4", "4"), ("Reset", "", "4"), ("Clone", "p", "4")]),
+    ("ISequentialStream", guid("0C733A30-2A1C-11CE-ADE5-00AA0044773D"), &[("Read", "p4p", "4"), ("Write", "p4p", "4")]),
+    ("IStream", guid("0000000C-0000-0000-C000-000000000046"), &[("Read", "p4p", "4"), ("Write", "p4p", "4"), ("Seek", "84p", "4"), ("SetSize", "8", "4"), ("CopyTo", "p8pp", "4"), ("Commit", "4", "4"), ("Revert", "", "4"), ("LockRegion", "884", "4"), ("UnlockRegion", "884", "4"), ("Stat", "p4", "4"), ("Clone", "p", "4")]),
+    ("IModalWindow", guid("B4DB1657-70D7-485E-8E3E-6FCB5A5C1802"), &[("Show", "p", "4")]),
+    ("IFileDialog", guid("42F85136-DB7E-439C-85F1-E4075D135FC8"), &[("Show", "p", "4"), ("SetFileTypes", "4p", "4"), ("SetFileTypeIndex", "4", "4"), ("GetFileTypeIndex", "p", "4"), ("Advise", "pp", "4"), ("Unadvise", "4", "4"), ("SetOptions", "4", "4"), ("GetOptions", "p", "4"), ("SetDefaultFolder", "p", "4"), ("SetFolder", "p", "4"), ("GetFolder", "p", "4"), ("GetCurrentSelection", "p", "4"), ("SetFileName", "p", "4"), ("GetFileName", "p", "4"), ("SetTitle", "p", "4"), ("SetOkButtonLabel", "p", "4"), ("SetFileNameLabel", "p", "4"), ("GetResult", "p", "4"), ("AddPlace", "p4", "4"), ("SetDefaultExtension", "p", "4"), ("Close", "4", "4"), ("SetClientGuid", "p", "4"), ("ClearClientData", "", "4"), ("SetFilter", "p", "4")]),
+    ("IFileOpenDialog", guid("D57C7288-D4AD-4768-BE02-9D969532D960"), &[("Show", "p", "4"), ("SetFileTypes", "4p", "4"), ("SetFileTypeIndex", "4", "4"), ("GetFileTypeIndex", "p", "4"), ("Advise", "pp", "4"), ("Unadvise", "4", "4"), ("SetOptions", "4", "4"), ("GetOptions", "p", "4"), ("SetDefaultFolder", "p", "4"), ("SetFolder", "p", "4"), ("GetFolder", "p", "4"), ("GetCurrentSelection", "p", "4"), ("SetFileName", "p", "4"), ("GetFileName", "p", "4"), ("SetTitle", "p", "4"), ("SetOkButtonLabel", "p", "4"), ("SetFileNameLabel", "p", "4"), ("GetResult", "p", "4"), ("AddPlace", "p4", "4"), ("SetDefaultExtension", "p", "4"), ("Close", "4", "4"), ("SetClientGuid", "p", "4"), ("ClearClientData", "", "4"), ("SetFilter", "p", "4"), ("GetResults", "p", "4"), ("GetSelectedItems", "p", "4")]),
+    ("IFileSaveDialog", guid("84BCCD23-5FDE-4CDB-AEA4-AF64B83D78AB"), &[("Show", "p", "4"), ("SetFileTypes", "4p", "4"), ("SetFileTypeIndex", "4", "4"), ("GetFileTypeIndex", "p", "4"), ("Advise", "pp", "4"), ("Unadvise", "4", "4"), ("SetOptions", "4", "4"), ("GetOptions", "p", "4"), ("SetDefaultFolder", "p", "4"), ("SetFolder", "p", "4"), ("GetFolder", "p", "4"), ("GetCurrentSelection", "p", "4"), ("SetFileName", "p", "4"), ("GetFileName", "p", "4"), ("SetTitle", "p", "4"), ("SetOkButtonLabel", "p", "4"), ("SetFileNameLabel", "p", "4"), ("GetResult", "p", "4"), ("AddPlace", "p4", "4"), ("SetDefaultExtension", "p", "4"), ("Close", "4", "4"), ("SetClientGuid", "p", "4"), ("ClearClientData", "", "4"), ("SetFilter", "p", "4"), ("SetSaveAsItem", "p", "4"), ("SetProperties", "p", "4"), ("SetCollectedProperties", "p4", "4"), ("GetProperties", "p", "4"), ("ApplyProperties", "pppp", "4")]),
+    ("IFileDialogCustomize", guid("E6FDD21A-163F-4975-9C8C-A69F1BA37034"), &[("EnableOpenDropDown", "4", "4"), ("AddMenu", "4p", "4"), ("AddPushButton", "4p", "4"), ("AddComboBox", "4", "4"), ("AddRadioButtonList", "4", "4"), ("AddCheckButton", "4p4", "4"), ("AddEditBox", "4p", "4"), ("AddSeparator", "4", "4"), ("AddText", "4p", "4"), ("SetControlLabel", "4p", "4"), ("GetControlState", "4p", "4"), ("SetControlState", "44", "4"), ("GetEditBoxText", "4p", "4"), ("SetEditBoxText", "4p", "4"), ("GetCheckButtonState", "4p", "4"), ("SetCheckButtonState", "44", "4"), ("AddControlItem", "44p", "4"), ("RemoveControlItem", "44", "4"), ("RemoveAllControlItems", "4", "4"), ("GetControlItemState", "44p", "4"), ("SetControlItemState", "444", "4"), ("GetSelectedControlItem", "4p", "4"), ("SetSelectedControlItem", "44", "4"), ("StartVisualGroup", "4p", "4"), ("EndVisualGroup", "", "4"), ("MakeProminent", "4", "4"), ("SetControlItemText", "44p", "4")]),
+    ("IShellItem", guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), &[("BindToHandler", "pppp", "4"), ("GetParent", "p", "4"), ("GetDisplayName", "4p", "4"), ("GetAttributes", "4p", "4"), ("Compare", "p4p", "4")]),
+    ("IShellItemArray", guid("B63EA76D-1F85-456F-A19C-48159EFA858B"), &[("BindToHandler", "pppp", "4"), ("GetPropertyStore", "4pp", "4"), ("GetPropertyDescriptionList", "ppp", "4"), ("GetAttributes", "44p", "4"), ("GetCount", "p", "4"), ("GetItemAt", "4p", "4"), ("EnumItems", "p", "4")]),
 ];
 
 pub const IID_IClassFactory: Guid = guid("00000001-0000-0000-C000-000000000046");
@@ -1288,6 +1300,15 @@ pub const IID_IPersistFile: Guid = guid("0000010B-0000-0000-C000-000000000046");
 pub const IID_IPersist: Guid = guid("0000010C-0000-0000-C000-000000000046");
 pub const IID_IDataObject: Guid = guid("0000010E-0000-0000-C000-000000000046");
 pub const IID_IEnumFORMATETC: Guid = guid("00000103-0000-0000-C000-000000000046");
+pub const IID_ISequentialStream: Guid = guid("0C733A30-2A1C-11CE-ADE5-00AA0044773D");
+pub const IID_IStream: Guid = guid("0000000C-0000-0000-C000-000000000046");
+pub const IID_IModalWindow: Guid = guid("B4DB1657-70D7-485E-8E3E-6FCB5A5C1802");
+pub const IID_IFileDialog: Guid = guid("42F85136-DB7E-439C-85F1-E4075D135FC8");
+pub const IID_IFileOpenDialog: Guid = guid("D57C7288-D4AD-4768-BE02-9D969532D960");
+pub const IID_IFileSaveDialog: Guid = guid("84BCCD23-5FDE-4CDB-AEA4-AF64B83D78AB");
+pub const IID_IFileDialogCustomize: Guid = guid("E6FDD21A-163F-4975-9C8C-A69F1BA37034");
+pub const IID_IShellItem: Guid = guid("43826D1E-E718-42EE-BC55-A1E261C37BFE");
+pub const IID_IShellItemArray: Guid = guid("B63EA76D-1F85-456F-A19C-48159EFA858B");
 
 /// Where a function of the program's objects is in its list.
 pub mod at {
@@ -1533,6 +1554,12 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("WINHTTP_CURRENT_USER_IE_PROXY_CONFIG", 32, 16, &[("fAutoDetect", 0, 0), ("lpszAutoConfigUrl", 8, 4), ("lpszProxy", 16, 8), ("lpszProxyBypass", 24, 12)]),
     ("WINHTTP_PROXY_INFO", 24, 12, &[("dwAccessType", 0, 0), ("lpszProxy", 8, 4), ("lpszProxyBypass", 16, 8)]),
     ("CRYPTPROTECT_PROMPTSTRUCT", 24, 16, &[("cbSize", 0, 0), ("dwPromptFlags", 4, 4), ("hwndApp", 8, 8), ("szPrompt", 16, 12)]),
+    ("STATSTG", 80, 72, &[("pwcsName", 0, 0), ("type", 8, 4), ("cbSize", 16, 8), ("mtime", 24, 16), ("ctime", 32, 24), ("atime", 40, 32), ("grfMode", 48, 40), ("grfLocksSupported", 52, 44), ("clsid", 56, 48), ("grfStateBits", 72, 64), ("reserved", 76, 68)]),
+    ("TASKDIALOGCONFIG", 160, 96, &[("cbSize", 0, 0), ("hwndParent", 4, 4), ("hInstance", 12, 8), ("dwFlags", 20, 12), ("dwCommonButtons", 24, 16), ("pszWindowTitle", 28, 20), ("Anonymous1", 36, 24), ("pszMainInstruction", 44, 28), ("pszContent", 52, 32), ("cButtons", 60, 36), ("pButtons", 64, 40), ("nDefaultButton", 72, 44), ("cRadioButtons", 76, 48), ("pRadioButtons", 80, 52), ("nDefaultRadioButton", 88, 56), ("pszVerificationText", 92, 60), ("pszExpandedInformation", 100, 64), ("pszExpandedControlText", 108, 68), ("pszCollapsedControlText", 116, 72), ("Anonymous2", 124, 76), ("pszFooter", 132, 80), ("pfCallback", 140, 84), ("lpCallbackData", 148, 88), ("cxWidth", 156, 92)]),
+    ("TASKDIALOG_BUTTON", 12, 8, &[("nButtonID", 0, 0), ("pszButtonText", 4, 4)]),
+    ("MODULEENTRY32", 568, 548, &[("dwSize", 0, 0), ("th32ModuleID", 4, 4), ("th32ProcessID", 8, 8), ("GlblcntUsage", 12, 12), ("ProccntUsage", 16, 16), ("modBaseAddr", 24, 20), ("modBaseSize", 32, 24), ("hModule", 40, 28), ("szModule", 48, 32), ("szExePath", 304, 288)]),
+    ("MODULEENTRY32W", 1080, 1064, &[("dwSize", 0, 0), ("th32ModuleID", 4, 4), ("th32ProcessID", 8, 8), ("GlblcntUsage", 12, 12), ("ProccntUsage", 16, 16), ("modBaseAddr", 24, 20), ("modBaseSize", 32, 24), ("hModule", 40, 28), ("szModule", 48, 32), ("szExePath", 560, 544)]),
+    ("THREADENTRY32", 28, 28, &[("dwSize", 0, 0), ("cntUsage", 4, 4), ("th32ThreadID", 8, 8), ("th32OwnerProcessID", 12, 12), ("tpBasePri", 16, 16), ("tpDeltaPri", 20, 20), ("dwFlags", 24, 24)]),
 ];
 
 /// The numbers of the parts of windows (comctl32).

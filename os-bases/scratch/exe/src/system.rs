@@ -209,7 +209,7 @@ unsafe fn said(how: &str, t: *const k32::Parts, to: *mut u16, n: i32) -> i32 { l
 
 win! {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle { if !alive(pid) { set_error(err::PARAMETER); return 0 } if !ours(pid) && !(access & !0x10_1000 == 0 && outside(pid)) { set_error(err::DENIED); return 0 } k32::add(Thing::Other(Box::new(Someone(pid)))) }
-    fn CreateToolhelp32Snapshot(what: u32, pid: u32) -> Handle { if what & 2 == 0 { set_error(facts::ERROR_NOT_SUPPORTED); return BAD } k32::add(Thing::Other(Box::new(Shots(Mutex::new((everybody(), 0)))))) }
+    fn CreateToolhelp32Snapshot(what: u32, pid: u32) -> Handle { if what & 0x1e == 0 { set_error(facts::ERROR_NOT_SUPPORTED); return BAD } k32::add(Thing::Other(Box::new(Shots(Mutex::new((everybody(), 0)))))) }
     fn Process32First(h: Handle, to: *mut u8) -> i32 { shot(h, to, true, false) }
     fn Process32Next(h: Handle, to: *mut u8) -> i32 { shot(h, to, false, false) }
     fn Process32FirstW(h: Handle, to: *mut u8) -> i32 { shot(h, to, true, true) }

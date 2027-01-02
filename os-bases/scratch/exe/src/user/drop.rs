@@ -76,7 +76,7 @@ face! { KINDS for Kinds: [IID_IEnumFORMATETC] {
 } }
 
 #[cfg(test)]
-pub fn tables() -> [(&'static [&'static str], &'static com::Table); 2] { [(&[], &GIVEN), (&[], &KINDS)] }
+pub fn tables() -> [(&'static [&'static str], &'static com::Table); 3] { [(&[], &GIVEN), (&[], &KINDS), (&[], &COPIED)] }
 
 // ---- over our windows
 /// What the desktop says about something that's dragged over one of our windows. In: what its forms are called, what may happen to it, and whether it's out of this program.
@@ -183,7 +183,51 @@ unsafe fn piece(data: usize, kind: u32) -> Option<Vec<u8>> {
     v
 }
 
+/// What's copied now, as a program asks for it through an object (OleGetClipboard). Each piece that's given is the program's own.
+struct Copied;
+face! { COPIED for Copied: [IID_IDataObject] {
+    fn GetData(me, f: usize, to: usize) -> Hr {
+        if f == 0 || to == 0 { return ARGUMENT }
+        std::ptr::write_bytes(to as *mut u8, 0, 3 * long());
+        let m = wanted(f).map_or(0, |k| clip::data(k));
+        if m == 0 { return NOT_THIS }
+        *(to as *mut u32) = 1;
+        set_word(to + long(), super::res::heap_copy(std::slice::from_raw_parts(m as *const u8, k32::GlobalSize(m))));
+        OK
+    }
+    fn GetDataHere(me, f: usize, to: usize) -> Hr { NOT_THIS }
+    fn QueryGetData(me, f: usize) -> Hr { if f != 0 && wanted(f).is_some_and(|k| clip::formats().contains(&k)) { OK } else { NOT_THIS } }
+    fn GetCanonicalFormatEtc(me, f: usize, to: usize) -> Hr { if to != 0 { set_word(to + long(), 0); } NOT_DONE }
+    fn SetData(me, f: usize, m: usize, its: i32) -> Hr { NOT_DONE }
+    fn EnumFormatEtc(me, way: u32, out: *mut usize) -> Hr { *out = 0; if way != 1 { return NOT_DONE } *out = com::make(Kinds(Arc::new(clip::formats().into_iter().filter(|k| *k != 2).collect()), Mutex::new(0)), [&KINDS]).given(0); OK }
+    fn DAdvise(me, f: usize, how: u32, to: usize, n: *mut u32) -> Hr { bad(0x8004_0003) }
+    fn DUnadvise(me, n: u32) -> Hr { bad(0x8004_0003) }
+    fn EnumDAdvise(me, out: *mut usize) -> Hr { *out = 0; bad(0x8004_0003) }
+} }
+/// What a program copied as an object, and which copying that was.
+static LENT: Lock<Option<(Theirs, u32)>> = Lock::new(None);
+
 win! {
+    fn OleGetClipboard(out: *mut usize) -> Hr { *out = com::make(Copied, [&COPIED]).given(0); OK }
+    // (everything it has is taken now: then nobody has to come back for it, also when the program is gone)
+    fn OleSetClipboard(p: usize) -> Hr {
+        let mut kinds = Vec::new();
+        if p != 0 {
+            let all = Low::room(8);
+            if ask!(p, 8, (u32, usize) -> Hr, 1, all.at()) == OK && word(all.at()) != 0 {
+                let (e, f) = (word(all.at()), Low::room(format_len()));
+                while kinds.len() < 64 && ask!(e, 3, (u32, usize, usize) -> Hr, 1, f.at(), 0) == OK { let k = *(f.at() as *const u16) as u32; if !kinds.contains(&k) { kinds.push(k); } }
+                ask!(e, 2, () -> u32,);
+            } else { kinds = [FILES, WIDE, TEXT, DIB].into_iter().filter(|k| has(p, *k)).collect(); }
+        }
+        let got = kinds.into_iter().filter_map(|k| Some((k, piece(p, k)?))).collect();
+        clip::put_all(got);
+        let was = { let now = Theirs::keep(p).map(|t| (t, clip::GetClipboardSequenceNumber())); std::mem::replace(&mut *LENT.lock(), now) };
+        drop(was);
+        OK
+    }
+    fn OleIsCurrentClipboard(p: usize) -> Hr { let l = LENT.lock(); if l.as_ref().is_some_and(|l| l.0.at() == p && l.1 == clip::GetClipboardSequenceNumber()) { OK } else { NO } }
+    fn OleFlushClipboard() -> Hr { let was = LENT.lock().take(); drop(was); OK }
     fn OleInitialize(x: usize) -> Hr { com::CoInitializeEx(x, 2) }
     fn OleUninitialize() { com::CoUninitialize() }
     fn RegisterDragDrop(h: usize, to: usize) -> Hr { if !exists(h) { return bad(0x8004_0102) } if takes(h) { return LISTED } match Theirs::keep(to) { Some(t) => { TAKES.lock().push((h, Arc::new(t))); OK } None => ARGUMENT } }

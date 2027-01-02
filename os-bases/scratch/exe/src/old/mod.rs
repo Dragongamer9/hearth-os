@@ -279,8 +279,11 @@ fn way(name: &str) -> Option<Way> {
 /// Old programs often ask by number.
 pub fn by_number(dll: &str, n: u16) -> Option<&'static str> {
     let list: &[(u16, &str)] = match dll {
-        "comctl32" => &[(6, "CreateStatusWindowA"), (17, "InitCommonControls"), (380, "LoadIconMetric"), (381, "LoadIconWithScaleDown"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc")],
+        "comctl32" => &[(6, "CreateStatusWindowA"), (8, "CreateMappedBitmap"), (344, "TaskDialog"), (345, "TaskDialogIndirect"), (17, "InitCommonControls"), (380, "LoadIconMetric"), (381, "LoadIconWithScaleDown"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc")],
         "ws2_32" => &[(1, "accept"), (2, "bind"), (3, "closesocket"), (4, "connect"), (5, "getpeername"), (6, "getsockname"), (7, "getsockopt"), (8, "htonl"), (9, "htons"), (10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa"), (13, "listen"), (14, "ntohl"), (15, "ntohs"), (16, "recv"), (17, "recvfrom"), (18, "select"), (19, "send"), (20, "sendto"), (21, "setsockopt"), (22, "shutdown"), (23, "socket"), (51, "gethostbyaddr"), (52, "gethostbyname"), (53, "getprotobyname"), (54, "getprotobynumber"), (55, "getservbyname"), (56, "getservbyport"), (57, "gethostname"), (111, "WSAGetLastError"), (112, "WSASetLastError"), (115, "WSAStartup"), (116, "WSACleanup"), (151, "__WSAFDIsSet")],
+        // (general knowledge, from Microsoft's pages and from what programs that use them do with them: no list of Microsoft's has these)
+        "shlwapi" => &[(12, "SHCreateMemStream")],
+        "shell32" => &[(155, "ILFree"), (165, "SHCreateDirectory"), (180, "SHGetNewLinkInfoW"), (190, "ILCreateFromPathW")],
         _ => &[],
     };
     list.iter().find(|x| x.0 == n).map(|x| x.1).or_else(|| crate::com::numbered(dll, n))

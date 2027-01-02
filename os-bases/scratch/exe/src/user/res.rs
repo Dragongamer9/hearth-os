@@ -61,6 +61,8 @@ pub fn string(m: usize, id: u32) -> Option<&'static [u16]> {
 pub struct Pic { pub bits: Arc<Bits>, pub x: i32, pub y: i32, pointer: bool, from: Option<(usize, Named)>, std: u16 }
 static PICS: Mutex<Option<(usize, HashMap<usize, Pic>)>> = Mutex::new(None);
 fn add(p: Pic) -> usize { let mut a = PICS.lock().unwrap(); let (n, m) = a.get_or_insert_with(|| (0x0200_0000, HashMap::new())); *n += 4; m.insert(*n, p); *n }
+/// A pointer out of one, and where in it the mouse is.
+pub fn pointer_from(b: Arc<Bits>, x: i32, y: i32) -> usize { add(Pic { bits: b, x, y, pointer: true, from: None, std: 0 }) }
 /// An icon out of a picture that's ready.
 pub fn from_bits(b: Arc<Bits>) -> usize { add(Pic { bits: b, x: 0, y: 0, pointer: false, from: None, std: 0 }) }
 /// Standard pointers and icons are known by their number.

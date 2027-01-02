@@ -27,8 +27,12 @@ pub unsafe fn dropped(h: usize) -> Vec<String> {
 }
 
 // ---- the desktop's own window to open and save
-struct Ask { save: bool, folder: bool, many: bool, title: String, name: String, at: Option<PathBuf>, kinds: Vec<(String, Vec<String>)>, kind: usize }
-struct Got { files: Vec<PathBuf>, kind: Option<usize> }
+#[derive(Default)]
+pub struct Ask { pub save: bool, pub folder: bool, pub many: bool, pub title: String, pub name: String, pub at: Option<PathBuf>, pub kinds: Vec<(String, Vec<String>)>, pub kind: usize, pub more: Vec<Choice> }
+pub struct Got { pub files: Vec<PathBuf>, pub kind: Option<usize>, pub more: Vec<(u32, String)> }
+/// Something a program adds to the window: a box to tick, or a list with the row that's picked. (neither: only a text, which what comes next goes by)
+#[derive(Clone)]
+pub struct Choice { pub id: u32, pub text: String, pub ticked: Option<bool>, pub list: bool, pub rows: Vec<(u32, String)>, pub on: u32, pub state: u32 }
 
 fn ask(a: &Ask) -> zbus::Result<Option<Got>> {
     use zbus::zvariant::{OwnedValue, Value};
@@ -50,6 +54,17 @@ fn ask(a: &Ask) -> zbus::Result<Option<Got>> {
     let filters: Vec<(String, Vec<(u32, String)>)> = a.kinds.iter().map(|k| (k.0.clone(), k.1.iter().map(|p| (0u32, p.clone())).collect())).collect();
     if let Some(f) = filters.get(a.kind) { o.insert("current_filter", Value::from(f.clone())); }
     if !filters.is_empty() { o.insert("filters", Value::from(filters.clone())); }
+    let (mut more, mut label): (Vec<(String, String, Vec<(String, String)>, String)>, String) = (Vec::new(), String::new());
+    for c in &a.more {
+        let plain = c.text.replace('&', "");
+        match c.ticked {
+            Some(t) if c.state & 2 != 0 => more.push((c.id.to_string(), plain, Vec::new(), t.to_string())),
+            None if c.list && c.state & 2 != 0 && !c.rows.is_empty() => more.push((c.id.to_string(), if plain.is_empty() { std::mem::take(&mut label) } else { plain }, c.rows.iter().map(|r| (r.0.to_string(), r.1.replace('&', ""))).collect(), c.on.to_string())),
+            None if !c.list => label = plain,
+            _ => {}
+        }
+    }
+    if !more.is_empty() { o.insert("choices", Value::from(more)); }
     let chooser = zbus::blocking::Proxy::new(&c, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser")?;
     chooser.call_method(if a.save { "SaveFile" } else { "OpenFile" }, &("", a.title.as_str(), o))?;
     let Some(m) = answers.next() else { return Ok(None) };
@@ -57,10 +72,11 @@ fn ask(a: &Ask) -> zbus::Result<Option<Got>> {
     if how != 0 { return Ok(None) }
     let uris: Vec<String> = r.remove("uris").and_then(|v| v.try_into().ok()).unwrap_or_default();
     let kind = r.remove("current_filter").and_then(|v| <(String, Vec<(u32, String)>)>::try_from(v).ok()).and_then(|k| filters.iter().position(|f| *f == k));
-    Ok(Some(Got { files: user::desk::from_list(&uris.join("\n")), kind }))
+    let more = r.remove("choices").and_then(|v| <Vec<(String, String)>>::try_from(v).ok()).unwrap_or_default().into_iter().filter_map(|(n, v)| Some((n.parse().ok()?, v))).collect();
+    Ok(Some(Got { files: user::desk::from_list(&uris.join("\n")), kind, more }))
 }
 /// Asks while the program's windows go on being painted; the one that asks waits.
-unsafe fn ask_for(owner: usize, a: Ask) -> Option<Got> {
+pub unsafe fn ask_for(owner: usize, a: Ask) -> Option<Got> {
     let owner = if user::exists(owner) { user::top_of(owner) } else { 0 };
     let on = owner != 0 && user::w(owner, |w| w.style & WS_DISABLED == 0).unwrap_or(false);
     let had = user::us(|u| u.focus);
@@ -92,7 +108,7 @@ unsafe fn file_name(p: *mut u8, save: bool, two: bool) -> i32 {
     let whole = if name.is_empty() { None } else { Some(path::real(&name)) };
     let at = whole.as_ref().filter(|_| name.contains(['\\', '/', ':'])).and_then(|w| w.parent().map(PathBuf::from)).filter(|p| p.is_dir()).or_else(|| (!folder.is_empty()).then(|| path::real(&folder)).filter(|p| p.is_dir())).or_else(|| std::env::current_dir().ok());
     let many = f & 0x200 != 0 && !save;
-    let a = Ask { save, folder: false, many, title: if title.is_empty() { if save { "Save as" } else { "Open" }.into() } else { title }, name: whole.and_then(|w| w.file_name().map(|n| n.to_string_lossy().into_owned())).filter(|n| !n.contains('*')).unwrap_or_default(), at, kind: (d(44).max(1) - 1) as usize, kinds };
+    let a = Ask { save, folder: false, many, title: if title.is_empty() { if save { "Save as" } else { "Open" }.into() } else { title }, name: whole.and_then(|w| w.file_name().map(|n| n.to_string_lossy().into_owned())).filter(|n| !n.contains('*')).unwrap_or_default(), at, kind: (d(44).max(1) - 1) as usize, kinds, ..Ask::default() };
     let patterns: Vec<Vec<String>> = a.kinds.iter().map(|k| k.1.clone()).collect();
     let Some(g) = ask_for(q(8), a) else { return 0 };
     if g.files.is_empty() { return 0 }
@@ -119,13 +135,15 @@ unsafe fn file_name(p: *mut u8, save: bool, two: bool) -> i32 {
 unsafe fn folder(p: *const u8, two: bool) -> usize {
     let q = |o: usize| *(p.add(o) as *const usize);
     let title = if q(24) == 0 { String::new() } else if two { wide(q(24) as _) } else { narrow(q(24) as _) };
-    let a = Ask { save: false, folder: true, many: false, title: if title.is_empty() { "Choose a folder".into() } else { title }, name: String::new(), at: None, kinds: Vec::new(), kind: 0 };
+    let a = Ask { folder: true, title: if title.is_empty() { "Choose a folder".into() } else { title }, ..Ask::default() };
     let Some(f) = ask_for(q(0), a).and_then(|g| g.files.into_iter().next()) else { return 0 };
     let t = path::show(&f);
     let name = t.trim_end_matches('\\').rsplit('\\').next().unwrap_or("").to_string();
     if q(16) != 0 { if two { convert::put_most(&w(&name), q(16) as *mut u16, 260, true); } else { convert::put_most(name.as_bytes(), q(16) as *mut u8, 260, true); } }
     crate::links::ids(&t)
 }
+/// A program wants to print, and there's no printer: said in words, and as the number Windows has for that.
+pub unsafe fn no_printer(owner: usize) -> i32 { *FAULT.lock().unwrap() = 0x1008; dialog::say(owner, "Printing from Windows programs isn’t here yet.", "Print", 0x40); 0 }
 static FAULT: std::sync::Mutex<u32> = std::sync::Mutex::new(0);
 
 /// Opens something the way the desktop does: a program runs, a page or a file goes to what opens it.
