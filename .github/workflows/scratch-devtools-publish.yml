@@ -1,0 +1,27 @@
+# The Developer tools, published: a release of their own (never "latest") with what scratch-devtools.yml made and tried (RUN), and the sources of its
+# GNU parts beside it. What goes into the Store's list is kept with this run. A new version: change RUN and VERSION, on the owner's word.
+name: Brackhorn OS, the Developer tools published
+on:
+  push:
+    branches: ['hearth/devtools-publish']
+    paths: ['.github/workflows/scratch-devtools-publish.yml']
+permissions: { contents: write, actions: read }
+concurrency: { group: scratch-devtools-publish, cancel-in-progress: false }
+env: { RUN: "53218806111", VERSION: "1.0.1", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.path + " " + (.conclusion // "not finished")')"
+          [ "$said" = ".github/workflows/scratch-devtools.yml success" ] || { echo "::error::run $RUN is: $said"; exit 1; }
+          gh run download "$RUN" -n developer-tools -D got
+          tag="developer-tools-$VERSION"; f="developer-tools-$VERSION.tar.gz"; mkdir send; mv got/developer-tools.tar.gz "send/$f"
+          python3 os-bases/scratch/devtools/entry.py "$VERSION" "send/$f" "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$f" > entry.json
+          cd send; for u in gcc/gcc-13.3.0/gcc-13.3.0.tar.xz binutils/binutils-2.44.tar.xz glibc/glibc-2.39.tar.xz make/make-4.4.1.tar.gz; do curl -fsSL --retry 5 -o "source-$(basename "$u")" "https://mirrors.kernel.org/gnu/$u" || curl -fsSL --retry 5 -o "source-$(basename "$u")" "https://ftpmirror.gnu.org/gnu/$u"; done; cd ..
+          gh release create "$tag" send/* --target "$GITHUB_SHA" --latest=false --title "Brackhorn: Developer tools $VERSION" --notes "A C and C++ compiler, make, CMake, Ninja, pkg-config and the headers of the system's libraries."
+          python3 -c 'import json; print("::notice title=Entry::" + json.dumps(json.load(open("entry.json"))["part"]))'
+      - uses: actions/upload-artifact@v4
+        with: { name: entry, path: entry.json }
