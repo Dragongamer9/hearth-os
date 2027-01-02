@@ -1,6 +1,7 @@
 //! Drawing (gdi32): device contexts and what's picked into them. Pixels are in `draw.rs`, letters in `text.rs`.
 
 pub mod draw;
+pub mod kernel;
 pub mod region;
 pub mod text;
 
@@ -466,6 +467,11 @@ win! {
     fn CreateDCA(a: *const u8, b: *const u8, c: usize, e: usize) -> usize { if narrow(a).eq_ignore_ascii_case("display") { window_dc(0, true, None, false) } else { 0 } }
     fn CreateICW(a: *const u16, b: *const u16, c: usize, e: usize) -> usize { CreateDCW(a, b, c, e) }
     fn CreateICA(a: *const u8, b: *const u8, c: usize, e: usize) -> usize { CreateDCA(a, b, c, e) }
+    fn D3DKMTCreateDCFromMemory(p: usize) -> i32 { kernel::draw_into(p) }
+    fn D3DKMTDestroyDCFromMemory(p: usize) -> i32 { kernel::done(p) }
+    fn D3DKMTOpenAdapterFromLuid(p: usize) -> i32 { kernel::NO }
+    fn D3DKMTOpenAdapterFromGdiDisplayName(p: usize) -> i32 { kernel::NO }
+    fn D3DKMTOpenAdapterFromHdc(p: usize) -> i32 { kernel::NO }
     fn DeleteDC(h: usize) -> i32 { g(|g| g.dcs.remove(&h)).is_some() as i32 }
     fn SaveDC(h: usize) -> i32 { with(h, 0, |d| { let mut c = d.clone(); c.saved.clear(); d.saved.push(c); d.saved.len() as i32 }) }
     fn RestoreDC(h: usize, n: i32) -> i32 {

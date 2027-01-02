@@ -227,6 +227,18 @@ pub const DIERR_OBJECTNOTFOUND: Hr = 0x80070002u32 as i32;
 pub const DIERR_NOTBUFFERED: Hr = 0x80040207u32 as i32;
 pub const DIERR_OLDDIRECTINPUTVERSION: Hr = 0x8007047eu32 as i32;
 pub const DIERR_DEVICENOTREG: Hr = 0x80040154u32 as i32;
+pub const DIK_MUTE: u32 = 160;
+pub const DIK_VOLUMEDOWN: u32 = 174;
+pub const DIK_VOLUMEUP: u32 = 176;
+pub const STATUS_NOT_SUPPORTED: u32 = 3221225659;
+pub const STATUS_INVALID_PARAMETER: u32 = 3221225485;
+pub const D3DDDIFMT_R8G8B8: u32 = 20;
+pub const D3DDDIFMT_A8R8G8B8: u32 = 21;
+pub const D3DDDIFMT_X8R8G8B8: u32 = 22;
+pub const D3DDDIFMT_R5G6B5: u32 = 23;
+pub const D3DDDIFMT_X1R5G5B5: u32 = 24;
+pub const D3DDDIFMT_A1R5G5B5: u32 = 25;
+pub const D3DDDIFMT_P8: u32 = 41;
 pub const XINPUT_GAMEPAD_DPAD_UP: u32 = 1;
 pub const XINPUT_GAMEPAD_DPAD_DOWN: u32 = 2;
 pub const XINPUT_GAMEPAD_DPAD_LEFT: u32 = 4;
@@ -590,4 +602,6 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("SAFEARRAYBOUND", 8, 8, &[("cElements", 0, 0), ("lLbound", 4, 4)]),
     ("SAFEARRAY", 32, 24, &[("cDims", 0, 0), ("fFeatures", 2, 2), ("cbElements", 4, 4), ("cLocks", 8, 8), ("pvData", 16, 12), ("rgsabound", 24, 16)]),
     ("MULTI_QI", 24, 12, &[("pIID", 0, 0), ("pItf", 8, 4), ("hr", 16, 8)]),
+    ("D3DKMT_CREATEDCFROMMEMORY", 56, 36, &[("pMemory", 0, 0), ("Format", 8, 4), ("Width", 12, 8), ("Height", 16, 12), ("Pitch", 20, 16), ("hDeviceDc", 24, 20), ("pColorTable", 32, 24), ("hDc", 40, 28), ("hBitmap", 48, 32)]),
+    ("D3DKMT_DESTROYDCFROMMEMORY", 16, 8, &[("hDc", 0, 0), ("hBitmap", 8, 4)]),
 ];

@@ -212,6 +212,38 @@ def sketcher(h):
     p.end(7)
 
 
+def keys(h):
+    """DirectInput's keyboard and mouse, as a game has them."""
+    p = Program("keys.exe")
+    w = p.window("Keys and mouse")
+    if not w:
+        p.p.kill()
+        return
+    p.says("ready")
+    x, y = w["x"] + 100, w["y"] + 100
+    h(f"move {x} {y}", "wait 200", f"move {x + 40} {y - 25}", "wait 200")
+    p.says("moved 40 -25 0")
+    h("key a")
+    p.says("key 1e down\nkey 1e up")
+    p.says("rang")
+    h("hold shift", "wait 200")
+    p.says("held 2a yes")
+    h("key right", "let shift", "wait 200")
+    p.says("key cd down\nkey cd up\nkey 2a up")
+    p.says("held 2a no")
+    h("down", "wait 200", "up", "right", "wait 200")
+    p.says("button 0 down")
+    p.says("button 0 up\nbutton 1 down\nbutton 1 up")
+    h("wheel 1", "wait 200")
+    p.says("moved 40 -25 -120")
+    sway(f"[con_id={w['id']}]", "kill")
+    p.says("released 0 0")
+    p.says("ALL RIGHT")
+    if "WRONG" in p.said():
+        p.bad("it found something wrong")
+    p.end(77)
+
+
 def puttygen(h):
     """PuTTY's key maker: a real program, as its maker publishes it."""
     if not os.path.exists(f"{folder}/real/puttygen.exe"):
@@ -316,7 +348,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: keys(h), lambda: puttygen(h), lambda: putty(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

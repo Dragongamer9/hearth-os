@@ -31,6 +31,7 @@ pub fn now() -> u32 { unsafe { crate::k32::GetTickCount() } }
 fn now64() -> u64 { unsafe { crate::k32::GetTickCount64() } }
 
 pub fn raw(h: usize, r: Raw) {
+    crate::pad::heard::hear(h, &r);
     let Some(t) = w(h, |w| w.thread) else { return };
     queue(t).add(|q| {
         // (only where the mouse is now counts, not every step on the way)

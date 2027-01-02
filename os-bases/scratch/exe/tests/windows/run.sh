@@ -2,7 +2,7 @@
 # run.sh RUNNER HAND OUT   makes the programs, starts a desktop without a screen and uses them on it
 r=$1; hand=$2; out=$3; here=$(cd "$(dirname "$0")" && pwd); w=/tmp/windows; mkdir -p $w "$out"; g=x86_64-w64-mingw32; cd "$here"
 $g-gcc -O2 -o $w/first.exe first.c -lgdi32 && $g-gcc -O2 -o $w/draw.exe draw.c -lgdi32 -lmsimg32 && $g-windres sketcher.rc $w/sketcher.o && $g-gcc -O2 -mwindows -o $w/sketcher.exe sketcher.c $w/sketcher.o -lcomctl32 -lcomdlg32 -lgdi32 || exit 2
-python3 -I ../graphics/shaders.py $w/shaders.h && $g-gcc -O2 -w -I$w -o $w/game.exe game.c -ld3d11 -ldxgi -lopengl32 -lgdi32 || exit 2
+python3 -I ../graphics/shaders.py $w/shaders.h && $g-gcc -O2 -w -I$w -o $w/game.exe game.c -ld3d11 -ldxgi -lopengl32 -lgdi32 && $g-gcc -O2 -mwindows -o $w/keys.exe keys.c -ldinput8 -ldxguid || exit 2
 # DXVK's finished .dlls (zlib license), unchanged, as in the graphics job.
 mkdir -p $w/dlls; ( cd $w && curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/x64/*.dll dlls/ ) || exit 2
 for p in first draw sketcher; do echo "$p: $($r --can $w/$p.exe | tr '\n' ' ')"; done
