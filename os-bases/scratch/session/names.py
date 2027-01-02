@@ -72,6 +72,14 @@ same('brackhorn-write', 'hearth-write', '--version')
 same('brackhorn-fetch', 'hearthfetch', '--version')
 t = pc.run('hearth-log what')[0]
 check('how to use one is told by its new name', 'usage: brackhorn-log ' in t, t)
+# What they tell about themselves: our name, and their own new one.
+for c in ('brackhorn-time --help', 'brackhorn-time --version', 'brackhorn-office --help', 'brackhorn-office --version', 'brackhorn-fetch --help', 'brackhorn-fetch --version', 'brackhorn-text --help', 'brackhorn-player --help',
+          'brackhorn-photos --help', 'brackhorn-documents --help', 'brackhorn-tools --version', 'brackhorn-settings-app --help', 'brackhorn-settings-app --version', 'brackhorn-store-app --help', 'brackhorn-files-app --help',
+          'brackhorn-task-manager --help', 'brackhorn-notes-app --help', 'brackhorn-send-to-tv --help', 'brackhorn-link', 'brackhorn-win'):
+    t = pc.run(c, 30)[0]
+    check('%s says what it is' % c, c.split()[0] in t and not re.search(r'\bHearth\b|(?<![\w/.-])hearth-[a-z-]+(?![\w./-])', t), t[:400])
+t = pc.run('brackhorn-fetch --no-logo', 30)[0]
+check("the PC's summary has a row Brackhorn", re.search(r'^Brackhorn +Brackhorn', t, re.M) and 'Hearth' not in t, t)
 # The calendar is the clock's program, which looks at what it was called: its window is the calendar's.
 pc.run('cat > /tmp/window.sh <<"E"\nexport XDG_RUNTIME_DIR=$(ls -d /run/user/*/ | head -1); export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep -x "wayland-[0-9]*" | head -1) HOME=/tmp/window GDK_BACKEND=wayland\nmkdir -p $HOME; exec timeout 60 brackhorn-calendar\nE')
 who = pc.run('stat -c %U $(ls -d /run/user/*/ | head -1)')[0].strip()

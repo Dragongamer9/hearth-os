@@ -79,6 +79,8 @@ From hearth-init to your desktop, the way a normal system does it; nothing of th
   (`qt/life.sh`) run in `scratch-everyday.yml`, on the same built system.
 - **Our commands' names**: `names.list`. Each hearth-… and nimbus-… is brackhorn-… too (`parts.d/99-names.sh`, the last part: links, or a tiny program where the
   old name matters), Tab offers only the new ones (`session/names.bash`), and the log says them. The old ones are still the real ones. `tests.d/36-names.sh`.
+- **The name people read**: `brand.py` puts Brackhorn in, in the checkout. `test_words.py` (`tests.d/37-words.sh`) fails on a text that still says Hearth, but for a short list
+  with reasons; `test_kept_words.py`: what was saved under the old word goes on working. An app is built again when a word in it changes (`apps/app-keys.py`).
 - **bash** is `/bin/sh` and `/bin/bash` (nimbus-session and the helpers are written for it); brush stays as `brush`.
 
 ## Installing, updating and starting (the install part, Dec 23, 2026)

@@ -140,7 +140,9 @@ pub fn c_segs_to_path(segs: &[String], ctx: &Ctx) -> Res {
         if segs.len() == 1 {
             return Res::Path(page);
         }
-        match ctx.apps.iter().find(|a| !a.path.is_empty() && a.x86 == x86 && a.name.to_lowercase() == low[1]) {
+        // (our own folder is found by the name it had before too: somebody may have that path written down)
+        let has = |name: &str| ctx.apps.iter().find(|a| !a.path.is_empty() && a.x86 == x86 && a.name.to_lowercase() == name);
+        match has(&low[1]).or_else(|| if low[1] == "hearth" { has("brackhorn") } else { None }) {
             Some(a) => return Res::Path(join_path(&a.path, &segs[2..])),
             None => {
                 return Res::Error(format!("There's no “{}” in {}", segs[1], if x86 { "Program Files (x86)" } else { "Program Files" }));

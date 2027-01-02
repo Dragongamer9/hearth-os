@@ -1131,7 +1131,7 @@ def accounts_state(people):
         q = dict(p)
         try:
             pw = _pwd.getpwnam(p.get('name', ''))
-            q['account'] = pw.pw_gecos == 'Hearth home server person (sharing only)'
+            q['account'] = pw.pw_gecos.endswith(' home server person (sharing only)')
         except KeyError:
             q['account'] = False
         out.append(q)

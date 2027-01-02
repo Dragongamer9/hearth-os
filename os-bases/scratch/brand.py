@@ -25,27 +25,52 @@ ALONE = re.compile(r'''(["'`])Hearth\1''')
 READ = [(re.compile(r'''(["']-a["'], ?["'])Hearth(["'])'''), r'\1Brackhorn\2'), (re.compile(r'''(\btext: ["'])Hearth(["'])'''), r'\1Brackhorn\2')]
 
 
-# Said to people, in files where the same words are a name somewhere else: (file, as it is there, as it's read). One that's no longer there is told.
+# Files where "Hearth" alone in quotes is only read: a label, a name that stands in for a missing one, a row's title. What's saved and compared there is
+# the small word ("hearth"), which stays.
+SHOWN = re.compile(r"""(^|/)osk/hearth-osk\.js$|^hosts/hearthfetch/src/
+ |^hosts/hearth-(connect/src/(daemon|lib)|nearby/src/lib|photos/src/system|link/src/(discovery|family|pair|remote_settings|state))\.rs$
+ |^hosts/hearth-(disks/ui/index\.html|gaming/ui/mods\.js|tools/ui/logs\.html)$
+ |^hosts/hearth-ui/src/(app|studio|studio_model)\.rs$
+ |^hosts/hearth-ui/apps/(files/src/(drive|view)|g15/src/(app/view|service)|resmon/src/view|server/src/view|store/src/view|task-manager/src/(apps|devset|pages)|settings/src/(frame|registry|cats/.*))\.rs$
+ |^hosts/linux/desktop/(layouts|shell/lock-screens)/hearth\.json$|^hosts/linux/desktop/theme/palettes\.json$
+ |^hosts/linux/desktop/shell/(AppBlocksEditor|AppMenuPicker|BarDockEdit|Clipboard|DeskState|DesktopMenu|DeviceSettings|FileManager|Notifications|RadialMenu|ServerDash|SetAppearance|SetDesktopLayout|SetHotspot|SetSounds|SetUpdates|SigninSplash|TaskManagerView)\.qml$
+ |^hosts/linux/desktop/shell/(app-blocks|blocks|drive-paths|firehold|polkit-actions|quick|settings-pages)\.js$
+ |^hosts/linux/desktop/shell/hearth(-resmon|-settings-values|-stale-launchers|-tasks|_reliability|_tasks_base)(\.py)?$
+ |^hosts/decky-hearth-eras/src/model\.ts$|^hosts/linux/session/nimbus-session$
+ |^os/system_files/usr/share/hearth/greeter/(greeter-info|Login\.qml)$|^os/system_files/usr/libexec/nimbus/hearth-(admin|signin-setup\.py|home-server-helper)$""", re.X)
+
+# The same in files where those words are a name somewhere else, and words the rules above can't see: (file, as it is there, as it's read). One that's no
+# longer there is told.
 THERE = [
-    ('os/system_files/usr/share/hearth/greeter/greeter-info', "'name': 'Hearth', 'sub'", "'name': 'Brackhorn', 'sub'"),
-    ('os/system_files/usr/share/hearth/greeter/Login.qml', 'root.session.name : "Hearth"', 'root.session.name : "Brackhorn"'),
-    ('os/system_files/usr/libexec/nimbus/hearth-home-server-helper', "socket.gethostname() or 'Hearth'", "socket.gethostname() or 'Brackhorn'"),
-    ('os/system_files/usr/libexec/nimbus/hearth-home-server-helper', "        host = 'Hearth'", "        host = 'Brackhorn'"),
-    ('hosts/linux/session/nimbus-session', '--who="Hearth"', '--who="Brackhorn"'),
     ('hosts/linux/desktop/labwc/autostart', 'notify-send -u critical "Hearth"', 'notify-send -u critical "Brackhorn"'),
     ('hosts/linux/desktop/labwc/menu.xml', 'label="Hearth"', 'label="Brackhorn"'),
+    ('hosts/hearth-core/src/desktop_icons.rs', 'with Hearth\\nIcon', 'with Brackhorn\\nIcon'),
+    ('hosts/linux/desktop/shell/hearth-winapps', 'through Hearth\\n', 'through Brackhorn\\n'),
+    ('hosts/hearth-files-rs/src/files.rs', '"key": "system", "name": "Hearth"', '"key": "system", "name": "Brackhorn"'),
+    ('hosts/linux/desktop/shell/hearth-files', "'key': 'system', 'name': 'Hearth'", "'key': 'system', 'name': 'Brackhorn'"),
+    ('hosts/hearth-ui/apps/store/src/w11.rs', '"Hearth\\nparts"', '"Brackhorn\\nparts"'),
+    ('hosts/hearth-tools/ui/logs.html', 'No Hearth logs yet', 'No Brackhorn logs yet'),
+    ('hosts/hearth-core/src/bridge.rs', '"title": "Hearth", "app": "hearth"', '"title": "Brackhorn", "app": "hearth"'),
+    ('hosts/hearth-rs/src/gamemode.rs', '{ "Hearth".to_string() }', '{ "Brackhorn".to_string() }'),
+    ('hosts/linux/session/install-session.sh', '\\"Hearth\\"', '\\"Brackhorn\\"'),
+    ('hosts/decky-hearth-look/defaults/hearth-classic.css', 'content:"Hearth"', 'content:"Brackhorn"'),
 ]
 # The commands people type have their new names beside the old ones (names.list, parts.d/99-names.sh): how to use one is told with the new name.
-TYPED = re.compile(r'^(os/system_files/usr/bin/|os-bases/scratch/(init/src/bin|services/hearth-sys/src|programs/handy/src|games|keyring/src)/)')
-USAGE = re.compile(r'(?<=usage: )(?:hearth|nimbus)-[a-z][a-z-]*')
+TYPED = re.compile(r'^(os/system_files/usr/bin/|hosts/(hearth-[a-z-]+|hearthfetch)/(apps/[a-z0-9-]+/)?src/|os-bases/scratch/(init/src/bin|services/hearth-sys/src|programs/handy/src|games|keyring/src)/)')
+USAGE = re.compile(r'(?<=usage: )(?:hearth|nimbus)-[a-z][a-z-]*(?![\w.])')
 HELP = re.compile(r'\A(#![^\n]*python[^\n]*\n""")(.*?)(""")', re.S)      # (what these print as their help)
 OURS = re.compile(r'(?m)^( {2,}|)((?:hearth|nimbus)-[a-z][a-z-]*)(?=[ :\n])')
+
+# (a Rust program's: its help text, and the name it says with its version)
+TELLS = re.compile(r'(const (?:USAGE|HELP): &str = ")((?:[^"\\]|\\.)*)(")')
+CALLS = re.compile(r'(?<![\w/.@-])(hearth-[a-z][a-z0-9-]*|hearthfetch)(?![\w/]|-|\.\w)')
+VERSION = re.compile(r'(println!\("|handle_cli\(\s*")(hearth-[a-z][a-z0-9-]*|hearthfetch)(?= \{\}", env!\("CARGO_PKG_VERSION|",)')
 
 
 def new_name(old):
     with open(os.path.join(HERE, 'names.list'), encoding='utf-8') as f:
         words = [x.split() for x in f if x.strip() and x[0] != '#']
-    what = old.split('-', 1)[1]
+    what = old.split('-', 1)[-1]
     if ['theirs', what] in words:
         return old
     return next((w[2] for w in words if w[0] == 'name' and w[1] == old), 'brackhorn-' + what)
@@ -55,11 +80,16 @@ def said_here(file, text):
     """What's only read in this one file."""
     for f, was, now in THERE:
         if f == file:
-            if was not in text:
+            if was not in text and now not in text:
                 print('brand: %s no longer says %s' % (f, was), file=sys.stderr)
             text = text.replace(was, now)
+    if SHOWN.search(file):
+        text = ALONE.sub(r'\1Brackhorn\1', text)
     if TYPED.search(file):
         text = USAGE.sub(lambda m: new_name(m.group(0)), text)
+        if file.endswith('.rs'):
+            text = TELLS.sub(lambda m: m.group(1) + CALLS.sub(lambda c: new_name(c.group(1)), m.group(2)) + m.group(3), text)
+            text = VERSION.sub(lambda m: m.group(1) + new_name(m.group(2)), text)
         if file.startswith('os/system_files/usr/bin/'):
             text = HELP.sub(lambda m: m.group(1) + OURS.sub(lambda c: c.group(1) + new_name(c.group(2)), m.group(2)) + m.group(3), text)
     return text

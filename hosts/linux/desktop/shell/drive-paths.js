@@ -59,7 +59,9 @@ function cSegsToPath(segs, ctx) {
         const x86 = low[0] === "program files (x86)";
         const page = C_ROOT + "/" + (x86 ? "Program Files (x86)" : "Program Files");
         if (segs.length === 1) return { path: page };
-        const a = (c.apps || []).find(x => x && x.path && !!x.x86 === x86 && String(x.name).toLowerCase() === low[1]);
+        const has = name => (c.apps || []).find(x => x && x.path && !!x.x86 === x86 && String(x.name).toLowerCase() === name);
+        // (our own folder is found by the name it had before too)
+        const a = has(low[1]) || (low[1] === "hearth" ? has("brackhorn") : undefined);
         if (!a) return { error: "There's no “" + segs[1] + "” in " + (x86 ? "Program Files (x86)" : "Program Files") };
         return { path: joinPath(a.path, segs.slice(2)) };
     }

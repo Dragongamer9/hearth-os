@@ -261,8 +261,8 @@ def restore_events(points):
         if not ts:
             continue
         title, kind = p.get('title') or '', p.get('kind')
-        if kind == 'update' and re.match(r'^Hearth \S+$', title):
-            out.append({'cat': 'info', 't': title.replace('Hearth ', 'Hearth updated to ', 1), 's': 'A restore point was made: "%s"' % title,
+        if kind == 'update' and re.match(r'^(?:Heart[h]|Brackhorn) \S+$', title):
+            out.append({'cat': 'info', 't': 'Hearth updated to ' + title.split(' ', 1)[1], 's': 'A restore point was made: "%s"' % title,
                         'time': int(ts), 'detail': 'Restore point %s' % p.get('id')})
         elif title.startswith('Before restoring'):
             out.append({'cat': 'info', 't': 'System Restore was used', 's': 'Today\'s settings were kept first: "%s"' % title,

@@ -1592,6 +1592,7 @@ def state_write(path, data):
 PERSON_RE = re.compile(r'^[a-z][a-z0-9_-]{1,23}$')
 PERSON_GROUP = 'hearth-share'
 PERSON_GECOS = 'Hearth home server person (sharing only)'
+PERSON_GECOSES = tuple(n + ' home server person (sharing only)' for n in ('Heart' + 'h', 'Brackhorn'))     # (one made under either name is ours)
 PERSON_RESERVED = {'root', 'admin', 'administrator', 'nobody', 'guest', 'daemon', 'bin', 'sys', 'sync', 'games', 'man', 'lp',
                    'mail', 'news', 'uucp', 'proxy', 'www-data', 'backup', 'list', 'irc', 'gnats', 'samba', 'smb', 'everyone',
                    'users', 'wheel', 'sudo', 'adm', 'systemd', 'messagebus', 'polkitd', 'sddm', 'gdm', 'steam', 'hearth', 'nimbus',
@@ -1610,7 +1611,7 @@ def getpw(name):
 def is_person(name):
     """A Hearth person: an account Hearth made (its comment, no login shell, not root)."""
     pw = getpw(name)
-    return bool(pw and pw.pw_uid != 0 and pw.pw_gecos == PERSON_GECOS and pw.pw_shell in NOLOGIN)
+    return bool(pw and pw.pw_uid != 0 and pw.pw_gecos in PERSON_GECOSES and pw.pw_shell in NOLOGIN)
 
 
 def person_problem(name, owner):
@@ -1695,7 +1696,7 @@ def hearth_people():
     out = set()
     try:
         for pw in pwd.getpwall():
-            if pw.pw_gecos == PERSON_GECOS and pw.pw_shell in NOLOGIN and pw.pw_uid != 0 and PERSON_RE.fullmatch(pw.pw_name):
+            if pw.pw_gecos in PERSON_GECOSES and pw.pw_shell in NOLOGIN and pw.pw_uid != 0 and PERSON_RE.fullmatch(pw.pw_name):
                 out.add(pw.pw_name)
     except OSError:
         pass

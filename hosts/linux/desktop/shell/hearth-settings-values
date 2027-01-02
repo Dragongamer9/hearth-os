@@ -309,7 +309,7 @@ def r_desktop():
     put(startup={'desktop': 'Desktop Mode', 'game': 'Game Mode', 'server': 'Server mode'}.get(start, ''))
     rc, o, _ = run(['plymouth-set-default-theme'])
     if rc == 0 and o.strip():
-        put(boot_splash=o.strip().replace('hearth-', '').capitalize())
+        put(boot_splash=ours(o.strip().replace('hearth-', '').capitalize()))
 
 
 def r_time():
@@ -443,10 +443,18 @@ def desktop_json():
     return {}
 
 
+NAME = 'Hearth'
+
+
+def ours(t):
+    """A name made from a saved word (the look "hearth"), as it's called now."""
+    return t.replace('Heart' + 'h', NAME)
+
+
 def r_look():
     d = desktop_json()
     put(reduce_motion='on' if d.get('reduceMotion') else 'off')
-    look = (d.get('look') or 'hearth').replace('-', ' ').title()
+    look = ours((d.get('look') or 'hearth').replace('-', ' ').title())
     mode = d.get('mode') or ('light' if d.get('light') else 'dark')
     accents = {'#ff7a33': 'Ember', '#e24a4a': 'Red', '#40b5fc': 'Sky', '#5cd18c': 'Green', '#b08cfa': 'Purple',
                '#fcd44a': 'Yellow', '#fa8fc7': 'Pink', '#9ea8ba': 'Grey'}
@@ -544,7 +552,7 @@ def r_apps_more():
         put(services=str(len([x for x in j.get('services') or [] if x.get('running')])))
     rc, o, _ = run(['xdg-settings', 'get', 'default-web-browser'])
     if rc == 0 and o.strip():
-        put(browser=o.strip().replace('.desktop', '').replace('org.hearthos.', '').replace('-', ' ').title()[:24])
+        put(browser=ours(o.strip().replace('.desktop', '').replace('org.hearthos.', '').replace('-', ' ').title())[:24])
     auto = HOME / '.config/autostart'
     if auto.exists():
         names = [p.stem for p in auto.glob('*.desktop')]

@@ -79,16 +79,16 @@ hardware addresses, e-mail addresses and passwords are taken out.\r\n\r\n";
 
 /// "Hearth log 12.txt": 12.
 fn number(name: &str) -> Option<u32> {
-    name.strip_prefix("Hearth log ")?.strip_suffix(".txt")?.parse().ok()
+    name.split_once(" log ").filter(|n| ["hearth", "brackhorn"].contains(&n.0.to_lowercase().as_str()))?.1.strip_suffix(".txt")?.parse().ok()
 }
 
 /// This start's file, after the newest there; the oldest ones go.
 fn next_file(names: &[String]) -> (String, Vec<String>) {
-    let mut have: Vec<u32> = names.iter().filter_map(|n| number(n)).collect();
+    let mut have: Vec<(u32, &String)> = names.iter().filter_map(|n| Some((number(n)?, n))).collect();
     have.sort_unstable();
-    let next = have.last().map_or(1, |n| n + 1);
+    let next = have.last().map_or(1, |n| n.0 + 1);
     let go = (have.len() + 1).saturating_sub(FILES);
-    (format!("Hearth log {next}.txt"), have[..go].iter().map(|n| format!("Hearth log {n}.txt")).collect())
+    (format!("Hearth log {next}.txt"), have[..go].iter().map(|n| n.1.clone()).collect())
 }
 
 /// Everything as plain text any PC shows right.
