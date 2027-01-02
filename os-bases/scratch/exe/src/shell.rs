@@ -63,13 +63,14 @@ fn ask(a: &Ask) -> zbus::Result<Option<Got>> {
 unsafe fn ask_for(owner: usize, a: Ask) -> Option<Got> {
     let owner = if user::exists(owner) { user::top_of(owner) } else { 0 };
     let on = owner != 0 && user::w(owner, |w| w.style & WS_DISABLED == 0).unwrap_or(false);
+    let had = user::us(|u| u.focus);
     if on { input::ReleaseCapture(); input::EnableWindow(owner, 0); }
     let (tx, rx) = std::sync::mpsc::channel();
     let me = user::me();
     std::thread::spawn(move || { let _ = tx.send(ask(&a).map_err(|e| e.to_string())); msg::nudge(me); });
     let got = std::cell::RefCell::new(None);
     msg::until(|_| false, &|| { if got.borrow().is_none() { *got.borrow_mut() = rx.try_recv().ok(); } got.borrow().is_some() });
-    if on { input::EnableWindow(owner, 1); }
+    if on { input::EnableWindow(owner, 1); input::resumed(owner, had); }
     match got.into_inner() {
         Some(Ok(g)) => g,
         Some(Err(e)) => { eprintln!("the desktop's file window: {e}"); dialog::say(owner, "The desktop's window to open and save files doesn't answer. Try again in a moment.", "", 0x10); None }
