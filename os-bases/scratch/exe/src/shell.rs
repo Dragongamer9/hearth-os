@@ -182,6 +182,7 @@ win! {
     // BROWSEINFO: who owns it 0, room for the picked one's name 16, title 24. What's given back is a list of ids (links.rs).
     fn SHBrowseForFolderW(p: *const u8) -> usize { folder(p, true) }
     fn SHBrowseForFolderA(p: *const u8) -> usize { folder(p, false) }
+    fn SHBrowseForFolder(p: *const u8) -> usize { folder(p, false) }
     fn CommDlgExtendedError() -> u32 { *FAULT.lock().unwrap() }
     fn GetFileTitleW(f: *const u16, to: *mut u16, n: u16) -> i16 { let t = wide(f); let t = w(t.rsplit(['\\', '/']).next().unwrap_or("")); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(&t, to, n as usize, true); 0 }
     fn GetFileTitleA(f: *const u8, to: *mut u8, n: u16) -> i16 { let t = narrow(f); let t = t.rsplit(['\\', '/']).next().unwrap_or(""); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(t.as_bytes(), to, n as usize, true); 0 }

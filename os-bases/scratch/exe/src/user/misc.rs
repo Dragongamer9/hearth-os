@@ -55,6 +55,7 @@ unsafe fn set_long(h: usize, i: i32, v: usize, four: bool, wide_ones: bool) -> u
         // (being visible is only changed by showing it)
         w(h, |w| if i == -16 { w.style = s[1] & !WS_VISIBLE | w.style & WS_VISIBLE; } else { w.ex = s[1]; });
         msg::send(h, WM_STYLECHANGED, i as isize as usize, s.as_ptr() as isize);
+        if i == -20 { super::layer::changed(h); }
         if i == -16 && old & WS_VISIBLE == 0 && new & WS_VISIBLE != 0 { super::show(h, 8); } else if i == -16 && old & WS_VISIBLE != 0 && new & WS_VISIBLE == 0 { super::show(h, 0); }
         return was
     }
@@ -289,11 +290,6 @@ win! {
     fn GetPropA(h: usize, n: *const u8) -> usize { prop(h, &Named::a(n), None) }
     fn RemovePropW(h: usize, n: *const u16) -> usize { unprop(h, &Named::w(n)) }
     fn RemovePropA(h: usize, n: *const u8) -> usize { unprop(h, &Named::a(n)) }
-    fn SetWindowRgn(h: usize, r: usize, draw: i32) -> i32 { let r = if r == 0 { None } else { gdi::region_of(r) }; w(h, |w| w.shape = r); crate::user::paint::spoil(h, None, true); 1 }
-    fn GetWindowRgn(h: usize, r: usize) -> i32 { match w(h, |w| w.shape.clone()).flatten() { Some(s) => gdi::set_region(r, s), None => 0 } }
-    fn GetWindowRgnBox(h: usize, r: *mut Rect) -> i32 { match w(h, |w| w.shape.clone()).flatten() { Some(s) => { *r = gdi::region::around(&s); 2 } None => 0 } }
-    fn SetLayeredWindowAttributes(h: usize, c: u32, a: u8, f: u32) -> i32 { 1 }
-    fn GetLayeredWindowAttributes(h: usize, c: *mut u32, a: *mut u8, f: *mut u32) -> i32 { 0 }
     fn FlashWindow(h: usize, on: i32) -> i32 { (us(|u| u.active) == h) as i32 }
     fn FlashWindowEx(p: *const usize) -> i32 { (us(|u| u.active) == *p.add(1)) as i32 }
     fn SetWindowDisplayAffinity(h: usize, a: u32) -> i32 { (a == 0) as i32 }

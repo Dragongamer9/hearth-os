@@ -133,13 +133,15 @@ pub unsafe extern "win64" fn asked_for(what: *const String) -> ! {
     end(120)
 }
 
+/// Where our own code begins: what's behind it is the same in every run, and addr2line can name it.
+fn ours(ip: usize) -> usize { let mut i: libc::Dl_info = unsafe { std::mem::zeroed() }; if unsafe { libc::dladdr(ip as _, &mut i) } != 0 { i.dli_fbase as usize } else { 0 } }
 fn name() -> String { about().file.file_name().unwrap_or_default().to_string_lossy().into_owned() }
 fn say(t: &str) { let t = format!("{t}\n"); unsafe { libc::write(2, t.as_ptr() as _, t.len()); } }
 
 /// An error nobody took: said in words, and where in the program.
 pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
     let what = match r.code { 0xc000_0005 => format!("it used memory at {:#x} that isn't there", r.info[1]), 0xc000_001d => "it ran something this processor doesn't know".into(), 0xc000_0094 => "it divided by zero".into(), c => unsafe { crate::cpp::said(r) }.unwrap_or_else(|| format!("error {c:#x}")) };
-    let at = pe::MODULES.try_lock().ok().and_then(|m| m.iter().find(|m| ip >= m.base && ip < m.base + m.size).map(|m| format!("{}+{:#x}", m.name, ip - m.base))).unwrap_or_else(|| format!("{ip:#x}, in our runner"));
+    let at = pe::MODULES.try_lock().ok().and_then(|m| m.iter().find(|m| ip >= m.base && ip < m.base + m.size).map(|m| format!("{}+{:#x}", m.name, ip - m.base))).unwrap_or_else(|| format!("{:#x}, in our runner", ip - ours(ip)));
     crate::crt::flush_all();
     crate::console::put_back();
     say(&format!("{} stopped working: {what} ({at})", name()));

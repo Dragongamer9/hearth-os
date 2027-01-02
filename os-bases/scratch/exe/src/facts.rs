@@ -723,6 +723,456 @@ pub const STATUS_PENDING: u32 = 259;
 pub const STATUS_ACCESS_VIOLATION: u32 = 3221225477;
 pub const PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY: u32 = 131079;
 pub const KEY_READ: u32 = 131097;
+pub const AF_INET: u32 = 2;
+pub const API_QUERY_DATA_AVAILABLE: u32 = 2;
+pub const API_READ_DATA: u32 = 3;
+pub const API_RECEIVE_RESPONSE: u32 = 1;
+pub const API_SEND_REQUEST: u32 = 5;
+pub const API_WRITE_DATA: u32 = 4;
+pub const AUTHTYPE_SERVER: u32 = 2;
+pub const BINDSTATUS_BEGINDOWNLOADDATA: u32 = 4;
+pub const BINDSTATUS_CONNECTING: u32 = 2;
+pub const BINDSTATUS_DOWNLOADINGDATA: u32 = 5;
+pub const BINDSTATUS_ENDDOWNLOADDATA: u32 = 6;
+pub const CALG_AES_128: u32 = 26126;
+pub const CALG_AES_256: u32 = 26128;
+pub const CALG_ECDH_EPHEM: u32 = 44550;
+pub const CALG_SHA1: u32 = 32772;
+pub const CALG_SHA_256: u32 = 32780;
+pub const CALG_SHA_384: u32 = 32781;
+pub const CALG_SHA_512: u32 = 32782;
+pub const CERT_CHAIN_POLICY_ALLOW_UNKNOWN_CA_FLAG: u32 = 16;
+pub const CERT_CHAIN_POLICY_BASE: u32 = 1;
+pub const CERT_CHAIN_POLICY_IGNORE_CA_REV_UNKNOWN_FLAG: u32 = 1024;
+pub const CERT_CHAIN_POLICY_IGNORE_END_REV_UNKNOWN_FLAG: u32 = 256;
+pub const CERT_CHAIN_POLICY_IGNORE_INVALID_NAME_FLAG: u32 = 64;
+pub const CERT_CHAIN_POLICY_IGNORE_NOT_TIME_VALID_FLAG: u32 = 1;
+pub const CERT_CHAIN_POLICY_IGNORE_WRONG_USAGE_FLAG: u32 = 32;
+pub const CERT_CHAIN_POLICY_SSL: u32 = 4;
+pub const CERT_CHAIN_REVOCATION_CHECK_CHAIN: u32 = 536870912;
+pub const CERT_CHAIN_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT: u32 = 1073741824;
+pub const CERT_CHAIN_REVOCATION_CHECK_END_CERT: u32 = 268435456;
+pub const CERT_CLOSE_STORE_FORCE_FLAG: u32 = 1;
+pub const CERT_E_CHAINING: Hr = 0x800b010au32 as i32;
+pub const CERT_E_CN_NO_MATCH: Hr = 0x800b010fu32 as i32;
+pub const CERT_E_CRITICAL: Hr = 0x800b0105u32 as i32;
+pub const CERT_E_EXPIRED: Hr = 0x800b0101u32 as i32;
+pub const CERT_E_INVALID_NAME: Hr = 0x800b0114u32 as i32;
+pub const CERT_E_UNTRUSTEDROOT: Hr = 0x800b0109u32 as i32;
+pub const CERT_E_WRONG_USAGE: Hr = 0x800b0110u32 as i32;
+pub const CERT_FIND_ANY: u32 = 0;
+pub const CERT_FIND_EXISTING: u32 = 851968;
+pub const CERT_FIND_ISSUER_OF: u32 = 786432;
+pub const CERT_FIND_ISSUER_STR_A: u32 = 458756;
+pub const CERT_FIND_ISSUER_STR_W: u32 = 524292;
+pub const CERT_FIND_SHA1_HASH: u32 = 65536;
+pub const CERT_FIND_SUBJECT_NAME: u32 = 131079;
+pub const CERT_FIND_SUBJECT_STR_A: u32 = 458759;
+pub const CERT_FIND_SUBJECT_STR_W: u32 = 524295;
+pub const CERT_NAME_ATTR_TYPE: u32 = 3;
+pub const CERT_NAME_DNS_TYPE: u32 = 6;
+pub const CERT_NAME_EMAIL_TYPE: u32 = 1;
+pub const CERT_NAME_FRIENDLY_DISPLAY_TYPE: u32 = 5;
+pub const CERT_NAME_ISSUER_FLAG: u32 = 1;
+pub const CERT_NAME_RDN_TYPE: u32 = 2;
+pub const CERT_NAME_SEARCH_ALL_NAMES_FLAG: u32 = 2;
+pub const CERT_NAME_SIMPLE_DISPLAY_TYPE: u32 = 4;
+pub const CERT_NAME_STR_CRLF_FLAG: u32 = 134217728;
+pub const CERT_NAME_STR_REVERSE_FLAG: u32 = 33554432;
+pub const CERT_NAME_STR_SEMICOLON_FLAG: u32 = 1073741824;
+pub const CERT_SHA1_HASH_PROP_ID: u32 = 3;
+pub const CERT_SHA256_HASH_PROP_ID: u32 = 107;
+pub const CERT_STORE_ADD_ALWAYS: u32 = 4;
+pub const CERT_STORE_ADD_NEW: u32 = 1;
+pub const CERT_STORE_OPEN_EXISTING_FLAG: u32 = 16384;
+pub const CERT_STORE_PROV_COLLECTION: u32 = 11;
+pub const CERT_STORE_PROV_MEMORY: u32 = 2;
+pub const CERT_STORE_PROV_SYSTEM_A: u32 = 9;
+pub const CERT_STORE_PROV_SYSTEM_REGISTRY_A: u32 = 12;
+pub const CERT_STORE_PROV_SYSTEM_REGISTRY_W: u32 = 13;
+pub const CERT_STORE_PROV_SYSTEM_W: u32 = 10;
+pub const CERT_TRUST_HAS_EXCLUDED_NAME_CONSTRAINT: u32 = 32768;
+pub const CERT_TRUST_HAS_NAME_MATCH_ISSUER: u32 = 4;
+pub const CERT_TRUST_HAS_WEAK_SIGNATURE: u32 = 1048576;
+pub const CERT_TRUST_INVALID_BASIC_CONSTRAINTS: u32 = 1024;
+pub const CERT_TRUST_INVALID_EXTENSION: u32 = 256;
+pub const CERT_TRUST_IS_NOT_SIGNATURE_VALID: u32 = 8;
+pub const CERT_TRUST_IS_NOT_TIME_VALID: u32 = 1;
+pub const CERT_TRUST_IS_NOT_VALID_FOR_USAGE: u32 = 16;
+pub const CERT_TRUST_IS_OFFLINE_REVOCATION: u32 = 16777216;
+pub const CERT_TRUST_IS_PARTIAL_CHAIN: u32 = 65536;
+pub const CERT_TRUST_IS_REVOKED: u32 = 4;
+pub const CERT_TRUST_IS_SELF_SIGNED: u32 = 8;
+pub const CERT_TRUST_IS_UNTRUSTED_ROOT: u32 = 32;
+pub const CERT_TRUST_REVOCATION_STATUS_UNKNOWN: u32 = 64;
+pub const CRYPT_E_ASN1_BADTAG: Hr = 0x8009310bu32 as i32;
+pub const CRYPT_E_EXISTS: Hr = 0x80092005u32 as i32;
+pub const CRYPT_E_NOT_FOUND: Hr = 0x80092004u32 as i32;
+pub const CRYPT_E_REVOCATION_OFFLINE: Hr = 0x80092013u32 as i32;
+pub const CRYPT_E_REVOKED: Hr = 0x80092010u32 as i32;
+pub const CRYPT_STRING_ANY: u32 = 7;
+pub const CRYPT_STRING_BASE64: u32 = 1;
+pub const CRYPT_STRING_BASE64HEADER: u32 = 0;
+pub const CRYPT_STRING_BASE64REQUESTHEADER: u32 = 3;
+pub const CRYPT_STRING_BASE64X509CRLHEADER: u32 = 9;
+pub const CRYPT_STRING_BASE64_ANY: u32 = 6;
+pub const CRYPT_STRING_HEX: u32 = 4;
+pub const CRYPT_STRING_HEXRAW: u32 = 12;
+pub const CRYPT_STRING_NOCR: u32 = 2147483648;
+pub const CRYPT_STRING_NOCRLF: u32 = 1073741824;
+pub const ERROR_INTERNET_BAD_OPTION_LENGTH: u32 = 12010;
+pub const ERROR_INTERNET_DISCONNECTED: u32 = 12163;
+pub const ERROR_INVALID_DATA: u32 = 13;
+pub const ERROR_INVALID_OPERATION: u32 = 4317;
+pub const ERROR_WINHTTP_AUTODETECTION_FAILED: u32 = 12180;
+pub const ERROR_WINHTTP_CANNOT_CONNECT: u32 = 12029;
+pub const ERROR_WINHTTP_CONNECTION_ERROR: u32 = 12030;
+pub const ERROR_WINHTTP_HEADER_ALREADY_EXISTS: u32 = 12155;
+pub const ERROR_WINHTTP_HEADER_NOT_FOUND: u32 = 12150;
+pub const ERROR_WINHTTP_HEADER_SIZE_OVERFLOW: u32 = 12182;
+pub const ERROR_WINHTTP_INCORRECT_HANDLE_STATE: u32 = 12019;
+pub const ERROR_WINHTTP_INCORRECT_HANDLE_TYPE: u32 = 12018;
+pub const ERROR_WINHTTP_INTERNAL_ERROR: u32 = 12004;
+pub const ERROR_WINHTTP_INVALID_OPTION: u32 = 12009;
+pub const ERROR_WINHTTP_INVALID_QUERY_REQUEST: u32 = 12154;
+pub const ERROR_WINHTTP_INVALID_SERVER_RESPONSE: u32 = 12152;
+pub const ERROR_WINHTTP_INVALID_URL: u32 = 12005;
+pub const ERROR_WINHTTP_NAME_NOT_RESOLVED: u32 = 12007;
+pub const ERROR_WINHTTP_OPERATION_CANCELLED: u32 = 12017;
+pub const ERROR_WINHTTP_REDIRECT_FAILED: u32 = 12156;
+pub const ERROR_WINHTTP_SECURE_CERT_CN_INVALID: u32 = 12038;
+pub const ERROR_WINHTTP_SECURE_CERT_DATE_INVALID: u32 = 12037;
+pub const ERROR_WINHTTP_SECURE_CERT_REVOKED: u32 = 12170;
+pub const ERROR_WINHTTP_SECURE_CERT_REV_FAILED: u32 = 12057;
+pub const ERROR_WINHTTP_SECURE_CERT_WRONG_USAGE: u32 = 12179;
+pub const ERROR_WINHTTP_SECURE_CHANNEL_ERROR: u32 = 12157;
+pub const ERROR_WINHTTP_SECURE_FAILURE: u32 = 12175;
+pub const ERROR_WINHTTP_SECURE_INVALID_CA: u32 = 12045;
+pub const ERROR_WINHTTP_SECURE_INVALID_CERT: u32 = 12169;
+pub const ERROR_WINHTTP_TIMEOUT: u32 = 12002;
+pub const ERROR_WINHTTP_UNRECOGNIZED_SCHEME: u32 = 12006;
+pub const E_ABORT: Hr = 0x80004004u32 as i32;
+pub const FILE_SKIP_SET_EVENT_ON_HANDLE: u32 = 2;
+pub const ICU_ESCAPE: u32 = 2147483648;
+pub const ICU_NO_ENCODE: u32 = 536870912;
+pub const INET_E_AUTHENTICATION_REQUIRED: Hr = 0x800c0009u32 as i32;
+pub const INET_E_CANNOT_CONNECT: Hr = 0x800c0004u32 as i32;
+pub const INET_E_CONNECTION_TIMEOUT: Hr = 0x800c000bu32 as i32;
+pub const INET_E_DOWNLOAD_FAILURE: Hr = 0x800c0008u32 as i32;
+pub const INET_E_INVALID_CERTIFICATE: Hr = 0x800c0019u32 as i32;
+pub const INET_E_INVALID_URL: Hr = 0x800c0002u32 as i32;
+pub const INET_E_OBJECT_NOT_FOUND: Hr = 0x800c0006u32 as i32;
+pub const INET_E_REDIRECT_FAILED: Hr = 0x800c0014u32 as i32;
+pub const INET_E_RESOURCE_NOT_FOUND: Hr = 0x800c0005u32 as i32;
+pub const INET_E_UNKNOWN_PROTOCOL: Hr = 0x800c000du32 as i32;
+pub const INTERNET_CONNECTION_LAN: u32 = 2;
+pub const INTERNET_CONNECTION_OFFLINE: u32 = 32;
+pub const INTERNET_CONNECTION_PROXY: u32 = 4;
+pub const INTERNET_FLAG_ASYNC: u32 = 268435456;
+pub const INTERNET_FLAG_IGNORE_CERT_CN_INVALID: u32 = 4096;
+pub const INTERNET_FLAG_IGNORE_CERT_DATE_INVALID: u32 = 8192;
+pub const INTERNET_FLAG_IGNORE_REDIRECT_TO_HTTP: u32 = 32768;
+pub const INTERNET_FLAG_NO_AUTO_REDIRECT: u32 = 2097152;
+pub const INTERNET_FLAG_NO_COOKIES: u32 = 524288;
+pub const INTERNET_FLAG_PRAGMA_NOCACHE: u32 = 256;
+pub const INTERNET_FLAG_RELOAD: u32 = 2147483648;
+pub const INTERNET_FLAG_SECURE: u32 = 8388608;
+pub const INTERNET_HANDLE_TYPE_CONNECT_HTTP: u32 = 4;
+pub const INTERNET_HANDLE_TYPE_HTTP_REQUEST: u32 = 13;
+pub const INTERNET_HANDLE_TYPE_INTERNET: u32 = 1;
+pub const INTERNET_OPEN_TYPE_DIRECT: u32 = 1;
+pub const INTERNET_OPEN_TYPE_PRECONFIG: u32 = 0;
+pub const INTERNET_OPEN_TYPE_PROXY: u32 = 3;
+pub const INTERNET_OPTION_CONNECTED_STATE: u32 = 50;
+pub const INTERNET_OPTION_CONNECT_RETRIES: u32 = 3;
+pub const INTERNET_OPTION_CONNECT_TIMEOUT: u32 = 2;
+pub const INTERNET_OPTION_CONTEXT_VALUE: u32 = 45;
+pub const INTERNET_OPTION_CONTROL_RECEIVE_TIMEOUT: u32 = 6;
+pub const INTERNET_OPTION_CONTROL_SEND_TIMEOUT: u32 = 5;
+pub const INTERNET_OPTION_DATA_RECEIVE_TIMEOUT: u32 = 8;
+pub const INTERNET_OPTION_DATA_SEND_TIMEOUT: u32 = 7;
+pub const INTERNET_OPTION_ENABLE_HTTP_PROTOCOL: u32 = 148;
+pub const INTERNET_OPTION_END_BROWSER_SESSION: u32 = 42;
+pub const INTERNET_OPTION_ERROR_MASK: u32 = 62;
+pub const INTERNET_OPTION_HANDLE_TYPE: u32 = 9;
+pub const INTERNET_OPTION_HTTP_DECODING: u32 = 65;
+pub const INTERNET_OPTION_IGNORE_OFFLINE: u32 = 77;
+pub const INTERNET_OPTION_MAX_CONNS_PER_1_0_SERVER: u32 = 74;
+pub const INTERNET_OPTION_MAX_CONNS_PER_SERVER: u32 = 73;
+pub const INTERNET_OPTION_PARENT_HANDLE: u32 = 21;
+pub const INTERNET_OPTION_PASSWORD: u32 = 29;
+pub const INTERNET_OPTION_PER_CONNECTION_OPTION: u32 = 75;
+pub const INTERNET_OPTION_PROXY: u32 = 38;
+pub const INTERNET_OPTION_PROXY_PASSWORD: u32 = 44;
+pub const INTERNET_OPTION_PROXY_SETTINGS_CHANGED: u32 = 95;
+pub const INTERNET_OPTION_PROXY_USERNAME: u32 = 43;
+pub const INTERNET_OPTION_READ_BUFFER_SIZE: u32 = 12;
+pub const INTERNET_OPTION_REFRESH: u32 = 37;
+pub const INTERNET_OPTION_REQUEST_FLAGS: u32 = 23;
+pub const INTERNET_OPTION_RESET_URLCACHE_SESSION: u32 = 60;
+pub const INTERNET_OPTION_SECURITY_FLAGS: u32 = 31;
+pub const INTERNET_OPTION_SECURITY_KEY_BITNESS: u32 = 36;
+pub const INTERNET_OPTION_SETTINGS_CHANGED: u32 = 39;
+pub const INTERNET_OPTION_SUPPRESS_BEHAVIOR: u32 = 81;
+pub const INTERNET_OPTION_URL: u32 = 34;
+pub const INTERNET_OPTION_USERNAME: u32 = 28;
+pub const INTERNET_OPTION_USER_AGENT: u32 = 41;
+pub const INTERNET_OPTION_WRITE_BUFFER_SIZE: u32 = 13;
+pub const INTERNET_PER_CONN_AUTOCONFIG_URL: u32 = 4;
+pub const INTERNET_PER_CONN_FLAGS: u32 = 1;
+pub const INTERNET_PER_CONN_FLAGS_UI: u32 = 10;
+pub const INTERNET_PER_CONN_PROXY_BYPASS: u32 = 3;
+pub const INTERNET_PER_CONN_PROXY_SERVER: u32 = 2;
+pub const INTERNET_SCHEME_FTP: u32 = 1;
+pub const INTERNET_SCHEME_HTTP: u32 = 3;
+pub const INTERNET_SCHEME_HTTPS: u32 = 4;
+pub const INTERNET_SERVICE_HTTP: u32 = 3;
+pub const INTERNET_STATE_CONNECTED: u32 = 1;
+pub const INTERNET_STATUS_HANDLE_CLOSING: u32 = 70;
+pub const INTERNET_STATUS_HANDLE_CREATED: u32 = 60;
+pub const INTERNET_STATUS_REDIRECT: u32 = 110;
+pub const INTERNET_STATUS_REQUEST_COMPLETE: u32 = 100;
+pub const INTERNET_STATUS_SENDING_REQUEST: u32 = 30;
+pub const IPPROTO_IP: u32 = 0;
+pub const IPPROTO_IPV6: u32 = 41;
+pub const IPPROTO_TCP: u32 = 6;
+pub const ISC_REQ_ALLOCATE_MEMORY: u32 = 256;
+pub const ISC_REQ_DELEGATE: u32 = 1;
+pub const ISC_REQ_MANUAL_CRED_VALIDATION: u32 = 524288;
+pub const ISC_REQ_MUTUAL_AUTH: u32 = 2;
+pub const ISC_REQ_USE_SUPPLIED_CREDS: u32 = 128;
+pub const ISC_RET_ALLOCATED_MEMORY: u32 = 256;
+pub const NTE_BAD_ALGID: Hr = 0x80090008u32 as i32;
+pub const NameSamCompatible: u32 = 2;
+pub const PROXY_TYPE_DIRECT: u32 = 1;
+pub const PROXY_TYPE_PROXY: u32 = 2;
+pub const SCHANNEL_CRED_VERSION: u32 = 4;
+pub const SCHANNEL_SHUTDOWN: u32 = 1;
+pub const SCH_CREDENTIALS_VERSION: u32 = 5;
+pub const SCH_CRED_IGNORE_NO_REVOCATION_CHECK: u32 = 2048;
+pub const SCH_CRED_IGNORE_REVOCATION_OFFLINE: u32 = 4096;
+pub const SCH_CRED_MANUAL_CRED_VALIDATION: u32 = 8;
+pub const SCH_CRED_NO_SERVERNAME_CHECK: u32 = 4;
+pub const SCH_CRED_REVOCATION_CHECK_CHAIN: u32 = 512;
+pub const SCH_CRED_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT: u32 = 1024;
+pub const SCH_CRED_REVOCATION_CHECK_END_CERT: u32 = 256;
+pub const SECBUFFER_ALERT: u32 = 17;
+pub const SECBUFFER_APPLICATION_PROTOCOLS: u32 = 18;
+pub const SECBUFFER_ATTRMASK: u32 = 4026531840;
+pub const SECBUFFER_DATA: u32 = 1;
+pub const SECBUFFER_EMPTY: u32 = 0;
+pub const SECBUFFER_EXTRA: u32 = 5;
+pub const SECBUFFER_MISSING: u32 = 4;
+pub const SECBUFFER_STREAM_HEADER: u32 = 7;
+pub const SECBUFFER_STREAM_TRAILER: u32 = 6;
+pub const SECBUFFER_TOKEN: u32 = 2;
+pub const SECPKG_ATTR_APPLICATION_PROTOCOL: u32 = 35;
+pub const SECPKG_ATTR_CIPHER_INFO: u32 = 100;
+pub const SECPKG_ATTR_CONNECTION_INFO: u32 = 90;
+pub const SECPKG_ATTR_PACKAGE_INFO: u32 = 10;
+pub const SECPKG_ATTR_REMOTE_CERT_CONTEXT: u32 = 83;
+pub const SECPKG_ATTR_SIZES: u32 = 0;
+pub const SECPKG_ATTR_STREAM_SIZES: u32 = 4;
+pub const SECPKG_CRED_OUTBOUND: u32 = 2;
+pub const SECPKG_FLAG_CLIENT_ONLY: u32 = 64;
+pub const SECPKG_FLAG_CONNECTION: u32 = 16;
+pub const SECPKG_FLAG_EXTENDED_ERROR: u32 = 128;
+pub const SECPKG_FLAG_INTEGRITY: u32 = 1;
+pub const SECPKG_FLAG_MULTI_REQUIRED: u32 = 32;
+pub const SECPKG_FLAG_PRIVACY: u32 = 2;
+pub const SECPKG_FLAG_STREAM: u32 = 1024;
+pub const SECURITY_FLAG_IGNORE_CERT_CN_INVALID: u32 = 4096;
+pub const SECURITY_FLAG_IGNORE_CERT_DATE_INVALID: u32 = 8192;
+pub const SECURITY_FLAG_IGNORE_REVOCATION: u32 = 128;
+pub const SECURITY_FLAG_IGNORE_UNKNOWN_CA: u32 = 256;
+pub const SECURITY_FLAG_IGNORE_WRONG_USAGE: u32 = 512;
+pub const SECURITY_FLAG_SECURE: u32 = 1;
+pub const SECURITY_FLAG_STRENGTH_STRONG: u32 = 536870912;
+pub const SECURITY_SUPPORT_PROVIDER_INTERFACE_VERSION: u32 = 1;
+pub const SEC_E_ALGORITHM_MISMATCH: Hr = 0x80090331u32 as i32;
+pub const SEC_E_APPLICATION_PROTOCOL_MISMATCH: Hr = 0x80090367u32 as i32;
+pub const SEC_E_BUFFER_TOO_SMALL: Hr = 0x80090321u32 as i32;
+pub const SEC_E_CERT_EXPIRED: Hr = 0x80090328u32 as i32;
+pub const SEC_E_CERT_UNKNOWN: Hr = 0x80090327u32 as i32;
+pub const SEC_E_CERT_WRONG_USAGE: Hr = 0x80090349u32 as i32;
+pub const SEC_E_CONTEXT_EXPIRED: Hr = 0x80090317u32 as i32;
+pub const SEC_E_DECRYPT_FAILURE: Hr = 0x80090330u32 as i32;
+pub const SEC_E_ENCRYPT_FAILURE: Hr = 0x80090329u32 as i32;
+pub const SEC_E_ILLEGAL_MESSAGE: Hr = 0x80090326u32 as i32;
+pub const SEC_E_INCOMPLETE_MESSAGE: Hr = 0x80090318u32 as i32;
+pub const SEC_E_INSUFFICIENT_MEMORY: Hr = 0x80090300u32 as i32;
+pub const SEC_E_INTERNAL_ERROR: Hr = 0x80090304u32 as i32;
+pub const SEC_E_INVALID_HANDLE: Hr = 0x80090301u32 as i32;
+pub const SEC_E_INVALID_PARAMETER: Hr = 0x8009035du32 as i32;
+pub const SEC_E_INVALID_TOKEN: Hr = 0x80090308u32 as i32;
+pub const SEC_E_NO_CREDENTIALS: Hr = 0x8009030eu32 as i32;
+pub const SEC_E_OK: Hr = 0x00000000u32 as i32;
+pub const SEC_E_SECPKG_NOT_FOUND: Hr = 0x80090305u32 as i32;
+pub const SEC_E_UNKNOWN_CREDENTIALS: Hr = 0x8009030du32 as i32;
+pub const SEC_E_UNSUPPORTED_FUNCTION: Hr = 0x80090302u32 as i32;
+pub const SEC_E_UNTRUSTED_ROOT: Hr = 0x80090325u32 as i32;
+pub const SEC_E_WRONG_PRINCIPAL: Hr = 0x80090322u32 as i32;
+pub const SEC_I_CONTEXT_EXPIRED: Hr = 0x00090317u32 as i32;
+pub const SEC_I_CONTINUE_NEEDED: Hr = 0x00090312u32 as i32;
+pub const SIO_BASE_HANDLE: u32 = 1207959586;
+pub const SP_PROT_TLS1_2_CLIENT: u32 = 2048;
+pub const SP_PROT_TLS1_3_CLIENT: u32 = 8192;
+pub const STATUS_INVALID_HANDLE: u32 = 3221225480;
+pub const STATUS_NOT_FOUND: u32 = 3221226021;
+pub const STATUS_NO_MEMORY: u32 = 3221225495;
+pub const STATUS_TIMEOUT: u32 = 258;
+pub const SecApplicationProtocolNegotiationExt_ALPN: u32 = 2;
+pub const SecApplicationProtocolNegotiationStatus_Success: u32 = 1;
+pub const TRUST_E_BASIC_CONSTRAINTS: Hr = 0x80096019u32 as i32;
+pub const TRUST_E_CERT_SIGNATURE: Hr = 0x80096004u32 as i32;
+pub const UNISP_RPC_ID: u32 = 14;
+pub const WINHTTP_ACCESS_TYPE_NAMED_PROXY: u32 = 3;
+pub const WINHTTP_ACCESS_TYPE_NO_PROXY: u32 = 1;
+pub const WINHTTP_ADDREQ_FLAG_ADD: u32 = 536870912;
+pub const WINHTTP_ADDREQ_FLAG_ADD_IF_NEW: u32 = 268435456;
+pub const WINHTTP_ADDREQ_FLAG_COALESCE_WITH_COMMA: u32 = 1073741824;
+pub const WINHTTP_ADDREQ_FLAG_COALESCE_WITH_SEMICOLON: u32 = 16777216;
+pub const WINHTTP_ADDREQ_FLAG_REPLACE: u32 = 2147483648;
+pub const WINHTTP_AUTH_SCHEME_BASIC: u32 = 1;
+pub const WINHTTP_AUTH_SCHEME_DIGEST: u32 = 8;
+pub const WINHTTP_AUTH_SCHEME_NEGOTIATE: u32 = 16;
+pub const WINHTTP_AUTH_SCHEME_NTLM: u32 = 2;
+pub const WINHTTP_AUTH_TARGET_PROXY: u32 = 1;
+pub const WINHTTP_AUTH_TARGET_SERVER: u32 = 0;
+pub const WINHTTP_CALLBACK_STATUS_DATA_AVAILABLE: u32 = 262144;
+pub const WINHTTP_CALLBACK_STATUS_FLAG_CERT_CN_INVALID: u32 = 16;
+pub const WINHTTP_CALLBACK_STATUS_FLAG_CERT_DATE_INVALID: u32 = 32;
+pub const WINHTTP_CALLBACK_STATUS_FLAG_CERT_REVOKED: u32 = 4;
+pub const WINHTTP_CALLBACK_STATUS_FLAG_CERT_REV_FAILED: u32 = 1;
+pub const WINHTTP_CALLBACK_STATUS_FLAG_CERT_WRONG_USAGE: u32 = 64;
+pub const WINHTTP_CALLBACK_STATUS_FLAG_INVALID_CA: u32 = 8;
+pub const WINHTTP_CALLBACK_STATUS_FLAG_INVALID_CERT: u32 = 2;
+pub const WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING: u32 = 2048;
+pub const WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE: u32 = 131072;
+pub const WINHTTP_CALLBACK_STATUS_READ_COMPLETE: u32 = 524288;
+pub const WINHTTP_CALLBACK_STATUS_REDIRECT: u32 = 16384;
+pub const WINHTTP_CALLBACK_STATUS_REQUEST_ERROR: u32 = 2097152;
+pub const WINHTTP_CALLBACK_STATUS_SECURE_FAILURE: u32 = 65536;
+pub const WINHTTP_CALLBACK_STATUS_SENDING_REQUEST: u32 = 16;
+pub const WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE: u32 = 4194304;
+pub const WINHTTP_CALLBACK_STATUS_WRITE_COMPLETE: u32 = 1048576;
+pub const WINHTTP_DECOMPRESSION_FLAG_DEFLATE: u32 = 2;
+pub const WINHTTP_DECOMPRESSION_FLAG_GZIP: u32 = 1;
+pub const WINHTTP_DISABLE_COOKIES: u32 = 1;
+pub const WINHTTP_DISABLE_KEEP_ALIVE: u32 = 8;
+pub const WINHTTP_DISABLE_REDIRECTS: u32 = 2;
+pub const WINHTTP_ENABLE_SSL_REVOCATION: u32 = 1;
+pub const WINHTTP_FLAG_ASYNC: u32 = 268435456;
+pub const WINHTTP_FLAG_REFRESH: u32 = 256;
+pub const WINHTTP_FLAG_SECURE: u32 = 8388608;
+pub const WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2: u32 = 2048;
+pub const WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3: u32 = 8192;
+pub const WINHTTP_HANDLE_TYPE_CONNECT: u32 = 2;
+pub const WINHTTP_HANDLE_TYPE_REQUEST: u32 = 3;
+pub const WINHTTP_HANDLE_TYPE_SESSION: u32 = 1;
+pub const WINHTTP_INTERNET_SCHEME_FTP: u32 = 3;
+pub const WINHTTP_INTERNET_SCHEME_HTTP: u32 = 1;
+pub const WINHTTP_INTERNET_SCHEME_HTTPS: u32 = 2;
+pub const WINHTTP_OPTION_ASSURED_NON_BLOCKING_CALLBACKS: u32 = 111;
+pub const WINHTTP_OPTION_AUTOLOGON_POLICY: u32 = 77;
+pub const WINHTTP_OPTION_CALLBACK: u32 = 1;
+pub const WINHTTP_OPTION_CLIENT_CERT_CONTEXT: u32 = 47;
+pub const WINHTTP_OPTION_CONNECT_RETRIES: u32 = 4;
+pub const WINHTTP_OPTION_CONNECT_TIMEOUT: u32 = 3;
+pub const WINHTTP_OPTION_CONTEXT_VALUE: u32 = 45;
+pub const WINHTTP_OPTION_DECOMPRESSION: u32 = 118;
+pub const WINHTTP_OPTION_DISABLE_FEATURE: u32 = 63;
+pub const WINHTTP_OPTION_DISABLE_SECURE_PROTOCOL_FALLBACK: u32 = 144;
+pub const WINHTTP_OPTION_DISABLE_STREAM_QUEUE: u32 = 139;
+pub const WINHTTP_OPTION_ENABLE_FEATURE: u32 = 79;
+pub const WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL: u32 = 133;
+pub const WINHTTP_OPTION_HANDLE_TYPE: u32 = 9;
+pub const WINHTTP_OPTION_HTTP2_KEEPALIVE: u32 = 164;
+pub const WINHTTP_OPTION_HTTP_PROTOCOL_USED: u32 = 134;
+pub const WINHTTP_OPTION_IGNORE_CERT_REVOCATION_OFFLINE: u32 = 155;
+pub const WINHTTP_OPTION_IPV6_FAST_FALLBACK: u32 = 140;
+pub const WINHTTP_OPTION_MAX_CONNS_PER_1_0_SERVER: u32 = 74;
+pub const WINHTTP_OPTION_MAX_CONNS_PER_SERVER: u32 = 73;
+pub const WINHTTP_OPTION_MAX_HTTP_AUTOMATIC_REDIRECTS: u32 = 89;
+pub const WINHTTP_OPTION_MAX_RESPONSE_DRAIN_SIZE: u32 = 92;
+pub const WINHTTP_OPTION_PARENT_HANDLE: u32 = 21;
+pub const WINHTTP_OPTION_PASSWORD: u32 = 4097;
+pub const WINHTTP_OPTION_PROXY: u32 = 38;
+pub const WINHTTP_OPTION_PROXY_PASSWORD: u32 = 4099;
+pub const WINHTTP_OPTION_PROXY_USERNAME: u32 = 4098;
+pub const WINHTTP_OPTION_READ_BUFFER_SIZE: u32 = 12;
+pub const WINHTTP_OPTION_RECEIVE_RESPONSE_TIMEOUT: u32 = 7;
+pub const WINHTTP_OPTION_RECEIVE_TIMEOUT: u32 = 6;
+pub const WINHTTP_OPTION_REDIRECT_POLICY: u32 = 88;
+pub const WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS: u32 = 2;
+pub const WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP: u32 = 1;
+pub const WINHTTP_OPTION_REDIRECT_POLICY_NEVER: u32 = 0;
+pub const WINHTTP_OPTION_REQUEST_PRIORITY: u32 = 58;
+pub const WINHTTP_OPTION_RESOLVE_TIMEOUT: u32 = 2;
+pub const WINHTTP_OPTION_SECURE_PROTOCOLS: u32 = 84;
+pub const WINHTTP_OPTION_SECURITY_FLAGS: u32 = 31;
+pub const WINHTTP_OPTION_SECURITY_KEY_BITNESS: u32 = 36;
+pub const WINHTTP_OPTION_SEND_TIMEOUT: u32 = 5;
+pub const WINHTTP_OPTION_SERVER_CERT_CONTEXT: u32 = 78;
+pub const WINHTTP_OPTION_TCP_KEEPALIVE: u32 = 152;
+pub const WINHTTP_OPTION_TLS_FALSE_START: u32 = 154;
+pub const WINHTTP_OPTION_URL: u32 = 34;
+pub const WINHTTP_OPTION_USERNAME: u32 = 4096;
+pub const WINHTTP_OPTION_USER_AGENT: u32 = 41;
+pub const WINHTTP_OPTION_WRITE_BUFFER_SIZE: u32 = 13;
+pub const WINHTTP_QUERY_ACCEPT: u32 = 24;
+pub const WINHTTP_QUERY_ACCEPT_ENCODING: u32 = 26;
+pub const WINHTTP_QUERY_ACCEPT_LANGUAGE: u32 = 27;
+pub const WINHTTP_QUERY_ACCEPT_RANGES: u32 = 42;
+pub const WINHTTP_QUERY_AGE: u32 = 48;
+pub const WINHTTP_QUERY_ALLOW: u32 = 7;
+pub const WINHTTP_QUERY_AUTHORIZATION: u32 = 28;
+pub const WINHTTP_QUERY_CACHE_CONTROL: u32 = 49;
+pub const WINHTTP_QUERY_CONNECTION: u32 = 23;
+pub const WINHTTP_QUERY_CONTENT_DESCRIPTION: u32 = 4;
+pub const WINHTTP_QUERY_CONTENT_DISPOSITION: u32 = 47;
+pub const WINHTTP_QUERY_CONTENT_ENCODING: u32 = 29;
+pub const WINHTTP_QUERY_CONTENT_ID: u32 = 3;
+pub const WINHTTP_QUERY_CONTENT_LANGUAGE: u32 = 6;
+pub const WINHTTP_QUERY_CONTENT_LENGTH: u32 = 5;
+pub const WINHTTP_QUERY_CONTENT_LOCATION: u32 = 51;
+pub const WINHTTP_QUERY_CONTENT_MD5: u32 = 52;
+pub const WINHTTP_QUERY_CONTENT_RANGE: u32 = 53;
+pub const WINHTTP_QUERY_CONTENT_TRANSFER_ENCODING: u32 = 2;
+pub const WINHTTP_QUERY_CONTENT_TYPE: u32 = 1;
+pub const WINHTTP_QUERY_COOKIE: u32 = 44;
+pub const WINHTTP_QUERY_CUSTOM: u32 = 65535;
+pub const WINHTTP_QUERY_DATE: u32 = 9;
+pub const WINHTTP_QUERY_ETAG: u32 = 54;
+pub const WINHTTP_QUERY_EXPIRES: u32 = 10;
+pub const WINHTTP_QUERY_FLAG_NUMBER: u32 = 536870912;
+pub const WINHTTP_QUERY_FLAG_REQUEST_HEADERS: u32 = 2147483648;
+pub const WINHTTP_QUERY_FLAG_SYSTEMTIME: u32 = 1073741824;
+pub const WINHTTP_QUERY_HOST: u32 = 55;
+pub const WINHTTP_QUERY_LAST_MODIFIED: u32 = 11;
+pub const WINHTTP_QUERY_LOCATION: u32 = 33;
+pub const WINHTTP_QUERY_MIME_VERSION: u32 = 0;
+pub const WINHTTP_QUERY_PRAGMA: u32 = 17;
+pub const WINHTTP_QUERY_PROXY_AUTHENTICATE: u32 = 41;
+pub const WINHTTP_QUERY_RANGE: u32 = 62;
+pub const WINHTTP_QUERY_RAW_HEADERS: u32 = 21;
+pub const WINHTTP_QUERY_RAW_HEADERS_CRLF: u32 = 22;
+pub const WINHTTP_QUERY_REFERER: u32 = 35;
+pub const WINHTTP_QUERY_REQUEST_METHOD: u32 = 45;
+pub const WINHTTP_QUERY_RETRY_AFTER: u32 = 36;
+pub const WINHTTP_QUERY_SERVER: u32 = 37;
+pub const WINHTTP_QUERY_SET_COOKIE: u32 = 43;
+pub const WINHTTP_QUERY_STATUS_CODE: u32 = 19;
+pub const WINHTTP_QUERY_STATUS_TEXT: u32 = 20;
+pub const WINHTTP_QUERY_TRANSFER_ENCODING: u32 = 63;
+pub const WINHTTP_QUERY_UPGRADE: u32 = 64;
+pub const WINHTTP_QUERY_USER_AGENT: u32 = 39;
+pub const WINHTTP_QUERY_VARY: u32 = 65;
+pub const WINHTTP_QUERY_VERSION: u32 = 18;
+pub const WINHTTP_QUERY_VIA: u32 = 66;
+pub const WINHTTP_QUERY_WARNING: u32 = 67;
+pub const WINHTTP_QUERY_WWW_AUTHENTICATE: u32 = 40;
+pub const X509_ASN_ENCODING: u32 = 1;
 
 /// Each interface: its name, its id, and its functions after IUnknown's: what each takes (p an address, f a number with a point, 4 or 8 bytes) and gives.
 type Functions = &'static [(&'static str, &'static str, &'static str)];
@@ -875,10 +1325,18 @@ pub mod at {
     pub const IXAPOParameters_GetParameters: usize = 4;
     pub const IClassFactory_CreateInstance: usize = 3;
     pub const IClassFactory_LockServer: usize = 4;
+    pub const IBindStatusCallback_OnStartBinding: usize = 3;
+    pub const IBindStatusCallback_GetPriority: usize = 4;
+    pub const IBindStatusCallback_OnLowResource: usize = 5;
+    pub const IBindStatusCallback_OnProgress: usize = 6;
+    pub const IBindStatusCallback_OnStopBinding: usize = 7;
+    pub const IBindStatusCallback_GetBindInfo: usize = 8;
+    pub const IBindStatusCallback_OnDataAvailable: usize = 9;
+    pub const IBindStatusCallback_OnObjectAvailable: usize = 10;
 }
 
 /// Each struct: how long it is in a 64 and in a 32 bit program, and where each of its parts is.
-type Parts = &'static [(&'static str, usize, usize)];
+pub type Parts = &'static [(&'static str, usize, usize)];
 pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("WAVEFORMATEX", 18, 18, &[("wFormatTag", 0, 0), ("nChannels", 2, 2), ("nSamplesPerSec", 4, 4), ("nAvgBytesPerSec", 8, 8), ("nBlockAlign", 12, 12), ("wBitsPerSample", 14, 14), ("cbSize", 16, 16)]),
     ("WAVEFORMATEXTENSIBLE", 40, 40, &[("Format", 0, 0), ("Samples", 18, 18), ("dwChannelMask", 20, 20), ("SubFormat", 24, 24)]),
@@ -1030,6 +1488,47 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("UNICODE_STRING", 16, 8, &[("Length", 0, 0), ("MaximumLength", 2, 2), ("Buffer", 8, 4)]),
     ("STARTUPINFOW", 104, 68, &[("cb", 0, 0), ("lpReserved", 8, 4), ("lpDesktop", 16, 8), ("lpTitle", 24, 12), ("dwX", 32, 16), ("dwY", 36, 20), ("dwXSize", 40, 24), ("dwYSize", 44, 28), ("dwXCountChars", 48, 32), ("dwYCountChars", 52, 36), ("dwFillAttribute", 56, 40), ("dwFlags", 60, 44), ("wShowWindow", 64, 48), ("cbReserved2", 66, 50), ("lpReserved2", 72, 52), ("hStdInput", 80, 56), ("hStdOutput", 88, 60), ("hStdError", 96, 64)]),
     ("PROCESS_INFORMATION", 24, 16, &[("hProcess", 0, 0), ("hThread", 8, 4), ("dwProcessId", 16, 8), ("dwThreadId", 20, 12)]),
+    ("CERT_CHAIN_CONTEXT", 72, 56, &[("cbSize", 0, 0), ("TrustStatus", 4, 4), ("cChain", 12, 12), ("rgpChain", 16, 16), ("cLowerQualityChainContext", 24, 20), ("rgpLowerQualityChainContext", 32, 24), ("fHasRevocationFreshnessTime", 40, 28), ("dwRevocationFreshnessTime", 44, 32), ("dwCreateFlags", 48, 36), ("ChainId", 52, 40)]),
+    ("CERT_CHAIN_ELEMENT", 56, 32, &[("cbSize", 0, 0), ("pCertContext", 8, 4), ("TrustStatus", 16, 8), ("pRevocationInfo", 24, 16), ("pIssuanceUsage", 32, 20), ("pApplicationUsage", 40, 24), ("pwszExtendedErrorInfo", 48, 28)]),
+    ("CERT_CHAIN_ENGINE_CONFIG", 88, 52, &[("cbSize", 0, 0), ("hRestrictedRoot", 8, 4), ("hRestrictedTrust", 16, 8), ("hRestrictedOther", 24, 12), ("cAdditionalStore", 32, 16), ("rghAdditionalStore", 40, 20), ("dwFlags", 48, 24), ("dwUrlRetrievalTimeout", 52, 28), ("MaximumCachedCertificates", 56, 32), ("CycleDetectionModulus", 60, 36), ("hExclusiveRoot", 64, 40), ("hExclusiveTrustedPeople", 72, 44), ("dwExclusiveFlags", 80, 48)]),
+    ("CERT_CHAIN_PARA", 96, 52, &[("cbSize", 0, 0), ("RequestedUsage", 8, 4), ("RequestedIssuancePolicy", 32, 16), ("dwUrlRetrievalTimeout", 56, 28), ("fCheckRevocationFreshnessTime", 60, 32), ("dwRevocationFreshnessTime", 64, 36), ("pftCacheResync", 72, 40), ("pStrongSignPara", 80, 44), ("dwStrongSignFlags", 88, 48)]),
+    ("CERT_CHAIN_POLICY_PARA", 16, 12, &[("cbSize", 0, 0), ("dwFlags", 4, 4), ("pvExtraPolicyPara", 8, 8)]),
+    ("CERT_CHAIN_POLICY_STATUS", 24, 20, &[("cbSize", 0, 0), ("dwError", 4, 4), ("lChainIndex", 8, 8), ("lElementIndex", 12, 12), ("pvExtraPolicyStatus", 16, 16)]),
+    ("CERT_CONTEXT", 40, 20, &[("dwCertEncodingType", 0, 0), ("pbCertEncoded", 8, 4), ("cbCertEncoded", 16, 8), ("pCertInfo", 24, 12), ("hCertStore", 32, 16)]),
+    ("CERT_EXTENSION", 32, 16, &[("pszObjId", 0, 0), ("fCritical", 8, 4), ("Value", 16, 8)]),
+    ("CERT_INFO", 208, 112, &[("dwVersion", 0, 0), ("SerialNumber", 8, 4), ("SignatureAlgorithm", 24, 12), ("Issuer", 48, 24), ("NotBefore", 64, 32), ("NotAfter", 72, 40), ("Subject", 80, 48), ("SubjectPublicKeyInfo", 96, 56), ("IssuerUniqueId", 144, 80), ("SubjectUniqueId", 168, 92), ("cExtension", 192, 104), ("rgExtension", 200, 108)]),
+    ("CERT_PUBLIC_KEY_INFO", 48, 24, &[("Algorithm", 0, 0), ("PublicKey", 24, 12)]),
+    ("CERT_SIMPLE_CHAIN", 40, 32, &[("cbSize", 0, 0), ("TrustStatus", 4, 4), ("cElement", 12, 12), ("rgpElement", 16, 16), ("pTrustListInfo", 24, 20), ("fHasRevocationFreshnessTime", 32, 24), ("dwRevocationFreshnessTime", 36, 28)]),
+    ("CERT_TRUST_STATUS", 8, 8, &[("dwErrorStatus", 0, 0), ("dwInfoStatus", 4, 4)]),
+    ("CERT_USAGE_MATCH", 24, 12, &[("dwType", 0, 0), ("Usage", 8, 4)]),
+    ("CRYPT_ALGORITHM_IDENTIFIER", 24, 12, &[("pszObjId", 0, 0), ("Parameters", 8, 4)]),
+    ("CRYPT_BIT_BLOB", 24, 12, &[("cbData", 0, 0), ("pbData", 8, 4), ("cUnusedBits", 16, 8)]),
+    ("CRYPT_INTEGER_BLOB", 16, 8, &[("cbData", 0, 0), ("pbData", 8, 4)]),
+    ("CTL_USAGE", 16, 8, &[("cUsageIdentifier", 0, 0), ("rgpszUsageIdentifier", 8, 4)]),
+    ("HTTPSPolicyCallbackData", 24, 16, &[("Anonymous", 0, 0), ("dwAuthType", 4, 4), ("fdwChecks", 8, 8), ("pwszServerName", 16, 12)]),
+    ("INTERNET_ASYNC_RESULT", 16, 8, &[("dwResult", 0, 0), ("dwError", 8, 4)]),
+    ("INTERNET_BUFFERSW", 56, 40, &[("dwStructSize", 0, 0), ("Next", 8, 4), ("lpcszHeader", 16, 8), ("dwHeadersLength", 24, 12), ("dwHeadersTotal", 28, 16), ("lpvBuffer", 32, 20), ("dwBufferLength", 40, 24), ("dwBufferTotal", 44, 28), ("dwOffsetLow", 48, 32), ("dwOffsetHigh", 52, 36)]),
+    ("INTERNET_PER_CONN_OPTIONW", 16, 12, &[("dwOption", 0, 0), ("Value", 8, 4)]),
+    ("INTERNET_PER_CONN_OPTIONW_0", 8, 8, &[("dwValue", 0, 0), ("pszValue", 0, 0), ("ftValue", 0, 0)]),
+    ("INTERNET_PER_CONN_OPTION_LISTW", 32, 20, &[("dwSize", 0, 0), ("pszConnection", 8, 4), ("dwOptionCount", 16, 8), ("dwOptionError", 20, 12), ("pOptions", 24, 16)]),
+    ("INTERNET_PROXY_INFO", 24, 12, &[("dwAccessType", 0, 0), ("lpszProxy", 8, 4), ("lpszProxyBypass", 16, 8)]),
+    ("SCHANNEL_CRED", 80, 56, &[("dwVersion", 0, 0), ("cCreds", 4, 4), ("paCred", 8, 8), ("hRootStore", 16, 12), ("cMappers", 24, 16), ("aphMappers", 32, 20), ("cSupportedAlgs", 40, 24), ("palgSupportedAlgs", 48, 28), ("grbitEnabledProtocols", 56, 32), ("dwMinimumCipherStrength", 60, 36), ("dwMaximumCipherStrength", 64, 40), ("dwSessionLifespan", 68, 44), ("dwFlags", 72, 48), ("dwCredFormat", 76, 52)]),
+    ("SCH_CREDENTIALS", 72, 44, &[("dwVersion", 0, 0), ("dwCredFormat", 4, 4), ("cCreds", 8, 8), ("paCred", 16, 12), ("hRootStore", 24, 16), ("cMappers", 32, 20), ("aphMappers", 40, 24), ("dwSessionLifespan", 48, 28), ("dwFlags", 52, 32), ("cTlsParameters", 56, 36), ("pTlsParameters", 64, 40)]),
+    ("SecBuffer", 16, 12, &[("cbBuffer", 0, 0), ("BufferType", 4, 4), ("pvBuffer", 8, 8)]),
+    ("SecBufferDesc", 16, 12, &[("ulVersion", 0, 0), ("cBuffers", 4, 4), ("pBuffers", 8, 8)]),
+    ("SecPkgContext_ApplicationProtocol", 264, 264, &[("ProtoNegoStatus", 0, 0), ("ProtoNegoExt", 4, 4), ("ProtocolIdSize", 8, 8), ("ProtocolId", 9, 9)]),
+    ("SecPkgContext_CipherInfo", 680, 680, &[("dwVersion", 0, 0), ("dwProtocol", 4, 4), ("dwCipherSuite", 8, 8), ("dwBaseCipherSuite", 12, 12), ("szCipherSuite", 16, 16), ("szCipher", 144, 144), ("dwCipherLen", 272, 272), ("dwCipherBlockLen", 276, 276), ("szHash", 280, 280), ("dwHashLen", 408, 408), ("szExchange", 412, 412), ("dwMinExchangeLen", 540, 540), ("dwMaxExchangeLen", 544, 544), ("szCertificate", 548, 548), ("dwKeyType", 676, 676)]),
+    ("SecPkgContext_ConnectionInfo", 28, 28, &[("dwProtocol", 0, 0), ("aiCipher", 4, 4), ("dwCipherStrength", 8, 8), ("aiHash", 12, 12), ("dwHashStrength", 16, 16), ("aiExch", 20, 20), ("dwExchStrength", 24, 24)]),
+    ("SecPkgContext_Sizes", 16, 16, &[("cbMaxToken", 0, 0), ("cbMaxSignature", 4, 4), ("cbBlockSize", 8, 8), ("cbSecurityTrailer", 12, 12)]),
+    ("SecPkgContext_StreamSizes", 20, 20, &[("cbHeader", 0, 0), ("cbTrailer", 4, 4), ("cbMaximumMessage", 8, 8), ("cBuffers", 12, 12), ("cbBlockSize", 16, 16)]),
+    ("SecPkgInfoW", 32, 20, &[("fCapabilities", 0, 0), ("wVersion", 4, 4), ("wRPCID", 6, 6), ("cbMaxToken", 8, 8), ("Name", 16, 12), ("Comment", 24, 16)]),
+    ("SecurityFunctionTableW", 256, 128, &[("dwVersion", 0, 0), ("EnumerateSecurityPackagesW", 8, 4), ("QueryCredentialsAttributesW", 16, 8), ("AcquireCredentialsHandleW", 24, 12), ("FreeCredentialsHandle", 32, 16), ("Reserved2", 40, 20), ("InitializeSecurityContextW", 48, 24), ("AcceptSecurityContext", 56, 28), ("CompleteAuthToken", 64, 32), ("DeleteSecurityContext", 72, 36), ("ApplyControlToken", 80, 40), ("QueryContextAttributesW", 88, 44), ("ImpersonateSecurityContext", 96, 48), ("RevertSecurityContext", 104, 52), ("MakeSignature", 112, 56), ("VerifySignature", 120, 60), ("FreeContextBuffer", 128, 64), ("QuerySecurityPackageInfoW", 136, 68), ("Reserved3", 144, 72), ("Reserved4", 152, 76), ("ExportSecurityContext", 160, 80), ("ImportSecurityContextW", 168, 84), ("AddCredentialsW", 176, 88), ("Reserved8", 184, 92), ("QuerySecurityContextToken", 192, 96), ("EncryptMessage", 200, 100), ("DecryptMessage", 208, 104), ("SetContextAttributesW", 216, 108), ("SetCredentialsAttributesW", 224, 112), ("ChangeAccountPasswordW", 232, 116), ("QueryContextAttributesExW", 240, 120), ("QueryCredentialsAttributesExW", 248, 124)]),
+    ("TLS_PARAMETERS", 40, 24, &[("cAlpnIds", 0, 0), ("rgstrAlpnIds", 8, 4), ("grbitDisabledProtocols", 16, 8), ("cDisabledCrypto", 20, 12), ("pDisabledCrypto", 24, 16), ("dwFlags", 32, 20)]),
+    ("URL_COMPONENTS", 104, 60, &[("dwStructSize", 0, 0), ("lpszScheme", 8, 4), ("dwSchemeLength", 16, 8), ("nScheme", 20, 12), ("lpszHostName", 24, 16), ("dwHostNameLength", 32, 20), ("nPort", 36, 24), ("lpszUserName", 40, 28), ("dwUserNameLength", 48, 32), ("lpszPassword", 56, 36), ("dwPasswordLength", 64, 40), ("lpszUrlPath", 72, 44), ("dwUrlPathLength", 80, 48), ("lpszExtraInfo", 88, 52), ("dwExtraInfoLength", 96, 56)]),
+    ("URL_COMPONENTSW", 104, 60, &[("dwStructSize", 0, 0), ("lpszScheme", 8, 4), ("dwSchemeLength", 16, 8), ("nScheme", 20, 12), ("lpszHostName", 24, 16), ("dwHostNameLength", 32, 20), ("nPort", 36, 24), ("lpszUserName", 40, 28), ("dwUserNameLength", 48, 32), ("lpszPassword", 56, 36), ("dwPasswordLength", 64, 40), ("lpszUrlPath", 72, 44), ("dwUrlPathLength", 80, 48), ("lpszExtraInfo", 88, 52), ("dwExtraInfoLength", 96, 56)]),
+    ("WINHTTP_ASYNC_RESULT", 16, 8, &[("dwResult", 0, 0), ("dwError", 8, 4)]),
+    ("WINHTTP_CURRENT_USER_IE_PROXY_CONFIG", 32, 16, &[("fAutoDetect", 0, 0), ("lpszAutoConfigUrl", 8, 4), ("lpszProxy", 16, 8), ("lpszProxyBypass", 24, 12)]),
+    ("WINHTTP_PROXY_INFO", 24, 12, &[("dwAccessType", 0, 0), ("lpszProxy", 8, 4), ("lpszProxyBypass", 16, 8)]),
 ];
 
 /// The numbers of the parts of windows (comctl32).

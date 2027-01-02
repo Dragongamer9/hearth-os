@@ -190,6 +190,74 @@ if s:
         r = d["rect"]
         x("mousemove", r[0] + r[2] - 20, r[1] + 15, "click", 1)
     check("the title bar closes Sketcher", until(lambda: p.poll() is not None, 6) and "close" in said("sketcher"), (p.poll(), said("sketcher")[-300:]))
+# ones to see through, over Files and the wallpaper
+veils = []
+for kind, at in (("half", (420, 200)), ("hole", (1100, 180)), ("disc", (500, 560)), ("shape", (1080, 560))):
+    veils.append(start(f"veil-{kind}", runner, "veil.exe", kind))
+    v = one("windows.veil", f"See-through {kind}")
+    check(f"{kind} is there", v, windows())
+    if v and kind == "half":
+        drag(v["rect"][0] + 120, v["rect"][1] + 15, at[0] + 120, at[1] + 15)
+time.sleep(0.5)
+shot("lumen-veils")
+for v in veils:
+    v.kill()
+time.sleep(0.5)
+
+# one that lives beside the clock
+i = start("tray", runner, "tray.exe")
+until(lambda: "twice" in said("tray"), 8)
+check("its icon is taken, once", "there 1" in said("tray") and "twice 0" in said("tray"), said("tray"))
+check("and it has no window yet", not windows("windows.tray"), windows())
+time.sleep(3)
+shot("lumen-tray")
+def press(button):
+    """The icon is left of the desktop's own small ones: looked for from there on."""
+    before = said("tray").count("icon 5")
+    for px in place or (1712, 1704, 1720, 1696, 1688, 1680):
+        x("mousemove", px, 1058, "click", button)
+        if until(lambda: said("tray").count("icon 5") > before, 2.5):
+            place[:] = [px]
+            return True
+        x("key", "Escape")
+        time.sleep(0.3)
+    return False
+place = []
+check("a right click arrives", press(3), said("tray"))
+time.sleep(0.8)
+shot("lumen-tray-menu")
+def pick(keys, number, picture=None):
+    """A line of its menu, gone to with the keys: the program has to hear which."""
+    if not press(3):
+        return False
+    time.sleep(1)
+    n = said("tray").count("picked")
+    for k in keys.split():
+        x("key", k)
+        time.sleep(0.15)
+    if picture:
+        shot(picture)
+    x("key", "Return")
+    return until(lambda: said("tray").count("picked") > n, 4) and said("tray").split("picked ")[-1].split()[0] == str(number)
+if place:
+    x("key", "Escape")
+    check("closing its menu is an answer too", until(lambda: "picked 0" in said("tray"), 3), said("tray"))
+    time.sleep(0.5)
+    check("a line of its menu", pick("Down Down", 12), said("tray"))
+    time.sleep(1)
+    shot("lumen-tray-note")
+    check("what it says is taken", "note 1" in said("tray"), said("tray"))
+    check("a line of the menu in the menu", pick("Down Down Down Right Down", 22, "lumen-tray-menus"), said("tray"))
+    time.sleep(3)
+    check("and the new icon is taken", "changed 1" in said("tray"), said("tray"))
+    check("a left click opens its window", press(1) and one("windows.tray", "Door watcher", 6), (said("tray"), windows()))
+    shot("lumen-tray-window")
+    check("and both clicks were the right ones", "icon 5 204" in said("tray") and "icon 5 205" in said("tray") and "icon 5 202" in said("tray"), said("tray"))
+    check("it ends from its menu", pick("Down Down Down Down", 19) and until(lambda: i.poll() is not None, 5), said("tray"))
+    check("and takes its icon away", "gone 1" in said("tray") and i.poll() == 7, (i.poll(), said("tray")))
+    time.sleep(3)
+    shot("lumen-tray-gone")
+i.kill()
 
 
 def entries(name):

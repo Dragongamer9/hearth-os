@@ -138,6 +138,7 @@ unsafe fn place(k: i32, out: *mut usize) -> Hr { if out.is_null() { return POINT
 
 win! {
     fn SHGetPathFromIDListW(p: usize, to: *mut u16) -> i32 { match path_of(p) { Some(t) => { put_most(&w(&t), to, 260, true); 1 } None => { if !to.is_null() { *to = 0; } 0 } } }
+    fn SHGetPathFromIDList(p: usize, to: *mut u8) -> i32 { SHGetPathFromIDListA(p, to) }
     fn SHGetPathFromIDListA(p: usize, to: *mut u8) -> i32 { match path_of(p) { Some(t) => { put_most(t.as_bytes(), to, 260, true); 1 } None => { if !to.is_null() { *to = 0; } 0 } } }
     fn SHGetSpecialFolderLocation(h: usize, k: i32, out: *mut usize) -> Hr { place(k, out) }
     fn SHGetFolderLocation(h: usize, k: i32, token: usize, zero: u32, out: *mut usize) -> Hr { place(k, out) }

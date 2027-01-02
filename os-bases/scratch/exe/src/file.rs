@@ -274,6 +274,7 @@ win! {
     fn SearchPathW(dirs: *const u16, n: *const u16, end: *const u16, room: u32, to: *mut u16, part: *mut *mut u16) -> u32 { let Some(t) = search(&wide(dirs), &wide(n), &wide(end)) else { set_error(err::NOT_FOUND); return 0 }; let last = w(&t[..t.rfind('\\').map_or(0, |i| i + 1)]).len(); full(w(&t), to, room, part, last) }
     fn SearchPathA(dirs: *const u8, n: *const u8, end: *const u8, room: u32, to: *mut u8, part: *mut *mut u8) -> u32 { let Some(t) = search(&narrow(dirs), &narrow(n), &narrow(end)) else { set_error(err::NOT_FOUND); return 0 }; let last = t.rfind('\\').map_or(0, |i| i + 1); full(t.into_bytes(), to, room, part, last) }
     fn GetLongPathNameW(n: *const u16, to: *mut u16, room: u32) -> u32 { put(&w(&wide(n)), to, room as usize) }
+    fn GetShortPathNameA(n: *const u8, to: *mut u8, room: u32) -> u32 { put(narrow(n).as_bytes(), to, room as usize) }
     fn GetShortPathNameW(n: *const u16, to: *mut u16, room: u32) -> u32 { put(&w(&wide(n)), to, room as usize) }
     fn GetFinalPathNameByHandleW(h: Handle, to: *mut u16, room: u32, f: u32) -> u32 { with(h, 0, |o| put(&w(&format!("\\\\?\\{}", path::show(&fs::canonicalize(&o.path).unwrap_or(o.path.clone())))), to, room as usize)) }
     fn GetCurrentDirectoryW(room: u32, to: *mut u16) -> u32 { put(&w(&path::here()), to, room as usize) }

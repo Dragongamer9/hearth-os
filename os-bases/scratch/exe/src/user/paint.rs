@@ -11,7 +11,8 @@ pub fn aim(h: usize, whole: bool) -> Option<Surf> {
         let mut t = u.wins.get(&h)?;
         while t.child() { t = u.wins.get(&t.parent)?; }
         let desk = t.top.clone()?;
-        if !u.seen(h) { return None }
+        // (one whose whole picture the program gives isn't painted in)
+        if !u.seen(h) || desk.given() { return None }
         let bits = desk.bits();
         let (ox, oy) = (t.rect.l, t.rect.t + t.cap);
         let me = u.wins.get(&h)?;

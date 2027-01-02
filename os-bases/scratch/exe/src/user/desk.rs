@@ -9,13 +9,16 @@ use xkbcommon::xkb;
 // (the desktop's own library is looked for when it's needed: a PC without a desktop still runs programs without windows)
 use wayland_backend as _;
 
-use super::msg::{self, Raw};
+use super::{layer::{dress, Veil}, msg::{self, Raw}};
 use crate::gdi::{draw::Bits, region::Rect};
 
 /// A window of the desktop's, as both sides see it.
-pub struct Top { pub hwnd: usize, pub thread: u32, bits: Mutex<Arc<Bits>>, pub seen: Arc<Mutex<Rect>>, ack: AtomicU32, pub scale: AtomicU32, pub round: AtomicI32, pub shadow: AtomicBool }
+pub struct Top { pub hwnd: usize, pub thread: u32, bits: Mutex<Arc<Bits>>, pub seen: Arc<Mutex<Rect>>, ack: AtomicU32, pub scale: AtomicU32, pub round: AtomicI32, pub shadow: AtomicBool, veil: Mutex<Veil> }
 impl Top {
-    pub fn new(hwnd: usize, thread: u32, w: i32, h: i32) -> Arc<Top> { Arc::new(Top { hwnd, thread, bits: Mutex::new(Arc::new(Bits::screen(w, h))), seen: Arc::new(Mutex::new(Rect::size(w, h))), ack: AtomicU32::new(0), scale: AtomicU32::new(super::look::scale120()), round: AtomicI32::new(0), shadow: AtomicBool::new(false) }) }
+    /// How much of it is seen from now on.
+    pub fn dress(&self, v: Veil) { *self.veil.lock().unwrap() = v; *self.seen.lock().unwrap() = self.bits().rect(); stirred(); }
+    pub fn given(&self) -> bool { self.veil.lock().unwrap().own }
+    pub fn new(hwnd: usize, thread: u32, w: i32, h: i32) -> Arc<Top> { Arc::new(Top { hwnd, thread, bits: Mutex::new(Arc::new(Bits::screen(w, h))), seen: Arc::new(Mutex::new(Rect::size(w, h))), ack: AtomicU32::new(0), scale: AtomicU32::new(super::look::scale120()), round: AtomicI32::new(0), shadow: AtomicBool::new(false), veil: Mutex::new(Veil::default()) }) }
     pub fn bits(&self) -> Arc<Bits> { self.bits.lock().unwrap().clone() }
     /// Another size: what was there stays where it was.
     pub fn resize(&self, w: i32, h: i32) {
@@ -107,8 +110,8 @@ pub fn game(h: usize) -> Option<(usize, usize)> {
 }
 struct Game { hwnd: usize, top: usize, surface: wl_surface::WlSurface, sub: Option<wl_subsurface::WlSubsurface>, view: Option<WpViewport>, at: (i32, i32, i32, i32) }
 
-struct Buf { buffer: wl_buffer::WlBuffer, at: usize, len: usize, w: i32, h: i32, busy: bool, stale: Rect }
-struct Sfc { top: Arc<Top>, surface: wl_surface::WlSurface, xdg: XdgSurface, toplevel: Option<XdgToplevel>, popup: Option<XdgPopup>, deco: Option<ZxdgToplevelDecorationV1>, frac: Option<WpFractionalScaleV1>, view: Option<WpViewport>, bufs: Vec<Buf>, ready: bool, waiting: bool, first: bool, told: Option<(i32, i32)>, next: (i32, i32, u32), serial: u32, agreed: u32, parent: usize }
+struct Buf { buffer: wl_buffer::WlBuffer, at: usize, len: usize, w: i32, h: i32, busy: bool, clear: bool, stale: Rect }
+struct Sfc { top: Arc<Top>, surface: wl_surface::WlSurface, xdg: XdgSurface, toplevel: Option<XdgToplevel>, popup: Option<XdgPopup>, deco: Option<ZxdgToplevelDecorationV1>, frac: Option<WpFractionalScaleV1>, view: Option<WpViewport>, bufs: Vec<Buf>, ready: bool, waiting: bool, first: bool, told: Option<(i32, i32)>, next: (i32, i32, u32), serial: u32, agreed: u32, parent: usize, veiled: bool }
 
 #[derive(Default, Clone)]
 pub struct Out { mode: (i32, i32), at: (i32, i32), logical: (i32, i32), scale: i32, hz: u32, name: String }
@@ -141,7 +144,7 @@ impl St {
         let view = self.views.as_ref().map(|v| v.get_viewport(&surface, qh, ()));
         let scale = top.scale.load(Relaxed) as f64 / 120.0;
         let size = { let b = top.bits(); (b.w, b.h) };
-        let mut s = Sfc { top: top.clone(), surface, xdg, toplevel: None, popup: None, deco: None, frac, view, bufs: Vec::new(), ready: false, waiting: false, first: true, told: None, next: (0, 0, 0), serial: 0, agreed: 0, parent: 0 };
+        let mut s = Sfc { top: top.clone(), surface, xdg, toplevel: None, popup: None, deco: None, frac, view, bufs: Vec::new(), ready: false, waiting: false, first: true, told: None, next: (0, 0, 0), serial: 0, agreed: 0, parent: 0, veiled: false };
         let log = |v: i32| (v as f64 / scale).round() as i32;
         match kind {
             Kind::Window { title, parent, least, most, framed, big, full } => {
@@ -231,17 +234,19 @@ impl St {
             let edge = if s.top.shadow.load(Relaxed) { (SHADOW as f64 * scale).round() as i32 } else { 0 };
             let (w, h) = (b.w + edge * 2, b.h + edge * 2);
             for f in &mut s.bufs { f.stale = f.stale.or(&seen); }
-            let mut k = s.bufs.iter().position(|f| !f.busy && f.w == w && f.h == h);
+            let veil = s.top.veil.lock().unwrap().clone();
+            let clear = s.top.round.load(Relaxed) > 0 || edge > 0 || veil.on();
+            let mut k = s.bufs.iter().position(|f| !f.busy && f.w == w && f.h == h && f.clear == clear);
             if k.is_none() {
-                s.bufs.retain(|f| { let keep = f.busy || (f.w == w && f.h == h); if !keep { f.end(); } keep });
+                s.bufs.retain(|f| { let keep = f.busy || (f.w == w && f.h == h && f.clear == clear); if !keep { f.end(); } keep });
                 if s.bufs.len() > 3 { *s.top.seen.lock().unwrap() = seen; continue }
-                let round = s.top.round.load(Relaxed) > 0 || edge > 0;
-                if let Some(f) = Buf::new(&shm, &qh, w, h, s.top.hwnd, round) { s.bufs.push(f); k = Some(s.bufs.len() - 1); }
+                if let Some(f) = Buf::new(&shm, &qh, w, h, s.top.hwnd, clear) { s.bufs.push(f); k = Some(s.bufs.len() - 1); }
             }
             let Some(k) = k else { continue };
             if ack != 0 { s.agree(ack); } else if s.serial != 0 { let n = s.serial; s.agree(n); }
             let f = &mut s.bufs[k];
-            f.fill(&b, edge, s.top.round.load(Relaxed) as f32, scale);
+            let mut stops = None;
+            if veil.on() && edge == 0 { f.stale = Rect::default(); let f = &*f; stops = Some(dress(&veil, &b, |y| f.row(y))); } else { f.fill(&b, edge, s.top.round.load(Relaxed) as f32, scale); }
             f.busy = true;
             s.serial = 0;
             let log = |v: i32| (v as f64 / scale).round().max(1.0) as i32;
@@ -250,6 +255,14 @@ impl St {
             if let Some(v) = &s.view { v.set_destination(lw + e * 2, lh + e * 2); }
             s.xdg.set_window_geometry(e, e, lw, lh);
             if edge > 0 { if let Some(c) = &self.compositor { let r = c.create_region(&qh, ()); r.add(e, e, lw, lh); s.surface.set_input_region(Some(&r)); r.destroy(); } }
+            // (the mouse goes through where nothing of the window is)
+            if stops.is_some() || s.veiled { if let Some(c) = &self.compositor {
+                let down = |v: i32| (v as f64 / scale).floor() as i32;
+                let r = stops.as_ref().map(|all| { let r = c.create_region(&qh, ()); for q in all { let (x, y) = (down(q.l), down(q.t)); r.add(x, y, (down(q.r) - x).max(1), (down(q.b) - y).max(1)); } r });
+                s.surface.set_input_region(r.as_ref());
+                if let Some(r) = r { r.destroy(); }
+                s.veiled = stops.is_some();
+            } }
             s.surface.attach(Some(&f.buffer), 0, 0);
             let d = if s.first || ack != 0 { Rect::size(w, h) } else { seen.moved(edge, edge) };
             s.surface.damage_buffer(d.l, d.t, d.w(), d.h());
@@ -420,7 +433,7 @@ impl Buf {
             let pool = shm.create_pool(fd.as_fd(), len as i32, qh, ());
             let buffer = pool.create_buffer(0, w, h, w * 4, if clear { wl_shm::Format::Argb8888 } else { wl_shm::Format::Xrgb8888 }, qh, hwnd);
             pool.destroy();
-            Some(Buf { buffer, at: at as usize, len, w, h, busy: false, stale: Rect::size(w, h) })
+            Some(Buf { buffer, at: at as usize, len, w, h, busy: false, clear, stale: Rect::size(w, h) })
         }
     }
     fn end(&self) { self.buffer.destroy(); unsafe { libc::munmap(self.at as _, self.len); } }

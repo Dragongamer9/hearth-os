@@ -351,10 +351,11 @@ fn kinds(c: u16) -> u16 {
 }
 /// What went wrong, in words.
 pub fn words(e: u32) -> String {
+    if let Some(t) = crate::secure::words(e) { return t.into() }
     match e { 0 => "The operation completed successfully.", 2 => "The system cannot find the file specified.", 3 => "The system cannot find the path specified.", 5 => "Access is denied.", 6 => "The handle is invalid.", 8 => "Not enough memory resources are available to process this command.", 32 => "The process cannot access the file because it is being used by another process.", 80 => "The file exists.", 87 => "The parameter is incorrect.", 109 => "The pipe has been ended.", 112 => "There is not enough space on the disk.", 126 => "The specified module could not be found.", 127 => "The specified procedure could not be found.", 38 => "Reached the end of the file.", 50 => "The request is not supported.", 145 => "The directory is not empty.", 183 => "Cannot create a file when that file already exists.", 267 => "The directory name is invalid.", _ => return format!("Error {e}.") }.into()
 }
 unsafe fn message(flags: u32, from: *const u16, id: u32, args: *const usize) -> Option<String> {
-    let t = if flags & 0x400 != 0 { wide(from) } else if flags & 0x1000 != 0 { words(id) + "\r\n" } else { set_error(facts::ERROR_MR_MID_NOT_FOUND); return None };
+    let t = if flags & 0x400 != 0 { wide(from) } else if flags & 0x1000 != 0 || flags & 0x800 != 0 && crate::secure::words(id).is_some() { words(id) + "\r\n" } else { set_error(facts::ERROR_MR_MID_NOT_FOUND); return None };
     if flags & 0x200 != 0 || args.is_null() { return Some(t) }
     let (mut out, mut c) = (String::new(), t.chars().peekable());
     while let Some(x) = c.next() {
