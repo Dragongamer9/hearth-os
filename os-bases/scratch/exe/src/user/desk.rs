@@ -36,7 +36,14 @@ pub enum Do {
     Cursor(Cursor), Copy(Vec<String>), Paste(String, mpsc::Sender<Option<Vec<u8>>>), Beep,
 }
 
-pub struct Info { pub there: bool, pub scale: u32, pub w: i32, pub h: i32 }
+/// What the desktop is like: how big it wants things, and the main screen; then every screen's name, place, size, how big it really is, and how often it's drawn.
+pub struct Info { pub there: bool, pub scale: u32, pub w: i32, pub h: i32, outs: Vec<Out> }
+/// The screens as `screens.rs` has them, in the pixels the program counts in.
+pub fn screens() -> Option<Vec<crate::screens::Screen>> {
+    if !there() { return None }
+    let s = super::look::scaled;
+    Some(info().outs.iter().map(|o| { let (w, h) = (s(o.logical.0), s(o.logical.1)); crate::screens::Screen { name: o.name.clone(), x: s(o.at.0), y: s(o.at.1), w, h, hz: o.hz, dpi: super::look::dpi() as u32, sizes: vec![(w, h)] } }).collect())
+}
 struct Link { to: Mutex<mpsc::Sender<Do>>, bell: i32, info: Info }
 static LINK: OnceLock<Link> = OnceLock::new();
 static STIRRED: AtomicBool = AtomicBool::new(false);
@@ -56,7 +63,7 @@ fn link() -> &'static Link {
         let bell = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
         let (itx, irx) = mpsc::channel();
         let _ = std::thread::Builder::new().name("desktop".into()).stack_size(1 << 20).spawn(move || run(rx, bell, itx));
-        let info = irx.recv().unwrap_or(Info { there: false, scale: 120, w: 1280, h: 800 });
+        let info = irx.recv().unwrap_or(Info { there: false, scale: 120, w: 1280, h: 800, outs: Vec::new() });
         Link { to: Mutex::new(tx), bell, info }
     })
 }
@@ -71,8 +78,8 @@ pub fn flush() { if STIRRED.load(SeqCst) && !READY.swap(true, SeqCst) { ring(); 
 struct Buf { buffer: wl_buffer::WlBuffer, at: usize, len: usize, w: i32, h: i32, busy: bool, stale: Rect }
 struct Sfc { top: Arc<Top>, surface: wl_surface::WlSurface, xdg: XdgSurface, toplevel: Option<XdgToplevel>, popup: Option<XdgPopup>, deco: Option<ZxdgToplevelDecorationV1>, frac: Option<WpFractionalScaleV1>, view: Option<WpViewport>, bufs: Vec<Buf>, ready: bool, waiting: bool, first: bool, told: Option<(i32, i32)>, next: (i32, i32, u32), serial: u32, agreed: u32, parent: usize }
 
-#[derive(Default, Clone, Copy)]
-struct Out { mode: (i32, i32), logical: (i32, i32), scale: i32 }
+#[derive(Default, Clone)]
+pub struct Out { mode: (i32, i32), at: (i32, i32), logical: (i32, i32), scale: i32, hz: u32, name: String }
 
 struct St {
     qh: QueueHandle<St>, compositor: Option<wl_compositor::WlCompositor>, shm: Option<wl_shm::WlShm>, base: Option<XdgWmBase>, decos: Option<ZxdgDecorationManagerV1>, fracs: Option<WpFractionalScaleManagerV1>, views: Option<WpViewporter>, shapes: Option<WpCursorShapeManagerV1>, outs: Option<ZxdgOutputManagerV1>, datas: Option<wl_data_device_manager::WlDataDeviceManager>,
@@ -354,10 +361,13 @@ fn run(rx: mpsc::Receiver<Do>, bell: i32, told: mpsc::Sender<Info>) {
     let _ = q.roundtrip(&mut st);
     let table = xkb::compose::Table::new_from_locale(&st.ctx, &std::env::var_os("LC_ALL").or_else(|| std::env::var_os("LC_CTYPE")).or_else(|| std::env::var_os("LANG")).filter(|l| !l.is_empty()).unwrap_or_else(|| "C".into()), xkb::compose::COMPILE_NO_FLAGS);
     st.compose = table.ok().map(|t| xkb::compose::State::new(&t, xkb::compose::STATE_NO_FLAGS));
-    let o = st.outputs.values().next().map_or(Out { mode: (1280, 800), logical: (1280, 800), scale: 1 }, |o| o.1);
-    let logical = if o.logical.0 > 0 { o.logical } else { (o.mode.0 / o.scale.max(1), o.mode.1 / o.scale.max(1)) };
-    let scale = if st.views.is_some() && o.logical.0 > 0 { (o.mode.0.max(o.mode.1) as f64 * 120.0 / o.logical.0.max(o.logical.1) as f64).round() as u32 } else { o.scale.max(1) as u32 * 120 };
-    let _ = told.send(Info { there: true, scale: scale.clamp(60, 600), w: logical.0.max(320), h: logical.1.max(200) });
+    let mut outs: Vec<Out> = st.outputs.values().map(|o| { let mut o = o.1.clone(); if o.logical.0 <= 0 { o.logical = (o.mode.0 / o.scale.max(1), o.mode.1 / o.scale.max(1)); } o }).filter(|o| o.mode.0 > 0).collect();
+    if outs.is_empty() { outs.push(Out { mode: (1280, 800), logical: (1280, 800), scale: 1, hz: 60, name: "Screen".into(), at: (0, 0) }); }
+    // (the one the others are beside is the main one)
+    outs.sort_by_key(|o| (o.at.0.abs() + o.at.1.abs(), o.name.clone()));
+    let o = &outs[0];
+    let scale = if st.views.is_some() { (o.mode.0.max(o.mode.1) as f64 * 120.0 / o.logical.0.max(o.logical.1) as f64).round() as u32 } else { o.scale.max(1) as u32 * 120 };
+    let _ = told.send(Info { there: true, scale: scale.clamp(60, 600), w: o.logical.0.max(320), h: o.logical.1.max(200), outs });
     let mut since: Option<Instant> = None;
     let mut colors = Instant::now();
     loop {
@@ -426,11 +436,14 @@ impl Dispatch<wl_registry::WlRegistry, ()> for St {
 impl Dispatch<wl_output::WlOutput, u32> for St {
     fn event(st: &mut Self, _: &wl_output::WlOutput, e: wl_output::Event, n: &u32, _: &Connection, _: &QueueHandle<Self>) {
         let Some(o) = st.outputs.get_mut(n) else { return };
-        match e { wl_output::Event::Mode { flags: WEnum::Value(f), width, height, .. } if f.contains(wl_output::Mode::Current) => o.1.mode = (width, height), wl_output::Event::Scale { factor } => o.1.scale = factor, _ => {} }
+        match e { wl_output::Event::Mode { flags: WEnum::Value(f), width, height, refresh } if f.contains(wl_output::Mode::Current) => { o.1.mode = (width, height); o.1.hz = ((refresh + 500) / 1000).max(1) as u32; } wl_output::Event::Scale { factor } => o.1.scale = factor, _ => {} }
     }
 }
 impl Dispatch<ZxdgOutputV1, u32> for St {
-    fn event(st: &mut Self, _: &ZxdgOutputV1, e: zxdg_output_v1::Event, n: &u32, _: &Connection, _: &QueueHandle<Self>) { if let (zxdg_output_v1::Event::LogicalSize { width, height }, Some(o)) = (e, st.outputs.get_mut(n)) { o.1.logical = (width, height); } }
+    fn event(st: &mut Self, _: &ZxdgOutputV1, e: zxdg_output_v1::Event, n: &u32, _: &Connection, _: &QueueHandle<Self>) {
+        let Some(o) = st.outputs.get_mut(n) else { return };
+        match e { zxdg_output_v1::Event::LogicalSize { width, height } => o.1.logical = (width, height), zxdg_output_v1::Event::LogicalPosition { x, y } => o.1.at = (x, y), zxdg_output_v1::Event::Description { description } if !description.is_empty() => o.1.name = description, _ => {} }
+    }
 }
 impl Dispatch<XdgWmBase, ()> for St {
     fn event(_: &mut Self, b: &XdgWmBase, e: xdg_wm_base::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) { if let xdg_wm_base::Event::Ping { serial } = e { b.pong(serial); } }

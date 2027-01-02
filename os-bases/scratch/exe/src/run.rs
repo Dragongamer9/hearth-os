@@ -81,6 +81,16 @@ pub unsafe fn thread_rooms() {
     }
 }
 
+/// A thread that isn't the program's (a graphics driver has its own) is about to call something in it: it gets what every thread there has.
+pub unsafe fn at_home() {
+    // (asked of Linux once for each thread: a driver can ask for memory a million times a second)
+    thread_local! { static HOME: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    if HOME.with(|h| h.replace(true)) { return }
+    let mut block = 0usize;
+    libc::syscall(libc::SYS_arch_prctl, 0x1004usize, &mut block);
+    if block == 0 { make_teb(); thread_rooms(); pe::tell(None, 2); }
+}
+
 /// Runs something of the program's in this thread, and gives what it ended with.
 pub unsafe fn inside(what: usize, with: usize) -> u32 {
     let mut out = 0usize;
@@ -96,6 +106,7 @@ pub unsafe fn leave(code: u32) -> ! {
 
 pub fn end(code: u32) -> ! {
     crate::crt::flush_all();
+    crate::console::put_back();
     unsafe { libc::_exit(code as i32) }
 }
 
@@ -124,9 +135,10 @@ fn say(t: &str) { let t = format!("{t}\n"); unsafe { libc::write(2, t.as_ptr() a
 
 /// An error nobody took: said in words, and where in the program.
 pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
-    let what = match r.code { 0xc000_0005 => format!("it used memory at {:#x} that isn't there", r.info[1]), 0xc000_001d => "it ran something this processor doesn't know".into(), 0xc000_0094 => "it divided by zero".into(), c => format!("error {c:#x}") };
+    let what = match r.code { 0xc000_0005 => format!("it used memory at {:#x} that isn't there", r.info[1]), 0xc000_001d => "it ran something this processor doesn't know".into(), 0xc000_0094 => "it divided by zero".into(), c => unsafe { crate::cpp::said(r) }.unwrap_or_else(|| format!("error {c:#x}")) };
     let at = pe::MODULES.try_lock().ok().and_then(|m| m.iter().find(|m| ip >= m.base && ip < m.base + m.size).map(|m| format!("{}+{:#x}", m.name, ip - m.base))).unwrap_or_else(|| format!("{ip:#x}, in our runner"));
     crate::crt::flush_all();
+    crate::console::put_back();
     say(&format!("{} stopped working: {what} ({at})", name()));
     unsafe { libc::_exit(r.code as i32) }
 }
@@ -134,7 +146,9 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
 pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
         let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
-        let ip = g[libc::REG_RIP as usize] as usize;
+        let mut ip = g[libc::REG_RIP as usize] as usize;
+        // (it called something that's nowhere: what counts is who did, and that's where it's said and handled)
+        if ip < 65536 && !crate::old::on() { let sp = g[libc::REG_RSP as usize]; ip = *(sp as *const usize); g[libc::REG_RIP as usize] = ip as i64; g[libc::REG_RSP as usize] = sp + 8; }
         let addr = (*info).si_addr() as u64;
         let (code, count, one) = match sig { libc::SIGSEGV | libc::SIGBUS => (0xc000_0005, 2, (g[libc::REG_ERR as usize] >> 1 & 1) as u64), libc::SIGILL => (0xc000_001d, 0, 0), _ => (0xc000_0094, 0, 0) };
         let mut r = unwind::Record { code, flags: 0, next: 0, at: ip as u64, count, info: [0; 15] };
@@ -158,6 +172,20 @@ pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::
         g[libc::REG_RSP as usize] = sp as i64;
         g[libc::REG_RIP as usize] = unwind::brackhorn_fault as *const () as i64;
     }
+}
+
+/// RTL_USER_PROCESS_PARAMETERS, which the process' block leads to: that its addresses are real ones (8), its three files, its own path and its line.
+pub unsafe fn parameters(old: bool) -> usize {
+    let (p, long) = (room(4096), if old { 4 } else { 8 });
+    let put = |at: usize, v: usize| if old { set(p + at, v as u32) } else { set(p + at, v) };
+    let text = |at: usize, t: &str| { let n = w(t).len() * 2; set(p + at, n as u16); set(p + at + 2, n as u16 + 2); put(at + long, keep_w(t) as usize); };
+    set(p, 4096u32);
+    set(p + 4, 4096u32);
+    set(p + 8, 1u32);
+    for (i, h) in crate::file::three().into_iter().enumerate() { put(if old { 0x18 } else { 0x20 } + i * long, h); }
+    text(if old { 0x38 } else { 0x60 }, &path::show(&about().file));
+    text(if old { 0x40 } else { 0x70 }, &about().line);
+    p
 }
 
 /// The line Windows would have started it with.
@@ -201,13 +229,17 @@ pub fn apart(line: &str) -> Vec<String> {
     out
 }
 
+/// Where the line of a program that's started from here is.
+pub const LINE: &str = "BRACKHORN_LINE";
 pub fn start(file: &Path, args: &[String]) -> ! {
     crate::old::begin(file);
     let mut args = args.to_vec();
     path::set_up(file);
     crate::old::surroundings();
     args[0] = path::show(file);
-    let line = line(&args);
+    // (one that another program here started has the very line that one wrote: its first word can be anything)
+    let line = match std::env::var(LINE) { Ok(l) if !l.is_empty() => { args = apart(&l); l } _ => line(&args) };
+    std::env::remove_var(LINE);
     let _ = ABOUT.set(About { file: file.into(), args, line });
     let file = file.to_path_buf();
     let stack = std::fs::read(&file).ok().and_then(|d| pe::Pe::read(d).ok()).map_or(0, |p| p.stack);
@@ -231,6 +263,7 @@ pub fn start(file: &Path, args: &[String]) -> ! {
         set(p + 0x11c, 0u32);
         set(p + 0x120, 22631u16);
         set(p + 0x124, 2u32);
+        set(p + 0x20, parameters(false));
         crate::old::process(base);
         thread_rooms();
         pe::tell(Some(&new), 1);

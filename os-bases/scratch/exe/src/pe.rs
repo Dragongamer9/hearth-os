@@ -99,12 +99,12 @@ fn text(m: &[u8], at: usize) -> String {
 fn plain(dll: &str) -> String { let d = dll.rsplit(['\\', '/']).next().unwrap_or(dll).to_lowercase(); d.strip_suffix(".dll").unwrap_or(&d).to_string() }
 
 /// The ones that are ours.
-const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "winmm", "uxtheme", "dwmapi", "imm32", "msimg32", "shcore"];
+const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "winmm", "uxtheme", "userenv", "bcryptprimitives", "psapi", "dwmapi", "imm32", "msimg32", "shcore", "vulkan-1", "opengl32"];
 fn is_ours(dll: &str) -> bool { dll.starts_with("api-ms-win-") || matches!(dll, "kernelbase" | "msvcrt") || OURS.contains(&dll) }
 
 fn ours(name: &str) -> Option<usize> {
     if crate::old::on() { return crate::old::stub(name) }
-    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name))
+    crate::k32::find(name).or_else(|| crate::file::find(name)).or_else(|| crate::sync::find(name)).or_else(|| crate::more::find(name)).or_else(|| crate::ole::find(name)).or_else(|| crate::console::find(name)).or_else(|| crate::registry::find(name)).or_else(|| crate::net::find(name)).or_else(|| crate::user::find(name)).or_else(|| crate::gdi::find(name)).or_else(|| crate::shell::find(name)).or_else(|| crate::unwind::find(name)).or_else(|| crate::cpp::find(name)).or_else(|| crate::system::find(name)).or_else(|| crate::later::find(name)).or_else(|| crate::access::find(name)).or_else(|| crate::fds::find(name)).or_else(|| crate::crt_more::find(name)).or_else(|| crate::crt::find(name)).or_else(|| crate::crt::other(name)).or_else(|| crate::last::find(name)).or_else(|| crate::vulkan::find(name)).or_else(|| crate::opengl::find(name)).or_else(|| crate::screens::find(name)).or_else(|| crate::games::find(name))
 }
 
 /// The program's own .dll beside it, or else a finished one of somebody else's that sits on top of ours (the folder BRACKHORN_DLLS names).
@@ -125,7 +125,7 @@ pub fn missing(file: &Path) -> Result<Vec<(String, String)>, String> {
             let d = plain(&dll);
             if let Some(own) = (!is_ours(&d)).then(|| beside(f.parent().unwrap_or(Path::new(".")), &d)).flatten() { todo.push(own); continue }
             for (a, _) in asked {
-                if !(if pe.old { crate::old::has(&d, &a) } else { matches!(&a, Asked::Name(n) if ours(n).is_some()) }) { out.push((d.clone(), a.said())); }
+                if !(if pe.old { crate::old::has(&d, &a) } else { match &a { Asked::Name(n) => ours(n), Asked::Number(n) => crate::old::by_number(&d, *n).and_then(ours) }.is_some() }) { out.push((d.clone(), a.said())); }
             }
         }
         seen.push(f);
@@ -161,7 +161,7 @@ pub fn handle(name: &str) -> Option<usize> {
     let d = plain(name);
     let m = MODULES.lock().unwrap();
     if let Some(x) = m.iter().find(|m| plain(&m.name) == d || m.name == d) { return Some(x.base) }
-    is_ours(&d).then(|| our_page(&d))
+    (is_ours(&d) && (d != "vulkan-1" || crate::vulkan::here())).then(|| our_page(&d))
 }
 
 pub fn module_at(addr: usize) -> Option<(usize, PathBuf)> { MODULES.lock().unwrap().iter().find(|m| addr >= m.base && addr < m.base + m.size).map(|m| (m.base, m.path.clone())) }
@@ -170,7 +170,7 @@ pub fn module_at(addr: usize) -> Option<(usize, PathBuf)> { MODULES.lock().unwra
 pub fn notes(at: usize) -> Option<(usize, usize, usize)> { MODULES.lock().unwrap().iter().find(|m| at >= m.base && at < m.base + m.size && m.notes.1 > 0).map(|m| (m.base, m.notes.0, m.notes.1)) }
 
 pub fn address(base: usize, a: &Asked) -> Option<usize> {
-    if our_name(base) { return match a { Asked::Name(n) => ours(n), Asked::Number(n) => crate::old::on().then(|| crate::old::by_number(&OURS.iter().find(|d| our_page(d) == base)?, *n)).flatten().and_then(ours) } }
+    if our_name(base) { return match a { Asked::Name(n) => ours(n), Asked::Number(n) => crate::old::by_number(OURS.iter().find(|d| our_page(d) == base)?, *n).and_then(ours) } }
     let found = {
         let m = MODULES.lock().unwrap();
         let m = m.iter().find(|m| m.base == base)?;

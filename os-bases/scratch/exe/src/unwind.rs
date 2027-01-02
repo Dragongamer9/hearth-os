@@ -23,7 +23,7 @@ impl Context {
 pub struct Record { pub code: u32, pub flags: u32, pub next: usize, pub at: u64, pub count: u32, pub info: [u64; 15] }
 
 #[repr(C)]
-struct Dispatch { pc: u64, base: u64, function: u64, frame: u64, target: u64, context: *mut Context, handler: u64, data: u64, history: usize, scope: u32, fill: u32 }
+pub struct Dispatch { pub pc: u64, pub base: u64, pub function: u64, pub frame: u64, pub target: u64, pub context: *mut Context, handler: u64, pub data: u64, history: usize, scope: u32, fill: u32 }
 
 type Handler = extern "win64" fn(*mut Record, u64, *mut Context, *mut Dispatch) -> i32;
 
@@ -43,10 +43,10 @@ unsafe fn function(pc: u64) -> Option<(u64, *const [u32; 3])> {
     None
 }
 
-unsafe fn u8_at(a: u64) -> u8 { *(a as *const u8) }
+pub unsafe fn u8_at(a: u64) -> u8 { *(a as *const u8) }
 unsafe fn u16_at(a: u64) -> u16 { (a as *const u16).read_unaligned() }
-unsafe fn u32_at(a: u64) -> u32 { (a as *const u32).read_unaligned() }
-unsafe fn u64_at(a: u64) -> u64 { (a as *const u64).read_unaligned() }
+pub unsafe fn u32_at(a: u64) -> u32 { (a as *const u32).read_unaligned() }
+pub unsafe fn u64_at(a: u64) -> u64 { (a as *const u64).read_unaligned() }
 
 /// Goes from a function to who called it: the registers as they were there. Gives its frame, and who handles errors in it (of that kind).
 unsafe fn up(base: u64, pc: u64, f: *const [u32; 3], c: &mut Context, kind: u8) -> (u64, u64, u64) {
@@ -102,6 +102,8 @@ fn good(c: &Context) -> bool { let (low, high) = stack(); let s = c.at(RSP); s >
 // While a handler is asked, what's between it and the program is our own code, which has no notes. So each time the registers of the place that's
 // asked about are kept here, with how far down the stack that was: who comes to our code from inside goes on from there.
 thread_local! { static ASKED: std::cell::RefCell<Vec<(u64, Box<Context>)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+/// The program goes on there; what was deeper on the stack is over.
+unsafe fn resume(c: *const Context) -> ! { let sp = (*c).at(RSP); ASKED.with(|a| a.borrow_mut().retain(|x| x.0 >= sp)); brackhorn_restore(c) }
 unsafe fn asking(h: Handler, r: *mut Record, frame: u64, c: *mut Context, d: *mut Dispatch) -> i32 {
     let here = &d as *const _ as u64;
     ASKED.with(|a| { let mut a = a.borrow_mut(); a.retain(|x| x.0 > here); a.push((here, Box::new((*c).clone()))); });
@@ -119,11 +121,24 @@ unsafe fn outward(c: &mut Context) -> bool {
     true
 }
 
+/// STATUS_UNWIND_CONSOLIDATE: the function in the error's first number is called when everybody between has put their things away.
+pub const CATCH: u32 = 0x8000_0029;
+
+/// Who's asked before everybody else.
+static FIRST_WORD: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+pub fn first_word(f: usize, first: bool) -> usize { let mut v = FIRST_WORD.lock().unwrap(); if first { v.insert(0, f) } else { v.push(f) } f }
+pub fn no_first_word(f: usize) -> bool { let mut v = FIRST_WORD.lock().unwrap(); let n = v.len(); v.retain(|x| *x != f); v.len() < n }
+unsafe fn before(rec: &mut Record, ctx: &mut Context) {
+    let all = FIRST_WORD.lock().unwrap().clone();
+    for f in all { let mut p = [rec as *mut Record as usize, ctx as *mut Context as usize]; let f: extern "win64" fn(*mut [usize; 2]) -> i32 = std::mem::transmute(f); if f(&mut p) == -1 { resume(ctx) } }
+}
+
 static LAST_WORD: AtomicUsize = AtomicUsize::new(0);
 pub fn last_word(f: usize) -> usize { LAST_WORD.swap(f, SeqCst) }
 
 /// Asks everybody that's waiting, from the innermost. Comes back only when nobody takes it.
 pub unsafe fn ask(rec: &mut Record, ctx: &mut Context) {
+    before(rec, ctx);
     let mut c = ctx.clone();
     while good(&c) {
         let pc = c.at(RIP);
@@ -139,16 +154,16 @@ pub unsafe fn ask(rec: &mut Record, ctx: &mut Context) {
         if handler == 0 { continue }
         let mut d = Dispatch { pc, base, function: f as u64, frame, target: 0, context: ctx, handler, data, history: 0, scope: 0, fill: 0 };
         let h: Handler = std::mem::transmute(handler as usize);
-        if asking(h, rec, frame, ctx, &mut d) == 0 && rec.flags & 1 == 0 { brackhorn_restore(ctx) }
+        if asking(h, rec, frame, ctx, &mut d) == 0 && rec.flags & 1 == 0 { resume(ctx) }
     }
 }
 
-unsafe fn nobody(rec: &mut Record, ctx: &mut Context) -> ! {
+pub unsafe fn nobody(rec: &mut Record, ctx: &mut Context) -> ! {
     let f = LAST_WORD.load(SeqCst);
     if f != 0 {
         let mut p = [rec as *mut Record as usize, ctx as *mut Context as usize];
         let f: extern "win64" fn(*mut [usize; 2]) -> i32 = std::mem::transmute(f);
-        if f(&mut p) == -1 { brackhorn_restore(ctx) }
+        if f(&mut p) == -1 { resume(ctx) }
     }
     run::stopped(rec, ctx.at(RIP) as usize)
 }
@@ -192,9 +207,17 @@ unsafe extern "win64" fn leave(frame: u64, target: u64, rec: *mut Record, value:
             rec.flags &= !0x60;
         }
         if at == frame {
+            // (a whole catch is run first: it says itself where the program goes on. What it throws goes out from here, past what's done with.)
+            let mut target = target;
+            if rec.code == CATCH && rec.count > 0 {
+                let f: extern "win64" fn(*mut Record) -> u64 = std::mem::transmute(rec.info[0] as usize);
+                let here = &target as *const _ as u64;
+                ASKED.with(|a| { let mut a = a.borrow_mut(); a.retain(|x| x.0 > here); a.push((here, Box::new(c.clone()))); });
+                target = f(rec);
+            }
             c.set(0x78, value);
             c.set(RIP, target);
-            brackhorn_restore(c);
+            resume(c);
         }
         *c = outside;
     }
@@ -238,6 +261,8 @@ global_asm!(
     ".globl brackhorn_capture", "brackhorn_capture:", registers!("rcx", "rsp"), "mov rax, [rcx+0x78]", "ret",
     ".globl brackhorn_raise", "brackhorn_raise:", "sub rsp, 0x508", registers!("rsp+0x30", "rsp+0x508"), "lea rax, [rsp+0x30]", "mov [rsp+0x20], rax", "call {raise}", "add rsp, 0x508", "ret",
     ".globl brackhorn_unwind", "brackhorn_unwind:", "sub rsp, 0x518", registers!("rsp+0x40", "rsp+0x518"), "mov rax, [rsp+0x540]", "mov [rsp+0x20], rax", "mov qword ptr [rsp+0x28], 0", "lea rax, [rsp+0x40]", "mov [rsp+0x30], rax", "call {leave}", "ud2",
+    ".globl brackhorn_unwind_plain", "brackhorn_unwind_plain:", "sub rsp, 0x518", registers!("rsp+0x40", "rsp+0x518"), "mov qword ptr [rsp+0x20], 0", "mov qword ptr [rsp+0x28], 0", "lea rax, [rsp+0x40]", "mov [rsp+0x30], rax", "call {leave}", "ud2",
+    ".globl brackhorn_throw", "brackhorn_throw:", "sub rsp, 0x508", registers!("rsp+0x30", "rsp+0x508"), "lea r8, [rsp+0x30]", "call {throw}", "ud2",
     ".globl brackhorn_restore", "brackhorn_restore:", "ldmxcsr [rcx+0x34]",
     "movups xmm0, [rcx+0x1a0]", "movups xmm1, [rcx+0x1b0]", "movups xmm2, [rcx+0x1c0]", "movups xmm3, [rcx+0x1d0]", "movups xmm4, [rcx+0x1e0]", "movups xmm5, [rcx+0x1f0]", "movups xmm6, [rcx+0x200]", "movups xmm7, [rcx+0x210]",
     "movups xmm8, [rcx+0x220]", "movups xmm9, [rcx+0x230]", "movups xmm10, [rcx+0x240]", "movups xmm11, [rcx+0x250]", "movups xmm12, [rcx+0x260]", "movups xmm13, [rcx+0x270]", "movups xmm14, [rcx+0x280]", "movups xmm15, [rcx+0x290]",
@@ -245,18 +270,20 @@ global_asm!(
     "mov r12, [rcx+0xd8]", "mov r13, [rcx+0xe0]", "mov r14, [rcx+0xe8]", "mov r15, [rcx+0xf0]",
     "mov rsp, [rcx+0x98]", "push qword ptr [rcx+0xf8]", "mov rcx, [rcx+0x80]", "ret",
     ".globl brackhorn_fault", "brackhorn_fault:", "and rsp, -16", "sub rsp, 32", "call {fault}", "ud2",
-    raise = sym raise, leave = sym leave, fault = sym fault,
+    raise = sym raise, leave = sym leave, fault = sym fault, throw = sym crate::cpp::throw,
 );
 extern "win64" {
     fn brackhorn_restore(c: *const Context) -> !;
-    fn brackhorn_unwind(frame: u64, target: u64, r: *mut Record, value: u64, c: *mut Context, h: usize) -> !;
+    pub fn brackhorn_unwind(frame: u64, target: u64, r: *mut Record, value: u64, c: *mut Context, h: usize) -> !;
 }
-extern "C" { fn brackhorn_capture(); fn brackhorn_raise(); pub fn brackhorn_fault(); }
+extern "C" { fn brackhorn_capture(); fn brackhorn_raise(); fn brackhorn_unwind_plain(); fn brackhorn_throw(); pub fn brackhorn_fault(); }
 
 pub fn find(n: &str) -> Option<usize> {
     Some(match n {
         "RaiseException" => brackhorn_raise as *const () as usize,
         "RtlUnwindEx" => brackhorn_unwind as *const () as usize,
+        "RtlUnwind" => brackhorn_unwind_plain as *const () as usize,
+        "_CxxThrowException" => brackhorn_throw as *const () as usize,
         "RtlCaptureContext" => brackhorn_capture as *const () as usize,
         "RtlRestoreContext" => brackhorn_restore as *const () as usize,
         "__C_specific_handler" => c_handler as *const () as usize,

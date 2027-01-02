@@ -241,10 +241,13 @@ fn way(name: &str) -> Option<Way> {
     if crt::DATA.contains(&name) { return Some(Way::Data(0)) }
     same(name, k32::sig(name), true)
         .or_else(|| same(name, crt::sig(name), false))
-        .or_else(|| if k32::NOT_SAME.contains(&name) { None } else { same(name, crate::k32::sig(name).or_else(|| crate::file::sig(name)).or_else(|| crate::sync::sig(name)).or_else(|| crate::more::sig(name)).or_else(|| crate::ole::sig(name)), true) })
+        .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::k32::sig(name).or_else(|| crate::file::sig(name)).or_else(|| crate::sync::sig(name)).or_else(|| crate::more::sig(name)).or_else(|| crate::ole::sig(name)).or_else(|| crate::system::sig(name)).or_else(|| crate::later::sig(name)).or_else(|| crate::access::sig(name)).or_else(|| crate::registry::sig(name)).or_else(|| crate::net::sig(name)).or_else(|| crate::last::sig(name)), true) })
+        // (the C library's own ones have a name with _ first, and leave their arguments on the stack)
+        .or_else(|| same(name, crate::console::sig(name), !name.starts_with('_')))
         // (the parts made for 64 bit by others: only what was looked through, because a struct that differs can't be seen from outside)
-        .or_else(|| if k32::LOOKED_THROUGH.contains(&name) { same(name, crate::console::sig(name).or_else(|| crate::registry::sig(name)).or_else(|| crate::net::sig(name)).or_else(|| crate::user::sig(name)).or_else(|| crate::gdi::sig(name)).or_else(|| crate::shell::sig(name)), true) } else { None })
+        .or_else(|| if k32::LOOKED_THROUGH.contains(&name) { same(name, crate::user::sig(name).or_else(|| crate::gdi::sig(name)).or_else(|| crate::shell::sig(name)), true) } else { None })
         .or_else(|| same(name, crate::crt::sig(name), false))
+        .or_else(|| if k32::NOT_SAME.contains(&name) || k32::NOT_YET.contains(&name) { None } else { same(name, crate::fds::sig(name).or_else(|| crate::crt_more::sig(name)), false) })
 }
 
 /// Old programs often ask by number.
@@ -450,6 +453,7 @@ pub unsafe fn process(base: usize) {
     if !on() { return }
     let p = peb();
     set(p + 0x08, base as u32);
+    set(p + 0x10, run::parameters(true) as u32);
     set(p + 0x18, crate::k32::HEAP as u32);
     set(p + 0x64, std::thread::available_parallelism().map_or(1, |n| n.get()).min(32) as u32);
     set(p + 0xa4, 10u32);

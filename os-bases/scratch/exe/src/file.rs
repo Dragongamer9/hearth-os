@@ -1,25 +1,74 @@
 //! Files and folders.
 
-use std::{fs::{self, File, OpenOptions}, io::{Read, Seek, SeekFrom, Write}, os::{fd::{AsRawFd, FromRawFd, RawFd}, unix::fs::{FileExt, MetadataExt, PermissionsExt}}, path::{Path, PathBuf}, sync::Mutex, time::SystemTime};
+use std::{fs::{self, File, OpenOptions}, io::{Read, Seek, SeekFrom, Write}, os::{fd::{AsRawFd, FromRawFd, RawFd}, unix::fs::{FileExt, MetadataExt, PermissionsExt}}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, Arc, Mutex}, time::SystemTime};
 
-use crate::{k32::{self, filetime, from_filetime, Thing}, path, win::*};
+use crate::{k32::{self, filetime, from_filetime, Thing}, later::{self, Over}, path, win::*};
 
-pub struct Open { pub file: File, pub path: PathBuf, append: bool, gone_after: bool }
+pub struct Open {
+    pub file: File, pub path: PathBuf, append: bool, gone_after: AtomicBool,
+    /// Opened as the link itself, not as what it leads to.
+    pub link: bool,
+    pub conin: bool,
+    /// Its reads and writes may go on after they were asked for.
+    pub later: bool,
+    /// Where it's said that they're done.
+    pub port: Mutex<Option<(Arc<later::Port>, usize)>>,
+    pub pipe: Option<later::Pipe>,
+    pub looks: Mutex<Option<Arc<later::Looks>>>,
+}
+impl Open { pub fn of(file: File, path: PathBuf) -> Open { Open { file, path, append: false, gone_after: AtomicBool::new(false), link: false, conin: false, later: false, port: Mutex::new(None), pipe: None, looks: Mutex::new(None) } }
+    pub fn but(mut self, f: impl FnOnce(&mut Open)) -> Open { f(&mut self); self }
+}
 impl Open { pub fn screen(&self) -> bool { unsafe { libc::isatty(self.file.as_raw_fd()) == 1 } } }
-impl Drop for Open { fn drop(&mut self) { if self.gone_after { let _ = fs::remove_file(&self.path); } } }
+impl Open { /// CONIN$ was asked for, not CONOUT$.
+    pub fn is_conin(&self) -> bool { self.conin } }
+impl Drop for Open { fn drop(&mut self) { if self.gone_after.load(SeqCst) { let _ = if self.path.is_dir() && !self.path.is_symlink() { fs::remove_dir(&self.path) } else { fs::remove_file(&self.path) }; } } }
 pub struct Find { all: Vec<(String, PathBuf)>, at: usize }
 pub struct Map { file: Option<File>, size: u64, prot: u32 }
 
-pub fn standard() -> [Open; 3] { [0, 1, 2].map(|n| Open { file: unsafe { File::from_raw_fd(libc::fcntl(n, libc::F_DUPFD_CLOEXEC, 10).max(0)) }, path: PathBuf::new(), append: false, gone_after: false }) }
+pub fn standard() -> [Open; 3] { [0, 1, 2].map(|n| Open::of(unsafe { File::from_raw_fd(libc::fcntl(n, libc::F_DUPFD_CLOEXEC, 10).max(0)) }, PathBuf::new())) }
+
+/// What GetStdHandle says: the first three, until the program changes one.
+static THREE: [AtomicUsize; 3] = [AtomicUsize::new(4), AtomicUsize::new(8), AtomicUsize::new(12)];
+pub fn three() -> [Handle; 3] { [0, 1, 2].map(|i| THREE[i].load(SeqCst)) }
+pub fn set_three(i: usize, h: Handle) { THREE[i].store(h, SeqCst); }
+
+/// Files, pipes and shared memory that a program lets the next one have: said as "handle:file:kind:size:how" in its surroundings.
+pub const LEFT: &str = "BRACKHORN_LEFT";
+pub fn leave(all: &[Handle], c: &mut std::process::Command, kept: &mut Vec<File>) {
+    use std::os::unix::process::CommandExt;
+    let (mut said, mut fds) = (Vec::new(), Vec::new());
+    for h in all {
+        let (f, kind, size, prot) = match k32::get(*h).as_deref() { Some(Thing::File(o)) => (o.file.try_clone().ok(), 'f', 0, 0), Some(Thing::Map(m)) => (m.file.as_ref().and_then(|f| f.try_clone().ok()), 'm', m.size, m.prot), _ => (None, ' ', 0, 0) };
+        let Some(f) = f else { continue };
+        said.push(format!("{h}:{}:{kind}:{size}:{prot}", f.as_raw_fd()));
+        fds.push(f.as_raw_fd());
+        kept.push(f);
+    }
+    if said.is_empty() { return }
+    c.env(LEFT, said.join(","));
+    unsafe { c.pre_exec(move || { for f in &fds { libc::fcntl(*f, libc::F_SETFD, 0); } Ok(()) }); }
+}
+pub fn left_to_us() -> Vec<(Handle, Thing)> {
+    let said = std::env::var(LEFT).unwrap_or_default();
+    said.split(',').filter_map(|l| {
+        let p: Vec<&str> = l.split(':').collect();
+        let (h, fd): (usize, RawFd) = (p.first()?.parse().ok()?, p.get(1)?.parse().ok()?);
+        if h < 16 || h % 4 != 0 || h > 1 << 20 || unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } != 0 { return None }
+        let file = unsafe { File::from_raw_fd(fd) };
+        Some((h, if p.get(2) == Some(&"m") { Thing::Map(Map { file: Some(file), size: p.get(3)?.parse().ok()?, prot: p.get(4)?.parse().ok()? }) } else { Thing::File(Open::of(file, PathBuf::new())) }))
+    }).collect()
+}
 
 /// The open file, for as long as it's looked at.
-fn with<T>(h: Handle, otherwise: T, f: impl FnOnce(&Open) -> T) -> T { match k32::get(h).as_deref() { Some(Thing::File(o)) => f(o), _ => { set_error(err::HANDLE); otherwise } } }
+pub fn with<T>(h: Handle, otherwise: T, f: impl FnOnce(&Open) -> T) -> T { match k32::get(h).as_deref() { Some(Thing::File(o)) => f(o), _ => { set_error(err::HANDLE); otherwise } } }
 
 /// Something in another folder that isn't there is a different answer from a file that isn't.
 fn why(p: &Path, e: &std::io::Error) -> u32 { if e.raw_os_error() == Some(libc::ENOENT) && !p.parent().is_some_and(Path::is_dir) { err::PATH } else { from_io(e) } }
-fn done(p: &Path, r: std::io::Result<()>) -> i32 { match r { Ok(()) => 1, Err(e) => { set_error(why(p, &e)); 0 } } }
+pub fn done(p: &Path, r: std::io::Result<()>) -> i32 { match r { Ok(()) => 1, Err(e) => { set_error(why(p, &e)); 0 } } }
 
-fn open(name: &str, access: u32, how: u32, flags: u32) -> Handle {
+pub fn open(name: &str, access: u32, how: u32, flags: u32) -> Handle {
+    if let Some(n) = later::pipe_name(name) { return later::open_pipe(&n, flags) }
     let p = path::real(name);
     let (r, w) = (access & 0x8000_0000 != 0 || access & 0x1 != 0 || access & 0x1000_0000 != 0, access & 0x4000_0000 != 0 || access & 0x2 != 0 || access & 0x1000_0000 != 0);
     let append = access & 0x4 != 0 && !w;
@@ -33,13 +82,15 @@ fn open(name: &str, access: u32, how: u32, flags: u32) -> Handle {
         o = OpenOptions::new();
         o.read(true);
     }
+    let link = flags & 0x20_0000 != 0 && p.is_symlink();
+    if link { o = OpenOptions::new(); o.read(true); std::os::unix::fs::OpenOptionsExt::custom_flags(&mut o, libc::O_PATH | libc::O_NOFOLLOW); }
     match o.open(&p) {
-        Ok(file) => { set_error(if was && (how == 2 || how == 4) { err::ALREADY } else { 0 }); k32::add(Thing::File(Open { file, path: p, append, gone_after: flags & 0x0400_0000 != 0 })) }
+        Ok(file) => { set_error(if was && (how == 2 || how == 4) { err::ALREADY } else { 0 }); { let conin = name.to_uppercase().ends_with("CONIN$"); k32::add(Thing::File(Open::of(file, p).but(|o| { o.append = append; o.gone_after = AtomicBool::new(flags & 0x0400_0000 != 0); o.link = link; o.conin = conin; o.later = flags & 0x4000_0000 != 0; }))) } }
         Err(e) => { set_error(why(&p, &e)); BAD }
     }
 }
 
-fn attributes(p: &Path, m: &fs::Metadata) -> u32 {
+pub fn attributes(p: &Path, m: &fs::Metadata) -> u32 {
     let mut a = if m.is_dir() { 0x10 } else { 0x20 };
     if m.permissions().mode() & 0o222 == 0 { a |= 1; }
     if p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')) { a |= 2; }
@@ -47,7 +98,7 @@ fn attributes(p: &Path, m: &fs::Metadata) -> u32 {
     a
 }
 fn look(p: &Path) -> Option<(fs::Metadata, u32)> { match fs::metadata(p).or_else(|_| fs::symlink_metadata(p)) { Ok(m) => { let a = attributes(p, &m); Some((m, a)) } Err(e) => { set_error(why(p, &e)); None } } }
-fn times(m: &fs::Metadata) -> [u64; 3] { let t = |t: std::io::Result<SystemTime>| t.map_or(0, filetime); [m.created().or_else(|_| m.modified()).map_or(0, filetime), t(m.accessed()), t(m.modified())] }
+pub fn times(m: &fs::Metadata) -> [u64; 3] { let t = |t: std::io::Result<SystemTime>| t.map_or(0, filetime); [m.created().or_else(|_| m.modified()).map_or(0, filetime), t(m.accessed()), t(m.modified())] }
 
 /// Windows' * and ?: "*.*" is everything, also what has no dot.
 pub fn fits(name: &str, pattern: &str) -> bool {
@@ -66,6 +117,7 @@ unsafe fn found(to: *mut u8, name: &str, p: &Path, wide_ones: bool) {
         let n = if m.is_dir() { 0 } else { m.len() };
         *(to.add(28) as *mut u32) = (n >> 32) as u32;
         *(to.add(32) as *mut u32) = n as u32;
+        if a & 0x400 != 0 { *(to.add(36) as *mut u32) = 0xa000_000c; }
     }
     if wide_ones { put(&w(name), to.add(44) as *mut u16, 260); } else { put(name.as_bytes(), to.add(44), 260); }
 }
@@ -117,8 +169,8 @@ fn temp_name(dir: &str, pre: &str, unique: u32) -> Option<(String, u32)> {
 }
 unsafe fn full<T: Copy + Default>(all: Vec<T>, to: *mut T, n: u32, part: *mut *mut T, last: usize) -> u32 { let r = put(&all, to, n as usize); if !part.is_null() && r as usize == all.len() { *part = if last >= all.len() { std::ptr::null_mut() } else { to.add(last) }; } r }
 /// Where a read or a write with an OVERLAPPED begins.
-unsafe fn at(o: *mut usize) -> Option<u64> { (!o.is_null()).then(|| *(o.add(2) as *const u64)) }
-unsafe fn did(o: *mut usize, n: usize) { if !o.is_null() { *o = 0; *o.add(1) = n; let e = *o.add(3) & !1; if e != 0 { crate::sync::SetEvent(e); } } }
+unsafe fn at(o: *mut Over) -> Option<u64> { (!o.is_null()).then(|| later::from(o)) }
+unsafe fn did(f: &Open, o: *mut Over, n: usize) { if !o.is_null() { later::done(o, Ok(n), f.port.lock().unwrap().clone()); } }
 unsafe fn seek(h: Handle, by: i64, from: u32) -> Option<u64> {
     with(h, None, |o| match (&o.file).seek(match from { 0 => SeekFrom::Start(by as u64), 1 => SeekFrom::Current(by), _ => SeekFrom::End(by) }) { Ok(n) => Some(n), Err(e) => { set_error(if e.raw_os_error() == Some(libc::EINVAL) { 131 } else { from_io(&e) }); None } })
 }
@@ -129,25 +181,49 @@ pub fn space(n: &str) -> Option<(u64, u64)> { unsafe {
     Some((s.f_bavail * s.f_frsize, s.f_blocks * s.f_frsize))
 } }
 
+fn is_pipe(f: &Open) -> bool { f.pipe.is_some() || f.file.metadata().is_ok_and(|m| m.mode() & libc::S_IFMT == libc::S_IFIFO) }
+/// What ReadFile and the library's reading come to: how much, or what went wrong.
+pub unsafe fn read(h: Handle, to: *mut u8, n: usize, o: *mut Over) -> Result<usize, u32> {
+    let t = k32::get(h);
+    let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) };
+    later::connected(f, false)?;
+    if f.screen() { crate::console::by_lines(); }
+    let pipe = is_pipe(f);
+    if pipe && f.later && !o.is_null() { let (t, to) = (t.clone(), to as usize); return later::begin(f, o, move |stop| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; later::connected(f, true)?; later::until(&f.file, libc::POLLIN, stop)?; some(&f.file, to, n, None, true) }) }
+    let k = some(&f.file, to as usize, n, at(o).filter(|_| f.file.metadata().is_ok_and(|m| m.is_file())), pipe)?;
+    if k == 0 && n > 0 && !o.is_null() && !pipe { return Err(38) }
+    did(f, o, k);
+    Ok(k)
+}
+unsafe fn some(mut f: &File, to: usize, n: usize, at: Option<u64>, pipe: bool) -> Result<usize, u32> {
+    let b = std::slice::from_raw_parts_mut(to as *mut u8, n);
+    loop { match match at { Some(p) => f.read_at(b, p), None => f.read(b) } { Ok(0) if pipe && n > 0 => return Err(err::PIPE), Ok(k) => return Ok(k), Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {} Err(e) => return Err(if e.raw_os_error() == Some(libc::EAGAIN) { 232 } else { from_io(&e) }) } }
+}
+pub unsafe fn write(h: Handle, from: *const u8, n: usize, o: *mut Over) -> Result<usize, u32> {
+    let t = k32::get(h);
+    let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) };
+    later::connected(f, false)?;
+    let pipe = is_pipe(f);
+    if pipe && f.later && !o.is_null() { let (t, from) = (t.clone(), from as usize); return later::begin(f, o, move |_| { let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) }; (&f.file).write_all(std::slice::from_raw_parts(from as *const u8, n)).map(|_| n).map_err(|e| from_io(&e)) }) }
+    let b = std::slice::from_raw_parts(from, n);
+    if f.append { let _ = (&f.file).seek(SeekFrom::End(0)); }
+    match at(o).filter(|_| !f.append && f.file.metadata().is_ok_and(|m| m.is_file())) { Some(p) => f.file.write_all_at(b, p), None => (&f.file).write_all(b) }.map_err(|e| from_io(&e))?;
+    did(f, o, n);
+    Ok(n)
+}
+
 win! {
-    fn CreateFileW(n: *const u16, access: u32, share: u32, sec: usize, how: u32, flags: u32, like: Handle) -> Handle { open(&wide(n), access, how, flags) }
-    fn CreateFileA(n: *const u8, access: u32, share: u32, sec: usize, how: u32, flags: u32, like: Handle) -> Handle { open(&narrow(n), access, how, flags) }
-    fn ReadFile(h: Handle, to: *mut u8, n: u32, got: *mut u32, o: *mut usize) -> i32 {
-        let b = std::slice::from_raw_parts_mut(to, n as usize);
-        with(h, 0, |f| match match at(o) { Some(p) => f.file.read_at(b, p), None => (&f.file).read(b) } {
-            Ok(k) => { if !got.is_null() { *got = k as u32; } did(o, k); if k == 0 && n > 0 && !o.is_null() { set_error(38); return 0 } 1 }
-            Err(e) => { if !got.is_null() { *got = 0; } set_error(from_io(&e)); 0 }
-        })
+    fn CreateFileW(n: *const u16, access: u32, share: u32, sec: usize, how: u32, flags: u32, like: Handle) -> Handle { k32::with_sec(open(&wide(n), access, how, flags), sec) }
+    fn CreateFileA(n: *const u8, access: u32, share: u32, sec: usize, how: u32, flags: u32, like: Handle) -> Handle { k32::with_sec(open(&narrow(n), access, how, flags), sec) }
+    fn ReadFile(h: Handle, to: *mut u8, n: u32, got: *mut u32, o: *mut Over) -> i32 {
+        if !got.is_null() { *got = 0; }
+        match read(h, to, n as usize, o) { Ok(k) => { if !got.is_null() { *got = k as u32; } 1 } Err(e) => { set_error(e); 0 } }
     }
-    fn WriteFile(h: Handle, from: *const u8, n: u32, put: *mut u32, o: *mut usize) -> i32 {
-        let b = std::slice::from_raw_parts(from, n as usize);
-        with(h, 0, |f| {
-            if f.append { let _ = (&f.file).seek(SeekFrom::End(0)); }
-            match match at(o).filter(|_| !f.append) { Some(p) => f.file.write_all_at(b, p), None => (&f.file).write_all(b) } { Ok(()) => { if !put.is_null() { *put = n; } did(o, n as usize); 1 } Err(e) => { if !put.is_null() { *put = 0; } set_error(from_io(&e)); 0 } }
-        })
+    fn WriteFile(h: Handle, from: *const u8, n: u32, put: *mut u32, o: *mut Over) -> i32 {
+        if !put.is_null() { *put = 0; }
+        match write(h, from, n as usize, o) { Ok(k) => { if !put.is_null() { *put = k as u32; } 1 } Err(e) => { set_error(e); 0 } }
     }
     fn FlushFileBuffers(h: Handle) -> i32 { with(h, 0, |f| { let _ = f.file.sync_all(); 1 }) }
-    fn GetOverlappedResult(h: Handle, o: *mut usize, n: *mut u32, w: i32) -> i32 { *n = *o.add(1) as u32; 1 }
     fn SetFilePointerEx(h: Handle, by: i64, new: *mut i64, from: u32) -> i32 { match seek(h, by, from) { Some(n) => { if !new.is_null() { *new = n as i64; } 1 } None => 0 } }
     fn SetFilePointer(h: Handle, by: i32, high: *mut i32, from: u32) -> u32 {
         let by = if high.is_null() { by as i64 } else { (*high as i64) << 32 | by as u32 as i64 };
@@ -157,8 +233,8 @@ win! {
     fn GetFileSize(h: Handle, high: *mut u32) -> u32 { let mut n = 0; if GetFileSizeEx(h, &mut n) == 0 { return u32::MAX } set_error(0); if !high.is_null() { *high = (n >> 32) as u32; } n as u32 }
     fn SetEndOfFile(h: Handle) -> i32 { with(h, 0, |f| ok((&f.file).stream_position().and_then(|n| f.file.set_len(n)))) }
     fn GetFileType(h: Handle) -> u32 { with(h, 0, |f| { let m = f.file.metadata().map_or(0, |m| m.mode() & libc::S_IFMT); if m == libc::S_IFCHR { 2 } else if m == libc::S_IFIFO || m == libc::S_IFSOCK { 3 } else { 1 } }) }
-    fn GetStdHandle(n: u32) -> Handle { match n as i32 { -10 => 4, -11 => 8, -12 => 12, _ => { set_error(err::HANDLE); BAD } } }
-    fn SetStdHandle(n: u32, h: Handle) -> i32 { 1 }
+    fn GetStdHandle(n: u32) -> Handle { match n as i32 { i @ -12..=-10 => three()[(-10 - i) as usize], _ => { set_error(err::HANDLE); BAD } } }
+    fn SetStdHandle(n: u32, h: Handle) -> i32 { match n as i32 { i @ -12..=-10 => { set_three((-10 - i) as usize, h); 1 } _ => { set_error(err::HANDLE); 0 } } }
     fn DeleteFileW(n: *const u16) -> i32 { remove(&wide(n)) }
     fn DeleteFileA(n: *const u8) -> i32 { remove(&narrow(n)) }
     fn MoveFileW(a: *const u16, b: *const u16) -> i32 { rename(&wide(a), &wide(b), false) }
@@ -198,7 +274,7 @@ win! {
     fn GetTempFileNameW(d: *const u16, p: *const u16, u: u32, to: *mut u16) -> u32 { match temp_name(&wide(d), &wide(p), u) { Some((n, u)) => { put(&w(&n), to, 260); u } None => 0 } }
     fn GetTempFileNameA(d: *const u8, p: *const u8, u: u32, to: *mut u8) -> u32 { match temp_name(&narrow(d), &narrow(p), u) { Some((n, u)) => { put(n.as_bytes(), to, 260); u } None => 0 } }
     fn GetFileInformationByHandle(h: Handle, to: *mut u32) -> i32 { with(h, 0, |f| match f.file.metadata() {
-        Ok(m) => { *to = attributes(&f.path, &m); for (i, t) in times(&m).into_iter().enumerate() { (to.add(1 + i * 2) as *mut u64).write_unaligned(t); } let (d, n, i) = (m.dev(), m.len(), m.ino()); for (k, v) in [d as u32, (n >> 32) as u32, n as u32, m.nlink() as u32, (i >> 32) as u32, i as u32].into_iter().enumerate() { *to.add(7 + k) = v; } 1 }
+        Ok(m) => { *to = if f.link { attributes(&f.path, &m) } else { attributes(&f.path, &m) & !0x400 }; for (i, t) in times(&m).into_iter().enumerate() { (to.add(1 + i * 2) as *mut u64).write_unaligned(t); } let (d, n, i) = (m.dev(), m.len(), m.ino()); for (k, v) in [d as u32, (n >> 32) as u32, n as u32, m.nlink() as u32, (i >> 32) as u32, i as u32].into_iter().enumerate() { *to.add(7 + k) = v; } 1 }
         Err(e) => { set_error(from_io(&e)); 0 }
     }) }
     fn GetFileTime(h: Handle, a: *mut u64, b: *mut u64, c: *mut u64) -> i32 { with(h, 0, |f| match f.file.metadata() { Ok(m) => { for (p, t) in [a, b, c].into_iter().zip(times(&m)) { if !p.is_null() { p.write_unaligned(t); } } 1 } Err(e) => { set_error(from_io(&e)); 0 } }) }
@@ -215,40 +291,86 @@ win! {
     fn CreatePipe(r: *mut Handle, wr: *mut Handle, s: usize, n: u32) -> i32 {
         let mut p: [RawFd; 2] = [0; 2];
         if libc::pipe2(p.as_mut_ptr(), libc::O_CLOEXEC) != 0 { set_error(err::MEMORY); return 0 }
-        let one = |fd| k32::add(Thing::File(Open { file: File::from_raw_fd(fd), path: PathBuf::new(), append: false, gone_after: false }));
-        *r = one(p[0]);
-        *wr = one(p[1]);
+        let one = |fd| k32::add(Thing::File(Open::of(File::from_raw_fd(fd), PathBuf::new())));
+        *r = k32::with_sec(one(p[0]), s);
+        *wr = k32::with_sec(one(p[1]), s);
         1
     }
     fn PeekNamedPipe(h: Handle, to: *mut u8, n: u32, got: *mut u32, there: *mut u32, left: *mut u32) -> i32 { with(h, 0, |f| {
+        if let Err(e) = later::connected(f, false) { set_error(e); return 0 }
         let mut k: i32 = 0;
-        if libc::ioctl(f.file.as_raw_fd(), libc::FIONREAD, &mut k) != 0 { set_error(err::HANDLE); return 0 }
-        let mut p = libc::pollfd { fd: f.file.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        let fd = f.file.as_raw_fd();
+        if libc::ioctl(fd, libc::FIONREAD, &mut k) != 0 { set_error(err::HANDLE); return 0 }
+        let mut p = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
         libc::poll(&mut p, 1, 0);
         if k == 0 && p.revents & libc::POLLHUP != 0 { set_error(err::PIPE); return 0 }
+        let mut had = 0;
+        if !to.is_null() && n > 0 && k > 0 {
+            // (a pipe has no way to look without taking: what's in it is copied to another one first)
+            had = libc::recv(fd, to as _, n as usize, libc::MSG_PEEK | libc::MSG_DONTWAIT);
+            let mut two = [0; 2];
+            if had < 0 && libc::pipe2(two.as_mut_ptr(), libc::O_CLOEXEC) == 0 { had = libc::tee(fd, two[1], (n as usize).min(65536), libc::SPLICE_F_NONBLOCK); if had > 0 { had = libc::read(two[0], to as _, had as usize); } libc::close(two[0]); libc::close(two[1]); }
+        }
         if !there.is_null() { *there = k as u32; }
-        if !got.is_null() { *got = 0; }
+        if !got.is_null() { *got = had.max(0) as u32; }
+        if !left.is_null() { *left = 0; }
         1
+    }) }
+    // What's said about an open file: its times, its size, its name, whether it's a link.
+    fn GetFileInformationByHandleEx(h: Handle, kind: u32, to: *mut u8, n: u32) -> i32 { with(h, 0, |f| {
+        let m = match f.file.metadata() { Ok(m) => m, Err(e) => { set_error(from_io(&e)); return 0 } };
+        let a = attributes(&f.path, &m) & if f.link { u32::MAX } else { !0x400 };
+        let mut b: Vec<u8> = Vec::new();
+        match kind {
+            0 => { let [c, r, w] = times(&m); for t in [c, r, w, w] { b.extend(t.to_le_bytes()); } b.extend(a.to_le_bytes()); b.extend([0; 4]); }
+            1 => { b.extend((m.blocks() * 512).to_le_bytes()); b.extend(m.len().to_le_bytes()); b.extend((m.nlink() as u32).to_le_bytes()); b.extend([f.gone_after.load(SeqCst) as u8, m.is_dir() as u8, 0, 0]); }
+            2 => { let t: Vec<u8> = w(&path::show(&f.path)[2..]).iter().flat_map(|c| c.to_le_bytes()).collect(); b.extend((t.len() as u32).to_le_bytes()); b.extend(t); }
+            9 => { b.extend(a.to_le_bytes()); b.extend(if a & 0x400 != 0 { 0xa000_000cu32 } else { 0 }.to_le_bytes()); }
+            0x12 => { b.extend(m.dev().to_le_bytes()); b.extend(m.ino().to_le_bytes()); b.extend([0; 8]); }
+            _ => { set_error(err::PARAMETER); return 0 }
+        }
+        if b.len() > n as usize { set_error(if kind == 2 { 234 } else { 24 }); if kind == 2 { std::ptr::copy_nonoverlapping(b.as_ptr(), to, n as usize); } return 0 }
+        std::ptr::copy_nonoverlapping(b.as_ptr(), to, b.len());
+        1
+    }) }
+    fn SetFileInformationByHandle(h: Handle, kind: u32, from: *const u8, n: u32) -> i32 { with(h, 0, |f| {
+        let eight = |o: usize| (from.add(o) as *const u64).read_unaligned();
+        match kind {
+            0 => { let (r, w, a) = (eight(8), eight(16), *(from.add(32) as *const u32)); let mut t = fs::FileTimes::new(); if r != 0 && r != u64::MAX { t = t.set_accessed(from_filetime(r)); } if w != 0 && w != u64::MAX { t = t.set_modified(from_filetime(w)); } if a != 0 { set_attrs(&path::show(&f.path), a); } ok(f.file.set_times(t)) }
+            3 | 22 => { let len = *(from.add(16) as *const u32) as usize / 2; let name = String::from_utf16_lossy(std::slice::from_raw_parts(from.add(20) as *const u16, len)); rename(&path::show(&f.path), &name, *from & 1 != 0) }
+            4 | 21 => {
+                let yes = if kind == 4 { *from != 0 } else { *(from as *const u32) & 1 != 0 };
+                if yes && f.path.is_dir() && !f.link && fs::read_dir(&f.path).is_ok_and(|mut d| d.next().is_some()) { set_error(err::NOT_EMPTY); return 0 }
+                // (asked for in the newer way the name is gone at once, not when everybody has closed it)
+                if kind == 21 && yes && *(from as *const u32) & 2 != 0 { return done(&f.path, if f.path.is_dir() && !f.link { fs::remove_dir(&f.path) } else { fs::remove_file(&f.path) }) }
+                f.gone_after.store(yes, SeqCst);
+                1
+            }
+            5 => 1,
+            6 => ok(f.file.set_len(eight(0))),
+            _ => { set_error(err::PARAMETER); 0 }
+        }
     }) }
     fn CreateFileMappingW(h: Handle, s: usize, p: u32, high: u32, low: u32, name: *const u16) -> Handle {
         let size = (high as u64) << 32 | low as u64;
-        if h == BAD { return k32::named(wide(name), || { let fd = libc::memfd_create(c"shared".as_ptr(), libc::MFD_CLOEXEC); let f = File::from_raw_fd(fd); let _ = f.set_len(size); Thing::Map(Map { file: Some(f), size, prot: p }) }) }
+        if h == BAD { return k32::with_sec(k32::named(wide(name), || { let fd = libc::memfd_create(c"shared".as_ptr(), libc::MFD_CLOEXEC); let f = File::from_raw_fd(fd); let _ = f.set_len(size); Thing::Map(Map { file: Some(f), size, prot: p }) }), s) }
         let Some(f) = with(h, None, |o| o.file.try_clone().ok()) else { return 0 };
         let has = f.metadata().map_or(0, |m| m.len());
         if size > has && p & 0x04 != 0 { let _ = f.set_len(size); }
         let size = if size == 0 { has } else { size };
         if size == 0 { set_error(1006); return 0 }
-        k32::named(wide(name), || Thing::Map(Map { file: Some(f), size, prot: p }))
+        k32::with_sec(k32::named(wide(name), || Thing::Map(Map { file: Some(f), size, prot: p })), s)
     }
     fn CreateFileMappingA(h: Handle, s: usize, p: u32, high: u32, low: u32, name: *const u8) -> Handle { let mut n = w(&narrow(name)); n.push(0); CreateFileMappingW(h, s, p, high, low, n.as_ptr()) }
-    fn MapViewOfFile(h: Handle, access: u32, high: u32, low: u32, n: usize) -> usize {
+    fn MapViewOfFile(h: Handle, access: u32, high: u32, low: u32, n: usize) -> usize { MapViewOfFileEx(h, access, high, low, n, 0) }
+    fn MapViewOfFileEx(h: Handle, access: u32, high: u32, low: u32, n: usize, place: usize) -> usize {
         let t = k32::get(h);
         let Some(Thing::Map(m)) = t.as_deref() else { set_error(err::HANDLE); return 0 };
         let from = (high as u64) << 32 | low as u64;
         let n = if n == 0 { m.size.saturating_sub(from) as usize } else { n };
         let (own, writes) = (access & 1 != 0 && access & 2 == 0 && access & 4 == 0, access & 2 != 0 || access & 1 != 0);
         let pr = libc::PROT_READ | if writes && (own || m.prot & 0x04 != 0) { libc::PROT_WRITE } else { 0 } | if access & 0x20 != 0 { libc::PROT_EXEC } else { 0 };
-        let p = libc::mmap(std::ptr::null_mut(), n, pr, if own { libc::MAP_PRIVATE } else { libc::MAP_SHARED }, m.file.as_ref().map_or(-1, |f| f.as_raw_fd()), from as i64);
+        let p = libc::mmap(place as _, n, pr, if own { libc::MAP_PRIVATE } else { libc::MAP_SHARED } | if place != 0 { libc::MAP_FIXED_NOREPLACE } else { 0 }, m.file.as_ref().map_or(-1, |f| f.as_raw_fd()), from as i64);
         if p == libc::MAP_FAILED { set_error(err::DENIED); return 0 }
         VIEWS.lock().unwrap().push((p as usize, n));
         p as usize

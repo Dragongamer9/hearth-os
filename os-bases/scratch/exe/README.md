@@ -8,6 +8,9 @@ function's page). No Windows files, no leaked Windows code, and no code of Wine'
 - `run.rs`: what a program finds around it when it starts (its thread's block, its process's), threads, and how it ends.
 - `path.rs`: C:\, D:\ and Z:\. Your own folder is the real one; Program Files, Windows and AppData are the program's own, in its space.
 - `old/`: 32 bit programs (below). `ole.rs`: oleaut32's texts and values.
+- `vulkan.rs`, `opengl.rs`: vulkan-1.dll and opengl32.dll, handed to Linux' own with each call turned around. Their lists of functions (`calls.rs`) are
+  made by `tools/vulkan.py` and `tools/opengl.py` from Khronos' own (Apache-2.0 OR MIT, Apache-2.0). `screens.rs`: monitors and display modes.
+  `games.rs`: small things Direct3D's .dlls ask for.
 - `k32.rs` and the files beside it: kernel32. `crt.rs`: the C library most programs use (msvcrt and the newer ucrt).
 
     brackhorn-exe PROGRAM.exe ARGS…        runs it
@@ -25,6 +28,16 @@ function's page). No Windows files, no leaked Windows code, and no code of Wine'
 What isn't here yet isn't pretended: a program that asks for it is told so by name, and Brackhorn opens that one another way.
 
 Order: programs that only print text (now), windows and menus, installers, sound and pictures, games.
+
+## Pictures for games
+
+Direct3D 8 to 11 is DXVK's finished .dlls (zlib license), Direct3D 12 vkd3d-proton's (LGPL-2.1): unchanged, in the folder `BRACKHORN_DLLS` names, never
+in the repo. They run on our core like a program's own .dll and draw through our vulkan-1.dll. `tests/graphics` draws the same triangle with Vulkan,
+OpenGL and Direct3D 9, 11 and 12, reads it back and checks it; the pictures go to the branch hearth/exe-graphics-out.
+
+**A window.** Until somebody says what Wayland knows it by, what's drawn for it is seen by nobody. Four small functions say it, all giving `None` now:
+`surface_of` and `size_of_window` (vulkan.rs), `desktop` and `window_of` (opengl.rs). They want libwayland's own pointers (wl_display, wl_surface), which
+wayland-client only has with its `system` feature. What comes after them for Wayland is written but hasn't been tried yet.
 
 ## 32 bit programs
 

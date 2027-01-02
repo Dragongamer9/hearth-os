@@ -131,27 +131,6 @@ unsafe fn settings(k: u32, n: u32, p: *mut u8, wide_ones: bool) -> i32 {
         _ => { set_error(err::PARAMETER); 0 }
     }
 }
-const MONITOR: usize = 0x1_0001;
-unsafe fn monitor(p: *mut u8, wide_ones: bool) -> i32 {
-    let size = *(p as *const u32);
-    let (cx, cy) = look::screen();
-    *(p.add(4) as *mut Rect) = Rect::size(cx, cy);
-    *(p.add(20) as *mut Rect) = look::work();
-    *(p.add(36) as *mut u32) = 1;
-    if size >= 72 { let n = "\\\\.\\DISPLAY1"; if wide_ones { convert::put_most(&crate::win::w(n), p.add(40) as *mut u16, 32, true); } else { convert::put_most(n.as_bytes(), p.add(40), 32, true); } }
-    1
-}
-/// DEVMODE: how big the screen is and how often it's drawn.
-unsafe fn mode(p: *mut u8, k: u32, wide_ones: bool) -> i32 {
-    if k != 0 && k < 0xffff_fffe { return 0 }
-    let (cx, cy) = look::screen();
-    let o = if wide_ones { 64 } else { 32 };
-    let d = |at: usize, v: u32| *(p.add(at) as *mut u32) = v;
-    d(o + 8, 0x5c_0020);
-    let t = if wide_ones { 168 } else { 104 };
-    d(t, 32); d(t + 4, cx as u32); d(t + 8, cy as u32); d(t + 12, 0); d(t + 16, 60);
-    1
-}
 /// A key's name, as menus say it.
 pub fn key_name(vk: u32) -> String {
     match vk { VK_BACK => "Backspace", VK_TAB => "Tab", VK_RETURN => "Enter", VK_SHIFT => "Shift", VK_CONTROL => "Ctrl", VK_MENU => "Alt", 19 => "Pause", VK_CAPITAL => "Caps Lock", VK_ESCAPE => "Esc", VK_SPACE => "Space", VK_PRIOR => "Page Up", VK_NEXT => "Page Down", VK_END => "End", VK_HOME => "Home", VK_LEFT => "Left", VK_UP => "Up", VK_RIGHT => "Right", VK_DOWN => "Down", 0x2c => "Prnt Scrn", VK_INSERT => "Insert", VK_DELETE => "Delete", 0x5b => "Left Windows", 0x5c => "Right Windows", 0x5d => "Application", 0x6a => "Num *", 0x6b => "Num +", 0x6d => "Num -", 0x6e => "Num .", 0x6f => "Num /", 0x90 => "Num Lock", 0x91 => "Scroll Lock",
@@ -341,16 +320,7 @@ win! {
     fn SystemParametersInfoA(k: u32, n: u32, p: *mut u8, f: u32) -> i32 { settings(k, n, p, false) }
     fn SystemParametersInfoForDpi(k: u32, n: u32, p: *mut u8, f: u32, dpi: u32) -> i32 { settings(k, n, p, true) }
     fn GetSysColor(i: i32) -> u32 { look::sys(i) }
-    fn MonitorFromWindow(h: usize, f: u32) -> usize { MONITOR }
-    fn MonitorFromPoint(p: u64, f: u32) -> usize { let (cx, cy) = look::screen(); if f == 0 && !Rect::size(cx, cy).has(p as i32, (p >> 32) as i32) { 0 } else { MONITOR } }
-    fn MonitorFromRect(r: *const Rect, f: u32) -> usize { let (cx, cy) = look::screen(); if f == 0 && (*r).and(&Rect::size(cx, cy)).empty() { 0 } else { MONITOR } }
-    fn GetMonitorInfoW(m: usize, p: *mut u8) -> i32 { if m != MONITOR { set_error(1461); return 0 } monitor(p, true) }
-    fn GetMonitorInfoA(m: usize, p: *mut u8) -> i32 { if m != MONITOR { set_error(1461); return 0 } monitor(p, false) }
-    fn EnumDisplayMonitors(d: usize, clip: *const Rect, f: Back, with: isize) -> i32 { let (cx, cy) = look::screen(); let r = Rect::size(cx, cy); let f: extern "win64" fn(usize, usize, *const Rect, isize) -> i32 = std::mem::transmute(f); f(MONITOR, d, &r, with); 1 }
-    fn EnumDisplaySettingsW(n: *const u16, k: u32, p: *mut u8) -> i32 { mode(p, k, true) }
-    fn EnumDisplaySettingsA(n: *const u8, k: u32, p: *mut u8) -> i32 { mode(p, k, false) }
-    fn EnumDisplaySettingsExW(n: *const u16, k: u32, p: *mut u8, f: u32) -> i32 { mode(p, k, true) }
-    fn EnumDisplayDevicesW(n: *const u16, k: u32, p: *mut u8, f: u32) -> i32 { if k != 0 || !n.is_null() { return 0 } convert::put_most(&crate::win::w("\\\\.\\DISPLAY1"), p.add(4) as *mut u16, 32, true); convert::put_most(&crate::win::w("Screen"), p.add(68) as *mut u16, 128, true); *(p.add(324) as *mut u32) = 5; *(p.add(328) as *mut u16) = 0; *(p.add(584) as *mut u16) = 0; 1 }
+    fn MonitorFromWindow(h: usize, f: u32) -> usize { let r = crate::user::rect_of(h); crate::screens::MonitorFromRect(&[r.l, r.t, r.r, r.b], if r.empty() && f != 0 { 1 } else { f }) }
 
     fn SetProcessDPIAware() -> i32 { look::set_aware(1); 1 }
     fn IsProcessDPIAware() -> i32 { (look::aware() > 0) as i32 }

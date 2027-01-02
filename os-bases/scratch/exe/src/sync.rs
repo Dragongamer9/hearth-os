@@ -8,6 +8,11 @@ use crate::{k32::{self, Thing}, run, win::*};
 static BELL: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
 pub fn ring() { *BELL.0.lock().unwrap() += 1; BELL.1.notify_all(); }
 
+/// Until something rings, but not longer than that.
+pub fn listen(ms: u64) { let b = BELL.0.lock().unwrap(); drop(BELL.1.wait_timeout(b, Duration::from_millis(ms)).unwrap()); }
+/// An event, set by who isn't a thread of the program's and has no last error.
+pub fn set(h: Handle) { if let Some(Thing::Event { on, .. }) = k32::get(h).as_deref() { *on.lock().unwrap() = true; ring(); } }
+
 pub fn me() -> u32 { run::teb_u32(0x48, None) }
 
 /// Whether it can be had now, and takes it when it's one that's taken.
@@ -18,6 +23,8 @@ fn ready(t: &Thing, take: bool) -> bool {
         Thing::Count(c) => { let mut c = c.lock().unwrap(); let r = c.0 > 0; if r && take { c.0 -= 1; } r }
         Thing::Thread(t) => t.ended.lock().unwrap().is_some(),
         Thing::Program(p) => p.ended(),
+        Thing::Other(o) => o.ready(take),
+        Thing::File(f) if f.screen() => crate::console::waiting(),
         _ => true,
     }
 }
@@ -27,10 +34,10 @@ pub fn wait(all: &[Handle], every: bool, ms: u32) -> u32 { wait_or(all, every, m
 /// The same, until something else happened too: that's said as one more than there are. (It's asked with the bell held: it may look, not wait.)
 pub fn wait_or(all: &[Handle], every: bool, ms: u32, other: &dyn Fn() -> bool) -> u32 {
     let mut things: Vec<Arc<Thing>> = Vec::new();
-    for h in all { match k32::get(*h) { Some(t) => things.push(t), None => { if *h == BAD - 1 { things.push(Arc::new(Thing::Event { by_hand: true, on: Mutex::new(false) })); continue } set_error(err::HANDLE); return WAIT_FAILED } } }
+    for h in all { match k32::get(*h) { Some(t) => things.push(t), None => { if *h == BAD - 1 { things.push(Arc::new(Thing::Event { by_hand: true, on: Mutex::new(false) })); continue } if *h == BAD { things.push(Arc::new(Thing::Event { by_hand: true, on: Mutex::new(false) })); continue } set_error(err::HANDLE); return WAIT_FAILED } } }
     let until = (ms != u32::MAX).then(|| Instant::now() + Duration::from_millis(ms as u64));
     // (another program ending rings no bell of ours: it's looked at now and then)
-    let ask = things.iter().any(|t| matches!(**t, Thing::Program(_)));
+    let ask = |t: &Arc<Thing>| match &**t { Thing::Program(_) => Some(Duration::from_millis(5)), Thing::File(f) if f.screen() => Some(Duration::from_millis(15)), Thing::Other(o) => o.again(), _ => None };
     let mut bell = BELL.0.lock().unwrap();
     loop {
         if every && !things.is_empty() { if things.iter().all(|t| ready(t, false)) { for t in &things { ready(t, true); } return 0 } }
@@ -38,7 +45,7 @@ pub fn wait_or(all: &[Handle], every: bool, ms: u32, other: &dyn Fn() -> bool) -
         if other() { return things.len() as u32 }
         let left = until.map(|u| u.saturating_duration_since(Instant::now()));
         if left == Some(Duration::ZERO) { return 258 }
-        let nap = match (left, ask) { (Some(l), true) => Some(l.min(Duration::from_millis(5))), (None, true) => Some(Duration::from_millis(5)), (l, false) => l };
+        let nap = things.iter().filter_map(ask).chain(left).min();
         bell = match nap { Some(n) => BELL.1.wait_timeout(bell, n).unwrap().0, None => BELL.1.wait(bell).unwrap() };
     }
 }
@@ -134,16 +141,24 @@ win! {
         }
     }
     fn WaitOnAddress(a: *const AtomicU32, than: *const u32, size: usize, ms: u32) -> i32 {
-        if size == 4 { return until_woken(a, *than, ms) }
-        // (Linux waits for four bytes: the others are looked at again and again)
-        let t = Instant::now();
-        while libc::memcmp(a as _, than as _, size) == 0 { if ms != u32::MAX && t.elapsed().as_millis() as u32 >= ms { set_error(err::TIMEOUT); return 0 } std::thread::sleep(Duration::from_micros(200)); }
-        1
+        // (Linux waits for four bytes that begin at a whole four: a smaller one is part of them, of a bigger one the first half is looked at)
+        let all = (a as usize & !3) as *const AtomicU32;
+        let was = (*all).load(SeqCst);
+        if libc::memcmp(a as _, than as _, size) != 0 { return 1 }
+        // (whoever changes only the second half doesn't change what's waited for: then it's looked at again soon)
+        if size == 8 { let t = Instant::now(); loop { nap(&*all, was, Some(2)); if libc::memcmp(a as _, than as _, size) != 0 { return 1 } if ms != u32::MAX && t.elapsed().as_millis() as u32 >= ms { set_error(err::TIMEOUT); return 0 } } }
+        until_woken(all, was, ms)
     }
-    fn WakeByAddressSingle(a: *const AtomicU32) { wake(a, 1) }
-    fn WakeByAddressAll(a: *const AtomicU32) { wake(a, i32::MAX) }
-    fn CreateEventW(sec: usize, by_hand: i32, on: i32, name: *const u16) -> Handle { event(by_hand != 0, on != 0, wide(name)) }
+    // (several small ones can share four bytes, so everybody who waits there is woken: who wasn't meant waits again)
+    fn WakeByAddressSingle(a: usize) { wake((a & !3) as _, i32::MAX) }
+    fn WakeByAddressAll(a: usize) { wake((a & !3) as _, i32::MAX) }
+    // (the time is an address here: less than 0 from now on, in tenths of a microsecond)
+    fn RtlWaitOnAddress(a: *const AtomicU32, than: *const u32, size: usize, time: *const i64) -> u32 { if WaitOnAddress(a, than, size, if time.is_null() { u32::MAX } else { crate::system::until(time.read_unaligned()).as_millis() as u32 }) != 0 { 0 } else { 0x102 } }
+    fn RtlWakeAddressSingle(a: usize) { WakeByAddressSingle(a) }
+    fn RtlWakeAddressAll(a: usize) { WakeByAddressAll(a) }
+    fn CreateEventW(sec: usize, by_hand: i32, on: i32, name: *const u16) -> Handle { k32::with_sec(event(by_hand != 0, on != 0, wide(name)), sec) }
     fn CreateEventA(sec: usize, by_hand: i32, on: i32, name: *const u8) -> Handle { event(by_hand != 0, on != 0, narrow(name)) }
+    fn CreateEventExA(sec: usize, name: *const u8, flags: u32, access: u32) -> Handle { event(flags & 1 != 0, flags & 2 != 0, narrow(name)) }
     fn CreateEventExW(sec: usize, name: *const u16, flags: u32, access: u32) -> Handle { event(flags & 1 != 0, flags & 2 != 0, wide(name)) }
     fn SetEvent(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Event { on, .. }) => { *on.lock().unwrap() = true; ring(); 1 } _ => { set_error(err::HANDLE); 0 } } }
     fn ResetEvent(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Event { on, .. }) => { *on.lock().unwrap() = false; 1 } _ => { set_error(err::HANDLE); 0 } } }
@@ -160,7 +175,7 @@ win! {
         }
     }
     fn WaitForSingleObject(h: Handle, ms: u32) -> u32 { wait(&[h], false, ms) }
-    fn WaitForSingleObjectEx(h: Handle, ms: u32, alert: i32) -> u32 { wait(&[h], false, ms) }
+    fn WaitForSingleObjectEx(h: Handle, ms: u32, alert: i32) -> u32 { if alert != 0 && crate::later::called() { return 192 } wait(&[h], false, ms) }
     fn WaitForMultipleObjects(n: u32, h: *const Handle, every: i32, ms: u32) -> u32 { wait(std::slice::from_raw_parts(h, n as usize), every != 0, ms) }
-    fn WaitForMultipleObjectsEx(n: u32, h: *const Handle, every: i32, ms: u32, alert: i32) -> u32 { wait(std::slice::from_raw_parts(h, n as usize), every != 0, ms) }
+    fn WaitForMultipleObjectsEx(n: u32, h: *const Handle, every: i32, ms: u32, alert: i32) -> u32 { if alert != 0 && crate::later::called() { return 192 } wait(std::slice::from_raw_parts(h, n as usize), every != 0, ms) }
 }

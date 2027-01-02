@@ -79,8 +79,10 @@ pub fn fine(n: f32) -> f32 { n * scale120() as f32 / 120.0 }
 pub fn dpi() -> i32 { scaled(96) }
 /// How big the screen is, the way the program counts.
 pub fn screen() -> (i32, i32) { let i = desk::info(); (scaled(i.w), scaled(i.h)) }
-/// The screen without the desktop's bar.
-pub fn work() -> Rect { let (w, h) = screen(); Rect::new(0, 0, w, h - scaled(if desk::info().h > 400 { 44 } else { 0 })) }
+/// How high the desktop's bar at the bottom is.
+pub fn bar() -> i32 { if desk::there() && desk::info().h > 400 { scaled(44) } else { 0 } }
+/// The screen without it.
+pub fn work() -> Rect { let (w, h) = screen(); Rect::new(0, 0, w, h - bar()) }
 /// How high the desktop's own title bar is.
 pub fn title() -> i32 { scaled(38) }
 pub fn menu_bar() -> i32 { scaled(32) }
