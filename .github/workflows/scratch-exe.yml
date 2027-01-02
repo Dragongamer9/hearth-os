@@ -63,8 +63,8 @@ jobs:
           # The way Microsoft's compilers do errors: clang writes the same tables. (only where there's a clang)
           if command -v clang >/dev/null; then
             t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests
-            clang --target=i686-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -c -o msvc.o $t/msvc.cpp > c.txt 2>&1 && $g-gcc -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1 || wrong "building msvc" 1 < c.txt
-            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; $g-objdump -x msvc.exe | head -90 | one | sed 's/^/::error title=msvc.exe is::/'; echo; }; }
+            clang --target=i686-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -fno-addrsig -c -o msvc.o $t/msvc.cpp > c.txt 2>&1 && $g-gcc -s -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1 || wrong "building msvc" 1 < c.txt
+            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; $g-objdump -h msvc.exe | head -60 | one | sed 's/^/::error title=msvc.exe is::/'; echo; }; }
           else echo "::notice title=32 bit::no clang here: errors as Microsoft's compilers make them weren't tried"; fi
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
       - name: Real published 32 bit programs
