@@ -151,7 +151,7 @@ win! {
     fn _filbuf(f: *mut u32) -> i32 { *f.add(1) = 0; let s = crt::sig("fgetc").map_or(0, |s| s.at); let g: extern "win64" fn(usize) -> i32 = std::mem::transmute(s); g(f as usize) }
     fn _flsbuf(c: i32, f: *mut u32) -> i32 { *f.add(1) = 0; let s = crt::sig("fputc").map_or(0, |s| s.at); let g: extern "win64" fn(i32, usize) -> i32 = std::mem::transmute(s); g(c, f as usize) }
 
-    /// struct lconv: ten texts, eight small numbers, and eight wide texts.
+    // struct lconv: ten texts, eight small numbers, and eight wide texts.
     fn localeconv() -> usize {
         static P: OnceLock<usize> = OnceLock::new();
         *P.get_or_init(|| unsafe {

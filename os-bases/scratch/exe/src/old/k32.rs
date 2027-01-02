@@ -113,7 +113,7 @@ win! {
         m.add(6).write_unaligned(all - (all >> 4));
         1
     }
-    /// MEMORYSTATUS can't say more than 4 GB: it says less then, as Windows does (and 2 GB to who can only use that).
+    // MEMORYSTATUS can't say more than 4 GB: it says less then, as Windows does (and 2 GB to who can only use that).
     fn GlobalMemoryStatus(m: *mut u32) {
         let mut b = [64u64, 0, 0, 0, 0, 0, 0, 0];
         GlobalMemoryStatusEx(b.as_mut_ptr());
@@ -157,7 +157,7 @@ win! {
     fn LeaveCriticalSection(s: *mut Section) { exit(s) }
     fn SleepConditionVariableCS(c: *const AtomicU32, s: *mut Section, ms: u32) -> i32 { let was = (*c).load(SeqCst); exit(s); let r = sync::until_woken(c, was, ms); enter(s, false); r }
 
-    /// SLIST_HEADER is 8 bytes here: the first one, how many, and a count that changes each time.
+    // SLIST_HEADER is 8 bytes here: the first one, how many, and a count that changes each time.
     fn InitializeSListHead(h: *mut u64) { *h = 0 }
     fn InterlockedIncrement(p: *const AtomicU32) -> u32 { (*p).fetch_add(1, SeqCst).wrapping_add(1) }
     fn InterlockedDecrement(p: *const AtomicU32) -> u32 { (*p).fetch_sub(1, SeqCst).wrapping_sub(1) }
