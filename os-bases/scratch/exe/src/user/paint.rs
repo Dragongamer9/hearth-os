@@ -245,7 +245,8 @@ pub fn text_in(dc: usize, t: &str, r: &mut Rect, f: u32) -> i32 {
 unsafe fn part(dc: usize, r: &Rect, kind: u32, state: u32) {
     let l = look::look();
     let (off, down) = (state & 0x100 != 0, state & 0x200 != 0);
-    gdi::on(dc, |_, s| {
+    gdi::on(dc, |c, s| {
+        let r = &r.moved(c.shift().x, c.shift().y);
         let ink = if off { l.dim } else { l.text };
         match kind {
             4 => match state & 0x1f { 0x10 => s.round(r.inner(1, 1), r.h() as f32 / 2.0, Some(if down { l.button_hot } else { l.button }), None), 4 | 8 => super::button::ring(s, *r, state & 0x400 != 0, off), _ => super::button::tick(s, *r, (state & 0x400 != 0) as u32, off) },

@@ -636,6 +636,7 @@ win! {
     fn LCMapStringEx(l: *const u16, f: u32, a: *const u16, n: i32, to: *mut u16, room: i32, x: usize, y: usize, z: usize) -> i32 { LCMapStringW(0, f, a, n, to, room) }
     fn GetStringTypeW(k: u32, a: *const u16, n: i32, to: *mut u16) -> i32 { for i in 0..len_of(a, n) { *to.add(i) = if k == 1 { kinds(*a.add(i)) } else { 0 }; } 1 }
     fn GetUserDefaultLCID() -> u32 { 0x409 }
+    fn SetHandleCount(n: u32) -> u32 { n }
     fn GetSystemDefaultLCID() -> u32 { 0x409 }
     fn GetUserDefaultLangID() -> u16 { 0x409 }
     fn GetUserDefaultUILanguage() -> u16 { 0x409 }

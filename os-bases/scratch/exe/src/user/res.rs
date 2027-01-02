@@ -185,7 +185,17 @@ fn load_pic(m: usize, name: Named, mut cx: i32, mut cy: i32, pointer: bool, flag
     if cx != 0 && (cx, cy) != (p.bits.w, p.bits.h) { p = resized(&p, cx, if cy == 0 { cx } else { cy }); } else if cx == 0 && !pointer && !file && p.bits.w != usual { p = resized(&p, usual, usual); }
     add(p)
 }
+/// The checks Windows had as one picture (OBM_CHECKBOXES): four beside each other, boxes, rings, and boxes half full. Programs measure it to know how big one is.
+fn checks() -> usize {
+    let z = look::scaled(13);
+    let b = Arc::new(Bits::screen(z * 4, z * 3));
+    let s = Surf { clip: region::of(b.rect()), bits: b.clone(), x: 0, y: 0, seen: None };
+    s.solid(b.rect(), look::look().page);
+    for i in 0..4 { let c = |row: i32| Rect::new(i * z, row * z, (i + 1) * z, (row + 1) * z).inner(1, 1); let (on, off) = (i & 1 != 0, i > 1); super::button::tick(&s, c(0), on as u32, off); super::button::ring(&s, c(1), on, off); super::button::tick(&s, c(2), on as u32 * 2, off); }
+    gdi::give(Obj::Bitmap(b))
+}
 fn load_bitmap(m: usize, name: &Named, cx: i32, cy: i32, flags: u32, file: bool) -> usize {
+    if m == 0 && !file && *name == Named::Id(32759) { return checks() }
     let whole;
     let d: &[u8] = if file { let Named::Text(t) = name else { return 0 }; let Ok(v) = std::fs::read(path::real(t)) else { set_error(err::NOT_FOUND); return 0 }; if v.get(..2) != Some(b"BM") || v.len() < 54 { return 0 } whole = v; &whole } else { let Some(d) = find_res(m, &Named::Id(2), name) else { set_error(1814); return 0 }; d };
     unsafe {

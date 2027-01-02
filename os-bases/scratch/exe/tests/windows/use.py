@@ -698,9 +698,13 @@ def inno(h):
         shot("inno-off")
         h("key alt+y")
         until(lambda: not os.path.exists(f"{there}/putty.exe"), 15)
-        time.sleep(1)
-        shot("inno-off-done")
-        h("key enter")
+        # (what PuTTY itself asks on the way, and that it's done)
+        for i in range(8):
+            time.sleep(1)
+            if u.p.poll() is not None and not windows():
+                break
+            shot(f"inno-off-{i}")
+            h("key enter")
     if not until(lambda: not os.path.exists(f"{there}/putty.exe") and not links(space), 5):
         u.bad(f"it's still there: {os.listdir(there) if os.path.isdir(there) else 'no folder'}, and {links(space)}")
     clear()

@@ -150,7 +150,8 @@ unsafe fn add(h: usize, at: i32, b: isize, sort: bool) -> isize {
 
 pub unsafe extern "win64" fn list(h: usize, m: u32, a: usize, b: isize) -> isize {
     let s = style(h);
-    if m == WM_NCCREATE { ALL.put(h, List { cur: -1, anchor: -1, row: 16, ..List::default() }); if s & WS_VSCROLL != 0 { w(h, |w| { w.extra[0] = 1; if s & 0x1000 == 0 { w.style &= !WS_VSCROLL; } }); } return msg::DefWindowProcW(h, m, a, b) }
+    // (rows are never wider than the list here yet: a bar for that would be there for nothing)
+    if m == WM_NCCREATE { w(h, |w| w.style &= !WS_HSCROLL); ALL.put(h, List { cur: -1, anchor: -1, row: 16, ..List::default() }); if s & WS_VSCROLL != 0 { w(h, |w| { w.extra[0] = 1; if s & 0x1000 == 0 { w.style &= !WS_VSCROLL; } }); } return msg::DefWindowProcW(h, m, a, b) }
     if !ALL.has(h) { return msg::DefWindowProcW(h, m, a, b) }
     let n = count(h);
     let good = |i: i32| i >= 0 && i < n;

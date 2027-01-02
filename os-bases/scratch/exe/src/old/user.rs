@@ -291,6 +291,10 @@ unsafe fn timeout(wide: bool, h: u32, m: u32, a: u32, b: u32, f: u32, ms: u32, r
 mod own {
 use super::*;
 win! {
+    fn CreateToolbarEx(p: u32, style: u32, id: u32, pictures: i32, inst: u32, bitmap: u32, all: u32, n: i32, cx: i32, cy: i32, px: i32, py: i32, size: u32) -> u32 {
+        let k = (all != 0 && n > 0).then(|| unsafe { Held::long(all as usize, &TBBUTTON, n as usize) });
+        user::toolbar::CreateToolbarEx(p as usize, style, id, pictures, longer(inst), longer(bitmap), k.as_ref().map_or(0, |k| k.at) as _, n, cx, cy, px, py, size) as u32
+    }
     fn SendMessageW(h: u32, m: u32, a: u32, b: u32) -> i32 { to_window(true, h, m, a, b) }
     fn SendMessageA(h: u32, m: u32, a: u32, b: u32) -> i32 { to_window(false, h, m, a, b) }
     fn SendDlgItemMessageW(d: u32, id: i32, m: u32, a: u32, b: u32) -> i32 { to_window(true, dialog::GetDlgItem(d as usize, id) as u32, m, a, b) }
