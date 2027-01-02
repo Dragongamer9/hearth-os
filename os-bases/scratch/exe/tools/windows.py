@@ -360,7 +360,8 @@ for s in dict.fromkeys(STRUCTS):
     except SystemExit as e:
         bad.append(str(e))
         continue
-    print('    ("%s", %d, %d, &[%s]),' % (s, a, b, ', '.join('("%s", %d, %d)' % (f, p, dict(y)[f]) for f, p in x)))
+    # (a part that only the 64 bit one has, like CONTEXT's Rax, stands at 0 for 32 bit)
+    print('    ("%s", %d, %d, &[%s]),' % (s, a, b, ', '.join('("%s", %d, %d)' % (f, p, dict(y).get(f, 0)) for f, p in x)))
 print('];')
 # The controls' own numbers: everything Microsoft's names begin with one of these. All of them as 32 bits: a notice's number is one below 0.
 UI = '''LVS_ LVIF_ LVIS_ LVCF_ LVCFMT_ LVNI_ LVHT_ LVIR_ LVSIL_ LVSCW_ LVSICF_ LVFI_ LVN_ LVM_ LV_VIEW_ HDS_ HDI_ HDF_ HHT_ HDN_ HDM_ TCS_ TCIF_ TCIS_ TCHT_ TCN_ TCM_ TBSTYLE_ BTNS_ TBSTATE_ TBIF_ TBN_
