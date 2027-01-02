@@ -116,6 +116,16 @@ unsafe fn file_name(p: *mut u8, save: bool, two: bool) -> i32 {
     *FAULT.lock().unwrap() = 0;
     1
 }
+unsafe fn folder(p: *const u8, two: bool) -> usize {
+    let q = |o: usize| *(p.add(o) as *const usize);
+    let title = if q(24) == 0 { String::new() } else if two { wide(q(24) as _) } else { narrow(q(24) as _) };
+    let a = Ask { save: false, folder: true, many: false, title: if title.is_empty() { "Choose a folder".into() } else { title }, name: String::new(), at: None, kinds: Vec::new(), kind: 0 };
+    let Some(f) = ask_for(q(0), a).and_then(|g| g.files.into_iter().next()) else { return 0 };
+    let t = path::show(&f);
+    let name = t.trim_end_matches('\\').rsplit('\\').next().unwrap_or("").to_string();
+    if q(16) != 0 { if two { convert::put_most(&w(&name), q(16) as *mut u16, 260, true); } else { convert::put_most(name.as_bytes(), q(16) as *mut u8, 260, true); } }
+    crate::links::ids(&t)
+}
 static FAULT: std::sync::Mutex<u32> = std::sync::Mutex::new(0);
 
 /// Opens something the way the desktop does: a program runs, a page or a file goes to what opens it.
@@ -147,7 +157,7 @@ unsafe fn over(h: usize, m: u32, a: usize, b: isize, skip: usize) -> isize {
         (Some((f, id, data)), _) => {
             DEEP.with(|d| d.borrow_mut().push(skip));
             let f: extern "win64" fn(usize, u32, usize, isize, usize, usize) -> isize = std::mem::transmute(f);
-            let r = f(h, m, a, b, id, data);
+            let r = if crate::old::is_back(f as usize) { crate::old::user::told(f as usize, h, m, a, b, &[id, data]) } else { f(h, m, a, b, id, data) };
             DEEP.with(|d| d.borrow_mut().pop());
             r
         }
@@ -168,6 +178,9 @@ win! {
     fn GetOpenFileNameA(p: *mut u8) -> i32 { file_name(p, false, false) }
     fn GetSaveFileNameW(p: *mut u8) -> i32 { file_name(p, true, true) }
     fn GetSaveFileNameA(p: *mut u8) -> i32 { file_name(p, true, false) }
+    // BROWSEINFO: who owns it 0, room for the picked one's name 16, title 24. What's given back is a list of ids (links.rs).
+    fn SHBrowseForFolderW(p: *const u8) -> usize { folder(p, true) }
+    fn SHBrowseForFolderA(p: *const u8) -> usize { folder(p, false) }
     fn CommDlgExtendedError() -> u32 { *FAULT.lock().unwrap() }
     fn GetFileTitleW(f: *const u16, to: *mut u16, n: u16) -> i16 { let t = wide(f); let t = w(t.rsplit(['\\', '/']).next().unwrap_or("")); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(&t, to, n as usize, true); 0 }
     fn GetFileTitleA(f: *const u8, to: *mut u8, n: u16) -> i16 { let t = narrow(f); let t = t.rsplit(['\\', '/']).next().unwrap_or(""); if t.len() + 1 > n as usize { return t.len() as i16 + 1 } convert::put_most(t.as_bytes(), to, n as usize, true); 0 }

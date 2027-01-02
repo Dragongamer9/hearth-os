@@ -235,7 +235,7 @@ pub fn numbered(dll: &str, n: u16) -> Option<&'static str> {
 // ---- classes
 pub type Maker = unsafe fn(iid: *const Guid, out: *mut usize) -> Hr;
 /// The classes that are ours.
-fn ours(class: &Guid) -> Option<Maker> { crate::sound::class(class).or_else(|| crate::pad::class(class)) }
+fn ours(class: &Guid) -> Option<Maker> { crate::sound::class(class).or_else(|| crate::pad::class(class)).or_else(|| crate::links::class(class)) }
 
 struct Factory(Maker);
 face! { FACTORY for Factory: [ICLASSFACTORY] {
@@ -406,7 +406,7 @@ mod tests {
             }
         };
         let mut seen = 0;
-        for (names, t) in [(&[][..], &FACTORY), (&[][..], &MALLOC)].into_iter().chain(crate::sound::tables()).chain(crate::pad::tables()) {
+        for (names, t) in [(&[][..], &FACTORY), (&[][..], &MALLOC)].into_iter().chain(crate::sound::tables()).chain(crate::pad::tables()).chain(crate::links::tables()) {
             let mut all = 0;
             for id in t.ids {
                 let Some(f) = facts::INTERFACES.iter().find(|f| f.1 == *id) else { assert!(crate::sound::OLD.contains(id), "{id} is no interface we know"); continue };
