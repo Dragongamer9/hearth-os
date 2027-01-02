@@ -208,7 +208,7 @@ unsafe fn hook(kind: i32, after: usize, code: i32, a: usize, b: isize) -> isize 
     let Some((id, f)) = ({ let h = HOOKS.lock(); let x = h.iter().rev().filter(|h| h.kind == kind && (h.thread == me || h.thread == 0)).find(|h| after == 0 || h.id < after).map(|h| (h.id, h.call)); x }) else { return 0 };
     let was = IN.with(|i| i.replace(id));
     let f: extern "win64" fn(i32, usize, isize) -> isize = std::mem::transmute(f);
-    let r = f(code, a, b);
+    let r = if crate::old::is_back(f as usize) { crate::old::user::hook(f as usize, kind, code, a, b) } else { f(code, a, b) };
     IN.with(|i| i.set(was));
     r
 }

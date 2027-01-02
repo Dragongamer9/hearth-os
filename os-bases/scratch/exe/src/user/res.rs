@@ -13,13 +13,17 @@ unsafe fn two(p: usize) -> u16 { (p as *const u16).read_unaligned() }
 unsafe fn four(p: usize) -> u32 { (p as *const u32).read_unaligned() }
 
 fn base_of(m: usize) -> usize { let m = m & !3; if m == 0 { pe::MODULES.lock().unwrap().iter().find(|m| !m.dll).map_or(0, |m| m.base) } else { m } }
+/// Program files that are only looked at.
+static LOOKED_AT: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 /// Where a module's resources begin.
 unsafe fn root(m: usize) -> Option<(usize, usize)> {
     let b = base_of(m);
-    if !pe::MODULES.lock().unwrap().iter().any(|x| x.base == b) { return None }
+    if !pe::MODULES.lock().unwrap().iter().any(|x| x.base == b) && !LOOKED_AT.lock().unwrap().contains(&b) { return None }
     let o = b + four(b + 0x3c) as usize + 24;
-    let at = four(o + 112 + 16) as usize;
-    (at != 0 && four(o + 108) > 2).then_some((b, b + at))
+    // (a 32 bit program's head is 16 bytes shorter)
+    let list = o + if two(o) == 0x10b { 96 } else { 112 };
+    let at = four(list + 16) as usize;
+    (at != 0 && four(list - 4) > 2).then_some((b, b + at))
 }
 /// Each entry of a list of them: its name and what it leads to.
 unsafe fn entries(root: usize, at: usize) -> Vec<(Named, usize, bool)> {
@@ -256,6 +260,19 @@ fn written(b: &Bits, to: &std::path::Path) -> bool {
     let mut v = Vec::with_capacity((b.w * b.h * 4) as usize);
     for y in 0..b.h { for x in 0..b.w { let p = b.get(x, y); let a = p >> 24; let f = |s: u32| if a == 0 { 0 } else { ((p >> s & 255) * 255 / a).min(255) as u8 }; v.extend([f(16), f(8), f(0), a as u8]); } }
     e.write_header().and_then(|mut w| w.write_image_data(&v)).is_ok()
+}
+
+/// The picture of a program file (or an .ico) as a .png: its n-th, or below 0 the one with that number.
+pub fn icon_to_file(from: &std::path::Path, n: i32, to: &std::path::Path) -> bool {
+    let sizes = [256, 64, 48, 32];
+    if from.extension().is_some_and(|e| e.eq_ignore_ascii_case("ico")) { return from_file(&path::show(from), 256, false).is_some_and(|p| written(&p.bits, to)) }
+    let Some(v) = pe::looked_at(from) else { return false };
+    let m = v.as_ptr() as usize;
+    LOOKED_AT.lock().unwrap().push(m);
+    let name = if n < 0 { Some(Named::Id(-n as u16)) } else { unsafe { root(m).and_then(|(_, r)| entries(r, entries(r, r).into_iter().find(|e| e.0 == Named::Id(14))?.1).into_iter().nth(n as usize).map(|e| e.0)) } };
+    let p = name.and_then(|n| sizes.iter().filter_map(|s| from_group(m, &n, *s, false)).max_by_key(|p| p.bits.w));
+    LOOKED_AT.lock().unwrap().retain(|x| *x != m);
+    p.is_some_and(|p| written(&p.bits, to))
 }
 
 unsafe fn note_data(n: usize) -> Option<(usize, usize)> { let b = pe::module_at(n)?.0; Some((b + four(n) as usize, four(n + 4) as usize)) }

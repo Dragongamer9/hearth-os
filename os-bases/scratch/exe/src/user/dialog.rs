@@ -12,6 +12,9 @@ const RESULT: usize = 0; const PROC: usize = 8;
 fn room(h: usize, at: usize) -> usize { w(h, |w| w.extra.get(at..at + 8).map_or(0, |b| usize::from_le_bytes(b.try_into().unwrap_or_default()))).unwrap_or(0) }
 fn set_room(h: usize, at: usize, v: usize) { w(h, |w| if let Some(b) = w.extra.get_mut(at..at + 8) { b.copy_from_slice(&v.to_le_bytes()); }); }
 
+/// Whether a window is a dialog, which keeps the above.
+pub fn is(h: usize) -> bool { ALL.has(h) }
+
 // ---- templates
 struct Part { help: u32, ex: u32, style: u32, x: i32, y: i32, w: i32, h: i32, id: u32, class: Named, text: Named, more: Vec<u8> }
 struct Template { all: Part, menu: Named, font: Option<(i32, i32, bool, String)>, parts: Vec<Part> }

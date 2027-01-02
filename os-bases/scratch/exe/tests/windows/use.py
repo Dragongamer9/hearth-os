@@ -134,6 +134,12 @@ def draw(h):
     p.end()
 
 
+def parts():
+    p = Program("parts.exe")
+    p.says("ALL RIGHT", 15)
+    p.end()
+
+
 def sketcher(h):
     p = Program("sketcher.exe")
     w = p.window("River house.skt - Sketcher")
@@ -281,6 +287,78 @@ def putty(h):
     p.end(0)
 
 
+def installer(h):
+    """7-Zip's own installer, as its maker publishes it: it really installs, what it installed works and is in Start, and it's taken off again."""
+    exe = f"{folder}/real/7z-setup.exe"
+    if not os.path.exists(exe):
+        return
+    space = f"{folder}/installed"
+    env = {"BRACKHORN_SPACE": space, "BRACKHORN_EXE_LOG": "1"}
+    there = f"{space}/C/Program Files (x86)/7-Zip"
+    entry = os.path.expanduser("~/.local/share/applications/windows.7zfm.desktop")
+
+    def until(what, wait=20):
+        end = time.time() + wait
+        while time.time() < end and not what():
+            time.sleep(0.1)
+        return what()
+
+    p = Program(exe, **env)
+    if not p.window("7-Zip"):
+        p.p.kill()
+        return
+    shot("installer")
+    h("key enter")
+    if not until(lambda: os.path.exists(f"{there}/Uninstall.exe") and os.path.exists(entry)):
+        p.bad(f"it didn't install: there's {os.listdir(there) if os.path.isdir(there) else 'no folder'}, and {'an' if os.path.exists(entry) else 'no'} entry in Start")
+    time.sleep(0.5)
+    shot("installer-done")
+    h("key enter")
+    try:
+        p.p.wait(3)
+    except subprocess.TimeoutExpired:
+        h("key esc")
+    p.end(0)
+    if not os.path.exists(f"{there}/7z.exe"):
+        return
+    with open(f"{space}/registry/machine.reg", errors="replace") as f:
+        if "7-Zip" not in f.read():
+            p.bad("nothing about it in the registry")
+    with open(entry) as f:
+        t = f.read()
+        print(t)
+        icon = [l[5:] for l in t.split("\n") if l.startswith("Icon=")][0]
+        if "Name=7-Zip File Manager" not in t or "7zFM.exe" not in t or not os.path.exists(icon):
+            p.bad(f"its entry in Start isn't right: {t}")
+        else:
+            import shutil
+            shutil.copy(icon, f"{out}/installer-icon.png")
+    print("7zFM needs:", subprocess.run([runner, "--can", f"{there}/7zFM.exe"], capture_output=True, text=True).stdout.replace("\n", " "))
+    # what it installed works
+    with open(f"{folder}/words.txt", "w") as f:
+        f.write("".join(f"{i} words\n" for i in range(20000)))
+    r = subprocess.run([runner, f"{there}/7z.exe", "a", "words.7z", "words.txt"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
+    os.rename(f"{folder}/words.txt", f"{folder}/was.txt")
+    q = subprocess.run([runner, f"{there}/7z.exe", "x", "words.7z"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
+    if r.returncode or q.returncode or open(f"{folder}/words.txt").read() != open(f"{folder}/was.txt").read():
+        p.bad(f"the 7z.exe it installed: {r.stdout[-300:]} {r.stderr[-300:]} {q.stdout[-300:]} {q.stderr[-300:]}")
+    # and off again (it copies itself somewhere else first, so that it can take itself away)
+    u = Program(f"{there}/Uninstall.exe", **env)
+    if not until(lambda: any("7-Zip" in (w["name"] or "") for w in windows()), 10):
+        u.bad("no window to take it off")
+        return
+    time.sleep(0.5)
+    shot("uninstall")
+    h("key enter")
+    if not until(lambda: not os.path.exists(f"{there}/7zFM.exe") and not os.path.exists(entry)):
+        u.bad(f"it's still there: {os.listdir(there) if os.path.isdir(there) else 'no folder'}, entry {os.path.exists(entry)}")
+    time.sleep(0.5)
+    shot("uninstall-done")
+    for w in windows():
+        sway(f"[con_id={w['id']}]", "kill")
+    u.end(0)
+
+
 def game(h, kind, name):
     """Pictures of the graphics card's, in a window with a menu: seen from outside, moved, made bigger, with a menu over them."""
     p = Program("game.exe", kind, BRACKHORN_DLLS=f"{folder}/dlls", DXVK_LOG_PATH="none")
@@ -316,7 +394,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

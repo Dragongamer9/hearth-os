@@ -3,17 +3,17 @@
 use super::{dialog, n::*, w, Cs};
 use crate::win::*;
 
-pub unsafe fn run(p: usize, h: usize, m: u32, a: usize, b: isize) -> isize { let f: extern "win64" fn(usize, u32, usize, isize) -> isize = std::mem::transmute(p); f(h, m, a, b) }
+pub unsafe fn run(p: usize, h: usize, m: u32, a: usize, b: isize) -> isize { if crate::old::is_back(p) { return crate::old::user::told(p, h, m, a, b, &[]) } let f: extern "win64" fn(usize, u32, usize, isize) -> isize = std::mem::transmute(p); f(h, m, a, b) }
 
 /// What a program gets for a window procedure that's written for the other kind of letters: a number that CallWindowProc knows.
 /// (a small one: no function is there, also not in a 32 bit program)
-const STAND: usize = 0x8000;
+pub const STAND: usize = 0x8000;
 static STANDS: std::sync::Mutex<Vec<(usize, bool)>> = std::sync::Mutex::new(Vec::new());
 pub fn stand_in(p: usize, wide: bool) -> usize { let mut s = STANDS.lock().unwrap(); let i = s.iter().position(|x| *x == (p, wide)).unwrap_or_else(|| { s.push((p, wide)); s.len() - 1 }); STAND + i }
 pub fn real(p: usize, wide: bool) -> (usize, bool) { if (STAND..65536).contains(&p) { STANDS.lock().unwrap().get(p - STAND).copied().unwrap_or((0, wide)) } else { (p, wide) } }
 
 /// Whether a list keeps texts, or only numbers its owner draws.
-fn texts(h: usize, combo: bool) -> bool { w(h, |w| if combo { w.style & 0x30 == 0 || w.style & 0x200 != 0 } else { w.style & 0x30 == 0 || w.style & 0x40 != 0 }).unwrap_or(true) }
+pub fn texts(h: usize, combo: bool) -> bool { w(h, |w| if combo { w.style & 0x30 == 0 || w.style & 0x200 != 0 } else { w.style & 0x30 == 0 || w.style & 0x40 != 0 }).unwrap_or(true) }
 /// What kind of text a message carries: 1 in `b`; 2 a place in `b` for one, `a` long; 3 a place without a length; 4 the length is in its first two bytes.
 fn kind(h: usize, m: u32) -> u32 {
     match m {
