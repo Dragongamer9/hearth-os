@@ -149,6 +149,10 @@ win! {
     // (several small ones can share four bytes, so everybody who waits there is woken: who wasn't meant waits again)
     fn WakeByAddressSingle(a: usize) { wake((a & !3) as _, i32::MAX) }
     fn WakeByAddressAll(a: usize) { wake((a & !3) as _, i32::MAX) }
+    // (the time is an address here: less than 0 from now on, in tenths of a microsecond)
+    fn RtlWaitOnAddress(a: *const AtomicU32, than: *const u32, size: usize, time: *const i64) -> u32 { if WaitOnAddress(a, than, size, if time.is_null() { u32::MAX } else { crate::system::until(time.read_unaligned()).as_millis() as u32 }) != 0 { 0 } else { 0x102 } }
+    fn RtlWakeAddressSingle(a: usize) { WakeByAddressSingle(a) }
+    fn RtlWakeAddressAll(a: usize) { WakeByAddressAll(a) }
     fn CreateEventW(sec: usize, by_hand: i32, on: i32, name: *const u16) -> Handle { k32::with_sec(event(by_hand != 0, on != 0, wide(name)), sec) }
     fn CreateEventA(sec: usize, by_hand: i32, on: i32, name: *const u8) -> Handle { event(by_hand != 0, on != 0, narrow(name)) }
     fn CreateEventExA(sec: usize, name: *const u8, flags: u32, access: u32) -> Handle { event(flags & 1 != 0, flags & 2 != 0, narrow(name)) }

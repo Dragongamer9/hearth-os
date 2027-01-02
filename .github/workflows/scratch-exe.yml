@@ -22,7 +22,10 @@ jobs:
           cargo build --release > /tmp/b.log 2>&1 || { say /tmp/b.log; exit 1; }
           cargo test > /tmp/t.log 2>&1 || { say /tmp/t.log; exit 1; }
           grep -h '^test result' /tmp/t.log | sed 's/^/::notice title=Tests::/'
+      - uses: actions/cache/restore@v4
+        with: { path: /tmp/had, key: exe-programs-none, restore-keys: exe-programs- }
       - name: Real programs
+        id: real
         run: |
           set +e; cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; mkdir -p /tmp/w && cd tests; g=x86_64-w64-mingw32; bad=""
           one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
@@ -44,8 +47,13 @@ jobs:
           said=$(timeout 20 $r crash.exe 2>&1); [ $? = 5 ] && grep -q "before" <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || { bad="$bad crash"; echo "::error title=crash.exe::$(one <<<"$said")"; }
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || { bad="$bad plus"; echo "::error title=plus.exe ended with $c::$(one <<<"$said")"; $r --can plus.exe | one | sed 's/^/::error title=plus.exe asks for::/'; echo; }
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || { bad="$bad throw"; echo "::error title=C++ that throws ended with $c::$(one <<<"$said")"; }
+          $g-gcc -O2 -o text.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/text.c -lws2_32 -ladvapi32 -lsynchronization; $g-gcc -O2 -o keys.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/keys.c
+          for z in UTC America/Chicago; do fresh; said=$(TZ=$z timeout 60 $r text.exe 2>&1); c=$?; [ $c = 76 ] && grep -q "ALL RIGHT" <<<"$said" || { bad="$bad text"; echo "::error title=text.exe ($z) ended with $c::$(one <<<"$said")"; echo; [ $c != 124 ] || { fresh; where $r text.exe; }; break; }; done
+          said=$(timeout 90 python3 $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/keys.py $r keys.exe 2>&1) || { bad="$bad keys"; echo "::error title=keys.exe in a terminal::$(one <<<"$said")"; echo; }
+          # Errors of C++ as Microsoft's compilers make them, for 64 bit: clang writes the same.
+          clang --target=x86_64-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -fno-addrsig -c -o msvc.o $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/msvc.cpp > c.txt 2>&1 && $g-gcc -nostdlib -Wl,-e,start -Wl,--defsym,__CxxFrameHandler3=__CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1; said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { bad="$bad msvc"; echo "::error title=C++ errors the Microsoft way ended with $c::$({ cat c.txt; echo "$said"; } | one)"; echo; }
           # Programs people really use, as their makers publish them. (a site that doesn't answer stops nothing)
-          get() { [ -s "$1" ] || curl -fsSL --retry 2 -m 90 -o "$1" "$2" || { rm -f "$1"; echo "::notice title=$1 couldn't be had::$2"; return 1; }; }
+          get() { mkdir -p /tmp/had; [ -s "/tmp/had/$1" ] && { cp "/tmp/had/$1" "$1"; return 0; }; curl -fsSL --retry 2 -m 90 -o "$1" "$2" && cp "$1" "/tmp/had/$1" && echo "new=yes" >> $GITHUB_OUTPUT || { rm -f "$1"; echo "::notice title=$1 couldn't be had::$2"; return 1; }; }
           needs() { "$r" --can "$2" >/dev/null 2>&1 || echo "::notice title=$1 still needs::$($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"; }
           mkdir -p /tmp/real && cd /tmp/real
           get busybox64.exe https://frippery.org/files/busybox/busybox64.exe && needs busybox busybox64.exe
@@ -73,8 +81,16 @@ jobs:
           # Wine's own finished .dlls (LGPL-2.1-or-later), unchanged, out of Ubuntu's package: some sit on top of ours. Nothing of them is kept in the repo.
           (mkdir -p /tmp/wine && cd /tmp/wine && apt-get download libwine >/dev/null 2>&1 && dpkg -x libwine_*.deb . && rm -f *.deb); W=/tmp/wine/usr/lib/x86_64-linux-gnu/wine/x86_64-windows; ls $W | wc -l
           for d in msvcp140 msvcp140_1 msvcp140_2 msvcp140_atomic_wait concrt140 msvcp_win; do [ -f $W/$d.dll ] && needs $d $W/$d.dll; done
+          # A program that's made of two of Microsoft's own .dlls: msvcp140 is Wine's, what's under it is ours.
+          get flatc.zip https://github.com/google/flatbuffers/releases/download/v24.3.25/Windows.flatc.binary.zip && unzip -qoj flatc.zip flatc.exe && { export BRACKHORN_DLLS=$W; needs flatc flatc.exe
+            printf 'table Cat { name:string; lives:int; } root_type Cat;' > cat.fbs; echo '{"name":"Tom","lives":9}' > cat.json; rm -f cat.bin
+            good=""; rm -f wrong.txt; try flatc-version 'flatc version 24' $r flatc.exe --version; try flatc-packs '^$' $r flatc.exe -b cat.fbs cat.json; mv cat.json was.json; try flatc-unpacks '^$' $r flatc.exe --json --strict-json --raw-binary cat.fbs -- cat.bin; grep -q '"lives": 9' cat.json || bad="$bad flatc-same"; try flatc-code '^$' $r flatc.exe --cpp cat.fbs; grep -q 'struct Cat' cat_generated.h || bad="$bad flatc-code"; echo 'table {' > no.fbs; OK=1 try flatc-wrong 'error' $r flatc.exe --cpp no.fbs
+            echo "::notice title=With Wine's msvcp140 on ours::$good"; [ ! -s wrong.txt ] || echo "::error title=With Wine's msvcp140::$(one < wrong.txt)"; unset BRACKHORN_DLLS; }
           cd /tmp/w
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.real.outputs.new == 'yes' }}
+        with: { path: /tmp/had, key: "exe-programs-${{ github.run_id }}" }
       - name: 32 bit programs
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -94,6 +110,7 @@ jobs:
           said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || wrong all $c <<<"$said"
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || wrong plus $c <<<"$said"
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || wrong throw $c <<<"$said"
+          $g-gcc -O2 -o text.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/text.c -lws2_32 -ladvapi32 -lsynchronization; rm -rf space; said=$(timeout 60 $r text.exe 2>&1); c=$?; [ $c = 76 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong text $c <<<"$said"; $r --can text.exe | one | sed 's/^/::error title=32 bit text.exe asks for::/'; echo; }
           n=0; for i in $(seq 1 20); do timeout 60 $r old.exe > again.txt 2>&1; [ $? = 78 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || wrong "old again, $n of 20" 1 < bad.txt
           # A stack without an end, a system that only gives what it has, and a program that can use all four GB.
           said=$(ulimit -s unlimited; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 42 ] || wrong "switch with an endless stack" $c <<<"$said"

@@ -61,7 +61,7 @@ impl Other for Timer {
     fn again(&self) -> Option<Duration> { Some(self.at.lock().unwrap().map_or(Duration::from_secs(1), |a| a.saturating_duration_since(Instant::now()).max(Duration::from_micros(50)))) }
 }
 /// How long until a time that's said the Windows way: less than 0 from now on, else since 1601.
-fn until(t: i64) -> Duration { if t <= 0 { Duration::from_nanos(t.unsigned_abs().saturating_mul(100)) } else { k32::from_filetime(t as u64).duration_since(SystemTime::now()).unwrap_or_default() } }
+pub fn until(t: i64) -> Duration { if t <= 0 { Duration::from_nanos(t.unsigned_abs().saturating_mul(100)) } else { k32::from_filetime(t as u64).duration_since(SystemTime::now()).unwrap_or_default() } }
 fn timer(by_hand: bool, name: String) -> Handle { k32::named(name, || Thing::Other(Box::new(Timer { at: Mutex::new(None), every: AtomicU32::new(0), by_hand }))) }
 
 // ---- work that's given away: as many threads as there's work that waits, and they go when there's none
