@@ -222,11 +222,13 @@ unsafe fn with_places(card: u64, new: &mut [u64; 9], keep: &mut (Vec<u64>, [u64;
 }
 /// What a driver gave as the address of its memory, moved to where the program reaches it if it doesn't there.
 unsafe fn within_reach(device: u64, memory: u64, offset: u64, out: *mut usize) -> i32 {
-    static TRY: OnceLock<bool> = OnceLock::new();
-    let try_it = *TRY.get_or_init(|| std::env::var_os("BRACKHORN_TRY_PLACED").is_some());
-    if *out >> 32 == 0 && !try_it { return 0 }
+    if *out >> 32 == 0 { return 0 }
+    let far = (*out).wrapping_sub(offset as usize) & !4095;
     linux!(vkUnmapMemory(device => u64, memory => u64) or 0);
     *out = 0;
+    // (nothing up there may be left free, or the program's next memory would be there: see old/mod.rs)
+    let n = SIZES.lock().unwrap().as_ref().and_then(|s| s.get(&memory).copied()).unwrap_or(4096) as usize;
+    libc::mmap(far as _, n.next_multiple_of(4096), libc::PROT_NONE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE | libc::MAP_FIXED_NOREPLACE, -1, 0);
     let failed = |why: &str| { static SAID: std::sync::Once = std::sync::Once::new(); SAID.call_once(|| eprintln!("This graphics driver's memory is out of a 32 bit program's reach: {why}")); -5 };
     if !PLACED.lock().unwrap().contains(&device) { return failed("the driver can't be told where to put it (VK_EXT_map_memory_placed)") }
     let Some(size) = SIZES.lock().unwrap().as_ref().and_then(|s| s.get(&memory).copied()) else { return failed("how big it is isn't known") };

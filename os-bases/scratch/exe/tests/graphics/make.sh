@@ -8,6 +8,9 @@ python3 -I shaders.py $to/inc/shaders.h
 # (every structure in our lists against Khronos' own header, as a compiler for each kind of program lays it out)
 python3 -I sizes.py ../../src/vulkan/narrow.rs $to/inc/vulkan $to
 gcc -O2 -w -I$to/inc -o $to/vk-linux vk.c -lvulkan
+# (a driver whose memory is far up, for 32 bit programs)
+mkdir -p $to/far; gcc -O2 -w -shared -fPIC -fvisibility=hidden -I$to/inc -o $to/far/libfar.so far.c -lpthread
+echo '{"file_format_version": "1.2.0", "layer": {"name": "VK_LAYER_TEST_far", "type": "GLOBAL", "library_path": "./libfar.so", "api_version": "1.3.0", "implementation_version": "1", "description": "memory far up", "device_extensions": [{"name": "VK_EXT_map_memory_placed", "spec_version": "1", "entrypoints": []}]}}' > $to/far/far.json
 for g in x86_64-w64-mingw32 i686-w64-mingw32; do
   o=$to; k=""; [ $g = x86_64-w64-mingw32 ] || { o=$to/32; k="-k"; }
   $g-gcc -w -I$to/inc -c -o $o/sizes.o $to/sizes-$([ -z "$k" ] && echo 64 || echo 32).c

@@ -182,8 +182,9 @@ jobs:
           cd 32; export BRACKHORN_DLLS=/tmp/g/32/dlls
           echo "::notice title=32 bit, Direct3D's .dlls still need::$(for d in dlls/*.dll; do $r --can $d; done 2>&1 | sort -u | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}' | cut -c1-3800)"
           for p in $all; do try 32-${p%%:*} $r ${p##*:}.exe; done
-          # (the graphics card's memory where the program reaches it, when the driver has to be told where)
-          mkdir -p placed; for p in vk d3d11; do cp $p.exe placed/; (cd placed; BRACKHORN_TRY_PLACED=1 timeout 120 $r $p.exe > ../32-placed-$p.txt 2>&1); c=$?; [ $c = 77 ] || { bad="$bad 32-placed-$p"; echo "::error title=32 bit, $p told where memory goes, ended with $c::$(grep -v '^info' 32-placed-$p.txt | tail -n 40 | one)"; }; done
+          # A driver whose memory is far above what the program reaches: it's told where to put it, or it can't be, and then that's said.
+          mkdir -p far; for p in vk d3d11 d3d9; do cp $p.exe far/; (cd far; VK_ADD_LAYER_PATH=/tmp/g/far VK_INSTANCE_LAYERS=VK_LAYER_TEST_far timeout 120 $r $p.exe > ../far-$p.txt 2>&1); c=$?; [ $c = 77 ] && grep -q "far: told where" far-$p.txt && good="$good 32-far-$p" || { bad="$bad 32-far-$p"; echo "::error title=32 bit, $p with memory far up, ended with $c::$(grep -v '^info' far-$p.txt | tail -n 40 | one)"; }; done
+          (cd far; FAR_DEAF=1 VK_ADD_LAYER_PATH=/tmp/g/far VK_INSTANCE_LAYERS=VK_LAYER_TEST_far timeout 120 $r vk.exe > ../far-deaf.txt 2>&1); c=$?; [ $c = 1 ] && grep -q "out of a 32 bit program's reach" far-deaf.txt && grep -q "gave -5" far-deaf.txt && good="$good 32-far-and-deaf" || { bad="$bad 32-far-and-deaf"; echo "::error title=32 bit, memory far up and can't be moved, ended with $c::$(one < far-deaf.txt)"; }
           for f in *.png; do mv $f ../32-$f; done; mv *.txt ..; cd ..
           echo "::notice title=How long calls take::$(grep -h TIMES linux.txt vulkan.txt 32-vulkan.txt | one)"
           mkdir out; mv *.png *.txt out/; cd out; ls -l
