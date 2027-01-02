@@ -36,6 +36,8 @@ pub enum Cursor { None, Named(wp_cursor_shape_device_v1::Shape), Picture(Arc<Bit
 pub enum Do {
     Open(Arc<Top>, Kind), Close(usize), Title(usize, String), Limits(usize, (i32, i32), (i32, i32)), Big(usize, bool), Small(usize), Full(usize, bool), Framed(usize, bool), Move(usize), Size(usize, u32),
     Cursor(Cursor), Copy(Vec<String>), Paste(String, mpsc::Sender<Option<Vec<u8>>>), Beep, Game(usize, mpsc::Sender<usize>),
+    /// something's dragged out of the window the mouse was pressed in: the forms it has, what may happen to it, and who hears how it goes
+    Drag(Vec<String>, u32, mpsc::Sender<super::drop::Said>), LetGo,
 }
 
 /// What the desktop is like: how big it wants things, and the main screen; then every screen's name, place, size, how big it really is, and how often it's drawn.
@@ -107,7 +109,7 @@ struct St {
     subs: Option<wl_subcompositor::WlSubcompositor>, games: Vec<Game>, all: Vec<Sfc>, over: usize, enter: u32, pressed: u32, last: u32, keys_to: usize, wheel: (f64, f64), at: (f64, f64), touch: Option<i32>,
     cursor_surface: Option<wl_surface::WlSurface>, cursor_buf: Option<Buf>, cursor: Cursor,
     ctx: xkb::Context, keys: Option<xkb::State>, compose: Option<xkb::compose::State>, rate: (i32, i32), again: Option<(u32, Instant)>,
-    offers: Vec<(wl_data_offer::WlDataOffer, Vec<String>)>, selection: Option<wl_data_offer::WlDataOffer>, source: Option<wl_data_source::WlDataSource>, drag: Option<(wl_data_offer::WlDataOffer, usize, f64, f64)>,
+    offers: Vec<(wl_data_offer::WlDataOffer, Vec<String>)>, selection: Option<wl_data_offer::WlDataOffer>, source: Option<wl_data_source::WlDataSource>, drag: Option<(wl_data_offer::WlDataOffer, usize, f64, f64)>, dragged: Option<(wl_data_source::WlDataSource, mpsc::Sender<super::drop::Said>)>,
 }
 
 /// How much room a shadow has around a menu, at 100 %.
@@ -289,6 +291,19 @@ impl St {
                 if let Some(o) = self.source.replace(s) { o.destroy(); }
             }
             Do::Paste(mime, to) => match &self.selection { Some(o) => receive(o, mime, move |v| { let _ = to.send(v); }), None => { let _ = to.send(None); } },
+            Do::Drag(names, may, to) => {
+                let over = self.of(self.over).map(|s| s.surface.clone());
+                let (Some(m), Some(d), Some(from)) = (&self.datas, &self.device, over) else { return };
+                let s = m.create_data_source(&self.qh, ());
+                for n in names { s.offer(n); }
+                let mut can = wl_data_device_manager::DndAction::empty();
+                if may & 1 != 0 { can |= wl_data_device_manager::DndAction::Copy; }
+                if may & 2 != 0 { can |= wl_data_device_manager::DndAction::Move; }
+                if s.version() >= 3 { s.set_actions(can); }
+                d.start_drag(Some(&s), &from, None, self.pressed);
+                if let Some((o, _)) = self.dragged.replace((s, to)) { o.destroy(); }
+            }
+            Do::LetGo => if let Some((s, _)) = self.dragged.take() { s.destroy(); },
             Do::Beep => {}
             Do::Game(h, to) => {
                 if !self.games.iter().any(|g| g.hwnd == h) {
@@ -419,7 +434,7 @@ fn run(rx: mpsc::Receiver<Do>, bell: i32, told: mpsc::Sender<Info>) {
     let mut q = conn.new_event_queue::<St>();
     let qh = q.handle();
     let _registry = conn.display().get_registry(&qh, ());
-    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, keyboard: None, finger: None, shaper: None, device: None, outputs: HashMap::new(), subs: None, games: Vec::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, offers: Vec::new(), selection: None, source: None, drag: None };
+    let mut st = St { qh: qh.clone(), compositor: None, shm: None, base: None, decos: None, fracs: None, views: None, shapes: None, outs: None, datas: None, seat: None, pointer: None, keyboard: None, finger: None, shaper: None, device: None, outputs: HashMap::new(), subs: None, games: Vec::new(), all: Vec::new(), over: 0, enter: 0, pressed: 0, last: 0, keys_to: 0, wheel: (0.0, 0.0), at: (0.0, 0.0), touch: None, cursor_surface: None, cursor_buf: None, cursor: Cursor::Named(wp_cursor_shape_device_v1::Shape::Default), ctx: xkb::Context::new(xkb::CONTEXT_NO_FLAGS), keys: None, compose: None, rate: (25, 600), again: None, offers: Vec::new(), selection: None, source: None, drag: None, dragged: None };
     if q.roundtrip(&mut st).is_err() || st.compositor.is_none() || st.base.is_none() { return }
     if let Some(m) = &st.outs { for (n, (o, _)) in &st.outputs { m.get_xdg_output(o, &qh, *n); } }
     if let (Some(m), Some(s)) = (&st.datas, &st.seat) { st.device = Some(m.get_data_device(s, &qh, ())); }
@@ -671,6 +686,19 @@ impl Dispatch<wl_data_offer::WlDataOffer, ()> for St {
 }
 impl Dispatch<wl_data_source::WlDataSource, ()> for St {
     fn event(st: &mut Self, s: &wl_data_source::WlDataSource, e: wl_data_source::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let Some((_, to)) = st.dragged.as_ref().filter(|d| d.0 == *s) {
+            use super::drop::Said;
+            let over = match e {
+                wl_data_source::Event::Action { dnd_action } => { let a = match dnd_action { WEnum::Value(a) => a, _ => wl_data_device_manager::DndAction::empty() }; let _ = to.send(Said::Would(if a.contains(wl_data_device_manager::DndAction::Copy) { 1 } else if a.contains(wl_data_device_manager::DndAction::Move) { 2 } else { 0 })); false }
+                wl_data_source::Event::Send { mime_type, fd } => { let _ = to.send(Said::Wants(mime_type, fd.into())); false }
+                wl_data_source::Event::DndDropPerformed => { let _ = to.send(Said::Dropped); false }
+                wl_data_source::Event::DndFinished => { let _ = to.send(Said::Over(true)); true }
+                wl_data_source::Event::Cancelled => { let _ = to.send(Said::Over(false)); true }
+                _ => false,
+            };
+            if over { s.destroy(); st.dragged = None; }
+            return
+        }
         match e {
             wl_data_source::Event::Send { mime_type, fd } => { let v = super::clip::bytes(&mime_type); std::thread::spawn(move || { let _ = std::io::Write::write_all(&mut std::fs::File::from(fd), &v); }); }
             wl_data_source::Event::Cancelled => { s.destroy(); if st.source.as_ref() == Some(s) { st.source = None; OURS.store(false, SeqCst); COPIED.fetch_add(1, SeqCst); msg::to_all(Raw::Copied); } }

@@ -257,7 +257,7 @@ unsafe fn open_module(name: &str) -> usize {
     run::not_found(&format!("{with} isn't here"));
     0
 }
-fn module_path(h: usize) -> String {
+pub fn module_path(h: usize) -> String {
     let h = if h == 0 { module("") } else { h };
     let m = pe::MODULES.lock().unwrap().iter().find(|m| m.base == h).map(|m| m.path.clone());
     m.map_or_else(|| "C:\\Windows\\System32\\kernel32.dll".into(), |p| path::show(&p))
@@ -633,6 +633,7 @@ win! {
     fn LCMapStringEx(l: *const u16, f: u32, a: *const u16, n: i32, to: *mut u16, room: i32, x: usize, y: usize, z: usize) -> i32 { LCMapStringW(0, f, a, n, to, room) }
     fn GetStringTypeW(k: u32, a: *const u16, n: i32, to: *mut u16) -> i32 { for i in 0..len_of(a, n) { *to.add(i) = if k == 1 { kinds(*a.add(i)) } else { 0 }; } 1 }
     fn GetUserDefaultLCID() -> u32 { 0x409 }
+    fn GetSystemDefaultLCID() -> u32 { 0x409 }
     fn GetUserDefaultLangID() -> u16 { 0x409 }
     fn GetUserDefaultUILanguage() -> u16 { 0x409 }
     fn GetSystemDefaultLangID() -> u16 { 0x409 }

@@ -11,6 +11,8 @@ static M: Lock<Mouse> = Lock::new(Mouse { at: Point { x: 0, y: 0 }, keys: [0; 25
 pub fn cursor() -> Point { M.lock().at }
 pub fn cues() -> bool { M.lock().cues }
 pub fn show_cues(on: bool) { let was = std::mem::replace(&mut M.lock().cues, on); if was != on { let t = us(|u| u.active); if t != 0 { paint::spoil(t, None, false); w(t, |w| w.frame = true); } } }
+/// The mouse's buttons are let go of without a word: the desktop had them while something was dragged.
+pub fn let_go() { let mut m = M.lock(); for k in [1, 2] { m.keys[k] &= 1; } }
 pub fn held(k: u32) -> bool { M.lock().keys[k as usize & 255] & 0x80 != 0 }
 /// What was typed with the key a message is about.
 pub fn text_of(b: isize) -> String { M.lock().text.get_or_insert_with(HashMap::new).get(&((b as u32) >> 16 & 0x1ff)).cloned().unwrap_or_default() }
@@ -194,6 +196,7 @@ pub unsafe fn turn(h: usize, r: Raw) {
             let p = Point { x: l + p.0, y: t + p.1 };
             let mut all = Vec::new();
             under(h, p, &mut all);
+            if super::drop::dropped(&all, p, &files.iter().map(|f| path::show(f)).collect::<Vec<_>>()) { return }
             let Some(to) = all.into_iter().find(|h| w(*h, |w| w.ex & WS_EX_ACCEPTFILES != 0).unwrap_or(false)) else { return };
             let o = super::origin(to);
             let id = crate::shell::drop_list(&files.iter().map(|f| path::show(f)).collect::<Vec<_>>(), Point { x: p.x - o.x, y: p.y - o.y });

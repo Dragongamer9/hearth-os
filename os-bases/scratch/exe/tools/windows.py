@@ -25,7 +25,7 @@ IAudioRenderClient IAudioCaptureClient IAudioClock IAudioClock2 IAudioStreamVolu
 IAudioEndpointVolumeCallback IAudioSessionControl IAudioSessionControl2 IAudioSessionEvents IAudioSessionManager IAudioSessionManager2 IAudioSessionEnumerator
 IDirectSound IDirectSound8 IDirectSoundBuffer IDirectSoundBuffer8 IDirectSoundNotify IDirectSound3DBuffer IDirectSound3DListener IDirectSoundCapture IDirectSoundCaptureBuffer
 IDirectSoundCaptureBuffer8 IXAudio2 IXAudio2Voice IXAudio2SourceVoice IXAudio2SubmixVoice IXAudio2MasteringVoice IXAudio2VoiceCallback IXAudio2EngineCallback IXAPO IXAPOParameters
-IDirectInput8A IDirectInput8W IDirectInputDevice8A IDirectInputDevice8W IShellLinkW IShellLinkA IPersistFile IPersist'''.split()
+IDirectInput8A IDirectInput8W IDirectInputDevice8A IDirectInputDevice8W IShellLinkW IShellLinkA IPersistFile IPersist IDataObject IEnumFORMATETC'''.split()
 # the ones of the program's that we call: where each function is in its list
 CALLED = ['IMMNotificationClient', 'IAudioEndpointVolumeCallback', 'IAudioSessionEvents', 'IXAudio2VoiceCallback', 'IXAudio2EngineCallback', 'IXAPO', 'IXAPOParameters', 'IClassFactory']
 STRUCTS = '''WAVEFORMATEX WAVEFORMATEXTENSIBLE WAVEHDR MMTIME WAVEOUTCAPSA WAVEOUTCAPSW WAVEINCAPSA WAVEINCAPSW MMIOINFO MMCKINFO JOYINFO JOYINFOEX JOYCAPSA JOYCAPSW TIMECAPS

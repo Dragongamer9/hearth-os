@@ -320,6 +320,23 @@ def files():
         p.bad(f"the Trash doesn't have it: {glob.glob(trash + '/*/*')}")
 
 
+def dragging(h):
+    """A file that's dragged out of a program, through the desktop, and into one."""
+    p = Program("drag.exe")
+    w = p.window("Dragging")
+    if w and p.says("ready"):
+        x, y = w["x"], w["y"] + 130
+        h(f"move {x + 80} {y}", "down", "wait 250", *[f"move {x + 80 + i * 27} {y + i}" for i in range(11)], "wait 250")
+        shot("dragging")
+        h("up")
+        p.says("ALL RIGHT", 6)
+        p.says("dragged 40100 effect 1, looked 1, asked 1")
+        if "WRONG" in p.said():
+            p.bad("it says so itself")
+        sway(f"[con_id={w['id']}]", "kill")
+    p.end()
+
+
 def installer(h):
     """7-Zip's own installer, as its maker publishes it: it really installs, what it installed works and is in its Start menu, and it's taken off again."""
     exe = f"{folder}/real/7z-setup.exe"
@@ -502,7 +519,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h), files, lambda: installer(h), lambda: inno(h), lambda: nsis(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: puttygen(h), lambda: putty(h), files, lambda: dragging(h), lambda: installer(h), lambda: inno(h), lambda: nsis(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")
