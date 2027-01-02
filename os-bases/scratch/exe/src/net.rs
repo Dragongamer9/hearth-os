@@ -42,7 +42,7 @@ fn setting(level: i32, name: i32) -> Option<(i32, i32)> {
     })
 }
 unsafe fn new(f: i32, kind: i32, proto: i32, later: bool) -> Handle { let s = libc::socket(family(f), kind | libc::SOCK_CLOEXEC, proto); if s < 0 { set_error(said()); return BAD } give(s, later) }
-unsafe fn give(s: RawFd, later: bool) -> Handle { let h = k32::add(Thing::File(Open { later, ..Open::of(File::from_raw_fd(s), Default::default()) })); k32::leave_to(h, true); h }
+unsafe fn give(s: RawFd, later: bool) -> Handle { let h = k32::add(Thing::File(Open::of(File::from_raw_fd(s), Default::default()).but(|o| o.later = later))); k32::leave_to(h, true); h }
 fn flags(f: i32) -> i32 { (if f & 1 != 0 { libc::MSG_OOB } else { 0 }) | if f & 2 != 0 { libc::MSG_PEEK } else { 0 } | if f & 4 != 0 { libc::MSG_DONTROUTE } else { 0 } | if f & 8 != 0 { libc::MSG_WAITALL } else { 0 } | libc::MSG_NOSIGNAL }
 
 // ---- events for sockets (WSAEventSelect): one thread of ours looks at all of them, and says each thing once until the program has done something about it
@@ -316,7 +316,12 @@ win! {
     fn gethostname(to: *mut u8, n: i32) -> i32 { let t = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default(); if put(t.trim().as_bytes(), to, n as usize) as usize > t.trim().len() { set_error(10014); return -1 } 0 }
     fn gethostbyname(n: *const u8) -> usize { let mut p = 0; let h = [0, 2, 1, 0]; let name = narrow(n); if ask(Some(name.clone()), None, h.as_ptr(), &mut p, false) != 0 { return 0 } let (mut q, mut all) = (p, Vec::new()); while q != 0 { let a = *((q + 32) as *const usize) as *const u8; all.push(std::slice::from_raw_parts(a.add(4), 4).to_vec()); q = *((q + 40) as *const usize); } let_go(p); host(&name, libc::AF_INET, all) }
     fn gethostbyaddr(a: *const u8, n: i32, f: i32) -> usize { let b = std::slice::from_raw_parts(a, n as usize).to_vec(); let mut s = [0u8; 28]; s[0] = f as u8; let at = if f == 2 { 4 } else { 8 }; if at + b.len() > 28 { set_error(10014); return 0 } s[at..at + b.len()].copy_from_slice(&b); match names(s.as_ptr(), if f == 2 { 16 } else { 28 }, 4) { Ok((h, _)) => host(&h, family(f), vec![b]), Err(_) => { set_error(11001); 0 } } }
-    fn inet_addr(t: *const u8) -> u32 { let mut a: libc::in_addr = std::mem::zeroed(); if libc::inet_aton(t as _, &mut a) != 0 { a.s_addr } else { u32::MAX } }
+    fn inet_addr(t: *const u8) -> u32 { let t = narrow(t);
+        // (also the old ways to say one: fewer parts, and numbers in hex)
+        let p: Vec<u32> = match t.trim().split('.').map(|n| if let Some(h) = n.strip_prefix("0x") { u32::from_str_radix(h, 16).ok() } else if n.len() > 1 && n.starts_with('0') { u32::from_str_radix(n, 8).ok() } else { n.parse().ok() }).collect() { Some(p) => p, None => return u32::MAX };
+        let Some((last, first)) = p.split_last() else { return u32::MAX };
+        if first.len() > 3 || first.iter().any(|n| *n > 255) || (*last as u64) >> (32 - first.len() * 8) != 0 { return u32::MAX }
+        first.iter().enumerate().fold(*last, |a, (i, n)| a | n << (24 - i * 8)).to_be() }
     fn inet_ntoa(a: u32) -> *mut u8 { thread_local! { static B: std::cell::Cell<[u8; 16]> = const { std::cell::Cell::new([0; 16]) }; } B.with(|b| { let p = b.as_ptr() as *mut u8; put(Ipv4Addr::from(a.to_le_bytes()).to_string().as_bytes(), p, 16); p }) }
     fn inet_pton(f: i32, t: *const u8, to: *mut u8) -> i32 { match f { 2 => match narrow(t).parse::<Ipv4Addr>() { Ok(a) => { std::ptr::copy_nonoverlapping(a.octets().as_ptr(), to, 4); 1 } Err(_) => 0 }, 23 => match narrow(t).parse::<Ipv6Addr>() { Ok(a) => { std::ptr::copy_nonoverlapping(a.octets().as_ptr(), to, 16); 1 } Err(_) => 0 }, _ => { set_error(10047); -1 } } }
     fn inet_ntop(f: i32, a: *const u8, to: *mut u8, n: usize) -> *mut u8 { let t = match f { 2 => Ipv4Addr::from(*(a as *const [u8; 4])).to_string(), 23 => Ipv6Addr::from(*(a as *const [u8; 16])).to_string(), _ => { set_error(10047); return std::ptr::null_mut() } }; if t.len() >= n { set_error(BAD_ARG); return std::ptr::null_mut() } put(t.as_bytes(), to, n); to }

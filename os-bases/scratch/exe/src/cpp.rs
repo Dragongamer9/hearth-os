@@ -308,7 +308,7 @@ unsafe fn make(name: &str, what: &'static std::ffi::CStr) -> [usize; 2] {
     [b + 288, b + 240]
 }
 /// dynamic_cast. `thrown`: what's thrown in place of an answer.
-unsafe extern "win64" fn dynamic(p: u64, by: i32, from: u64, to: u64, reference: i32, thrown: *mut [usize; 2]) -> u64 {
+unsafe extern "win64" fn dynamic(p: u64, _by: i32, from: u64, to: u64, reference: i32, thrown: *mut [usize; 2]) -> u64 {
     *thrown = [0; 2];
     if p == 0 { return 0 }
     match cast(p, from, to) { Some(r) => r, None => { if reference != 0 { *thrown = make(".?AVbad_cast@std@@", c"Bad dynamic_cast!"); } 0 } }

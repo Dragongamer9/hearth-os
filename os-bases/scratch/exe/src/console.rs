@@ -283,7 +283,8 @@ unsafe fn read_line(h: Handle, room: usize) -> Result<Vec<u8>, u32> {
     let t = String::from_utf8_lossy(&r).into_owned();
     let mut take = 0;
     for c in t.chars() { if take + c.len_utf8() > room { break } take += c.len_utf8(); }
-    Ok(r.drain(..take.min(r.len()).max(usize::from(!t.is_empty()))).collect())
+    let take = take.min(r.len()).max(usize::from(!t.is_empty()));
+    Ok(r.drain(..take).collect())
 }
 struct Cells { x: i16, y: i16, text: String }
 /// Letters with their colors (CHAR_INFO) from a part of a picture, a row at a time.

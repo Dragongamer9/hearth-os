@@ -90,7 +90,7 @@ fn mine(fd: RawFd) -> bool { let mut c = libc::ucred { pid: 0, uid: u32::MAX, gi
 pub fn open_pipe(n: &str, flags: u32) -> Handle {
     let Some(a) = place(n) else { set_error(err::NOT_FOUND); return BAD };
     match UnixStream::connect_addr(&a) {
-        Ok(s) if mine(s.as_raw_fd()) => k32::add(Thing::File(Open { later: flags & 0x4000_0000 != 0, ..Open::of(File::from(OwnedFd::from(s)), PathBuf::new()) })),
+        Ok(s) if mine(s.as_raw_fd()) => k32::add(Thing::File(Open::of(File::from(OwnedFd::from(s)), PathBuf::new()).but(|o| o.later = flags & 0x4000_0000 != 0))),
         Ok(_) => { set_error(err::DENIED); BAD }
         Err(_) => { set_error(err::NOT_FOUND); BAD }
     }
@@ -111,10 +111,10 @@ fn make_pipe(name: &str, open: u32, mode: u32, sec: usize) -> Handle {
         l
     } };
     let Ok(nothing) = File::open("/dev/null") else { set_error(err::MEMORY); return BAD };
-    unsafe { k32::with_sec(k32::add(Thing::File(Open { later: open & 0x4000_0000 != 0, pipe: Some(Pipe { listen, there: Mutex::new(false) }), ..Open::of(nothing, PathBuf::new()) })), sec) }
+    unsafe { k32::with_sec(k32::add(Thing::File(Open::of(nothing, PathBuf::new()).but(|o| { o.later = open & 0x4000_0000 != 0; o.pipe = Some(Pipe { listen, there: Mutex::new(false) }); }))), sec) }
 }
 /// Takes who has come to the pipe, when nobody has been taken yet. `wait`: there will be somebody.
-pub fn connected(f: &Open, wait: bool) -> Result<(), u32> { match &f.pipe { None => Ok(()), Some(p) => take(f, p, if wait { None } else { Some(&AtomicBool::new(true)) }) } }
+pub fn connected(f: &Open, wait: bool) -> Result<(), u32> { let now = AtomicBool::new(true); match &f.pipe { None => Ok(()), Some(p) => take(f, p, (!wait).then_some(&now)) } }
 fn take(f: &Open, p: &Pipe, stop: Option<&AtomicBool>) -> Result<(), u32> {
     let mut there = p.there.lock().unwrap();
     while !*there {
@@ -187,7 +187,7 @@ impl Looks {
     }
 }
 
-unsafe fn ex(h: Handle, n: u32, o: *mut usize, f: usize, r: Result<usize, u32>) -> i32 {
+unsafe fn ex(o: *mut usize, f: usize, r: Result<usize, u32>) -> i32 {
     match r { Ok(k) => { CALLS.with(|c| c.borrow_mut().push_back((f, [0, k, o as usize]))); 1 } Err(e @ (err::PIPE | 38)) => { CALLS.with(|c| c.borrow_mut().push_back((f, [e as usize, 0, o as usize]))); 1 } Err(e) => { set_error(e); 0 } }
 }
 
@@ -212,8 +212,8 @@ win! {
     }
     fn CancelIo(h: Handle) -> i32 { CancelIoEx(h, 0); 1 }
     // (read at once, and said the next time the program waits in a way that lets it be called)
-    fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(h, n, o, f, r) }
-    fn WriteFileEx(h: Handle, from: *const u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::write(h, from, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(h, n, o, f, r) }
+    fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
+    fn WriteFileEx(h: Handle, from: *const u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::write(h, from, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
     fn QueueUserAPC(f: usize, thread: Handle, with: usize) -> u32 { let id = k32::GetThreadId(thread); if id == run::teb_u32(0x48, None) { CALLS.with(|c| c.borrow_mut().push_back((f, [with, 0, 0]))); } else { FOR_OTHERS.lock().unwrap().push((id, f, with)); sync::ring(); } 1 }
 
     fn CreateIoCompletionPort(h: Handle, port: Handle, key: usize, threads: u32) -> Handle {

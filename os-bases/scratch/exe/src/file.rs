@@ -16,7 +16,9 @@ pub struct Open {
     pub pipe: Option<later::Pipe>,
     pub looks: Mutex<Option<Arc<later::Looks>>>,
 }
-impl Open { pub fn of(file: File, path: PathBuf) -> Open { Open { file, path, append: false, gone_after: AtomicBool::new(false), link: false, conin: false, later: false, port: Mutex::new(None), pipe: None, looks: Mutex::new(None) } } }
+impl Open { pub fn of(file: File, path: PathBuf) -> Open { Open { file, path, append: false, gone_after: AtomicBool::new(false), link: false, conin: false, later: false, port: Mutex::new(None), pipe: None, looks: Mutex::new(None) } }
+    pub fn but(mut self, f: impl FnOnce(&mut Open)) -> Open { f(&mut self); self }
+}
 impl Open { pub fn screen(&self) -> bool { unsafe { libc::isatty(self.file.as_raw_fd()) == 1 } } }
 impl Open { /// CONIN$ was asked for, not CONOUT$.
     pub fn is_conin(&self) -> bool { self.conin } }
@@ -83,7 +85,7 @@ pub fn open(name: &str, access: u32, how: u32, flags: u32) -> Handle {
     let link = flags & 0x20_0000 != 0 && p.is_symlink();
     if link { o = OpenOptions::new(); o.read(true); std::os::unix::fs::OpenOptionsExt::custom_flags(&mut o, libc::O_PATH | libc::O_NOFOLLOW); }
     match o.open(&p) {
-        Ok(file) => { set_error(if was && (how == 2 || how == 4) { err::ALREADY } else { 0 }); k32::add(Thing::File(Open { append, gone_after: AtomicBool::new(flags & 0x0400_0000 != 0), link, conin: name.to_uppercase().ends_with("CONIN$"), later: flags & 0x4000_0000 != 0, ..Open::of(file, p) })) }
+        Ok(file) => { set_error(if was && (how == 2 || how == 4) { err::ALREADY } else { 0 }); { let conin = name.to_uppercase().ends_with("CONIN$"); k32::add(Thing::File(Open::of(file, p).but(|o| { o.append = append; o.gone_after = AtomicBool::new(flags & 0x0400_0000 != 0); o.link = link; o.conin = conin; o.later = flags & 0x4000_0000 != 0; }))) } }
         Err(e) => { set_error(why(&p, &e)); BAD }
     }
 }
