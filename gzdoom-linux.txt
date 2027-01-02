@@ -1,0 +1,5 @@
+GZDoom g4.12.2 - 2024-04-26 15:12:47 -0400 - SDL version
+Compiled on Apr 30 2024
+
+OS: Ubuntu 24.04.5 LTS, Linux 7.0.0-1018-aws on x86_64
+GZDoom version g4.12.2

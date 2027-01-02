@@ -1,0 +1,114 @@
+	not a dynamic executable
+chocolate-doom.exe needs: advapi32: RegLoadMUIStringW  | iphlpapi: GetAdaptersInfo  | kernel32: EnumResourceLanguagesA EnumSystemLocalesA GetSystemTimeAdjustment TerminateThread  | shlwapi: PathCombineW PathIsUNCW  | ws2_32: WSADuplicateSocketW 
+chocolate-doom.exe needs: advapi32: RegLoadMUIStringW  | iphlpapi: GetAdaptersInfo  | kernel32: EnumResourceLanguagesA EnumSystemLocalesA GetSystemTimeAdjustment TerminateThread  | shlwapi: PathCombineW PathIsUNCW  | ws2_32: WSADuplicateSocketW 
+gzdoom.exe needs: everything: it 
+libsndfile-1.dll needs: everything: it 
+openal32.dll needs: kernel32: GetSystemTimeAdjustment 
+zmusic.dll needs: everything: it 
+chocolate-doom: the mouse turns the player (0.175 of the picture)
+chocolate-doom: sound for 13.2 s of 13.7, 0.32 at the loudest
+chocolate-doom-32-bit: the mouse turns the player (0.153 of the picture)
+chocolate-doom-32-bit: sound for 13.3 s of 13.6, 0.33 at the loudest
+gzdoom-linux: the title has 181 colors
+WRONG gzdoom-linux: walked: only 0.000 of the picture is another one. Ended: 255. Its last words: GZDoom g4.12.2 - 2024-04-26 15:12:47 -0400 - SDL version
+Compiled on Apr 30 2024
+
+OS: Ubuntu 24.04.5 LTS, Linux 7.0.0-1018-aws on x86_64
+GZDoom version g4.12.2
+
+WRONG gzdoom-linux: turned: only 0.000 of the picture is another one. Ended: 255. Its last words: GZDoom g4.12.2 - 2024-04-26 15:12:47 -0400 - SDL version
+Compiled on Apr 30 2024
+
+OS: Ubuntu 24.04.5 LTS, Linux 7.0.0-1018-aws on x86_64
+GZDoom version g4.12.2
+
+WRONG gzdoom-linux: turned-back: only 0.000 of the picture is another one. Ended: 255. Its last words: GZDoom g4.12.2 - 2024-04-26 15:12:47 -0400 - SDL version
+Compiled on Apr 30 2024
+
+OS: Ubuntu 24.04.5 LTS, Linux 7.0.0-1018-aws on x86_64
+GZDoom version g4.12.2
+
+WRONG gzdoom-linux: a shot took no ammunition. Ended: 255. Its last words: GZDoom g4.12.2 - 2024-04-26 15:12:47 -0400 - SDL version
+Compiled on Apr 30 2024
+
+OS: Ubuntu 24.04.5 LTS, Linux 7.0.0-1018-aws on x86_64
+GZDoom version g4.12.2
+
+gzdoom-linux: the mouse does not turn the player (0.003 of the picture)
+WRONG gzdoom-linux: it ended by itself. Ended: 255. Its last words: GZDoom g4.12.2 - 2024-04-26 15:12:47 -0400 - SDL version
+Compiled on Apr 30 2024
+
+OS: Ubuntu 24.04.5 LTS, Linux 7.0.0-1018-aws on x86_64
+GZDoom version g4.12.2
+
+gzdoom-linux: sound for 0.0 s of 14.3, 0.00 at the loudest
+WRONG gzdoom-linux: nothing was heard. Ended: 255. Its last words: GZDoom g4.12.2 - 2024-04-26 15:12:47 -0400 - SDL version
+Compiled on Apr 30 2024
+
+OS: Ubuntu 24.04.5 LTS, Linux 7.0.0-1018-aws on x86_64
+GZDoom version g4.12.2
+
+NOT YET gzdoom_linux
+gzdoom: the title has 4901 colors
+WRONG gzdoom: walked: only 0.001 of the picture is another one. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+WRONG gzdoom: turned: only 0.006 of the picture is another one. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+WRONG gzdoom: turned-back: only 0.001 of the picture is another one. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+WRONG gzdoom: a shot took no ammunition. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+libEGL warning: failed to get driver name for fd -1
+
+libEGL warning: MESA-LOADER: failed to retrieve device information
+
+libEGL warning: failed to get driver name for fd -1
+
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+
+gzdoom: the mouse turns the player (0.257 of the picture)
+gzdoom: sound for 16.1 s of 19.2, 0.54 at the loudest
+NOT YET gzdoom
+gzdoom-vulkan: the title has 4901 colors
+WRONG gzdoom-vulkan: walked: only 0.001 of the picture is another one. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+
+WRONG gzdoom-vulkan: turned: only 0.000 of the picture is another one. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+
+WRONG gzdoom-vulkan: turned-back: only 0.001 of the picture is another one. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+
+WRONG gzdoom-vulkan: a shot took no ammunition. Ended: None. Its last words: the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+
+gzdoom-vulkan: the mouse turns the player (0.257 of the picture)
+gzdoom-vulkan: sound for 17.1 s of 17.4, 0.60 at the loudest
+NOT YET gzdoom_vulkan
+gzdoom-linux-at-once: 182 colors
+gzdoom-linux-at-once: sound for 0.0 s of 10.3, 0.00 at the loudest
+WRONG gzdoom-linux-at-once: nothing was heard. Ended: -9. Its last words: 
+gzdoom-at-once: 1 colors
+gzdoom-at-once: sound for 7.0 s of 8.2, 0.38 at the loudest
+NOT YET gzdoom_at_once
+ALL RIGHT

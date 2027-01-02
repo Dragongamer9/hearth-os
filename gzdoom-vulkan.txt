@@ -1,0 +1,1 @@
+the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
