@@ -156,10 +156,11 @@ def gzdoom_looked_at():
     """What GZDoom asks of OpenGL and its window: the beginning and the end of it."""
     what = "only:wgl,gl,Swap,SetPixel,CreateWindow,SetWindowPos,ShowWindow,DestroyWindow,GetClientRect"
     with open("/tmp/gz.txt", "w") as f:
-        subprocess.run(["timeout", "25", runner, f"{folder}/gzdoom/gzdoom.exe", *GZ, "+logfile", "said.log"], stdout=f, stderr=f, cwd=f"{folder}/gzdoom", env={**os.environ, "BRACKHORN_EXE_TRACE": what})
+        subprocess.run(["timeout", "25", runner, f"{folder}/gzdoom/gzdoom.exe", *GZ, "+logfile", "said.log"], stdout=f, stderr=f, cwd=f"{folder}/gzdoom", env={**os.environ, "BRACKHORN_EXE_TRACE": what, "MESA_DEBUG": "1"})
     with open("/tmp/gz.txt", errors="replace") as f:
         l = [x for x in f if "GetClientRect" not in x]
-    pictures = [x for x in l if x.startswith("a picture")]
+    pictures = [x for x in l if x.startswith(("a picture", "others", "Mesa", "  ^"))]
+    l = [x for x in l if "wglGetProc" not in x]
     with open(f"{out}/gzdoom-opengl.txt", "w") as f:
         f.writelines(l[:2500] + ["...\n"] + l[-2500:] + [f"{len(pictures)} pictures\n"] + pictures[:40] + pictures[-40:])
     try:

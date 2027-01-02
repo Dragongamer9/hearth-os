@@ -196,7 +196,9 @@ unsafe fn describe(n: i32, size: u32, to: *mut u8) -> i32 {
     all
 }
 
-/// For who looks for what goes wrong (trace.rs): a few dots of the picture that's about to be shown, and whether something went wrong in it.
+/// For who looks for what goes wrong (trace.rs): what OpenGL has to say about the call before.
+pub unsafe fn went_wrong() -> Option<u32> { let (at, ..) = look("glGetError")?; if CURRENT.get().0 == 0 || !load(at, "glGetError") { return None } let f: unsafe extern "C" fn() -> u32 = std::mem::transmute(NOW[at].load(Acquire)); Some(f()).filter(|e| *e != 0) }
+/// And a few dots of the picture that's about to be shown, and whether something went wrong in it.
 unsafe fn shown() {
     let f = |n: &str| look(n).filter(|l| load(l.0, n)).map_or(0, |l| NOW[l.0].load(Acquire));
     let (get, read, wrong) = (f("glGetIntegerv"), f("glReadPixels"), f("glGetError"));
@@ -208,6 +210,16 @@ unsafe fn shown() {
     get(0xba2, v.as_mut_ptr()); get(0x8caa, &mut from); get(0x8ca6, &mut to); get(0x88ed, &mut pack);
     let mut dots = [[0u8; 4]; 3];
     if pack == 0 { for (i, d) in dots.iter_mut().enumerate() { read(v[2] / 4 * (i as i32 + 1), v[3] / 2, 1, 1, 0x1908, 0x1401, d); } }
+    // (and of what's drawn in before it goes to the window)
+    let (bind, is) = (f("glBindFramebuffer"), f("glIsFramebuffer"));
+    let mut others = Vec::new();
+    if pack == 0 && bind != 0 && is != 0 {
+        let bind: unsafe extern "C" fn(u32, u32) = std::mem::transmute(bind);
+        let is: unsafe extern "C" fn(u32) -> u8 = std::mem::transmute(is);
+        for n in (1..9).filter(|n| is(*n) != 0) { bind(0x8ca8, n); let mut d = [[0u8; 4]; 2]; for (i, d) in d.iter_mut().enumerate() { read(v[2] / 2, v[3] / 20 + i as i32 * v[3] / 2, 1, 1, 0x1908, 0x1401, d); } others.push((n, d)); }
+        bind(0x8ca8, from as u32);
+    }
+    eprintln!("others {others:?}");
     eprintln!("a picture: error {e:#x}, drawn in {v:?}, read from {from}, drawn to {to}, dots {dots:?}, then {:#x}", wrong());
 }
 

@@ -51,6 +51,7 @@ unsafe extern "win64" fn say(e: *const Entry, a: *const [usize; 4]) {
     if counting() { (*e).times.fetch_add(1, Relaxed); return }
     let was = last_error();
     let a = *a;
+    if (*e).name.starts_with("gl") { if let Some(w) = crate::opengl::went_wrong() { eprintln!("  ^ that, or one just before it, was wrong: {w:#x}"); } }
     let t = format!("{:x} {}({})\n", crate::sync::me(), (*e).name, a.map(|v| format!("{v:x}{}", text(v))).join(", "));
     libc::write(2, t.as_ptr() as _, t.len());
     set_error(was);
