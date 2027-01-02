@@ -11,7 +11,8 @@ unsafe fn letter(to: *mut u16, t: *const u8, n: usize, kept: *mut [u8; 8]) -> us
     static mut OWN: [u8; 8] = [0; 8];
     let kept = if kept.is_null() { &raw mut OWN } else { kept };
     if t.is_null() { *kept = [0; 8]; return 0 }
-    let mut b = (*kept)[1..1 + ((*kept)[0] as usize).min(3)].to_vec();
+    let had: [u8; 8] = *kept;
+    let mut b = had[1..1 + (had[0] as usize).min(3)].to_vec();
     for i in 0..n {
         b.push(*t.add(i));
         match std::str::from_utf8(&b) {
