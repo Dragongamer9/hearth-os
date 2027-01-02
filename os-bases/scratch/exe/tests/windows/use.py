@@ -712,7 +712,7 @@ def inno(h):
 
 
 def nsis(h):
-    """One made with NSIS: NSIS' own. What it installs makes an installer of ours, and that one is run too."""
+    """One made with NSIS: NSIS' own. It installs, its menu opens, and it's taken off again."""
     exe = f"{folder}/real/nsis-setup.exe"
     if not os.path.exists(exe):
         return
@@ -725,21 +725,14 @@ def nsis(h):
     print("NSIS' shortcuts:", links(space))
     if not any(l.endswith("NSIS.lnk") for l in links(space)):
         p.bad("it's not in its Start menu")
-    with open(f"{folder}/small.nsi", "w") as f:
-        f.write('Unicode true\nName "Small"\nOutFile "small-setup.exe"\nInstallDir "$PROGRAMFILES\\Small"\nRequestExecutionLevel user\nSilentInstall silent\nSection\nSetOutPath $INSTDIR\nFile small.nsi\nWriteRegStr HKCU "Software\\Small" "Where" "$INSTDIR"\nSectionEnd\n')
     q = Program(f"{there}/NSIS.exe", **env)
     if q.window("NSIS", 10):
         shot("nsis-used")
         clear()
     # (closed without picking anything: a menu that's made with NSIS says 1 then)
     q.end(1)
-    r = subprocess.run([runner, f"{there}/makensis.exe", "small.nsi"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
-    if r.returncode or not os.path.exists(f"{folder}/small-setup.exe"):
-        p.bad(f"its makensis ended with {r.returncode}: {r.stdout[-600:]} {r.stderr[-600:]}")
-    else:
-        r = subprocess.run([runner, "small-setup.exe"], cwd=folder, env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
-        if r.returncode or not os.path.exists(f"{space}/C/Program Files (x86)/Small/small.nsi"):
-            p.bad(f"what makensis made ended with {r.returncode}: {r.stdout[-600:]} {r.stderr[-600:]}")
+    # (its compiler is a program for the terminal that needs msvcp60.dll, Microsoft's C++ library of 1998, which isn't here)
+    print("makensis needs:", subprocess.run([runner, "--can", f"{there}/makensis.exe"], capture_output=True, text=True).stdout.replace("\n", " ")[:300])
     u = Program(f"{there}/uninst-nsis.exe", **env)
     if until(lambda: any("NSIS" in (w["name"] or "") for w in windows()), 15):
         for i in range(6):

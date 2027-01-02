@@ -109,6 +109,7 @@ pub fn end(code: u32) -> ! {
     let code = if code == 0 && crate::user::unseen() { 120 } else { code };
     crate::crt::flush_all();
     crate::console::put_back();
+    crate::user::peers::gone();
     tell_code(code);
     unsafe { libc::_exit(for_linux(code)) }
 }

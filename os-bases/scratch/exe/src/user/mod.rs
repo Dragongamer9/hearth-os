@@ -25,6 +25,7 @@ pub mod misc;
 pub mod msg;
 pub mod n;
 pub mod paint;
+pub mod peers;
 pub mod raw;
 pub mod rebar;
 pub mod res;
@@ -213,9 +214,12 @@ pub unsafe fn create(mut c: Create) -> usize {
     let menu = if !child && c.menu == 0 && class.menu != Named::None { menu::load(class.inst, &class.menu) } else { c.menu };
     let r = Rect::new(c.x, c.y, c.x + c.w.max(0), c.y + c.h.max(0));
     let style = c.style & !WS_VISIBLE;
+    let own = peers::number();
     let h = us(|u| {
-        u.next += 4;
-        let h = u.next;
+        // (the upper half says which program it is, see peers.rs; after sixteen thousand windows the numbers of ones that are gone are used again)
+        u.next = (u.next & 0xffff).max(0x10);
+        loop { u.next = if u.next >= 0xfffc { 0x14 } else { u.next + 4 }; if !u.wins.contains_key(&(own << 16 | u.next)) { break } }
+        let h = own << 16 | u.next;
         u.wins.insert(h, Win { class: class.clone(), thread: me(), proc: class.proc, wide: class.wide, parent: if child { c.parent } else { 0 }, owner, kids: Vec::new(), rect: r, inner: Rect::size(r.w(), r.h()), style, ex: c.ex, id: menu, text: Vec::new(), user: 0, extra: vec![0; class.extra + 8], inst: c.inst, icon: [0; 2], props: Vec::new(), bars: [Bar { max: 100, ..Bar::default() }; 2], stale: Vec::new(), erase: true, frame: true, mute: false, shape: None, top: None, cap: 0, open: false, popup: false, normal: r, first: true, last_focus: 0, dying: false, result: 0, help: 0 });
         if child { if let Some(p) = u.wins.get_mut(&c.parent) { p.kids.push(h); } } else { u.tops.insert(0, h); }
         h

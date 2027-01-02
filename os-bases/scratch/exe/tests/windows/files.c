@@ -4,6 +4,7 @@
 #include <shlobj.h>
 #include <richedit.h>
 #include <stdio.h>
+#include <stdlib.h>
 static int wrong = 0;
 #define CHECK(x) do { if (!(x)) { wrong++; printf("WRONG line %d: %s (error %lu)\n", __LINE__, #x, GetLastError()); } } while (0)
 static WCHAR base[MAX_PATH];
@@ -14,10 +15,14 @@ static int there(const WCHAR *n) { return GetFileAttributesW(in(n)) != INVALID_F
 static int doit(UINT what, const WCHAR *from, const WCHAR *to, int flags) { SHFILEOPSTRUCTW o = { 0, what, from, to, flags | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI, TRUE }; int r = SHFileOperationW(&o); CHECK(!o.fAnyOperationsAborted); return r; }
 static DWORD CALLBACK give(DWORD_PTR with, LPBYTE to, LONG n, LONG *got) { const char **p = (void *)with; int k = strlen(*p); if (k > 7) k = 7; if (k > n) k = n; memcpy(to, *p, k); *p += k; *got = k; return 0; }
 static DWORD CALLBACK take(DWORD_PTR with, LPBYTE from, LONG n, LONG *got) { strncat((char *)with, (char *)from, n); *got = n; return 0; }
-static int changes, picks; static CHARRANGE picked;
-static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) { if (m == WM_COMMAND && HIWORD(a) == EN_CHANGE) changes++; if (m == WM_NOTIFY && ((NMHDR *)b)->code == EN_SELCHANGE) { SELCHANGE *s = (void *)b; picks++; picked = s->chrg; CHECK(s->nmhdr.idFrom == 9); } return DefWindowProcW(h, m, a, b); }
+static int changes, picks, other; static CHARRANGE picked;
+static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) { if (m == WM_APP + 3 && a == 7 && b == 8) other |= 1; if (m == WM_APP + 4 && a == 9 && b == 10) other |= 2; if (m == WM_COMMAND && HIWORD(a) == EN_CHANGE) changes++; if (m == WM_NOTIFY && ((NMHDR *)b)->code == EN_SELCHANGE) { SELCHANGE *s = (void *)b; picks++; picked = s->chrg; CHECK(s->nmhdr.idFrom == 9); } return DefWindowProcW(h, m, a, b); }
 
 int main(int n, char **v) {
+    if (n > 2) { // the other half of a program: it leaves messages for a window of the first
+        HWND h = (HWND)(UINT_PTR)strtoul(v[1], 0, 10); DWORD who = 0;
+        return GetWindowThreadProcessId(h, &who) && who == strtoul(v[2], 0, 10) && who != GetCurrentProcessId() && IsWindow(h) && !IsWindow((HWND)((UINT_PTR)h + 0x8000)) && PostMessageW(h, WM_APP + 3, 7, 8) && SendNotifyMessageW(h, WM_APP + 4, 9, 10) && !PostMessageW((HWND)((UINT_PTR)h + 0x8000), WM_APP, 0, 0) ? 42 : 43;
+    }
     if (n > 1) return 41;
     GetTempPathW(MAX_PATH, base); lstrcatW(base, L"files-test"); base[lstrlenW(base) + 1] = 0;
     doit(FO_DELETE, base, 0, 0);
@@ -64,8 +69,10 @@ int main(int n, char **v) {
     CHECK(SendMessageW(e, EM_GETSELTEXT, 0, (LPARAM)w) == 7 && !wcscmp(w, L"licence")); SendMessageW(e, EM_REPLACESEL, 0, (LPARAM)L"word"); CHECK(changes == 1);
     TEXTRANGEW t = { { 0, 6 }, w }; CHECK(SendMessageW(e, EM_GETTEXTRANGE, 0, (LPARAM)&t) == 6 && !wcscmp(w, L"A word")); FINDTEXTEXW f = { { 0, -1 }, L"SECOND" }; CHECK(SendMessageW(e, EM_FINDTEXTEXW, FR_DOWN, (LPARAM)&f) == 8 && f.chrgText.cpMin == 8 && f.chrgText.cpMax == 14 && SendMessageW(e, EM_FINDTEXTEXW, FR_DOWN | FR_MATCHCASE, (LPARAM)&f) == -1);
     SendMessageW(e, EM_SETBKGNDCOLOR, 0, RGB(40, 60, 90)); CHARFORMATW cf = { sizeof cf, CFM_SIZE | CFM_BOLD, CFE_BOLD, 320 }; CHECK(SendMessageW(e, EM_SETCHARFORMAT, SCF_ALL, (LPARAM)&cf)); UpdateWindow(e);
+    // a window of this program, from another one
+    WCHAR args[60]; wsprintfW(args, L"%u %u", (UINT)(UINT_PTR)top, GetCurrentProcessId()); x.lpFile = me; x.lpParameters = args; CHECK(ShellExecuteExW(&x) && WaitForSingleObject(x.hProcess, 10000) == WAIT_OBJECT_0 && GetExitCodeProcess(x.hProcess, &code) && code == 42 && CloseHandle(x.hProcess));
     MSG m; DWORD until = GetTickCount() + 1500; puts("look"); fflush(stdout); while (GetTickCount() < until) { while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(10); }
-    doit(FO_DELETE, base, 0, 0); CHECK(GetFileAttributesW(base) == INVALID_FILE_ATTRIBUTES);
+    CHECK(other == 3); doit(FO_DELETE, base, 0, 0); CHECK(GetFileAttributesW(base) == INVALID_FILE_ATTRIBUTES);
     if (!wrong) puts("ALL RIGHT"); else printf("%d WRONG\n", wrong);
     return wrong != 0;
 }
