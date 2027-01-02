@@ -1,12 +1,11 @@
-# Once a day (and soon after signing in, if a day was missed while the device was off or asleep).
+# It's looked for once a day; one that waits for Claude to be closed goes in soon after it is, or just after signing in.
 [Unit]
-Description=Check for a newer Claude Desktop once a day
+Description=Check for a newer Claude Desktop
 
 [Timer]
-OnCalendar=daily
-RandomizedDelaySec=2h
-Persistent=true
-OnStartupSec=20min
+OnStartupSec=15
+OnUnitInactiveSec=20min
+RandomizedDelaySec=10
 
 [Install]
 WantedBy=timers.target

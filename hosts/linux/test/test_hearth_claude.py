@@ -538,11 +538,15 @@ class EndToEnd(Base):
         self.assertTrue(m.status()['updateAvailable'])
         with self.assertRaisesRegex(m.Fail, 'Close Claude'):
             m.main(['hearth-claude', 'update'])
-        # Closed: the daily check updates it.
+        # Its timer leaves it alone without going online while Claude is open, and has it in as soon as it's closed.
+        m.main(['hearth-claude', 'auto-update', '--when-due'])
+        self.assertEqual(self.state()['version'], '1.0.0')
         m.running = lambda: False
-        m.main(['hearth-claude', 'auto-update'])
+        m.main(['hearth-claude', 'auto-update', '--when-due'])
         self.assertEqual(self.state()['version'], '1.1.0')
         self.assertNotIn('pending', self.state())
+        self.assertFalse(m.due(self.state()))      # (looked at just now: once a day is enough)
+        self.assertTrue(m.due({'checkedAt': time.time() - 90000}))
         self.assertEqual(subprocess.run([m.LAUNCHER], capture_output=True, text=True).stdout.strip(), '1.1.0')
 
         # A replayed older InRelease is refused (and the daily check doesn't fail the unit over it).

@@ -859,6 +859,14 @@ def _tmp_parent():
     return OPT
 
 
+def due(st):
+    """Whether the timer has something to do: one that's ready goes in as soon as Claude is closed, and otherwise it's looked for once a
+    day. (It used to try once a day only, and never found a Claude closed that is always open.) Says so without going online."""
+    if st.get('pending'):
+        return not running()
+    return not 0 <= time.time() - (st.get('checkedAt') or 0) < 20 * 3600
+
+
 def install(only_if_newer=False, quiet_if_running=False):
     if apt_installed() is not None:
         raise Fail('Claude Desktop is installed through apt on this system; apt keeps it up to date')
@@ -996,6 +1004,8 @@ def main(argv):
     elif c == 'auto-update':
         st = load_state()
         if not ours_installed() or st.get('removed') or apt_installed() is not None:
+            return
+        if '--when-due' in argv and not due(st):
             return
         try:
             with Lock():
