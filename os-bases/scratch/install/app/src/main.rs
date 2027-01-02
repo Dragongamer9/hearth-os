@@ -137,6 +137,8 @@ pub enum Box_ {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Job {
     Install,
+    /// Hearth OS asked for it, without a USB stick: nothing is asked here, and the PC restarts by itself at the end.
+    Step,
     Beside,
     TakeOut,
 }
@@ -156,6 +158,8 @@ pub enum Msg {
     Pad(Pad),
     PadStill,
     Begin,
+    /// The PC restarts now.
+    Leave,
     Anim,
     ToZone,
     HoldOn,
@@ -327,7 +331,9 @@ impl App {
             "splash" => At::Splash,
             "look" | "look-server" | "look-leave" | "look-there" | "look-sure" => At::Look,
             "beside" => At::Install,
-            "beside-done" => At::Done,
+            "beside-done" | "step-done" => At::Done,
+            "step" => At::Install,
+            "step-failed" => At::Failed,
             "wifi" | "wifi-password" => At::Wifi,
             "drive" => At::Drive,
             "erase" | "erase-hold" => At::Confirm,
@@ -348,8 +354,13 @@ impl App {
             self.found_old = Some(vec![v]);
             self.job = Job::Beside;
         }
+        if s.starts_with("step") {
+            self.job = Job::Step;
+        }
         self.go(at);
         match s {
+            "step" => (self.pct, self.stage, self.text) = (38.0, "room".into(), "Making room".into()),
+            "step-failed" => self.error = "The download is damaged or was changed.".into(),
             "look-leave" => self.open_modal(Box_::Leave),
             "look-sure" => self.open_modal(Box_::Beside),
             "beside" => (self.pct, self.stage, self.text) = (42.0, "download".into(), "Copying Brackhorn".into()),
@@ -604,6 +615,14 @@ fn using(a: &mut App, u: Using) {
 fn handle(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
         Msg::Nothing => {}
+        Msg::Begin if pc::from_memory() && a.job != Job::Step => {
+            a.job = Job::Step;
+            a.go(At::Install);
+            (a.pct, a.stage, a.text, a.began) = (0.0, String::new(), "Starting".into(), Some(Instant::now()));
+            let full = window::latest().and_then(|id| window::set_mode(id, window::Mode::Fullscreen));
+            return Task::batch([full, Task::run(pc::step(), Msg::Step)]);
+        }
+        Msg::Leave => return Task::perform(pc::beside(|| pc::restart(false)), |_| Msg::Nothing),
         Msg::Begin => {
             a.go(At::Welcome);
             let full = if app::flag("--window") { Task::none() } else { window::latest().and_then(|id| window::set_mode(id, window::Mode::Fullscreen)) };
@@ -767,11 +786,17 @@ fn handle(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Step(Step::Done) => {
             (a.pw, a.pw2) = (String::new(), String::new());
             a.go(At::Done);
+            if a.job == Job::Step {
+                return after(4000, Msg::Leave);
+            }
         }
         Msg::Step(Step::Failed(e)) => {
             let mut c = e.chars();
             a.error = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or("It stopped.".into());
             a.go(At::Failed);
+            if a.job == Job::Step {
+                return after(60_000, Msg::Leave);
+            }
         }
     }
     Task::none()
@@ -1168,6 +1193,7 @@ fn act(a: &mut App, n: &str) -> Task<Msg> {
         }
         "install" => return begin_install(a),
         "restart" => return Task::perform(pc::beside(|| pc::restart(false)), |_| Msg::Nothing),
+        "again" if a.job == Job::Step => return Task::done(Msg::Leave),
         "again" if a.job != Job::Install => return look_again(a),
         "again" => {
             a.pick = None;

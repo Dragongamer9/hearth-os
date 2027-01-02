@@ -51,6 +51,14 @@ pub fn beside_it(plan: Value, out: bool) -> UnboundedReceiver<Step> {
     engine_run(mover(), if out { "undo" } else { "run" }, plan)
 }
 
+/// The move without a USB stick: this start was asked for from Hearth OS, and runs from memory (init/src/moving/memory.rs).
+pub fn step() -> UnboundedReceiver<Step> {
+    engine_run(mover(), "step", Value::Null)
+}
+pub fn from_memory() -> bool {
+    std::fs::read_to_string("/proc/cmdline").unwrap_or_default().split_whitespace().any(|w| w == "hearth.step=1")
+}
+
 fn engine_run(program: String, verb: &'static str, plan: Value) -> UnboundedReceiver<Step> {
     let (tx, rx) = unbounded();
     std::thread::spawn(move || {

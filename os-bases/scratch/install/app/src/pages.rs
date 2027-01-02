@@ -550,6 +550,7 @@ fn steps_of(j: Job) -> &'static [(&'static str, &'static str)] {
     match j {
         Job::Install => &[("Getting the drive ready", "disk format"), ("Copying Brackhorn", "download"), ("Setting up start-up", "boot"), ("Your account", "user finish done")],
         Job::Beside => &[("Keeping your files as they are", "snapshot server apps"), ("Making room", "room disk format"), ("Copying Brackhorn", "download"), ("Setting up start-up", "boot"), ("Your account and settings", "user own finish done")],
+        Job::Step => &[("Checked the download", ""), ("Keeping how your files are now", "read snapshot server apps"), ("Making room", "room disk format"), ("Copying Brackhorn", "download boot user own finish"), ("Starting it", "done")],
         Job::TakeOut => &[("Taking Brackhorn out", "undo"), ("Giving its room back", "done")],
     }
 }
@@ -572,18 +573,19 @@ fn whole_screen<'a>(a: &App, inner: Column<'a, Msg>) -> E<'a> {
 fn install<'a>(a: &'a App) -> E<'a> {
     let (v, k) = (&a.v, scale(a));
     let steps = steps_of(a.job);
-    let now = steps.iter().position(|s| s.1.split(' ').any(|x| x == a.stage)).unwrap_or(0);
+    let now = steps.iter().position(|s| s.1.split(' ').any(|x| x == a.stage && !x.is_empty())).unwrap_or((a.job == Job::Step) as usize);
     let pct = a.pct.clamp(0.0, 100.0);
     let list = wrap(k, steps.iter().enumerate().map(|(i, s)| {
         let mark: E = if i < now { draw::icon(draw::CHECK, v.ok, 22.0 * k) } else { container(container(space().width(12.0 * k).height(12.0 * k)).style(style(if i == now { v.accent } else { alpha(v.text, 0.35) }, 6.0 * k, None, Shadow::default()))).center_x(22.0 * k).center_y(22.0 * k).into() };
         container(row![mark, txt(s.0, 20.0 * k, if i == now { Weight::Semibold } else { Weight::Normal }, if i <= now { v.text } else { v.muted })].spacing(10.0 * k).align_y(Center)).padding([4.0 * k, 16.0 * k]).into()
     }).collect());
     let size = (380.0 * k).min(a.size.height * 0.4);
-    let what = match a.job { Job::Install | Job::Beside => "Installing Brackhorn", Job::TakeOut => "Taking Brackhorn out" };
+    let what = match a.job { Job::Install | Job::Beside => "Installing Brackhorn", Job::Step => "Setting up Brackhorn", Job::TakeOut => "Taking Brackhorn out" };
     let secs = a.began.map_or(0.0, |t| t.elapsed().as_secs_f32());
     let lead = format!("{}. Keep the PC plugged in and turned on.", left(pct, secs).unwrap_or(if a.text.is_empty() { "Starting".into() } else { a.text.trim_end_matches('.').to_string() }));
+    let lead = if a.job == Job::Step { format!("{}. Your files aren’t touched.", left(pct, secs).unwrap_or("Starting".into())) } else { lead };
     let ring = stack![draw::ring(v, pct, size), container(draw::beast(size * 0.66)).center_x(size).center_y(size)];
-    whole_screen(a, column![ring, gap(1.0, 40.0 * k), title_(format!("{what}, {pct:.0}%"), 52.0 * k, v.text, 1.1, true), gap(1.0, 12.0 * k), txt(lead, 24.0 * k, Weight::Normal, v.muted).align_x(Center), gap(1.0, 48.0 * k), list])
+    whole_screen(a, column![ring, gap(1.0, 40.0 * k), title_(format!("{what}, {pct:.0}%"), 52.0 * k, v.text, 1.1, true), gap(1.0, 12.0 * k), txt(lead, 24.0 * k, Weight::Normal, v.muted).align_x(Center), gap(1.0, 48.0 * k), list, if a.job == Job::Step { column![gap(1.0, 40.0 * k), txt("If the power goes, turn the PC on again: Hearth OS starts, and the update can go on from there.", 19.0 * k, Weight::Normal, v.muted).align_x(Center)] } else { column![] }])
 }
 
 fn done<'a>(a: &'a App) -> E<'a> {
@@ -592,20 +594,21 @@ fn done<'a>(a: &'a App) -> E<'a> {
     let (title, words) = match a.job {
         Job::Install => ("Brackhorn is ready", match stays { Some(s) => format!("Take out the USB stick, then restart.\n{s} is still there: hold a key while the PC starts to pick it."), None => "Take out the USB stick, then restart.".into() }),
         Job::Beside => ("Brackhorn is ready", "Take out the USB stick, then restart. Brackhorn starts once, for you to look around.\nAfter that Hearth OS starts again, until you say \"Keep using this one\".".into()),
+        Job::Step => ("Brackhorn is ready", "Starting it now.\nAfter this once Hearth OS starts again, until you say \"Keep using this one\".".into()),
         Job::TakeOut => ("Everything is as it was", "Brackhorn is gone and the drive has its room back.\nTake out the USB stick, then restart into Hearth OS.".into()),
     };
     let c = column![
         draw::beast((330.0 * k).min(a.size.height * 0.36)), gap(1.0, 32.0 * k), title_(title, 60.0 * k, v.text, 1.1, true), gap(1.0, 14.0 * k), txt(words, 24.0 * k, Weight::Normal, v.muted).line_height(1.4).align_x(Center), gap(1.0, 42.0 * k),
-        row![btn(a, k, "off", "Turn off", B::Plain, false), btn(a, k, "restart", "Restart now", B::Main, false)].spacing(16.0 * k),
+        if a.job == Job::Step { row![] } else { row![btn(a, k, "off", "Turn off", B::Plain, false), btn(a, k, "restart", "Restart now", B::Main, false)].spacing(16.0 * k) },
     ];
     whole_screen(a, c)
 }
 
 fn failed<'a>(a: &'a App) -> E<'a> {
     let (v, k) = (&a.v, scale(a));
-    let title = match a.job { Job::Install => "The install stopped", Job::Beside => "It stopped partway", Job::TakeOut => "It couldn't all be taken out" };
+    let title = match a.job { Job::Install => "The install stopped", Job::Beside => "It stopped partway", Job::Step => "Brackhorn couldn’t be set up", Job::TakeOut => "It couldn't all be taken out" };
     let body = container(txt(&a.error, 19.0 * k, Weight::Normal, v.text).line_height(1.45));
-    show(a, Page { art: hexagon(a, draw::WARN, RED), title: title.into(), lead: "This is what happened:".into(), body: body.into(), foot: vec![btn(a, k, "again", if a.job == Job::Install { "Back to the drives" } else { "Look again" }, B::Main, false)], step: 5, back: false })
+    show(a, Page { art: hexagon(a, draw::WARN, RED), title: title.into(), lead: if a.job == Job::Step { "Your files are as they were. Hearth OS starts again by itself in a minute.".into() } else { "This is what happened:".into() }, body: body.into(), foot: vec![btn(a, k, "again", if a.job == Job::Install { "Back to the drives" } else if a.job == Job::Step { "Start Hearth OS now" } else { "Look again" }, B::Main, false)], step: 5, back: false })
 }
 
 // ------------------------------------------------------------------ the look (docs/mockups/move-from-debian/2, 2b: approved, with Brackhorn's name)

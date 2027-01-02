@@ -17,7 +17,7 @@ DISKS = [
     {'dev': '/dev/nvme1n1', 'id': 'b', 'size': 1000 * G, 'model': 'WD Black SN850X', 'tran': 'nvme', 'live': False, 'tooSmall': False, 'free': 1000 * G, 'beside': False, 'windows': False, 'systems': [], 'parts': []}]
 SMALL = {'dev': '/dev/sdb', 'id': 'c', 'size': 16 * G, 'model': 'SanDisk Ultra', 'tran': 'usb', 'live': False, 'tooSmall': True, 'free': 0, 'beside': False, 'windows': False, 'systems': [], 'parts': []}
 ENGINE = os.path.join(OUT, 'engine')
-SCREENS = ['welcome', 'wifi', 'wifi-password', 'drive', 'erase', 'you', 'you-more', 'keyboard', 'make', 'time', 'review', 'install', 'done', 'failed', 'turn-off', 'keys', 'access', 'sound', 'look', 'look-sure']
+SCREENS = ['welcome', 'wifi', 'wifi-password', 'drive', 'erase', 'you', 'you-more', 'keyboard', 'make', 'time', 'review', 'install', 'done', 'failed', 'turn-off', 'keys', 'access', 'sound', 'look', 'look-sure', 'step', 'step-done', 'step-failed']
 JOBS = [(s, s, []) for s in SCREENS] + [('%s-light' % s, s, ['--light']) for s in ('welcome', 'drive', 'you', 'make', 'review', 'install', 'sound', 'look')] + [('%s-big' % s, s, ['--big']) for s in ('welcome', 'drive', 'you', 'make')]
 JOBS += [('%s-%s' % (s, u), s, ['--using', u]) for u in ('pad', 'finger') for s in ('erase', 'keyboard')]
 #        name, screen in real dots, and how big things are drawn
