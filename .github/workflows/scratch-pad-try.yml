@@ -36,4 +36,4 @@ jobs:
           bash os-bases/scratch/tests.d/zz-try.sh out > n.log 2>&1 || true
           tr '\r' '\n' < n.log | tail -45 | cut -c1-500 > e; awk 'BEGIN{ORS="%0A"} {print}' e | sed 's/^/::notice title=Said::/'; echo
           grep -q '^PAD with: a pretend ROG Ally: the stick and A' e
-# try 1
+# try 2
