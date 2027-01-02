@@ -153,7 +153,7 @@ fn rename(a: &str, b: &str, over: bool) -> i32 {
 }
 fn copy(a: &str, b: &str, not_over: bool) -> i32 { let (a, b) = (path::real(a), path::real(b)); if not_over && b.exists() { set_error(err::EXISTS); return 0 } done(&a, fs::copy(&a, &b).map(|_| ())) }
 fn make(n: &str) -> i32 { let p = path::real(n); match fs::create_dir(&p) { Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => { set_error(err::ALREADY); 0 } r => done(&p, r) } }
-fn remove(n: &str) -> i32 { let p = path::real(n); if p.is_dir() { set_error(err::DENIED); return 0 } if look(&p).is_some_and(|l| l.1 & 1 != 0) { set_error(err::DENIED); return 0 } done(&p, fs::remove_file(&p)) }
+fn remove(n: &str) -> i32 { let p = path::real(n); if p.is_dir() { set_error(err::DENIED); return 0 } if look(&p).is_some_and(|l| l.1 & 1 != 0) { set_error(err::DENIED); return 0 } let r = fs::remove_file(&p); if r.is_ok() { crate::links::gone(&p); } done(&p, r) }
 fn remove_folder(n: &str) -> i32 { let p = path::real(n); if p.is_file() { set_error(err::DIRECTORY); return 0 } done(&p, fs::remove_dir(&p)) }
 fn attrs(n: &str) -> u32 { look(&path::real(n)).map_or(u32::MAX, |l| l.1) }
 fn set_attrs(n: &str, a: u32) -> i32 { let p = path::real(n); let Some((m, _)) = look(&p) else { return 0 }; let mut q = m.permissions(); let mode = q.mode(); q.set_mode(if a & 1 != 0 { mode & !0o222 } else { mode | 0o200 }); done(&p, if m.is_dir() { Ok(()) } else { fs::set_permissions(&p, q) }) }

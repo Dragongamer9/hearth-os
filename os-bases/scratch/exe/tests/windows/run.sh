@@ -11,7 +11,9 @@ mkdir -p $w/real; cd $w/real
 get() { [ -s "$1" ] || curl -fsSL --retry 2 -m 60 -o "$1" "$2" || { rm -f "$1"; echo "$1 couldn't be had: $2"; return 1; }; }
 needs() { echo "$1 needs: $($r --can "$2" 2>&1 | awk '{if ($1 != d) {printf "%s%s: ", (d ? " | " : ""), $1; d = $1} printf "%s ", $2}')"; }
 for p in puttygen putty pageant; do get $p.exe https://the.earth.li/~sgtatham/putty/latest/$site/$p.exe && needs $p $p.exe; done
-if [ "$4" != 32 ]; then
+if [ "$4" = 32 ]; then
+get 7z-setup.exe https://github.com/ip7z/7zip/releases/download/24.09/7z2409.exe && needs 7z-setup 7z-setup.exe
+else
 get notepad2.zip https://github.com/XhmikosR/notepad2-mod/releases/download/4.2.25.998/Notepad2-mod.4.2.25.998_x64.zip && unzip -qo notepad2.zip -d notepad2 && needs notepad2 "$(find notepad2 -iname 'notepad2*.exe' | head -1)"
 get winmerge.zip https://github.com/WinMerge/winmerge/releases/download/v2.16.44/winmerge-2.16.44-x64-exe.zip && unzip -qo winmerge.zip -d winmerge && needs winmerge "$(find winmerge -name WinMergeU.exe | head -1)"
 get everything.zip https://www.voidtools.com/Everything-1.4.1.1026.x64.zip && unzip -qo everything.zip -d everything && needs everything everything/Everything.exe

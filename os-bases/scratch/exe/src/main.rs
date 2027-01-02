@@ -13,6 +13,7 @@ mod facts;
 mod fds;
 mod last;
 mod later;
+mod links;
 mod file;
 mod fmt;
 mod games;

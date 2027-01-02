@@ -10,6 +10,15 @@ pub fn folder(number: u32, id: u32) -> Option<String> {
     let me = format!("C:\\Users\\{}", path::places().user);
     Some(match (number, id) {
         (0x28, _) | (_, 0x5e6c_858f) => me,
+        // (the Start menu: yours and everybody's)
+        (0x0b, _) | (_, 0x625b_53c3) => me + "\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu",
+        (0x02, _) | (_, 0xa77f_5d77) => me + "\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs",
+        (0x16, _) | (_, 0xa411_5719) => "C:\\ProgramData\\Microsoft\\Windows\\Start Menu".into(),
+        (0x17, _) | (_, 0x0139_d44e) => "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs".into(),
+        (0x19, _) | (_, 0xc4aa_340d) => "C:\\Users\\Public\\Desktop".into(),
+        // (a 32 bit program's Program Files is the other one)
+        (0x26, _) | (_, 0x905e_63b6) if crate::old::on() => "C:\\Program Files (x86)".into(),
+        (0x2b, _) => if crate::old::on() { "C:\\Program Files (x86)\\Common Files" } else { "C:\\Program Files\\Common Files" }.into(),
         (0x1a, _) | (_, 0x3eb6_85db) => me + "\\AppData\\Roaming",
         (0x1c, _) | (_, 0xf1b3_2785) => me + "\\AppData\\Local",
         (_, 0xa520_a1a4) => me + "\\AppData\\LocalLow",
