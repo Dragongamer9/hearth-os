@@ -67,3 +67,39 @@ pub fn talk(host: &str, rules: Rules, also: Vec<Vec<u8>>, old: bool, new: bool) 
     t.set_buffer_limit(None);
     Ok((t, watch))
 }
+
+/// What an error of these parts means, for a program that shows it to somebody: in our own words.
+pub fn words(e: u32) -> Option<&'static str> {
+    Some(match e as i32 {
+        SEC_E_UNTRUSTED_ROOT | CERT_E_UNTRUSTEDROOT => "The certificate was issued by somebody this PC doesn't trust.",
+        CERT_E_CHAINING => "The certificate can't be traced back to anybody this PC trusts.",
+        SEC_E_CERT_EXPIRED | CERT_E_EXPIRED => "The certificate has expired, or isn't valid yet.",
+        SEC_E_WRONG_PRINCIPAL | CERT_E_CN_NO_MATCH => "The certificate is for another name than the one that was asked for.",
+        SEC_E_CERT_WRONG_USAGE | CERT_E_WRONG_USAGE => "The certificate isn't meant for this use.",
+        SEC_E_CERT_UNKNOWN => "Something is wrong with the certificate.",
+        CRYPT_E_REVOKED => "The certificate was taken back by who issued it.",
+        CRYPT_E_REVOCATION_OFFLINE => "It can't be found out whether the certificate was taken back.",
+        CRYPT_E_NOT_FOUND => "The object or property wasn't found.",
+        SEC_E_DECRYPT_FAILURE | TRUST_E_CERT_SIGNATURE => "The data was changed on its way, or the signature is wrong.",
+        SEC_E_ALGORITHM_MISMATCH => "Both sides have no way of encrypting in common.",
+        SEC_E_UNSUPPORTED_FUNCTION => "This isn't supported.",
+        SEC_E_SECPKG_NOT_FOUND => "This way to sign in isn't here.",
+        _ => match e {
+            ERROR_WINHTTP_TIMEOUT => "The server took too long to answer.",
+            ERROR_WINHTTP_INVALID_URL => "The address isn't valid.",
+            ERROR_WINHTTP_UNRECOGNIZED_SCHEME => "The address begins with something that isn't known here.",
+            ERROR_WINHTTP_NAME_NOT_RESOLVED => "The server's name couldn't be found.",
+            ERROR_WINHTTP_CANNOT_CONNECT => "A connection with the server couldn't be made.",
+            ERROR_WINHTTP_CONNECTION_ERROR => "The connection with the server ended too early.",
+            ERROR_WINHTTP_SECURE_CERT_DATE_INVALID => "The server's certificate has expired, or isn't valid yet.",
+            ERROR_WINHTTP_SECURE_CERT_CN_INVALID => "The server's certificate is for another name.",
+            ERROR_WINHTTP_SECURE_INVALID_CA => "The server's certificate was issued by somebody this PC doesn't trust.",
+            ERROR_WINHTTP_SECURE_CERT_REVOKED => "The server's certificate was taken back by who issued it.",
+            ERROR_WINHTTP_SECURE_FAILURE => "The server's certificate isn't in order.",
+            ERROR_WINHTTP_SECURE_CHANNEL_ERROR => "A secret connection with the server couldn't be agreed on.",
+            ERROR_WINHTTP_INVALID_SERVER_RESPONSE => "The server's answer can't be understood.",
+            ERROR_WINHTTP_REDIRECT_FAILED => "The server sends on to another place too many times.",
+            _ => return None,
+        },
+    })
+}
