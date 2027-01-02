@@ -1,0 +1,10 @@
+size 1590 945
+open
+size 1590 807
+press 795 420
+let go 795 420
+command 101 0
+answer 2
+command 130 0
+dialog 42
+ended 2

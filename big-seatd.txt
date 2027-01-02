@@ -1,0 +1,13 @@
+00:00:00.000 [INFO] [seatd/seatd.c:167] Removing leftover socket at /run/seatd.sock
+00:00:00.000 [INFO] [seatd/seat.c:41] Created seat seat0
+00:00:00.000 [INFO] [seatd/seatd.c:194] seatd started
+00:00:02.545 [INFO] [seatd/server.c:145] New client connected (pid: 11160, uid: 1001, gid: 1001)
+00:00:02.545 [INFO] [seatd/seat.c:170] Added client 0 to seat0
+00:00:02.545 [INFO] [seatd/seat.c:480] Opened client 0 on seat0
+00:00:15.792 [INFO] [seatd/client.c:471] Client disconnected
+00:00:15.792 [ERROR] [seatd/seat.c:338] Could not revoke evdev on device fd: No such device
+00:00:15.831 [INFO] [seatd/seat.c:418] No clients on seat0 to activate
+00:00:15.831 [INFO] [seatd/seat.c:524] Closed client 0 on seat0
+00:00:15.831 [INFO] [seatd/seat.c:192] Removed client 0 from seat0
+00:00:15.831 [ERROR] [seatd/seatd.c:214] Could not remove socket: No such file or directory
+00:00:15.831 [INFO] [seatd/seatd.c:218] seatd stopped

@@ -1,0 +1,20 @@
+there 1
+twice 0
+icon 5 204
+icon 5 205
+picked 0
+icon 5 204
+icon 5 205
+picked 12
+note 1
+icon 5 402
+icon 5 204
+icon 5 205
+picked 22
+changed 1
+icon 5 201
+icon 5 202
+icon 5 204
+icon 5 205
+picked 19
+gone 1

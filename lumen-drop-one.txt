@@ -1,0 +1,27 @@
+ready
+enter files may 7 keys 1
+kinds 13 15 1
+over, where the mouse is
+drop, keys 0
+file C:\Users\runner\Documents\Costs.csv with x
+message with 1, in the field
+file C:\Users\runner\Documents\Costs.csv with x
+pressed 0
+dragged 40101 effect 0, looked 1, asked 0, button 0
+pressed 1
+dragged 40101 effect 0, looked 1, asked 0, button 0
+pressed 1
+dragged 40100 effect 2, looked 1, asked 1, button 0
+enter files may 7 keys 1
+kinds 15
+over, where the mouse is
+drop, keys 0
+file C:\from two.txt with dragged
+pressed 2
+dragged 40101 effect 0, looked 1, asked 0, button 0
+pressed 2
+enter ours may 4 keys 1
+over, where the mouse is
+drop, keys 0
+note ours alone
+dragged 40100 effect 4, looked 1, asked 1, button 0

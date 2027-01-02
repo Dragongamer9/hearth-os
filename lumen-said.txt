@@ -1,0 +1,87 @@
+dbus-daemon[9838]: [session uid=1001 pid=9838] Activating service name='org.freedesktop.portal.Documents' requested by ':1.6' (uid=1001 pid=9883 comm="/usr/libexec/xdg-desktop-portal -v" label="unconfined")
+dbus-daemon[9838]: [session uid=1001 pid=9838] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.7' (uid=1001 pid=9895 comm="/usr/libexec/xdg-document-portal" label="unconfined")
+dbus-daemon[9838]: [session uid=1001 pid=9838] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[9838]: [session uid=1001 pid=9838] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+dbus-daemon[9838]: [session uid=1001 pid=9838] Activating service name='org.freedesktop.impl.portal.desktop.brackhorn' requested by ':1.6' (uid=1001 pid=9883 comm="/usr/libexec/xdg-desktop-portal -v" label="unconfined")
+dbus-daemon[9838]: [session uid=1001 pid=9838] Successfully activated service 'org.freedesktop.impl.portal.desktop.brackhorn'
+ok    Files is there 
+ok    Sketcher is there 
+ok    icons/hicolor/64x64/apps/windows.sketcher.png was put down 
+ok    applications/windows.sketcher.desktop was put down 
+[Desktop Entry]
+Type=Application
+Name=Sketcher, a drawing program
+Exec=brackhorn-exe "/tmp/windows/sketcher.exe"
+Icon=windows.sketcher
+NoDisplay=true
+
+ok    it's moved by its title bar 
+ok    it takes the left half 
+ok    and the program knows how big it is 
+ok    and is as big as before when it's taken off 
+ok    maximized 
+ok    and back 
+ok    the desktop's window to save is there 
+ok    and its answer arrives 
+ok    its window to open is there 
+ok    calling it off is an answer too 
+ok    a file that's picked arrives 
+ok    the one that copies is there 
+ok    a text from it 
+ok    files from it 
+ok    a picture from it 
+ok    a text into it 
+ok    and it was told there's something new 
+ok    files into it 
+ok    a picture into it 
+ok    PuTTY is there 
+ok    PuTTY stands where it was put 
+ok    its question is there 
+ok    and it's gone 
+ok    without a fault 
+ok    the title bar closes Sketcher 
+ok    half is there 
+ok    hole is there 
+ok    disc is there 
+ok    shape is there 
+ok    its icon is taken, once 
+ok    and it has no window yet 
+ok    a right click arrives 
+ok    closing its menu is an answer too 
+ok    a line of its menu 
+ok    what it says is taken 
+ok    a line of the menu in the menu 
+ok    and the new icon is taken 
+ok    a left click opens its window 
+ok    and both clicks were the right ones 
+ok    it ends from its menu 
+ok    and takes its icon away 
+ALL RIGHT
+rm: cannot remove '/tmp/person-run/doc': Is a directory
+mkdir: cannot create directory ‘/tmp/person-run’: File exists
+-- dragging
+wl_display_dispatch: Broken pipe
+dbus-daemon[10470]: [session uid=1001 pid=10470] Activating service name='org.freedesktop.portal.Documents' requested by ':1.6' (uid=1001 pid=10519 comm="/usr/libexec/xdg-desktop-portal -v" label="unconfined")
+dbus-daemon[10470]: [session uid=1001 pid=10470] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.7' (uid=1001 pid=10531 comm="/usr/libexec/xdg-document-portal" label="unconfined")
+dbus-daemon[10470]: [session uid=1001 pid=10470] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[10470]: [session uid=1001 pid=10470] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+dbus-daemon[10470]: [session uid=1001 pid=10470] Activating service name='org.freedesktop.impl.portal.desktop.brackhorn' requested by ':1.6' (uid=1001 pid=10519 comm="/usr/libexec/xdg-desktop-portal -v" label="unconfined")
+dbus-daemon[10470]: [session uid=1001 pid=10470] Successfully activated service 'org.freedesktop.impl.portal.desktop.brackhorn'
+ok    everything is there 
+Files [20, 120, 1100, 738] one [1250, 120, 500, 300] two [1250, 560, 500, 300]
+ok    a file from Files, into a field that takes everything 
+ok    a file from Files, as a message 
+WRONG a file out to Files · (['dragged 40100 effect', 'asked 1, button 0'], 'pressed 0\ndragged 40101 effect 0, looked 1, asked 0, button 0\n')
+WRONG and Files put it there · ['River house.skt', 'Trip plan.txt', 'Costs.csv']
+ok    Files doesn't take a text 
+ok    a text, from one Windows program to another 
+ok    and the first knows it's moved 
+ok    a file, from one Windows program to another 
+ok    and the first knows it's copied 
+ok    what only one program knows stays in it 
+ok    and goes to its own field 
+ok    drop-one: nothing it found wrong 
+ok    drop-two: nothing it found wrong 
+WRONG: a file out to Files, and Files put it there

@@ -1,0 +1,12 @@
+ready
+enter text may 7 keys 1
+kinds 13 1
+over, where the mouse is
+drop, keys 0
+text Dragged text, café^$and its second line
+pressed 0
+dragged 40100 effect 1, looked 1, asked 1, button 0
+enter nothing may 5 keys 1
+kinds
+over, where the mouse is
+leave

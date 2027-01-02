@@ -1,0 +1,16 @@
+listens 1
+new
+gave 13 1
+new
+gave 15 1
+new
+gave picture 1
+new
+new
+new
+text From outside: naïve^$and more
+new
+text file:///tmp/person/Documents/Trip%20plan.txt^$
+files 1 C:\Users\runner\Documents\Trip plan.txt there
+new
+picture 50 30 c06030 ffffff png 1

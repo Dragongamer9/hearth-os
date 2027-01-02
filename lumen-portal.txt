@@ -1,0 +1,52 @@
+XDP: Looking for portals configuration in '/tmp/person/.config/xdg-desktop-portal/brackhorn-portals.conf'
+XDP: Looking for portals configuration in '/tmp/person/.config/xdg-desktop-portal/portals.conf'
+XDP: Looking for portals configuration in '/etc/xdg/xdg-desktop-portal/brackhorn-portals.conf'
+XDP: Looking for portals configuration in '/etc/xdg/xdg-desktop-portal/portals.conf'
+XDP: Looking for portals configuration in '/etc/xdg-desktop-portal/brackhorn-portals.conf'
+XDP: Looking for portals configuration in '/etc/xdg-desktop-portal/portals.conf'
+XDP: Looking for portals configuration in '/tmp/person/.local/share/xdg-desktop-portal/brackhorn-portals.conf'
+XDP: Looking for portals configuration in '/tmp/person/.local/share/xdg-desktop-portal/portals.conf'
+XDP: Looking for portals configuration in '/usr/local/share/xdg-desktop-portal/brackhorn-portals.conf'
+XDP: Looking for portals configuration in '/usr/local/share/xdg-desktop-portal/portals.conf'
+XDP: Looking for portals configuration in '/usr/share/xdg-desktop-portal/brackhorn-portals.conf'
+XDP: Preferred portals for interface 'default': none
+XDP: Preferred portals for interface 'org.freedesktop.impl.portal.FileChooser': brackhorn
+XDP: Using portal configuration file '/usr/share/xdg-desktop-portal/brackhorn-portals.conf' for desktop 'brackhorn'
+XDP: load portals from /usr/share/xdg-desktop-portal/portals
+XDP: loading /usr/share/xdg-desktop-portal/portals/brackhorn.portal
+XDP: portal implementation supports org.freedesktop.impl.portal.FileChooser
+XDP: Found 'none' in configuration for default
+XDP: providing portal org.freedesktop.portal.MemoryMonitor
+XDP: providing portal org.freedesktop.portal.PowerProfileMonitor
+XDP: providing portal org.freedesktop.portal.NetworkMonitor
+XDP: providing portal org.freedesktop.portal.ProxyResolver
+XDP: providing portal org.freedesktop.portal.Trash
+XDP: providing portal org.freedesktop.portal.GameMode
+
+(/usr/libexec/xdg-desktop-portal:10519): xdg-desktop-portal-WARNING **: 12:56:58.236: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+
+(/usr/libexec/xdg-desktop-portal:10519): xdg-desktop-portal-WARNING **: 12:56:58.237: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+
+(/usr/libexec/xdg-desktop-portal:10519): xdg-desktop-portal-WARNING **: 12:56:58.237: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+XDP: providing portal org.freedesktop.portal.Realtime
+XDP: Found 'none' in configuration for default
+
+(/usr/libexec/xdg-desktop-portal:10519): xdg-desktop-portal-WARNING **: 12:56:58.237: No skeleton to export
+XDP: Found 'brackhorn' in configuration for org.freedesktop.impl.portal.FileChooser
+XDP: Using brackhorn.portal for org.freedesktop.impl.portal.FileChooser (config)
+XDP: providing portal org.freedesktop.portal.FileChooser
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: Found 'none' in configuration for default
+XDP: org.freedesktop.portal.Desktop acquired

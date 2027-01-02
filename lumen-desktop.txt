@@ -1,0 +1,13 @@
+[2m2027-01-02T12:56:53.377497Z[0m [32m INFO[0m [2mbrackhorn[0m[2m:[0m starting Brackhorn [3mversion[0m[2m=[0m"0.1.0" [3mnested[0m[2m=[0mtrue
+[2m2027-01-02T12:56:53.377543Z[0m [32m INFO[0m [2mbrackhorn::config[0m[2m:[0m no config file, using defaults [3mpath[0m[2m=[0m"/tmp/person/.config/brackhorn/config.toml"
+[2m2027-01-02T12:56:53.379146Z[0m [33m WARN[0m [2mwinit_x11::xdisplay[0m[2m:[0m error setting XSETTINGS; Xft options won't reload automatically
+[2m2027-01-02T12:56:53.390924Z[0m [33m WARN[0m [2mwinit_x11::util::randr[0m[2m:[0m XRandR reported that the display's 0mm in size, which is certifiably insane
+[2m2027-01-02T12:56:53.390982Z[0m [32m INFO[0m [2mwinit_x11::window[0m[2m:[0m Guessed window scale factor: 1
+[2m2027-01-02T12:56:53.437558Z[0m [32m INFO[0m [2mbrackhorn::state[0m[2m:[0m listening on wayland socket [3msocket[0m[2m=[0m"wayland-1"
+[2m2027-01-02T12:56:53.602023Z[0m [32m INFO[0m [2mbrackhorn::theme[0m[2m:[0m generated palette [3mseed[0m[2m=[0m"#3c1c1b" [3mprimary[0m[2m=[0m"#f7630c"
+[2m2027-01-02T12:56:53.603696Z[0m [33m WARN[0m [2msmithay::backend::egl::error[0m[2m:[0m Erroneous EGL call didn't set EGLError
+[2m2027-01-02T12:56:53.610128Z[0m [33m WARN[0m [2mbrackhorn::handlers::xwayland[0m[2m:[0m failed to start Xwayland, X11 apps won't work: No such file or directory (os error 2)
+[2m2027-01-02T12:56:53.612507Z[0m [32m INFO[0m [2mbrackhorn::ui::notify[0m[2m:[0m notification server running
+[2m2027-01-02T12:56:58.214042Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Documents — Files" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 410, y: 149, width: 1100, height: 738 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1100, height: 700 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:57:00.824554Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Dragging" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 710, y: 368, width: 500, height: 300 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 500, height: 262 } [3mssd[0m[2m=[0mtrue
+[2m2027-01-02T12:57:03.436254Z[0m [32m INFO[0m [2mbrackhorn::shell[0m[2m:[0m window mapped [3mtitle[0m[2m=[0m"Dragging" [3mframe[0m[2m=[0mSome(Rectangle<smithay::utils::geometry::Logical> { x: 710, y: 368, width: 500, height: 300 }) [3mgeometry[0m[2m=[0mRectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 500, height: 262 } [3mssd[0m[2m=[0mtrue

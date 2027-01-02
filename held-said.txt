@@ -1,0 +1,61 @@
+card1
+total 0
+crw-rw---- 1 root video 226, 0 Jan  2 12:57 card0
+crw-rw---- 1 root video 226, 1 Jan  2 12:47 card1
+dbus-daemon[10967]: [session uid=1001 pid=10967] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=1001 pid=10980 comm="systemctl --user import-environment WAYLAND_DISPLA" label="unconfined")
+dbus-daemon[10967]: [session uid=1001 pid=10967] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+dbus-daemon[10967]: [session uid=1001 pid=10967] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.2' (uid=1001 pid=10986 comm="/tmp/desk-bin/brackhorn-portal --start-frontend" label="unconfined")
+dbus-daemon[10967]: [session uid=1001 pid=10967] Activating service name='org.freedesktop.portal.Documents' requested by ':1.8' (uid=1001 pid=10994 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[10967]: [session uid=1001 pid=10967] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.9' (uid=1001 pid=11020 comm="/usr/libexec/xdg-document-portal" label="unconfined")
+dbus-daemon[10967]: [session uid=1001 pid=10967] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[10967]: [session uid=1001 pid=10967] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+(/usr/libexec/xdg-desktop-portal:10994): xdg-desktop-portal-WARNING **: 12:57:49.305: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+
+(/usr/libexec/xdg-desktop-portal:10994): xdg-desktop-portal-WARNING **: 12:57:49.305: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+
+(/usr/libexec/xdg-desktop-portal:10994): xdg-desktop-portal-WARNING **: 12:57:49.305: Failed to load RealtimeKit property: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.RealtimeKit1 was not provided by any .service files
+
+(/usr/libexec/xdg-desktop-portal:10994): xdg-desktop-portal-WARNING **: 12:57:49.305: No skeleton to export
+dbus-daemon[10967]: [session uid=1001 pid=10967] Activating service name='org.freedesktop.impl.portal.desktop.brackhorn' requested by ':1.8' (uid=1001 pid=10994 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+dbus-daemon[10967]: [session uid=1001 pid=10967] Successfully activated service 'org.freedesktop.impl.portal.desktop.brackhorn'
+dbus-daemon[10967]: [session uid=1001 pid=10967] Successfully activated service 'org.freedesktop.portal.Desktop'
+ok    raw: it's there 
+ok    raw: it begins 
+ok    raw: it went as far as the mouse did 
+ok    raw: a click still arrives 
+ok    raw: it's let go 
+ok    raw: and the pointer moves again, in the window 
+     raw: it's at [(539, 60)] in 600 x 440
+ok    raw: and is where the program left it 
+ok    raw: nothing it found wrong 
+ok    middle: it's there 
+ok    middle: it begins 
+ok    middle: it went as far as the mouse did 
+ok    middle: a click still arrives 
+ok    middle: it's let go 
+ok    middle: and the pointer moves again, in the window 
+     middle: it's at [(240, 261)] in 600 x 440
+ok    middle: and is where the program left it 
+ok    middle: nothing it found wrong 
+ok    direct: it's there 
+ok    direct: it begins 
+ok    direct: it went as far as the mouse did 
+ok    direct: a click still arrives 
+ok    direct: it's let go 
+ok    direct: and the pointer moves again, in the window 
+     direct: it's at [(539, 60)] in 600 x 440
+ok    direct: and is where the program left it 
+ok    direct: nothing it found wrong 
+ok    only: it's there 
+ok    only: it begins 
+ok    only: it went as far as the mouse did 
+ok    only: a click still arrives 
+ok    only: it's let go 
+ok    only: and the pointer moves again, in the window 
+     only: it's at [(539, 60)] in 600 x 440
+ok    only: and is where the program left it 
+ok    only: nothing it found wrong 
+ALL RIGHT
+Brackhorn portal: display disconnected; releasing backend bus name

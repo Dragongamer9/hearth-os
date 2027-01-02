@@ -1,0 +1,299 @@
+    Updating crates.io index
+     Locking 155 packages to highest compatible versions
+      Adding fontdb v0.23.0 (available: v0.24.0)
+      Adding png v0.17.16 (available: v0.18.1)
+      Adding xkbcommon v0.8.0 (available: v0.9.0)
+      Adding zbus v5.19.3 (available: v6.12.0)
+ Downloading crates ...
+  Downloaded ab_glyph v0.2.33
+  Downloaded async-executor v1.14.1
+  Downloaded adler32furious v0.1.3
+  Downloaded async-lock v3.5.0
+  Downloaded async-io v2.7.0
+  Downloaded getrandom v0.2.17
+  Downloaded winnow v1.0.5
+  Downloaded core_maths v0.1.1
+  Downloaded autocfg v1.5.2
+  Downloaded pin-project-lite v0.2.19
+  Downloaded zvariant_utils v4.2.2
+  Downloaded untrusted v0.9.0
+  Downloaded proc-macro2 v1.0.113
+  Downloaded signal-hook-registry v1.4.9
+  Downloaded smallvec v1.16.8
+  Downloaded zcheapstr v1.4.0
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded owned_ttf_parser v0.25.3
+  Downloaded async-signal v0.2.15
+  Downloaded errno v0.3.15
+  Downloaded subtle v2.6.1
+  Downloaded itoa v1.0.19
+  Downloaded ordered-stream v0.2.1
+  Downloaded async-process v2.6.0
+  Downloaded async-trait v0.1.96
+  Downloaded bitflags v1.3.2
+  Downloaded find-msvc-tools v0.1.19
+  Downloaded fontconfig-parser v0.5.9
+  Downloaded roxmltree v0.21.3
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded futures-lite v2.7.0
+  Downloaded tracing-attributes v0.1.32
+  Downloaded zeroize v1.9.2
+  Downloaded async-task v4.8.0
+  Downloaded tracing v0.1.45
+  Downloaded zbus_macros v5.19.3
+  Downloaded crc32fast v1.5.6
+  Downloaded log v0.4.35
+  Downloaded serde_derive v1.0.230
+  Downloaded tracing-core v0.1.37
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded uuid v1.30.1
+  Downloaded bitflags v2.13.4
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded polling v3.12.0
+  Downloaded serde_core v1.0.230
+  Downloaded rustls-webpki v0.103.17
+  Downloaded serde v1.0.230
+  Downloaded serde_json v1.0.158
+  Downloaded flate2 v1.2.0
+  Downloaded memchr v2.8.4
+  Downloaded zvariant v5.15.3
+  Downloaded fontdb v0.23.0
+  Downloaded png v0.17.16
+  Downloaded hashbrown v0.17.2
+  Downloaded indexmap v2.15.0
+  Downloaded sirocco v0.4.3
+  Downloaded libm v0.2.16
+  Downloaded cc v1.17.0
+  Downloaded zlib-rs v0.6.10
+  Downloaded zbus v5.19.3
+  Downloaded syn v3.0.15
+  Downloaded rustls v0.23.49
+  Downloaded rustix v1.1.7
+  Downloaded libc v0.2.192
+  Downloaded ring v0.17.14
+   Compiling brackhorn-exe v0.0.0 (/home/runner/work/hearth-os/hearth-os/os-bases/scratch/exe)
+warning: unused import: `win::*`
+ --> src/user/drop.rs:7:175
+  |
+7 | ...ID_IDataObject, IID_IEnumFORMATETC}, gdi::region::Point, k32, win::*};
+  |                                                                  ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `win::*`
+ --> src/user/images.rs:6:84
+  |
+6 | use crate::{gdi::{self, draw::{swap, Bits, Ink, Surf}, region::{self, Rect}, Obj}, win::*};
+  |                                                                                    ^^^^^^
+
+warning: unused import: `win::*`
+ --> src/user/listview.rs:5:74
+  |
+5 | use crate::{facts::ui::*, gdi::{self, draw::mix, region::{Point, Rect}}, win::*};
+  |                                                                          ^^^^^^
+
+warning: unused import: `win::*`
+ --> src/user/toolbar.rs:4:74
+  |
+4 | use crate::{facts::ui::*, gdi::{self, draw::mix, region::{Point, Rect}}, win::*};
+  |                                                                          ^^^^^^
+
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --> src/secure/trust.rs:117:183
+    |
+117 | ...:new(); P.get_or_init(|| Arc::new(rustls::crypto::ring::default_provider())).clone() }
+    |                                                            ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: type `Stub` is more private than the item `quick::way`
+   --> src/old/quick.rs:174:1
+    |
+174 | pub unsafe fn way(s: &Stub, general: usize, first: usize, size: usize, a: &Around) -> Option<usize> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `quick::way` is reachable at visibility `pub(crate)`
+    |
+note: but type `Stub` is only usable at visibility `pub(self)`
+   --> src/old/mod.rs:239:1
+    |
+239 | struct Stub { name: String, way: Way }
+    | ^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `old::Way` is more private than the item `old::user::way`
+   --> src/old/user.rs:217:1
+    |
+217 | pub fn way(name: &str) -> Option<Way> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `old::user::way` is reachable at visibility `pub(crate)`
+    |
+note: but type `old::Way` is only usable at visibility `pub(self)`
+   --> src/old/mod.rs:224:1
+    |
+224 | enum Way {
+    | ^^^^^^^^
+
+warning: constant `WHITE_BRUSH` is never used
+  --> src/gdi/mod.rs:37:11
+   |
+37 | pub const WHITE_BRUSH: usize = STOCK;
+   |           ^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `memory_dc` is never used
+   --> src/gdi/mod.rs:142:8
+    |
+142 | pub fn memory_dc(b: Arc<Bits>) -> usize { g(|g| { g.next += 16; let h = g.next; g.dcs.insert(h, Dc { mem: true, bits: b, ..Dc::new(...
+    |        ^^^^^^^^^
+
+warning: function `box_of` is never used
+   --> src/gdi/mod.rs:328:4
+    |
+328 | fn box_of(r: Rect) -> Path { vec![vec![(r.l as f64, r.t as f64), (r.r as f64, r.t as f64), (r.r as f64, r.b as f64), (r.l as f64, r...
+    |    ^^^^^^
+
+warning: function `frame_path` is never used
+   --> src/gdi/mod.rs:841:8
+    |
+841 | pub fn frame_path(r: Rect) -> Path { box_of(r) }
+    |        ^^^^^^^^^^
+
+warning: field `name` is never read
+  --> src/gdi/text.rs:14:46
+   |
+14 | pub struct Face { font: Option<FontArc>, pub name: String, weight: i32, italic: bool, pub mono: bool, number: usize }
+   |            ---- field in this struct         ^^^^
+
+warning: field `0` is never read
+   --> src/old/mod.rs:236:10
+    |
+236 |     Data(usize),
+    |     ---- ^^^^^
+    |     |
+    |     field in this variant
+    |
+    = note: `Way` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+236 -     Data(usize),
+236 +     Data(()),
+    |
+
+warning: function `find` is never used
+   --> src/win.rs:8:16
+    |
+  4 |   macro_rules! win {
+...
+  8 |           pub fn find(name: &str) -> Option<usize> { match name { $( stringify!($n) => Some($n as *const () as usize), )* _ => None...
+    |                  ^^^^
+    |
+   ::: src/old/crt.rs:129:1
+    |
+129 | / win! {
+130 | |     // (a 32 bit program's time_t is 4 bytes, unless it asks for the one with 64 in its name)
+131 | |     fn time(p: *mut i32) -> i32 { let t = libc::time(std::ptr::null_mut()) as i32; if !p.is_null() { *p = t; } t }
+132 | |     fn localtime(t: *const i32) -> *mut u8 { crt::tm(*t as i64, true, crt::my_tm()); crt::my_tm() }
+...   |
+169 | | }
+    | |_- in this macro invocation
+
+warning: function `find` is never used
+   --> src/win.rs:8:16
+    |
+  4 |   macro_rules! win {
+...
+  8 |           pub fn find(name: &str) -> Option<usize> { match name { $( stringify!($n) => Some($n as *const () as usize), )* _ => None...
+    |                  ^^^^
+    |
+   ::: src/old/k32.rs:76:1
+    |
+ 76 | / win! {
+ 77 | |     fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *con...
+ 78 | |     fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const ...
+ 79 | |     fn GetStartupInfoW(p: *mut u32) { std::ptr::write_bytes(p, 0, 17); *p = 68; for (i, h) in file::three().into_iter().enumerate...
+...   |
+180 | |     fn lstrcpynW(to: *mut u16, t: *const u16, n: i32) -> *mut u16 { if n > 0 { let mut k = 0; while k < n as usize - 1 && *t.add(...
+181 | | }
+    | |_- in this macro invocation
+
+warning: function `find` is never used
+   --> src/win.rs:8:16
+    |
+  4 |   macro_rules! win {
+...
+  8 |           pub fn find(name: &str) -> Option<usize> { match name { $( stringify!($n) => Some($n as *const () as usize), )* _ => None...
+    |                  ^^^^
+    |
+   ::: src/old/user.rs:293:1
+    |
+293 | / win! {
+294 | |     fn SendMessageW(h: u32, m: u32, a: u32, b: u32) -> i32 { to_window(true, h, m, a, b) }
+295 | |     fn SendMessageA(h: u32, m: u32, a: u32, b: u32) -> i32 { to_window(false, h, m, a, b) }
+296 | |     fn SendDlgItemMessageW(d: u32, id: i32, m: u32, a: u32, b: u32) -> i32 { to_window(true, dialog::GetDlgItem(d as usize, id) a...
+...   |
+326 | |     fn SystemParametersInfoA(k: u32, n: u32, p: *mut u8, f: u32) -> i32 { settings(k, n, p, f, false) }
+327 | | }
+    | |_- in this macro invocation
+
+warning: field `stack` is never read
+   --> src/pe.rs:149:114
+    |
+149 | pub struct Module { pub base: usize, pub size: usize, pub name: String, pub path: PathBuf, pub entry: usize, pub stack: usize, pub ...
+    |            ------ field in this struct                                                                           ^^^^^
+
+warning: field `args` is never read
+ --> src/run.rs:7:43
+  |
+7 | pub struct About { pub file: PathBuf, pub args: Vec<String>, pub line: String }
+  |            ----- field in this struct     ^^^^
+
+warning: fields `shown` and `strength` are never read
+   --> src/secure/http.rs:233:113
+    |
+233 | ...ct Answer { pub url: Url, pub status: u32, pub text: String, pub version: String, pub lines: Lines, pub shown: Option<Shown>, pub strength: u...
+    |       ------ fields in this struct                                                                         ^^^^^                     ^^^^^^^^
+
+warning: function `now` is never used
+   --> src/secure/net.rs:216:8
+    |
+216 | pub fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) }
+    |        ^^^
+
+warning: field `result` is never read
+  --> src/user/mod.rs:93:158
+   |
+87 | ...ct Win {
+   |       --- field in this struct
+...
+93 | ...top: Option<Arc<Top>>, pub cap: i32, pub open: bool, pub popup: bool, pub normal: Rect, pub first: bool, pub last_focus: usize, pub dying: bool, pub result: i...
+   |                                                                                                                                                         ^^^^^^
+
+warning: field `thread` is never read
+  --> src/user/desk.rs:16:39
+   |
+16 | pub struct Top { pub hwnd: usize, pub thread: u32, bits: Mutex<Arc<Bits>>, pub seen: Arc<Mutex<Rect>>, ack: AtomicU32, pub scale: At...
+   |            --- field in this struct   ^^^^^^
+
+warning: variant `Full` is never constructed
+  --> src/user/desk.rs:43:134
+   |
+42 | ...um Do {
+   |       -- variant in this enum
+43 | ...en(Arc<Top>, Kind), Close(usize), Title(usize, String), Limits(usize, (i32, i32), (i32, i32)), Big(usize, bool), Small(usize), Full(us...
+   |                                                                                                                                   ^^^^
+
+warning: field `id` is never read
+  --> src/user/msg.rs:23:20
+   |
+23 | pub struct Queue { id: u32, came: AtomicU64, waits: AtomicU32, inner: Mutex<In> }
+   |            -----   ^^
+   |            |
+   |            field in this struct
+
+warning: field `arrow` is never read
+  --> src/user/toolbar.rs:15:320
+   |
+15 | ...ct Row { all: Vec<One>, font: usize, lists: [usize; 4], pics: Vec<Pic>, strings: Vec<String>, size: (i32, i32), pic: (i32, i32), pad: Option<(i32, i32)>, widths: (i32, i32), lines: i32, indent: i32, hot: i32, down: i32, over: bool, ex: u32, rows: i32, high: i32, to: usize, tips: usize, tools: usize, anchor: bool, arrow: b...
+   |       --- field in this struct                                                                                                                                                                                                                                                                                                ^^^^^
+
+warning: `brackhorn-exe` (bin "brackhorn-exe") generated 25 warnings (run `cargo fix --bin "brackhorn-exe" -p brackhorn-exe` to apply 4 suggestions)
+    Finished `release` profile [optimized] target(s) in 1m 13s
