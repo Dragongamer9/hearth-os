@@ -45,7 +45,8 @@ unsafe fn open() -> Option<Egl> {
     let display = match desktop() { Some(d) => on(0x31d8, d, std::ptr::null()), None => on(0x31dd, 0, std::ptr::null()) };
     if !started(display) { return None }
     let mut e = Egl { address: get!(c"eglGetProcAddress"), error: get!(c"eglGetError"), bind: get!(c"eglBindAPI"), choose: get!(c"eglChooseConfig"), context: get!(c"eglCreateContext"), end: get!(c"eglDestroyContext"), unseen: get!(c"eglCreatePbufferSurface"), window: get!(c"eglCreateWindowSurface"), current: get!(c"eglMakeCurrent"), swap: get!(c"eglSwapBuffers"), wait: get!(c"eglSwapInterval"), display, formats: Vec::new() };
-    let kind = if desktop().is_some() { 5 } else { 1 };
+    // (on the desktop there's nothing but windows to draw in)
+    let kind = if desktop().is_some() { 4 } else { 1 };
     for (depth, stencil, samples) in [(24, 8, 0), (24, 8, 2), (24, 8, 4), (24, 8, 8), (0, 0, 0)] {
         let want = [0x3033, kind, 0x3040, 8, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3025, depth, 0x3026, stencil, 0x3032, (samples > 0) as i32, 0x3031, samples, 0x3038];
         let (mut config, mut n) = (0, 0);
@@ -85,7 +86,9 @@ unsafe fn surface(e: &Egl, dc: usize, format: usize) -> usize {
             if make == 0 { return 0 }
             let make: unsafe extern "C" fn(usize, i32, i32) -> usize = std::mem::transmute(make);
             p.real = make(s, size.0.max(1) as i32, size.1.max(1) as i32);
-            p.surface = (e.window)(e.display, f.config, p.real, std::ptr::null());
+            // How see-through a dot is means nothing on Windows, and games leave anything there: the desktop is told so (EGL_EXT_present_opaque), if it can be.
+            p.surface = (e.window)(e.display, f.config, p.real, [0x31df, 1, 0x3038].as_ptr());
+            if p.surface == 0 { p.surface = (e.window)(e.display, f.config, p.real, std::ptr::null()); }
         } else {
             p.surface = (e.unseen)(e.display, f.config, [0x3057, size.0 as i32, 0x3056, size.1 as i32, 0x3038].as_ptr());
         }

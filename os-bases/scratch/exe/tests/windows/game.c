@@ -34,7 +34,7 @@ static void direct3d(void) {
     ID3D11VertexShader *vs; ID3D11PixelShader *ps; OK(ID3D11Device_CreateVertexShader(d, vs11, sizeof vs11, 0, &vs)); OK(ID3D11Device_CreatePixelShader(d, ps11, sizeof ps11, 0, &ps));
     D3D11_INPUT_ELEMENT_DESC il[] = {{"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0}, {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0}};
     ID3D11InputLayout *l; OK(ID3D11Device_CreateInputLayout(d, il, 2, vs11, sizeof vs11, &l));
-    float v[3][8] = {{0, .8f, 0, 1, 1, 0, 0, 1}, {.8f, -.8f, 0, 1, 0, 1, 0, 1}, {-.8f, -.8f, 0, 1, 0, 0, 1, 1}}, white[4] = {1, 1, 1, 1}, grey[4] = {.2f, .2f, .2f, 1};
+    float v[3][8] = {{0, .8f, 0, 1, 1, 0, 0, 1}, {.8f, -.8f, 0, 1, 0, 1, 0, 1}, {-.8f, -.8f, 0, 1, 0, 0, 1, 1}}, white[4] = {1, 1, 1, 1}, grey[4] = {.2f, .2f, .2f, 0} /* (see-through, which Windows doesn't care about) */;
     D3D11_BUFFER_DESC bd = {sizeof v, D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER}; D3D11_SUBRESOURCE_DATA sd = {v}; ID3D11Buffer *vb, *cb; OK(ID3D11Device_CreateBuffer(d, &bd, &sd, &vb));
     bd.ByteWidth = 16; bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER; sd.pSysMem = white; OK(ID3D11Device_CreateBuffer(d, &bd, &sd, &cb));
     UINT stride = 32, zero = 0, n = 0;
@@ -53,7 +53,7 @@ static void opengl(void) {
     PIXELFORMATDESCRIPTOR f = {sizeof f, 1, PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER, PFD_TYPE_RGBA, 32}; f.cDepthBits = 24;
     HDC dc = GetDC(part); int k = ChoosePixelFormat(dc, &f), n = 0; MUST(k > 0 && SetPixelFormat(dc, k, &f)); HGLRC g = wglCreateContext(dc); MUST(g && wglMakeCurrent(dc, g)); printf("on %s\n", glGetString(GL_RENDERER));
     while (turn()) {
-        RECT r; GetClientRect(part, &r); glViewport(0, 0, r.right, r.bottom); glClearColor(.2f, .2f, .2f, 1); glClear(GL_COLOR_BUFFER_BIT);
+        RECT r; GetClientRect(part, &r); glViewport(0, 0, r.right, r.bottom); glClearColor(.2f, .2f, .2f, 0); glClear(GL_COLOR_BUFFER_BIT);
         glBegin(GL_TRIANGLES); glColor3f(1, 0, 0); glVertex2f(0, .8f); glColor3f(0, 1, 0); glVertex2f(.8f, -.8f); glColor3f(0, 0, 1); glVertex2f(-.8f, -.8f); glEnd();
         IS(SwapBuffers(dc)); if (++n == 10) { printf("drawing\n"); fflush(stdout); }
     }
