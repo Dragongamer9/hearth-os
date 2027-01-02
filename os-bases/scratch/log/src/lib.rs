@@ -5,6 +5,7 @@
 //!   clean            takes out what may never be written (clean.rs)
 //!   keep             the one program that writes it: `hearth-log keep`, a program of ../init (keep.rs)
 //!   follow           other programs' output files, as they grow (follow.rs)
+//!   names            what a program is called in it (names.rs)
 //!   read, journal    find things in it again, for Send logs and Logs, and as journalctl asks (read.rs, journal.rs)
 
 pub mod clean;
@@ -12,6 +13,7 @@ pub mod follow;
 pub mod journal;
 pub mod keep;
 pub mod line;
+pub mod names;
 pub mod read;
 pub mod send;
 

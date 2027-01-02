@@ -1,0 +1,42 @@
+# The new names in front (os-bases/scratch/names.list, parts.d/99-names.sh): put into the system of a finished run (RUN), with this branch's own programs, and tried. Nothing is published.
+name: Brackhorn OS, the new names
+on:
+  workflow_dispatch:
+  push:
+    branches: ['hearth/names-try']
+    paths: ['os-bases/scratch/names.list', 'os-bases/scratch/brand.py', 'os-bases/scratch/parts.d/99-names.sh', 'os-bases/scratch/log/**', 'os-bases/scratch/session/names.*', 'os-bases/scratch/tests.d/36-*', '.github/workflows/scratch-names.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-names, cancel-in-progress: true }
+env: { RUN: "53224522005", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 os-bases/scratch/brand.py; python3 os-bases/scratch/log/python/test_hearth_log.py 2>&1 | tail -3
+          c=0; for d in log init programs/handy; do cargo test -q --manifest-path os-bases/scratch/$d/Cargo.toml --target-dir t > t.log 2>&1 || c=1
+            grep -aE '^(error|warning: unused)|^ *-->|panicked|left:|right:|test result|^ +\||^ *= ' t.log | head -60 | cut -c1-240 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s#^#::$([ $c = 0 ] && echo notice || echo error) title=$d::#"; echo; done; exit $c
+  names:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { test: [36-names, 95-one-log, 96-one-log-person, 97-one-log-apps, 77-updates-whole] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 os-bases/scratch/brand.py
+      - name: The system of a finished run, with this branch's own programs and the new names in it
+        run: |
+          s=os-bases/scratch
+          { SYSTEM_RUN="$RUN" $s/ci-system.sh out && bash $s/install/todays-programs.sh out; } > s.log 2>&1 || { tail -40 s.log | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; echo; exit 1; }
+          look() { sudo find out/root -xdev ! -type d -printf '%P %s %m %l\n' | sort > "$1"; }
+          look before; sudo env root="$PWD/out/root" here="$PWD/$s" bash -euo pipefail $s/parts.d/99-names.sh; look after
+          # only added, but for the file every shell reads
+          gone="$(comm -23 before after | grep -v '^etc/bash.bashrc ' || true)"; [ -z "$gone" ] || { echo "::error title=Changed or gone::$(echo "$gone" | head -20 | tr '\n' ';')"; exit 1; }
+          awk '{print $1" > "$2" ("$3")"}' out/root/usr/share/brackhorn/names | tr '\n' ',' | sed 's/^/::notice title=The names::/'; echo; touch out/initramfs.cpio.gz
+      - name: In a virtual PC
+        run: |
+          c=0; bash os-bases/scratch/tests.d/${{ matrix.test }}.sh out > n.log 2>&1 || c=1; tr '\r' '\n' < n.log > m.log; cat m.log
+          [ $c = 1 ] || { echo "::notice title=${{ matrix.test }}::$(tail -1 m.log)"; exit 0; }
+          grep -aE 'WRONG|STOPPED|NOT RIGHT' m.log | head -16 | cut -c1-900 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=What was wrong::/'; echo
+          tail -60 m.log | cut -c1-320 > e; split -C 3600 -d e e-; for f in e-*; do awk 'BEGIN{ORS="%0A"} {print}' $f | sed "s/^/::error title=Log $f::/"; echo; done; exit 1

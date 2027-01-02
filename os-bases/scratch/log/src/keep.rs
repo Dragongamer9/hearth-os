@@ -737,7 +737,7 @@ mod tests {
         assert!(t.find("a new start").unwrap() < until("said early", &base).find("said early").unwrap());
         // handed in, told to the system's log, and written by a service
         event_to(&run, &Event::new("hearth-sys", Level::Error, "a drive").ended("wrong: no answer").took(12));
-        until(&format!(" | ERROR | hearth-sys[{}", std::process::id()), &base);
+        until(&format!(" | ERROR | brackhorn-sys[{}", std::process::id()), &base);
         UnixDatagram::unbound().unwrap().send_to(b"<83>Dec 23 06:48:00 sudo[12]: no such person", &sys).unwrap();
         until(" | ERROR | sudo[12", &base);
         let mut f = std::fs::OpenOptions::new().append(true).open(files.join("wifi.log")).unwrap();

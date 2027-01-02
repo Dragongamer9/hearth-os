@@ -86,7 +86,7 @@ pc.run("sh -c 'kill -SEGV $$'; true")
 found(pc, 'a program that crashed, with why', 'CRASH', 'SIGSEGV')
 was = pc.run('timedatectl show -p Timezone --value 2>/dev/null || readlink /etc/localtime')[0]
 pc.run('timedatectl set-timezone America/Denver')
-found(pc, 'a setting changed: which, from what to what, by whom', '| hearth-sys[', 'the time zone:', 'to America/Denver', 'asked by timedatectl', '| done |')
+found(pc, 'a setting changed: which, from what to what, by whom', '| brackhorn-sys[', 'the time zone:', 'to America/Denver', 'asked by timedatectl', '| done |')
 pc.run('timedatectl set-timezone Nowhere/Land')
 found(pc, 'one that was refused, with why', 'warn', 'to Nowhere/Land', 'not done:')
 pc.run('timedatectl set-ntp false; timedatectl set-ntp true')

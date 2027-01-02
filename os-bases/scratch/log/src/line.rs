@@ -1,6 +1,6 @@
 //! One line of the log, for eyes and for programs:
 //!
-//!   2026-12-29 17:40:03.123 -0600 | 12.345 | ERROR | hearth-sys[150] | block a USB device | wrong: the PC didn't do it | 120 ms
+//!   2026-12-29 17:40:03.123 -0600 | 12.345 | ERROR | brackhorn-sys[150] | block a USB device | wrong: the PC didn't do it | 120 ms
 //!
 //! when, seconds since the start, how serious, which part (and its process; /1000: the account, when it isn't root), what, how it ended, how
 //! long it took. The last two are empty when there's nothing to say.
@@ -158,7 +158,7 @@ impl Event {
             self.up / 1000,
             self.up % 1000,
             self.level.word(),
-            plain(short(&self.part, 60)),
+            plain(short(&crate::names::new(&self.part), 60)),
             words(&self.what),
             words(&self.ended),
             self.took.map(|d| format!("{d} ms")).unwrap_or_default()
@@ -173,8 +173,8 @@ pub struct Line<'a> {
     /// Since the start, in ms.
     pub up: u64,
     pub level: Level,
-    /// Without its process.
-    pub part: &'a str,
+    /// Without its process, and by its new name in an older line too.
+    pub part: std::borrow::Cow<'a, str>,
     pub pid: u32,
     /// Whose it was (0: the system's).
     pub uid: u32,
@@ -211,7 +211,7 @@ pub fn read(line: &str) -> Option<Line<'_>> {
         when: w[0],
         up: s.trim().parse::<u64>().ok()? * 1000 + ms.trim().parse::<u64>().ok()?,
         level: Level::read(w[2])?,
-        part: w[3].split('[').next().unwrap_or("").trim(),
+        part: crate::names::new(w[3].split('[').next().unwrap_or("").trim()),
         pid: who.0,
         uid: who.1,
         what: w[4].trim(),
@@ -246,13 +246,13 @@ mod tests {
         let mut e = Event::new("hearth-sys", Level::Error, "block a\nUSB device | now").ended("wrong: the PC didn't do it").took(120);
         (e.at, e.up, e.pid, e.uid) = (1_798_000_000_123, 12_345, 150, 0);
         let l = e.line();
-        assert!(l.contains(".123 ") && l.contains(" | 12.345 | ERROR | hearth-sys[150] | block a ⏎ USB device ¦ now | wrong: the PC didn't do it | 120 ms"), "{l}");
+        assert!(l.contains(".123 ") && l.contains(" | 12.345 | ERROR | brackhorn-sys[150] | block a ⏎ USB device ¦ now | wrong: the PC didn't do it | 120 ms"), "{l}");
         let r = read(&l).unwrap();
-        assert_eq!((r.up, r.level, r.part, r.what, r.ended), (12_345, Level::Error, "hearth-sys", "block a ⏎ USB device ¦ now", "wrong: the PC didn't do it"));
+        assert_eq!((r.up, r.level, &*r.part, r.what, r.ended), (12_345, Level::Error, "brackhorn-sys", "block a ⏎ USB device ¦ now", "wrong: the PC didn't do it"));
         assert_eq!(Event::from_wire(&e.wire()).unwrap(), e);
         e.uid = 1000;
         let l = e.line();
-        assert!(l.contains("hearth-sys[150/1000]"));
+        assert!(l.contains("brackhorn-sys[150/1000]"));
         let r = read(&l).unwrap();
         assert_eq!((r.pid, r.uid, r.took), (150, 1000, "120 ms"));
         assert_eq!(r.words(), "block a ⏎ USB device ¦ now — wrong: the PC didn't do it (120 ms)");

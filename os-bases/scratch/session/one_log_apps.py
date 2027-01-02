@@ -21,7 +21,7 @@ pc = Pc('log-apps', ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share
 
 def finish():
     if pc.p.poll() is None:
-        t = pc.run("hearth-log show -n 100000 | grep -E ' [|] (settings|text|calculator|hearth-x|system|timezone|store)' | tail -60; cat /tmp/app-*.log | tail -40")[0]
+        t = pc.run("hearth-log show -n 100000 | grep -E ' [|] (settings|text|calculator|brackhorn-x|system|timezone|store)' | tail -60; cat /tmp/app-*.log | tail -40")[0]
         if fails:
             print(t[-9000:], flush=True)
         pc.p.kill()
@@ -120,7 +120,7 @@ f("%s" + "%s")
 HEARTH-END
 chmod -R a+rX /run/user/1000/hearth""" % (TYPED[:5], TYPED[5:]))
 me('python3 /run/user/1000/hearth/parts/x/hearth-x show')
-found('a helper that breaks: what and where, without the name', 'CRASH', '| hearth-x[', 'ValueError: The printer […] is out of paper at hearth-x:2')
+found('a helper that breaks: what and where, without the name', 'CRASH', '| brackhorn-x[', 'ValueError: The printer […] is out of paper at hearth-x:2')
 
 # ---- what changes the PC: asked something it can't do, so the log has to say what and why (root's own programs, then the home server's)
 for cmd, part, what in (("hearth-update install no-such-part", 'updates', 'install no-such-part'), ("echo '{' | hearth-install run", 'install', 'run'), ("echo '{}' | hearth-move undo", 'move', 'undo'),

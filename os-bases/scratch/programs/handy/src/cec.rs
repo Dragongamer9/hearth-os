@@ -62,7 +62,7 @@ fn tell(dev: &str, word: u8) -> Result<(), String> {
         // Who we are on the line: a player, as a console is.
         a = unsafe { std::mem::zeroed() };
         (a.cec_version, a.num_log_addrs, a.vendor_id) = (5, 1, 0xFFFF_FFFF);
-        a.osd_name[..6].copy_from_slice(b"Hearth");
+        a.osd_name[..9].copy_from_slice(b"Brackhorn");
         (a.primary_device_type[0], a.log_addr_type[0], a.all_device_types[0]) = (4, 3, 0x10);
         ask(&f, S_LOG_ADDRS, &mut a)?;
         ask(&f, G_LOG_ADDRS, &mut a)?;

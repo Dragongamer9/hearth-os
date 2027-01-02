@@ -2,11 +2,11 @@
 //!
 //!   hearth-log keep                          the service that writes it
 //!   hearth-log say PART info|warn|error WHAT [HOW IT ENDED]     a line, from a script
-//!   hearth-log show [PART] [--wrong] [-n LINES]                 the newest lines
+//!   hearth-log show [PART] [--wrong] [-n LINES]                 the newest lines (PART by its new name or its old one)
 //!   hearth-log clean                         what comes in, line by line, without what may never be written or sent
 //!   hearth-log report [--note WORDS] [--most BYTES]             what Send logs puts first (hosts/hearth-core/src/lastlogs.rs)
 
-use hearth_log::{keep, line, read, Event, Level};
+use hearth_log::{keep, line, names, read, Event, Level};
 use std::path::Path;
 
 fn text(p: &str) -> String {
@@ -60,10 +60,10 @@ fn main() {
             let all = read::newest(base, 16 << 20);
             let v: Vec<&str> = all.iter().flat_map(|x| x.1.lines()).filter(|l| {
                 let r = line::read(l);
-                part.is_none_or(|p| r.as_ref().is_some_and(|r| r.part == *p)) && (!rest.contains(&"--wrong") || r.is_some_and(|r| r.level >= Level::Warn))
+                part.is_none_or(|p| r.as_ref().is_some_and(|r| r.part == names::new(p))) && (!rest.contains(&"--wrong") || r.is_some_and(|r| r.level >= Level::Warn))
             }).collect();
             for l in &v[v.len().saturating_sub(n)..] {
-                println!("{l}");
+                println!("{}", names::shown(l));
             }
         }
         ["clean"] => {

@@ -4,10 +4,11 @@ The owner, Dec 29, 2026: "on Hearth from scratch i want EVERYTHING logged so we 
 
 Everything that happens is a line in one log, in one form:
 
-    2026-12-29 17:40:03.123 -0600 | 12.345 | ERROR | hearth-sys[150] | the USB device 2-3: block (asked by usbguard) | not done: … | 120 ms
+    2026-12-29 17:40:03.123 -0600 | 12.345 | ERROR | brackhorn-sys[150] | the USB device 2-3: block (asked by usbguard) | not done: … | 120 ms
 
 when, seconds since the start, how serious (info, warn, ERROR, CRASH), which part and its process (`/1000`: the account, when it isn't
-root), what, how it ended, how long it took. `log/` is the shared part (Rust); `hearth-log` the program.
+root), what, how it ended, how long it took. `log/` is the shared part (Rust); `hearth-log` the program, `brackhorn-log` as well.
+Our programs are called brackhorn-… in it (`names.list`); `show` and journalctl find them by their old name too, and lines from before by the new one.
 
 ## How it works
 

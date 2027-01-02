@@ -79,7 +79,8 @@ pub fn starts(base: &Path, most: usize) -> Vec<Start> {
 
 impl Asked {
     fn wants(&self, r: &Line, at: u64) -> bool {
-        let part = |n: &str| r.part == n.trim_end_matches(".service");
+        // (by the name it has now or had before)
+        let part = |n: &str| r.part == crate::names::new(n.trim_end_matches(".service"));
         // ("services" is the service manager: "started wifi (process 12)", "wifi stopped (…)")
         let about = |n: &str| r.part == "services" && r.what.split([' ', ':']).any(|w| w == n.trim_end_matches(".service"));
         self.most.is_none_or(|m| priority(r.level) <= m)
@@ -114,7 +115,7 @@ pub fn find(base: &Path, a: &Asked) -> Option<Vec<Rec>> {
             let Some((r, at)) = read(l).and_then(|r| moment(r.when).map(|at| (r, at))) else { continue };
             oldest = oldest.min(at);
             if a.wants(&r, at) {
-                out.push(Rec { at, level: r.level, part: r.part.into(), pid: r.pid, uid: r.uid, words: r.words() });
+                out.push(Rec { at, level: r.level, part: r.part.to_string(), pid: r.pid, uid: r.uid, words: r.words() });
                 if out.len() >= a.lines {
                     break;
                 }
@@ -134,7 +135,7 @@ pub fn parts(base: &Path, a: &Asked) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for p in a.pieces(base).unwrap_or_default() {
         for r in text(&p).lines().filter_map(read).filter(|r| a.wants(r, u64::MAX)) {
-            if !out.contains(r.part) {
+            if !out.contains(&*r.part) {
                 out.insert(r.part.to_string());
             }
         }
@@ -170,6 +171,13 @@ mod tests {
         assert_eq!(ask(Asked { since: t / 1000 + 101, ..Default::default() }).unwrap(), ["failed to join", "a notice"]);
         assert_eq!(ask(Asked { lines: 1, ..Default::default() }).unwrap(), ["a notice"]);
         assert_eq!(ask(Asked { grep: "join".into(), parts: vec!["wifi".into()], ..Default::default() }).unwrap(), ["joined", "failed to join"]);
+        // a line from before, and either name for it
+        std::fs::write(d.join("00006-003.log"), line(t + 300_000, "hearth-sys", 0, Level::Info, "new") + &line(t + 300_001, "hearth-sys", 0, Level::Info, "old").replace("brackhorn-sys", "hearth-sys")).unwrap();
+        for n in ["hearth-sys", "brackhorn-sys.service"] {
+            assert_eq!(ask(Asked { parts: vec![n.into()], ..Default::default() }).unwrap(), ["new", "old"]);
+        }
+        assert!(find(&d, &Asked { lines: 1, ..Default::default() }).unwrap()[0].part == "brackhorn-sys");
+        std::fs::remove_file(d.join("00006-003.log")).unwrap();
         assert_eq!(parts(&d, &Asked { start: Some(0), ..Default::default() }).into_iter().collect::<Vec<_>>(), ["mantel", "services", "wifi"]);
         std::fs::remove_dir_all(&d).unwrap();
         assert!(starts(&d, 5).is_empty());

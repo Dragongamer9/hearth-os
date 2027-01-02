@@ -1,0 +1,34 @@
+# Our programs' new names (Hearth is Brackhorn now), in this one place: the system gets them from it while it's built (parts.d/99-names.sh), and the
+# log writes them by it (log/src/names.rs).
+#
+# hearth-something and nimbus-something are brackhorn-something. Here is only what's otherwise:
+#
+#   name OLD NEW      another new name
+#   theirs WHAT       brackhorn-WHAT is a program of Brackhorn Desktop already: that one keeps the name, and the log goes on calling the older
+#                     program by its old one
+#   still WHAT        one of those that nobody opens by hand: no command
+#   run OLD           the new name is a tiny program that starts the old one, so it runs under its old name: something acts by that name or looks
+#                     for it. (Found without being named here: programs with several names, and the apps in apps/apps.list that stay open)
+
+name nimbus-session brackhorn-desktop-session
+name nimbus brackhorn-big-screen
+name hearthfetch brackhorn-fetch
+
+theirs calculator
+theirs files
+theirs network
+theirs portal
+theirs recorder
+theirs screenshot
+theirs server-screen
+theirs settings
+theirs terminal
+still portal
+
+# the start-up picture is ended by its name (init/src/early.rs, hearth-login)
+run hearth-splash
+run hearth-login
+# the log's tests, and whoever looks for somebody's session
+run hearth-session
+# the Store looks for the running session (hosts/hearth-ui/apps/store/src/signin_live.rs)
+run nimbus-session

@@ -18,11 +18,51 @@ NOT = re.compile(r'(^|/)(archive|vendor|recipes|sources|devices(?!/sendlogs/)|an
                  r'|catalog[^/]*\.json|\.(png|jpe?g|svg|webp|webm|woff2?|ttf|otf|ogg|wav|mp3|lock|md|sig|pub|patch|diff|csproj|cs)$')
 KEEP = ['Hearth OS on Debian', "Hearth OS on Debian's", 'Hearth OS (Debian)', 'Hearth OS from before', 'Hearth from before', 'Hearth-Organization',
         'Hearth logs']     # (the service that takes logs only takes text that starts so)
-WORD = re.compile(r'(?<![\w/\\.\-@#$])Hearth( OS)?(?![\w\\/]|-\w|\.\w)')
+WORD = re.compile(r'''(?<![\w/\\.\-@#$])Hearth( OS)?(?![\w/]|\\(?!')|-\w|\.\w)''')     # (Hearth\'s is a word too)
 BIG = re.compile(r'(?<![\w/\\.\-@#$])HEARTH OS(?![\w\-/])')
 ALONE = re.compile(r'''(["'`])Hearth\1''')
 # alone in quotes and read all the same
 READ = [(re.compile(r'''(["']-a["'], ?["'])Hearth(["'])'''), r'\1Brackhorn\2'), (re.compile(r'''(\btext: ["'])Hearth(["'])'''), r'\1Brackhorn\2')]
+
+
+# Said to people, in files where the same words are a name somewhere else: (file, as it is there, as it's read). One that's no longer there is told.
+THERE = [
+    ('os/system_files/usr/share/hearth/greeter/greeter-info', "'name': 'Hearth', 'sub'", "'name': 'Brackhorn', 'sub'"),
+    ('os/system_files/usr/share/hearth/greeter/Login.qml', 'root.session.name : "Hearth"', 'root.session.name : "Brackhorn"'),
+    ('os/system_files/usr/libexec/nimbus/hearth-home-server-helper', "socket.gethostname() or 'Hearth'", "socket.gethostname() or 'Brackhorn'"),
+    ('os/system_files/usr/libexec/nimbus/hearth-home-server-helper', "        host = 'Hearth'", "        host = 'Brackhorn'"),
+    ('hosts/linux/session/nimbus-session', '--who="Hearth"', '--who="Brackhorn"'),
+    ('hosts/linux/desktop/labwc/autostart', 'notify-send -u critical "Hearth"', 'notify-send -u critical "Brackhorn"'),
+    ('hosts/linux/desktop/labwc/menu.xml', 'label="Hearth"', 'label="Brackhorn"'),
+]
+# The commands people type have their new names beside the old ones (names.list, parts.d/99-names.sh): how to use one is told with the new name.
+TYPED = re.compile(r'^(os/system_files/usr/bin/|os-bases/scratch/(init/src/bin|services/hearth-sys/src|programs/handy/src|games|keyring/src)/)')
+USAGE = re.compile(r'(?<=usage: )(?:hearth|nimbus)-[a-z][a-z-]*')
+HELP = re.compile(r'\A(#![^\n]*python[^\n]*\n""")(.*?)(""")', re.S)      # (what these print as their help)
+OURS = re.compile(r'(?m)^( {2,}|)((?:hearth|nimbus)-[a-z][a-z-]*)(?=[ :\n])')
+
+
+def new_name(old):
+    with open(os.path.join(HERE, 'names.list'), encoding='utf-8') as f:
+        words = [x.split() for x in f if x.strip() and x[0] != '#']
+    what = old.split('-', 1)[1]
+    if ['theirs', what] in words:
+        return old
+    return next((w[2] for w in words if w[0] == 'name' and w[1] == old), 'brackhorn-' + what)
+
+
+def said_here(file, text):
+    """What's only read in this one file."""
+    for f, was, now in THERE:
+        if f == file:
+            if was not in text:
+                print('brand: %s no longer says %s' % (f, was), file=sys.stderr)
+            text = text.replace(was, now)
+    if TYPED.search(file):
+        text = USAGE.sub(lambda m: new_name(m.group(0)), text)
+        if file.startswith('os/system_files/usr/bin/'):
+            text = HELP.sub(lambda m: m.group(1) + OURS.sub(lambda c: c.group(1) + new_name(c.group(2)), m.group(2)) + m.group(3), text)
+    return text
 
 
 def branded(text):
@@ -64,9 +104,9 @@ def main():
                 was = h.read()
         except UnicodeDecodeError:
             continue
-        if '\0' in was or 'earth' not in was and 'HEARTH' not in was:
+        if '\0' in was or 'earth' not in was and 'HEARTH' not in was and 'nimbus-' not in was:
             continue
-        now = branded(was)
+        now = said_here(f, branded(was))
         if now != was:
             n += 1
             if '--list' in sys.argv:

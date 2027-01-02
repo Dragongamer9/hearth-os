@@ -135,7 +135,7 @@ fn rules() -> &'static [Rule] {
         add(&["'", "\"", "“"], r#"(?i)\b(access point|network|wi-?fi|connection|hotspot|added|device)(\s*[:=]?\s*)(?:'[^'\n]*'|"[^"\n]*"|“[^”\n]*”)"#, |c| format!("{}{}[name]", g(c, 1), g(c, 2)));
         // (a headset or a phone is called after somebody as it comes: "input: Chris's AirPods (AVRCP) as …")
         add(&["'s ", "’s "], r"\b([A-Z][A-Za-z-]*)(['’]s\s+(?i:airpods|iphone|ipad|galaxy|pixel|phone|tablet|watch|buds|earbuds|headphones|headset|speaker|macbook|laptop|computer|pc)\b)", |c| {
-            if g(c, 1) == "Hearth" { g(c, 0).into() } else { format!("[name]{}", g(c, 2)) }
+            if ["Hearth", "Brackhorn"].contains(&g(c, 1)) { g(c, 0).into() } else { format!("[name]{}", g(c, 2)) }
         });
         add(&[":"], r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b", |_| "[hardware address]".into());
         add(&["."], r"\b\d{1,3}(?:\.\d{1,3}){3}\b", address);
