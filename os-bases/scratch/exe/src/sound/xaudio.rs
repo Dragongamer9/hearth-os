@@ -68,7 +68,7 @@ passed! { effect_calls:
 }
 const XAPO: [Guid; 2] = [guid("A410B984-9839-4819-A0BE-2856AE6B3ADB"), guid("A90BC001-E897-E897-55E4-9E4700000000")];
 const PARAMETERS: [Guid; 2] = [guid("26D95C66-80F2-499A-AD54-5AE7F01C6D98"), guid("A90BC001-E897-E897-55E4-9E4700000001")];
-unsafe fn face_of(o: usize, ids: &[Guid]) -> usize { for i in ids { let mut f = 0usize; if ask!(o, 0, (*const Guid, *mut usize) -> Hr, i, &mut f) >= 0 && f != 0 { return f } } 0 }
+unsafe fn face_of(o: usize, ids: &[Guid]) -> usize { for i in ids { let (i, mut f) = (*i, 0usize); if ask!(o, 0, (*const Guid, *mut usize) -> Hr, &i, &mut f) >= 0 && f != 0 { return f } } 0 }
 /// What FAudio gets for an effect a program hands us. It's ours to let go of again.
 unsafe fn effect(o: usize) -> Option<usize> {
     if is_ours(o, &EFFECT) { let x = object::<Effect>(o as *const Face).0; fapo(x, 0, 0, 0, 0); return Some(x) }

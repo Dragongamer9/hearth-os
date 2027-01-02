@@ -269,9 +269,8 @@ unsafe fn resource(name: *const u16, m: usize) -> Option<Vec<u8>> {
     let two = |a: usize| std::mem::transmute::<usize, extern "win64" fn(usize, usize) -> usize>(a);
     let lock: extern "win64" fn(usize) -> usize = std::mem::transmute(lock);
     let m = if m == 0 { k32::GetModuleHandleW(std::ptr::null()) } else { m };
-    let mut kind = w("WAVE");
-    kind.push(0);
-    let r = find(m, name, kind.as_ptr());
+    let kind = com::Low::text("WAVE");
+    let r = find(m, name, kind.at() as _);
     if r == 0 { return None }
     let (n, p) = (two(size)(m, r) as u32 as usize, lock(two(load)(m, r)));
     (p != 0).then(|| std::slice::from_raw_parts(p as *const u8, n).to_vec())

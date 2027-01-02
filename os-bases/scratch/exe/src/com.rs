@@ -16,6 +16,9 @@
 //! When the last one lets go, it's dropped, as anything in Rust is. A list without the three first functions (XAudio2's voices) begins with `bare`:
 //! `face! { bare VOICE for Voice: [] { … } }`.
 //!
+//! In a 32 bit program all this works by itself: the lists are made for it from what the functions take. Only what an address leads to needs care: read and
+//! write addresses in memory with `word` and `set_word`, and give the program nothing of ours but what's on the stack, in `Low` or from `keep`.
+//!
 //! The program's own objects are called with `ask!(object, number in the list, (types) -> type, values)`, and kept with `Theirs::keep(object)`.
 //! A class that `CoCreateInstance` should know: one line in `ours()` below.
 
@@ -243,14 +246,13 @@ unsafe fn registry(key: &str) -> Option<String> {
     let open: extern "win64" fn(usize, *const u16, u32, u32, *mut usize) -> i32 = std::mem::transmute(function("advapi32", "RegOpenKeyExW")?);
     let read: extern "win64" fn(usize, *const u16, usize, *mut u32, *mut u8, *mut u32) -> i32 = std::mem::transmute(function("advapi32", "RegQueryValueExW")?);
     let close = function("advapi32", "RegCloseKey");
-    let (mut h, mut name) = (0usize, w(key));
-    name.push(0);
-    if open(0x8000_0000, name.as_ptr(), 0, 0x2_0019, &mut h) != 0 { return None }
-    let (mut b, mut n, mut kind) = (vec![0u16; 1024], 2046u32, 0u32);
-    let r = read(h, std::ptr::null(), 0, &mut kind, b.as_mut_ptr() as _, &mut n);
+    let (mut h, name) = (0usize, Low::text(key));
+    if open(0x8000_0000, name.at() as _, 0, 0x2_0019, &mut h) != 0 { return None }
+    let (b, mut n, mut kind) = (Low::room(2048), 2046u32, 0u32);
+    let r = read(h, std::ptr::null(), 0, &mut kind, b.at() as _, &mut n);
     if let Some(c) = close { let c: extern "win64" fn(usize) -> i32 = std::mem::transmute(c); c(h); }
     if r != 0 { return None }
-    let t = wide(b.as_ptr());
+    let t = wide(b.at() as _);
     if t.is_empty() { return None }
     if kind != 2 { return Some(t) }
     let (mut t, mut all) = (w(&t), vec![0u16; 2048]);
@@ -260,7 +262,10 @@ unsafe fn registry(key: &str) -> Option<String> {
 }
 
 unsafe fn class_object(class: &Guid, iid: *const Guid, out: *mut usize) -> Hr {
-    if out.is_null() { return POINTER }
+    if out.is_null() || iid.is_null() { return POINTER }
+    // (on our stack, where a 32 bit program can read it: our own constants are further up than it reaches)
+    let own = *iid;
+    let iid = &own as *const Guid;
     *out = 0;
     let mine = { let mut r = REGISTERED.lock().unwrap(); r.iter().position(|x| x.class == *class).map(|i| if r[i].once { r.remove(i).object } else { r[i].object.clone() }) };
     if let Some(o) = mine { return ask!(o.at(), 0, (*const Guid, *mut usize) -> Hr, iid, out) }
