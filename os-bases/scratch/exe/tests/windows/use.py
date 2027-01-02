@@ -225,6 +225,36 @@ def putty(h):
         shot("putty-other")
         h("key esc")
     p.end(0)
+    # and talking to somebody: what comes is shown, what's typed arrives
+    import socket, threading
+    there = socket.socket()
+    there.bind(("127.0.0.1", 0))
+    there.listen(1)
+    got = []
+
+    def other():
+        c, _ = there.accept()
+        c.sendall(b"Welcome to the other side.\r\n\x1b[1;32mgreen\x1b[0m \x1b[1;33myellow\x1b[0m \x1b[44m blue \x1b[0m \x1b[4munderlined\x1b[0m\r\n\xe2\x94\x8c\xe2\x94\x80\xe2\x94\x80\xe2\x94\x90 caf\xc3\xa9\r\n$ ")
+        while True:
+            b = c.recv(100)
+            if not b:
+                return
+            got.append(b)
+            c.sendall(b)
+
+    threading.Thread(target=other, daemon=True).start()
+    p = Program(f"{folder}/real/putty.exe", "-raw", "127.0.0.1", "-P", str(there.getsockname()[1]))
+    w = p.window("PuTTY")
+    if w:
+        h("text echo hello", "key enter", "wait 500")
+        shot("putty-connected")
+        if b"echo hello" not in b"".join(got):
+            p.bad(f"what was typed didn't arrive: {got}")
+        sway(f"[con_id={w['id']}]", "kill")
+        time.sleep(0.6)
+        shot("putty-closing")
+        h("key enter")
+    p.end(0)
 
 
 os.makedirs(out, exist_ok=True)

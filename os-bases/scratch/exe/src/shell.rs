@@ -175,6 +175,14 @@ win! {
     fn ShellExecuteA(h: usize, verb: *const u8, what: *const u8, with: *const u8, folder: *const u8, show: i32) -> isize { let v = narrow(verb).to_lowercase(); if !matches!(v.as_str(), "" | "open" | "explore" | "runas") { return 31 } open(&narrow(what), &narrow(with), &narrow(folder)) as isize }
     fn ShellAboutW(h: usize, app: *const u16, more: *const u16, icon: usize) -> i32 { let t = wide(app); let (a, b) = t.split_once('#').unwrap_or((&t, &t)); dialog::say(h, &format!("{b}\n\n{}", wide(more)), a, 0x40); 1 }
 
+    // (printing isn't here yet: a program finds no printer, as on a PC without one)
+    fn EnumPrintersW(k: u32, n: *const u16, level: u32, to: usize, room: u32, need: *mut u32, got: *mut u32) -> i32 { *need = 0; *got = 0; 1 }
+    fn EnumPrintersA(k: u32, n: *const u8, level: u32, to: usize, room: u32, need: *mut u32, got: *mut u32) -> i32 { *need = 0; *got = 0; 1 }
+    fn GetDefaultPrinterW(to: *mut u16, n: *mut u32) -> i32 { set_error(err::NOT_FOUND); 0 }
+    fn GetDefaultPrinterA(to: *mut u8, n: *mut u32) -> i32 { set_error(err::NOT_FOUND); 0 }
+    fn OpenPrinterW(n: *const u16, h: *mut usize, d: usize) -> i32 { set_error(1801); 0 }
+    fn OpenPrinterA(n: *const u8, h: *mut usize, d: usize) -> i32 { set_error(1801); 0 }
+
     fn InitCommonControls() {}
     fn InitCommonControlsEx(p: usize) -> i32 { 1 }
     fn CreateStatusWindowW(style: u32, t: *const u16, p: usize, id: u32) -> usize { user::create(user::Create { ex: 0, class: user::Named::Text("msctls_statusbar32".into()), text: w(&wide(t)), style: style | WS_CHILD, x: 0, y: 0, w: 0, h: 0, parent: p, menu: id as usize, inst: 0, with: 0 }) }

@@ -724,6 +724,27 @@ win! {
     fn GetGlyphIndicesW(h: usize, t: *const u16, n: i32, to: *mut u16, f: u32) -> u32 { for i in 0..n.max(0) as usize { *to.add(i) = *t.add(i); } n as u32 }
     fn GetOutlineTextMetricsW(h: usize, n: u32, to: *mut u8) -> u32 { 0 }
     fn GetOutlineTextMetricsA(h: usize, n: u32, to: *mut u8) -> u32 { 0 }
+    fn UpdateColors(h: usize) -> i32 { 1 }
+    /// GCP_RESULTS: the letters 8, their order 16, how far each moves 24, where each begins 32, kinds 40, glyphs 48, how many 56, how many fit 60.
+    fn GetCharacterPlacementW(h: usize, t: *const u16, n: i32, most: i32, r: *mut u8, f: u32) -> u32 {
+        let Some(d) = dc(h) else { return 0 };
+        let all = font_in(&d).laid(slice(t, n), d.extra);
+        let (q, room) = (|o: usize| *(r.add(o) as *const usize), *(r.add(56) as *const u32) as usize);
+        let (mut x, mut k) = (0, 0);
+        for (i, (_, a)) in all.iter().enumerate().take(room) {
+            if f & 0x10_0000 != 0 && x + a > most { break }
+            if q(8) != 0 { *(q(8) as *mut u16).add(i) = *t.add(i); }
+            if q(16) != 0 { *(q(16) as *mut u32).add(i) = i as u32; }
+            if q(24) != 0 { *(q(24) as *mut i32).add(i) = *a; }
+            if q(32) != 0 { *(q(32) as *mut i32).add(i) = x; }
+            if q(48) != 0 { *(q(48) as *mut u16).add(i) = *t.add(i); }
+            x += a;
+            k = i + 1;
+        }
+        *(r.add(56) as *mut u32) = k as u32;
+        *(r.add(60) as *mut i32) = k as i32;
+        (font_in(&d).height() as u32) << 16 | x as u32 & 0xffff
+    }
     fn GetFontLanguageInfo(h: usize) -> u32 { 0 }
     fn TextOutW(h: usize, x: i32, y: i32, t: *const u16, n: i32) -> i32 { text_out(h, x, y, 0, std::ptr::null(), slice(t, n), std::ptr::null()) }
     fn TextOutA(h: usize, x: i32, y: i32, t: *const u8, n: i32) -> i32 { text_out(h, x, y, 0, std::ptr::null(), &letters(t, n.max(0)), std::ptr::null()) }

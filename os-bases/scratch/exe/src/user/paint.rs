@@ -341,6 +341,8 @@ win! {
         }
         (f.height() as u32) << 16 | (at - x) as u32 & 0xffff
     }
+    fn TabbedTextOutA(d: usize, x: i32, y: i32, t: *const u8, n: i32, k: i32, stops: *const i32, from: i32) -> u32 { let v = gdi::letters(t, n); TabbedTextOutW(d, x, y, v.as_ptr(), v.len() as i32, k, stops, from) }
+    fn GetTabbedTextExtentA(d: usize, t: *const u8, n: i32, k: i32, stops: *const i32) -> u32 { let v = gdi::letters(t, n); GetTabbedTextExtentW(d, v.as_ptr(), v.len() as i32, k, stops) }
     fn GetTabbedTextExtentW(d: usize, t: *const u16, n: i32, k: i32, stops: *const i32) -> u32 { let Some(c) = gdi::dc(d) else { return 0 }; let f = gdi::font(c.font); let mut x = 0; for (i, p) in gdi::letters_w(t, n).split(|c| *c == 9).enumerate() { if i > 0 { let s = gdi::slice(stops, k).iter().copied().find(|s| *s > x); x = s.unwrap_or((x / (f.average * 8).max(1) + 1) * f.average * 8); } x += f.width(p); } (f.height() as u32) << 16 | x as u32 & 0xffff }
     fn GrayStringW(d: usize, b: usize, f: usize, t: *const u16, n: i32, x: i32, y: i32, cx: i32, cy: i32) -> i32 { if f != 0 { return 0 } let was = gdi::SetTextColor(d, look::sys(17)); let v = gdi::letters_w(t, if n == 0 { -1 } else { n }); gdi::TextOutW(d, x, y, v.as_ptr(), v.len() as i32); gdi::SetTextColor(d, was); 1 }
     fn DrawFrameControl(d: usize, r: *const Rect, kind: u32, state: u32) -> i32 { part(d, &*r, kind, state); 1 }
