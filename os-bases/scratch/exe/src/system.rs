@@ -393,6 +393,8 @@ pub fn mode(p: &std::path::Path) -> Option<(u32, bool, bool)> { let m = std::fs:
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn a_program_has_always_begun_at_the_same_time() {
         let a = times(std::process::id()).unwrap()[0];

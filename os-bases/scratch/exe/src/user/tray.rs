@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::{atomic::{AtomicU32, Ordering::SeqCst}, Ar
 
 use zbus::{blocking::{connection, Connection, Proxy}, zvariant::{OwnedObjectPath, OwnedValue, StructureBuilder, Value}};
 
-use super::{desk, exists, menu::{self, Told}, msg, n::*, res, w};
+use super::{desk, exists, menu::{self, Told}, msg, n::*, res};
 use crate::win::*;
 
 const ITEM: &str = "org.kde.StatusNotifierItem";
