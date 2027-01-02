@@ -161,8 +161,18 @@ static void by_schannel(void) {
     n = 0; CHECK(CertGetEnhancedKeyUsage(c, 0, 0, &n) && n); CERT_ENHKEY_USAGE *u = malloc(n); CHECK(CertGetEnhancedKeyUsage(c, 0, u, &n) && u->cUsageIdentifier == 1 && !strcmp(u->rgpszUsageIdentifier[0], szOID_PKIX_KP_SERVER_AUTH)); n = 300; CHECK(CryptBinaryToStringA((BYTE *)"any text", 8, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, b, &n) && n == 12); SAME(b, "YW55IHRleHQ="); n = 32; CHECK(CryptStringToBinaryA(b, 0, CRYPT_STRING_ANY, h, &n, 0, 0) && n == 8 && !memcmp(h, "any text", 8)); CertFreeCertificateContext(c);
 }
 
-int main(void) {
+// ---- what's kept for the person
+static int opens(const char *name) { FILE *f = fopen(name, "rb"); if (!f) return 1; static BYTE b[2000]; DATA_BLOB in = {fread(b, 1, 2000, f), b}, out, own = {4, (BYTE *)"salt"}; fclose(f); WCHAR *t; if (!CryptUnprotectData(&in, &t, &own, 0, 0, CRYPTPROTECT_UI_FORBIDDEN, &out)) return 2; int r = out.cbData == 10 && !memcmp(out.pbData, "a password", 10) && !wcscmp(t, L"mine") ? 73 : 3; LocalFree(out.pbData); LocalFree(t); return r; }
+static void by_keeping(void) {
+    DATA_BLOB a = {10, (BYTE *)"a password"}, own = {4, (BYTE *)"salt"}, k, x; CHECK(CryptProtectData(&a, L"mine", &own, 0, 0, CRYPTPROTECT_UI_FORBIDDEN, &k) && k.cbData > 60); int there = 0; for (DWORD i = 0; i + 8 < k.cbData; i++) there |= !memcmp(k.pbData + i, "password", 8); CHECK(!there);
+    FILE *f = fopen("kept.bin", "wb"); fwrite(k.pbData, 1, k.cbData, f); fclose(f); CHECK(opens("kept.bin") == 73); CHECK(!CryptUnprotectData(&k, 0, 0, 0, 0, 0, &x) && GetLastError() == ERROR_INVALID_DATA); k.pbData[k.cbData - 1] ^= 1; CHECK(!CryptUnprotectData(&k, 0, &own, 0, 0, 0, &x) && GetLastError() == ERROR_INVALID_DATA); LocalFree(k.pbData);
+    // (and the same program the next time it runs)
+    STARTUPINFOA si = {sizeof si}; PROCESS_INFORMATION pi; char line[] = "secure.exe open kept.bin"; DWORD c = 0; CHECK(CreateProcessA(0, line, 0, 0, FALSE, 0, 0, 0, &si, &pi)); WaitForSingleObject(pi.hProcess, 20000); CHECK(GetExitCodeProcess(pi.hProcess, &c) && c == 73); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); DeleteFileA("kept.bin");
+}
+
+int main(int argc, char **argv) {
+    if (argc > 2 && !strcmp(argv[1], "open")) return opens(argv[2]);
     WSADATA w; WSAStartup(0x202, &w); setvbuf(stdout, 0, _IONBF, 0);
-    printf("winhttp\n"); by_winhttp(); printf("wininet\n"); by_wininet(); printf("schannel\n"); by_schannel();
+    printf("winhttp\n"); by_winhttp(); printf("wininet\n"); by_wininet(); printf("schannel\n"); by_schannel(); printf("keeping\n"); by_keeping();
     printf(wrong ? "%d WRONG\n" : "ALL RIGHT\n", wrong); return wrong ? 1 : 74;
 }

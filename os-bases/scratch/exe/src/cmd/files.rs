@@ -19,7 +19,7 @@ pub fn why(e: &std::io::Error) -> String {
 fn wild(t: &str) -> bool { t.contains(['*', '?']) }
 /// The folder as it was said, its \ still on, and the last name.
 fn cut(t: &str) -> (&str, &str) { t.split_at(t.rfind(['\\', '/']).map_or(if t.as_bytes().get(1) == Some(&b':') { 2 } else { 0 }, |i| i + 1)) }
-fn all_in(d: &Path) -> Vec<(String, PathBuf)> { let mut v: Vec<_> = fs::read_dir(d).into_iter().flatten().flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).collect(); v.sort_by_cached_key(|e| e.0.to_lowercase()); v }
+pub fn all_in(d: &Path) -> Vec<(String, PathBuf)> { let mut v: Vec<_> = fs::read_dir(d).into_iter().flatten().flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).collect(); v.sort_by_cached_key(|e| e.0.to_lowercase()); v }
 fn hidden(n: &str) -> bool { n.starts_with('.') }
 fn link(p: &Path) -> bool { fs::symlink_metadata(p).is_ok_and(|m| m.is_symlink()) }
 /// A folder and all folders in it, but none that a link leads to: what's there isn't in here.
@@ -100,7 +100,7 @@ fn by(name: &str, mask: &str) -> String {
     match mask.rsplit_once('.') { Some((m, x)) => { let (a, b) = (one(n, m), one(e, x)); if b.is_empty() { a } else { format!("{a}.{b}") } } None => one(name, mask) }
 }
 fn device(p: &Path) -> bool { p.starts_with("/dev") }
-fn one_copy(a: &Path, b: &Path, more: bool) -> std::io::Result<()> {
+pub fn one_copy(a: &Path, b: &Path, more: bool) -> std::io::Result<()> {
     if !more && !device(a) && !device(b) {
         fs::copy(a, b)?;
         // (a copy is as old as what it's of)
@@ -268,7 +268,7 @@ fn mklink(t: &str) -> u32 {
     match done { Ok(()) => { line(&format!("{} created for {new} <<===>> {to}", if hard { "Hardlink" } else if how.iter().any(|h| h == "j") { "Junction" } else { "symbolic link" })); 0 } Err(e) => wrong(&why(&e)) }
 }
 
-fn grouped(n: u64) -> String { let t = n.to_string(); t.chars().enumerate().flat_map(|(i, c)| (i > 0 && (t.len() - i) % 3 == 0).then_some(',').into_iter().chain([c])).collect() }
+pub fn grouped(n: u64) -> String { let t = n.to_string(); t.chars().enumerate().flat_map(|(i, c)| (i > 0 && (t.len() - i) % 3 == 0).then_some(',').into_iter().chain([c])).collect() }
 fn dir(t: &str) -> u32 {
     let (how, mut what) = args(t);
     let (mut short, mut deep, mut plain, mut small, mut only, mut order) = (false, false, false, false, None, "gn".to_string());

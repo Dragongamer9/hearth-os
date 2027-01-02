@@ -1173,6 +1173,9 @@ pub const WINHTTP_QUERY_VIA: u32 = 66;
 pub const WINHTTP_QUERY_WARNING: u32 = 67;
 pub const WINHTTP_QUERY_WWW_AUTHENTICATE: u32 = 40;
 pub const X509_ASN_ENCODING: u32 = 1;
+pub const ERROR_BAD_PIPE: u32 = 230;
+pub const ERROR_FILE_CORRUPT: u32 = 1392;
+pub const ERROR_GEN_FAILURE: u32 = 31;
 
 /// Each interface: its name, its id, and its functions after IUnknown's: what each takes (p an address, f a number with a point, 4 or 8 bytes) and gives.
 type Functions = &'static [(&'static str, &'static str, &'static str)];
@@ -1495,4 +1498,5 @@ pub static STRUCTS: &[(&str, usize, usize, Parts)] = &[
     ("WINHTTP_ASYNC_RESULT", 16, 8, &[("dwResult", 0, 0), ("dwError", 8, 4)]),
     ("WINHTTP_CURRENT_USER_IE_PROXY_CONFIG", 32, 16, &[("fAutoDetect", 0, 0), ("lpszAutoConfigUrl", 8, 4), ("lpszProxy", 16, 8), ("lpszProxyBypass", 24, 12)]),
     ("WINHTTP_PROXY_INFO", 24, 12, &[("dwAccessType", 0, 0), ("lpszProxy", 8, 4), ("lpszProxyBypass", 16, 8)]),
+    ("CRYPTPROTECT_PROMPTSTRUCT", 24, 16, &[("cbSize", 0, 0), ("dwPromptFlags", 4, 4), ("hwndApp", 8, 8), ("szPrompt", 16, 12)]),
 ];
