@@ -156,7 +156,7 @@ fn rename(a: &str, b: &str, over: bool) -> i32 {
 }
 fn copy(a: &str, b: &str, not_over: bool) -> i32 { let (a, b) = (path::real(a), path::real(b)); if not_over && b.exists() { set_error(err::EXISTS); return 0 } done(&a, fs::copy(&a, &b).map(|_| ())) }
 fn make(n: &str) -> i32 { let p = path::real(n); match fs::create_dir(&p) { Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => { set_error(err::ALREADY); 0 } r => done(&p, r) } }
-fn remove(n: &str) -> i32 { let p = path::real(n); if p.is_dir() { set_error(err::DENIED); return 0 } if look(&p).is_some_and(|l| l.1 & 1 != 0) { set_error(err::DENIED); return 0 } let r = fs::remove_file(&p); if r.is_ok() { crate::links::gone(&p); } done(&p, r) }
+fn remove(n: &str) -> i32 { let p = path::real(n); if p.is_dir() { set_error(err::DENIED); return 0 } if look(&p).is_some_and(|l| l.1 & 1 != 0) { set_error(err::DENIED); return 0 } done(&p, fs::remove_file(&p)) }
 fn remove_folder(n: &str) -> i32 { let p = path::real(n); if p.is_file() { set_error(err::DIRECTORY); return 0 } done(&p, fs::remove_dir(&p)) }
 fn attrs(n: &str) -> u32 { look(&path::real(n)).map_or(u32::MAX, |l| l.1) }
 fn set_attrs(n: &str, a: u32) -> i32 { let p = path::real(n); let Some((m, _)) = look(&p) else { return 0 }; let mut q = m.permissions(); let mode = q.mode(); q.set_mode(if a & 1 != 0 { mode & !0o222 } else { mode | 0o200 }); done(&p, if m.is_dir() { Ok(()) } else { fs::set_permissions(&p, q) }) }
@@ -291,6 +291,7 @@ win! {
     fn SearchPathW(dirs: *const u16, n: *const u16, end: *const u16, room: u32, to: *mut u16, part: *mut *mut u16) -> u32 { let Some(t) = search(&wide(dirs), &wide(n), &wide(end)) else { set_error(err::NOT_FOUND); return 0 }; let last = w(&t[..t.rfind('\\').map_or(0, |i| i + 1)]).len(); full(w(&t), to, room, part, last) }
     fn SearchPathA(dirs: *const u8, n: *const u8, end: *const u8, room: u32, to: *mut u8, part: *mut *mut u8) -> u32 { let Some(t) = search(&narrow(dirs), &narrow(n), &narrow(end)) else { set_error(err::NOT_FOUND); return 0 }; let last = t.rfind('\\').map_or(0, |i| i + 1); full(t.into_bytes(), to, room, part, last) }
     fn GetLongPathNameW(n: *const u16, to: *mut u16, room: u32) -> u32 { put(&w(&wide(n)), to, room as usize) }
+    fn GetShortPathNameA(n: *const u8, to: *mut u8, room: u32) -> u32 { put(narrow(n).as_bytes(), to, room as usize) }
     fn GetShortPathNameW(n: *const u16, to: *mut u16, room: u32) -> u32 { put(&w(&wide(n)), to, room as usize) }
     fn GetFinalPathNameByHandleW(h: Handle, to: *mut u16, room: u32, f: u32) -> u32 { with(h, 0, |o| put(&w(&format!("\\\\?\\{}", path::show(&fs::canonicalize(&o.path).unwrap_or(o.path.clone())))), to, room as usize)) }
     fn GetCurrentDirectoryW(room: u32, to: *mut u16) -> u32 { put(&w(&path::here()), to, room as usize) }

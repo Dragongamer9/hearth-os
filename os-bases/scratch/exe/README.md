@@ -97,6 +97,20 @@ only from Microsoft's own words and from sources under a free license, and never
 
 A new fact goes into the lists at the top of `tools/windows.py`, and the file is made again.
 
+## Installers
+
+Three kinds are really run by the tests (tests/windows/use.py): 7-Zip's own, one made with Inno Setup (PuTTY's of 2016) and one made with NSIS (NSIS' own). Each
+installs, what it installed is used, and it's taken off again. On the desktop itself (tests/windows/lumen.py) they're opened with brackhorn-programs, as a double
+click does, and what they put in their Start menu is opened from the desktop's Start.
+
+- An installer writes shortcuts (.lnk) into the program's own Start menu, and nothing else: brackhorn-programs reads them when it's done and makes the desktop's
+  entries, which open through it. So one whose program can't run here yet isn't a dead end: it finds another way, or says what's missing.
+- One that asks for an administrator is told that it is one (src/access.rs): all of its C: and its registry are its own. Over the PC it gets nothing by it.
+- A kind of window that isn't here is said by name, like a function; and a program that ends because of it, before anything was seen, ends with 120.
+- Programs in the same space can leave messages for each other's windows (src/user/peers.rs): an uninstaller's two halves do. Only numbers, no addresses and no
+  texts (WM_COPYDATA), and FindWindow doesn't look in other programs yet.
+- Formatted text (Rich Edit) is shown without its looks. Files that are deleted go into the desktop's Trash when a program asks for that.
+
 ## 32 bit programs
 
 Most installers and many older programs are 32 bit. Brackhorn has no 32 bit Linux libraries and needs none: a 64 bit process may run 32 bit code, by a far

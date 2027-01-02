@@ -337,6 +337,7 @@ unsafe extern "C" fn go(r: *mut Regs) -> u32 {
     // (programs look at the last error in their own block too)
     let t = teb() as *mut u32;
     run::teb_u32(0x68, Some(*t.add(0x34 / 4)));
+    if crate::trace::on() { eprintln!("{} ({:x} {:x} {:x} {:x})", s.name, r.arg(0), r.arg(1), r.arg(2), r.arg(3)); }
     let pop = match &s.way {
         Way::Raw(f, n) => { f(r); *n }
         Way::With(f, what, n) => { f(r, *what); *n }

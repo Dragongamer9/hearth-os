@@ -127,7 +127,14 @@ unsafe fn caret(h: usize) {
     let (s, r) = (style(h), area(h));
     if let Some((x, y)) = ALL.with(h, |e| { let f = e.font(); let line = e.line_of(e.to); let l = e.lines[line]; let all: i32 = e.steps(&f, l.0, l.1).iter().sum(); (r.l + side(s, r.w(), all) + e.x_of(&f, e.to) - e.left, first(h, s, e.high) + (line as i32 - e.top as i32) * e.high) }) { paint::SetCaretPos(x.min(r.r), y); }
 }
-unsafe fn told(h: usize) { notify(h, 0x400); if super::exists(h) { notify(h, 0x300); } }
+unsafe fn told(h: usize) { if super::rich::quiet(h) { return } notify(h, 0x400); if super::exists(h) { notify(h, 0x300); } }
+// (what the box for formatted text, rich.rs, asks)
+pub fn selection(h: usize) -> (usize, usize) { ALL.with(h, |e| e.selected()).unwrap_or_default() }
+pub fn length(h: usize) -> usize { ALL.with(h, |e| e.text.len()).unwrap_or(0) }
+pub fn part(h: usize, a: usize, b: usize) -> Vec<u16> { ALL.with(h, |e| e.text.get(a..b).map(<[u16]>::to_vec)).flatten().unwrap_or_default() }
+pub unsafe fn place(h: usize, t: &[u16]) { put(h, t, false); }
+pub fn scrolled(h: usize) -> [i32; 2] { ALL.with(h, |e| [e.left, e.top as i32 * e.high]).unwrap_or_default() }
+pub unsafe fn scroll_to(h: usize, x: i32, y: i32) { ALL.with(h, |e| { e.left = x.max(0); e.top = ((y.max(0) / e.high.max(1)) as usize).min(e.lines.len().saturating_sub(1)); }); settle(h, false); }
 /// Types, pastes or takes out: as somebody using it does.
 unsafe fn put(h: usize, new: &[u16], user: bool) -> bool {
     let s = style(h);
@@ -262,7 +269,8 @@ pub unsafe extern "win64" fn edit(h: usize, m: u32, a: usize, b: isize) -> isize
         WM_GETTEXT => { let t = ALL.with(h, |e| e.text.clone()).unwrap_or_default(); convert::put_most(&t, b as *mut u16, a, true) }
         WM_GETTEXTLENGTH => ALL.with(h, |e| e.text.len() as isize).unwrap_or(0),
         WM_ENABLE => { paint::spoil(h, None, true); w(h, |w| w.frame = true); 0 }
-        WM_GETDLGCODE => (DLGC_HASSETSEL | DLGC_WANTCHARS | DLGC_WANTARROWS | if s & MANY != 0 { DLGC_WANTALLKEYS } else { 0 }) as isize,
+        // (in a dialog Enter is its button's, unless the box said that it wants it itself: ES_WANTRETURN; Tab goes on and Escape closes)
+        WM_GETDLGCODE => (DLGC_HASSETSEL | DLGC_WANTCHARS | DLGC_WANTARROWS | if s & MANY != 0 && !(b != 0 && (a == 13 && s & 0x1000 == 0 || a == 9 || a == 27)) { DLGC_WANTALLKEYS } else { 0 }) as isize,
         WM_SETFOCUS => { let z = ALL.with(h, |e| e.high).unwrap_or(10); paint::CreateCaret(h, 0, look::scaled(1), z); caret(h); paint::ShowCaret(h); w(h, |w| w.frame = true); paint::again(h); notify(h, 0x100); 0 }
         WM_KILLFOCUS => { paint::DestroyCaret(); w(h, |w| w.frame = true); paint::again(h); notify(h, 0x200); 0 }
         WM_LBUTTONDOWN => { input::focus(h); input::SetCapture(h); let i = point(h, b); ALL.with(h, |e| { go(e, i, a & 4 != 0); e.drag = true; e.want = None; }); settle(h, true); 0 }

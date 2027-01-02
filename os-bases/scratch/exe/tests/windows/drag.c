@@ -10,7 +10,9 @@ static const WCHAR *words[] = { L"Drag this file", L"Drag this text", L"Drag thi
 static const char *said(const WCHAR *t) { static char b[2][700]; static int n; char *p = b[n ^= 1]; WideCharToMultiByte(CP_UTF8, 0, t, -1, p, 700, 0, 0); return p; }
 static HRESULT STDMETHODCALLTYPE same(IUnknown *t, REFIID i, void **o) { *o = t; return S_OK; }
 static ULONG STDMETHODCALLTYPE one(IUnknown *t) { return 2; }
-static HRESULT STDMETHODCALLTYPE none(void) { return E_NOTIMPL; }
+// (a 32 bit program's functions take off the stack what they were given: each needs as many as it has)
+#define NONE(n, ...) static HRESULT STDMETHODCALLTYPE n(IDataObject *t, __VA_ARGS__) { return E_NOTIMPL; }
+NONE(none1, void *a) NONE(none2, void *a, void *b) NONE(none3, void *a, void *b, BOOL c) NONE(none4, void *a, DWORD b, void *c, void *d) NONE(nokinds, DWORD a, void *b) NONE(noend, DWORD a)
 
 // what's dragged
 static int what, asked, looked, promised; static DWORD would;
@@ -22,7 +24,7 @@ static HRESULT STDMETHODCALLTYPE data(IDataObject *t, FORMATETC *f, STGMEDIUM *m
     m->tymed = TYMED_HGLOBAL; m->hGlobal = h; m->pUnkForRelease = 0; asked++; return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE canget(IDataObject *t, FORMATETC *f) { return f->cfFormat == kind() && f->tymed & TYMED_HGLOBAL ? S_OK : DV_E_FORMATETC; }
-static IDataObjectVtbl datas = { (void *)same, (void *)one, (void *)one, data, (void *)none, canget, (void *)none, (void *)none, (void *)none, (void *)none, (void *)none, (void *)none }; static IDataObject thing = { &datas };
+static IDataObjectVtbl datas = { (void *)same, (void *)one, (void *)one, data, (void *)none2, canget, (void *)none2, (void *)none3, (void *)nokinds, (void *)none4, (void *)noend, (void *)none1 }; static IDataObject thing = { &datas };
 static HRESULT STDMETHODCALLTYPE goon(IDropSource *t, BOOL esc, DWORD keys) {
     if (esc) return DRAGDROP_S_CANCEL; if (keys & MK_LBUTTON) return S_OK; if (!would) return DRAGDROP_S_CANCEL;
     if (what == 0) { DWORD k; HANDLE f = CreateFileW(name, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); WriteFile(f, "dragged", 7, &k, 0); CloseHandle(f); } promised = 1; return DRAGDROP_S_DROP;
@@ -65,7 +67,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM a, LPARAM b) {
         DWORD e = 9; what = min(GET_Y_LPARAM(b) / 83, 2); asked = looked = promised = 0; would = 0; printf("pressed %d\n", what);
         HRESULT r = DoDragDrop(&thing, &from, what == 2 ? DROPEFFECT_LINK : DROPEFFECT_COPY | DROPEFFECT_MOVE, &e); printf("dragged %lx effect %lu, looked %d, asked %d, button %d\n", r, e, looked > 0, asked > 0, GetKeyState(VK_LBUTTON) < 0); return 0;
     }
-    if (m == WM_CLOSE) { printf("revoked %lx %lx\n", RevokeDragDrop(taker), RevokeDragDrop(taker)); DestroyWindow(h); return 0; }
+    if (m == WM_CLOSE) { HRESULT one = RevokeDragDrop(taker), two = RevokeDragDrop(taker); printf("revoked %lx %lx\n", one, two); DestroyWindow(h); return 0; }
     if (m == WM_DESTROY) PostQuitMessage(0);
     return DefWindowProcW(h, m, a, b);
 }

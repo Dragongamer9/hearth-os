@@ -55,6 +55,21 @@ pub fn paper(hwnd: usize) -> (u32, u32) {
     let Some(b) = super::w(hwnd, |w| w.class.brush) else { return (0, 0xffffff) };
     match b { 1..=64 => (sys(8), sys(b as i32 - 1)), _ => match gdi::brush_of(b) { gdi::Brush::Solid(c) if brightness(c) < 100 => (0xffffff, c), _ => (0, 0xffffff) } }
 }
+/// The color a text is written in, so that it can be read. A program that leaves one of the two colors to Windows and picks the other itself was made for
+/// a light desktop: on a dark one its letters would be light on its own light ground, or its black ones on the desktop's dark. `ink` and `paper` as 0xRRGGBB;
+/// without a paper, what's there under `r` already is looked at.
+pub fn ink_on(s: &Surf, r: Rect, ink: u32, paper: Option<u32>) -> u32 {
+    let l = look();
+    if !l.dark || s.bits.mono() { return ink }
+    let (x, y) = ((r.l + r.r) / 2, (r.t + r.b) / 2);
+    let Some(on) = paper.or_else(|| s.look(x, y)).or_else(|| s.look(r.l, y)).or_else(|| s.look(r.r - 1, y)) else { return ink };
+    readable(&l, ink, on)
+}
+fn readable(l: &Look, ink: u32, on: u32) -> u32 {
+    if ink == l.text && brightness(on) > 150 { return LIGHT.text }
+    if brightness(ink) < 75 && [l.page, l.panel, l.bar, l.field, l.popup, l.hot, l.button].contains(&on) { return if ink == 0 { l.text } else { l.dim } }
+    ink
+}
 
 /// 0: it knows nothing of sizes, and is made bigger whole. 1: it asks once. 2: it follows from screen to screen.
 static AWARE: AtomicU32 = AtomicU32::new(99);
@@ -119,6 +134,9 @@ mod tests {
         // (as the approved picture has it)
         let d = |a: u32, b: u32, s: u32| ((a >> s & 255) as i32 - (b >> s & 255) as i32).abs();
         assert!([0, 8, 16].iter().all(|s| d(l.select, 0x6b3313, *s) < 8), "{:x}", l.select);
+        // what a program leaves to us can be read on what it picked itself, and the other way round; what it picked both of stays as it is
+        let l2 = made("");
+        assert_eq!([readable(&l2, l2.text, 0xcddef5), readable(&l2, 0, l2.page), readable(&l2, l2.text, l2.page), readable(&l2, 0, 0xffffff), readable(&l2, 0x101010, 0x202020)], [LIGHT.text, l2.text, l2.text, 0, 0x101010]);
         let l = made(r##"{"surface":"#ffffff","primary_container":"#0078d7"}"##);
         assert!(!l.dark && l.on_accent == 0xffffff && l.accent == 0x0078d7);
     }

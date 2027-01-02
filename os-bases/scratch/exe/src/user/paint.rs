@@ -43,6 +43,12 @@ pub fn invalidate(h: usize, r: Option<&[Rect]>, erase: bool, kids: Option<bool>)
     let mut threads = Vec::new();
     us(|u| {
         let mut todo = vec![(h, r.map(|r| r.to_vec()))];
+        // (what lies over it is painted again too, or it would be gone)
+        if let Some((w, p)) = u.wins.get(&h).filter(|w| w.child() && w.style & WS_CLIPSIBLINGS == 0).and_then(|w| Some((w, u.wins.get(&w.parent)?))) {
+            let o = (w.rect.l + w.inner.l, w.rect.t + w.inner.t);
+            let mine: Region = match r { Some(r) => r.iter().map(|r| r.moved(o.0, o.1)).collect(), None => region::of(w.rect) };
+            for k in p.kids.iter().skip_while(|k| **k != h).skip(1) { let Some(c) = u.wins.get(k).filter(|c| c.style & WS_VISIBLE != 0) else { continue }; let hit: Region = mine.iter().filter(|r| !r.and(&c.rect).empty()).map(|r| r.moved(-c.rect.l - c.inner.l, -c.rect.t - c.inner.t)).collect(); if !hit.is_empty() { todo.push((*k, Some(hit))); } }
+        }
         while let Some((h, r)) = todo.pop() {
             let Some(w) = u.wins.get_mut(&h) else { continue };
             if w.style & WS_VISIBLE == 0 { continue }
@@ -120,6 +126,7 @@ pub unsafe fn draw_frame(h: usize) {
 }
 /// What an edit box or a list is filled with: its window may have a wish.
 pub unsafe fn field_color(h: usize) -> u32 {
+    if let Some(c) = super::rich::ground(h) { return c }
     let d = gdi::window_dc(h, false, Some(Vec::new()), false);
     let p = w(h, |w| w.parent).unwrap_or(0);
     let (style, edit) = (w(h, |w| w.style).unwrap_or(0), class_is(h, "Edit"));
@@ -218,7 +225,10 @@ pub fn text_in(dc: usize, t: &str, r: &mut Rect, f: u32) -> i32 {
             let y = top + i as i32 * high;
             if f & FREE == 0 && y >= r.b && i > 0 { break }
             let within = (f & FREE == 0).then_some(&*r);
-            if !clear { let b = Rect::new(x, y, x + n, y + font.height()); s.solid(within.map_or(b, |w| b.and(w)), paper); }
+            let b = Rect::new(x, y, x + n, y + font.height());
+            let b = within.map_or(b, |w| b.and(w));
+            if !clear { s.solid(b, paper); }
+            let ink = look::ink_on(s, b, ink, (!clear).then_some(paper));
             for (u, at) in &v { font.draw(s, x + at, y + font.up, &font.laid(u, 0), ink, within); }
             let count = l.chars().count();
             if let Some(k) = under.filter(|k| *k >= before && *k < before + count && f & HIDE == 0 && input::cues()) {
@@ -238,7 +248,8 @@ pub fn text_in(dc: usize, t: &str, r: &mut Rect, f: u32) -> i32 {
 unsafe fn part(dc: usize, r: &Rect, kind: u32, state: u32) {
     let l = look::look();
     let (off, down) = (state & 0x100 != 0, state & 0x200 != 0);
-    gdi::on(dc, |_, s| {
+    gdi::on(dc, |c, s| {
+        let r = &r.moved(c.shift().x, c.shift().y);
         let ink = if off { l.dim } else { l.text };
         match kind {
             4 => match state & 0x1f { 0x10 => s.round(r.inner(1, 1), r.h() as f32 / 2.0, Some(if down { l.button_hot } else { l.button }), None), 4 | 8 => super::button::ring(s, *r, state & 0x400 != 0, off), _ => super::button::tick(s, *r, (state & 0x400 != 0) as u32, off) },

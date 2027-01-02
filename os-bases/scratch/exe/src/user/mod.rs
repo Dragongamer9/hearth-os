@@ -25,8 +25,11 @@ pub mod misc;
 pub mod msg;
 pub mod n;
 pub mod paint;
+pub mod peers;
 pub mod raw;
+pub mod rebar;
 pub mod res;
+pub mod rich;
 pub mod scroll;
 pub mod tabs;
 pub mod toolbar;
@@ -120,11 +123,15 @@ impl User {
     pub fn rect_of(&self, h: usize) -> Rect { let Some(w) = self.wins.get(&h) else { return Rect::default() }; if w.child() { let o = self.origin(w.parent); w.rect.moved(o.x, o.y) } else { w.rect } }
     pub fn seen(&self, h: usize) -> bool { let mut h = h; while let Some(w) = self.wins.get(&h) { if w.style & WS_VISIBLE == 0 { return false } if !w.child() { return true } h = w.parent; } false }
     /// It and everything in it, front ones last.
-    pub fn tree(&self, h: usize, out: &mut Vec<usize>) { if let Some(w) = self.wins.get(&h) { out.push(h); for k in w.kids.iter().rev() { self.tree(*k, out); } } }
+    /// Whether it, or what it's in, isn't to be drawn for now.
+    pub fn muted(&self, mut h: usize) -> bool { while let Some(w) = self.wins.get(&h) { if w.mute { return true } if !w.child() { return false } h = w.parent; } false }
+    /// A window and all in it, in the order they're painted: where two lie over each other, what was made later is what's seen (an installer's page over the
+    /// strip that the other pages have at the top).
+    pub fn tree(&self, h: usize, out: &mut Vec<usize>) { if let Some(w) = self.wins.get(&h) { out.push(h); for k in &w.kids { self.tree(*k, out); } } }
 }
 /// Which of our own kinds of window a procedure belongs to.
 pub fn class_with(proc: Proc) -> Option<String> { us(|u| u.classes.iter().find(|c| c.ours && c.proc == proc).map(|c| c.name.clone())) }
-pub fn class_is(h: usize, name: &str) -> bool { w(h, |w| w.class.ours && w.class.name == name).unwrap_or(false) }
+pub fn class_is(h: usize, name: &str) -> bool { w(h, |w| w.class.ours && (w.class.name == name || name == "Edit" && rich::is(&w.class.name))).unwrap_or(false) }
 pub fn seen(h: usize) -> bool { us(|u| u.seen(h)) }
 
 /// How much of a window its frame takes on each side: left, top, right, bottom. The title bar is the desktop's, but it counts.
@@ -158,6 +165,7 @@ fn standard() {
         ours("Button", CS_VREDRAW | CS_HREDRAW, button::button as *const () as usize, 8, 0, 32512);
         ours("Static", CS_VREDRAW | CS_HREDRAW, button::stat as *const () as usize, 8, 0, 32512);
         ours("Edit", 0, edit::edit as *const () as usize, 8, 0, 32513);
+        for n in rich::NAMES { ours(n, 0, rich::rich as *const () as usize, 8, 0, 32513); }
         ours("ListBox", 0, list::list as *const () as usize, 8, 0, 32512);
         ours("ComboLBox", 0, list::list as *const () as usize, 8, 0, 32512);
         ours("ComboBox", CS_VREDRAW | CS_HREDRAW, combo::combo as *const () as usize, 8, 0, 32512);
@@ -175,12 +183,23 @@ pub struct Create { pub ex: u32, pub class: Named, pub text: Vec<u16>, pub style
 pub struct Cs { pub with: usize, pub inst: usize, pub menu: usize, pub parent: usize, pub h: i32, pub w: i32, pub y: i32, pub x: i32, pub style: u32, pub text: *const u16, pub class: *const u16, pub ex: u32 }
 pub const DEFAULT: i32 = i32::MIN;
 
+static SAID: Lock<Vec<&str>> = Lock::new(Vec::new());
+static OPENED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Whether a kind of window was missing, and nothing was ever seen of the program.
+pub fn unseen() -> bool { !OPENED.load(std::sync::atomic::Ordering::SeqCst) && !SAID.lock().is_empty() }
+/// Windows' own kinds of window that aren't here yet: said by name, as a function would be. Most programs end without a word when they don't get one.
+fn not_yet(n: &Named) {
+    const ALL: &[&str] = &["SysListView32", "SysHeader32", "SysTabControl32", "ToolbarWindow32", "ComboBoxEx32", "SysDateTimePick32", "SysMonthCal32", "SysAnimate32", "SysIPAddress32", "SysPager", "NativeFontCtl", "SysLink", "msctls_hotkey32", "MDIClient"];
+    let Named::Text(t) = n else { return };
+    if let Some(k) = ALL.iter().find(|k| k.eq_ignore_ascii_case(t)) { let mut s = SAID.lock(); if !s.contains(k) { s.push(k); eprintln!("The program asked for something our runner doesn't have yet: {k} (a kind of window)"); } }
+}
+
 pub unsafe fn create(mut c: Create) -> usize {
-    let Some(class) = class_named(&c.class, c.inst) else { set_error(1407); return 0 };
+    let Some(class) = class_named(&c.class, c.inst) else { not_yet(&c.class); set_error(1407); return 0 };
     let child = c.style & (WS_CHILD | WS_POPUP) == WS_CHILD;
     if child && !w(c.parent, |_| ()).is_some() { set_error(if c.parent == 0 { 1406 } else { 1400 }); return 0 }
     // (a box to type in or a list with a thin line gets the same one as with a deep edge)
-    if class.ours && child && matches!(class.name.as_str(), "Edit" | "ListBox") && c.style & WS_BORDER != 0 { c.style &= !WS_BORDER; c.ex |= WS_EX_CLIENTEDGE; }
+    if class.ours && child && (rich::is(&class.name) || matches!(class.name.as_str(), "Edit" | "ListBox")) && c.style & WS_BORDER != 0 { c.style &= !WS_BORDER; c.ex |= WS_EX_CLIENTEDGE; }
     // (and a field with a list draws its line itself)
     if class.ours && class.name == "ComboBox" { c.ex &= !(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE); }
     let (sw, sh) = look::screen();
@@ -194,9 +213,12 @@ pub unsafe fn create(mut c: Create) -> usize {
     let menu = if !child && c.menu == 0 && class.menu != Named::None { menu::load(class.inst, &class.menu) } else { c.menu };
     let r = Rect::new(c.x, c.y, c.x + c.w.max(0), c.y + c.h.max(0));
     let style = c.style & !WS_VISIBLE;
+    let own = peers::number();
     let h = us(|u| {
-        u.next += 4;
-        let h = u.next;
+        // (the upper half says which program it is, see peers.rs; after sixteen thousand windows the numbers of ones that are gone are used again)
+        u.next = (u.next & 0xffff).max(0x10);
+        loop { u.next = if u.next >= 0xfffc { 0x14 } else { u.next + 4 }; if !u.wins.contains_key(&(own << 16 | u.next)) { break } }
+        let h = own << 16 | u.next;
         u.wins.insert(h, Win { class: class.clone(), thread: me(), proc: class.proc, wide: class.wide, parent: if child { c.parent } else { 0 }, owner, kids: Vec::new(), rect: r, inner: Rect::size(r.w(), r.h()), style, ex: c.ex, id: menu, text: Vec::new(), user: 0, extra: vec![0; class.extra + 8], inst: c.inst, icon: [0; 2], props: Vec::new(), bars: [Bar { max: 100, ..Bar::default() }; 2], stale: Vec::new(), erase: true, frame: true, mute: false, shape: None, top: None, cap: 0, open: false, popup: false, normal: r, first: true, last_focus: 0, dying: false, result: 0, help: 0 });
         if child { if let Some(p) = u.wins.get_mut(&c.parent) { p.kids.push(h); } } else { u.tops.insert(0, h); }
         h
@@ -308,7 +330,7 @@ pub unsafe fn place(h: usize, after: usize, x: i32, y: i32, cx: i32, cy: i32, fl
         if !child { limits_told(h); let f = w(h, |w| w.cap > 0).unwrap_or(false); if p.flags & SWP_FRAMECHANGED != 0 { desk::tell(Do::Framed(h, f)); } }
     } else if child && moved && visible { paint::spoil(h, None, true); w(h, |w| w.frame = true); }
     if p.flags & SWP_NOZORDER == 0 && child && visible { paint::spoil(h, None, true); w(h, |w| w.frame = true); }
-    if !child && (sized || moved) && w(h, |w| w.open && w.popup).unwrap_or(false) { open(h); }
+    if !child && (sized || moved) && w(h, |w| w.is(WS_VISIBLE) && (w.popup || !w.open)).unwrap_or(false) { open(h); }
     if p.flags & SWP_SHOWWINDOW != 0 { reveal(h); }
     if p.flags & SWP_HIDEWINDOW != 0 { conceal(h); }
     if p.flags & SWP_NOACTIVATE == 0 && !child && p.flags & SWP_HIDEWINDOW == 0 && seen(h) { input::activate(h, false); }
@@ -343,6 +365,8 @@ fn open(h: usize) {
     let Some((top, kind)) = us(|u| {
         let w = u.wins.get(&h)?;
         let top = w.top.clone()?;
+        // (one without any size is only there to own others, as Delphi's programs have it: nobody could see it. It's opened when it gets one)
+        if w.rect.w() <= 0 || w.rect.h() - w.cap <= 0 { return None }
         let framed = w.cap > 0;
         // A window without a title bar that belongs to another is a menu, a list or a tip: it hangs on that one.
         let on = Some(w.owner).filter(|o| u.wins.get(o).is_some_and(|w| w.open)).or_else(|| Some(u.active).filter(|a| *a != h && u.wins.get(a).is_some_and(|w| w.open))).or_else(|| u.tops.iter().copied().find(|t| *t != h && u.wins[t].open));
@@ -363,13 +387,14 @@ fn open(h: usize) {
         w.popup = popup;
         Some((top, kind))
     }) else { return };
+    OPENED.store(true, std::sync::atomic::Ordering::SeqCst);
     desk::tell(Do::Open(top, kind));
     desk::stirred();
     limits_told(h);
 }
 unsafe fn reveal(h: usize) {
     if w(h, |w| { let was = w.is(WS_VISIBLE); w.style |= WS_VISIBLE; was }).unwrap_or(true) { return }
-    w(h, |w| w.frame = true);
+    w(h, |w| (w.frame, w.mute) = (true, false));
     paint::spoil(h, None, true);
     if w(h, |w| !w.child()).unwrap_or(false) { open(h); }
 }
@@ -393,6 +418,8 @@ pub unsafe fn show(h: usize, how: i32) -> bool {
         return was
     }
     if how == 2 || how == 6 || how == 7 { if was { desk::tell(Do::Small(h)); } else { w(h, |w| w.style |= WS_MINIMIZE); reveal(h); desk::tell(Do::Small(h)); w(h, |w| w.style &= !WS_MINIMIZE); } return was }
+    // (one that wasn't to be drawn for a while is, from the moment it's shown: Windows has one switch for both)
+    if w(h, |w| std::mem::take(&mut w.mute)).unwrap_or(false) { paint::spoil(h, None, true); }
     let big = how == 3;
     if !child && big != (style & WS_MAXIMIZE != 0) && (big || matches!(how, 1 | 9)) {
         w(h, |w| if big { w.style |= WS_MAXIMIZE } else { w.style &= !WS_MAXIMIZE });
@@ -428,5 +455,5 @@ pub unsafe fn sized(h: usize, cw: i32, ch: i32, serial: u32, states: u32) {
 pub fn title_changed(h: usize) { if let Some(t) = w(h, |w| (w.open && !w.popup).then(|| String::from_utf16_lossy(&w.text))).flatten() { desk::tell(Do::Title(h, t)); } }
 
 /// Every function here, by name.
-pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| toolbar::find(name)).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)).or_else(|| drop::find(name)) }
-pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| toolbar::sig(name)).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)).or_else(|| drop::sig(name)) }
+pub fn find(name: &str) -> Option<usize> { misc::lookup(name).or_else(|| toolbar::find(name)).or_else(|| hold::find(name)).or_else(|| raw::find(name)).or_else(|| convert::find(name)).or_else(|| msg::find(name)).or_else(|| paint::find(name)).or_else(|| input::find(name)).or_else(|| dialog::find(name)).or_else(|| dialog::props::find(name)).or_else(|| menu::find(name)).or_else(|| res::find(name)).or_else(|| scroll::find(name)).or_else(|| clip::find(name)).or_else(|| combo::find(name)).or_else(|| images::find(name)).or_else(|| drop::find(name)).or_else(|| layer::find(name)).or_else(|| tray::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { misc::sig(name).or_else(|| toolbar::sig(name)).or_else(|| hold::sig(name)).or_else(|| raw::sig(name)).or_else(|| convert::sig(name)).or_else(|| msg::sig(name)).or_else(|| paint::sig(name)).or_else(|| input::sig(name)).or_else(|| dialog::sig(name)).or_else(|| dialog::props::sig(name)).or_else(|| menu::sig(name)).or_else(|| res::sig(name)).or_else(|| scroll::sig(name)).or_else(|| clip::sig(name)).or_else(|| combo::sig(name)).or_else(|| images::sig(name)).or_else(|| drop::sig(name)).or_else(|| layer::sig(name)).or_else(|| tray::sig(name)) }

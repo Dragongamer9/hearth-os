@@ -1,6 +1,6 @@
 """Windows programs on Brackhorn's own desktop, used as a person does: their place on the bar, their title bars, moving and snapping them, the desktop's
 own window to save, copying and pasting, windows to see through, and icons beside the clock. lumen.py RUNNER FOLDER OUT"""
-import os, re, socket, subprocess, threading, time
+import glob, os, re, shlex, shutil, socket, subprocess, threading, time
 
 from lumen_desk import check, desk, drag, end, env, home, one, out, portal, runner, said, shot, start, until, windows, x
 
@@ -214,4 +214,67 @@ if place:
     time.sleep(3)
     shot("lumen-tray-gone")
 i.kill()
+
+
+def entries(name):
+    """What's in Start with that name: the file, and the words it's started with."""
+    for f in sorted(glob.glob(f"{home}/.local/share/applications/brackhorn-windows-*.desktop")):
+        t = open(f).read()
+        if re.search(rf"^Name={re.escape(name)}\b", t, re.M):
+            return t, [a for a in shlex.split(re.search(r"^Exec=(.*)$", t, re.M)[1]) if a != "%f"]
+    return None
+
+
+def installed(exe, name, most=16):
+    """A double click on an installer, and Enter on every page: the way a person puts a program in."""
+    if not os.path.exists(f"{home}/Downloads/{exe}"):
+        return None
+    k = start(exe, "brackhorn-programs", f"{home}/Downloads/{exe}")
+    if not one("", "Install this program?", 20):
+        check(f"{exe}: it's asked about", False, (windows(), said(exe)[-400:]))
+        k.kill()
+        return None
+    time.sleep(4)
+    shot(f"start-{exe}-asks")
+    x("key", "Return")
+    until(lambda: windows("brackhorn-windows"), 20)
+    for i in range(most):
+        if entries(name) or k.poll() is not None:
+            break
+        if windows("brackhorn-windows"):
+            shot(f"start-{exe}-{i}")
+            x("key", "Return")
+        time.sleep(1)
+    got = until(lambda: entries(name), 15)
+    logs = "".join(open(f, errors="replace").read()[-500:] for f in glob.glob(f"{home}/.local/share/brackhorn/windows/*.log"))
+    check(f"{exe}: {name} is in Start", got, ([os.path.basename(f) for f in glob.glob(f"{home}/.local/share/applications/*")], windows(), said(exe)[-300:], logs[-700:]))
+    time.sleep(1)
+    for v in windows("brackhorn-windows"):
+        r = v["rect"]
+        if r:
+            x("mousemove", r[0] + r[2] - 20, r[1] + 15, "click", 1)
+            time.sleep(0.5)
+    return got
+
+
+for exe, name, title in (("putty-setup.exe", "PuTTY", "PuTTY Configuration"), ("nsis-setup.exe", "NSIS", "NSIS"), ("7z-setup.exe", "7-Zip File Manager", "")):
+    got = installed(exe, name)
+    if not got:
+        continue
+    print(got[0])
+    check(f"{name}: Start opens it through brackhorn-programs", "brackhorn-programs" in got[1][0] and "--run" in got[1], got[1])
+    k = start(f"run-{exe}", *got[1])
+    # (one that doesn't run yet says so in a window: that's an answer too)
+    v = until(lambda: next((v for v in windows() if v["rect"] and (title and title in v["title"] or not title and re.search("7-Zip", v["title"]))), None), 20)
+    shot(f"start-{exe}-used")
+    check(f"{name}: and {'it is there' if title else 'something comes'}", v, (windows(), said(f"run-{exe}")[-400:]))
+    if v:
+        print(name, "→", v["title"])
+        x("mousemove", v["rect"][0] + v["rect"][2] - 20, v["rect"][1] + 15, "click", 1)
+    else:
+        for v in windows("brackhorn-programs"):
+            x("key", "Escape")
+    check(f"{name}: and it ends", until(lambda: k.poll() is not None, 10), windows())
+for f in glob.glob(f"{home}/.local/share/brackhorn/windows/*.log"):
+    shutil.copy(f, f"{out}/start-{os.path.basename(f)}.txt")
 end(p, q, files)

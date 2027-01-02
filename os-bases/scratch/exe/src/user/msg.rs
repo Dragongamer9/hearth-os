@@ -58,7 +58,7 @@ pub fn window_gone(h: usize) { let q = mine(); let mut q = q.inner.lock().unwrap
 
 pub fn post(h: usize, m: u32, a: usize, b: isize) -> bool {
     if h == 0xffff { let all = us(|u| u.tops.clone()); for h in all { post(h, m, a, b); } return true }
-    let t = if h == 0 { me() } else { match w(h, |w| w.thread) { Some(t) => t, None => { set_error(1400); return false } } };
+    let t = if h == 0 { me() } else { match w(h, |w| w.thread) { Some(t) => t, None => { if super::peers::post(h, m, a, b) { return true } set_error(1400); return false } } };
     let p = input::cursor();
     queue(t).add(|q| q.posted.push_back(Msg { h, m, a, b, time: now(), x: p.x, y: p.y, ..Msg::default() }));
     true
@@ -78,6 +78,8 @@ pub unsafe fn send_as(wide: bool, h: usize, m: u32, a: usize, b: isize) -> isize
     wait_done(&s, u32::MAX);
     s.result.load(SeqCst)
 }
+/// For a window of ours, from another program: it's sent, and nobody waits for the answer.
+pub fn leave(h: usize, m: u32, a: usize, b: isize) -> bool { let Some(t) = w(h, |w| w.thread) else { return false }; give(t, Arc::new(Sent { h, m, a, b, wide: true, done: AtomicBool::new(false), result: AtomicIsize::new(0), then: 0, with: 0 })); true }
 fn give(t: u32, s: Arc<Sent>) { let q = queue(t); q.waits.fetch_add(1, SeqCst); q.add(|q| q.sent.push_back(s)); }
 /// Until the other thread answered. What's sent to this one meanwhile is done first, or two would wait for each other.
 unsafe fn wait_done(s: &Arc<Sent>, ms: u32) -> bool {
@@ -115,7 +117,7 @@ fn to_paint(only: usize) -> Option<usize> {
             if u.wins[t].thread != me || u.wins[t].style & WS_VISIBLE == 0 { continue }
             let mut all = Vec::new();
             u.tree(*t, &mut all);
-            if let Some(h) = all.into_iter().find(|h| { let w = &u.wins[h]; !w.stale.is_empty() && !w.mute && (only == 0 || *h == only) && u.seen(*h) }) { return Some(h) }
+            if let Some(h) = all.into_iter().find(|h| { let w = &u.wins[h]; !w.stale.is_empty() && !u.muted(*h) && (only == 0 || *h == only) && u.seen(*h) }) { return Some(h) }
         }
         None
     })
@@ -267,7 +269,7 @@ win! {
         1
     }
     fn SendMessageTimeoutA(h: usize, m: u32, a: usize, b: isize, f: u32, ms: u32, r: *mut isize) -> isize { SendMessageTimeoutW(h, m, a, b, f, ms, r) }
-    fn SendNotifyMessageW(h: usize, m: u32, a: usize, b: isize) -> i32 { let Some(t) = w(h, |w| w.thread) else { return 0 }; if t == me() { send(h, m, a, b); } else { give(t, Arc::new(Sent { h, m, a, b, wide: true, done: AtomicBool::new(false), result: AtomicIsize::new(0), then: 0, with: 0 })); } 1 }
+    fn SendNotifyMessageW(h: usize, m: u32, a: usize, b: isize) -> i32 { let Some(t) = w(h, |w| w.thread) else { return super::peers::notify(h, m, a, b) as i32 }; if t == me() { send(h, m, a, b); } else { give(t, Arc::new(Sent { h, m, a, b, wide: true, done: AtomicBool::new(false), result: AtomicIsize::new(0), then: 0, with: 0 })); } 1 }
     fn SendNotifyMessageA(h: usize, m: u32, a: usize, b: isize) -> i32 { SendNotifyMessageW(h, m, a, b) }
     fn PostMessageW(h: usize, m: u32, a: usize, b: isize) -> i32 { post(h, m, a, b) as i32 }
     fn PostMessageA(h: usize, m: u32, a: usize, b: isize) -> i32 { post(h, m, a, b) as i32 }
@@ -356,7 +358,7 @@ win! {
             }
             WM_PAINT => { let mut p = paint::Ps::default(); paint::BeginPaint(h, &mut p); paint::EndPaint(h, &p); 0 }
             WM_PRINT | WM_PRINTCLIENT => 0,
-            WM_SETREDRAW => { let spoiled = w(h, |w| { w.mute = a == 0; !w.stale.is_empty() }).unwrap_or(false); if a != 0 && spoiled { poke(me()); } 0 }
+            WM_SETREDRAW => { let spoiled = w(h, |w| { w.mute = a == 0; !w.stale.is_empty() || !w.kids.is_empty() }).unwrap_or(false); if a != 0 && spoiled { poke(me()); } 0 }
             WM_CLOSE => { super::destroy(h, true); 0 }
             WM_SETTEXT => { let t = if b == 0 { Vec::new() } else { crate::win::w(&wide(b as _)) }; w(h, |w| w.text = t); super::title_changed(h); 1 }
             WM_GETTEXT => { let t = w(h, |w| w.text.clone()).unwrap_or_default(); convert::put_most(&t, b as *mut u16, a, true) }

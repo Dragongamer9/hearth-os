@@ -6,10 +6,11 @@ use crate::{gdi::{self, draw::swap, region::Rect}, win::*};
 #[derive(Clone, Default)]
 struct Node { id: usize, parent: usize, text: Option<String>, state: u32, image: i32, chosen: i32, more: i32, data: usize, kids: Vec<usize> }
 #[derive(Default)]
-struct Tree { all: std::collections::HashMap<usize, Node>, root: Vec<usize>, next: usize, cur: usize, top: i32, font: usize, row: i32, indent: i32, images: usize, back: u32, ink: u32, drop: usize }
+struct Tree { all: std::collections::HashMap<usize, Node>, root: Vec<usize>, next: usize, cur: usize, top: i32, font: usize, row: i32, indent: i32, images: usize, marks: usize, back: u32, ink: u32, drop: usize }
 static ALL: Kept<Tree> = Kept::new();
 const PICKED: u32 = 2; const BOLD: u32 = 0x10; const OPEN: u32 = 0x20; const WAS_OPEN: u32 = 0x40;
 const NONE: u32 = u32::MAX;
+const BOXES: u32 = 0x100; // (TVS_CHECKBOXES: the tree looks after the checks itself)
 
 impl Tree {
     fn kids(&self, h: usize) -> &[usize] { if h == 0 { &self.root } else { self.all.get(&h).map_or(&[], |n| &n.kids) } }
@@ -19,13 +20,14 @@ impl Tree {
     fn beside(&self, h: usize, by: isize) -> usize { let Some(n) = self.all.get(&h) else { return 0 }; let l = self.kids(n.parent); l.iter().position(|k| *k == h).and_then(|i| i.checked_add_signed(by)).and_then(|i| l.get(i)).copied().unwrap_or(0) }
 }
 fn style(h: usize) -> u32 { w(h, |w| w.style).unwrap_or(0) }
-/// Where a row's parts begin: what opens it, its picture, its text.
-fn across(h: usize, deep: i32) -> (i32, i32, i32) {
+/// Where a row's parts begin: what opens it, its mark (a check, mostly), its picture, its text.
+fn across(h: usize, deep: i32) -> (i32, i32, i32, i32) {
     let s = style(h);
-    let (ind, im) = ALL.with(h, |t| (t.indent, t.images)).unwrap_or_default();
+    let (ind, im, marks) = ALL.with(h, |t| (t.indent, t.images, t.marks)).unwrap_or_default();
     let has = s & 5 == 5 || s & 1 != 0 && deep > 0;
     let x = look::scaled(4) + (deep + has as i32) * ind;
-    (x - ind, x, x + if im != 0 { images::size(im).0 + look::scaled(5) } else { 0 })
+    let m = x + if marks != 0 { images::size(marks).0 + look::scaled(4) } else if s & BOXES != 0 { look::scaled(22) } else { 0 };
+    (x - ind, x, m, m + if im != 0 { images::size(im).0 + look::scaled(5) } else { 0 })
 }
 fn text_of(h: usize, n: &Node) -> String { match &n.text { Some(t) => t.clone(), None => unsafe { asked(h, n, 1).0 } } }
 /// What the program keeps itself is asked for (TVN_GETDISPINFO).
@@ -58,7 +60,7 @@ unsafe fn settle(h: usize) {
 }
 unsafe fn measure(h: usize) { let font = ALL.with(h, |t| t.font).unwrap_or(0); let f = if font == 0 { look::ui_font() } else { gdi::font(font) }; ALL.with(h, |t| { t.row = (f.height() + look::scaled(8)).max(if t.images != 0 { images::size(t.images).1 + look::scaled(4) } else { 0 }); t.indent = look::scaled(19); }); }
 unsafe fn draw(h: usize) {
-    let Some((rows, top, row, font, im, cur, back, ink, drop)) = ALL.with(h, |t| (t.rows(), t.top, t.row, t.font, t.images, t.cur, t.back, t.ink, t.drop)) else { return };
+    let Some((rows, top, row, font, im, marks, cur, back, ink, drop)) = ALL.with(h, |t| (t.rows(), t.top, t.row, t.font, t.images, t.marks, t.cur, t.back, t.ink, t.drop)) else { return };
     let (s, focus, l) = (style(h), us(|u| u.focus) == h, look::look());
     painted(h, font, WM_CTLCOLORLISTBOX, false, |d, sf, r, _| {
         sf.solid(r, if back == NONE { l.field } else { swap(back) });
@@ -67,13 +69,15 @@ unsafe fn draw(h: usize) {
             let y = (i as i32 - top) * row;
             if y >= r.b { break }
             let Some(n) = ALL.with(h, |t| t.all.get(k).cloned()).flatten() else { continue };
-            let (a, b, c) = across(h, *deep);
+            let (a, k0, b, c) = across(h, *deep);
             let t = crate::win::w(&text_of(h, &n));
             let on = *k == cur || *k == drop;
             let x1 = (c + f.width(&t) + look::scaled(8)).min(r.r - look::scaled(3)).max(c + 1);
             if on && (focus || s & 0x20 != 0 || *k == drop) { sf.round(Rect::new(c - look::scaled(6), y + 1, if s & 0x1000 != 0 { r.r - look::scaled(3) } else { x1 }, y + row - 1), look::fine(5.0), Some(l.select), None); }
             else if on { sf.round(Rect::new(c - look::scaled(6), y + 1, x1, y + row - 1), look::fine(5.0), Some(l.hot), None); }
-            if s & 1 != 0 && a >= 0 && (n.more > 0 || !n.kids.is_empty()) { look::chevron(sf, Rect::new(a, y, b - look::scaled(4), y + row), if n.state & OPEN != 0 { 0 } else { 3 }, l.dim); }
+            if s & 1 != 0 && a >= 0 && (n.more > 0 || !n.kids.is_empty()) { look::chevron(sf, Rect::new(a, y, k0 - look::scaled(4), y + row), if n.state & OPEN != 0 { 0 } else { 3 }, l.dim); }
+            let mark = n.state >> 12 & 15;
+            if mark != 0 { if marks != 0 { let (_, ih) = images::size(marks); images::paint(sf, marks, mark as i32, k0, y + (row - ih) / 2, false); } else if s & BOXES != 0 { let z = look::scaled(16); super::button::tick(sf, Rect::new(k0, y + (row - z) / 2, k0 + z, y + (row + z) / 2), (mark == 2) as u32, s & WS_DISABLED != 0); } }
             if im != 0 { let (_, ih) = images::size(im); let p = if on { n.chosen } else { n.image }; let p = if p == -1 { asked(h, &n, 2).1 } else { p }; images::paint(sf, im, p, b, y + (row - ih) / 2, false); }
             let col = if on && focus { l.on_select } else if ink != NONE { swap(ink) } else { l.text };
             let fb;
@@ -82,15 +86,17 @@ unsafe fn draw(h: usize) {
         }
     })
 }
-/// Which row a point is on, and on what of it: 2 picture, 4 text, 0x10 what opens it, 0x20 right of it, 8 left of it.
+/// Which row a point is on, and on what of it: 2 picture, 0x40 mark, 4 text, 0x10 what opens it, 0x20 right of it, 8 left of it.
 fn hit(h: usize, x: i32, y: i32) -> (usize, u32) {
     let Some((k, deep, font, more)) = ALL.with(h, |t| { let i = y.div_euclid(t.row.max(1)) + t.top; t.rows().get(i.max(0) as usize).filter(|_| y >= 0).map(|r| (r.0, r.1, t.font, t.all[&r.0].more > 0 || !t.all[&r.0].kids.is_empty())) }).flatten() else { return (0, 1) };
-    let (a, b, c) = across(h, deep);
+    let (a, k0, b, c) = across(h, deep);
     let n = ALL.with(h, |t| t.all.get(&k).cloned()).flatten().unwrap_or_default();
     let f = if font == 0 { look::ui_font() } else { gdi::font(font) };
     let e = c + f.width(&crate::win::w(&text_of(h, &n)));
-    (k, if x >= a && x < b && style(h) & 1 != 0 && more { 0x10 } else if x < b { 8 } else if x < c { 2 } else if x <= e + look::scaled(6) { 4 } else { 0x20 })
+    (k, if x >= a && x < k0 && style(h) & 1 != 0 && more { 0x10 } else if x < k0 { 8 } else if x < b { 0x40 } else if x < c { 2 } else if x <= e + look::scaled(6) { 4 } else { 0x20 })
 }
+/// A check that's the tree's own: on, or off.
+unsafe fn turn(h: usize, k: usize) { ALL.with(h, |t| if let Some(n) = t.all.get_mut(&k) { let was = n.state >> 12 & 15; n.state = n.state & !0xf000 | if was == 2 { 0x1000 } else { 0x2000 }; }); paint::again(h); }
 unsafe fn pick(h: usize, k: usize, how: u32) -> bool {
     let get = |k: usize| ALL.with(h, |t| t.all.get(&k).cloned()).flatten();
     let cur = ALL.with(h, |t| t.cur).unwrap_or(0);
@@ -164,6 +170,7 @@ pub unsafe extern "win64" fn tree(h: usize, m: u32, a: usize, b: isize) -> isize
             let (k, on) = hit(h, p.x, p.y);
             if on == 0x10 { open(h, k, 3); return 0 }
             if tell(h, if m == WM_LBUTTONDOWN { -2 } else { -3 }, &[]) != 0 { return 0 }
+            if on == 0x40 && s & BOXES != 0 && ALL.with(h, |t| t.marks) == Some(0) { turn(h, k); return 0 }
             if k != 0 && (on & 6 != 0 || s & 0x1000 != 0) { if m == WM_LBUTTONDBLCLK { open(h, k, 3); } else { pick(h, k, 1); } }
             0
         }
@@ -183,12 +190,14 @@ pub unsafe extern "win64" fn tree(h: usize, m: u32, a: usize, b: isize) -> isize
             if let Some(r) = rows.get(to.clamp(0, rows.len().max(1) as i32 - 1) as usize) { pick(h, r.0, 2); }
             0
         }
+        WM_CHAR if a == 32 && s & BOXES != 0 && cur != 0 => { turn(h, cur); 0 }
         WM_CHAR => { let Some(c) = char::from_u32(a as u32).filter(|c| !c.is_control() && *c != ' ') else { if a == 13 { tell(h, -4, &[]); } return 0 }; let low = c.to_lowercase().to_string(); let rows = ALL.with(h, |t| t.rows()).unwrap_or_default(); let at = rows.iter().position(|r| r.0 == cur).unwrap_or(0); for i in 1..=rows.len() { let k = rows[(at + i) % rows.len()].0; let n = ALL.with(h, |t| t.all.get(&k).cloned()).flatten().unwrap_or_default(); if text_of(h, &n).to_lowercase().starts_with(&low) { pick(h, k, 2); break } } 0 }
         0x1100 | 0x1132 => {
             let (parent, after) = (*(b as *const usize), *(b as *const usize).add(1));
             let parent = if parent == (-0x10000isize) as usize { 0 } else { parent };
             let mut n = Node { more: 0, ..Node::default() };
             from(&mut n, (b as usize + 16) as _, m == 0x1132);
+            if s & BOXES != 0 && n.state & 0xf000 == 0 { n.state |= 0x1000; }
             let text = n.text.clone().unwrap_or_default().to_lowercase();
             let id = ALL.with(h, |t| {
                 if parent != 0 && !t.all.contains_key(&parent) { return 0 }
@@ -217,7 +226,7 @@ pub unsafe extern "win64" fn tree(h: usize, m: u32, a: usize, b: isize) -> isize
             let Some((i, deep, row, top, font)) = ALL.with(h, |t| t.rows().iter().position(|r| r.0 == k).map(|i| (i as i32, t.rows()[i].1, t.row, t.top, t.font))).flatten() else { return 0 };
             let r = super::size_of(h, false);
             let y = (i - top) * row;
-            let c = across(h, deep).2;
+            let c = across(h, deep).3;
             let n = ALL.with(h, |t| t.all.get(&k).cloned()).flatten().unwrap_or_default();
             let f = if font == 0 { look::ui_font() } else { gdi::font(font) };
             *(b as *mut Rect) = if a != 0 { Rect::new(c - look::scaled(3), y, c + f.width(&crate::win::w(&text_of(h, &n))) + look::scaled(3), y + row) } else { Rect::new(0, y, r.r, y + row) };
@@ -226,8 +235,8 @@ pub unsafe extern "win64" fn tree(h: usize, m: u32, a: usize, b: isize) -> isize
         0x1105 => ALL.with(h, |t| t.all.len() as isize).unwrap_or(0),
         0x1106 => ALL.with(h, |t| t.indent as isize).unwrap_or(0),
         0x1107 => { ALL.with(h, |t| t.indent = (a as i32).max(look::scaled(10))); paint::again(h); 0 }
-        0x1108 => ALL.with(h, |t| if a == 0 { t.images as isize } else { 0 }).unwrap_or(0),
-        0x1109 => { if a != 0 { return 0 } let was = ALL.with(h, |t| std::mem::replace(&mut t.images, b as usize)).unwrap_or(0); measure(h); settle(h); was as isize }
+        0x1108 => ALL.with(h, |t| match a { 0 => t.images as isize, 2 => t.marks as isize, _ => 0 }).unwrap_or(0),
+        0x1109 => { if !matches!(a, 0 | 2) { return 0 } let was = ALL.with(h, |t| std::mem::replace(if a == 0 { &mut t.images } else { &mut t.marks }, b as usize)).unwrap_or(0); measure(h); settle(h); was as isize }
         0x110a => ALL.with(h, |t| { let k = b as usize; let rows = || t.rows(); let near = |by: isize| { let r = rows(); r.iter().position(|x| x.0 == k).and_then(|i| i.checked_add_signed(by)).and_then(|i| r.get(i)).map_or(0, |x| x.0) }; (match a { 0 => t.root.first().copied().unwrap_or(0), 1 => t.beside(k, 1), 2 => t.beside(k, -1), 3 => t.all.get(&k).map_or(0, |n| n.parent), 4 => t.kids(if b == -0x10000 { 0 } else { k }).first().copied().unwrap_or(0), 5 => rows().get(t.top as usize).map_or(0, |r| r.0), 6 => near(1), 7 => near(-1), 8 => t.drop, 9 => t.cur, 10 => rows().last().map_or(0, |r| r.0), _ => 0 }) as isize }).unwrap_or(0),
         0x110b => match a & 0xff { 9 => pick(h, b as usize, 0) as isize, 8 => { ALL.with(h, |t| t.drop = b as usize); paint::again(h); 1 } 5 => { ALL.with(h, |t| if let Some(i) = t.rows().iter().position(|r| r.0 == b as usize) { t.top = i as i32; }); settle(h); 1 } _ => 0 },
         0x110c | 0x113e => {

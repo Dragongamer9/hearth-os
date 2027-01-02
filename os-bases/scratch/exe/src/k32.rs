@@ -272,6 +272,7 @@ pub fn command(file: &std::path::Path, line: &str, env: &[(String, String)]) -> 
     let (file, line) = crate::cmd::line_for(file, line).unwrap_or_else(|| (file.into(), line.into()));
     let mut c = std::process::Command::new(std::env::current_exe()?);
     c.arg(&file).args(run::apart(&line).iter().skip(1)).env(run::LINE, &line).env_remove(crate::file::LEFT).env_remove(crate::fds::FDS);
+    if crate::access::next_chief() { c.env(crate::access::CHIEF, "1"); }
     if let Ok(s) = std::env::var("BRACKHORN_SPACE") { c.env("BRACKHORN_SPACE", s); } else { c.env("BRACKHORN_SPACE", path::real("C:\\").parent().unwrap_or(std::path::Path::new("/"))); }
     let good = |k: &str, v: &str| !k.is_empty() && !k.contains(['=', '\0']) && !v.contains('\0');
     // (Linux' own PATH stays what it is. Linux takes no more than 128 KB for one of these, which is four times what Windows takes for all)
@@ -587,6 +588,7 @@ win! {
     fn IsWow64Process(h: Handle, r: *mut i32) -> i32 { *r = 0; 1 }
     fn GetActiveProcessorCount(g: u16) -> u32 { std::thread::available_parallelism().map_or(1, |n| n.get() as u32) }
     fn GetProcessAffinityMask(h: Handle, a: *mut usize, b: *mut usize) -> i32 { let n = std::thread::available_parallelism().map_or(1, |n| n.get()).min(63); *a = (1 << n) - 1; *b = *a; 1 }
+    fn GetComputerNameA(to: *mut u8, n: *mut u32) -> i32 { let v = env_get("COMPUTERNAME").unwrap_or_default(); let r = put(v.as_bytes(), to, *n as usize); *n = r; (r as usize == v.len()) as i32 }
     fn GetComputerNameW(to: *mut u16, n: *mut u32) -> i32 { let v = w(&env_get("COMPUTERNAME").unwrap_or_default()); let r = put(&v, to, *n as usize); *n = r; (r as usize == v.len()) as i32 }
     fn GetSystemDirectoryW(to: *mut u16, n: u32) -> u32 { put(&w("C:\\Windows\\System32"), to, n as usize) }
     fn GetSystemDirectoryA(to: *mut u8, n: u32) -> u32 { put(b"C:\\Windows\\System32", to, n as usize) }
@@ -634,6 +636,7 @@ win! {
     fn LCMapStringEx(l: *const u16, f: u32, a: *const u16, n: i32, to: *mut u16, room: i32, x: usize, y: usize, z: usize) -> i32 { LCMapStringW(0, f, a, n, to, room) }
     fn GetStringTypeW(k: u32, a: *const u16, n: i32, to: *mut u16) -> i32 { for i in 0..len_of(a, n) { *to.add(i) = if k == 1 { kinds(*a.add(i)) } else { 0 }; } 1 }
     fn GetUserDefaultLCID() -> u32 { 0x409 }
+    fn SetHandleCount(n: u32) -> u32 { n }
     fn GetSystemDefaultLCID() -> u32 { 0x409 }
     fn GetUserDefaultLangID() -> u16 { 0x409 }
     fn GetUserDefaultUILanguage() -> u16 { 0x409 }

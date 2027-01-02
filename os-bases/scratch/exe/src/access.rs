@@ -1,4 +1,6 @@
-//! advapi32's part about who you are and what you may do. A program runs as you, without an administrator's rights, and is told just that.
+//! advapi32's part about who you are and what you may do. A program runs as you, without an administrator's rights, and is told just that. One that says in its
+//! manifest that it's for an administrator (installers, mostly) is told it's run by one, and so is what it starts: all of its C: and its registry are its own,
+//! so there it may do everything an administrator may. Over the PC itself it gets no more than any other.
 
 use std::sync::OnceLock;
 
@@ -17,7 +19,19 @@ fn me() -> &'static Vec<u8> {
     })
 }
 /// The groups everybody who uses a PC at its own screen is in.
-fn groups() -> Vec<Vec<u8>> { vec![sid(1, &[0]), sid(5, &[32, 545]), sid(5, &[4]), sid(5, &[11]), sid(2, &[0])] }
+fn groups() -> Vec<Vec<u8>> { let mut v = vec![sid(1, &[0]), sid(5, &[32, 545]), sid(5, &[4]), sid(5, &[11]), sid(2, &[0])]; if chief() { v.push(sid(5, &[32, 544])); } v }
+/// Said to what it starts, as on Windows.
+pub const CHIEF: &str = "BRACKHORN_ADMIN";
+/// Whether this one is run as an administrator: it asks for it, or who started it was.
+pub fn chief() -> bool {
+    static C: OnceLock<bool> = OnceLock::new();
+    *C.get_or_init(|| std::env::var_os(CHIEF).is_some() || wants(&crate::user::res::manifest()))
+}
+thread_local! { static RAISED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+/// Starts something as an administrator: what a program means with "runas" (Inno Setup's installers start themselves again that way).
+pub fn raised<T>(on: bool, f: impl FnOnce() -> T) -> T { let was = RAISED.replace(on); let r = f(); RAISED.set(was); r }
+pub fn next_chief() -> bool { RAISED.get() || chief() }
+fn wants(manifest: &str) -> bool { manifest.split("requestedExecutionLevel").nth(1).and_then(|r| r.split("level=").nth(1)).map(|r| r.trim_start_matches(['"', '\''])).is_some_and(|r| r.starts_with("requireAdministrator") || r.starts_with("highestAvailable")) }
 unsafe fn sid_at(p: *const u8) -> Option<&'static [u8]> { if p.is_null() || *p != 1 || *p.add(1) > 15 { None } else { Some(std::slice::from_raw_parts(p, 8 + *p.add(1) as usize * 4)) } }
 pub fn said(s: &[u8]) -> String { let who = s[2..8].iter().fold(0u64, |a, b| a << 8 | *b as u64); format!("S-1-{who}{}", s[8..].chunks_exact(4).map(|c| format!("-{}", u32::from_le_bytes(c.try_into().unwrap()))).collect::<String>()) }
 fn read_sid(t: &str) -> Option<Vec<u8>> { match t { "WD" => return Some(sid(1, &[0])), "BA" => return Some(sid(5, &[32, 544])), "BU" => return Some(sid(5, &[32, 545])), "SY" => return Some(sid(5, &[18])), _ => {} } let p: Vec<u32> = t.strip_prefix("S-1-")?.split('-').map(|n| n.parse().ok()).collect::<Option<_>>()?; Some(sid(*p.first()? as u8, &p[1..])) }
@@ -125,13 +139,15 @@ win! {
             facts::TokenOwner => fill(to, room, need, vec![0; long()], vec![(0, me().clone())]),
             facts::TokenPrimaryGroup => fill(to, room, need, vec![0; long()], vec![(0, sid(5, &[32, 545]))]),
             facts::TokenType | facts::TokenSessionId => small(1),
-            facts::TokenElevationType => small(1),
-            facts::TokenElevation | facts::TokenHasRestrictions | facts::TokenVirtualizationAllowed | facts::TokenVirtualizationEnabled | facts::TokenUIAccess | facts::TokenIsAppContainer => small(0),
-            facts::TokenIntegrityLevel => { let mut head = vec![0; 2 * long()]; head[long()] = 0x60; fill(to, room, need, head, vec![(0, sid(16, &[8192]))]) }
+            facts::TokenElevationType => small(if chief() { 2 } else { 1 }),
+            facts::TokenElevation => small(chief() as u32),
+            facts::TokenHasRestrictions | facts::TokenVirtualizationAllowed | facts::TokenVirtualizationEnabled | facts::TokenUIAccess | facts::TokenIsAppContainer => small(0),
+            facts::TokenIntegrityLevel => { let mut head = vec![0; 2 * long()]; head[long()] = 0x60; fill(to, room, need, head, vec![(0, sid(16, &[if chief() { 12288 } else { 8192 }]))]) }
             _ => { set_error(err::PARAMETER); 0 }
         }
     }
-    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; 1 }
+    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; if crate::trace::on() { eprintln!("is it one of {}: {} ({})", said(s), *yes, std::env::var(CHIEF).unwrap_or_default()); } 1 }
+    fn IsUserAnAdmin() -> i32 { chief() as i32 }
     fn LookupPrivilegeValueW(pc: usize, n: *const u16, to: *mut u64) -> i32 { right(&wide(n), to) }
     fn LookupPrivilegeValueA(pc: usize, n: *const u8, to: *mut u64) -> i32 { right(&narrow(n), to) }
     // (it works, and the error says that not all of them were to be had: that's how Windows answers somebody who isn't an administrator)
@@ -192,6 +208,9 @@ thread_local! { static AS: std::cell::Cell<bool> = const { std::cell::Cell::new(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who_asks_for_an_administrator() { assert!(wants("<requestedExecutionLevel level=\"requireAdministrator\" uiAccess=\"false\"/>") && wants("<requestedExecutionLevel uiAccess='false' level='highestAvailable'/>") && !wants("<requestedExecutionLevel level=\"asInvoker\"/>") && !wants("")); }
 
     #[test]
     fn a_sid_is_said_and_read() { let s = sid(5, &[21, 1, 2, 3, 1000]); assert_eq!(said(&s), "S-1-5-21-1-2-3-1000"); assert_eq!(read_sid(&said(&s)), Some(s)); assert_eq!(read_sid("S-1-x"), None); }

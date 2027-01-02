@@ -3,7 +3,7 @@
 
 use std::{path::{Path, PathBuf}, sync::OnceLock};
 
-pub struct Places { home: PathBuf, real_home: PathBuf, pub user: String, space: PathBuf, drives: Vec<(char, PathBuf)> }
+pub struct Places { home: PathBuf, real_home: PathBuf, pub user: String, pub space: PathBuf, drives: Vec<(char, PathBuf)> }
 static PLACES: OnceLock<Places> = OnceLock::new();
 
 pub fn set_up(program: &Path) {
