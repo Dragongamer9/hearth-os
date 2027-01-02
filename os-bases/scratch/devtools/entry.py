@@ -16,6 +16,6 @@ print(json.dumps({
     'about': "What's needed to build programs on this PC: the compiler Brackhorn itself is made with (GCC), a linker, make, CMake, Ninja and pkg-config, and the headers of "
              "the system's own libraries: sound (ALSA), Wayland, X11, Vulkan, devices (libudev) and more. Cargo finds it by itself. It works in every terminal and for jobs in the "
              'background, without a password.',
-    'licence': 'GPL-3.0-or-later', 'site': 'https://brackhorn.com', 'notes': [],
+    'licence': 'GPL-3.0-or-later', 'site': 'https://brackhorn.com', 'notes': [], 'open': 'brackhorn-terminal',
     'part': {'id': 'developer-tools', 'version': version, 'os': 'scratch', 'path': 'bin/cc', 'system': True, 'url': url, 'sha256': sha, 'size': os.path.getsize(file), 'notes': ['New in the Store']},
     'put': {'strip': 1, 'commands': {c: 'bin/' + c for c in commands}, 'check': ['cc', '--version']}}, indent=1))
