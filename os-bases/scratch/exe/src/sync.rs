@@ -23,7 +23,9 @@ fn ready(t: &Thing, take: bool) -> bool {
 }
 
 pub const WAIT_FAILED: u32 = u32::MAX;
-pub fn wait(all: &[Handle], every: bool, ms: u32) -> u32 {
+pub fn wait(all: &[Handle], every: bool, ms: u32) -> u32 { wait_or(all, every, ms, &|| false) }
+/// The same, until something else happened too: that's said as one more than there are. (It's asked with the bell held: it may look, not wait.)
+pub fn wait_or(all: &[Handle], every: bool, ms: u32, other: &dyn Fn() -> bool) -> u32 {
     let mut things: Vec<Arc<Thing>> = Vec::new();
     for h in all { match k32::get(*h) { Some(t) => things.push(t), None => { if *h == BAD - 1 { things.push(Arc::new(Thing::Event { by_hand: true, on: Mutex::new(false) })); continue } set_error(err::HANDLE); return WAIT_FAILED } } }
     let until = (ms != u32::MAX).then(|| Instant::now() + Duration::from_millis(ms as u64));
@@ -31,8 +33,9 @@ pub fn wait(all: &[Handle], every: bool, ms: u32) -> u32 {
     let ask = things.iter().any(|t| matches!(**t, Thing::Program(_)));
     let mut bell = BELL.0.lock().unwrap();
     loop {
-        if every { if things.iter().all(|t| ready(t, false)) { for t in &things { ready(t, true); } return 0 } }
+        if every && !things.is_empty() { if things.iter().all(|t| ready(t, false)) { for t in &things { ready(t, true); } return 0 } }
         else if let Some(i) = things.iter().position(|t| ready(t, true)) { return i as u32 }
+        if other() { return things.len() as u32 }
         let left = until.map(|u| u.saturating_duration_since(Instant::now()));
         if left == Some(Duration::ZERO) { return 258 }
         let nap = match (left, ask) { (Some(l), true) => Some(l.min(Duration::from_millis(5))), (None, true) => Some(Duration::from_millis(5)), (l, false) => l };
