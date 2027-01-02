@@ -4,46 +4,36 @@
 use std::{collections::VecDeque, sync::{atomic::{AtomicU64, Ordering::*}, Arc, Mutex}, time::Duration};
 
 use super::{all, Axis, Pad, State};
-use crate::{com::{self, *}, k32, run, sound::{id_of, pulse::tell}, win::*};
+use crate::{com::{self, *}, facts, k32, run, sound::{id_of, pulse::tell}, win::*};
 
-const LOST: Hr = bad(0x8007_001e);
-const NOT_TAKEN: Hr = bad(0x8007_000c);
-const TAKEN: Hr = bad(0x8007_00aa);
-const NOT_READY: Hr = bad(0x8007_0015);
-const NO_SUCH: Hr = bad(0x8007_0002);
-const NOT_KEPT: Hr = bad(0x8004_0207);
-const OLDER: Hr = bad(0x8007_047e);
+const LOST: Hr = facts::DIERR_INPUTLOST;
+const NOT_TAKEN: Hr = facts::DIERR_NOTACQUIRED;
+const TAKEN: Hr = facts::DIERR_ACQUIRED;
+const NOT_READY: Hr = facts::DIERR_NOTINITIALIZED;
+const NO_SUCH: Hr = facts::DIERR_OBJECTNOTFOUND;
+const NOT_KEPT: Hr = facts::DIERR_NOTBUFFERED;
+const OLDER: Hr = facts::DIERR_OLDDIRECTINPUTVERSION;
 
-const fn axis(n: u32) -> Guid { let mut g = guid("A36D02E0-C9F3-11CF-BFC7-444553540000"); g.0 = n; g }
-const X: Guid = axis(0xa36d_02e0);
-const Y: Guid = axis(0xa36d_02e1);
-const Z: Guid = axis(0xa36d_02e2);
-const RX: Guid = axis(0xa36d_02f4);
-const RY: Guid = axis(0xa36d_02f5);
-const RZ: Guid = axis(0xa36d_02e3);
-const SLIDER: Guid = axis(0xa36d_02e4);
-const BUTTON: Guid = axis(0xa36d_02f0);
-const POV: Guid = axis(0xa36d_02f2);
-const KEY: Guid = guid("55728220-D33C-11CF-BFC7-444553540000");
-const MOUSE: Guid = guid("6F1D2B60-D5A0-11CF-BFC7-444553540000");
-const KEYBOARD: Guid = guid("6F1D2B61-D5A0-11CF-BFC7-444553540000");
-const CLASS: Guid = guid("25E609E4-B259-11CF-BFC7-444553540000");
+use facts::{CLSID_DirectInput8 as CLASS, GUID_Button as BUTTON, GUID_Key as KEY, GUID_RxAxis as RX, GUID_RyAxis as RY, GUID_RzAxis as RZ, GUID_Slider as SLIDER, GUID_SysKeyboard as KEYBOARD, GUID_SysMouse as MOUSE, GUID_XAxis as X, GUID_YAxis as Y, GUID_ZAxis as Z, GUID_POV as POV};
+
+/// What a property is asked by: small numbers in place of an id's address, as Microsoft's own dinput.h numbers them (README: "Where the facts come from").
+mod prop { pub const ROOM: usize = 1; pub const RELATIVE: usize = 2; pub const STEP: usize = 3; pub const RANGE: usize = 4; pub const DEAD: usize = 5; pub const FULL: usize = 6; pub const SPRING: usize = 9; pub const MEASURED: usize = 10; pub const NAME: usize = 13; pub const PRODUCT: usize = 14; pub const NUMBER: usize = 15; pub const PHYSICAL: usize = 18; pub const LOGICAL: usize = 19; pub const KEY_NAME: usize = 20; pub const WORD: usize = 22; pub const MAKE: usize = 24; }
 
 /// Where a thing's state comes from.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum From { Axis(u16), /// both triggers on one axis, as Windows shows an Xbox controller's: the left one up, the right one down
+pub(super) enum From { Axis(u16), /// both triggers on one axis, as Windows shows an Xbox controller's: the left one up, the right one down
     Both(u16, u16), Button(u16), Hat(u16), Key(u8), Move(u8), Click(u8) }
 /// One thing of a device. `kind`: what it is (a bit) and which of those it is, as DirectInput writes that down.
 #[derive(Clone, Debug)]
-struct Thing { guid: Guid, kind: u32, from: From, name: String }
+pub(super) struct Thing { pub guid: Guid, pub kind: u32, pub from: From, name: String }
 
-const ABS: u32 = 2;
-const REL: u32 = 1;
-const PUSH: u32 = 4;
-const HAT: u32 = 0x10;
+const ABS: u32 = facts::DIDFT_ABSAXIS;
+const REL: u32 = facts::DIDFT_RELAXIS;
+const PUSH: u32 = facts::DIDFT_PSHBUTTON;
+const HAT: u32 = facts::DIDFT_POV;
 
 /// A controller's things, in the order its maker's Windows driver has them.
-fn things(p: &Pad) -> Vec<Thing> {
+pub(super) fn things(p: &Pad) -> Vec<Thing> {
     let has = |c: u16| p.axes.iter().any(|a| a.code == c);
     let (mut out, mut n) = (Vec::new(), 0);
     let mut put = |guid, from, name: &str| { out.push(Thing { guid, kind: ABS | n << 8, from, name: name.into() }); n += 1; };
@@ -83,7 +73,7 @@ impl Is {
     fn guid(&self) -> Guid { match self { Is::Keyboard => KEYBOARD, Is::Mouse => MOUSE, Is::Pad(p) => id_of(&format!("{:04x}:{:04x} {} {}", p.vendor, p.product, p.name, if p.slot < 99 { p.slot.to_string() } else { p.path.clone() })) } }
     /// (made of its numbers, as Windows does: programs know controllers by it)
     fn product(&self) -> Guid { match self { Is::Pad(p) => Guid((p.product as u32) << 16 | p.vendor as u32, 0, 0, *b"\0\0PIDVID"), i => i.guid() } }
-    fn kind(&self) -> u32 { match self { Is::Keyboard => 0x413, Is::Mouse => 0x212, Is::Pad(p) => 0x1_0200 | if p.gamepad { 0x15 } else { 0x14 } } }
+    fn kind(&self) -> u32 { match self { Is::Keyboard => 4 << 8 | facts::DI8DEVTYPE_KEYBOARD, Is::Mouse => 2 << 8 | facts::DI8DEVTYPE_MOUSE, Is::Pad(p) => facts::DIDEVTYPE_HID | 2 << 8 | if p.gamepad { facts::DI8DEVTYPE_GAMEPAD } else { facts::DI8DEVTYPE_JOYSTICK } } }
     fn name(&self) -> String { match self { Is::Keyboard => "Keyboard".into(), Is::Mouse => "Mouse".into(), Is::Pad(p) => if p.vendor == 0x45e && p.gamepad { "Controller (XBOX 360 For Windows)".into() } else { p.name.clone() } } }
     fn things(&self) -> Vec<Thing> {
         match self {
@@ -98,7 +88,7 @@ fn everything() -> Vec<Is> { [Is::Mouse, Is::Keyboard].into_iter().filter(Is::th
 
 /// How an axis is shown: between which numbers, and which part around the middle and at the ends counts as being there (in ten thousandths).
 #[derive(Clone, Copy)]
-struct Shown { least: i32, most: i32, dead: u32, full: u32 }
+pub(super) struct Shown { pub least: i32, pub most: i32, pub dead: u32, pub full: u32 }
 fn along(part: f64, s: &Shown) -> i32 {
     let (x, dead, full) = (part * 2.0 - 1.0, s.dead as f64 / 10000.0, s.full as f64 / 10000.0);
     let far = if x.abs() <= dead { 0.0 } else if x.abs() >= full { 1.0 } else { (x.abs() - dead) / (full - dead).max(1e-9) };
@@ -106,7 +96,7 @@ fn along(part: f64, s: &Shown) -> i32 {
     let mid = (a + b) / 2.0;
     (mid + (b - a) / 2.0 * far.copysign(x) + 1e-6).floor() as i32
 }
-fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
+pub(super) fn value(t: &Thing, axes: &[Axis], s: &State, how: &Shown) -> i32 {
     let part = |c: u16| axes.iter().find(|a| a.code == c).filter(|a| a.most > a.least).map_or(0.5, |a| (s.axes[c as usize].clamp(a.least, a.most) as f64 - a.least as f64) / (a.most as f64 - a.least as f64));
     match t.from {
         From::Axis(c) => along(part(c), how),
@@ -161,7 +151,7 @@ impl Device {
         Ok(any)
     }
     /// Which thing a property is about: by its place in the program's picture, or by its kind and number.
-    unsafe fn of(&self, l: &Live, p: *const u32) -> Option<usize> { match *p.add(3) { 1 => l.slots.iter().find(|s| s.at == *p.add(2)).and_then(|s| s.which), 2 => self.things.iter().position(|t| t.kind == *p.add(2) & 0xff_ffff), _ => None } }
+    unsafe fn of(&self, l: &Live, p: *const u32) -> Option<usize> { match *p.add(3) { facts::DIPH_BYOFFSET => l.slots.iter().find(|s| s.at == *p.add(2)).and_then(|s| s.which), facts::DIPH_BYID => self.things.iter().position(|t| t.kind == *p.add(2) & 0xff_ffff), _ => None } }
 }
 
 /// Watches a device for a program that wants an event when something happens.
@@ -199,19 +189,19 @@ unsafe fn about_thing(t: &Thing, at: u32, p: *mut u8, wide: bool) -> Hr {
     *(p.add(4) as *mut Guid) = t.guid;
     *(p.add(20) as *mut u32) = at;
     *(p.add(24) as *mut u32) = t.kind;
-    *(p.add(28) as *mut u32) = if t.kind & 3 != 0 { 0x100 } else { 0 };
+    *(p.add(28) as *mut u32) = if t.kind & 3 != 0 { facts::DIDOI_ASPECTPOSITION } else { 0 };
     name(p.add(32), &t.name, wide);
     OK
 }
 
-macro_rules! devices { ($name:ident $id:literal $wide:literal) => { face! { $name for Device: [guid($id)] {
+macro_rules! devices { ($name:ident $id:ident $wide:literal) => { face! { $name for Device: [facts::$id] {
     fn GetCapabilities(me, p: *mut u32) -> Hr {
         if p.is_null() { return POINTER }
         let size = *p;
         if size != 44 && size != 24 { return ARGUMENT }
         for i in 1..size as usize / 4 { *p.add(i) = 0; }
         let many = |k: u32| me.things.iter().filter(|t| t.kind & k != 0).count() as u32;
-        (*p.add(1), *p.add(2), *p.add(3), *p.add(4), *p.add(5)) = (1, me.is.kind(), many(3), many(PUSH), many(HAT));
+        (*p.add(1), *p.add(2), *p.add(3), *p.add(4), *p.add(5)) = (facts::DIDC_ATTACHED, me.is.kind(), many(3), many(PUSH), many(HAT));
         OK
     }
     fn EnumObjects(me, f: Back, with: usize, kinds: u32) -> Hr {
@@ -234,17 +224,17 @@ macro_rules! devices { ($name:ident $id:literal $wide:literal) => { face! { $nam
         let i = me.of(&l, p);
         let v = p.add(4);
         match what {
-            1 => *v = l.room as u32,
-            2 => *v = l.relative as u32,
-            3 => *v = 1,
-            4 | 18 | 19 => { let Some(i) = i.filter(|i| me.things[*i].kind & 3 != 0) else { return NO_SUCH }; if me.things[i].kind & REL != 0 { (*v, *v.add(1)) = (i32::MIN as u32, i32::MAX as u32); } else { (*v, *v.add(1)) = (l.shown[i].least as u32, l.shown[i].most as u32); } }
-            5 => { let Some(i) = i else { return NO_SUCH }; *v = l.shown[i].dead; }
-            6 => { let Some(i) = i else { return NO_SUCH }; *v = l.shown[i].full; }
-            13 | 14 => name(v as *mut u8, &me.is.name(), true),
-            15 => { let Is::Pad(p) = &me.is else { return NOT_DONE }; *v = if p.slot < 99 { p.slot as u32 } else { 0 }; }
-            20 => { let Some(i) = i else { return NO_SUCH }; name(v as *mut u8, &me.things[i].name, true); }
-            22 => { let Some(i) = i else { return NO_SUCH }; set_word(v as usize, l.words[i]); }
-            24 => { let Is::Pad(p) = &me.is else { return NOT_DONE }; *v = (p.product as u32) << 16 | p.vendor as u32; }
+            prop::ROOM => *v = l.room as u32,
+            prop::RELATIVE => *v = l.relative as u32,
+            prop::STEP => *v = 1,
+            prop::RANGE | prop::PHYSICAL | prop::LOGICAL => { let Some(i) = i.filter(|i| me.things[*i].kind & 3 != 0) else { return NO_SUCH }; if me.things[i].kind & REL != 0 { (*v, *v.add(1)) = (i32::MIN as u32, i32::MAX as u32); } else { (*v, *v.add(1)) = (l.shown[i].least as u32, l.shown[i].most as u32); } }
+            prop::DEAD => { let Some(i) = i else { return NO_SUCH }; *v = l.shown[i].dead; }
+            prop::FULL => { let Some(i) = i else { return NO_SUCH }; *v = l.shown[i].full; }
+            prop::NAME | prop::PRODUCT => name(v as *mut u8, &me.is.name(), true),
+            prop::NUMBER => { let Is::Pad(p) = &me.is else { return NOT_DONE }; *v = if p.slot < 99 { p.slot as u32 } else { 0 }; }
+            prop::KEY_NAME => { let Some(i) = i else { return NO_SUCH }; name(v as *mut u8, &me.things[i].name, true); }
+            prop::WORD => { let Some(i) = i else { return NO_SUCH }; set_word(v as usize, l.words[i]); }
+            prop::MAKE => { let Is::Pad(p) = &me.is else { return NOT_DONE }; *v = (p.product as u32) << 16 | p.vendor as u32; }
             _ => return NOT_DONE,
         }
         OK
@@ -252,18 +242,18 @@ macro_rules! devices { ($name:ident $id:literal $wide:literal) => { face! { $nam
     fn SetProperty(me, what: usize, p: *const u32) -> Hr {
         if p.is_null() { return POINTER }
         let mut l = me.l.lock().unwrap();
-        let (v, whole) = (p.add(4), *p.add(3) == 0);
-        if matches!(what, 1 | 2) && l.taken { return TAKEN }
-        let which: Vec<usize> = if whole { (0..me.things.len()).filter(|i| me.things[*i].kind & 3 != 0).collect() } else { match me.of(&l, p) { Some(i) => vec![i], None if matches!(what, 4..=6 | 22) => return NO_SUCH, None => Vec::new() } };
+        let (v, whole) = (p.add(4), *p.add(3) == facts::DIPH_DEVICE);
+        if matches!(what, prop::ROOM | prop::RELATIVE) && l.taken { return TAKEN }
+        let which: Vec<usize> = if whole { (0..me.things.len()).filter(|i| me.things[*i].kind & 3 != 0).collect() } else { match me.of(&l, p) { Some(i) => vec![i], None if matches!(what, prop::RANGE | prop::DEAD | prop::FULL | prop::WORD) => return NO_SUCH, None => Vec::new() } };
         match what {
-            1 => { l.room = (*v).min(65536) as usize; l.kept.clear(); }
-            2 => l.relative = *v != 0,
-            4 => { let (a, b) = (*v as i32, *v.add(1) as i32); if a > b { return ARGUMENT } for i in which { (l.shown[i].least, l.shown[i].most) = (a, b); } }
-            5 => for i in which { l.shown[i].dead = (*v).min(10000); },
-            6 => for i in which { l.shown[i].full = (*v).min(10000); },
+            prop::ROOM => { l.room = (*v).min(65536) as usize; l.kept.clear(); }
+            prop::RELATIVE => l.relative = *v != 0,
+            prop::RANGE => { let (a, b) = (*v as i32, *v.add(1) as i32); if a > b { return ARGUMENT } for i in which { (l.shown[i].least, l.shown[i].most) = (a, b); } }
+            prop::DEAD => for i in which { l.shown[i].dead = (*v).min(10000); },
+            prop::FULL => for i in which { l.shown[i].full = (*v).min(10000); },
             // (the spring of a wheel, and how things are measured: nothing here differs by it)
-            9 | 10 => return NO,
-            22 => { let x = word(v as usize); for i in if whole { (0..me.things.len()).collect() } else { which } { l.words[i] = x; } }
+            prop::SPRING | prop::MEASURED => return NO,
+            prop::WORD => { let x = word(v as usize); for i in if whole { (0..me.things.len()).collect() } else { which } { l.words[i] = x; } }
             _ => return NOT_DONE,
         }
         OK
@@ -304,10 +294,10 @@ macro_rules! devices { ($name:ident $id:literal $wide:literal) => { face! { $nam
         if let Err(e) = me.catch_up(&mut l) { return e }
         let k = l.kept.len().min(*n as usize);
         if !to.is_null() { for (i, e) in l.kept.iter().take(k).enumerate() { let p = to.add(i * each as usize); *(p as *mut [u32; 4]) = [e.at, e.value as u32, e.when, e.n]; if each != 16 { set_word(p as usize + 16, e.word); } } }
-        if flags & 1 == 0 { l.kept.drain(..k); }
+        if flags & facts::DIGDD_PEEK == 0 { l.kept.drain(..k); }
         *n = k as u32;
         let over = l.over;
-        if flags & 1 == 0 { l.over = false; }
+        if flags & facts::DIGDD_PEEK == 0 { l.over = false; }
         if over { NO } else { OK }
     }
     fn SetDataFormat(me, p: *const u32) -> Hr {
@@ -328,7 +318,7 @@ macro_rules! devices { ($name:ident $id:literal $wide:literal) => { face! { $nam
             if let Some(j) = which { used[j] = true; }
             slots.push(Slot { at, kind: which.map_or(kind & 0xff, |j| me.things[j].kind & 0xff), which });
         }
-        (l.slots, l.size, l.relative) = (slots, size, flags & 2 != 0);
+        (l.slots, l.size, l.relative) = (slots, size, flags & facts::DIDF_RELAXIS != 0);
         OK
     }
     fn SetEventNotification(me, h: Handle) -> Hr { let mut l = me.l.lock().unwrap(); if l.taken { return TAKEN } l.event = h; OK }
@@ -358,27 +348,27 @@ macro_rules! devices { ($name:ident $id:literal $wide:literal) => { face! { $nam
     fn SetActionMap(me, p: usize, user: usize, flags: u32) -> Hr { NOT_DONE }
     fn GetImageInfo(me, p: usize) -> Hr { NOT_DONE }
 } } } }
-devices!(DEVICE_W "54D41081-DC15-4833-A41B-748F73A38179" true);
-devices!(DEVICE_A "54D41080-DC15-4833-A41B-748F73A38179" false);
+devices!(DEVICE_W IID_IDirectInputDevice8W true);
+devices!(DEVICE_A IID_IDirectInputDevice8A false);
 
 struct Input(AtomicU64);
-macro_rules! inputs { ($name:ident $id:literal $wide:literal $face:literal) => { face! { $name for Input: [guid($id)] {
+macro_rules! inputs { ($name:ident $id:ident $wide:literal $face:literal) => { face! { $name for Input: [facts::$id] {
     fn CreateDevice(me, g: *const Guid, out: *mut usize, outer: usize) -> Hr {
         if out.is_null() || g.is_null() { return POINTER }
         *out = 0;
         if me.0.load(SeqCst) == 0 { return NOT_READY }
         // (by the one it is, or by its make)
-        match everything().into_iter().find(|i| i.guid() == *g || i.product() == *g) { Some(i) => { *out = make(new(i), [&DEVICE_W, &DEVICE_A]).given($face); OK } None => bad(0x8004_0154) }
+        match everything().into_iter().find(|i| i.guid() == *g || i.product() == *g) { Some(i) => { *out = make(new(i), [&DEVICE_W, &DEVICE_A]).given($face); OK } None => facts::DIERR_DEVICENOTREG }
     }
     fn EnumDevices(me, kind: u32, f: Back, with: usize, flags: u32) -> Hr {
         if f == 0 { return ARGUMENT }
         if me.0.load(SeqCst) == 0 { return NOT_READY }
         // (only ones that push back: none do here)
-        if flags & 0x100 != 0 { return OK }
+        if flags & facts::DIEDFL_FORCEFEEDBACK != 0 { return OK }
         let f: extern "win64" fn(*const u8, usize) -> i32 = std::mem::transmute(f);
         for i in everything() {
             let k = i.kind() & 0xff;
-            if !match kind { 0 => true, 1 => false, 2 => k == 0x12, 3 => k == 0x13, 4 => k >= 0x14, n => n & 0xff == k } { continue }
+            if !match kind { facts::DI8DEVCLASS_ALL => true, facts::DI8DEVCLASS_DEVICE => false, facts::DI8DEVCLASS_POINTER => k == facts::DI8DEVTYPE_MOUSE, facts::DI8DEVCLASS_KEYBOARD => k == facts::DI8DEVTYPE_KEYBOARD, facts::DI8DEVCLASS_GAMECTRL => k >= facts::DI8DEVTYPE_JOYSTICK, n => n & 0xff == k } { continue }
             let mut b = [0u32; 275];
             b[0] = if $wide { 1100 } else { 580 };
             about(&i, b.as_mut_ptr() as *mut u8, $wide);
@@ -393,8 +383,11 @@ macro_rules! inputs { ($name:ident $id:literal $wide:literal $face:literal) => {
     fn EnumDevicesBySemantics(me, user: usize, p: usize, f: Back, with: usize, flags: u32) -> Hr { NOT_DONE }
     fn ConfigureDevices(me, f: Back, p: usize, flags: u32, with: usize) -> Hr { NOT_DONE }
 } } } }
-inputs!(INPUT_W "BF798031-483A-4DA2-AA99-5D64ED369700" true 0);
-inputs!(INPUT_A "BF798030-483A-4DA2-AA99-5D64ED369700" false 1);
+inputs!(INPUT_W IID_IDirectInput8W true 0);
+inputs!(INPUT_A IID_IDirectInput8A false 1);
+
+#[cfg(test)]
+pub fn tables() -> Vec<(&'static [&'static str], &'static Table)> { [&DEVICE_W, &DEVICE_A, &INPUT_W, &INPUT_A].into_iter().map(|t| (&[][..], t)).collect() }
 
 pub fn class(c: &Guid) -> Option<Maker> { unsafe fn input(iid: *const Guid, out: *mut usize) -> Hr { hand(Input(AtomicU64::new(0)), [&INPUT_W, &INPUT_A], iid, out) } (*c == CLASS).then_some(input as Maker) }
 win! {
@@ -404,6 +397,13 @@ win! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_have_microsofts_numbers() {
+        for (n, vk) in [(facts::DIK_ESCAPE, 0x1b), (facts::DIK_1, 0x31), (facts::DIK_0, 0x30), (facts::DIK_MINUS, 0xbd), (facts::DIK_EQUALS, 0xbb), (facts::DIK_BACK, 0x8), (facts::DIK_TAB, 0x9), (facts::DIK_Q, 0x51), (facts::DIK_P, 0x50), (facts::DIK_RETURN, 0xd), (facts::DIK_LCONTROL, 0xa2), (facts::DIK_A, 0x41), (facts::DIK_L, 0x4c), (facts::DIK_LSHIFT, 0xa0), (facts::DIK_Z, 0x5a), (facts::DIK_M, 0x4d), (facts::DIK_RSHIFT, 0xa1), (facts::DIK_MULTIPLY, 0x6a), (facts::DIK_LMENU, 0xa4), (facts::DIK_SPACE, 0x20), (facts::DIK_F1, 0x70), (facts::DIK_F10, 0x79), (facts::DIK_NUMPAD7, 0x67), (facts::DIK_NUMPAD0, 0x60), (facts::DIK_F12, 0x7b), (facts::DIK_RCONTROL, 0xa3), (facts::DIK_RMENU, 0xa5), (facts::DIK_UP, 0x26), (facts::DIK_LEFT, 0x25), (facts::DIK_DELETE, 0x2e), (facts::DIK_APPS, 0x5d)] { assert!(KEYS.contains(&(n as u8, vk)), "{n:#x}"); }
+        // (and no other ones: each of the list is one of these or between two that follow each other)
+        assert!(KEYS.windows(2).all(|k| k[0].0 < k[1].0));
+    }
 
     #[test]
     fn axes_go_where_the_program_wants_them() {

@@ -38,6 +38,7 @@ elogind LGPL-2.1-or-later
 espeak-ng GPL-3.0-or-later
 exfatprogs GPL-2.0-or-later
 expat MIT
+faudio Zlib
 fcft MIT
 ffmpeg GPL-3.0-or-later
 findutils GPL-3.0-or-later

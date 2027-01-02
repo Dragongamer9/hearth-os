@@ -1,4 +1,4 @@
-//! XAudio2 (2.4 to 2.9), its effects and X3DAudio. The mixing itself is FAudio's (zlib license), unchanged, as its own file: FAudio.dll, built for
+//! XAudio2 (2.7 to 2.9), its effects and X3DAudio. The mixing itself is FAudio's (zlib license), unchanged, as its own file: FAudio.dll, built for
 //! Windows from its source (`others/faudio.sh`) so that it plays through our WASAPI like any program does
 //! (FAudio32.dll for 32 bit programs). Here is what programs see of it: COM's
 //! objects, and the differences between the versions. Without that file there's no XAudio2, and a program that asks for it is told so by name.
@@ -6,7 +6,7 @@
 use std::{collections::HashMap, path::PathBuf, sync::{atomic::{AtomicU32, Ordering::*}, Mutex, OnceLock}};
 
 use super::pulse;
-use crate::{com::*, old, pe::{self, Asked}, run, win::Sig};
+use crate::{com::*, facts::{self, at}, old, pe::{self, Asked}, run, win::Sig};
 
 fn place() -> Option<PathBuf> {
     let beside = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.parent()?.join("share/brackhorn/windows")));
@@ -28,8 +28,12 @@ macro_rules! fa {
     }};
 }
 
-const INVALID: Hr = bad(0x8896_0001);
-const NO_EFFECT: Hr = bad(0x8896_0003);
+use facts::{XAUDIO2_E_INVALID_CALL as INVALID, XAUDIO2_E_XAPO_CREATION_FAILED as NO_EFFECT};
+
+/// What Microsoft's lists of today don't have: IXAudio2, IXAPO and IXAPOParameters of 2.7. From SharpDX (MIT), and so is that 2.7 has three functions more in front.
+pub const OLD: &[Guid] = &[guid("8BCF1F58-9FE7-4583-8AC6-E2ADC465C8BB"), guid("A90BC001-E897-E897-55E4-9E4700000000"), guid("A90BC001-E897-E897-55E4-9E4700000001")];
+#[cfg(test)]
+pub fn tables() -> Vec<(&'static [&'static str], &'static Table)> { vec![(&[], &EFFECT), (&[], &KNOBS), (&["IXAudio2SubmixVoice"], &SUBMIX), (&["IXAudio2MasteringVoice"], &MASTER), (&["IXAudio2SourceVoice"], &SOURCE), (&[], &AUDIO8)] }
 
 // ---- effects: the program's for FAudio, and FAudio's for the program
 // An effect as FAudio sees it: fourteen functions, and behind them the program's own object, where its knobs are, and how many hold it.
@@ -53,21 +57,21 @@ macro_rules! passed {
 passed! { effect_calls:
     fx_add(x) -> i32 { (*((x + HELD * long()) as *const AtomicU32)).fetch_add(1, SeqCst) as i32 + 1 }
     fx_release(x) -> i32 { let left = (*((x + HELD * long()) as *const AtomicU32)).fetch_sub(1, SeqCst) - 1; if left == 0 { for o in [part(x, KNOB), part(x, MAIN)] { if o != 0 { ask!(o, 2, () -> u32,); } } libc::free(x as _); } left as i32 }
-    fx_about(x, a: usize) -> Hr { ask!(part(x, MAIN), 3, (usize) -> Hr, a) }
-    fx_in(x, a: usize, b: usize, c: usize) -> Hr { ask!(part(x, MAIN), 4, (usize, usize, usize) -> Hr, a, b, c) }
-    fx_out(x, a: usize, b: usize, c: usize) -> Hr { ask!(part(x, MAIN), 5, (usize, usize, usize) -> Hr, a, b, c) }
-    fx_init(x, a: usize, n: u32) -> Hr { ask!(part(x, MAIN), 6, (usize, u32) -> Hr, a, n) }
-    fx_reset(x) { ask!(part(x, MAIN), 7, (),) }
-    fx_lock(x, n: u32, a: usize, m: u32, b: usize) -> Hr { ask!(part(x, MAIN), 8, (u32, usize, u32, usize) -> Hr, n, a, m, b) }
-    fx_unlock(x) { ask!(part(x, MAIN), 9, (),) }
-    fx_go(x, n: u32, a: usize, m: u32, b: usize, on: i32) { ask!(part(x, MAIN), 10, (u32, usize, u32, usize, i32), n, a, m, b, on) }
-    fx_frames_in(x, n: u32) -> u32 { ask!(part(x, MAIN), 11, (u32) -> u32, n) }
-    fx_frames_out(x, n: u32) -> u32 { ask!(part(x, MAIN), 12, (u32) -> u32, n) }
-    fx_set(x, a: usize, n: u32) { ask!(part(x, KNOB), 3, (usize, u32), a, n) }
-    fx_get(x, a: usize, n: u32) { ask!(part(x, KNOB), 4, (usize, u32), a, n) }
+    fx_about(x, a: usize) -> Hr { ask!(part(x, MAIN), at::IXAPO_GetRegistrationProperties, (usize) -> Hr, a) }
+    fx_in(x, a: usize, b: usize, c: usize) -> Hr { ask!(part(x, MAIN), at::IXAPO_IsInputFormatSupported, (usize, usize, usize) -> Hr, a, b, c) }
+    fx_out(x, a: usize, b: usize, c: usize) -> Hr { ask!(part(x, MAIN), at::IXAPO_IsOutputFormatSupported, (usize, usize, usize) -> Hr, a, b, c) }
+    fx_init(x, a: usize, n: u32) -> Hr { ask!(part(x, MAIN), at::IXAPO_Initialize, (usize, u32) -> Hr, a, n) }
+    fx_reset(x) { ask!(part(x, MAIN), at::IXAPO_Reset, (),) }
+    fx_lock(x, n: u32, a: usize, m: u32, b: usize) -> Hr { ask!(part(x, MAIN), at::IXAPO_LockForProcess, (u32, usize, u32, usize) -> Hr, n, a, m, b) }
+    fx_unlock(x) { ask!(part(x, MAIN), at::IXAPO_UnlockForProcess, (),) }
+    fx_go(x, n: u32, a: usize, m: u32, b: usize, on: i32) { ask!(part(x, MAIN), at::IXAPO_Process, (u32, usize, u32, usize, i32), n, a, m, b, on) }
+    fx_frames_in(x, n: u32) -> u32 { ask!(part(x, MAIN), at::IXAPO_CalcInputFrames, (u32) -> u32, n) }
+    fx_frames_out(x, n: u32) -> u32 { ask!(part(x, MAIN), at::IXAPO_CalcOutputFrames, (u32) -> u32, n) }
+    fx_set(x, a: usize, n: u32) { ask!(part(x, KNOB), at::IXAPOParameters_SetParameters, (usize, u32), a, n) }
+    fx_get(x, a: usize, n: u32) { ask!(part(x, KNOB), at::IXAPOParameters_GetParameters, (usize, u32), a, n) }
 }
-const XAPO: [Guid; 2] = [guid("A410B984-9839-4819-A0BE-2856AE6B3ADB"), guid("A90BC001-E897-E897-55E4-9E4700000000")];
-const PARAMETERS: [Guid; 2] = [guid("26D95C66-80F2-499A-AD54-5AE7F01C6D98"), guid("A90BC001-E897-E897-55E4-9E4700000001")];
+const XAPO: [Guid; 2] = [facts::IID_IXAPO, OLD[1]];
+const PARAMETERS: [Guid; 2] = [facts::IID_IXAPOParameters, OLD[2]];
 unsafe fn face_of(o: usize, ids: &[Guid]) -> usize { for i in ids { let (i, mut f) = (*i, 0usize); if ask!(o, 0, (*const Guid, *mut usize) -> Hr, &i, &mut f) >= 0 && f != 0 { return f } } 0 }
 /// What FAudio gets for an effect a program hands us. It's ours to let go of again.
 unsafe fn effect(o: usize) -> Option<usize> {
@@ -154,18 +158,18 @@ unsafe fn sends(p: *const u8) -> Option<Given> {
 // ---- what FAudio tells, for the program's own objects (the functions are in another order there; behind them is the object)
 unsafe fn to(h: usize) -> usize { part(h, 7) }
 passed! { voice_calls:
-    buffer_end(h, c: usize) { ask!(to(h), 4, (usize), c) }
-    buffer_start(h, c: usize) { ask!(to(h), 3, (usize), c) }
-    loop_end(h, c: usize) { ask!(to(h), 5, (usize), c) }
-    stream_end(h) { ask!(to(h), 2, (),) }
-    voice_error(h, c: usize, e: Hr) { ask!(to(h), 6, (usize, Hr), c, e) }
-    pass_end(h) { ask!(to(h), 1, (),) }
-    voice_pass(h, n: u32) { ask!(to(h), 0, (u32), n) }
+    buffer_end(h, c: usize) { ask!(to(h), at::IXAudio2VoiceCallback_OnBufferEnd, (usize), c) }
+    buffer_start(h, c: usize) { ask!(to(h), at::IXAudio2VoiceCallback_OnBufferStart, (usize), c) }
+    loop_end(h, c: usize) { ask!(to(h), at::IXAudio2VoiceCallback_OnLoopEnd, (usize), c) }
+    stream_end(h) { ask!(to(h), at::IXAudio2VoiceCallback_OnStreamEnd, (),) }
+    voice_error(h, c: usize, e: Hr) { ask!(to(h), at::IXAudio2VoiceCallback_OnVoiceError, (usize, Hr), c, e) }
+    pass_end(h) { ask!(to(h), at::IXAudio2VoiceCallback_OnVoiceProcessingPassEnd, (),) }
+    voice_pass(h, n: u32) { ask!(to(h), at::IXAudio2VoiceCallback_OnVoiceProcessingPassStart, (u32), n) }
 }
 passed! { engine_calls:
-    engine_error(h, e: Hr) { ask!(to(h), 2, (Hr), e) }
-    engine_pass_end(h) { ask!(to(h), 1, (),) }
-    engine_pass(h) { ask!(to(h), 0, (),) }
+    engine_error(h, e: Hr) { ask!(to(h), at::IXAudio2EngineCallback_OnCriticalError, (Hr), e) }
+    engine_pass_end(h) { ask!(to(h), at::IXAudio2EngineCallback_OnProcessingPassEnd, (),) }
+    engine_pass(h) { ask!(to(h), at::IXAudio2EngineCallback_OnProcessingPassStart, (),) }
 }
 unsafe fn heard(calls: usize, n: usize, object: usize) -> Low { let mut v: Vec<usize> = (0..n).map(|i| part(calls, i)).collect(); v.resize(7, 0); v.push(object); Low::words(&v) }
 
@@ -277,14 +281,14 @@ impl Audio {
         r
     }
 }
-audio_face! { AUDIO7 [guid("8BCF1F58-9FE7-4583-8AC6-E2ADC465C8BB")] {
+audio_face! { AUDIO7 [OLD[0]] {
     fn GetDeviceCount(me, n: *mut u32) -> Hr { fa!("_GetDeviceCount", (usize, *mut u32) -> Hr, me.f, n) }
     fn GetDeviceDetails(me, i: u32, d: usize) -> Hr { fa!("_GetDeviceDetails", (usize, u32, usize) -> Hr, me.f, i, d) }
     fn Initialize(me, flags: u32, on: u32) -> Hr { fa!("_Initialize", (usize, u32, u32) -> Hr, me.f, flags, on) }
 } {
     fn CreateMasteringVoice(me, out: *mut usize, n: u32, rate: u32, flags: u32, device: u32, chain: *const u8) -> Hr { me.master(out, n, rate, flags, device, chain) }
 } }
-audio_face! { AUDIO8 [guid("60D8DAC8-5AA1-4E8E-B597-2F5E2883D484"), guid("2B02E3CF-2E0B-4EC3-BE45-1B2A3FE7210D")] { } {
+audio_face! { AUDIO8 [facts::IID_IXAudio2] { } {
     fn CreateMasteringVoice(me, out: *mut usize, n: u32, rate: u32, flags: u32, device: *const u16, chain: *const u8, kind: u32) -> Hr {
         // FAudio counts the devices, the usual one first. (by its id, or by the id Windows' own list of devices gives: that one ends with it)
         let t = crate::win::wide(device).to_lowercase();
@@ -304,11 +308,11 @@ unsafe fn engine(version: u8, begin: Option<(u32, u32)>) -> Result<Audio, Hr> {
 unsafe fn old_engine(iid: *const Guid, out: *mut usize) -> Hr { match engine(7, None) { Ok(a) => hand(a, [&AUDIO7], iid, out), Err(e) => e } }
 
 pub fn class(c: &Guid) -> Option<Maker> {
-    // (2.4 to 2.7, each with its debugging twin: they have the same functions)
-    const ENGINE: [Guid; 8] = [guid("5A508685-A254-4FBA-9B82-9A24B00306AF"), guid("DB05EA35-0329-4D4B-A53A-6DEAD03D3852"), guid("3EDA9B49-2085-498B-9BB2-39A6778493DE"), guid("47199894-7CC2-444D-9873-CED2562CC60E"), guid("4C9B6DDE-6809-46E6-A278-9B6A97588670"), guid("715BDD1A-AA82-436B-B0FA-6ACEA39BD0A1"), guid("03219E78-5BC3-44D1-B92E-F63D89CC6526"), guid("4256535C-1EA4-4D4B-8AD5-F9DB762ECA9E")];
-    const METER: [Guid; 4] = [guid("CAC1105F-619B-4D04-831A-44E1CBF12D57"), guid("E48C5A3F-93EF-43BB-A092-2C7CEB946F27"), guid("2139E6DA-C341-4774-9AC3-B4E026347F64"), guid("C7338B95-52B8-4542-AA79-42EB016C8C1C")];
-    const REVERB: [Guid; 4] = [guid("6A93130E-1D53-41D1-A9CF-E758800BB179"), guid("CECEC95A-D894-491A-BEE3-5E106FB59F2D"), guid("D06DF0D0-8518-441E-822F-5451D5C595B8"), guid("8BB7778B-645B-4475-9A73-1DE3170BD3AF")];
-    let m: Maker = if ENGINE.contains(c) { old_engine } else if METER.contains(c) { meter } else if REVERB.contains(c) { reverb } else { return None };
+    // (2.7 and its debugging twin: from SharpDX, MIT, as the other ids of 2.7 here. 2.4 to 2.6 aren't here: nobody we may read has their ids)
+    const ENGINE: [Guid; 2] = [guid("5A508685-A254-4FBA-9B82-9A24B00306AF"), guid("DB05EA35-0329-4D4B-A53A-6DEAD03D3852")];
+    const REVERB: [Guid; 2] = [guid("6A93130E-1D53-41D1-A9CF-E758800BB179"), guid("C4F82DD4-CB4E-4CE1-8BDB-EE32D4198269")];
+    const METER: [Guid; 2] = [guid("CAC1105F-619B-4D04-831A-44E1CBF12D57"), guid("2D9A0F9C-E67B-4B24-AB44-92B3E770C020")];
+    let m: Maker = if ENGINE.contains(c) { old_engine } else if REVERB.contains(c) { reverb } else if METER.contains(c) { meter } else { return None };
     place().map(|_| m)
 }
 

@@ -4,13 +4,16 @@
 use std::{collections::VecDeque, fs::File, io::Write, os::{fd::AsRawFd, unix::fs::{MetadataExt, OpenOptionsExt}}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 mod dinput;
+mod joy;
 pub mod xinput;
 
 use crate::com::{Guid, Maker};
 
+#[cfg(test)]
+pub fn tables() -> Vec<(&'static [&'static str], &'static crate::com::Table)> { dinput::tables() }
 pub fn class(c: &Guid) -> Option<Maker> { dinput::class(c) }
-pub fn find(name: &str) -> Option<usize> { xinput::find(name).or_else(|| dinput::find(name)) }
-pub fn sig(name: &str) -> Option<crate::win::Sig> { xinput::sig(name).or_else(|| dinput::sig(name)) }
+pub fn find(name: &str) -> Option<usize> { xinput::find(name).or_else(|| dinput::find(name)).or_else(|| joy::find(name)) }
+pub fn sig(name: &str) -> Option<crate::win::Sig> { xinput::sig(name).or_else(|| dinput::sig(name)).or_else(|| joy::sig(name)) }
 
 /// How far an axis goes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,7 +40,7 @@ impl State {
 #[derive(Clone, Copy)]
 pub struct Change { pub n: u64, pub when: u32, pub kind: u16, pub code: u16, pub value: i32 }
 pub struct Inner { log: VecDeque<Change>, told: u64, file: File, pub state: State, effect: i16, shaken: (u16, u16), pub changes: u32, pub gone: bool }
-pub struct Pad { pub path: String, pub name: String, pub bus: u16, pub vendor: u16, pub product: u16, pub keys: Vec<u16>, pub axes: Vec<Axis>, pub shakes: bool, pub gamepad: bool, pub slot: usize, sys: String, inner: Mutex<Inner> }
+pub struct Pad { pub path: String, pub name: String, pub bus: u16, pub vendor: u16, pub product: u16, pub keys: Vec<u16>, pub axes: Vec<Axis>, pub shakes: bool, pub gamepad: bool, pub slot: usize, pub number: usize, sys: String, inner: Mutex<Inner> }
 
 fn ask(read: bool, n: u32, size: usize) -> libc::c_ulong { ((if read { 2u32 } else { 1 }) << 30 | (size as u32) << 16 | 0x45 << 8 | n) as libc::c_ulong }
 unsafe fn bits(fd: i32, n: u32) -> [u8; 96] { let mut b = [0u8; 96]; libc::ioctl(fd, ask(true, n, 96), b.as_mut_ptr()); b }
@@ -62,7 +65,7 @@ impl Pad {
             let mut state = State::default();
             let axes = codes.into_iter().map(|c| { let mut a = [0i32; 6]; libc::ioctl(fd, ask(true, 0x40 + c as u32, 24), a.as_mut_ptr()); state.axes[c as usize] = a[0]; Axis { code: c, least: a[1], most: a[2] } }).collect();
             let shakes = writes && listed(&bits(fd, 0x35)).any(|e| e == 0x50);
-            let p = Pad { sys: format!("/sys/class/input/{}/device/device", path.rsplit('/').next().unwrap_or("")), path, name: String::from_utf8_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(0)]).into_owned(), bus: id[0], vendor: id[1], product: id[2], keys: keys.into_iter().filter(|k| *k >= 0x100).collect(), axes, shakes, gamepad, slot: usize::MAX, inner: Mutex::new(Inner { log: VecDeque::new(), told: 0, file, state, effect: -1, shaken: (0, 0), changes: 1, gone: false }) };
+            let p = Pad { sys: format!("/sys/class/input/{}/device/device", path.rsplit('/').next().unwrap_or("")), path, name: String::from_utf8_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(0)]).into_owned(), bus: id[0], vendor: id[1], product: id[2], keys: keys.into_iter().filter(|k| *k >= 0x100).collect(), axes, shakes, gamepad, slot: usize::MAX, number: 0, inner: Mutex::new(Inner { log: VecDeque::new(), told: 0, file, state, effect: -1, shaken: (0, 0), changes: 1, gone: false }) };
             p.again(&mut p.inner.lock().unwrap());
             Found::Pad(Box::new(p))
         }
@@ -122,7 +125,7 @@ impl Pad {
 
 #[cfg(test)]
 impl Pad {
-    fn test(vendor: u16, axes: Vec<Axis>) -> Pad { Pad { path: String::new(), name: "test".into(), bus: 3, vendor, product: 1, keys: Vec::new(), axes, shakes: false, gamepad: true, slot: 0, sys: String::new(), inner: Mutex::new(Inner { log: VecDeque::new(), told: 0, file: File::open("/dev/null").unwrap(), state: State::default(), effect: -1, shaken: (0, 0), changes: 0, gone: false }) } }
+    fn test(vendor: u16, axes: Vec<Axis>) -> Pad { Pad { path: String::new(), name: "test".into(), bus: 3, vendor, product: 1, keys: Vec::new(), axes, shakes: false, gamepad: true, slot: 0, number: 0, sys: String::new(), inner: Mutex::new(Inner { log: VecDeque::new(), told: 0, file: File::open("/dev/null").unwrap(), state: State::default(), effect: -1, shaken: (0, 0), changes: 0, gone: false }) } }
 }
 
 struct Known { all: Vec<Arc<Pad>>, others: Vec<(String, i64, i64)>, looked: Option<Instant> }
@@ -146,7 +149,7 @@ pub fn all() -> Vec<Arc<Pad>> {
                 // (it may still be given to whoever sits here: the system does that a moment after it's plugged in)
                 Found::Refused => {}
                 Found::Other => k.others.push(t),
-                Found::Pad(mut p) => { if p.gamepad { p.slot = (0..).find(|s| !k.all.iter().any(|x| x.slot == *s)).unwrap_or(usize::MAX); } k.all.push(Arc::from(p)); }
+                Found::Pad(mut p) => { if p.gamepad { p.slot = (0..).find(|s| !k.all.iter().any(|x| x.slot == *s)).unwrap_or(usize::MAX); } p.number = (0..).find(|s| !k.all.iter().any(|x| x.number == *s)).unwrap_or(usize::MAX); k.all.push(Arc::from(p)); }
             }
         }
     }

@@ -96,7 +96,9 @@ int main(int argc, char **argv) {
     printf("threads\n");
     InitializeCriticalSection(&lock); go = CreateEventA(0, TRUE, FALSE, 0); HANDLE th[4]; DWORD sum = 0;
     for (INT_PTR i = 0; i < 4; i++) th[i] = CreateThread(0, 0, work, (LPVOID)i, 0, 0);
-    CHECK(WaitForSingleObject(th[0], 20) == WAIT_TIMEOUT); SetEvent(go); CHECK(WaitForMultipleObjects(4, th, TRUE, 20000) == WAIT_OBJECT_0);
+    CHECK(WaitForSingleObject(th[0], 20) == WAIT_TIMEOUT);
+    { ULONGLONG made, over, kern, mine = 0, its = 1, now; FILETIME f; for (volatile int i = 0; mine < 1000000 && i < 2000000000; i++) if (!(i & 0xfffff)) CHECK(GetThreadTimes(GetCurrentThread(), (FILETIME *)&made, (FILETIME *)&over, (FILETIME *)&kern, (FILETIME *)&mine)); GetSystemTimeAsFileTime(&f); now = *(ULONGLONG *)&f; CHECK(mine >= 1000000 && made < now && now - made < 6000000000ull); CHECK(GetThreadTimes(th[0], (FILETIME *)&made, (FILETIME *)&over, (FILETIME *)&kern, (FILETIME *)&its) && its < 500000 && made < now); CHECK(!GetThreadTimes(go, (FILETIME *)&made, (FILETIME *)&over, (FILETIME *)&kern, (FILETIME *)&its)); }
+    SetEvent(go); CHECK(WaitForMultipleObjects(4, th, TRUE, 20000) == WAIT_OBJECT_0);
     for (int i = 0; i < 4; i++) { GetExitCodeThread(th[i], &n); sum += n; CloseHandle(th[i]); }
     CHECK(count == 40000 && own == 7 && sum == 7 + 8 + 9 + 33);
     HANDLE s = CreateSemaphoreA(0, 1, 2, 0); CHECK(WaitForSingleObject(s, 0) == WAIT_OBJECT_0 && WaitForSingleObject(s, 0) == WAIT_TIMEOUT && ReleaseSemaphore(s, 2, 0) && !ReleaseSemaphore(s, 1, 0));

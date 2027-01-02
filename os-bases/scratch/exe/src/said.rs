@@ -115,7 +115,6 @@ win! {
     fn GetTimeFormatEx(l: *const u16, f: u32, p: *const Parts, how: *const u16, to: *mut u16, n: i32) -> i32 { give_w(&time(&when(p), f, &wide(how)), to, n) }
     fn GetNumberFormatW(l: u32, f: u32, v: *const u16, how: *const u32, to: *mut u16, n: i32) -> i32 { give_w(&number(&wide(v), if how.is_null() { 2 } else { *how as usize }), to, n) }
     fn GetLocaleInfoA(l: u32, k: u32, to: *mut u8, n: i32) -> i32 { let mut b = [0u16; 128]; if k & 0x2000_0000 != 0 { return k32::GetLocaleInfoW(l, k, to as *mut u16, n / 2) * 2 } if k32::GetLocaleInfoW(l, k, b.as_mut_ptr(), 128) == 0 { return 0 } give_a(&wide(b.as_ptr()), to, n) }
-    fn GetThreadTimes(h: Handle, made: *mut u64, ended: *mut u64, kernel: *mut u64, user: *mut u64) -> i32 { let mut t: libc::timespec = std::mem::zeroed(); libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t); made.write_unaligned(k32::filetime(std::time::SystemTime::now())); ended.write_unaligned(0); kernel.write_unaligned(0); user.write_unaligned(t.tv_sec as u64 * 10_000_000 + t.tv_nsec as u64 / 100); 1 }
     fn GlobalMemoryStatus(p: *mut u8) { let mut m = [0u64; 8]; m[0] = 64; k32::GlobalMemoryStatusEx(m.as_mut_ptr()); *(p as *mut u32) = 56; *(p as *mut u32).add(1) = (m[0] >> 32) as u32; for i in 0..6 { *(p.add(8) as *mut u64).add(i) = m[1 + i]; } }
     fn LocalSize(p: usize) -> usize { k32::GlobalSize(p) }
     fn GlobalFlags(p: usize) -> u32 { 0 }

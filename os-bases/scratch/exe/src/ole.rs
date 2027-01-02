@@ -1,7 +1,7 @@
 //! oleaut32's texts, values and lists: what programs hand each other when they use COM's ways of writing things down. Each is laid out differently in a
 //! 32 bit program: that's only known in the functions that read and write them (`get`, `set`, `List`).
 
-use crate::{com::{bad, keep_bytes, keep_text, long, set_word, word, Hr, ARGUMENT, MEMORY, OK}, k32, old, win::*};
+use crate::{com::{keep_bytes, keep_text, long, set_word, word, Hr, ARGUMENT, MEMORY, OK}, facts, k32, old, win::*};
 
 // A BSTR: its length in bytes is in the 4 before it, and it ends with a 0 that isn't counted.
 unsafe fn text(from: *const u8, n: usize) -> usize {
@@ -34,12 +34,12 @@ pub unsafe fn set(p: *mut u8, v: &Variant) {
     if wide8(v.kind) { (p.add(8) as *mut usize).write_unaligned(v.value); } else { *(p.add(8) as *mut u32) = v.value as u32; *(p.add(12) as *mut u32) = v.more as u32; }
 }
 
-const I2: u16 = 2; const I4: u16 = 3; const R4: u16 = 4; const R8: u16 = 5; const BSTR: u16 = 8; const DISPATCH: u16 = 9; const ERROR: u16 = 10; const BOOL: u16 = 11; const VARIANT: u16 = 12; const UNKNOWN: u16 = 13;
-const ARRAY: u16 = 0x2000; const BYREF: u16 = 0x4000;
-const WRONG_KIND: Hr = bad(0x8002_0008);
-const CANT_BE: Hr = bad(0x8002_0005);
-const BAD_PLACE: Hr = bad(0x8002_000b);
-const PROP: Hr = bad(0x8003_0057);
+const I2: u16 = facts::VT_I2 as u16; const I4: u16 = facts::VT_I4 as u16; const R4: u16 = facts::VT_R4 as u16; const R8: u16 = facts::VT_R8 as u16; const BSTR: u16 = facts::VT_BSTR as u16; const DISPATCH: u16 = facts::VT_DISPATCH as u16;
+const ERROR: u16 = facts::VT_ERROR as u16; const BOOL: u16 = facts::VT_BOOL as u16; const VARIANT: u16 = facts::VT_VARIANT as u16; const UNKNOWN: u16 = facts::VT_UNKNOWN as u16; const ARRAY: u16 = facts::VT_ARRAY as u16; const BYREF: u16 = facts::VT_BYREF as u16;
+const WRONG_KIND: Hr = facts::DISP_E_BADVARTYPE;
+const CANT_BE: Hr = facts::DISP_E_TYPEMISMATCH;
+const BAD_PLACE: Hr = facts::DISP_E_BADINDEX;
+const PROP: Hr = facts::STG_E_INVALIDPARAMETER;
 
 /// The kinds that are a number: nothing of theirs has to be given back.
 fn plain(kind: u16) -> bool { matches!(kind, 0..=7 | 10 | 11 | 14 | 16..=23 | 64) }
@@ -85,7 +85,7 @@ unsafe fn turned(v: &Variant, kind: u16, flags: u16) -> Result<Variant, Hr> {
     let Some(is) = read(v) else { return Err(CANT_BE) };
     let number = |is: &Is| match is { Is::Whole(n) => Some(*n as f64), Is::Broken(f) => Some(*f), Is::Truth(b) => Some(if *b { -1.0 } else { 0.0 }), Is::Text(t) => t.trim().parse().ok() };
     let exact = |is: &Is| match is { Is::Whole(n) => Some(*n), Is::Text(t) => t.trim().parse().ok().or_else(|| t.trim().parse().ok().map(whole)), i => number(i).map(whole) };
-    let fits = |lo: i128, hi: i128| -> Result<usize, Hr> { let n = exact(&is).ok_or(CANT_BE)?; if n < lo || n > hi { Err(bad(0x8002_000a)) } else { Ok(n as usize) } };
+    let fits = |lo: i128, hi: i128| -> Result<usize, Hr> { let n = exact(&is).ok_or(CANT_BE)?; if n < lo || n > hi { Err(facts::DISP_E_OVERFLOW) } else { Ok(n as usize) } };
     out.value = match kind {
         I2 => fits(i16::MIN as _, i16::MAX as _)?, I4 | 22 => fits(i32::MIN as _, i32::MAX as _)?, 16 => fits(-128, 127)?, 17 => fits(0, 255)?, 18 => fits(0, 65535)?, 19 | 23 => fits(0, u32::MAX as _)?, 20 => fits(i64::MIN as _, i64::MAX as _)?, 21 => fits(0, u64::MAX as _)?,
         R4 => (number(&is).ok_or(CANT_BE)? as f32).to_bits() as usize,
@@ -225,7 +225,7 @@ win! {
     fn SafeArrayDestroy(a: usize) -> Hr {
         if a == 0 { return OK }
         let a = List(a);
-        if *a.locks() > 0 { return bad(0x8002_000d) }
+        if *a.locks() > 0 { return facts::DISP_E_ARRAYISLOCKED }
         let k = a.kind();
         if held(k) { for i in 0..a.many() { one_gone(k, a.data() + i * a.each()); } }
         k32::HeapFree(k32::HEAP, 0, a.data());
