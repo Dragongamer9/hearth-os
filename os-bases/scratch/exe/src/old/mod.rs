@@ -282,7 +282,7 @@ fn way(name: &str) -> Option<Way> {
 /// Old programs often ask by number.
 pub fn by_number(dll: &str, n: u16) -> Option<&'static str> {
     let list: &[(u16, &str)] = match dll {
-        "comctl32" => &[(6, "CreateStatusWindowA"), (17, "InitCommonControls"), (380, "LoadIconMetric"), (381, "LoadIconWithScaleDown"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc")],
+        "comctl32" => &[(6, "CreateStatusWindowA"), (17, "InitCommonControls"), (380, "LoadIconMetric"), (381, "LoadIconWithScaleDown"), (410, "SetWindowSubclass"), (411, "GetWindowSubclass"), (412, "RemoveWindowSubclass"), (413, "DefSubclassProc"), (345, "TaskDialogIndirect")],
         // (the old one has the same numbers for the same ones)
         "ws2_32" | "wsock32" => &[(1, "accept"), (2, "bind"), (3, "closesocket"), (4, "connect"), (5, "getpeername"), (6, "getsockname"), (7, "getsockopt"), (8, "htonl"), (9, "htons"), (10, "ioctlsocket"), (11, "inet_addr"), (12, "inet_ntoa"), (13, "listen"), (14, "ntohl"), (15, "ntohs"), (16, "recv"), (17, "recvfrom"), (18, "select"), (19, "send"), (20, "sendto"), (21, "setsockopt"), (22, "shutdown"), (23, "socket"), (51, "gethostbyaddr"), (52, "gethostbyname"), (53, "getprotobyname"), (54, "getprotobynumber"), (55, "getservbyname"), (56, "getservbyport"), (57, "gethostname"), (103, "WSAAsyncGetHostByName"), (108, "WSACancelAsyncRequest"), (111, "WSAGetLastError"), (112, "WSASetLastError"), (115, "WSAStartup"), (116, "WSACleanup"), (151, "__WSAFDIsSet")],
         // (the order of the names on Microsoft's own list, which every number of a function that real installers' .dlls must ask for fits; the last three by what those use them for)

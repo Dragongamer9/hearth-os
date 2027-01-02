@@ -86,16 +86,17 @@ fn drawn(n: u16, size: i32) -> Bits {
     let (k, l) = (size as f64 / 32.0, look::look());
     let p = |v: &[(f64, f64)]| vec![v.iter().map(|p| (p.0 * k, p.1 * k)).collect::<Vec<_>>()];
     // (drawn in one color on another, so that how much is covered can be read from it)
-    let (back, mark, line) = match n { 32513 => (0xc42b1c, 0xffffff, true), 32515 => (0xf9a825, 0x1b0b02, true), 32514 | 32516 => (l.accent, l.on_accent, true), _ => (0x4a90d9, 0xffffff, false) };
+    let (back, mark, line) = match n { 32513 => (0xc42b1c, 0xffffff, true), 32515 => (0xf9a825, 0x1b0b02, true), 32514 | 32516 | 32518 => (l.accent, l.on_accent, true), _ => (0x4a90d9, 0xffffff, false) };
     let cover = Arc::new(Bits::screen(size, size));
     let c = Surf { bits: cover.clone(), ..s.clone() };
-    let body = |s: &Surf, v: u32| if n == 32515 { s.shape(&super::super::gdi::draw::outline(&p(&[(16.0, 5.0), (28.0, 26.0), (4.0, 26.0)]), true, 4.0 * k, true), true, true, &Ink::Solid(v), 13); s.shape(&p(&[(16.0, 5.0), (28.0, 26.0), (4.0, 26.0)]), true, true, &Ink::Solid(v), 13) } else if line { s.round(Rect::size(size, size).inner((1.0 * k) as i32, (1.0 * k) as i32), 99999.0, Some(v), None) } else { s.round(Rect::size(size, size).inner((2.0 * k) as i32, (2.0 * k) as i32), 7.0 * k as f32, Some(v), None) };
+    let body = |s: &Surf, v: u32| if n == 32515 { s.shape(&super::super::gdi::draw::outline(&p(&[(16.0, 5.0), (28.0, 26.0), (4.0, 26.0)]), true, 4.0 * k, true), true, true, &Ink::Solid(v), 13); s.shape(&p(&[(16.0, 5.0), (28.0, 26.0), (4.0, 26.0)]), true, true, &Ink::Solid(v), 13) } else if n == 32518 { s.shape(&p(&[(16.0, 2.0), (28.0, 6.5), (28.0, 15.0), (25.5, 21.5), (21.0, 26.5), (16.0, 30.0), (11.0, 26.5), (6.5, 21.5), (4.0, 15.0), (4.0, 6.5)]), true, true, &Ink::Solid(v), 13) } else if line { s.round(Rect::size(size, size).inner((1.0 * k) as i32, (1.0 * k) as i32), 99999.0, Some(v), None) } else { s.round(Rect::size(size, size).inner((2.0 * k) as i32, (2.0 * k) as i32), 7.0 * k as f32, Some(v), None) };
     s.solid(b.rect(), back);
     body(&c, 0xff);
     match n {
         32513 => { s.stroke(&p(&[(11.0, 11.0), (21.0, 21.0)]), false, 2.6 * k, mark, 13); s.stroke(&p(&[(21.0, 11.0), (11.0, 21.0)]), false, 2.6 * k, mark, 13); }
         32515 => { s.stroke(&p(&[(16.0, 11.5), (16.0, 18.5)]), false, 2.6 * k, mark, 13); s.stroke(&p(&[(16.0, 23.0), (16.0, 23.01)]), false, 3.0 * k, mark, 13); }
         32514 => { s.stroke(&p(&[(12.0, 12.5), (12.6, 10.4), (14.2, 9.0), (16.2, 8.6), (18.4, 9.2), (19.8, 10.9), (19.9, 13.0), (18.8, 14.8), (16.9, 16.2), (16.0, 17.6), (16.0, 19.0)]), false, 2.4 * k, mark, 13); s.stroke(&p(&[(16.0, 23.4), (16.0, 23.41)]), false, 3.0 * k, mark, 13); }
+        32518 => s.stroke(&p(&[(10.5, 16.0), (14.5, 20.0), (21.5, 12.0)]), false, 2.6 * k, mark, 13),
         32516 => { s.stroke(&p(&[(16.0, 14.5), (16.0, 23.0)]), false, 2.6 * k, mark, 13); s.stroke(&p(&[(16.0, 9.6), (16.0, 9.61)]), false, 3.0 * k, mark, 13); }
         _ => { s.stroke(&p(&[(8.0, 11.0), (24.0, 11.0)]), false, 2.0 * k, mark, 13); s.stroke(&vec![p(&[(9.0, 7.5), (23.0, 7.5), (23.0, 24.0), (9.0, 24.0)]).remove(0)], true, 1.6 * k, mark, 13); }
     }

@@ -11,7 +11,14 @@ pub fn register() {
     ours("SysListView32", CS_HREDRAW | CS_VREDRAW, super::listview::list as *const () as usize, 8, 0, 32512);
     ours("SysTabControl32", CS_HREDRAW | CS_VREDRAW, super::tabs::tabs as *const () as usize, 8, 0, 32512);
     ours("ToolbarWindow32", CS_HREDRAW | CS_VREDRAW, super::toolbar::bar as *const () as usize, 8, 0, 32512);
+    ours("msctls_trackbar32", CS_HREDRAW | CS_VREDRAW, super::slider::slider as *const () as usize, 8, 0, 32512);
+    ours("msctls_updown32", CS_HREDRAW | CS_VREDRAW, super::updown::arrows as *const () as usize, 8, 0, 32512);
     ours("ReBarWindow32", CS_HREDRAW | CS_VREDRAW, super::rebar::rebar as *const () as usize, 8, 0, 32512);
+    ours("SysLink", CS_HREDRAW | CS_VREDRAW, super::syslink::link as *const () as usize, 8, 0, 32512);
+    ours("SysMonthCal32", CS_HREDRAW | CS_VREDRAW, super::month::month as *const () as usize, 8, 0, 32512);
+    ours("SysDateTimePick32", CS_HREDRAW | CS_VREDRAW, super::date::date as *const () as usize, 8, 0, 32512);
+    ours("msctls_hotkey32", CS_HREDRAW | CS_VREDRAW, super::keybox::keys as *const () as usize, 8, 0, 32512);
+    ours("SysIPAddress32", CS_HREDRAW | CS_VREDRAW, super::address::address as *const () as usize, 8, 0, 32513);
     ours("tooltips_class32", 0, tips as *const () as usize, 8, 0, 32512);
 }
 

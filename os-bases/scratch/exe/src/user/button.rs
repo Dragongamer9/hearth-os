@@ -3,7 +3,7 @@
 use super::{input, look, msg, n::*, paint, res, us, w, Kept};
 use crate::{gdi::{self, draw::{mix, swap, Surf}, region::Rect}, win::*};
 
-struct Button { font: usize, check: u32, down: bool, hot: bool, picture: usize, keeps: bool }
+struct Button { note: String, font: usize, check: u32, down: bool, hot: bool, picture: usize, keeps: bool }
 static ALL: Kept<Button> = Kept::new();
 
 /// Paints a control: its font and its colors are picked (its window may have a wish about those), and what it stands on is filled.
@@ -83,6 +83,10 @@ unsafe fn draw(h: usize) {
             paint::text_in(d, &text, &mut tr, 0x20);
         })
     }
+    if matches!(k, 14 | 15) && !like_push {
+        let note = ALL.with(h, |b| b.note.clone()).unwrap_or_default();
+        return painted(h, font, WM_CTLCOLORBTN, true, |_, s, r, _| draw_command(s, r, &gdi::font(font), &paint::amp(&text).0, &note, [off, hot, down, k == 15, focus && input::cues()], picture))
+    }
     if matches!(k, 0 | 1 | 8 | 10 | 12..=15) || like_push {
         return painted(h, font, WM_CTLCOLORBTN, true, |d, s, r, _| {
             let first = (k == 1 || k == 13 || k == 15) && !like_push || like_push && check == 1;
@@ -119,6 +123,33 @@ unsafe fn draw(h: usize) {
     })
 }
 
+// ---- a button that says what it does (BS_COMMANDLINK): an arrow, its name, and a few words more below it
+fn inside_command() -> [i32; 4] { [look::scaled(42), look::scaled(11), look::scaled(14), look::scaled(3)] }
+/// How high one is with these words in this width.
+pub fn command_height(f: &gdi::text::Font, text: &str, note: &str, width: i32) -> i32 {
+    let [l, t, r, gap] = inside_command();
+    let n = |t: &str| paint::lines(f, t, (width - l - r).max(1), true).len() as i32 * f.height();
+    (2 * t + n(text) + if note.is_empty() { 0 } else { gap + n(note) }).max(look::scaled(42))
+}
+fn draw_command(s: &Surf, r: Rect, f: &gdi::text::Font, text: &str, note: &str, [off, hot, down, first, keys]: [bool; 5], picture: usize) {
+    let (l, [left, top, right, gap]) = (look::look(), inside_command());
+    let fill = if off { l.page } else if down { mix(l.button, 0x000000, 40) } else if hot { l.hot } else { l.panel };
+    s.round(r, look::fine(8.0), Some(fill), Some(if first && !off { (l.accent, look::fine(1.5)) } else { (l.line, look::fine(1.0).max(1.0)) }));
+    if keys { marked(s, r, look::fine(8.0)); }
+    let high = command_height(f, text, note, r.w());
+    let mut y = r.t + (r.h() - high).max(0) / 2 + top;
+    let (ink, dim) = if off { (l.dim, l.line) } else { (l.text, l.dim) };
+    if picture != 0 { let z = look::scaled(20); res::draw_icon(s, picture, Rect::new(r.l + look::scaled(12), y - look::scaled(1), r.l + look::scaled(12) + z, y - look::scaled(1) + z)); }
+    else {
+        let (k, x, m) = (look::fine(1.0) as f64, (r.l + look::scaled(21)) as f64, (y + f.height() / 2) as f64);
+        s.stroke(&vec![vec![(x - 7.0 * k, m), (x + 6.0 * k, m)], vec![(x + 1.0 * k, m - 5.0 * k), (x + 6.0 * k, m), (x + 1.0 * k, m + 5.0 * k)]], false, 1.6 * k, if off { l.dim } else { l.accent }, 13);
+    }
+    for (i, (t, c)) in [(text, ink), (note, dim)].into_iter().enumerate() {
+        if i == 1 { if note.is_empty() { break } y += gap; }
+        for line in paint::lines(f, t, (r.w() - left - right).max(1), true) { f.draw(s, r.l + left, y + f.up, &f.laid(&crate::win::w(&line), 0), c, Some(&r)); y += f.height(); }
+    }
+}
+
 /// It was clicked: a check turns, and the window is told.
 unsafe fn clicked(h: usize) {
     let Some(c) = ALL.with(h, |b| b.check) else { return };
@@ -135,7 +166,7 @@ fn press(h: usize, on: bool) { if ALL.with(h, |b| std::mem::replace(&mut b.down,
 pub unsafe extern "win64" fn button(h: usize, m: u32, a: usize, b: isize) -> isize {
     let k = kind(h);
     match m {
-        WM_NCCREATE => { ALL.put(h, Button { font: 0, check: 0, down: false, hot: false, picture: 0, keeps: false }); msg::DefWindowProcW(h, m, a, b) }
+        WM_NCCREATE => { ALL.put(h, Button { note: String::new(), font: 0, check: 0, down: false, hot: false, picture: 0, keeps: false }); msg::DefWindowProcW(h, m, a, b) }
         WM_NCDESTROY => { ALL.take(h); 0 }
         WM_ERASEBKGND => 1,
         WM_PAINT => { draw(h); 0 }
@@ -184,6 +215,11 @@ pub unsafe extern "win64" fn button(h: usize, m: u32, a: usize, b: isize) -> isi
         0xf6 => ALL.with(h, |x| x.picture as isize).unwrap_or(0),
         0xf7 => { let r = ALL.with(h, |x| std::mem::replace(&mut x.picture, b as usize)).unwrap_or(0); paint::again(h); r as isize }
         0xf8 => 0,
+        // (BCM_SETNOTE, BCM_GETNOTE, BCM_GETNOTELENGTH, BCM_SETSHIELD: the words below a button that says what it does, and that it asks for the password)
+        0x1609 => { let t = wide(b as _); ALL.with(h, |x| x.note = t); paint::again(h); 1 }
+        0x160a => { let t = ALL.with(h, |x| x.note.clone()).unwrap_or_default(); let room = *(a as *const u32) as usize; *(a as *mut u32) = t.encode_utf16().count() as u32 + 1; super::convert::put_most(&crate::win::w(&t), b as *mut u16, room, true); (!t.is_empty()) as isize }
+        0x160b => ALL.with(h, |x| x.note.encode_utf16().count() as isize).unwrap_or(0),
+        0x160c => { let p = if b != 0 { res::LoadIconW(0, 32518 as _) } else { 0 }; ALL.with(h, |x| x.picture = p); paint::again(h); 1 }
         0x1601 => { let f = gdi::font(ALL.with(h, |x| x.font).unwrap_or(0)); let t = paint::amp(&paint::said(h)).0; let n = f.width(&crate::win::w(&t)); *(b as *mut [i32; 2]) = [n + look::scaled(32), f.height() + look::scaled(13)]; 1 }
         _ => msg::DefWindowProcW(h, m, a, b),
     }

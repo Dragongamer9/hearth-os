@@ -75,6 +75,8 @@ pub static FINDTEXTEXW: Shape = Shape { name: "FINDTEXTEXW", long: 24, short: 20
 pub static FINDTEXTW: Shape = Shape { name: "FINDTEXTW", long: 16, short: 12, parts: &[(0, 0, 8), (8, 8, 0xfffe)] };
 pub static REBARBANDINFOW: Shape = Shape { name: "REBARBANDINFOW", long: 128, short: 100, parts: &[(0, 0, 20), (24, 20, 0xfffe), (32, 24, 8), (40, 32, 0xfffe), (48, 36, 12), (64, 48, 0xfffe), (72, 52, 20), (96, 72, 0xfffe), (104, 76, 24)] };
 pub static REBARINFO: Shape = Shape { name: "REBARINFO", long: 16, short: 12, parts: &[(0, 0, 8), (8, 8, 0xfffe)] };
+pub static MCGRIDINFO: Shape = Shape { name: "MCGRIDINFO", long: 96, short: 84, parts: &[(0, 0, 76), (80, 76, 0xfffe), (88, 80, 0xfffe)] };
+pub static DATETIMEPICKERINFO: Shape = Shape { name: "DATETIMEPICKERINFO", long: 72, short: 56, parts: &[(0, 0, 44), (48, 44, 0xfffe), (56, 48, 0xfffe), (64, 52, 0xfffe)] };
 pub static NMTREEVIEWW: Shape = Shape { name: "NMTREEVIEWW", long: 152, short: 104, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 4), (40, 20, 0xfffe), (48, 24, 8), (56, 32, 0xfffe), (64, 36, 16), (80, 52, 0xfffe), (88, 56, 4), (96, 60, 0xfffe), (104, 64, 8), (112, 72, 0xfffe), (120, 76, 16), (136, 92, 0xfffe), (144, 96, 8)] };
 pub static NMTVDISPINFOW: Shape = Shape { name: "NMTVDISPINFOW", long: 80, short: 52, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 8), (48, 28, 0xfffe), (56, 32, 16), (72, 48, 0xfffe)] };
 pub static NMTVKEYDOWN: Shape = Shape { name: "NMTVKEYDOWN", long: 30, short: 18, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 6)] };
@@ -98,12 +100,26 @@ pub static NMTBGETINFOTIPW: Shape = Shape { name: "NMTBGETINFOTIPW", long: 48, s
 pub static NMTBDISPINFOW: Shape = Shape { name: "NMTBDISPINFOW", long: 64, short: 36, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8), (32, 20, 0xfffe), (40, 24, 4), (48, 28, 0xfffe), (56, 32, 4)] };
 pub static NMTBHOTITEM: Shape = Shape { name: "NMTBHOTITEM", long: 40, short: 24, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 12)] };
 pub static NMREBARCHILDSIZE: Shape = Shape { name: "NMREBARCHILDSIZE", long: 64, short: 52, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 40)] };
+pub static NMREBARCHEVRON: Shape = Shape { name: "NMREBARCHEVRON", long: 64, short: 44, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8), (32, 20, 0xfffe), (40, 24, 16), (56, 40, 0xfffe)] };
+pub static NMREBAR: Shape = Shape { name: "NMREBAR", long: 48, short: 32, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 16), (40, 28, 0xfffe)] };
+pub static NMRBAUTOSIZE: Shape = Shape { name: "NMRBAUTOSIZE", long: 64, short: 48, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 36)] };
+pub static NMTRBTHUMBPOSCHANGING: Shape = Shape { name: "NMTRBTHUMBPOSCHANGING", long: 32, short: 20, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8)] };
+pub static NMSELCHANGE: Shape = Shape { name: "NMSELCHANGE", long: 56, short: 44, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 32)] };
+pub static NMDAYSTATE: Shape = Shape { name: "NMDAYSTATE", long: 56, short: 36, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 20), (48, 32, 0xfffe)] };
+pub static NMVIEWCHANGE: Shape = Shape { name: "NMVIEWCHANGE", long: 32, short: 20, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8)] };
+pub static NMDATETIMECHANGE: Shape = Shape { name: "NMDATETIMECHANGE", long: 48, short: 32, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 20)] };
+pub static NMDATETIMEFORMATW: Shape = Shape { name: "NMDATETIMEFORMATW", long: 184, short: 164, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 0xfffe), (32, 16, 16), (48, 32, 0xfffe), (56, 36, 128)] };
+pub static NMDATETIMEFORMATQUERYW: Shape = Shape { name: "NMDATETIMEFORMATQUERYW", long: 40, short: 24, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 0xfffe), (32, 16, 8)] };
+pub static NMDATETIMESTRINGW: Shape = Shape { name: "NMDATETIMESTRINGW", long: 56, short: 36, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 0xfffe), (32, 16, 20)] };
+pub static NMDATETIMEWMKEYDOWNW: Shape = Shape { name: "NMDATETIMEWMKEYDOWNW", long: 56, short: 36, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16)] };
+pub static NMIPADDRESS: Shape = Shape { name: "NMIPADDRESS", long: 32, short: 20, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 8)] };
 pub static PSHNOTIFY: Shape = Shape { name: "PSHNOTIFY", long: 32, short: 16, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 0xfffe)] };
 pub static NMTVCUSTOMDRAW: Shape = Shape { name: "NMTVCUSTOMDRAW", long: 96, short: 60, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe), (80, 48, 12)] };
 pub static NMLVCUSTOMDRAW: Shape = Shape { name: "NMLVCUSTOMDRAW", long: 136, short: 104, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe), (80, 48, 56)] };
 pub static NMTBCUSTOMDRAW: Shape = Shape { name: "NMTBCUSTOMDRAW", long: 160, short: 112, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe), (80, 48, 0xfffe), (88, 52, 0xfffe), (96, 56, 0xfffe), (104, 60, 52)] };
 pub static NMTTCUSTOMDRAW: Shape = Shape { name: "NMTTCUSTOMDRAW", long: 88, short: 52, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe), (80, 48, 4)] };
 pub static NMCUSTOMDRAW: Shape = Shape { name: "NMCUSTOMDRAW", long: 80, short: 48, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4), (32, 16, 0xfffe), (40, 20, 16), (56, 36, 0xfffe), (64, 40, 4), (72, 44, 0xfffe)] };
+pub static NMLINK: Shape = Shape { name: "NMLINK", long: 4304, short: 4292, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 4280)] };
 pub static NMMOUSE: Shape = Shape { name: "NMMOUSE", long: 56, short: 32, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4), (24, 12, 0xfffe), (32, 16, 0xfffe), (40, 20, 8), (48, 28, 0xfffe)] };
 pub static NMHDR: Shape = Shape { name: "NMHDR", long: 24, short: 12, parts: &[(0, 0, 0xfffe), (8, 4, 0xfffe), (16, 8, 4)] };
 
@@ -151,6 +167,8 @@ pub fn carried(m: u32, class: &str) -> Option<(&'static Shape, bool)> {
         (0x47b, "RichEdit20W") => (&FINDTEXTW, false),
         (0x401 | 0x40a | 0x406 | 0x40b | 0x41d | 0x41c, "ReBarWindow32") => (&REBARBANDINFOW, false),
         (0x403 | 0x404, "ReBarWindow32") => (&REBARINFO, false),
+        (0x1018, "SysMonthCal32") => (&MCGRIDINFO, false),
+        (0x100e, "SysDateTimePick32") => (&DATETIMEPICKERINFO, false),
         _ => return None,
     })
 }
@@ -163,9 +181,11 @@ pub fn noticed(code: u32, who: &str) -> &'static Shape {
         (0xfffffff4, "ToolbarWindow32") => &NMTBCUSTOMDRAW,
         (0xfffffff4, "tooltips_class32") => &NMTTCUSTOMDRAW,
         (0xfffffff4, _) => &NMCUSTOMDRAW,
+        (0xfffffffe, "SysLink") => &NMLINK,
         (0xfffffffe, "SysListView32") => &NMITEMACTIVATE,
         (0xfffffffe, "msctls_statusbar32") => &NMMOUSE,
         (0xfffffffe, "ToolbarWindow32") => &NMMOUSE,
+        (0xfffffffc, "SysLink") => &NMLINK,
         (0xfffffffd, "SysListView32") => &NMITEMACTIVATE,
         (0xfffffffd, "msctls_statusbar32") => &NMMOUSE,
         (0xfffffffd, "ToolbarWindow32") => &NMMOUSE,
@@ -198,6 +218,19 @@ pub fn noticed(code: u32, who: &str) -> &'static Shape {
         (0xfffffd33 | 0xfffffd34, _) => &NMTBDISPINFOW,
         (0xfffffd37, _) => &NMTBHOTITEM,
         (0xfffffcb9, _) => &NMREBARCHILDSIZE,
+        (0xfffffcb7, _) => &NMREBARCHEVRON,
+        (0xfffffcbd | 0xfffffcbc | 0xfffffcbb | 0xfffffcba, _) => &NMREBAR,
+        (0xfffffcbe, _) => &NMRBAUTOSIZE,
+        (0xfffffa22, _) => &NMTRBTHUMBPOSCHANGING,
+        (0xfffffd13 | 0xfffffd16, _) => &NMSELCHANGE,
+        (0xfffffd15, _) => &NMDAYSTATE,
+        (0xfffffd12, _) => &NMVIEWCHANGE,
+        (0xfffffd09, _) => &NMDATETIMECHANGE,
+        (0xfffffd0c | 0xfffffd19, _) => &NMDATETIMEFORMATW,
+        (0xfffffd0d | 0xfffffd1a, _) => &NMDATETIMEFORMATQUERYW,
+        (0xfffffd0a | 0xfffffd17, _) => &NMDATETIMESTRINGW,
+        (0xfffffd0b | 0xfffffd18, _) => &NMDATETIMEWMKEYDOWNW,
+        (0xfffffca4, _) => &NMIPADDRESS,
         (0xffffff38 | 0xffffff37 | 0xffffff36 | 0xffffff35 | 0xffffff33 | 0xffffff32 | 0xffffff31 | 0xffffff30 | 0xffffff2f, _) => &PSHNOTIFY,
         _ => &NMHDR,
     }
