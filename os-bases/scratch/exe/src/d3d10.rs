@@ -1,7 +1,7 @@
 //! Direct3D 10's front door (d3d10.dll, d3d10_1.dll): making a device, which is a few lines around the finished d3d10core.dll and dxgi.dll (DXVK's) that do
 //! the work. Written from Microsoft's pages on D3D10CreateDevice and the others. Effects (.fx files) and making shaders of their text aren't here yet.
 
-use crate::{com::{self, guid, Guid, Hr}, k32, win::*};
+use crate::{com::{self, guid, Guid, Hr}, k32};
 
 static FACTORY: Guid = guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369");
 static DEVICE1: Guid = guid("9b7e4c8f-342c-4106-a19f-4f2704f689f0");

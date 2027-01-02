@@ -198,7 +198,8 @@ print('''//! Vulkan's structures in a 32 bit program and in ours, and what of ea
 
 use super::small::{Call as C, Field::*, Many::*, Takes::*, Struct as Z};
 ''')
-print('pub const KEEPER: u16 = %d;\npub const SAID: u16 = %d;' % (index('VkAllocationCallbacks'), index('VkDebugUtilsMessengerCallbackDataEXT')))
+index('VkAllocationCallbacks')
+print('/// What a program is told of mistakes.\npub const SAID: u16 = %d;' % index('VkDebugUtilsMessengerCallbackDataEXT'))
 print(f'/// Extensions with something in them we can\'t write over yet: not offered to a 32 bit program.\npub const NOT_HERE: &[&str] = &[{", ".join(chr(34) + n + chr(34) for n in sorted(not_here))}];')
 print(f'/// Each structure\'s own number (sType), and where it is below.\npub const KINDS: &[(u32, u16)] = &[{", ".join(f"({a}, {b})" for a, b in kinds)}];')
 print('pub static STRUCTS: &[Z] = &[')

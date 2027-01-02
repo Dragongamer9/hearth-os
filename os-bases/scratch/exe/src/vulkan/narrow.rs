@@ -3,7 +3,7 @@
 
 use super::small::{Call as C, Field::*, Many::*, Takes::*, Struct as Z};
 
-pub const KEEPER: u16 = 1130;
+/// What a program is told of mistakes.
 pub const SAID: u16 = 188;
 /// Extensions with something in them we can't write over yet: not offered to a 32 bit program.
 pub const NOT_HERE: &[&str] = &["VK_EXT_debug_report", "VK_KHR_video_decode_av1", "VK_KHR_video_decode_h264", "VK_KHR_video_decode_h265", "VK_KHR_video_decode_vp9", "VK_KHR_video_encode_av1", "VK_KHR_video_encode_h264", "VK_KHR_video_encode_h265", "VK_KHR_video_maintenance2"];

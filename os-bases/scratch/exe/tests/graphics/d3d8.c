@@ -7,7 +7,7 @@
 
 int main(void) {
     enum { W = 320, H = 240 };
-    IDirect3D8 *d8 = Direct3DCreate8(D3D_SDK_VERSION); MUST(d8);
+    IDirect3D8 *(WINAPI *make)(UINT) = (void *)GetProcAddress(LoadLibraryA("d3d8.dll"), "Direct3DCreate8"); MUST(make); IDirect3D8 *d8 = make(D3D_SDK_VERSION); MUST(d8);
     D3DADAPTER_IDENTIFIER8 id; OK(IDirect3D8_GetAdapterIdentifier(d8, 0, D3DENUM_NO_WHQL_LEVEL, &id)); printf("on %s\n", id.Description);
     D3DDISPLAYMODE dm; OK(IDirect3D8_GetAdapterDisplayMode(d8, 0, &dm)); IS(dm.Width >= 640 && dm.Height >= 480, "%ux%u", dm.Width, dm.Height); D3DCAPS8 caps; OK(IDirect3D8_GetDeviceCaps(d8, 0, D3DDEVTYPE_HAL, &caps)); IS(caps.MaxTextureWidth >= 2048);
     D3DPRESENT_PARAMETERS pp = {0}; pp.Windowed = TRUE; pp.SwapEffect = D3DSWAPEFFECT_DISCARD; pp.BackBufferFormat = D3DFMT_X8R8G8B8; pp.BackBufferWidth = W; pp.BackBufferHeight = H; pp.BackBufferCount = 1;
