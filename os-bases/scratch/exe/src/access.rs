@@ -146,7 +146,7 @@ win! {
             _ => { set_error(err::PARAMETER); 0 }
         }
     }
-    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; 1 }
+    fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(facts::ERROR_INVALID_SID); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; if crate::trace::on() { eprintln!("is it one of {}: {} ({})", said(s), *yes, std::env::var(CHIEF).unwrap_or_default()); } 1 }
     fn IsUserAnAdmin() -> i32 { chief() as i32 }
     fn LookupPrivilegeValueW(pc: usize, n: *const u16, to: *mut u64) -> i32 { right(&wide(n), to) }
     fn LookupPrivilegeValueA(pc: usize, n: *const u8, to: *mut u64) -> i32 { right(&narrow(n), to) }

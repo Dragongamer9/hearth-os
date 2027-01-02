@@ -101,7 +101,7 @@ fn text(m: &[u8], at: usize) -> String {
 fn plain(dll: &str) -> String { let d = dll.rsplit(['\\', '/']).next().unwrap_or(dll).to_lowercase(); d.strip_suffix(".dll").unwrap_or(&d).to_string() }
 
 /// The ones that are ours.
-const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "riched20", "riched32", "msftedit", "winmm", "uxtheme", "userenv", "bcryptprimitives", "psapi", "dwmapi", "imm32", "msimg32", "shcore", "winspool.drv", "mmdevapi", "avrt", "dsound", "xaudio2_8", "xaudio2_9", "x3daudio1_7", "xapofx1_5", "xinput1_1", "xinput1_2", "xinput1_3", "xinput1_4", "xinput9_1_0", "dinput8", "vulkan-1", "opengl32", "d3d10", "d3d10_1"];
+const OURS: &[&str] = &["kernel32", "ntdll", "ucrtbase", "vcruntime140", "vcruntime140_1", "advapi32", "user32", "gdi32", "shell32", "shfolder", "shlwapi", "version", "ole32", "oleaut32", "bcrypt", "ws2_32", "comctl32", "comdlg32", "riched20", "riched32", "msftedit", "winmm", "uxtheme", "userenv", "bcryptprimitives", "psapi", "dwmapi", "imm32", "msimg32", "shcore", "winspool.drv", "mmdevapi", "avrt", "dsound", "xaudio2_8", "xaudio2_9", "x3daudio1_7", "xapofx1_5", "xinput1_1", "xinput1_2", "xinput1_3", "xinput1_4", "xinput9_1_0", "dinput8", "vulkan-1", "opengl32", "d3d10", "d3d10_1"];
 fn is_ours(dll: &str) -> bool { dll.starts_with("api-ms-win-") || matches!(dll, "kernelbase" | "msvcrt") || OURS.contains(&dll) }
 
 fn ours(name: &str) -> Option<usize> {

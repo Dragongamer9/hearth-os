@@ -3,6 +3,9 @@
 use super::{convert, desk, exists, input, look, msg::{self, Msg}, n::*, paint, res, us, w, Create, Kept, Named};
 use crate::{gdi::{self, region::Rect, text::{Asked, Font}}, win::*};
 
+#[path = "props.rs"]
+pub mod props;
+
 /// `end`: what it ended with. `units`: how big a dialog unit is, four of one across and eight of the other down.
 struct Dlg { wide: bool, font: usize, own: bool, end: Option<isize>, default: u32, units: (i32, i32) }
 static ALL: Kept<Dlg> = Kept::new();
@@ -262,6 +265,7 @@ unsafe fn ask(h: usize, m: u32, a: usize, b: isize) -> Option<isize> {
 /// Any text at all in a box of ours: a question, or something that went wrong. Gives the number of the button.
 pub unsafe fn say(parent: usize, text: &str, title: &str, f: u32) -> i32 {
     let names: &[(&str, i32)] = match f & 15 { 1 => &[("OK", 1), ("Cancel", 2)], 2 => &[("&Abort", 3), ("&Retry", 4), ("&Ignore", 5)], 3 => &[("&Yes", 6), ("&No", 7), ("Cancel", 2)], 4 => &[("&Yes", 6), ("&No", 7)], 5 => &[("&Retry", 4), ("Cancel", 2)], 6 => &[("Cancel", 2), ("&Try again", 10), ("&Continue", 11)], _ => &[("OK", 1)] };
+    if std::env::var_os("BRACKHORN_EXE_LOG").is_some() { eprintln!("it says: {}", text.replace(['\r', '\n'], " ")); }
     let first = ((f >> 8 & 15) as usize).min(names.len() - 1);
     // (without a desktop it's said where there's something to read it)
     if !desk::there() { eprintln!("{}{}{text}", title, if title.is_empty() { "" } else { ": " }); return names[first].1 }
@@ -370,7 +374,7 @@ win! {
     fn MessageBoxIndirectA(p: *const u8) -> i32 { box_at(p, false) }
 
     fn DefDlgProcW(h: usize, m: u32, a: usize, b: isize) -> isize {
-        if m == WM_NCDESTROY { ask(h, m, a, b); if let Some(d) = ALL.take(h) { if d.own && d.font != 0 { gdi::DeleteObject(d.font); } } return 0 }
+        if m == WM_NCDESTROY { ask(h, m, a, b); props::gone(h); if let Some(d) = ALL.take(h) { if d.own && d.font != 0 { gdi::DeleteObject(d.font); } } return 0 }
         if let Some(r) = ask(h, m, a, b) { return r }
         if !exists(h) { return 0 }
         match m {

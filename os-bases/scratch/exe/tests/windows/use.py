@@ -522,6 +522,17 @@ def files():
         p.bad(f"the Trash doesn't have it: {glob.glob(trash + '/*/*')}")
 
 
+def props():
+    """Property pages: behind tabs, and as a wizard."""
+    p = Program("props.exe")
+    for say, name in (("look", "props"), ("look again", "props-other"), ("look wizard", "props-wizard")):
+        if p.says(say, 12):
+            time.sleep(0.3)
+            shot(name)
+    p.says("ALL RIGHT", 15)
+    p.end()
+
+
 def dragging(h):
     """A file that's dragged out of a program, through the desktop, and into one."""
     p = Program("drag.exe")
@@ -724,7 +735,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: putty(h), files, lambda: dragging(h), lambda: installer(h), lambda: inno(h), lambda: nsis(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: putty(h), files, props, lambda: dragging(h), lambda: installer(h), lambda: inno(h), lambda: nsis(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")
