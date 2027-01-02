@@ -44,7 +44,7 @@ pub fn teb() -> usize { let v: usize; unsafe { asm!("mov {0}, gs:[0x30]", out(re
 fn room(n: usize) -> usize { unsafe { libc::mmap(std::ptr::null_mut(), n, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0) as usize } }
 unsafe fn set<T>(at: usize, v: T) { (at as *mut T).write_unaligned(v) }
 
-fn peb() -> usize {
+pub fn peb() -> usize {
     static P: OnceLock<usize> = OnceLock::new();
     *P.get_or_init(|| room(8192))
 }

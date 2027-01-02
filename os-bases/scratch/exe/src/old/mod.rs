@@ -461,7 +461,7 @@ fn room(n: usize) -> usize {
     p as usize
 }
 unsafe fn set<T>(at: usize, v: T) { (at as *mut T).write_unaligned(v) }
-fn peb() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| room(4096)) }
+pub fn peb() -> usize { static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new(); *P.get_or_init(|| room(4096)) }
 
 /// This thread's 32 bit block.
 pub fn teb() -> usize { let v: usize; unsafe { asm!("mov {0}, gs:[0x2800]", out(reg) v, options(nostack, readonly)); } v }

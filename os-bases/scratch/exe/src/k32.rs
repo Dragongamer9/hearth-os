@@ -570,6 +570,9 @@ win! {
     fn GetVersionExW(p: *mut u32) -> i32 { *p.add(1) = 10; *p.add(2) = 0; *p.add(3) = 22631; *p.add(4) = 2; *(p.add(5) as *mut u16) = 0; 1 }
     fn GetVersionExA(p: *mut u32) -> i32 { *p.add(1) = 10; *p.add(2) = 0; *p.add(3) = 22631; *p.add(4) = 2; *(p.add(5) as *mut u8) = 0; 1 }
     fn RtlGetVersion(p: *mut u32) -> i32 { GetVersionExW(p); 0 }
+    // (what programs made with Go ask for; the number of the build says in its highest bits that it's a finished one)
+    fn RtlGetNtVersionNumbers(a: *mut u32, b: *mut u32, build: *mut u32) { for (p, v) in [(a, 10), (b, 0), (build, 0xf000_0000 | 22631)] { if !p.is_null() { p.write_unaligned(v); } } }
+    fn RtlGetCurrentPeb() -> usize { if crate::old::on() { crate::old::peb() } else { run::peb() } }
     fn VerifyVersionInfoW(p: usize, t: u32, m: u64) -> i32 { 1 }
     fn VerSetConditionMask(m: u64, t: u32, c: u8) -> u64 { m | 1 << t.min(63) }
     fn GetSystemInfo(p: *mut u8) {

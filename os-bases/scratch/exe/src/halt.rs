@@ -3,6 +3,9 @@
 //! A thread is stopped by a signal, and waits in there until it may go on. But it isn't left just anywhere: in the middle of our own code, or of Linux'
 //! libraries, it may hold a lock that everybody else needs, and the program would stand still. So it stops only in the program's own code, or where it
 //! waits for something and holds nothing. Anywhere else it goes on, and is asked again a moment later: that code is never long.
+//!
+//! One that calls us all the time would hardly ever be found in its own code. A 32 bit thread stands at the door when it goes back (`door`). A 64 bit one has no
+//! door: the processor tells us after each of its steps where it is, until it's back in the program's code (`stepped`).
 use std::{cell::{Cell, RefCell}, sync::{atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicUsize, Ordering::SeqCst}, Arc, Mutex, Weak}, time::{Duration, Instant}};
 
 use crate::{facts::*, k32::{self, Thing, Thread}, old, win::*};
@@ -16,8 +19,11 @@ pub struct Halt {
     at: AtomicUsize,
     /// It was in our own code: its registers are ours, not the program's.
     ours: AtomicBool,
-    /// It was asked and couldn't stop there.
-    not_now: AtomicU32,
+    /// How often it answered: that it stands, or that it can't just there.
+    answers: AtomicU32,
+    /// It should go step by step when it can't stop, and how many steps it still may.
+    slowly: AtomicBool,
+    steps: AtomicU32,
 }
 impl Halt { pub fn new(stopped: bool) -> Halt { Halt { count: AtomicU32::new(stopped as u32), ..Halt::default() } } }
 
@@ -63,6 +69,7 @@ pub unsafe fn set_up() {
     // (what was being waited for goes on by itself afterwards, and it stands on a stack beside the program's, which is left as it is)
     a.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK | libc::SA_RESTART;
     libc::sigaction(number(), &a, std::ptr::null_mut());
+    if !old::on() { a.sa_sigaction = stepped as *const () as usize; libc::sigaction(libc::SIGTRAP, &a, std::ptr::null_mut()); }
 }
 /// 32 bit threads get no signals but those that stop them.
 pub unsafe fn let_in(m: *mut libc::sigset_t) { libc::sigdelset(m, number()); }
@@ -99,23 +106,57 @@ pub unsafe extern "C" fn halted(_: i32, _: *mut libc::siginfo_t, ctx: *mut libc:
     if h.count.load(SeqCst) == 0 { return }
     let ip = g[libc::REG_RIP as usize] as usize;
     let all = LINUX.load(SeqCst);
+    // (64 bit code in a 32 bit program is never the program's)
     let ours = if old::on() { g[libc::REG_CSGSFS as usize] & 0xffff != 0x23 || old::between(ip) } else { all.is_null() || (&*all).iter().any(|r| ip >= r.0 && ip < r.1) };
     if ours && !HERE.with(|h| h.get()) && !(!old::between(ip) && waits(g, ip, RESTS.with(|r| r.get()))) {
-        h.not_now.fetch_add(1, SeqCst);
-        crate::sync::wake(&h.not_now, i32::MAX);
+        let u = &mut *(ctx as *mut libc::ucontext_t);
+        if !old::on() && h.slowly.load(SeqCst) && may_step(u) {
+            // (already on its way: no need to begin again)
+            if u.uc_mcontext.gregs[libc::REG_EFL as usize] & STEP == 0 { h.steps.store(STEPS, SeqCst); u.uc_mcontext.gregs[libc::REG_EFL as usize] |= STEP; }
+        } else { answer(h); }
         *libc::__errno_location() = errno;
         return
     }
+    stand(h, ctx, ours);
+    *libc::__errno_location() = errno;
+}
+unsafe fn answer(h: &Halt) { h.answers.fetch_add(1, SeqCst); crate::sync::wake(&h.answers, i32::MAX); }
+unsafe fn stand(h: &Halt, ctx: *mut libc::c_void, ours: bool) {
+    // (the steps are ours, not for who looks)
+    if !old::on() { (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs[libc::REG_EFL as usize] &= !STEP; }
     h.at.store(ctx as usize, SeqCst);
     h.ours.store(ours, SeqCst);
     loop {
         h.stands.store(1, SeqCst);
-        crate::sync::wake(&h.stands, i32::MAX);
+        answer(h);
         loop { let n = h.count.load(SeqCst); if n == 0 { break } wait(&h.count, n, -1); }
         h.stands.store(0, SeqCst);
         // (told to stop again before it had gone on: who asked may have seen it standing)
         if h.count.load(SeqCst) == 0 { break }
     }
+}
+/// The processor's own flag for telling after each step, and after how many it's given up (some of our work, like drawing, is millions long).
+const STEP: i64 = 0x100;
+const STEPS: u32 = 20_000;
+/// Linux ends a program that takes a step while it lets no signals in: so never up to there, and not into a new thread or program, which would go on stepping.
+unsafe fn may_step(u: &libc::ucontext_t) -> bool {
+    let g = &u.uc_mcontext.gregs;
+    if libc::sigismember(&u.uc_sigmask, libc::SIGTRAP) != 0 { return false }
+    !(*(g[libc::REG_RIP as usize] as *const [u8; 2]) == [0x0f, 0x05] && matches!(g[libc::REG_RAX as usize], libc::SYS_rt_sigprocmask | libc::SYS_clone | libc::SYS_clone3 | libc::SYS_fork | libc::SYS_vfork | libc::SYS_execve | libc::SYS_exit | libc::SYS_exit_group))
+}
+unsafe extern "C" fn stepped(_: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
+    let u = &mut *(ctx as *mut libc::ucontext_t);
+    // (a stop that's written in the program itself: nobody looks, so it ends as it always did)
+    if (*info).si_code != 2 { libc::signal(libc::SIGTRAP, libc::SIG_DFL); libc::raise(libc::SIGTRAP); return }
+    let me = ME.with(|m| m.get());
+    let over = |u: &mut libc::ucontext_t| u.uc_mcontext.gregs[libc::REG_EFL as usize] &= !STEP;
+    if me.is_null() { over(u); return }
+    let (h, errno) = (&*me, *libc::__errno_location());
+    let ip = u.uc_mcontext.gregs[libc::REG_RIP as usize] as usize;
+    if h.count.load(SeqCst) == 0 { over(u); return }
+    let all = LINUX.load(SeqCst);
+    if !all.is_null() && !(&*all).iter().any(|r| ip >= r.0 && ip < r.1) { over(u); stand(h, ctx, false); }
+    else if h.steps.fetch_sub(1, SeqCst) <= 1 || !may_step(u) { over(u); answer(h); }
     *libc::__errno_location() = errno;
 }
 /// Whether it was waiting in Linux when the signal came. Linux then leaves it right at the call, to be made again, or right after it, interrupted.
@@ -135,14 +176,15 @@ fn stop(t: &Thread) -> Result<u32, u32> {
     let id = t.id.load(SeqCst);
     if id == crate::sync::me() { here(); return Ok(was) }
     let (end, mut pause) = (Instant::now() + Duration::from_secs(3), 0);
+    h.slowly.store(false, SeqCst);
     loop {
-        let n = h.not_now.load(SeqCst);
+        let n = h.answers.load(SeqCst);
         if h.stands.load(SeqCst) == 1 { return Ok(was) }
         if t.ended.lock().unwrap().is_some() || !call(id) || Instant::now() > end { go_on(h); return Err(ERROR_ACCESS_DENIED) }
         // (either it stands, or it says that it can't just now)
         let asked = Instant::now();
-        while h.stands.load(SeqCst) == 0 && h.not_now.load(SeqCst) == n && asked.elapsed() < Duration::from_millis(20) { wait(&h.stands, 0, 1); }
-        if h.stands.load(SeqCst) == 0 { if pause > 3 { std::thread::sleep(Duration::from_micros(20 << pause.min(4))); } else { std::thread::yield_now(); } pause += 1; }
+        while h.stands.load(SeqCst) == 0 && h.answers.load(SeqCst) == n && asked.elapsed() < Duration::from_millis(100) { wait(&h.answers, n, 5); }
+        if h.stands.load(SeqCst) == 0 { if pause > 3 { std::thread::sleep(Duration::from_micros(20 << pause.min(4))); } else { std::thread::yield_now(); } pause += 1; if pause == 6 { h.slowly.store(true, SeqCst); } }
     }
 }
 fn go_on(h: &Halt) -> u32 { let was = h.count.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1)).unwrap_or(0); if was == 1 { crate::sync::wake(&h.count, i32::MAX); } was }
