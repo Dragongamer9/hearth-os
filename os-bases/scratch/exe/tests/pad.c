@@ -3,6 +3,7 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <windows.h>
 #include <xinput.h>
+#include <mmsystem.h>
 #include <dinput.h>
 #include <stdio.h>
 static int wrong = 0;
@@ -30,6 +31,9 @@ int main(void) {
     DIDEVICEOBJECTDATA e[8]; DWORD k2 = 8; DI(IDirectInputDevice8_GetDeviceData(d, sizeof *e, e, &k2, 0)); CHECK(k2 == 2 && e[0].dwOfs == DIJOFS_BUTTON0 && e[0].dwData == 0x80 && e[1].dwOfs == DIJOFS_POV(0) && e[1].dwData == 0 && e[1].dwSequence > e[0].dwSequence);
     printf("two\n"); CHECK(until(XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_LEFT_SHOULDER, 5000)); CHECK(s.Gamepad.sThumbLX == 32767 && s.Gamepad.sThumbLY == 32767 && s.Gamepad.sThumbRX == -32768 && s.Gamepad.bLeftTrigger == 255 && s.Gamepad.bRightTrigger == 128);
     DI(IDirectInputDevice8_GetDeviceState(d, sizeof j, &j)); CHECK(j.rgbButtons[3] && j.rgbButtons[4] && !j.rgbButtons[0] && j.lX == 1000 && j.lY == -1000 && j.lRx == -1000 && j.lZ > 490 && j.lZ < 505); if (wrong) printf("%ld %ld %ld %ld %ld\n", j.lX, j.lY, j.lZ, j.lRx, j.lRy);
+    // and the oldest way: triggers on Z, the right stick on U and R
+    JOYINFOEX x = { sizeof x, JOY_RETURNALL }; JOYCAPSA jc; CHECK(joyGetNumDevs() == 16 && joyGetPosEx(3, &x) == JOYERR_UNPLUGGED && joyGetPosEx(99, &x) == JOYERR_PARMS); CHECK(joyGetPosEx(0, &x) == JOYERR_NOERROR && x.dwXpos == 65535 && x.dwYpos == 0 && x.dwUpos == 0 && (x.dwRpos == 32767 || x.dwRpos == 32768) && x.dwZpos > 48000 && x.dwZpos < 49500 && x.dwButtons == 0x18 && x.dwPOV == JOY_POVCENTERED);
+    CHECK(joyGetDevCapsA(0, &jc, sizeof jc) == JOYERR_NOERROR && jc.wNumButtons == 10 && jc.wNumAxes == 5 && jc.wCaps & JOYCAPS_HASPOV && !strcmp(jc.szPname, "Microsoft X-Box 360 pad")); if (wrong) printf("%lu %lu %lu %lu %lu %lx %lx\n", x.dwXpos, x.dwYpos, x.dwZpos, x.dwRpos, x.dwUpos, x.dwButtons, x.dwPOV);
     CHECK(XInputGetKeystroke(0, 0, &k) == 0 && k.Flags == XINPUT_KEYSTROKE_KEYDOWN);
     CHECK(XInputSetState(0, &v) == 0); printf("shake\n"); CHECK(until(XINPUT_GAMEPAD_START, 5000)); v.wLeftMotorSpeed = v.wRightMotorSpeed = 0; CHECK(XInputSetState(0, &v) == 0); printf("still\n"); CHECK(until(XINPUT_GAMEPAD_BACK, 5000));
     printf("leave\n"); DWORD t = GetTickCount(); while (XInputGetState(0, &s) == 0 && GetTickCount() - t < 5000) Sleep(5); CHECK(XInputGetState(0, &s) == ERROR_DEVICE_NOT_CONNECTED);

@@ -7,11 +7,10 @@ mod wasapi;
 pub mod wave;
 mod xaudio;
 
-use crate::com::{guid, Guid, Maker};
+use crate::com::{Guid, Maker};
 use pulse::{Format, Kind};
 
-const PCM: Guid = guid("00000001-0000-0010-8000-00AA00389B71");
-const FLOAT: Guid = guid("00000003-0000-0010-8000-00AA00389B71");
+use crate::facts::{KSDATAFORMAT_SUBTYPE_IEEE_FLOAT as FLOAT, KSDATAFORMAT_SUBTYPE_PCM as PCM};
 
 /// What a WAVEFORMATEX says, when it's something we can play: plain samples, whole or broken numbers.
 pub unsafe fn format(p: *const u8) -> Option<Format> {
@@ -55,6 +54,12 @@ pub fn id_of(name: &str) -> Guid {
     for c in name.bytes() { a = (a ^ c as u64).wrapping_mul(0x100_0000_01b3); b = (b ^ c as u64).wrapping_mul(0x100_0000_01b3).rotate_left(5); }
     Guid(a as u32, (a >> 32) as u16, (a >> 48) as u16, b.to_le_bytes())
 }
+
+/// Interfaces of XAudio2 2.7, which Microsoft's newer lists don't have any more (xaudio.rs says where they're from).
+#[cfg(test)]
+pub const OLD: &[Guid] = xaudio::OLD;
+#[cfg(test)]
+pub fn tables() -> Vec<(&'static [&'static str], &'static crate::com::Table)> { [wasapi::tables(), ds::tables(), xaudio::tables()].concat() }
 
 pub fn class(c: &Guid) -> Option<Maker> { wasapi::class(c).or_else(|| ds::class(c)).or_else(|| xaudio::class(c)) }
 pub fn sig(name: &str) -> Option<crate::win::Sig> { wasapi::sig(name).or_else(|| wave::sig(name)).or_else(|| ds::sig(name)).or_else(|| xaudio::sig(name)) }

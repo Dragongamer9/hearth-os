@@ -6,6 +6,7 @@ mod com;
 mod console;
 mod crt;
 mod d3d10;
+mod facts;
 mod file;
 mod fmt;
 mod games;
