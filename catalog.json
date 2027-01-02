@@ -1,10 +1,10 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 363,
+  "serial": 364,
   "apps": [
     {
       "id": "command-center",
-      "name": "Hearth AI Command Center",
+      "name": "AI Command Center",
       "short": "AI Command Center",
       "tagline": "Your AI team: Claude, ChatGPT, Gemini, a local AI and Ithil, working on one task together",
       "card": "Claude, ChatGPT, Gemini and Ithil as one team",
@@ -32,7 +32,7 @@
     },
     {
       "id": "hearth-ai",
-      "name": "Hearth AI",
+      "name": "Ithil",
       "tagline": "Ithil, the AI that lives on your PC",
       "card": "Ithil, a self-aware AI on your PC",
       "heroShort": "Colibri is her brain now",
@@ -58,8 +58,8 @@
       "keepNote": "Her memories, settings and chats stay in your home folder ({size}) and are there again if you install her later",
       "closeNote": "She saves her memories first",
       "reopenTitle": "Update the menu entry and open her again",
-      "reopenNote": "Hearth AI opens where you left her",
-      "updateNote": "Her memories and settings stay as they are. Hearth AI closes for the update and opens again after.",
+      "reopenNote": "Brackhorn AI opens where you left her",
+      "updateNote": "Her memories and settings stay as they are. Brackhorn AI closes for the update and opens again after.",
       "pictures": [
         "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v1.18.1/docs/mockups/ithil-0.6/1-talk.png",
         "https://raw.githubusercontent.com/Hearth-Organization/Hearth-AI/v1.18.1/docs/mockups/ithil-0.6/3-mind.png",
@@ -92,7 +92,7 @@
     },
     {
       "id": "console-remote-play",
-      "name": "Hearth Console Remote Play",
+      "name": "Console Remote Play",
       "short": "Console Remote Play",
       "tagline": "Play your own Xbox from anywhere",
       "card": "Stream your Xbox from home, anywhere",
@@ -121,7 +121,7 @@
       "name": "Logitech G15",
       "card": "G-keys, macros and the keyboard's screen",
       "tagline": "The G15's G-keys and macros, its screen and its lights",
-      "about": "Set up the G-keys and macros, choose what the keyboard's screen shows and set its lights. It's part of Hearth OS.",
+      "about": "Set up the G-keys and macros, choose what the keyboard's screen shows and set its lights. It's part of Brackhorn.",
       "icon": "G15",
       "from": "#f5a742",
       "to": "#d9731e",
@@ -146,10 +146,10 @@
     },
     {
       "id": "hearth-notes",
-      "name": "Hearth Notes",
+      "name": "Notes",
       "card": "Your notes and the workspace, synced with GitHub",
       "tagline": "Markdown notes, the daily log, a board and a graph in ten modes, synced with your GitHub repository",
-      "about": "Notes in plain Markdown with live preview and [[links]], today's log, a board made from your checklists, and a graph you can see as a galaxy, a solar system or a railway map. It syncs with your hearth-workspace repository through this PC's own Git sign-in and runs the workspace's check before every push. It's part of Hearth OS.",
+      "about": "Notes in plain Markdown with live preview and [[links]], today's log, a board made from your checklists, and a graph you can see as a galaxy, a solar system or a railway map. It syncs with your hearth-workspace repository through this PC's own Git sign-in and runs the workspace's check before every push. It's part of Brackhorn.",
       "icon": "N",
       "from": "#ff8a3d",
       "to": "#d9531e",
@@ -169,14 +169,14 @@
         ]
       },
       "group": "apps",
-      "short": "Hearth Notes"
+      "short": "Notes"
     },
     {
       "id": "beacon",
       "name": "Beacon",
       "card": "Battle for Middle-earth and more, ready to play",
       "tagline": "Battle for Middle-earth, Age of the Ring, LOTR: Conquest and more, ready to play",
-      "about": "Beacon sets up and starts the Battle for Middle-earth games and their mods, and other classics, ready to play. It's part of Hearth OS.",
+      "about": "Beacon sets up and starts the Battle for Middle-earth games and their mods, and other classics, ready to play. It's part of Brackhorn.",
       "icon": "B",
       "from": "#2fbf9b",
       "to": "#138a6e",
@@ -187,21 +187,21 @@
     },
     {
       "id": "usb-maker",
-      "name": "Hearth USB maker",
-      "card": "Make a Hearth or Recovery USB stick",
-      "tagline": "A Hearth OS, Recovery or Windows USB stick",
-      "about": "Makes a bootable USB stick: Hearth OS, Hearth's Recovery USB, or another system. It's part of Hearth OS (in Hearth Disks).",
+      "name": "USB maker",
+      "card": "Make a Brackhorn or Recovery USB stick",
+      "tagline": "A Brackhorn, Recovery or Windows USB stick",
+      "about": "Makes a bootable USB stick: Brackhorn, Brackhorn's Recovery USB, or another system. It's part of Brackhorn (in Brackhorn Disks).",
       "icon": "USB",
       "from": "#6fd34f",
       "to": "#2e9a3a",
       "kind": "builtin",
       "open": "hearth-disks --usb",
       "group": "apps",
-      "short": "Hearth USB maker"
+      "short": "USB maker"
     },
     {
       "id": "hearth-buddy",
-      "name": "Hearth Buddy",
+      "name": "Buddy",
       "card": "Turn a photo into a buddy that walks on your screen",
       "tagline": "A desktop buddy made from your photo",
       "about": "Cut a person or pet out of a photo and they walk around your screen.",
@@ -212,11 +212,11 @@
     },
     {
       "id": "mantel",
-      "name": "Mantel (Hearth Classic)",
+      "name": "Mantel (Classic)",
       "short": "Mantel",
-      "card": "Hearth's own desktop: taskbar, menus and Quick Access",
-      "tagline": "Hearth's own desktop: taskbar, menus and Quick Access",
-      "about": "Hearth's own desktop: taskbar, menus and Quick Access. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "card": "Brackhorn's own desktop: taskbar, menus and Quick Access",
+      "tagline": "Brackhorn's own desktop: taskbar, menus and Quick Access",
+      "about": "Brackhorn's own desktop: taskbar, menus and Quick Access. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "M",
       "from": "#ff9a4d",
       "to": "#c2410c",
@@ -239,11 +239,11 @@
     },
     {
       "id": "files",
-      "name": "Hearth Files",
+      "name": "Files",
       "short": "Files",
       "card": "Your files, drives and network",
       "tagline": "Your files, drives and network",
-      "about": "Your files, drives and network. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "Your files, drives and network. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "▤",
       "from": "#f2c14e",
       "to": "#b7791f",
@@ -266,11 +266,11 @@
     },
     {
       "id": "settings",
-      "name": "Hearth Settings",
+      "name": "Settings",
       "short": "Settings",
       "card": "Everything about this PC in one place",
       "tagline": "Everything about this PC in one place",
-      "about": "Everything about this PC in one place. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "Everything about this PC in one place. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "⚙",
       "from": "#9aa3b2",
       "to": "#4b5563",
@@ -299,7 +299,7 @@
       "short": "Task Manager",
       "card": "What's running, and how the PC is doing",
       "tagline": "What's running, and how the PC is doing",
-      "about": "What's running, and how the PC is doing. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "What's running, and how the PC is doing. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "TM",
       "from": "#7dd3fc",
       "to": "#0369a1",
@@ -326,7 +326,7 @@
       "short": "Capture",
       "card": "Screenshots and screen recordings",
       "tagline": "Screenshots and screen recordings",
-      "about": "Screenshots and screen recordings. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "Screenshots and screen recordings. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "◉",
       "from": "#fca5a5",
       "to": "#b91c1c",
@@ -354,7 +354,7 @@
       "short": "Family",
       "card": "Accounts and time limits for everyone here",
       "tagline": "Accounts and time limits for everyone here",
-      "about": "Accounts and time limits for everyone here. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "Accounts and time limits for everyone here. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "♥",
       "from": "#f9a8d4",
       "to": "#be185d",
@@ -372,7 +372,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
@@ -384,7 +384,7 @@
       "short": "Server mode",
       "card": "Turn this PC into a home server",
       "tagline": "Turn this PC into a home server",
-      "about": "Turn this PC into a home server. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "Turn this PC into a home server. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "S",
       "from": "#86efac",
       "to": "#15803d",
@@ -402,7 +402,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
@@ -414,7 +414,7 @@
       "short": "System Restore",
       "card": "Go back to how this PC was",
       "tagline": "Go back to how this PC was",
-      "about": "Go back to how this PC was. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "Go back to how this PC was. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "↺",
       "from": "#c4b5fd",
       "to": "#6d28d9",
@@ -432,7 +432,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
@@ -444,7 +444,7 @@
       "short": "Reliability",
       "card": "What went wrong, and when",
       "tagline": "What went wrong, and when",
-      "about": "What went wrong, and when. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "What went wrong, and when. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "R",
       "from": "#fde68a",
       "to": "#b45309",
@@ -462,7 +462,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
@@ -474,7 +474,7 @@
       "short": "Resource monitor",
       "card": "CPU, memory, disk and network in detail",
       "tagline": "CPU, memory, disk and network in detail",
-      "about": "CPU, memory, disk and network in detail. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "CPU, memory, disk and network in detail. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "RM",
       "from": "#a5f3fc",
       "to": "#0e7490",
@@ -498,7 +498,7 @@
     },
     {
       "id": "part-hearth-store-app",
-      "name": "Hearth Store",
+      "name": "Store",
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
@@ -514,8 +514,8 @@
       },
       "open": "hearth-store-app",
       "group": "apps",
-      "short": "Hearth Store",
-      "about": "Hearth Store.",
+      "short": "Store",
+      "about": "Brackhorn Store.",
       "icon": "H"
     },
     {
@@ -524,7 +524,7 @@
       "author": "ArtCraft",
       "tagline": "Image editing",
       "card": "Image editing, open source and written in Rust",
-      "about": "PhotoCraft is one of ArtCraft's Craft apps: image editing, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "PhotoCraft is one of ArtCraft's Craft apps: image editing, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Ph",
       "from": "#2f7bf5",
       "to": "#1c4993",
@@ -541,7 +541,7 @@
       "author": "ArtCraft",
       "tagline": "Vector illustration",
       "card": "Vector illustration, open source and written in Rust",
-      "about": "VectorCraft is one of ArtCraft's Craft apps: vector illustration, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "VectorCraft is one of ArtCraft's Craft apps: vector illustration, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Ve",
       "from": "#e8573f",
       "to": "#8b3425",
@@ -558,7 +558,7 @@
       "author": "ArtCraft",
       "tagline": "Video editing, color and sound",
       "card": "Video editing, color and sound, open source and written in Rust",
-      "about": "FilmCraft is one of ArtCraft's Craft apps: video editing, color and sound, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "FilmCraft is one of ArtCraft's Craft apps: video editing, color and sound, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Fi",
       "from": "#8b5cf6",
       "to": "#533793",
@@ -575,7 +575,7 @@
       "author": "ArtCraft",
       "tagline": "Photo library and raw development",
       "card": "Photo library and raw development, open source and written in Rust",
-      "about": "LightCraft is one of ArtCraft's Craft apps: photo library and raw development, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "LightCraft is one of ArtCraft's Craft apps: photo library and raw development, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Li",
       "from": "#f2a516",
       "to": "#91630d",
@@ -592,7 +592,7 @@
       "author": "ArtCraft",
       "tagline": "Reading, organizing and protecting PDFs",
       "card": "Reading, organizing and protecting PDFs, open source and written in Rust",
-      "about": "PdfCraft is one of ArtCraft's Craft apps: reading, organizing and protecting pdfs, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "PdfCraft is one of ArtCraft's Craft apps: reading, organizing and protecting pdfs, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Pd",
       "from": "#e8204f",
       "to": "#8b132f",
@@ -609,7 +609,7 @@
       "author": "ArtCraft",
       "tagline": "Motion graphics and visual effects",
       "card": "Motion graphics and visual effects, open source and written in Rust",
-      "about": "EffectCraft is one of ArtCraft's Craft apps: motion graphics and visual effects, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "EffectCraft is one of ArtCraft's Craft apps: motion graphics and visual effects, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Ef",
       "from": "#e0368f",
       "to": "#862055",
@@ -626,7 +626,7 @@
       "author": "ArtCraft",
       "tagline": "2D vector animation",
       "card": "2D vector animation, open source and written in Rust",
-      "about": "AniCraft is one of ArtCraft's Craft apps: 2d vector animation, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "AniCraft is one of ArtCraft's Craft apps: 2d vector animation, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "An",
       "from": "#dac604",
       "to": "#827602",
@@ -643,7 +643,7 @@
       "author": "ArtCraft",
       "tagline": "Page layout and publishing",
       "card": "Page layout and publishing, open source and written in Rust",
-      "about": "DesignCraft is one of ArtCraft's Craft apps: page layout and publishing, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "DesignCraft is one of ArtCraft's Craft apps: page layout and publishing, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "De",
       "from": "#7bb51c",
       "to": "#496c10",
@@ -660,7 +660,7 @@
       "author": "ArtCraft",
       "tagline": "Interface design and prototyping",
       "card": "Interface design and prototyping, open source and written in Rust",
-      "about": "FigCraft is one of ArtCraft's Craft apps: interface design and prototyping, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "FigCraft is one of ArtCraft's Craft apps: interface design and prototyping, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Fi",
       "from": "#02da96",
       "to": "#01825a",
@@ -677,7 +677,7 @@
       "author": "ArtCraft",
       "tagline": "Recording, editing and mixing audio",
       "card": "Recording, editing and mixing audio, open source and written in Rust",
-      "about": "SoundCraft is one of ArtCraft's Craft apps: recording, editing and mixing audio, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "SoundCraft is one of ArtCraft's Craft apps: recording, editing and mixing audio, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "So",
       "from": "#1fa5c9",
       "to": "#126378",
@@ -694,7 +694,7 @@
       "author": "ArtCraft",
       "tagline": "Writing and document design",
       "card": "Writing and document design, open source and written in Rust",
-      "about": "WordCraft is one of ArtCraft's Craft apps: writing and document design, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "WordCraft is one of ArtCraft's Craft apps: writing and document design, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Wo",
       "from": "#3f5fe0",
       "to": "#253986",
@@ -711,7 +711,7 @@
       "author": "ArtCraft",
       "tagline": "Presentations and slide shows",
       "card": "Presentations and slide shows, open source and written in Rust",
-      "about": "DeckCraft is one of ArtCraft's Craft apps: presentations and slide shows, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "DeckCraft is one of ArtCraft's Craft apps: presentations and slide shows, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "De",
       "from": "#f07a1e",
       "to": "#904912",
@@ -728,7 +728,7 @@
       "author": "ArtCraft",
       "tagline": "Computer-aided design and drafting",
       "card": "Computer-aided design and drafting, open source and written in Rust",
-      "about": "CADCraft is one of ArtCraft's Craft apps: computer-aided design and drafting, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "CADCraft is one of ArtCraft's Craft apps: computer-aided design and drafting, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "CA",
       "from": "#3ea6e8",
       "to": "#25638b",
@@ -745,7 +745,7 @@
       "author": "ArtCraft",
       "tagline": "Spreadsheets and data",
       "card": "Spreadsheets and data, open source and written in Rust",
-      "about": "GridCraft is one of ArtCraft's Craft apps: spreadsheets and data, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "GridCraft is one of ArtCraft's Craft apps: spreadsheets and data, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Gr",
       "from": "#1f9d55",
       "to": "#125e33",
@@ -762,7 +762,7 @@
       "author": "ArtCraft",
       "tagline": "3D texture painting",
       "card": "3D texture painting, open source and written in Rust",
-      "about": "TextureCraft is one of ArtCraft's Craft apps: 3d texture painting, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "TextureCraft is one of ArtCraft's Craft apps: 3d texture painting, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Te",
       "from": "#c2672b",
       "to": "#743d19",
@@ -779,7 +779,7 @@
       "author": "ArtCraft",
       "tagline": "Procedural material design",
       "card": "Procedural material design, open source and written in Rust",
-      "about": "MaterialCraft is one of ArtCraft's Craft apps: procedural material design, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "MaterialCraft is one of ArtCraft's Craft apps: procedural material design, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Ma",
       "from": "#178a9c",
       "to": "#0d525d",
@@ -796,7 +796,7 @@
       "author": "ArtCraft",
       "tagline": "Find out how any software works, then craft your own",
       "card": "Find out how any software works, then craft your own, open source and written in Rust",
-      "about": "Craft Anything is one of ArtCraft's Craft apps: find out how any software works, then craft your own, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
+      "about": "Craft Anything is one of ArtCraft's Craft apps: find out how any software works, then craft your own, written from scratch in Rust and open source (MIT or Apache-2.0). It's made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from ArtCraft's GitHub page and checks it against their SHA-256 list before installing. Some Craft apps are still early; see their page for what works.",
       "icon": "Cr",
       "from": "#4e7bfb",
       "to": "#2e4996",
@@ -813,7 +813,7 @@
       "author": "ArtCraft",
       "tagline": "A crafting engine for artists, designers and filmmakers",
       "card": "A crafting engine for artists, designers and filmmakers, written in Rust",
-      "about": "ArtCraft: a crafting engine for artists, designers and filmmakers, open source and written in Rust. Made by the ArtCraft team, not by Hearth: the Hearth Store gets its newest release from its GitHub page and checks it against its SHA-256 list before installing.",
+      "about": "ArtCraft: a crafting engine for artists, designers and filmmakers, open source and written in Rust. Made by the ArtCraft team, not by Brackhorn: the Brackhorn Store gets its newest release from its GitHub page and checks it against its SHA-256 list before installing.",
       "icon": "Ar",
       "from": "#ff7a2f",
       "to": "#a8481a",
@@ -828,7 +828,7 @@
       "author": "Tangency Labs",
       "tagline": "Parametric 3D CAD",
       "card": "Parametric 3D CAD, open source and written in Rust",
-      "about": "SolidCraft: parametric 3d cad, open source (MIT or Apache-2.0). Made by Tangency Labs, not by Hearth: the Hearth Store gets its newest release from its GitHub page and checks it against its SHA-256 list before installing.",
+      "about": "SolidCraft: parametric 3d cad, open source (MIT or Apache-2.0). Made by Tangency Labs, not by Brackhorn: the Brackhorn Store gets its newest release from its GitHub page and checks it against its SHA-256 list before installing.",
       "icon": "So",
       "from": "#46a1fb",
       "to": "#2a6096",
@@ -843,7 +843,7 @@
       "short": "Controller",
       "card": "Your controller as a mouse and keyboard on the desktop",
       "tagline": "Your controller as a mouse and keyboard on the desktop",
-      "about": "Your controller as a mouse and keyboard on the desktop. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "Your controller as a mouse and keyboard on the desktop. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "⊕",
       "from": "#a78bfa",
       "to": "#6d28d9",
@@ -861,7 +861,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
@@ -872,7 +872,7 @@
       "short": "File chooser",
       "card": "The open and save windows every app uses",
       "tagline": "The open and save windows every app uses",
-      "about": "The open and save windows every app uses. It's part of Hearth OS and gets quick updates here, between Hearth OS updates.",
+      "about": "The open and save windows every app uses. It's part of Brackhorn and gets quick updates here, between Brackhorn updates.",
       "icon": "⧉",
       "from": "#fde68a",
       "to": "#ca8a04",
@@ -890,7 +890,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
@@ -907,7 +907,7 @@
       "kind": "builtin",
       "short": "Desktop layouts",
       "tagline": "the ready-made desktops both Mantels use",
-      "about": "The ready-made desktops both Mantels use. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "The ready-made desktops both Mantels use. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-layout",
         "version": "1.18.4",
@@ -919,7 +919,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       }
@@ -927,7 +927,7 @@
     {
       "id": "looks",
       "name": "Wallpapers and looks",
-      "card": "palettes, fonts, Hearth icons",
+      "card": "palettes, fonts, Brackhorn icons",
       "icon": "W",
       "from": "#ffb347",
       "to": "#e8590c",
@@ -935,12 +935,12 @@
       "with": "mantel",
       "kind": "builtin",
       "short": "Wallpapers and looks",
-      "tagline": "palettes, fonts, Hearth icons",
-      "about": "Palettes, fonts, Hearth icons. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "tagline": "palettes, fonts, Brackhorn icons",
+      "about": "Palettes, fonts, Brackhorn icons. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "sounds",
-      "name": "Hearth sounds",
+      "name": "Sounds",
       "card": "clicks, block sounds, start-up",
       "icon": "♪",
       "from": "#c084fc",
@@ -948,14 +948,14 @@
       "group": "looks",
       "with": "mantel",
       "kind": "builtin",
-      "short": "Hearth sounds",
+      "short": "Sounds",
       "tagline": "clicks, block sounds, start-up",
-      "about": "Clicks, block sounds, start-up. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Clicks, block sounds, start-up. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "game-mode",
       "name": "Game Mode host",
-      "card": "Hearth's own Game Mode, first-time setup",
+      "card": "Brackhorn's own Game Mode, first-time setup",
       "icon": "GM",
       "from": "#ff9a4d",
       "to": "#e8590c",
@@ -963,8 +963,8 @@
       "group": "gamemode",
       "kind": "builtin",
       "short": "Game Mode host",
-      "tagline": "Hearth's own Game Mode, first-time setup",
-      "about": "Hearth's own Game Mode, first-time setup. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "tagline": "Brackhorn's own Game Mode, first-time setup",
+      "about": "Brackhorn's own Game Mode, first-time setup. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-game-mode",
         "version": "1.18.6",
@@ -980,7 +980,7 @@
     },
     {
       "id": "decky-hearth-sync",
-      "name": "Hearth Sync (Decky)",
+      "name": "Sync (Decky)",
       "card": "in Steam's Game Mode",
       "icon": "HS",
       "from": "#5b9dff",
@@ -988,13 +988,13 @@
       "group": "gamemode",
       "decky": "decky-hearth-sync",
       "kind": "builtin",
-      "short": "Hearth Sync (Decky)",
+      "short": "Sync (Decky)",
       "tagline": "in Steam's Game Mode",
-      "about": "In Steam's Game Mode. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "In Steam's Game Mode. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "decky-hearth-link",
-      "name": "Hearth Link (Decky)",
+      "name": "Link (Decky)",
       "card": "your devices from Game Mode",
       "icon": "HL",
       "from": "#34d399",
@@ -1002,13 +1002,13 @@
       "group": "gamemode",
       "decky": "decky-hearth-link",
       "kind": "builtin",
-      "short": "Hearth Link (Decky)",
+      "short": "Link (Decky)",
       "tagline": "your devices from Game Mode",
-      "about": "Your devices from Game Mode. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Your devices from Game Mode. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "decky-hearth-music",
-      "name": "Hearth Music (Decky)",
+      "name": "Music (Decky)",
       "card": "theme songs in Steam's library",
       "icon": "HM",
       "from": "#f472b6",
@@ -1016,9 +1016,9 @@
       "group": "gamemode",
       "decky": "decky-hearth-music",
       "kind": "builtin",
-      "short": "Hearth Music (Decky)",
+      "short": "Music (Decky)",
       "tagline": "theme songs in Steam's library",
-      "about": "Theme songs in Steam's library. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Theme songs in Steam's library. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "home-server-helper",
@@ -1032,7 +1032,7 @@
       "kind": "builtin",
       "short": "Home server helper",
       "tagline": "Ollama, Jellyfin, AI photos, shares",
-      "about": "Ollama, Jellyfin, AI photos, shares. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Ollama, Jellyfin, AI photos, shares. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-home-server-helper",
         "version": "1.18.6",
@@ -1050,7 +1050,7 @@
     },
     {
       "id": "hearth-link",
-      "name": "Hearth Link",
+      "name": "Link",
       "card": "pairing, sharing AI and files",
       "icon": "HL",
       "from": "#34d399",
@@ -1058,9 +1058,9 @@
       "partId": "hearth-link",
       "group": "services",
       "kind": "builtin",
-      "short": "Hearth Link",
+      "short": "Link",
       "tagline": "pairing, sharing AI and files",
-      "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Pairing, sharing AI and files. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-link",
         "version": "1.18.20",
@@ -1087,11 +1087,11 @@
       "kind": "builtin",
       "short": "AI engines",
       "tagline": "Settings › AI, Describe it's AI",
-      "about": "Settings › AI, Describe it's AI. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Settings › AI, Describe it's AI. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "storage-helper",
-      "name": "Hearth Storage helper",
+      "name": "Storage helper",
       "card": "your drives shared with your devices",
       "icon": "St",
       "from": "#a3acb9",
@@ -1099,9 +1099,9 @@
       "partId": "hearth-storage-helper",
       "group": "services",
       "kind": "builtin",
-      "short": "Hearth Storage helper",
+      "short": "Storage helper",
       "tagline": "your drives shared with your devices",
-      "about": "Your drives shared with your devices. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Your drives shared with your devices. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-storage-helper",
         "version": "1.18.2",
@@ -1130,7 +1130,7 @@
       "kind": "builtin",
       "short": "AI sharing helper",
       "tagline": "share this PC's AI with your devices",
-      "about": "Share this PC's AI with your devices. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Share this PC's AI with your devices. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-ai-share-helper",
         "version": "1.18.2",
@@ -1140,7 +1140,7 @@
         "sha256": "b3570eeae1c0d373ad8ff5cef047e7c79c9ab7fc87cfebcc765466e25823b4f9",
         "size": 2659,
         "notes": [
-          "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+          "Finds your devices and connects over the Brackhorn network by itself (Tailscale only as a fallback)",
           "Tailscale only is now Your devices only (your saved choice is kept)"
         ],
         "system": true
@@ -1148,7 +1148,7 @@
     },
     {
       "id": "hearth-core",
-      "name": "Hearth core",
+      "name": "Core",
       "card": "settings that never change by themselves",
       "icon": "C",
       "from": "#a3acb9",
@@ -1156,9 +1156,9 @@
       "group": "services",
       "with": "game-mode",
       "kind": "builtin",
-      "short": "Hearth core",
+      "short": "Core",
       "tagline": "settings that never change by themselves",
-      "about": "Settings that never change by themselves. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Settings that never change by themselves. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "recovery",
@@ -1172,11 +1172,11 @@
       "kind": "builtin",
       "short": "Recovery and Safe start",
       "tagline": "the boot menu's fallback",
-      "about": "The boot menu's fallback. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "The boot menu's fallback. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "ideas",
-      "name": "Hearth Ideas",
+      "name": "Ideas",
       "short": "Ideas",
       "card": "Your ideas, kept and sorted",
       "icon": "Id",
@@ -1187,7 +1187,7 @@
       "group": "apps",
       "kind": "builtin",
       "tagline": "Your ideas, kept and sorted",
-      "about": "Your ideas, kept and sorted. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Your ideas, kept and sorted. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-ideas-app",
         "version": "1.18.6",
@@ -1214,7 +1214,7 @@
       "kind": "builtin",
       "short": "Controller Lab",
       "tagline": "test every button, stick and rumble; calibrate drift",
-      "about": "Test every button, stick and rumble; calibrate drift. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Test every button, stick and rumble; calibrate drift. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-controller-lab",
         "version": "1.18.2",
@@ -1242,7 +1242,7 @@
       "kind": "builtin",
       "short": "Saves",
       "tagline": "back up and restore your games' saves",
-      "about": "Back up and restore your games' saves. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Back up and restore your games' saves. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-saves",
         "version": "1.18.2",
@@ -1270,7 +1270,7 @@
       "kind": "builtin",
       "short": "Mods",
       "tagline": "install mods for your games, on and off, in order",
-      "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Install mods for your games, on and off, in order. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-mods",
         "version": "1.18.13",
@@ -1287,7 +1287,7 @@
     },
     {
       "id": "gamestore",
-      "name": "Hearth Games",
+      "name": "Games",
       "card": "your GOG, Epic Games and Battle.net games",
       "icon": "HG",
       "from": "#ff9a4d",
@@ -1296,9 +1296,9 @@
       "open": "hearth-gamestore",
       "group": "apps",
       "kind": "builtin",
-      "short": "Hearth Games",
+      "short": "Games",
       "tagline": "your GOG, Epic Games and Battle.net games",
-      "about": "Your GOG, Epic Games and Battle.net games. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "about": "Your GOG, Epic Games and Battle.net games. It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates.",
       "part": {
         "id": "hearth-gamestore",
         "version": "1.18.2",
@@ -1325,7 +1325,7 @@
       "kind": "builtin",
       "short": "Colour filter",
       "tagline": "Desktop Mode's inverted colours (Accessibility)",
-      "about": "Desktop Mode's inverted colours (Accessibility). It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Desktop Mode's inverted colours (Accessibility). It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "steam-engine",
@@ -1339,11 +1339,11 @@
       "kind": "builtin",
       "short": "Lightweight Steam engine",
       "tagline": "Settings › Library › Steam engine (experimental)",
-      "about": "Settings › Library › Steam engine (experimental). It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Settings › Library › Steam engine (experimental). It's part of Brackhorn and gets its own updates in the Brackhorn Store, between Brackhorn updates."
     },
     {
       "id": "part-hearth-game-fixer",
-      "name": "Hearth Game Fixer",
+      "name": "Game Fixer",
       "kind": "app",
       "part": {
         "id": "hearth-game-fixer",
@@ -1356,7 +1356,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
@@ -1365,7 +1365,7 @@
       "inImage": false,
       "short": "Game Fixer",
       "card": "Any Windows game, with the community's fixes",
-      "about": "Install a Windows game with the community's script and Hearth sets up the rest: its runner, its fixes (each one can be turned off and back on) and its extras, with the logs when something's wrong. Built on Lutris (GPL-3).",
+      "about": "Install a Windows game with the community's script and Brackhorn sets up the rest: its runner, its fixes (each one can be turned off and back on) and its extras, with the logs when something's wrong. Built on Lutris (GPL-3).",
       "tagline": "Any Windows game, with the community's fixes",
       "icon": "GF",
       "from": "#ff9a8a",
@@ -1394,7 +1394,7 @@
       "inImage": false,
       "short": "Proton Manager",
       "card": "The Proton and Wine your Windows games run with",
-      "about": "What runs your Windows games: the Proton and Wine versions you have, getting more (Proton Hearth, Proton-GE, Wine-GE, Valve's, Luxtorpeda), each game's own pick. Nothing is added, removed or switched unless you say so. In Settings › Gaming. Built on ProtonUp-Qt (GPL-3).",
+      "about": "What runs your Windows games: the Proton and Wine versions you have, getting more (Proton Brackhorn, Proton-GE, Wine-GE, Valve's, Luxtorpeda), each game's own pick. Nothing is added, removed or switched unless you say so. In Settings › Gaming. Built on ProtonUp-Qt (GPL-3).",
       "tagline": "The Proton and Wine your Windows games run with",
       "icon": "⚙",
       "from": "#c9c1ba",
@@ -1403,7 +1403,7 @@
     },
     {
       "id": "part-hearth-imagine-app",
-      "name": "Hearth Imagine",
+      "name": "Imagine",
       "kind": "app",
       "part": {
         "id": "hearth-imagine-app",
@@ -1423,7 +1423,7 @@
       "inImage": false,
       "short": "Imagine",
       "card": "Type it and your Nvidia PC makes the picture",
-      "about": "Say what you want and your Nvidia PC makes it: Type and make beside the node graph it runs, results, the queue and the models. Built on ComfyUI (GPL-3). Get it from the Hearth Store, which keeps it up to date.",
+      "about": "Say what you want and your Nvidia PC makes it: Type and make beside the node graph it runs, results, the queue and the models. Built on ComfyUI (GPL-3). Get it from the Brackhorn Store, which keeps it up to date.",
       "tagline": "Type it and your Nvidia PC makes the picture",
       "icon": "IM",
       "from": "#d6a6ff",
@@ -1434,7 +1434,7 @@
     },
     {
       "id": "part-hearth-retro-app",
-      "name": "Hearth Retro",
+      "name": "Retro",
       "kind": "app",
       "part": {
         "id": "hearth-retro-app",
@@ -1447,7 +1447,7 @@
         "notes": [
           "Edit layout: move and size any part and the others make room, on every page",
           "Describe it is inside the editor: say what should change",
-          "The Hearth Store's window and front page, Helper and Cooler Screen can be edited too",
+          "The Brackhorn Store's window and front page, Helper and Cooler Screen can be edited too",
           "Settings › Desktop layout opens one editor for the desktop, the bar, Today, quick settings and the lock screen"
         ]
       },
@@ -1456,7 +1456,7 @@
       "inImage": false,
       "short": "Retro",
       "card": "Your emulator games as shelves, set up in one go",
-      "about": "Your emulator games as shelves in Game Mode, every emulator installed and set the same way, the BIOS check and your controllers. Built on RetroDECK and EmuDeck (GPL-3). Get it from the Hearth Store, which keeps it up to date.",
+      "about": "Your emulator games as shelves in Game Mode, every emulator installed and set the same way, the BIOS check and your controllers. Built on RetroDECK and EmuDeck (GPL-3). Get it from the Brackhorn Store, which keeps it up to date.",
       "tagline": "Your emulator games as shelves, set up in one go",
       "icon": "R",
       "from": "#ff9be8",
@@ -1487,7 +1487,7 @@
       "inImage": false,
       "short": "Retro to Steam",
       "card": "Your emulator games in the Steam library, with art",
-      "about": "Hearth Retro's games added to Steam as non-Steam games, each with its art from community art sites, starting in the emulator Hearth Retro set up. Steam's own files only, with Steam closed: never a sign-in. Built on Steam ROM Manager (GPL-3). Get it from the Hearth Store, which keeps it up to date.",
+      "about": "Brackhorn Retro's games added to Steam as non-Steam games, each with its art from community art sites, starting in the emulator Brackhorn Retro set up. Steam's own files only, with Steam closed: never a sign-in. Built on Steam ROM Manager (GPL-3). Get it from the Brackhorn Store, which keeps it up to date.",
       "tagline": "Your emulator games in the Steam library, with art",
       "icon": "RS",
       "from": "#7ff0d8",
@@ -1498,7 +1498,7 @@
     },
     {
       "id": "part-hearth-beat-maker-app",
-      "name": "Hearth Beat Maker",
+      "name": "Beat Maker",
       "kind": "app",
       "part": {
         "id": "hearth-beat-maker-app",
@@ -1517,7 +1517,7 @@
       "inImage": false,
       "short": "Beat Maker",
       "card": "Songs from patterns, a piano roll and instruments",
-      "about": "Make a song from patterns: the beat, the piano roll, instruments and sounds, played as you go, exported for Hearth's videos (with LMMS projects and its renderer). Built on LMMS (GPL-2). Get it from the Hearth Store, which keeps it up to date.",
+      "about": "Make a song from patterns: the beat, the piano roll, instruments and sounds, played as you go, exported for Brackhorn's videos (with LMMS projects and its renderer). Built on LMMS (GPL-2). Get it from the Brackhorn Store, which keeps it up to date.",
       "tagline": "Songs from patterns, a piano roll and instruments",
       "icon": "BM",
       "from": "#ff9be8",
@@ -1528,7 +1528,7 @@
     },
     {
       "id": "part-hearth-forge-app",
-      "name": "Hearth Forge",
+      "name": "Forge",
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
@@ -1548,7 +1548,7 @@
       "inImage": false,
       "short": "Forge",
       "card": "Real 3D models from a photo or a few words",
-      "about": "Make real 3D models from a photo or a few words on your own Nvidia PC with 22 open models (Hunyuan3D, TRELLIS, TripoSR and more), or online with Tripo3D and your own key. Ready them for a game or for printing and send them to Hearth 3D, Godot, O3DE or Hearth CAD. Get it from the Hearth Store, which keeps it up to date.",
+      "about": "Make real 3D models from a photo or a few words on your own Nvidia PC with 22 open models (Hunyuan3D, TRELLIS, TripoSR and more), or online with Tripo3D and your own key. Ready them for a game or for printing and send them to Brackhorn 3D, Godot, O3DE or Brackhorn CAD. Get it from the Brackhorn Store, which keeps it up to date.",
       "tagline": "Real 3D models from a photo or a few words",
       "icon": "HF",
       "from": "#ffb36b",
@@ -1559,7 +1559,7 @@
     },
     {
       "id": "part-hearth-listen-app",
-      "name": "Hearth Listen",
+      "name": "Listen",
       "kind": "app",
       "part": {
         "id": "hearth-listen-app",
@@ -1586,11 +1586,11 @@
       "builtOn": "whisper.cpp",
       "licence": "MIT",
       "tagline": "Speech to words, on your own PC",
-      "about": "Recordings made into words with their times and voices, live captions for anything playing, export to .txt, .srt and .vtt, and Send to Voice Studio. Nothing leaves your network. Built on whisper.cpp (MIT). Get it from the Hearth Store, which keeps it up to date."
+      "about": "Recordings made into words with their times and voices, live captions for anything playing, export to .txt, .srt and .vtt, and Send to Voice Studio. Nothing leaves your network. Built on whisper.cpp (MIT). Get it from the Brackhorn Store, which keeps it up to date."
     },
     {
       "id": "part-hearth-overlay",
-      "name": "Hearth Overlay",
+      "name": "Overlay",
       "kind": "app",
       "part": {
         "id": "hearth-overlay",
@@ -1618,7 +1618,7 @@
     },
     {
       "id": "part-hearth-bottles",
-      "name": "Hearth Bottles",
+      "name": "Bottles",
       "kind": "app",
       "part": {
         "id": "hearth-bottles",
@@ -1647,7 +1647,7 @@
     },
     {
       "id": "part-hearth-3d",
-      "name": "Hearth 3D",
+      "name": "3D",
       "kind": "app",
       "part": {
         "id": "hearth-3d",
@@ -1672,11 +1672,11 @@
       "to": "#ff6a1f",
       "partId": "hearth-3d",
       "tagline": "Model in 3D, with Blender as the engine",
-      "about": "Model, animate and render your 3D scenes: a viewport, the scene's tree, each object's place, turn, size and changes on top, and a timeline with the animation's keys. Send to Godot or Hearth CAD in one press. Built on Blender (GPL-2+)."
+      "about": "Model, animate and render your 3D scenes: a viewport, the scene's tree, each object's place, turn, size and changes on top, and a timeline with the animation's keys. Send to Godot or Brackhorn CAD in one press. Built on Blender (GPL-2+)."
     },
     {
       "id": "part-hearth-remap-app",
-      "name": "Hearth Remap",
+      "name": "Remap",
       "kind": "app",
       "part": {
         "id": "hearth-remap-app",
@@ -1702,11 +1702,11 @@
       "builtOn": "Input Remapper",
       "licence": "GPL-3",
       "tagline": "Any key, mouse or controller button, your way",
-      "about": "Remap keys, mouse and controller buttons for each game and app, with macros you record or write, turned on by themselves when the game is in front. Built on Input Remapper (GPL-3). Get it from the Hearth Store, which keeps it up to date."
+      "about": "Remap keys, mouse and controller buttons for each game and app, with macros you record or write, turned on by themselves when the game is in front. Built on Input Remapper (GPL-3). Get it from the Brackhorn Store, which keeps it up to date."
     },
     {
       "id": "part-hearth-cleanup-app",
-      "name": "Hearth Cleanup",
+      "name": "Cleanup",
       "kind": "app",
       "part": {
         "id": "hearth-cleanup-app",
@@ -1729,14 +1729,14 @@
       "from": "#6ad1b5",
       "to": "#2a8f7a",
       "partId": "hearth-cleanup-app",
-      "builtOn": "Hearth's own",
+      "builtOn": "Brackhorn's own",
       "licence": "GPL-3.0",
       "tagline": "See what fills your drives and free space safely",
-      "about": "See what fills each drive and free space safely: caches that rebuild themselves, the Trash, what removed apps and games left behind (their saves kept), big files you haven't opened in a year and copies of the same file. You see the list first, your things go to the Trash before they're gone, and it can clean up by itself when space runs low. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
+      "about": "See what fills each drive and free space safely: caches that rebuild themselves, the Trash, what removed apps and games left behind (their saves kept), big files you haven't opened in a year and copies of the same file. You see the list first, your things go to the Trash before they're gone, and it can clean up by itself when space runs low. On a handheld or with a controller it switches to its controller view. Get it from the Brackhorn Store, which keeps it up to date."
     },
     {
       "id": "part-hearth-pc-remote-play",
-      "name": "Hearth PC Remote Play",
+      "name": "PC Remote Play",
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
@@ -1764,7 +1764,7 @@
       "builtOn": "Moonlight's streaming core",
       "licence": "GPL-3.0",
       "tagline": "Play your own PCs from anywhere",
-      "about": "Play the games on your own Hearth PCs from your laptop or the ROG Ally, at home or away, over Tailscale. No PIN between your own devices: Hearth Link pairs them. Its streaming core is Moonlight's (GPL-3.0), with Sunshine on your PCs. Get it from the Hearth Store, which keeps it up to date."
+      "about": "Play the games on your own Brackhorn PCs from your laptop or the ROG Ally, at home or away, over Tailscale. No PIN between your own devices: Brackhorn Link pairs them. Its streaming core is Moonlight's (GPL-3.0), with Sunshine on your PCs. Get it from the Brackhorn Store, which keeps it up to date."
     },
     {
       "id": "part-hearth-session",
@@ -1789,7 +1789,7 @@
     },
     {
       "id": "part-hearth-helper",
-      "name": "Hearth Helper",
+      "name": "Helper",
       "kind": "app",
       "part": {
         "id": "hearth-helper",
@@ -1821,7 +1821,7 @@
       "short": "Calculator",
       "card": "Everyday sums, scientific and programmer maths, unit conversion",
       "tagline": "Everyday sums, scientific and programmer maths, unit conversion",
-      "about": "Everyday sums, scientific and programmer maths, unit conversion. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Everyday sums, scientific and programmer maths, unit conversion. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "=",
       "from": "#fbbf24",
       "to": "#b45309",
@@ -1850,7 +1850,7 @@
       "short": "Calendar",
       "card": "Your events and reminders, and .ics calendars",
       "tagline": "Your events and reminders, and .ics calendars",
-      "about": "Your events and reminders, and .ics calendars. It's part of Hearth OS. It updates from the Hearth Store, together with Clock.",
+      "about": "Your events and reminders, and .ics calendars. It's part of Brackhorn. It updates from the Brackhorn Store, together with Clock.",
       "icon": "Ca",
       "from": "#f87171",
       "to": "#b91c1c",
@@ -1866,7 +1866,7 @@
       "short": "Camera",
       "card": "Photos and videos with your webcam",
       "tagline": "Photos and videos with your webcam",
-      "about": "Photos and videos with your webcam. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Photos and videos with your webcam. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Cm",
       "from": "#94a3b8",
       "to": "#475569",
@@ -1895,7 +1895,7 @@
       "short": "Clock",
       "card": "Alarms, timers, a stopwatch and world clocks",
       "tagline": "Alarms, timers, a stopwatch and world clocks",
-      "about": "Alarms, timers, a stopwatch and world clocks. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Alarms, timers, a stopwatch and world clocks. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Ck",
       "from": "#60a5fa",
       "to": "#1d4ed8",
@@ -1923,7 +1923,7 @@
       "short": "Contacts",
       "card": "Names, numbers, emails and addresses, in step with your accounts",
       "tagline": "Names, numbers, emails and addresses, in step with your accounts",
-      "about": "Names, numbers, emails and addresses, in step with your accounts. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Names, numbers, emails and addresses, in step with your accounts. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Co",
       "from": "#34d399",
       "to": "#047857",
@@ -1952,7 +1952,7 @@
       "short": "Disk Usage",
       "card": "See what's filling your drives",
       "tagline": "See what's filling your drives",
-      "about": "See what's filling your drives. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
+      "about": "See what's filling your drives. It's part of Brackhorn. It updates from the Brackhorn Store, together with System Info.",
       "icon": "DU",
       "from": "#f59e0b",
       "to": "#b45309",
@@ -1968,7 +1968,7 @@
       "short": "Disks",
       "card": "Your drives and their health, formatting, drives for games",
       "tagline": "Your drives and their health, formatting, drives for games",
-      "about": "Your drives and their health, formatting, drives for games. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Your drives and their health, formatting, drives for games. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Dk",
       "from": "#6fd34f",
       "to": "#2e9a3a",
@@ -1997,7 +1997,7 @@
       "short": "Documents",
       "card": "Read PDFs, e-books and comic books",
       "tagline": "Read PDFs, e-books and comic books",
-      "about": "Read PDFs, e-books and comic books. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Read PDFs, e-books and comic books. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Dc",
       "from": "#f472b6",
       "to": "#be185d",
@@ -2026,7 +2026,7 @@
       "short": "Emoji",
       "card": "Type emoji and symbols into any app (Super+.)",
       "tagline": "Type emoji and symbols into any app (Super+.)",
-      "about": "Type emoji and symbols into any app (Super+.). It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Type emoji and symbols into any app (Super+.). It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": ":)",
       "from": "#fde047",
       "to": "#ca8a04",
@@ -2055,7 +2055,7 @@
       "short": "Fonts",
       "card": "See, install and remove fonts",
       "tagline": "See, install and remove fonts",
-      "about": "See, install and remove fonts. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "See, install and remove fonts. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Aa",
       "from": "#c4b5fd",
       "to": "#6d28d9",
@@ -2080,11 +2080,11 @@
     },
     {
       "id": "benchmark",
-      "name": "Hearth Benchmark",
+      "name": "Benchmark",
       "short": "Benchmark",
       "card": "How fast this device is, with scores and history",
       "tagline": "How fast this device is, with scores and history",
-      "about": "How fast this device is, with scores and history. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
+      "about": "How fast this device is, with scores and history. It's part of Brackhorn. It updates from the Brackhorn Store, together with System Info.",
       "icon": "Bm",
       "from": "#fb923c",
       "to": "#c2410c",
@@ -2096,11 +2096,11 @@
     },
     {
       "id": "browser",
-      "name": "Hearth Browser",
+      "name": "Browser",
       "short": "Browser",
-      "card": "Browse the web: Firefox with Hearth's settings",
-      "tagline": "Browse the web: Firefox with Hearth's settings",
-      "about": "Browse the web: Firefox with Hearth's settings. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "card": "Browse the web: Firefox with Brackhorn's settings",
+      "tagline": "Browse the web: Firefox with Brackhorn's settings",
+      "about": "Browse the web: Firefox with Brackhorn's settings. It's part of Brackhorn. For now it updates with Brackhorn itself; its own updates in the Brackhorn Store are on the way.",
       "icon": "Br",
       "from": "#38bdf8",
       "to": "#0369a1",
@@ -2111,11 +2111,11 @@
     },
     {
       "id": "connect",
-      "name": "Hearth Connect",
+      "name": "Connect",
       "short": "Connect",
       "card": "Link your phone: files, notifications, clipboard, touchpad",
       "tagline": "Link your phone: files, notifications, clipboard, touchpad",
-      "about": "Link your phone: files, notifications, clipboard, touchpad. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Link your phone: files, notifications, clipboard, touchpad. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Cn",
       "from": "#2dd4bf",
       "to": "#0f766e",
@@ -2140,11 +2140,11 @@
     },
     {
       "id": "player",
-      "name": "Hearth Player",
+      "name": "Player",
       "short": "Player",
       "card": "Videos, music, podcasts, internet radio and discs",
       "tagline": "Videos, music, podcasts, internet radio and discs",
-      "about": "Videos, music, podcasts, internet radio and discs. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Videos, music, podcasts, internet radio and discs. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "▶",
       "from": "#a78bfa",
       "to": "#5b21b6",
@@ -2169,11 +2169,11 @@
     },
     {
       "id": "sheets",
-      "name": "Hearth Sheets",
+      "name": "Sheets",
       "short": "Sheets",
       "card": "Budgets, lists and numbers with formulas; opens Excel files",
       "tagline": "Budgets, lists and numbers with formulas; opens Excel files",
-      "about": "Budgets, lists and numbers with formulas; opens Excel files. It's part of Hearth OS. It updates from the Hearth Store, together with Hearth Write.",
+      "about": "Budgets, lists and numbers with formulas; opens Excel files. It's part of Brackhorn. It updates from the Brackhorn Store, together with Brackhorn Write.",
       "icon": "Sh",
       "from": "#4ade80",
       "to": "#15803d",
@@ -2185,11 +2185,11 @@
     },
     {
       "id": "slides",
-      "name": "Hearth Slides",
+      "name": "Slides",
       "short": "Slides",
       "card": "Make and present slides; opens PowerPoint files",
       "tagline": "Make and present slides; opens PowerPoint files",
-      "about": "Make and present slides; opens PowerPoint files. It's part of Hearth OS. It updates from the Hearth Store, together with Hearth Write.",
+      "about": "Make and present slides; opens PowerPoint files. It's part of Brackhorn. It updates from the Brackhorn Store, together with Brackhorn Write.",
       "icon": "Sl",
       "from": "#fb923c",
       "to": "#c2410c",
@@ -2201,11 +2201,11 @@
     },
     {
       "id": "write",
-      "name": "Hearth Write",
+      "name": "Write",
       "short": "Write",
       "card": "Letters, reports and documents; opens Word files",
       "tagline": "Letters, reports and documents; opens Word files",
-      "about": "Letters, reports and documents; opens Word files. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Letters, reports and documents; opens Word files. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Wr",
       "from": "#60a5fa",
       "to": "#1d4ed8",
@@ -2232,9 +2232,9 @@
       "id": "logs",
       "name": "Logs",
       "short": "Logs",
-      "card": "Read the system's and Hearth's logs, and send them",
-      "tagline": "Read the system's and Hearth's logs, and send them",
-      "about": "Read the system's and Hearth's logs, and send them. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
+      "card": "Read the system's and Brackhorn's logs, and send them",
+      "tagline": "Read the system's and Brackhorn's logs, and send them",
+      "about": "Read the system's and Brackhorn's logs, and send them. It's part of Brackhorn. It updates from the Brackhorn Store, together with System Info.",
       "icon": "Lg",
       "from": "#a3acb9",
       "to": "#5b6472",
@@ -2250,7 +2250,7 @@
       "short": "Maps",
       "card": "OpenStreetMap maps: find places and get directions",
       "tagline": "OpenStreetMap maps: find places and get directions",
-      "about": "OpenStreetMap maps: find places and get directions. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "OpenStreetMap maps: find places and get directions. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Mp",
       "from": "#34d399",
       "to": "#047857",
@@ -2279,7 +2279,7 @@
       "short": "Nearby Share",
       "card": "Send and receive files on the same network (works with LocalSend)",
       "tagline": "Send and receive files on the same network (works with LocalSend)",
-      "about": "Send and receive files on the same network (works with LocalSend). It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Send and receive files on the same network (works with LocalSend). It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "NS",
       "from": "#22d3ee",
       "to": "#0e7490",
@@ -2308,7 +2308,7 @@
       "short": "Network Tools",
       "card": "Speed test, Wi-Fi signal, ping, traceroute and DNS",
       "tagline": "Speed test, Wi-Fi signal, ping, traceroute and DNS",
-      "about": "Speed test, Wi-Fi signal, ping, traceroute and DNS. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
+      "about": "Speed test, Wi-Fi signal, ping, traceroute and DNS. It's part of Brackhorn. It updates from the Brackhorn Store, together with System Info.",
       "icon": "Nt",
       "from": "#38bdf8",
       "to": "#0369a1",
@@ -2324,7 +2324,7 @@
       "short": "Notes",
       "card": "Quick notes and checklists, kept as plain files in Documents/Notes",
       "tagline": "Quick notes and checklists, kept as plain files in Documents/Notes",
-      "about": "Quick notes and checklists, kept as plain files in Documents/Notes. It's part of Hearth OS. It updates from the Hearth Store, together with Clock.",
+      "about": "Quick notes and checklists, kept as plain files in Documents/Notes. It's part of Brackhorn. It updates from the Brackhorn Store, together with Clock.",
       "icon": "No",
       "from": "#fde047",
       "to": "#ca8a04",
@@ -2340,7 +2340,7 @@
       "short": "Paint",
       "card": "Draw, and mark up pictures and screenshots",
       "tagline": "Draw, and mark up pictures and screenshots",
-      "about": "Draw, and mark up pictures and screenshots. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Draw, and mark up pictures and screenshots. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Pt",
       "from": "#f472b6",
       "to": "#be185d",
@@ -2369,7 +2369,7 @@
       "short": "Passwords & Keys",
       "card": "Passwords saved in your keyring and your saved Wi-Fi passwords",
       "tagline": "Passwords saved in your keyring and your saved Wi-Fi passwords",
-      "about": "Passwords saved in your keyring and your saved Wi-Fi passwords. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
+      "about": "Passwords saved in your keyring and your saved Wi-Fi passwords. It's part of Brackhorn. It updates from the Brackhorn Store, together with System Info.",
       "icon": "PK",
       "from": "#a3acb9",
       "to": "#5b6472",
@@ -2385,7 +2385,7 @@
       "short": "Photos",
       "card": "Look through your pictures; crop, straighten and brighten",
       "tagline": "Look through your pictures; crop, straighten and brighten",
-      "about": "Look through your pictures; crop, straighten and brighten. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Look through your pictures; crop, straighten and brighten. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Ph",
       "from": "#f87171",
       "to": "#b91c1c",
@@ -2414,7 +2414,7 @@
       "short": "Printers",
       "card": "Print queue, adding a printer, scanning to PDF or PNG",
       "tagline": "Print queue, adding a printer, scanning to PDF or PNG",
-      "about": "Print queue, adding a printer, scanning to PDF or PNG. It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
+      "about": "Print queue, adding a printer, scanning to PDF or PNG. It's part of Brackhorn. It updates from the Brackhorn Store, together with System Info.",
       "icon": "Pr",
       "from": "#94a3b8",
       "to": "#475569",
@@ -2430,7 +2430,7 @@
       "short": "Recorder",
       "card": "Record the screen, a game or your voice; instant replays",
       "tagline": "Record the screen, a game or your voice; instant replays",
-      "about": "Record the screen, a game or your voice; instant replays. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Record the screen, a game or your voice; instant replays. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Rc",
       "from": "#ef4444",
       "to": "#991b1b",
@@ -2459,7 +2459,7 @@
       "short": "Share Screen",
       "card": "Show this screen on a TV, phone or another computer",
       "tagline": "Show this screen on a TV, phone or another computer",
-      "about": "Show this screen on a TV, phone or another computer. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Show this screen on a TV, phone or another computer. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "SS",
       "from": "#2dd4bf",
       "to": "#0f766e",
@@ -2486,9 +2486,9 @@
       "id": "system-info",
       "name": "System Info",
       "short": "System Info",
-      "card": "Your device, its parts, battery health and Hearth version",
-      "tagline": "Your device, its parts, battery health and Hearth version",
-      "about": "Your device, its parts, battery health and Hearth version. It's part of Hearth OS. It updates from the Hearth Store.",
+      "card": "Your device, its parts, battery health and Brackhorn version",
+      "tagline": "Your device, its parts, battery health and Brackhorn version",
+      "about": "Your device, its parts, battery health and Brackhorn version. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Si",
       "from": "#60a5fa",
       "to": "#1d4ed8",
@@ -2516,7 +2516,7 @@
       "short": "Terminal",
       "card": "Type commands into your system's shell",
       "tagline": "Type commands into your system's shell",
-      "about": "Type commands into your system's shell. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Type commands into your system's shell. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": ">_",
       "from": "#4b5563",
       "to": "#111827",
@@ -2545,7 +2545,7 @@
       "short": "Text Editor",
       "card": "Read and change text files, scripts and settings files",
       "tagline": "Read and change text files, scripts and settings files",
-      "about": "Read and change text files, scripts and settings files. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Read and change text files, scripts and settings files. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Tx",
       "from": "#c4b5fd",
       "to": "#6d28d9",
@@ -2573,7 +2573,7 @@
       "short": "Theater",
       "card": "Your own wall of video sites, full screen and controller-ready",
       "tagline": "Your own wall of video sites, full screen and controller-ready",
-      "about": "Your own wall of video sites, full screen and controller-ready. It's part of Hearth OS. It updates from the Hearth Store.",
+      "about": "Your own wall of video sites, full screen and controller-ready. It's part of Brackhorn. It updates from the Brackhorn Store.",
       "icon": "Th",
       "from": "#a78bfa",
       "to": "#5b21b6",
@@ -2591,7 +2591,7 @@
         "size": 1608565,
         "notes": [
           "Edit layout is the new Blocks editor, with Describe it inside",
-          "Move, resize, hide and add parts of Theater the same way as in every Hearth app"
+          "Move, resize, hide and add parts of Theater the same way as in every Brackhorn app"
         ]
       }
     },
@@ -2601,7 +2601,7 @@
       "short": "Weather",
       "card": "The forecast for a place you choose",
       "tagline": "The forecast for a place you choose",
-      "about": "The forecast for a place you choose. It's part of Hearth OS. It updates from the Hearth Store, together with Clock.",
+      "about": "The forecast for a place you choose. It's part of Brackhorn. It updates from the Brackhorn Store, together with Clock.",
       "icon": "We",
       "from": "#38bdf8",
       "to": "#0369a1",
@@ -2615,9 +2615,9 @@
       "id": "welcome",
       "name": "Welcome & Tips",
       "short": "Welcome",
-      "card": "A short tour of Hearth OS and answers to \"How do I…\"",
-      "tagline": "A short tour of Hearth OS and answers to \"How do I…\"",
-      "about": "A short tour of Hearth OS and answers to \"How do I…\". It's part of Hearth OS. It updates from the Hearth Store, together with System Info.",
+      "card": "A short tour of Brackhorn and answers to \"How do I…\"",
+      "tagline": "A short tour of Brackhorn and answers to \"How do I…\"",
+      "about": "A short tour of Brackhorn and answers to \"How do I…\". It's part of Brackhorn. It updates from the Brackhorn Store, together with System Info.",
       "icon": "Hi",
       "from": "#ffb347",
       "to": "#e8590c",
@@ -2633,7 +2633,7 @@
       "short": "Accessibility",
       "card": "Magnifier, colour filters, screen reader, bigger text",
       "tagline": "Magnifier, colour filters, screen reader, bigger text",
-      "about": "Magnifier, colour filters, screen reader, bigger text. It's a page of Hearth Settings, and updates with Hearth Settings in the Hearth Store.",
+      "about": "Magnifier, colour filters, screen reader, bigger text. It's a page of Brackhorn Settings, and updates with Brackhorn Settings in the Brackhorn Store.",
       "icon": "Ac",
       "from": "#60a5fa",
       "to": "#1d4ed8",
@@ -2649,7 +2649,7 @@
       "short": "Reader",
       "card": "Read and mark up PDFs, e-books and comic books",
       "tagline": "Read and mark up PDFs, e-books and comic books",
-      "about": "Read and mark up PDFs, e-books and comic books. It's KDE's Okular under a Hearth name. It's part of Hearth OS and updates with Hearth OS.",
+      "about": "Read and mark up PDFs, e-books and comic books. It's KDE's Okular under a Brackhorn name. It's part of Brackhorn and updates with Brackhorn.",
       "icon": "Rd",
       "from": "#f472b6",
       "to": "#be185d",
@@ -2662,9 +2662,9 @@
       "id": "windows-app",
       "name": "Windows App",
       "short": "Windows App",
-      "card": "Opens Windows programs (.exe, .msi) with the Proton built into Hearth OS",
-      "tagline": "Opens Windows programs (.exe, .msi) with the Proton built into Hearth OS",
-      "about": "Opens Windows programs (.exe, .msi) with the Proton built into Hearth OS. It opens when you open a .exe or .msi file. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "card": "Opens Windows programs (.exe, .msi) with the Proton built into Brackhorn",
+      "tagline": "Opens Windows programs (.exe, .msi) with the Proton built into Brackhorn",
+      "about": "Opens Windows programs (.exe, .msi) with the Proton built into Brackhorn. It opens when you open a .exe or .msi file. It's part of Brackhorn. For now it updates with Brackhorn itself; its own updates in the Brackhorn Store are on the way.",
       "icon": "Wn",
       "from": "#38bdf8",
       "to": "#0369a1",
@@ -2675,7 +2675,7 @@
     },
     {
       "id": "part-hearth-passwords-app",
-      "name": "Hearth Passwords",
+      "name": "Passwords",
       "kind": "app",
       "part": {
         "id": "hearth-passwords-app",
@@ -2702,11 +2702,11 @@
       "builtOn": "Vaultwarden and KeePassXC",
       "licence": "AGPL-3 / GPL-3",
       "tagline": "Your vault, kept on your own server",
-      "about": "Your passwords, 2-step codes and cards in a vault on your own server, locked copies on each device, the password maker and the security check. Built on Vaultwarden (AGPL-3) and KeePassXC (GPL-3). Get it from the Hearth Store, which keeps it up to date."
+      "about": "Your passwords, 2-step codes and cards in a vault on your own server, locked copies on each device, the password maker and the security check. Built on Vaultwarden (AGPL-3) and KeePassXC (GPL-3). Get it from the Brackhorn Store, which keeps it up to date."
     },
     {
       "id": "part-hearth-cloud-app",
-      "name": "Hearth Cloud",
+      "name": "Cloud",
       "kind": "app",
       "part": {
         "id": "hearth-cloud-app",
@@ -2733,7 +2733,7 @@
       "builtOn": "Nextcloud",
       "licence": "AGPL-3",
       "tagline": "Your own cloud, on your Nvidia PC",
-      "about": "Your own cloud on your Nvidia PC: files, calendar and contacts on your phone and laptop, and links you share that end by themselves. Built on Nextcloud (AGPL-3). Get it from the Hearth Store, which keeps it up to date."
+      "about": "Your own cloud on your Nvidia PC: files, calendar and contacts on your phone and laptop, and links you share that end by themselves. Built on Nextcloud (AGPL-3). Get it from the Brackhorn Store, which keeps it up to date."
     },
     {
       "id": "trivet",
@@ -2764,7 +2764,7 @@
       "builtOn": "each AI's own web chat, on your own accounts",
       "licence": "GPL-3.0",
       "tagline": "Claude, ChatGPT and Grok working together, side by side",
-      "about": "Claude, ChatGPT and Grok in their own real chats (claude.ai, chatgpt.com, grok.com), side by side, signed in with your own accounts: your plans, no API keys or bills. Give the team a job: the lead plans it, Trivet types each hand-off into the next AI's own chat and reads the answer back, and code from the answers can be saved to a branch of your own git checkout. You see every step, can hold or step in at any time, and approve the result. Get it from the Hearth Store, which keeps it up to date.",
+      "about": "Claude, ChatGPT and Grok in their own real chats (claude.ai, chatgpt.com, grok.com), side by side, signed in with your own accounts: your plans, no API keys or bills. Give the team a job: the lead plans it, Trivet types each hand-off into the next AI's own chat and reads the answer back, and code from the answers can be saved to a branch of your own git checkout. You see every step, can hold or step in at any time, and approve the result. Get it from the Brackhorn Store, which keeps it up to date.",
       "data": [
         "~/.local/share/hearth-trivet",
         "~/.config/nimbus/trivet.json"
@@ -2774,7 +2774,7 @@
     },
     {
       "id": "part-hearth-pilot",
-      "name": "Hearth Pilot",
+      "name": "Pilot",
       "kind": "app",
       "part": {
         "id": "hearth-pilot",
@@ -2785,7 +2785,7 @@
         "sha256": "7ba33d9b5ce0836be54d5195c87e256e5080dd244e20498a61d5eb0ffc961fc8",
         "size": 7921979,
         "notes": [
-          "ChatGPT can be Hearth Pilot's brain, through your ChatGPT plan"
+          "ChatGPT can be Brackhorn Pilot's brain, through your ChatGPT plan"
         ]
       },
       "group": "apps",
@@ -2821,7 +2821,7 @@
     },
     {
       "id": "part-hearth-cooler-screen-app",
-      "name": "Hearth Cooler Screen",
+      "name": "Cooler Screen",
       "kind": "app",
       "part": {
         "id": "hearth-cooler-screen-app",
@@ -2844,14 +2844,14 @@
       "from": "#ff9a52",
       "to": "#d9531e",
       "partId": "hearth-cooler-screen-app",
-      "builtOn": "Hearth's own",
+      "builtOn": "Brackhorn's own",
       "licence": "GPL-3.0",
       "tagline": "Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen",
-      "about": "For a cooler with its own little screen (like Corsair's Nautilus II RS LCD): the CPU's and graphics card's temperatures, the coolant, fans and pump when your PC reports them, the clock and the weather, your own picture or GIF, the song playing, and Ithil when she has something to say, taking turns. While you play, it shows your frames a second and how hot the card runs, and when something gets too hot it switches to temperatures and tells you. It never becomes a desktop screen. Off until you turn it on. Get it from the Hearth Store, which keeps it up to date."
+      "about": "For a cooler with its own little screen (like Corsair's Nautilus II RS LCD): the CPU's and graphics card's temperatures, the coolant, fans and pump when your PC reports them, the clock and the weather, your own picture or GIF, the song playing, and Ithil when she has something to say, taking turns. While you play, it shows your frames a second and how hot the card runs, and when something gets too hot it switches to temperatures and tells you. It never becomes a desktop screen. Off until you turn it on. Get it from the Brackhorn Store, which keeps it up to date."
     },
     {
       "id": "part-hearth-memory-app",
-      "name": "Hearth Memory",
+      "name": "Memory",
       "kind": "app",
       "part": {
         "id": "hearth-memory-app",
@@ -2874,16 +2874,16 @@
       "from": "#9b8cff",
       "to": "#5b4bd6",
       "partId": "hearth-memory-app",
-      "builtOn": "Hearth's own",
+      "builtOn": "Brackhorn's own",
       "licence": "GPL-3.0",
       "tagline": "The RAM and the graphics memory, lending each other what they aren't using",
-      "about": "See the RAM and the graphics memory as one pool. On a PC with a graphics card, each side borrows what the other isn't using, the card always getting its memory back first. On a handheld or built-in graphics, choose how much of the shared memory the graphics may use, and games are told the real amount instead of picking Low. Your devices can keep caches on each other and send the heavy work to the strong PC over Hearth Link. Off until you turn it on, and it never restarts by itself: a new graphics limit keeps the old one in the boot menu and goes back to it by itself if it doesn't start. Its helper is put on the system once with your administrator's password. Works with a controller, a mouse or touch. Get it from the Hearth Store, which keeps it up to date."
+      "about": "See the RAM and the graphics memory as one pool. On a PC with a graphics card, each side borrows what the other isn't using, the card always getting its memory back first. On a handheld or built-in graphics, choose how much of the shared memory the graphics may use, and games are told the real amount instead of picking Low. Your devices can keep caches on each other and send the heavy work to the strong PC over Brackhorn Link. Off until you turn it on, and it never restarts by itself: a new graphics limit keeps the old one in the boot menu and goes back to it by itself if it doesn't start. Its helper is put on the system once with your administrator's password. Works with a controller, a mouse or touch. Get it from the Brackhorn Store, which keeps it up to date."
     }
   ],
   "tests": [
     {
       "id": "test-mantel",
-      "name": "Mantel (Hearth Classic) (test)",
+      "name": "Mantel (Classic) (test)",
       "kind": "builtin",
       "part": {
         "id": "mantel",
@@ -2896,14 +2896,14 @@
         "notes": [
           "Build anything: your desktop as one screen of blocks, under your windows",
           "Six ready-made desktops: console dashboard, icon row home, cockpit, cabin, paper notebook, 1995 computer",
-          "The first-start choice: Hearth OS Mantel or build your own",
+          "The first-start choice: Brackhorn Mantel or build your own",
           "The block editor: drag blocks onto the screen, size them, change their look, sound and animation, Try it full screen, Keep this",
           "Or say it: describe a change or a block that isn't there and your AI makes it, boxed in, asking before it reaches anything",
-          "Settings › Your desktop: how your desktop looks, your blocks, back to Hearth OS Mantel any time"
+          "Settings › Your desktop: how your desktop looks, your blocks, back to Brackhorn Mantel any time"
         ],
         "missing": [
-          "Game Mode blocks (board 6) in Hearth's own Game Mode",
-          "Blocks made by people (shared blocks, once Hearth's makers have checked them)",
+          "Game Mode blocks (board 6) in Brackhorn's own Game Mode",
+          "Blocks made by people (shared blocks, once Brackhorn's makers have checked them)",
           "Weather until you pick your place in Settings › Display"
         ]
       },
@@ -2911,7 +2911,7 @@
     },
     {
       "id": "test-decky-hearth-sync",
-      "name": "Hearth Sync (Decky) (test)",
+      "name": "Sync (Decky) (test)",
       "kind": "builtin",
       "part": {
         "id": "decky-hearth-sync",
