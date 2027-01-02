@@ -121,7 +121,8 @@ impl Copy {
                 self.one(p, &format!("{shown}{n}"), &goal);
             }
         }
-        if self.deep { for (n, p) in all.iter().filter(|e| e.1.is_dir() && (self.hidden || !e.0.starts_with('.'))) { if self.stop { return } let said = format!("{shown}{n}\\"); if self.left_out(p, true) { continue } self.folder(p, &said, mask, &to.join(n), true); } }
+        let hidden = self.hidden;
+        if self.deep { for (n, p) in all.iter().filter(|e| e.1.is_dir() && (hidden || !e.0.starts_with('.'))) { if self.stop { return } let said = format!("{shown}{n}\\"); if self.left_out(p, true) { continue } self.folder(p, &said, mask, &to.join(n), true); } }
     }
     fn left_out(&self, p: &Path, folder: bool) -> bool { let t = path::show(p).to_lowercase() + if folder { "\\" } else { "" }; self.not.iter().any(|n| t.contains(n)) }
     fn fail(&mut self, said: &str, why: &str) { wrong(&format!("{said}\r\n{why}")); self.failed = true; self.stop = !self.go_on; }
