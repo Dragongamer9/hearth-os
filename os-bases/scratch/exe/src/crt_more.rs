@@ -1,8 +1,8 @@
 //! More of the C library: what real programs ask for beyond the usual.
 
-use std::sync::OnceLock;
+use std::sync::{atomic::AtomicU64, OnceLock};
 
-use crate::{crt::{self, errno_at, kept, set_errno, Args, Text}, fmt, k32, path, win::*};
+use crate::{crt::{self, errno_at, kept, set_errno, Args, Text}, fmt, k32, path, sync, win::*};
 
 /// How numbers and money are written (struct lconv): the C way. The newer library has wide ones behind the others.
 pub fn numbers() -> usize {
@@ -36,7 +36,39 @@ fn times() -> usize {
 unsafe fn date(to: *mut u8, n: usize, f: &str, tm: *const u8) -> usize { let m = crt::from_tm(tm); let c = std::ffi::CString::new(f.replace("%#", "%-")).unwrap_or_default(); let r = libc::strftime(to as _, n, c.as_ptr(), &m); if r == 0 && n > 0 { *to = 0; } r }
 unsafe fn date_w(to: *mut u16, n: usize, f: &str, tm: *const u8) -> usize { let mut b = vec![0u8; n * 4 + 4]; let k = date(b.as_mut_ptr(), b.len(), f, tm); let v = w(&String::from_utf8_lossy(&b[..k])); if v.len() >= n { if n > 0 { *to = 0; } return 0 } put(&v, to, n) as usize }
 /// One letter of a text in UTF-8: how long it is, and which.
-unsafe fn letter(p: *const u8, n: usize) -> Result<(usize, char), bool> { let b = std::slice::from_raw_parts(p, n.min(4)); for k in 1..=b.len() { match std::str::from_utf8(&b[..k]) { Ok(t) => return Ok((k, t.chars().next().unwrap_or('\0'))), Err(e) if e.error_len().is_some() => return Err(true), Err(_) => {} } } Err(false) }
+unsafe fn whole(p: *const u8, n: usize) -> Result<(usize, char), bool> { let b = std::slice::from_raw_parts(p, n.min(4)); for k in 1..=b.len() { match std::str::from_utf8(&b[..k]) { Ok(t) => return Ok((k, t.chars().next().unwrap_or('\0'))), Err(e) if e.error_len().is_some() => return Err(true), Err(_) => {} } } Err(false) }
+/// What was there of a letter that isn't whole yet: how many bytes, and which (an mbstate_t has room for 8).
+unsafe fn letter(to: *mut u16, t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize {
+    static mut OWN: [u8; 8] = [0; 8];
+    let kept = if kept.is_null() { &raw mut OWN } else { kept };
+    if t.is_null() { *kept = [0; 8]; return 0 }
+    let had: [u8; 8] = *kept;
+    let mut b = had[1..1 + (had[0] as usize).min(3)].to_vec();
+    for i in 0..n {
+        b.push(*t.add(i));
+        match std::str::from_utf8(&b) {
+            Ok(s) => {
+                *kept = [0; 8];
+                let c = s.chars().next().unwrap_or('\0') as u32;
+                if c > 0xffff { return wrong() }
+                if !to.is_null() { *to = c as u16; }
+                return if c == 0 { 0 } else { i + 1 };
+            }
+            Err(e) if e.error_len().is_some() || b.len() > 3 => { *kept = [0; 8]; return wrong() }
+            Err(_) => {}
+        }
+    }
+    (*kept)[0] = b.len() as u8;
+    (&mut (*kept))[1..1 + b.len()].copy_from_slice(&b);
+    usize::MAX - 1
+}
+/// EILSEQ, as Windows counts it.
+unsafe fn wrong() -> usize { *errno_at() = 42; usize::MAX }
+
+/// Who has said that a file is its own for a while (one for all of them).
+static FILES: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+fn files() -> *mut sync::Section { FILES.as_ptr() as _ }
+
 fn digits(mut v: u64, b: u32, minus: bool) -> String { let mut s = Vec::new(); loop { s.push(char::from_digit((v % b as u64) as u32, b).unwrap_or('0')); v /= b as u64; if v == 0 { break } } if minus { s.push('-'); } s.iter().rev().collect() }
 unsafe fn number(v: i64, unsigned: bool, to: *mut u8, room: usize, b: i32) -> i32 { let b = b.clamp(2, 36) as u32; let t = if !unsigned && v < 0 && b == 10 { digits(v.unsigned_abs(), b, true) } else { digits(v as u64, b, false) }; if t.len() >= room { if room > 0 { *to = 0; } return 34 } put(t.as_bytes(), to, room); 0 }
 unsafe fn number_w(v: i64, unsigned: bool, to: *mut u16, room: usize, b: i32) -> i32 { let mut t = [0u8; 72]; let r = number(v, unsigned, t.as_mut_ptr(), 72, b); if r != 0 { return r } let v: Vec<u16> = t.iter().take_while(|c| **c != 0).map(|c| *c as u16).collect(); if v.len() >= room { return 34 } put(&v, to, room); 0 }
@@ -155,14 +187,11 @@ mod rest {
         fn _wcstoi64(a: *const u16, e: *mut *const u16, b: i32) -> i64 { crt::wide_number(a, e, b, true) as i64 }
         fn _wcstoui64(a: *const u16, e: *mut *const u16, b: i32) -> u64 { crt::wide_number(a, e, b, false) as u64 }
 
-        fn mbrtowc(to: *mut u16, from: *const u8, n: usize, state: *mut u32) -> usize {
-            if from.is_null() { return 0 }
-            match letter(from, n) { Ok((_, '\0')) => { if !to.is_null() { *to = 0; } 0 } Ok((k, c)) => { if !to.is_null() { let mut b = [0; 2]; *to = c.encode_utf16(&mut b)[0]; } k } Err(true) => { set_errno(libc::EILSEQ); *errno_at() = 42; usize::MAX } Err(false) => usize::MAX - 1 }
-        }
-        fn mbtowc(to: *mut u16, from: *const u8, n: usize) -> i32 { mbrtowc(to, from, n, std::ptr::null_mut()) as i32 }
-        fn mbrlen(from: *const u8, n: usize, state: *mut u32) -> usize { mbrtowc(std::ptr::null_mut(), from, n, state) }
-        fn mblen(from: *const u8, n: usize) -> i32 { mbrtowc(std::ptr::null_mut(), from, n, std::ptr::null_mut()) as i32 }
-        fn wcrtomb(to: *mut u8, c: u16, state: *mut u32) -> usize { if to.is_null() { return 1 } match char::from_u32(c as u32) { Some(c) => { let mut b = [0; 4]; let t = c.encode_utf8(&mut b); std::ptr::copy_nonoverlapping(t.as_ptr(), to, t.len()); t.len() } None => { *errno_at() = 42; usize::MAX } } }
+        fn mbrtowc(to: *mut u16, t: *const u8, n: usize, kept: *mut [u8; 8]) -> usize { letter(to, t, n, kept) }
+        fn mbtowc(to: *mut u16, from: *const u8, n: usize) -> i32 { if from.is_null() { return 0 } let mut k = [0; 8]; match letter(to, from, n, &mut k) { v if v > n => -1, v => v as i32 } }
+        fn mbrlen(from: *const u8, n: usize, state: *mut [u8; 8]) -> usize { mbrtowc(std::ptr::null_mut(), from, n, state) }
+        fn mblen(from: *const u8, n: usize) -> i32 { mbtowc(std::ptr::null_mut(), from, n) }
+        fn wcrtomb(to: *mut u8, c: u16, state: *mut [u8; 8]) -> usize { if to.is_null() { return 1 } match char::from_u32(c as u32) { Some(c) => { let mut b = [0; 4]; let t = c.encode_utf8(&mut b); std::ptr::copy_nonoverlapping(t.as_ptr(), to, t.len()); t.len() } None => { *errno_at() = 42; usize::MAX } } }
         fn wctomb(to: *mut u8, c: u16) -> i32 { if to.is_null() { 0 } else { wcrtomb(to, c, std::ptr::null_mut()) as i32 } }
         fn wctomb_s(n: *mut i32, to: *mut u8, room: usize, c: u16) -> i32 { let mut b = [0u8; 8]; let k = wcrtomb(b.as_mut_ptr(), c, std::ptr::null_mut()); if k == usize::MAX { return 42 } if k > room { return 34 } std::ptr::copy_nonoverlapping(b.as_ptr(), to, k); if !n.is_null() { *n = k as i32; } 0 }
         fn mbstowcs_s(n: *mut usize, to: *mut u16, room: usize, from: *const u8, most: usize) -> i32 { let v = w(&narrow(from)); let v = &v[..v.len().min(most)]; if !n.is_null() { *n = v.len() + 1; } if to.is_null() { return 0 } if v.len() >= room { *to = 0; return 34 } put(v, to, room); 0 }
@@ -217,11 +246,11 @@ mod rest {
         fn freopen(n: *const u8, m: *const u8, f: usize) -> usize { crt::again(f, &narrow(n), &narrow(m)) }
         fn freopen_s(to: *mut usize, n: *const u8, m: *const u8, f: usize) -> i32 { *to = crt::again(f, &narrow(n), &narrow(m)); if *to == 0 { *errno_at() } else { 0 } }
         fn _wfreopen(n: *const u16, m: *const u16, f: usize) -> usize { crt::again(f, &wide(n), &wide(m)) }
-        fn _lock_file(f: usize) {}
-        fn _unlock_file(f: usize) {}
+        fn _lock_file(f: usize) { sync::EnterCriticalSection(files()) }
+        fn _unlock_file(f: usize) { sync::LeaveCriticalSection(files()) }
         fn fgetwc(f: usize) -> u16 {
             let mut b = Vec::new();
-            loop { let c = crt::fgetc(f); if c < 0 { return 0xffff } b.push(c as u8); match letter(b.as_ptr(), b.len()) { Ok((_, c)) => { let mut t = [0; 2]; return c.encode_utf16(&mut t)[0] } Err(true) => return b[0] as u16, Err(false) => {} } }
+            loop { let c = crt::fgetc(f); if c < 0 { return 0xffff } b.push(c as u8); match whole(b.as_ptr(), b.len()) { Ok((_, c)) => { let mut t = [0; 2]; return c.encode_utf16(&mut t)[0] } Err(true) => return b[0] as u16, Err(false) => {} } }
         }
         fn getwc(f: usize) -> u16 { fgetwc(f) }
         fn getwchar() -> u16 { fgetwc(crt::__acrt_iob_func(0)) }
@@ -248,7 +277,7 @@ mod rest {
         fn _seh_filter_dll(code: u32, p: *const [usize; 2]) -> i32 { 0 }
         fn _XcptFilter(code: u32, p: usize) -> i32 { 0 }
         fn __dllonexit(f: Back, a: usize, b: usize) -> usize { crt::_onexit(f) }
-        fn _crt_at_quick_exit(f: Back) -> i32 { 0 }
+        fn _crt_at_quick_exit(f: Back) -> i32 { -1 }
         fn _set_abort_behavior(a: u32, b: u32) -> u32 { 3 }
         fn _set_error_mode(m: i32) -> i32 { 0 }
         fn _set_thread_local_invalid_parameter_handler(f: usize) -> usize { 0 }
@@ -286,4 +315,23 @@ unsafe fn when(p: &std::path::Path, t: *const [i64; 2]) -> i32 {
     let at = |s: i64| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s.max(0) as u64);
     let (a, m) = if t.is_null() { (std::time::SystemTime::now(), std::time::SystemTime::now()) } else { (at((*t)[0]), at((*t)[1])) };
     kept(std::fs::File::open(p).and_then(|f| f.set_times(std::fs::FileTimes::new().set_accessed(a).set_modified(m))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{rest::*, *};
+
+    #[test]
+    fn a_letter_can_come_in_pieces() {
+        unsafe {
+            let (mut c, mut k) = (0u16, [0u8; 8]);
+            assert_eq!(mbrtowc(&mut c, "é".as_ptr(), 2, &mut k), 2);
+            assert_eq!(c, 'é' as u16);
+            let e = "€".as_bytes();
+            assert_eq!(mbrtowc(&mut c, e.as_ptr(), 1, &mut k), usize::MAX - 1);
+            assert_eq!(mbrtowc(&mut c, e.as_ptr().add(1), 2, &mut k), 2);
+            assert_eq!(c, '€' as u16);
+            assert_eq!(mbrtowc(&mut c, b"\0".as_ptr(), 1, &mut k), 0);
+        }
+    }
 }

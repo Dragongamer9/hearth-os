@@ -11,21 +11,25 @@ mod last;
 mod later;
 mod file;
 mod fmt;
+mod games;
 mod gdi;
 mod k32;
 mod more;
 mod net;
 mod old;
 mod ole;
+mod opengl;
 mod path;
 mod pe;
 mod registry;
 mod run;
+mod screens;
 mod shell;
 mod sync;
 mod system;
 mod unwind;
 mod user;
+mod vulkan;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
