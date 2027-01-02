@@ -21,6 +21,8 @@ __declspec(noinline) int take(int k) {
 __declspec(noinline) int twice() { try { try { deep(0); } catch (int) { throw; } } catch (int v) { return v + 1; } return -1; }
 __declspec(noinline) int all() { try { deep(3); } catch (...) { return 7; } return -1; }
 
+__declspec(noinline) int inside() { try { deep(0); } catch (int v) { try { deep(2); } catch (const char *t) { return v + t[0]; } } return -1; }
+__declspec(noinline) int instead() { try { try { deep(3); } catch (Counts &c) { Counts d(1000); deep(0); } } catch (int v) { return v + 2; } return -1; }
 static int filter(unsigned code) { order = order * 10 + 1; return code == 0xc0000005 || code == 0xe0000001; }
 // (clang only guards calls in a __try, so what goes wrong is in one)
 __declspec(noinline) int look(volatile int *p) { return *p; }
@@ -41,7 +43,9 @@ extern "C" void start() {
     printf("by reference\n");
     CHECK(take(1) == 200 && take(2) == 't'); CHECK(gone == 22); gone = 0;
     printf("thrown again\n");
-    CHECK(twice() == 43 && gone == 1); gone = 0; CHECK(all() == 7); CHECK(gone == 101);
+    CHECK(twice() == 43 && gone == 1); gone = 0; CHECK(all() == 7); CHECK(gone == 101); gone = 0;
+    printf("inside a catch\n");
+    CHECK(inside() == 42 + 't' && gone == 2); gone = 0; CHECK(instead() == 44); CHECK(gone == 1102);
     printf(wrong ? "%d WRONG\n" : "ALL RIGHT\n", wrong);
     exit(wrong ? 1 : 79);
 }

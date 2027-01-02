@@ -109,6 +109,7 @@ pub fn thread(what: usize, with: usize, stack: usize, started: impl FnOnce(u32) 
         let code = inside(what, with);
         pe::tell(None, 3);
         ended(code);
+        crate::old::thread_over();
     }).map(|_| ())
 }
 

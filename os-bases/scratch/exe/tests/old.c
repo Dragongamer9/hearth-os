@@ -17,6 +17,7 @@ static DWORD fs(int at) { DWORD v; asm("movl %%fs:(%1), %0" : "=r"(v) : "r"(at))
 static double (__cdecl *power)(double, double); static double (__cdecl *number)(const char *);
 static LONG bad = 0, sorted = 0; static CRITICAL_SECTION lock; static int inside = 0;
 static int __cdecl up(const void *a, const void *b) { if (fs(0x24) != GetCurrentThreadId()) InterlockedIncrement(&bad); return *(const int *)a - *(const int *)b; }
+static unsigned __stdcall brief(void *p) { return (unsigned)(INT_PTR)p * 2; }
 static unsigned __stdcall busy(void *p) {
     int me = (int)(INT_PTR)p, v[50]; char t[40]; DWORD tls = TlsAlloc(); TlsSetValue(tls, p);
     for (int k = 0; k < 400; k++) {
@@ -87,6 +88,9 @@ int main(void) {
     printf("many threads\n");
     InitializeCriticalSection(&lock); HANDLE th[16]; for (int i = 0; i < 16; i++) th[i] = (HANDLE)_beginthreadex(0, 0, busy, (void *)(INT_PTR)(i + 1), 0, 0);
     CHECK(WaitForMultipleObjects(16, th, TRUE, 60000) == WAIT_OBJECT_0); for (int i = 0; i < 16; i++) { GetExitCodeThread(th[i], &n); CHECK(n == (DWORD)i + 1); CloseHandle(th[i]); } CHECK(bad == 0 && sorted == 6400);
+
+    int good = 0; for (int i = 0; i < 3000; i++) { HANDLE h = (HANDLE)_beginthreadex(0, 0, brief, (void *)(INT_PTR)i, 0, 0); if (WaitForSingleObject(h, 20000) == WAIT_OBJECT_0 && GetExitCodeThread(h, &n) && n == (DWORD)i * 2) good++; CloseHandle(h); } CHECK(good == 3000);
+    DWORD t0 = GetTickCount(); for (int i = 0; i < 1000000; i++) SetLastError(i); printf("a million calls: %lu ms\n", GetTickCount() - t0);
 
     printf("errors\n");
     DWORD list = fs(0);

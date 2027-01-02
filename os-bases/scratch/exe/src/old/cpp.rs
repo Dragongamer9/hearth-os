@@ -20,7 +20,9 @@ pub fn raw(n: &str) -> Option<(Raw, u32)> {
 }
 
 // What's being dealt with in each thread, and how far down the stack that is: `throw;` throws the nearest again. The last of each: it was thrown again.
-struct Now { stack: usize, object: u32, info: u32, again: bool }
+// `states`: the catch's own, and `esp`: where the function's stack was, for when it's left by another error.
+#[derive(Clone)]
+struct Now { stack: usize, object: u32, info: u32, again: bool, frame: u32, states: (i32, i32), esp: u32 }
 thread_local! { static NOW: std::cell::RefCell<Vec<Now>> = const { std::cell::RefCell::new(Vec::new()) }; }
 
 unsafe fn throw(r: &mut Regs) {
@@ -113,9 +115,16 @@ unsafe fn handler(r: &mut Regs) {
             f.set_state(at(t + 4) as i32 + 1);
             let mark = 0usize;
             let stack = &mark as *const usize as usize;
-            NOW.with(|n| { let mut n = n.borrow_mut(); n.retain(|x| x.stack > stack); n.push(Now { stack, object, info, again: false }); });
             // The catch is a piece of the function, and says where that goes on. (while it runs it keeps its own stack where the function's was)
-            let esp = at(f.frame - 4);
+            let (mut esp, mut left) = (at(f.frame - 4), Vec::new());
+            NOW.with(|n| {
+                let mut n = n.borrow_mut();
+                n.retain(|x| x.stack > stack);
+                // (catches of the same function that this error left: every one it isn't inside of)
+                while let Some(x) = n.last().filter(|x| x.frame == f.frame && !(at(t) as i32 > x.states.0 && at(t + 4) as i32 <= x.states.1)).cloned() { esp = x.esp; n.pop(); if !x.again && x.object != object { left.push(x); } }
+                n.push(Now { stack, object, info, again: false, frame: f.frame, states: (at(t + 4) as i32, at(t + 8) as i32), esp });
+            });
+            for x in left { if x.info != 0 && at(x.info + 4) != 0 { call_with(at(x.info + 4), 0, x.object, [0; 2]); } }
             let on = call_with(at(catch + 12), f.ebp(), 0, [0; 2]);
             put(f.frame - 4, esp);
             let again = NOW.with(|n| { let mut n = n.borrow_mut(); let a = n.iter().any(|x| x.stack == stack && x.again); n.retain(|x| x.stack > stack); a });

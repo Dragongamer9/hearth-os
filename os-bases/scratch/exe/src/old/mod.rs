@@ -431,6 +431,17 @@ pub unsafe fn make_teb(teb64: usize, low: usize, high: usize) {
     for s in [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE, libc::SIGTRAP, libc::SIGABRT, libc::SIGSYS] { libc::sigdelset(&mut m, s); }
     libc::pthread_sigmask(libc::SIG_SETMASK, &m, std::ptr::null_mut());
 }
+/// A thread that ended gives its blocks back: there are only 2 GB for everything.
+pub unsafe fn thread_over() {
+    if !on() { return }
+    let (t, t64) = (teb(), run::teb());
+    let all = *((t64 + 0x58) as *const usize);
+    for i in 0..512 { libc::free(*(all as *const usize).add(i) as _); }
+    libc::munmap(*((t + 0x2c) as *const u32) as usize as _, 4096);
+    libc::munmap(all as _, 4096);
+    libc::munmap(t as _, 0x2000);
+    libc::munmap(t64 as _, 0x3000);
+}
 /// What a module keeps per thread is found from the 32 bit block too.
 pub unsafe fn thread_room(n: usize, p: usize) { if on() { *(*((teb() + 0x2c) as *const u32) as usize as *mut u32).add(n) = p as u32; } }
 

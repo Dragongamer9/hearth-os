@@ -55,7 +55,7 @@ jobs:
           said=$(timeout 20 $r small.exe é 2>&1); c=$?; [ $c = 9 ] && [ "$said" = "small: é" ] || wrong small $c <<<"$said"
           said=$(timeout 20 $r missing.exe 2>&1); c=$?; [ $c = 120 ] && grep -qi "MessageBoxA.*(USER32.dll)" <<<"$said" || wrong missing $c <<<"$said"
           said=$(timeout 20 $r crash.exe 2>&1); c=$?; [ $c = 5 ] && grep -q before <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || wrong crash $c <<<"$said"
-          said=$(timeout 60 $r old.exe 2>&1); c=$?; [ $c = 78 ] && grep -q "ALL RIGHT" <<<"$said" || wrong old $c <<<"$said"
+          said=$(timeout 60 $r old.exe 2>&1); c=$?; [ $c = 78 ] && grep -q "ALL RIGHT" <<<"$said" && echo "::notice title=32 bit::$(grep -a million <<<"$said")" || wrong old $c <<<"$said"
           said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || wrong all $c <<<"$said"
           said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || wrong plus $c <<<"$said"
           said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || wrong throw $c <<<"$said"
@@ -64,7 +64,8 @@ jobs:
           if command -v clang >/dev/null; then
             t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests
             clang --target=i686-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -fno-addrsig -c -o msvc.o $t/msvc.cpp > c.txt 2>&1 && $g-gcc -s -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1 || wrong "building msvc" 1 < c.txt
-            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; { BRACKHORN_EXE_LOG=1 timeout 20 $r msvc.exe 2>&1 | tail -4; $g-objdump -d msvc.exe | cut -f1,3 | tr -s ' ' | grep -v '^$\|nop' | head -330; } > d.txt; split -C 3300 d.txt d.; for p in $(ls d.a? | head -4); do one < $p | sed 's/^/::error title=msvc.exe is::/'; echo; done; }; }
+            $g-gcc -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o whole.exe msvc.o -lmsvcrt -lkernel32; $r --can whole.exe > whole.txt 2>&1 || { $g-objdump -h whole.exe | grep '^ *[0-9]' >> whole.txt; echo "::notice title=one that's read wrong::$(one < whole.txt)"; }
+            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; { BRACKHORN_EXE_LOG=1 timeout 20 $r msvc.exe 2>&1 | tail -4; $g-objdump -d msvc.exe | cut -f1,3 | tr -s ' ' | grep -v '^$\|nop' | head -330; } > d.txt; split -C 3300 d.txt d.; for p in $(ls d.a? | head -1); do one < $p | sed 's/^/::error title=msvc.exe is::/'; echo; done; }; }
           else echo "::notice title=32 bit::no clang here: errors as Microsoft's compilers make them weren't tried"; fi
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
       - name: Real published 32 bit programs
