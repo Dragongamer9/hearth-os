@@ -138,6 +138,7 @@ fn change(f: impl FnOnce(&mut Key) -> u32) -> u32 {
 static OPEN: Mutex<Vec<Option<String>>> = Mutex::new(Vec::new());
 const OURS: usize = 0x4000_0000;
 fn give(p: String) -> usize { let mut o = OPEN.lock().unwrap(); let i = o.iter().position(Option::is_none).unwrap_or(o.len()); if i == o.len() { o.push(Some(p)); } else { o[i] = Some(p); } OURS + i * 4 + 4 }
+/// (the five that are always open also come as a 32 bit number that's been made longer with its sign)
 fn name_of(h: usize) -> Option<String> { match h as u32 { 0x8000_0000 => return Some(CLASSES.into()), 0x8000_0001 => return Some(USER.into()), 0x8000_0002 => return Some(MACHINE.into()), 0x8000_0003 => return Some(USERS.into()), 0x8000_0005 => return Some(CONFIG.into()), _ => {} } if h < OURS { return None } OPEN.lock().unwrap().get((h - OURS) / 4 - 1)?.clone() }
 fn join(a: &str, b: &str) -> String { let b = b.trim_matches('\\'); if b.is_empty() { a.into() } else { format!("{a}\\{b}") } }
 fn begins<'a>(p: &'a str, with: &str) -> Option<&'a str> { let h = p.get(..with.len())?; (h.eq_ignore_ascii_case(with) && matches!(p.as_bytes().get(with.len()), None | Some(b'\\'))).then(|| p[with.len()..].trim_start_matches('\\')) }

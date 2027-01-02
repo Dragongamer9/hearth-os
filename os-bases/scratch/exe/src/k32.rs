@@ -54,7 +54,7 @@ fn first(all: &mut Vec<Option<Arc<Thing>>>) {
 static LEFT: Mutex<Vec<Handle>> = Mutex::new(Vec::new());
 pub fn leave_to(h: Handle, yes: bool) { let mut l = LEFT.lock().unwrap(); l.retain(|x| *x != h); if yes { l.push(h); } }
 /// SECURITY_ATTRIBUTES says whether it's for those too.
-pub unsafe fn with_sec(h: Handle, sec: usize) -> Handle { if sec != 0 && h != 0 && h != BAD && *((sec + 16) as *const i32) != 0 { leave_to(h, true); } h }
+pub unsafe fn with_sec(h: Handle, sec: usize) -> Handle { if sec != 0 && h != 0 && h != BAD && *((sec + if crate::old::on() { 8 } else { 16 }) as *const i32) != 0 { leave_to(h, true); } h }
 
 pub fn give(t: Arc<Thing>) -> Handle {
     let mut all = THINGS.lock().unwrap();
@@ -364,7 +364,7 @@ win! {
     fn CreateProcessW(app: *const u16, line: *const u16, a: usize, b: usize, inherit: i32, flags: u32, env: *const u16, dir: *const u16, si: *const u8, out: *mut usize) -> i32 { start_program(wide(app), wide(line), wide(dir), if flags & 0x400 != 0 { env_block(env) } else { env_block(env as *const u8) }, std_of(si), inherit != 0, out) }
     fn CreateProcessA(app: *const u8, line: *const u8, a: usize, b: usize, inherit: i32, flags: u32, env: *const u8, dir: *const u8, si: *const u8, out: *mut usize) -> i32 { start_program(narrow(app), narrow(line), narrow(dir), env_block(env), std_of(si), inherit != 0, out) }
 
-    fn CreateThread(sec: usize, stack: usize, f: usize, with: usize, flags: u32, id: *mut u32) -> Handle {
+    fn CreateThread(sec: usize, stack: usize, f: Back, with: usize, flags: u32, id: *mut u32) -> Handle {
         let t = Arc::new(Thread { ended: Mutex::new(None), id: AtomicU32::new(0), gate: (Mutex::new((flags & 4 != 0) as u32), std::sync::Condvar::new()) });
         let (a, b) = (t.clone(), t.clone());
         let (tx, rx) = std::sync::mpsc::channel();

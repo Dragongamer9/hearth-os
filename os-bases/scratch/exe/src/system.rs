@@ -30,14 +30,17 @@ fn everybody() -> Vec<Shot> {
     all.sort_by_key(|s| s.pid);
     all
 }
-// PROCESSENTRY32: size 0, use 4, id 8, heap 16, module 24, threads 28, from 32, priority 36, flags 40, name 44
+// PROCESSENTRY32: size 0, use 4, id 8, heap 16, module 24, threads 28, from 32, priority 36, flags 40, name 44 (from the heap on 8 less in 32 bit)
 unsafe fn shot(h: Handle, to: *mut u8, begin: bool, wide_ones: bool) -> i32 {
     let r = other(h, |s: &Shots| {
         let mut s = s.0.lock().unwrap();
         if begin { s.1 = 0; }
         let Some(x) = s.0.get(s.1) else { return false };
-        std::ptr::write_bytes(to.add(4), 0, 40);
-        for (o, v) in [(8, x.pid), (28, x.threads), (32, x.from), (36, 8)] { *(to.add(o) as *mut u32) = v; }
+        let less = if crate::old::on() { 8 } else { 0 };
+        std::ptr::write_bytes(to.add(4), 0, 40 - less);
+        *(to.add(8) as *mut u32) = x.pid;
+        let to = to.sub(less);
+        for (o, v) in [(28, x.threads), (32, x.from), (36, 8)] { *(to.add(o) as *mut u32) = v; }
         if wide_ones { put(&w(&x.name), to.add(44) as *mut u16, 260); } else { put(x.name.as_bytes(), to.add(44), 260); }
         s.1 += 1;
         true
@@ -106,7 +109,6 @@ fn letter_of(v: &str) -> Option<char> { letters().into_iter().find(|l| volume(*l
 struct Volumes(Mutex<usize>);
 impl Other for Volumes {}
 fn serial(p: &std::path::Path) -> u32 { std::fs::metadata(p).map_or(0, |m| m.dev() as u32 ^ 0x4252_4143) }
-fn clusters(n: &str) -> Option<[u32; 4]> { let (free, all) = file::space(n)?; Some([8, 512, (free / 4096).min(u32::MAX as u64) as u32, (all / 4096).min(u32::MAX as u64) as u32]) }
 fn link(new: &str, old: &str) -> i32 { let p = path::real(new); file::done(&p, std::fs::hard_link(path::real(old), &p)) }
 fn soft_link(new: &str, old: &str) -> u8 {
     let p = path::real(new);
@@ -191,8 +193,6 @@ win! {
     fn SetSystemTime(t: usize) -> i32 { set_error(1314); 0 }
     fn LocalFileTimeToFileTime(a: *const u64, b: *mut u64) -> i32 { let t = a.read_unaligned(); let mut g = 0u64; k32::FileTimeToLocalFileTime(a, &mut g); let by = g.wrapping_sub(t); let u = t.wrapping_sub(by); let mut g = 0u64; k32::FileTimeToLocalFileTime(&u, &mut g); b.write_unaligned(u.wrapping_add(t.wrapping_sub(g))); 1 }
     fn TzSpecificLocalTimeToSystemTime(z: usize, a: *const k32::Parts, b: *mut k32::Parts) -> i32 { let (mut f, mut u) = (0u64, 0u64); k32::SystemTimeToFileTime(a, &mut f); LocalFileTimeToFileTime(&f, &mut u); k32::FileTimeToSystemTime(&u, b) }
-    fn DosDateTimeToFileTime(d: u16, t: u16, to: *mut u64) -> i32 { let p: k32::Parts = [(d >> 9) + 1980, d >> 5 & 15, 0, d & 31, t >> 11, t >> 5 & 63, (t & 31) * 2, 0]; if p[1] == 0 || p[1] > 12 || p[3] == 0 { set_error(err::PARAMETER); return 0 } k32::SystemTimeToFileTime(&p, to) }
-    fn FileTimeToDosDateTime(from: *const u64, d: *mut u16, t: *mut u16) -> i32 { let mut p: k32::Parts = [0; 8]; k32::FileTimeToSystemTime(from, &mut p); if !(1980..2108).contains(&p[0]) { set_error(err::PARAMETER); return 0 } *d = (p[0] - 1980) << 9 | p[1] << 5 | p[3]; *t = p[4] << 11 | p[5] << 5 | p[6] / 2; 1 }
 
     fn CreateWaitableTimerExW(sec: usize, name: *const u16, flags: u32, access: u32) -> Handle { timer(flags & 1 != 0, wide(name)) }
     fn CreateWaitableTimerW(sec: usize, by_hand: i32, name: *const u16) -> Handle { timer(by_hand != 0, wide(name)) }
@@ -201,14 +201,14 @@ win! {
     fn SetWaitableTimerEx(h: Handle, at: *const i64, every: i32, f: usize, with: usize, why: usize, late: u32) -> i32 { SetWaitableTimer(h, at, every, f, with, 0) }
     fn CancelWaitableTimer(h: Handle) -> i32 { other(h, |t: &Timer| *t.at.lock().unwrap() = None).is_some() as i32 }
 
-    fn CreateThreadpoolWork(f: usize, with: usize, e: usize) -> usize { Job::new(f, with) }
+    fn CreateThreadpoolWork(f: Back, with: usize, e: usize) -> usize { Job::new(f, with) }
     fn SubmitThreadpoolWork(p: usize) { Job::of(p).run(0) }
     fn WaitForThreadpoolWorkCallbacks(p: usize, off: i32) { Job::of(p).wait(off != 0) }
     fn CloseThreadpoolWork(p: usize) { drop(Arc::from_raw(p as *const Job)) }
-    fn TrySubmitThreadpoolCallback(f: usize, with: usize, e: usize) -> i32 { give_away(Box::new(move || { let mut after = [0usize; 2]; let f: extern "win64" fn(usize, usize) = std::mem::transmute(f); f(&mut after as *mut _ as usize, with); if after[0] != 0 { sync::set(after[0]); } })); 1 }
-    fn SetEventWhenCallbackReturns(i: *mut usize, h: Handle) { *i = h }
-    fn FreeLibraryWhenCallbackReturns(i: *mut usize, m: usize) {}
-    fn CreateThreadpoolTimer(f: usize, with: usize, e: usize) -> usize { Job::new(f, with) }
+    fn TrySubmitThreadpoolCallback(f: Back, with: usize, e: usize) -> i32 { give_away(Box::new(move || { let mut after = [0usize; 2]; let f: extern "win64" fn(usize, usize) = std::mem::transmute(f); f(&mut after as *mut _ as usize, with); if after[0] != 0 { sync::set(after[0]); } })); 1 }
+    fn SetEventWhenCallbackReturns(i: usize, h: Handle) { *(i as *mut usize) = h }
+    fn FreeLibraryWhenCallbackReturns(i: usize, m: usize) {}
+    fn CreateThreadpoolTimer(f: Back, with: usize, e: usize) -> usize { Job::new(f, with) }
     fn SetThreadpoolTimer(p: usize, at: *const i64, every: u32, late: u32) {
         let j = Job::of(p);
         let turn = j.turn.fetch_add(1, SeqCst) + 1;
@@ -225,7 +225,7 @@ win! {
     }
     fn WaitForThreadpoolTimerCallbacks(p: usize, off: i32) { Job::of(p).wait(off != 0) }
     fn CloseThreadpoolTimer(p: usize) { let j = Arc::from_raw(p as *const Job); j.turn.fetch_add(1, SeqCst); }
-    fn CreateThreadpoolWait(f: usize, with: usize, e: usize) -> usize { Job::new(f, with) }
+    fn CreateThreadpoolWait(f: Back, with: usize, e: usize) -> usize { Job::new(f, with) }
     fn SetThreadpoolWait(p: usize, h: Handle, at: *const i64) {
         let j = Job::of(p);
         let turn = j.turn.fetch_add(1, SeqCst) + 1;
@@ -242,23 +242,19 @@ win! {
 
     fn GetCurrentProcessorNumber() -> u32 { libc::sched_getcpu().max(0) as u32 }
     fn FlushProcessWriteBuffers() { libc::syscall(libc::SYS_membarrier, 1, 0); std::sync::atomic::fence(SeqCst) }
-    fn SetThreadAffinityMask(h: Handle, m: usize) -> usize { let (mut a, mut b) = (0, 0); k32::GetProcessAffinityMask(BAD, &mut a, &mut b); if m & a == 0 { set_error(err::PARAMETER); return 0 } a }
-    fn SetProcessAffinityMask(h: Handle, m: usize) -> i32 { (SetThreadAffinityMask(h, m) != 0) as i32 }
     fn QueryInformationJobObject(h: Handle, k: u32, to: usize, n: u32, r: usize) -> i32 { set_error(50); 0 }
     fn GetLargePageMinimum() -> usize { 0 }
-    fn InitializeProcThreadAttributeList(l: *mut usize, n: u32, f: u32, size: *mut usize) -> i32 { let need = 48 + n as usize * 24; let had = *size; *size = need; if l.is_null() || had < need { set_error(err::ROOM); return 0 } std::ptr::write_bytes(l as *mut u8, 0, need); 1 }
+    fn InitializeProcThreadAttributeList(l: usize, n: u32, f: u32, size: *mut usize) -> i32 { let need = 48 + n as usize * 24; let had = *size; *size = need; if l == 0 || had < need { set_error(err::ROOM); return 0 } std::ptr::write_bytes(l as *mut u8, 0, need); 1 }
     // (which handles the other program gets, and who started it: here it gets those that are for it anyway)
     fn UpdateProcThreadAttribute(l: usize, f: u32, what: usize, v: usize, n: usize, a: usize, b: usize) -> i32 { if matches!(what, 0x20002 | 0x20007) { 1 } else { set_error(50); 0 } }
     fn DeleteProcThreadAttributeList(l: usize) {}
-    fn AddVectoredExceptionHandler(first: u32, f: usize) -> usize { unwind::first_word(f, first != 0) }
+    fn AddVectoredExceptionHandler(first: u32, f: Back) -> usize { unwind::first_word(f, first != 0) }
     fn RemoveVectoredExceptionHandler(f: usize) -> u32 { unwind::no_first_word(f) as u32 }
     fn IsBadStringPtrA(p: usize, n: usize) -> i32 { IsBadReadPtr(p, 1) }
     fn IsBadStringPtrW(p: usize, n: usize) -> i32 { IsBadReadPtr(p, 2) }
     fn IsBadReadPtr(p: usize, n: usize) -> i32 { let b = [0u8; 1]; let ok = |a: usize| { let (x, y) = (libc::iovec { iov_base: b.as_ptr() as _, iov_len: 1 }, libc::iovec { iov_base: a as _, iov_len: 1 }); libc::process_vm_readv(libc::getpid(), &x, 1, &y, 1, 0) == 1 }; if n == 0 { return 0 } let mut a = p; while a < p + n { if !ok(a) { return 1 } a = (a & !4095) + 4096; } !ok(p + n - 1) as i32 }
 
     fn AreFileApisANSI() -> i32 { 1 }
-    fn SetFileApisToOEM() {}
-    fn SetFileApisToANSI() {}
     fn LocaleNameToLCID(n: *const u16, f: u32) -> u32 { if n.is_null() || *n == 0 || wide(n).eq_ignore_ascii_case("en-US") { 0x409 } else { set_error(err::PARAMETER); 0 } }
     fn LCIDToLocaleName(l: u32, to: *mut u16, n: i32, f: u32) -> i32 { let v = w("en-US"); if n > 0 { put(&v, to, n as usize); } v.len() as i32 + 1 }
     fn EnumSystemLocalesW(f: extern "win64" fn(*const u16) -> i32, k: u32) -> i32 { f(w("00000409\0").as_ptr()); 1 }
@@ -268,11 +264,9 @@ win! {
     fn GetUserProfileDirectoryW(token: Handle, to: *mut u16, n: *mut u32) -> i32 { let v = w(&format!("C:\\Users\\{}", path::places().user)); let room = *n as usize; *n = v.len() as u32 + 1; if v.len() >= room || to.is_null() { set_error(err::ROOM); return 0 } put(&v, to, room); 1 }
     fn ProcessPrng(p: usize, n: usize) -> i32 { crate::more::BCryptGenRandom(0, p, n as u32, 0); 1 }
 
-    fn CreateHardLinkW(new: *const u16, old: *const u16, s: usize) -> i32 { link(&wide(new), &wide(old)) }
     fn CreateHardLinkA(new: *const u8, old: *const u8, s: usize) -> i32 { link(&narrow(new), &narrow(old)) }
     fn CreateSymbolicLinkW(new: *const u16, old: *const u16, f: u32) -> u8 { soft_link(&wide(new), &wide(old)) }
     fn CreateSymbolicLinkA(new: *const u8, old: *const u8, f: u32) -> u8 { soft_link(&narrow(new), &narrow(old)) }
-    fn MoveFileWithProgressW(a: *const u16, b: *const u16, f: usize, with: usize, flags: u32) -> i32 { file::MoveFileExW(a, b, flags) }
     fn GetCompressedFileSizeW(n: *const u16, high: *mut u32) -> u32 { let p = path::real(&wide(n)); match std::fs::metadata(&p) { Ok(m) => { let s = m.blocks() * 512; if !high.is_null() { *high = (s >> 32) as u32; } set_error(0); s as u32 } Err(e) => { file::done(&p, Err(e)); u32::MAX } } }
     fn GetCompressedFileSizeA(n: *const u8, high: *mut u32) -> u32 { let mut v = w(&narrow(n)); v.push(0); GetCompressedFileSizeW(v.as_ptr(), high) }
     // (streams beside a file's own aren't a thing here: every file has just the one)
@@ -302,9 +296,7 @@ win! {
     }) }
 
     fn GetDiskFreeSpaceExA(n: *const u8, a: *mut u64, b: *mut u64, c: *mut u64) -> i32 { let mut v = w(&narrow(n)); v.push(0); file::GetDiskFreeSpaceExW(v.as_ptr(), a, b, c) }
-    fn GetDiskFreeSpaceW(n: *const u16, a: *mut u32, b: *mut u32, c: *mut u32, d: *mut u32) -> i32 { match clusters(&wide(n)) { Some(v) => { for (p, v) in [a, b, c, d].into_iter().zip(v) { if !p.is_null() { *p = v; } } 1 } None => 0 } }
-    fn GetDiskFreeSpaceA(n: *const u8, a: *mut u32, b: *mut u32, c: *mut u32, d: *mut u32) -> i32 { let mut v = w(&narrow(n)); v.push(0); GetDiskFreeSpaceW(v.as_ptr(), a, b, c, d) }
-    fn GetLogicalDriveStringsW(n: u32, to: *mut u16) -> u32 { let v: Vec<u16> = letters().iter().flat_map(|l| w(&format!("{l}:\\\0"))).collect(); put(&v, to, n as usize) }
+    fn GetDiskFreeSpaceA(n: *const u8, a: *mut u32, b: *mut u32, c: *mut u32, d: *mut u32) -> i32 { let mut v = w(&narrow(n)); v.push(0); crate::more::GetDiskFreeSpaceW(v.as_ptr(), a, b, c, d) }
     fn GetLogicalDriveStringsA(n: u32, to: *mut u8) -> u32 { let v: Vec<u8> = letters().iter().flat_map(|l| format!("{l}:\\\0").into_bytes()).collect(); put(&v, to, n as usize) }
     fn GetVolumeInformationW(n: *const u16, name: *mut u16, room: u32, no: *mut u32, longest: *mut u32, flags: *mut u32, kind: *mut u16, room2: u32) -> i32 {
         let p = path::real(&if n.is_null() { "\\".into() } else { wide(n) });

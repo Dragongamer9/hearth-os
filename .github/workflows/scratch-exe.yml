@@ -13,8 +13,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gdb >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 gdb >/dev/null
       - name: Build and its own tests
+        id: build
         run: |
           say() { grep -A11 '^error\|panicked at\|FAILED\|^warning: unused' "$1" | head -c 28000 | split -C 3400 -d - /tmp/p.; for p in $(ls /tmp/p.* 2>/dev/null | head -9); do awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' "$p" | sed 's/^/::error title=Windows programs::/'; echo; done; }
           cd os-bases/scratch/exe
@@ -72,4 +73,51 @@ jobs:
           for d in msvcp140 msvcp140_1 msvcp140_2 msvcp140_atomic_wait concrt140 msvcp_win; do [ -f $W/$d.dll ] && needs $d $W/$d.dll; done
           cd /tmp/w
           [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
-# try 1
+      - name: 32 bit programs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set +e; cd os-bases/scratch/exe; r=$PWD/target/release/brackhorn-exe; mkdir -p /tmp/w32 && cd tests; export BRACKHORN_SPACE=/tmp/w32/space; g=i686-w64-mingw32; bad=""; w=/tmp/w32
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          wrong() { bad="$bad $1"; echo "::error title=32 bit, $1 ended with $2::$(one)"; echo; }
+          $g-gcc -O1 -nostdlib -Wl,-e,_start -o $w/switch.exe switch.c -lkernel32
+          $g-gcc -O2 -shared -o $w/twice.dll twice.c -Wl,--out-implib,$w/libtwice.a; for p in small missing crash old; do $g-gcc -O2 -o $w/$p.exe $p.c || bad="$bad build-$p"; done
+          $g-gcc -O2 -o $w/all.exe all.c -L$w -ltwice || bad="$bad build-all"; $g-g++ -O2 -static -o $w/plus.exe plus.cpp || bad="$bad build-plus"
+          cd $w
+          said=$(timeout 20 $r switch.exe 2>&1); c=$?; if [ $c = 42 ] && [ "$said" = switched ]; then echo "::notice title=32 bit::the switch works"; else wrong switch $c <<<"$said"; timeout 60 gdb -batch -ex run -ex bt -ex 'info registers' -ex 'x/6i $pc' --args $r switch.exe 2>&1 | tail -50 | one | sed 's/^/::error title=Where the switch stops::/'; echo; fi
+          for p in small missing crash old all plus; do $r --can $p.exe > can.txt 2>&1 || echo "::notice title=32 bit $p.exe asks for::$(one < can.txt)"; done
+          said=$(timeout 20 $r small.exe é 2>&1); c=$?; [ $c = 9 ] && [ "$said" = "small: é" ] || wrong small $c <<<"$said"
+          said=$(timeout 20 $r missing.exe 2>&1); c=$?; [ $c = 120 ] && grep -qi "MessageBoxA.*(USER32.dll)" <<<"$said" || wrong missing $c <<<"$said"
+          said=$(timeout 20 $r crash.exe 2>&1); c=$?; [ $c = 5 ] && grep -q before <<<"$said" && grep -q "crash.exe+0x" <<<"$said" || wrong crash $c <<<"$said"
+          said=$(timeout 60 $r old.exe 2>&1); c=$?; [ $c = 78 ] && grep -q "ALL RIGHT" <<<"$said" && echo "::notice title=32 bit::$(grep -a million <<<"$said")" || wrong old $c <<<"$said"
+          said=$(timeout 30 $r all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] && grep -q "ALL RIGHT" <<<"$said" && grep -q "the end" <<<"$said" || wrong all $c <<<"$said"
+          said=$(timeout 20 $r plus.exe 2>&1); c=$?; [ $c = 0 ] && grep -q "sum 5" <<<"$said" || wrong plus $c <<<"$said"
+          said=$(timeout 20 $r plus.exe throw 2>&1); c=$?; [ $c = 0 ] && grep -q caught <<<"$said" || wrong throw $c <<<"$said"
+          n=0; for i in $(seq 1 20); do timeout 60 $r old.exe > again.txt 2>&1; [ $? = 78 ] || { n=$((n+1)); cp again.txt bad.txt; }; done; [ $n = 0 ] || wrong "old again, $n of 20" 1 < bad.txt
+          # A stack without an end, a system that only gives what it has, and a program that can use all four GB.
+          said=$(ulimit -s unlimited; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 42 ] || wrong "switch with an endless stack" $c <<<"$said"
+          said=$(ulimit -v 4000000; timeout 20 $r switch.exe 2>&1); c=$?; [ $c = 126 ] && grep -q "can't run here" <<<"$said" || wrong "switch with too few addresses" $c <<<"$said"
+          m=$(cat /proc/sys/vm/overcommit_memory); sudo sysctl -q vm.overcommit_memory=2 && { said=$(timeout 60 $r switch.exe 2>&1); c=$?; sudo sysctl -q vm.overcommit_memory=$m; [ $c = 42 ] || wrong "switch where memory is counted" $c <<<"$said"; }
+          mkdir -p far && cp twice.dll small.exe far/ && $g-gcc -O2 -Wl,--large-address-aware -o far/all.exe $GITHUB_WORKSPACE/os-bases/scratch/exe/tests/all.c -L$w -ltwice && said=$(timeout 30 $r far/all.exe one "two words" 'say "hi"' 2>&1); c=$?; [ $c = 77 ] || wrong "all in four GB" $c <<<"$said"
+          # The way Microsoft's compilers do errors: clang writes the same tables. (only where there's a clang)
+          if command -v clang >/dev/null; then
+            t=$GITHUB_WORKSPACE/os-bases/scratch/exe/tests
+            clang --target=i686-pc-windows-msvc -O1 -fexceptions -fcxx-exceptions -fno-addrsig -c -o msvc.o $t/msvc.cpp > c.txt 2>&1 && $g-gcc -s -nostdlib -Wl,-e,_start -Wl,--defsym,___CxxFrameHandler3=___CxxFrameHandler -o msvc.exe msvc.o -lmsvcrt -lkernel32 >> c.txt 2>&1 || wrong "building msvc" 1 < c.txt
+            [ ! -f msvc.exe ] || { said=$(timeout 20 $r msvc.exe 2>&1); c=$?; [ $c = 79 ] && grep -q "ALL RIGHT" <<<"$said" || { wrong msvc $c <<<"$said"; { BRACKHORN_EXE_LOG=1 timeout 20 $r msvc.exe 2>&1 | tail -4; $g-objdump -d msvc.exe | cut -f1,3 | tr -s ' ' | grep -v '^$\|nop' | head -330; } > d.txt; split -C 3300 d.txt d.; for p in $(ls d.a? | head -1); do one < $p | sed 's/^/::error title=msvc.exe is::/'; echo; done; }; }
+          else echo "::notice title=32 bit::no clang here: errors as Microsoft's compilers make them weren't tried"; fi
+          [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }
+      - name: Real published 32 bit programs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set +e; r=$PWD/os-bases/scratch/exe/target/release/brackhorn-exe; mkdir -p /tmp/real/in/deep && cd /tmp/real; bad=""
+          one() { awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}' | cut -c1-3500; }
+          curl -fsSL -m 60 -o busybox.exe https://frippery.org/files/busybox/busybox.exe && echo "::notice title=busybox.exe (32 bit) still needs::$($r --can busybox.exe 2>&1 | head -90 | tr '\n' ',')" || echo "::notice title=busybox.exe::the site doesn't answer"
+          if curl -fsSL -m 60 -o 7zr.exe https://www.7-zip.org/a/7zr.exe; then
+            $r --can 7zr.exe > needs.txt 2>&1 || echo "::notice title=7zr.exe still needs::$(head -90 needs.txt | tr '\n' ',')"
+            cp /usr/bin/bash /usr/bin/git in/; seq 1 300000 > in/deep/numbers.txt; echo "é" > "in/deep/with é.txt"; : > in/empty
+            timeout 120 $r 7zr.exe a -mx=5 x.7z in > a.txt 2>&1; c=$?; [ $c = 0 ] && [ -s x.7z ] || { bad="$bad pack"; echo "::error title=7zr packing ended with $c::$(one < a.txt)"; echo; }
+            command -v 7z >/dev/null && [ -s x.7z ] && { 7z t x.7z > t.txt 2>&1 || { bad="$bad test"; echo "::error title=7-Zip for Linux says of what it packed::$(one < t.txt)"; echo; }; }
+            timeout 120 $r 7zr.exe x x.7z -oout -y > x.txt 2>&1; c=$?; [ $c = 0 ] && diff -r in out/in > d.txt 2>&1 || { bad="$bad unpack"; echo "::error title=7zr unpacking ended with $c::$(cat x.txt d.txt 2>/dev/null | one)"; echo; }
+            [ -n "$bad" ] || echo "::notice title=7zr.exe (32 bit)::packed and unpacked $(du -sh in | cut -f1), everything the same: $(grep -i 'archive size' a.txt | tail -1)"
+          else echo "::notice title=7zr.exe::the site doesn't answer: not tried"; fi
+          curl -fsSL -m 60 -o setup.exe https://www.7-zip.org/a/7z2301.exe && echo "::notice title=7-Zip's own 32 bit installer still needs::$($r --can setup.exe 2>&1 | head -90 | tr '\n' ',')"
+          [ -z "$bad" ] || { echo "WRONG:$bad"; exit 1; }

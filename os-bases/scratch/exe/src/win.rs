@@ -6,10 +6,23 @@ macro_rules! win {
         $( #[allow(non_snake_case, unused_variables)] pub unsafe extern "win64" fn $n($($a: $t),*) $(-> $r)? $b )*
         #[allow(clippy::match_single_binding)]
         pub fn find(name: &str) -> Option<usize> { match name { $( stringify!($n) => Some($n as *const () as usize), )* _ => None } }
+        /// The same with what it takes and gives, as written above: 32 bit programs are connected by that (old/mod.rs).
+        #[allow(clippy::match_single_binding, dead_code)]
+        pub fn sig(name: &str) -> Option<$crate::win::Sig> { match name { $( stringify!($n) => {
+            const TAKES: &[(&str, usize)] = &[$( (stringify!($t), size_of::<$t>()) ),*];
+            const GIVES: &[(&str, usize)] = &[$( (stringify!($r), size_of::<$r>()) )?];
+            Some($crate::win::Sig { at: $n as *const () as usize, takes: TAKES, gives: GIVES })
+        } )* _ => None } }
     };
 }
 
+/// How a function of ours is called: where it is, and each type's name and size.
+#[derive(Clone, Copy)]
+pub struct Sig { pub at: usize, pub takes: &'static [(&'static str, usize)], pub gives: &'static [(&'static str, usize)] }
+
 pub type Handle = usize;
+/// A function of the program's that we'll call. Write this (not usize) for every one: in a 32 bit program it's made callable on its way in.
+pub type Back = usize;
 pub const BAD: Handle = usize::MAX;
 
 pub mod err {

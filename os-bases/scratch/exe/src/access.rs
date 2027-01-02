@@ -33,6 +33,11 @@ struct Token;
 impl Other for Token {}
 fn token() -> Handle { k32::add(Thing::Other(Box::new(Token))) }
 
+/// How long an address is for the program.
+fn long() -> usize { if crate::old::on() { 4 } else { 8 } }
+unsafe fn address(at: usize) -> usize { if crate::old::on() { *(at as *const u32) as usize } else { *(at as *const usize) } }
+unsafe fn set_address(at: usize, v: usize) { if crate::old::on() { *(at as *mut u32) = v as u32; } else { (at as *mut usize).write_unaligned(v); } }
+
 /// Something with SIDs in it: the numbers at the beginning, then the SIDs, and where each is written in.
 unsafe fn fill(to: *mut u8, room: usize, need: *mut u32, head: Vec<u8>, sids: Vec<(usize, Vec<u8>)>) -> i32 {
     let all = head.len() + sids.iter().map(|s| s.1.len()).sum::<usize>();
@@ -40,7 +45,7 @@ unsafe fn fill(to: *mut u8, room: usize, need: *mut u32, head: Vec<u8>, sids: Ve
     if to.is_null() || room < all { set_error(err::ROOM); return 0 }
     std::ptr::copy_nonoverlapping(head.as_ptr(), to, head.len());
     let mut at = head.len();
-    for (place, s) in sids { std::ptr::copy_nonoverlapping(s.as_ptr(), to.add(at), s.len()); (to.add(place) as *mut usize).write_unaligned(to as usize + at); at += s.len(); }
+    for (place, s) in sids { std::ptr::copy_nonoverlapping(s.as_ptr(), to.add(at), s.len()); set_address(to as usize + place, to as usize + at); at += s.len(); }
     1
 }
 
@@ -68,9 +73,11 @@ fn description(p: &std::path::Path) -> Option<Vec<u8>> {
     v.extend(acl);
     Some(v)
 }
+/// Where one in pieces has its owner, group, what's watched and rights: 4 bytes in, each as long as an address.
+fn piece(i: usize) -> usize { long() * (i + 1) }
 /// Where the parts of one are: owner, group, rights. One in pieces has pointers, one in one piece says how far in.
 unsafe fn parts(sd: usize) -> [usize; 4] {
-    if *((sd + 2) as *const u16) & 0x8000 != 0 { [4, 8, 12, 16].map(|o| match *((sd + o) as *const u32) { 0 => 0, n => sd + n as usize }) } else { [8, 16, 24, 32].map(|o| *((sd + o) as *const usize)) }
+    if *((sd + 2) as *const u16) & 0x8000 != 0 { [4, 8, 12, 16].map(|o| match *((sd + o) as *const u32) { 0 => 0, n => sd + n as usize }) } else { [0, 1, 2, 3].map(|i| address(sd + piece(i))) }
 }
 /// What of `want` the rights leave to you: each rule in turn, and what one has refused stays so.
 unsafe fn allowed(sd: usize, want: u32) -> u32 {
@@ -94,8 +101,11 @@ unsafe fn hand_out(d: Option<Vec<u8>>, out: [*mut usize; 4], sd: *mut usize) -> 
     if sd.is_null() { k32::LocalFree(p); } else { *sd = p; }
     0
 }
-const RIGHTS: [&str; 6] = ["SeShutdownPrivilege", "SeChangeNotifyPrivilege", "SeUndockPrivilege", "SeIncreaseWorkingSetPrivilege", "SeTimeZonePrivilege", "SeBackupPrivilege"];
-fn right(n: &str) -> u64 { RIGHTS.iter().position(|r| r.eq_ignore_ascii_case(n)).map_or_else(|| 100 + n.bytes().map(u64::from).sum::<u64>(), |i| [19, 23, 25, 33, 34, 17][i]) }
+/// Each special right has a number.
+const ALL: &[(&str, u64)] = &[("SeCreateTokenPrivilege", 2), ("SeAssignPrimaryTokenPrivilege", 3), ("SeLockMemoryPrivilege", 4), ("SeIncreaseQuotaPrivilege", 5), ("SeTcbPrivilege", 7), ("SeSecurityPrivilege", 8), ("SeTakeOwnershipPrivilege", 9), ("SeLoadDriverPrivilege", 10), ("SeSystemtimePrivilege", 12), ("SeIncreaseBasePriorityPrivilege", 14), ("SeCreatePagefilePrivilege", 15), ("SeBackupPrivilege", 17), ("SeRestorePrivilege", 18), ("SeShutdownPrivilege", 19), ("SeDebugPrivilege", 20), ("SeChangeNotifyPrivilege", 23), ("SeUndockPrivilege", 25), ("SeManageVolumePrivilege", 28), ("SeImpersonatePrivilege", 29), ("SeIncreaseWorkingSetPrivilege", 33), ("SeTimeZonePrivilege", 34), ("SeCreateSymbolicLinkPrivilege", 35)];
+/// The ones an ordinary user has.
+const RIGHTS: [u64; 5] = [23, 19, 25, 33, 34];
+fn right(n: &str, id: *mut u64) -> i32 { match ALL.iter().find(|x| x.0.eq_ignore_ascii_case(n)) { Some(x) => { unsafe { id.write_unaligned(x.1); } 1 } None => { set_error(1313); 0 } } }
 
 win! {
     fn OpenProcessToken(h: Handle, access: u32, to: *mut Handle) -> i32 { *to = token(); 1 }
@@ -109,23 +119,23 @@ win! {
         let room = room as usize;
         let small = |v: u32| fill(to, room, need, v.to_le_bytes().to_vec(), Vec::new());
         match what {
-            1 => fill(to, room, need, vec![0; 16], vec![(0, me().clone())]),
-            2 => { let g = groups(); let mut head = vec![0u8; 8 + g.len() * 16]; head[..4].copy_from_slice(&(g.len() as u32).to_le_bytes()); for i in 0..g.len() { head[16 + i * 16] = 7; } fill(to, room, need, head, g.into_iter().enumerate().map(|(i, s)| (8 + i * 16, s)).collect()) }
-            3 => { let mut v = 5u32.to_le_bytes().to_vec(); for r in &RIGHTS[..5] { v.extend(right(r).to_le_bytes()); v.extend(if *r == RIGHTS[1] { 3u32 } else { 0 }.to_le_bytes()); } fill(to, room, need, v, Vec::new()) }
-            4 => fill(to, room, need, vec![0; 8], vec![(0, me().clone())]),
-            5 => fill(to, room, need, vec![0; 8], vec![(0, sid(5, &[32, 545]))]),
+            1 => fill(to, room, need, vec![0; 2 * long()], vec![(0, me().clone())]),
+            2 => { let g = groups(); let one = long() * 2; let mut head = vec![0u8; long() + g.len() * one]; head[..4].copy_from_slice(&(g.len() as u32).to_le_bytes()); for i in 0..g.len() { head[long() * 2 + i * one] = 7; } fill(to, room, need, head, g.into_iter().enumerate().map(|(i, s)| (long() + i * one, s)).collect()) }
+            3 => { let mut v = 5u32.to_le_bytes().to_vec(); for r in RIGHTS { v.extend(r.to_le_bytes()); v.extend(if r == 23 { 3u32 } else { 0 }.to_le_bytes()); } fill(to, room, need, v, Vec::new()) }
+            4 => fill(to, room, need, vec![0; long()], vec![(0, me().clone())]),
+            5 => fill(to, room, need, vec![0; long()], vec![(0, sid(5, &[32, 545]))]),
             8 | 12 => small(1),
             18 => small(1),
             20 | 21 | 23 | 24 | 26 | 29 => small(0),
-            25 => { let mut head = vec![0; 16]; head[8] = 0x60; fill(to, room, need, head, vec![(0, sid(16, &[8192]))]) }
+            25 => { let mut head = vec![0; 2 * long()]; head[long()] = 0x60; fill(to, room, need, head, vec![(0, sid(16, &[8192]))]) }
             _ => { set_error(err::PARAMETER); 0 }
         }
     }
     fn CheckTokenMembership(h: Handle, s: *const u8, yes: *mut i32) -> i32 { let Some(s) = sid_at(s) else { set_error(1337); return 0 }; *yes = (s == &me()[..] || groups().iter().any(|g| g == s)) as i32; 1 }
-    fn LookupPrivilegeValueW(pc: usize, n: *const u16, to: *mut u64) -> i32 { to.write_unaligned(right(&wide(n))); 1 }
-    fn LookupPrivilegeValueA(pc: usize, n: *const u8, to: *mut u64) -> i32 { to.write_unaligned(right(&narrow(n))); 1 }
+    fn LookupPrivilegeValueW(pc: usize, n: *const u16, to: *mut u64) -> i32 { right(&wide(n), to) }
+    fn LookupPrivilegeValueA(pc: usize, n: *const u8, to: *mut u64) -> i32 { right(&narrow(n), to) }
     // (it works, and the error says that not all of them were to be had: that's how Windows answers somebody who isn't an administrator)
-    fn AdjustTokenPrivileges(h: Handle, off: i32, new: *const u8, n: u32, old: *mut u32, need: *mut u32) -> i32 { if !old.is_null() && n >= 4 { *old = 0; } if !need.is_null() { *need = 4; } let all = new.is_null() || (0..*(new as *const u32) as usize).all(|i| { let l = (new.add(4 + i * 12) as *const u64).read_unaligned(); RIGHTS[..5].iter().any(|r| right(r) == l) }); set_error(if all { 0 } else { 1300 }); 1 }
+    fn AdjustTokenPrivileges(h: Handle, off: i32, new: *const u8, n: u32, old: *mut u32, need: *mut u32) -> i32 { if !old.is_null() && n >= 4 { *old = 0; } if !need.is_null() { *need = 4; } let all = new.is_null() || (0..*(new as *const u32) as usize).all(|i| { let l = (new.add(4 + i * 12) as *const u64).read_unaligned(); RIGHTS.contains(&l) }); set_error(if all { 0 } else { 1300 }); 1 }
 
     fn IsValidSid(s: *const u8) -> i32 { sid_at(s).is_some() as i32 }
     fn EqualSid(a: *const u8, b: *const u8) -> i32 { set_error(0); (sid_at(a).is_some() && sid_at(a) == sid_at(b)) as i32 }
@@ -162,14 +172,14 @@ win! {
     fn GetFileSecurityW(n: *const u16, what: u32, to: *mut u8, room: u32, need: *mut u32) -> i32 { let Some(d) = description(&path::real(&wide(n))) else { set_error(err::NOT_FOUND); return 0 }; *need = d.len() as u32; if (room as usize) < d.len() { set_error(err::ROOM); return 0 } std::ptr::copy_nonoverlapping(d.as_ptr(), to, d.len()); 1 }
     // (a file's rights are Linux's: a program can't give it other ones, and is told so)
     fn SetFileSecurityW(n: *const u16, what: u32, sd: usize) -> i32 { set_error(err::DENIED); 0 }
-    fn InitializeSecurityDescriptor(sd: *mut u8, v: u32) -> i32 { std::ptr::write_bytes(sd, 0, 40); *sd = 1; 1 }
-    fn SetSecurityDescriptorDacl(sd: usize, yes: i32, acl: usize, d: i32) -> i32 { let c = (sd + 2) as *mut u16; *c = if yes != 0 { *c | 4 } else { *c & !4 }; *((sd + 32) as *mut usize) = acl; 1 }
-    fn SetSecurityDescriptorOwner(sd: usize, s: usize, d: i32) -> i32 { *((sd + 8) as *mut usize) = s; 1 }
-    fn SetSecurityDescriptorGroup(sd: usize, s: usize, d: i32) -> i32 { *((sd + 16) as *mut usize) = s; 1 }
+    fn InitializeSecurityDescriptor(sd: *mut u8, v: u32) -> i32 { std::ptr::write_bytes(sd, 0, piece(4)); *sd = 1; 1 }
+    fn SetSecurityDescriptorDacl(sd: usize, yes: i32, acl: usize, d: i32) -> i32 { let c = (sd + 2) as *mut u16; *c = if yes != 0 { *c | 4 } else { *c & !4 }; set_address(sd + piece(3), acl); 1 }
+    fn SetSecurityDescriptorOwner(sd: usize, s: usize, d: i32) -> i32 { set_address(sd + piece(0), s); 1 }
+    fn SetSecurityDescriptorGroup(sd: usize, s: usize, d: i32) -> i32 { set_address(sd + piece(1), s); 1 }
     fn IsValidSecurityDescriptor(sd: *const u8) -> i32 { (!sd.is_null() && *sd == 1) as i32 }
     fn GetSecurityDescriptorOwner(sd: usize, s: *mut usize, d: *mut i32) -> i32 { *s = parts(sd)[0]; *d = 0; 1 }
     fn GetSecurityDescriptorDacl(sd: usize, yes: *mut i32, acl: *mut usize, d: *mut i32) -> i32 { *yes = (*((sd + 2) as *const u16) & 4 != 0) as i32; *acl = parts(sd)[3]; *d = 0; 1 }
-    fn GetSecurityDescriptorLength(sd: usize) -> u32 { if *((sd + 2) as *const u16) & 0x8000 == 0 { return 40 } let p = parts(sd); if p[3] == 0 { 20 } else { (p[3] - sd) as u32 + *((p[3] + 2) as *const u16) as u32 } }
+    fn GetSecurityDescriptorLength(sd: usize) -> u32 { if *((sd + 2) as *const u16) & 0x8000 == 0 { return piece(4) as u32 } let p = parts(sd); if p[3] == 0 { 20 } else { (p[3] - sd) as u32 + *((p[3] + 2) as *const u16) as u32 } }
     fn InitializeAcl(a: *mut u16, n: u32, v: u32) -> i32 { *a = v as u16; *a.add(1) = n as u16; *a.add(2) = 0; *a.add(3) = 0; 1 }
 
     fn CryptAcquireContextA(to: *mut usize, a: usize, b: usize, k: u32, f: u32) -> i32 { *to = 1; 1 }

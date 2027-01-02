@@ -9,6 +9,11 @@ const BAD_ARG: u32 = 10022;
 const NO_SOCKET: u32 = 10038;
 const NOT_NOW: u32 = 10035;
 
+/// A 32 bit program's addresses and sockets are 4 bytes.
+fn old() -> bool { crate::old::on() }
+unsafe fn long_at(p: usize, i: usize) -> usize { if old() { *(p as *const u32).add(i) as i32 as isize as usize } else { *(p as *const usize).add(i) } }
+unsafe fn set_long(p: usize, i: usize, v: usize) { if old() { *(p as *mut u32).add(i) = v as u32 } else { *(p as *mut usize).add(i) = v } }
+
 fn said() -> u32 {
     match std::io::Error::last_os_error().raw_os_error().unwrap_or(0) {
         libc::EINTR => 10004, libc::EBADF => 10038, libc::EACCES | libc::EPERM => 10013, libc::EFAULT => 10014, libc::EINVAL => BAD_ARG, libc::EMFILE | libc::ENFILE => 10024, libc::EAGAIN => NOT_NOW, libc::EINPROGRESS => NOT_NOW, libc::EALREADY => 10037, libc::ENOTSOCK => NO_SOCKET,
@@ -90,13 +95,14 @@ fn looker() {
 unsafe fn info(a: &libc::addrinfo, name: usize, next: usize) -> usize {
     let p = libc::calloc(1, 48) as usize;
     for (o, v) in [(0, a.ai_flags & 7), (4, family_back(a.ai_family)), (8, a.ai_socktype), (12, a.ai_protocol)] { *((p + o) as *mut i32) = v; }
-    *((p + 16) as *mut usize) = a.ai_addrlen as usize;
-    *((p + 24) as *mut usize) = name;
+    // (from 16 on: how long the address is, the name, the address, the next one)
+    set_long(p + 16, 0, a.ai_addrlen as usize);
+    set_long(p + 16, 1, name);
     let d = libc::calloc(1, 128) as *mut u8;
     std::ptr::copy_nonoverlapping(a.ai_addr as *const u8, d, a.ai_addrlen as usize);
     *(d as *mut u16) = family_back(*(d as *const u16) as i32) as u16;
-    *((p + 32) as *mut usize) = d as usize;
-    *((p + 40) as *mut usize) = next;
+    set_long(p + 16, 2, d as usize);
+    set_long(p + 16, 3, next);
     p
 }
 fn gai(e: i32) -> i32 { match e { libc::EAI_AGAIN => 11002, libc::EAI_BADFLAGS => 10022, libc::EAI_FAIL => 11003, libc::EAI_FAMILY => 10047, libc::EAI_MEMORY => 8, libc::EAI_SERVICE => 10109, libc::EAI_SOCKTYPE => 10044, _ => 11001 } }
@@ -118,7 +124,9 @@ unsafe fn ask(node: Option<String>, service: Option<String>, hints: *const i32, 
     *to = next;
     0
 }
-unsafe fn let_go(mut p: usize) { while p != 0 { let next = *((p + 40) as *const usize); for o in [24, 32] { libc::free(*((p + o) as *const usize) as _); } libc::free(p as _); p = next; } }
+/// (addresses are never below 0)
+unsafe fn address(p: usize, i: usize) -> usize { long_at(p + 16, i) & if old() { u32::MAX as usize } else { usize::MAX } }
+unsafe fn let_go(mut p: usize) { while p != 0 { let next = address(p, 3); for i in [1, 2] { libc::free(address(p, i) as _); } libc::free(p as _); p = next; } }
 /// A HOSTENT, kept for the thread until it asks again.
 unsafe fn host(name: &str, family: i32, all: Vec<Vec<u8>>) -> usize {
     thread_local! { static H: std::cell::RefCell<Vec<Box<[usize]>>> = const { std::cell::RefCell::new(Vec::new()) }; }
@@ -130,8 +138,9 @@ unsafe fn host(name: &str, family: i32, all: Vec<Vec<u8>>) -> usize {
         let size = all.first().map_or(4, Vec::len);
         for a in &all { let b = keep(a); list.push(b.as_ptr() as usize); h.push(b); }
         list.push(0);
-        let (list, none, n) = (list.into_boxed_slice(), vec![0usize].into_boxed_slice(), keep(name.as_bytes()));
-        let e = vec![n.as_ptr() as usize, none.as_ptr() as usize, (family_back(family) as u16 as usize) | size << 16, list.as_ptr() as usize].into_boxed_slice();
+        let pack = |v: Vec<usize>| if old() { v.chunks(2).map(|c| c[0] & 0xffff_ffff | c.get(1).map_or(0, |h| h << 32)).collect::<Vec<usize>>().into_boxed_slice() } else { v.into_boxed_slice() };
+        let (list, none, n) = (pack(list), vec![0usize].into_boxed_slice(), keep(name.as_bytes()));
+        let e = pack(vec![n.as_ptr() as usize, none.as_ptr() as usize, (family_back(family) as u16 as usize) | size << 16, list.as_ptr() as usize]);
         let p = e.as_ptr() as usize;
         h.extend([list, none, n, e]);
         p
@@ -146,12 +155,12 @@ unsafe fn names(a: *const u8, n: i32, flags: i32) -> Result<(String, String), i3
     Ok((narrow(h.as_ptr()), narrow(s.as_ptr())))
 }
 /// The sockets a program asks about (fd_set: how many, then each), and which of them it's true for.
-unsafe fn set_of(p: *mut usize) -> Vec<Handle> { if p.is_null() { return Vec::new() } (0..(*(p as *const u32)).min(4096) as usize).map(|i| *p.add(1 + i)).collect() }
-unsafe fn back(p: *mut usize, v: &[Handle]) { if p.is_null() { return } *(p as *mut u32) = v.len() as u32; for (i, h) in v.iter().enumerate() { *p.add(1 + i) = *h; } }
+unsafe fn set_of(p: usize) -> Vec<Handle> { if p == 0 { return Vec::new() } (0..(*(p as *const u32)).min(4096) as usize).map(|i| long_at(p, 1 + i)).collect() }
+unsafe fn back(p: usize, v: &[Handle]) { if p == 0 { return } *(p as *mut u32) = v.len() as u32; for (i, h) in v.iter().enumerate() { set_long(p, 1 + i, *h); } }
 /// WSABUF: how long, where.
-unsafe fn pieces(b: *const [usize; 2], n: u32) -> Vec<libc::iovec> { (0..n as usize).map(|i| { let b = *b.add(i); libc::iovec { iov_base: b[1] as _, iov_len: b[0] as u32 as usize } }).collect() }
+unsafe fn pieces(b: usize, n: u32) -> Vec<libc::iovec> { (0..n as usize).map(|i| { let (len, at) = (long_at(b, i * 2), long_at(b, i * 2 + 1)); libc::iovec { iov_base: if old() { at as u32 as usize } else { at } as _, iov_len: len as u32 as usize } }).collect() }
 
-unsafe fn receive(s: Handle, b: *const [usize; 2], n: u32, got: *mut u32, f: *mut u32, from: *mut u8, room: *mut i32, o: *mut usize) -> i32 {
+unsafe fn receive(s: Handle, b: usize, n: u32, got: *mut u32, f: *mut u32, from: *mut u8, room: *mut i32, o: *mut later::Over) -> i32 {
     let Some(d) = fd(s) else { return -1 };
     let fl = flags(if f.is_null() { 0 } else { *f as i32 });
     let iov = pieces(b, n);
@@ -187,7 +196,7 @@ unsafe fn receive(s: Handle, b: *const [usize; 2], n: u32, got: *mut u32, f: *mu
 }
 
 win! {
-    fn WSAStartup(v: u16, d: *mut u8) -> i32 { std::ptr::write_bytes(d, 0, 408); *(d as *mut u16) = v; *(d.add(2) as *mut u16) = 0x202; put(b"WinSock 2.0", d.add(16), 257); put(b"Running", d.add(273), 129); 0 }
+    fn WSAStartup(v: u16, d: *mut u8) -> i32 { let text = if old() { 4 } else { 16 }; std::ptr::write_bytes(d, 0, if old() { 400 } else { 408 }); *(d as *mut u16) = v; *(d.add(2) as *mut u16) = 0x202; put(b"WinSock 2.0", d.add(text), 257); put(b"Running", d.add(text + 257), 129); 0 }
     fn WSACleanup() -> i32 { 0 }
     fn WSAGetLastError() -> u32 { last_error() }
     fn WSASetLastError(e: u32) { set_error(e) }
@@ -209,8 +218,8 @@ win! {
     fn recv(s: Handle, p: usize, n: i32, f: i32) -> i32 { let Some(d) = fd(s) else { return -1 }; let r = or_bad(libc::recv(d, p as _, n as usize, flags(f))); again(s, READ); r }
     fn sendto(s: Handle, p: usize, n: i32, f: i32, a: *const u8, k: i32) -> i32 { if a.is_null() { return send(s, p, n, f) } let (Some(d), Some((b, k))) = (fd(s), to_linux(a, k)) else { return -1 }; or_bad(libc::sendto(d, p as _, n as usize, flags(f), b.as_ptr() as _, k)) }
     fn recvfrom(s: Handle, p: usize, n: i32, f: i32, a: *mut u8, k: *mut i32) -> i32 { let Some(d) = fd(s) else { return -1 }; let (mut b, mut m) = ([0u8; 128], 128u32); let r = or_bad(libc::recvfrom(d, p as _, n as usize, flags(f), b.as_mut_ptr() as _, &mut m)); again(s, READ); if r >= 0 { to_windows(&b, m, a, k); } r }
-    fn WSASend(s: Handle, b: *const [usize; 2], n: u32, sent: *mut u32, f: u32, o: *mut usize, c: usize) -> i32 { WSASendTo(s, b, n, sent, f, std::ptr::null(), 0, o, c) }
-    fn WSASendTo(s: Handle, b: *const [usize; 2], n: u32, sent: *mut u32, f: u32, a: *const u8, k: i32, o: *mut usize, c: usize) -> i32 {
+    fn WSASend(s: Handle, b: usize, n: u32, sent: *mut u32, f: u32, o: *mut later::Over, c: usize) -> i32 { WSASendTo(s, b, n, sent, f, std::ptr::null(), 0, o, c) }
+    fn WSASendTo(s: Handle, b: usize, n: u32, sent: *mut u32, f: u32, a: *const u8, k: i32, o: *mut later::Over, c: usize) -> i32 {
         if c != 0 { set_error(10045); return -1 }
         let Some(d) = fd(s) else { return -1 };
         let v = pieces(b, n);
@@ -224,9 +233,9 @@ win! {
         if !o.is_null() { let p = match k32::get(s).as_deref() { Some(Thing::File(f)) => f.port.lock().unwrap().clone(), _ => None }; later::done(o, Ok(r as usize), p); }
         0
     }
-    fn WSARecv(s: Handle, b: *const [usize; 2], n: u32, got: *mut u32, f: *mut u32, o: *mut usize, c: usize) -> i32 { if c != 0 { set_error(10045); return -1 } receive(s, b, n, got, f, std::ptr::null_mut(), std::ptr::null_mut(), o) }
-    fn WSARecvFrom(s: Handle, b: *const [usize; 2], n: u32, got: *mut u32, f: *mut u32, a: *mut u8, k: *mut i32, o: *mut usize, c: usize) -> i32 { if c != 0 { set_error(10045); return -1 } receive(s, b, n, got, f, a, k, o) }
-    fn WSAGetOverlappedResult(s: Handle, o: *mut usize, n: *mut u32, wait: i32, f: *mut u32) -> i32 { if !f.is_null() { *f = 0; } later::GetOverlappedResult(s, o, n, wait) }
+    fn WSARecv(s: Handle, b: usize, n: u32, got: *mut u32, f: *mut u32, o: *mut later::Over, c: usize) -> i32 { if c != 0 { set_error(10045); return -1 } receive(s, b, n, got, f, std::ptr::null_mut(), std::ptr::null_mut(), o) }
+    fn WSARecvFrom(s: Handle, b: usize, n: u32, got: *mut u32, f: *mut u32, a: *mut u8, k: *mut i32, o: *mut later::Over, c: usize) -> i32 { if c != 0 { set_error(10045); return -1 } receive(s, b, n, got, f, a, k, o) }
+    fn WSAGetOverlappedResult(s: Handle, o: *mut later::Over, n: *mut u32, wait: i32, f: *mut u32) -> i32 { if !f.is_null() { *f = 0; } later::GetOverlappedResult(s, o, n, wait) }
     fn getsockname(s: Handle, a: *mut u8, n: *mut i32) -> i32 { let Some(d) = fd(s) else { return -1 }; let (mut b, mut k) = ([0u8; 128], 128u32); if or_bad(libc::getsockname(d, b.as_mut_ptr() as _, &mut k) as isize) < 0 { return -1 } if to_windows(&b, k, a, n) { 0 } else { -1 } }
     fn getpeername(s: Handle, a: *mut u8, n: *mut i32) -> i32 { let Some(d) = fd(s) else { return -1 }; let (mut b, mut k) = ([0u8; 128], 128u32); if or_bad(libc::getpeername(d, b.as_mut_ptr() as _, &mut k) as isize) < 0 { return -1 } if to_windows(&b, k, a, n) { 0 } else { -1 } }
     fn setsockopt(s: Handle, level: i32, name: i32, v: *const u8, n: i32) -> i32 {
@@ -262,7 +271,7 @@ win! {
     }
     fn ioctlsocket(s: Handle, what: u32, v: *mut u32) -> i32 { let Some(d) = fd(s) else { return -1 }; match what { 0x8004_667e => { let f = libc::fcntl(d, libc::F_GETFL); or_bad(libc::fcntl(d, libc::F_SETFL, if *v != 0 { f | libc::O_NONBLOCK } else { f & !libc::O_NONBLOCK }) as isize) } 0x4004_667f => { let mut n = 0i32; let r = or_bad(libc::ioctl(d, libc::FIONREAD, &mut n) as isize); *v = n as u32; r } _ => { set_error(BAD_ARG); -1 } } }
     fn WSAIoctl(s: Handle, what: u32, from: *mut u32, n: u32, to: usize, room: u32, got: *mut u32, o: usize, c: usize) -> i32 { if !got.is_null() { *got = 0; } if matches!(what, 0x8004_667e) { return ioctlsocket(s, what, from) } set_error(10045); -1 }
-    fn select(n: i32, r: *mut usize, wr: *mut usize, e: *mut usize, t: *const [i32; 2]) -> i32 {
+    fn select(n: i32, r: usize, wr: usize, e: usize, t: *const [i32; 2]) -> i32 {
         let all = [(set_of(r), libc::POLLIN | libc::POLLRDHUP), (set_of(wr), libc::POLLOUT), (set_of(e), libc::POLLPRI)];
         let mut p = Vec::new();
         for (v, what) in &all { for s in v { let Some(d) = fd(*s) else { return -1 }; p.push(libc::pollfd { fd: d, events: *what, revents: 0 }); } }
@@ -274,13 +283,13 @@ win! {
         for (p, v) in [r, wr, e].into_iter().zip(&out) { back(p, v); }
         count
     }
-    fn __WSAFDIsSet(s: Handle, p: *mut usize) -> i32 { set_of(p).contains(&s) as i32 }
+    fn __WSAFDIsSet(s: Handle, p: usize) -> i32 { set_of(p).contains(&s) as i32 }
     fn WSAPoll(p: *mut u8, n: u32, ms: i32) -> i32 {
-        // (WSAPOLLFD: the socket, what's wanted at 8, what's there at 10)
-        let mut v = Vec::new();
-        for i in 0..n as usize { let q = p.add(i * 16); let want = *(q.add(8) as *const u16); let d = match k32::get(*(q as *const usize)).as_deref() { Some(Thing::File(f)) => f.file.as_raw_fd(), _ => -1 }; v.push(libc::pollfd { fd: d, events: if want & 0x300 != 0 { libc::POLLIN } else { 0 } | if want & 0x10 != 0 { libc::POLLOUT } else { 0 }, revents: 0 }); }
+        // (WSAPOLLFD: the socket, what's wanted, what's there)
+        let (mut v, long) = (Vec::new(), if old() { 4 } else { 8 });
+        for i in 0..n as usize { let q = p.add(i * long * 2); let want = *(q.add(long) as *const u16); let d = match k32::get(long_at(q as usize, 0)).as_deref() { Some(Thing::File(f)) => f.file.as_raw_fd(), _ => -1 }; v.push(libc::pollfd { fd: d, events: if want & 0x300 != 0 { libc::POLLIN } else { 0 } | if want & 0x10 != 0 { libc::POLLOUT } else { 0 }, revents: 0 }); }
         let r = or_bad(libc::poll(v.as_mut_ptr(), v.len() as _, ms) as isize);
-        for (i, x) in v.iter().enumerate() { *(p.add(i * 16 + 10) as *mut u16) = if x.fd < 0 { 4 } else { (if x.revents & libc::POLLIN != 0 { 0x100 } else { 0 }) | if x.revents & libc::POLLOUT != 0 { 0x10 } else { 0 } | if x.revents & libc::POLLERR != 0 { 1 } else { 0 } | if x.revents & libc::POLLHUP != 0 { 2 } else { 0 } }; }
+        for (i, x) in v.iter().enumerate() { *(p.add(i * long * 2 + long + 2) as *mut u16) = if x.fd < 0 { 4 } else { (if x.revents & libc::POLLIN != 0 { 0x100 } else { 0 }) | if x.revents & libc::POLLOUT != 0 { 0x10 } else { 0 } | if x.revents & libc::POLLERR != 0 { 1 } else { 0 } | if x.revents & libc::POLLHUP != 0 { 2 } else { 0 } }; }
         r
     }
 
@@ -314,7 +323,7 @@ win! {
     fn getnameinfo(a: *const u8, n: i32, h: *mut u8, hn: u32, s: *mut u8, sn: u32, f: i32) -> i32 { match names(a, n, f) { Ok((x, y)) => { if !h.is_null() && put(x.as_bytes(), h, hn as usize) as usize > x.len() || !s.is_null() && put(y.as_bytes(), s, sn as usize) as usize > y.len() { return 122 } 0 } Err(e) => e } }
     fn GetNameInfoW(a: *const u8, n: i32, h: *mut u16, hn: u32, s: *mut u16, sn: u32, f: i32) -> i32 { match names(a, n, f) { Ok((x, y)) => { let (x, y) = (w(&x), w(&y)); if !h.is_null() && put(&x, h, hn as usize) as usize > x.len() || !s.is_null() && put(&y, s, sn as usize) as usize > y.len() { return 122 } 0 } Err(e) => e } }
     fn gethostname(to: *mut u8, n: i32) -> i32 { let t = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default(); if put(t.trim().as_bytes(), to, n as usize) as usize > t.trim().len() { set_error(10014); return -1 } 0 }
-    fn gethostbyname(n: *const u8) -> usize { let mut p = 0; let h = [0, 2, 1, 0]; let name = narrow(n); if ask(Some(name.clone()), None, h.as_ptr(), &mut p, false) != 0 { return 0 } let (mut q, mut all) = (p, Vec::new()); while q != 0 { let a = *((q + 32) as *const usize) as *const u8; all.push(std::slice::from_raw_parts(a.add(4), 4).to_vec()); q = *((q + 40) as *const usize); } let_go(p); host(&name, libc::AF_INET, all) }
+    fn gethostbyname(n: *const u8) -> usize { let mut p = 0; let h = [0, 2, 1, 0]; let name = narrow(n); if ask(Some(name.clone()), None, h.as_ptr(), &mut p, false) != 0 { return 0 } let (mut q, mut all) = (p, Vec::new()); while q != 0 { let a = address(q, 2) as *const u8; all.push(std::slice::from_raw_parts(a.add(4), 4).to_vec()); q = address(q, 3); } let_go(p); host(&name, libc::AF_INET, all) }
     fn gethostbyaddr(a: *const u8, n: i32, f: i32) -> usize { let b = std::slice::from_raw_parts(a, n as usize).to_vec(); let mut s = [0u8; 28]; s[0] = f as u8; let at = if f == 2 { 4 } else { 8 }; if at + b.len() > 28 { set_error(10014); return 0 } s[at..at + b.len()].copy_from_slice(&b); match names(s.as_ptr(), if f == 2 { 16 } else { 28 }, 4) { Ok((h, _)) => host(&h, family(f), vec![b]), Err(_) => { set_error(11001); 0 } } }
     fn inet_addr(t: *const u8) -> u32 { let t = narrow(t);
         // (also the old ways to say one: fewer parts, and numbers in hex)

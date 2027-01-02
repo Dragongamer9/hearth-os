@@ -64,11 +64,11 @@ unsafe fn write(n: i32, p: *const u8, k: usize) -> i32 {
     let r = if is_text(n) { let mut v = Vec::with_capacity(k + k / 16); for c in b { if *c == b'\n' { v.push(b'\r'); } v.push(*c); } put(n, &v) } else { put(n, b) };
     if r.is_ok() { k as i32 } else { -1 }
 }
-fn raw(n: i32) -> Option<std::path::PathBuf> { use std::os::fd::AsRawFd; match &*handle(n).and_then(k32::get)? { Thing::File(f) => Some(format!("/proc/self/fd/{}", f.file.as_raw_fd()).into()), _ => None } }
+pub fn raw(n: i32) -> Option<std::path::PathBuf> { use std::os::fd::AsRawFd; match &*handle(n).and_then(k32::get)? { Thing::File(f) => Some(format!("/proc/self/fd/{}", f.file.as_raw_fd()).into()), _ => None } }
 unsafe fn fstat(n: i32, to: *mut u8, big: bool) -> i32 { match raw(n) { Some(p) => crt::stat(&p, to, big), None => { set_errno(libc::EBADF); -1 } } }
 
 // ---- other programs
-unsafe fn list(mut p: *const *const u8) -> Vec<String> { let mut v = Vec::new(); while !p.is_null() && !(*p).is_null() { v.push(narrow(*p)); p = p.add(1); } v }
+unsafe fn list(p: usize) -> Vec<String> { let long = if crate::old::on() { 4 } else { 8 }; let at = |i: usize| { let q = p + i * long; if long == 4 { *(q as *const u32) as usize } else { *(q as *const usize) } }; if p == 0 { return Vec::new() } (0..).map(at).take_while(|t| *t != 0).map(|t| narrow(t as _)).collect() }
 /// A program without a folder in its name is looked for along PATH.
 fn along(name: &str) -> String {
     if name.contains(['\\', '/', ':']) { return name.into() }
@@ -108,7 +108,7 @@ win! {
     fn _creat(n: *const u8, mode: i32) -> i32 { open(&narrow(n), 0x301) }
     fn _dup(n: i32) -> i32 { dup(n, None) }
     fn _dup2(a: i32, b: i32) -> i32 { dup(a, Some(b)) }
-    fn _pipe(to: *mut i32, size: u32, how: i32) -> i32 { let sec = [24usize, 0, (how & 0x80 == 0) as usize]; let (mut r, mut w) = (0, 0); if file::CreatePipe(&mut r, &mut w, sec.as_ptr() as usize, size) == 0 { set_errno(libc::EMFILE); return -1 } *to = add(r, how & 0x8000 == 0); *to.add(1) = add(w, how & 0x8000 == 0); 0 }
+    fn _pipe(to: *mut i32, size: u32, how: i32) -> i32 { let (mut r, mut w) = (0, 0); if file::CreatePipe(&mut r, &mut w, 0, size) == 0 { set_errno(libc::EMFILE); return -1 } for h in [r, w] { k32::leave_to(h, how & 0x80 == 0); } *to = add(r, how & 0x8000 == 0); *to.add(1) = add(w, how & 0x8000 == 0); 0 }
     fn _lseeki64(n: i32, by: i64, from: i32) -> i64 { seek(n, by, from).unwrap_or(-1) }
     fn _lseek(n: i32, by: i32, from: i32) -> i32 { seek(n, by as i64, from).unwrap_or(-1) as i32 }
     fn _telli64(n: i32) -> i64 { seek(n, 0, 1).unwrap_or(-1) }
@@ -130,11 +130,11 @@ win! {
     fn _chmod(n: *const u8, m: i32) -> i32 { if file::SetFileAttributesA(n, if m & 0x80 == 0 { 1 } else { 0 }) != 0 { 0 } else { set_errno(number(last_error())); -1 } }
     fn _wchmod(n: *const u16, m: i32) -> i32 { if file::SetFileAttributesW(n, if m & 0x80 == 0 { 1 } else { 0 }) != 0 { 0 } else { set_errno(number(last_error())); -1 } }
 
-    fn _spawnve(mode: i32, n: *const u8, a: *const *const u8, e: *const *const u8) -> isize { spawn(mode, &narrow(n), list(a), (!e.is_null()).then(|| list(e))) }
-    fn _spawnv(mode: i32, n: *const u8, a: *const *const u8) -> isize { spawn(mode, &narrow(n), list(a), None) }
-    fn _spawnvp(mode: i32, n: *const u8, a: *const *const u8) -> isize { spawn(mode, &along(&narrow(n)), list(a), None) }
-    fn _spawnvpe(mode: i32, n: *const u8, a: *const *const u8, e: *const *const u8) -> isize { spawn(mode, &along(&narrow(n)), list(a), (!e.is_null()).then(|| list(e))) }
-    fn _execv(n: *const u8, a: *const *const u8) -> isize { spawn(2, &narrow(n), list(a), None) }
-    fn _execvp(n: *const u8, a: *const *const u8) -> isize { spawn(2, &along(&narrow(n)), list(a), None) }
+    fn _spawnve(mode: i32, n: *const u8, a: usize, e: usize) -> isize { spawn(mode, &narrow(n), list(a), (e != 0).then(|| list(e))) }
+    fn _spawnv(mode: i32, n: *const u8, a: usize) -> isize { spawn(mode, &narrow(n), list(a), None) }
+    fn _spawnvp(mode: i32, n: *const u8, a: usize) -> isize { spawn(mode, &along(&narrow(n)), list(a), None) }
+    fn _spawnvpe(mode: i32, n: *const u8, a: usize, e: usize) -> isize { spawn(mode, &along(&narrow(n)), list(a), (e != 0).then(|| list(e))) }
+    fn _execv(n: *const u8, a: usize) -> isize { spawn(2, &narrow(n), list(a), None) }
+    fn _execvp(n: *const u8, a: usize) -> isize { spawn(2, &along(&narrow(n)), list(a), None) }
     fn _cwait(to: *mut i32, h: Handle, x: i32) -> isize { if crate::sync::wait(&[h], false, u32::MAX) != 0 { set_errno(libc::ECHILD); return -1 } let mut c = 0; k32::GetExitCodeProcess(h, &mut c); if !to.is_null() { *to = c as i32; } k32::close(h); h as isize }
 }

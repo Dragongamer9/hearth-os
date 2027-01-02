@@ -306,7 +306,7 @@ win! {
     fn GetConsoleOutputCP() -> u32 { 65001 }
     fn SetConsoleCP(p: u32) -> i32 { 1 }
     fn SetConsoleOutputCP(p: u32) -> i32 { 1 }
-    fn SetConsoleCtrlHandler(f: usize, on: i32) -> i32 {
+    fn SetConsoleCtrlHandler(f: Back, on: i32) -> i32 {
         if f == 0 { NOT_C.store(on != 0, SeqCst); if on != 0 { watch(); } return 1 }
         let mut w = WHO.lock().unwrap();
         if on != 0 { w.push(f); drop(w); watch(); return 1 }
@@ -389,7 +389,7 @@ win! {
     fn _putwch(c: u16) -> u16 { say(&String::from_utf16_lossy(&[c])); c }
     fn _cputs(t: *const u8) -> i32 { say(&narrow(t)); 0 }
     fn _cputws(t: *const u16) -> i32 { say(&wide(t)); 0 }
-    fn __conio_common_vcprintf(o: u64, f: u64, l: usize, a: *const u64) -> i32 { let b = crate::fmt::format(&crt::a8(f), a, false); say(&String::from_utf8_lossy(&b)); b.len() as i32 }
+    fn __conio_common_vcprintf(o: u64, f: crt::Text, l: usize, a: crt::Args) -> i32 { let b = crate::fmt::format(&crt::a8(f), a, false); say(&String::from_utf8_lossy(&b)); b.len() as i32 }
 }
 static SECOND: Mutex<Vec<Handle>> = Mutex::new(Vec::new());
 /// The console's own input: what the program was started with, or what it opened as CONIN$ to read.

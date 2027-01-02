@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use crate::{crt::{self, errno_at, kept, set_errno}, fmt, k32, path, win::*};
+use crate::{crt::{self, errno_at, kept, set_errno, Args, Text}, fmt, k32, path, win::*};
 
 /// How numbers and money are written (struct lconv): the C way. The newer library has wide ones behind the others.
 pub fn numbers() -> usize {
@@ -43,7 +43,7 @@ unsafe fn number_w(v: i64, unsigned: bool, to: *mut u16, room: usize, b: i32) ->
 fn zone() -> [usize; 4] {
     // how far from Greenwich, whether there's summer time, and its two names
     static P: OnceLock<[usize; 4]> = OnceLock::new();
-    *P.get_or_init(|| { let mut z = [0u8; 172]; unsafe { crate::system::zone(None, z.as_mut_ptr()); } let n = |o: usize| i32::from_le_bytes(z[o..o + 4].try_into().unwrap()); let t = |o: usize| unsafe { keep_a(&wide(z.as_ptr().add(o) as _)) as usize }; let keep = |v: i32| Box::leak(Box::new([v, 0])).as_ptr() as usize; [keep(n(0) * 60), keep((n(168) != 0) as i32), Box::leak(Box::new([t(4), t(88)])).as_ptr() as usize, keep(n(168) * 60)] })
+    *P.get_or_init(|| { let mut z = [0u8; 172]; unsafe { crate::system::zone(None, z.as_mut_ptr()); } let n = |o: usize| i32::from_le_bytes(z[o..o + 4].try_into().unwrap()); let t = |o: usize| unsafe { keep_a(&wide(z.as_ptr().add(o) as _)) as usize }; let keep = |v: i32| Box::leak(Box::new([v, 0])).as_ptr() as usize; [keep(n(0) * 60), keep((n(168) != 0) as i32), if crate::old::on() { Box::leak(Box::new([t(4) as u32, t(88) as u32])).as_ptr() as usize } else { Box::leak(Box::new([t(4), t(88)])).as_ptr() as usize }, keep(n(168) * 60)] })
 }
 mod m { extern "C" { pub fn j0(x: f64) -> f64; pub fn j1(x: f64) -> f64; pub fn jn(n: i32, x: f64) -> f64; pub fn y0(x: f64) -> f64; pub fn y1(x: f64) -> f64; pub fn yn(n: i32, x: f64) -> f64; pub fn acosh(x: f64) -> f64; pub fn asinh(x: f64) -> f64; pub fn atanh(x: f64) -> f64; pub fn erf(x: f64) -> f64; pub fn erfc(x: f64) -> f64; pub fn exp2(x: f64) -> f64; pub fn fdim(x: f64, y: f64) -> f64; pub fn fma(x: f64, y: f64, z: f64) -> f64; pub fn logb(x: f64) -> f64; pub fn nearbyint(x: f64) -> f64; pub fn nextafter(x: f64, y: f64) -> f64; pub fn remainder(x: f64, y: f64) -> f64; pub fn tgamma(x: f64) -> f64; pub fn lgamma(x: f64) -> f64; pub fn log2f(x: f32) -> f32; pub fn log10f(x: f32) -> f32; pub fn hypotf(x: f32, y: f32) -> f32; pub fn asinf(x: f32) -> f32; pub fn acosf(x: f32) -> f32; pub fn atanf(x: f32) -> f32; pub fn truncf(x: f32) -> f32; pub fn ilogb(x: f64) -> i32; } }
 
@@ -55,6 +55,7 @@ pub fn find(n: &str) -> Option<usize> {
         _ => rest::find(n),
     }
 }
+pub fn sig(n: &str) -> Option<Sig> { rest::sig(n) }
 mod rest {
     use super::*;
     win! {
@@ -234,10 +235,10 @@ mod rest {
         fn _fflush_nolock(f: usize) -> i32 { crt::fflush(f) }
         fn _fclose_nolock(f: usize) -> i32 { crt::fclose(f) }
         fn _flushall() -> i32 { crt::flush_all(); 3 }
-        fn _vscwprintf(f: u64, a: *const u64) -> i32 { String::from_utf8_lossy(&fmt::format(&crt::a16(f), a, true)).encode_utf16().count() as i32 }
-        fn vsprintf_s(to: u64, n: usize, f: u64, a: *const u64) -> i32 { crt::into8(to, n, &fmt::format(&crt::a8(f), a, false), false) }
-        fn vswprintf_s(to: u64, n: usize, f: u64, a: *const u64) -> i32 { crt::into16(to, n, &fmt::format(&crt::a16(f), a, true), false) }
-        fn vwprintf(f: u64, a: *const u64) -> i32 { crt::vfwprintf(crt::__acrt_iob_func(1), f, a) }
+        fn _vscwprintf(f: Text, a: Args) -> i32 { String::from_utf8_lossy(&fmt::format(&crt::a16(f), a, true)).encode_utf16().count() as i32 }
+        fn vsprintf_s(to: Text, n: usize, f: Text, a: Args) -> i32 { crt::into8(to, n, &fmt::format(&crt::a8(f), a, false), false) }
+        fn vswprintf_s(to: Text, n: usize, f: Text, a: Args) -> i32 { crt::into16(to, n, &fmt::format(&crt::a16(f), a, true), false) }
+        fn vwprintf(f: Text, a: Args) -> i32 { crt::vfwprintf(crt::__acrt_iob_func(1), f, a) }
 
         fn _invalid_parameter_noinfo() {}
         fn _invalid_parameter_noinfo_noreturn() { crt::abort() }
@@ -245,8 +246,8 @@ mod rest {
         fn _seh_filter_exe(code: u32, p: *const [usize; 2]) -> i32 { k32::UnhandledExceptionFilter(p as usize); 0 }
         fn _seh_filter_dll(code: u32, p: *const [usize; 2]) -> i32 { 0 }
         fn _XcptFilter(code: u32, p: usize) -> i32 { 0 }
-        fn __dllonexit(f: usize, a: usize, b: usize) -> usize { crt::_onexit(f) }
-        fn _crt_at_quick_exit(f: usize) -> i32 { 0 }
+        fn __dllonexit(f: Back, a: usize, b: usize) -> usize { crt::_onexit(f) }
+        fn _crt_at_quick_exit(f: Back) -> i32 { 0 }
         fn _set_abort_behavior(a: u32, b: u32) -> u32 { 3 }
         fn _set_error_mode(m: i32) -> i32 { 0 }
         fn _set_thread_local_invalid_parameter_handler(f: usize) -> usize { 0 }
@@ -257,8 +258,8 @@ mod rest {
         fn _is_c_termination_complete() -> i32 { 0 }
         fn _query_app_type() -> i32 { 1 }
         fn _get_wide_winmain_command_line() -> usize { k32::GetCommandLineW() as usize }
-        fn _get_pgmptr(p: *mut *const u8) -> i32 { *p = *(crt::lists().argv as *const *const u8); 0 }
-        fn _get_wpgmptr(p: *mut *const u16) -> i32 { *p = *(crt::lists().wargv as *const *const u16); 0 }
+        fn _get_pgmptr(p: *mut *const u8) -> i32 { *p = first(crt::lists().argv) as _; 0 }
+        fn _get_wpgmptr(p: *mut *const u16) -> i32 { *p = first(crt::lists().wargv) as _; 0 }
         fn _wdupenv_s(to: *mut *mut u16, n: *mut usize, k: *const u16) -> i32 { let v = k32::env_get(&wide(k)); *to = v.as_ref().map_or(std::ptr::null_mut(), |v| given_w(v)); if !n.is_null() { *n = v.map_or(0, |v| w(&v).len() + 1); } 0 }
         fn _dupenv_s(to: *mut *mut u8, n: *mut usize, k: *const u8) -> i32 { let v = k32::env_get(&narrow(k)); *to = v.as_ref().map_or(std::ptr::null_mut(), |v| given_a(v)); if !n.is_null() { *n = v.map_or(0, |v| v.len() + 1); } 0 }
         fn getenv_s(n: *mut usize, to: *mut u8, room: usize, k: *const u8) -> i32 { let v = k32::env_get(&narrow(k)); *n = v.as_ref().map_or(0, |v| v.len() + 1); let Some(v) = v else { if room > 0 { *to = 0; } return 0 }; if room == 0 { return 0 } if v.len() >= room { *to = 0; return 34 } put(v.as_bytes(), to, room); 0 }
@@ -278,6 +279,7 @@ mod rest {
         fn qsort_s(p: *mut u8, n: usize, size: usize, f: extern "win64" fn(usize, usize, usize) -> i32, with: usize) { if size > 0 { crt::heap_sort(p, n, size, |a, b| f(with, a as usize, b as usize) < 0) } }
     }
 }
+unsafe fn first(list: usize) -> usize { if crate::old::on() { *(list as *const u32) as usize } else { *(list as *const usize) } }
 unsafe fn libc_scale(x: f64, n: i32) -> f64 { if n.abs() > 1000 { x * 2f64.powi(n / 2) * 2f64.powi(n - n / 2) } else { x * 2f64.powi(n) } }
 unsafe fn when(p: &std::path::Path, t: *const [i64; 2]) -> i32 {
     let at = |s: i64| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s.max(0) as u64);

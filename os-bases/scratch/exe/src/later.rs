@@ -5,33 +5,43 @@ use std::{cell::RefCell, collections::{HashMap, VecDeque}, fs::File, os::{fd::{A
 
 use crate::{file::{self, Open}, k32::{self, Other, Thing}, run, sync, win::*};
 
-// ---- an OVERLAPPED: how it went (0), how much (8), from where (16), the event that's set (24)
+// ---- an OVERLAPPED: how it went, how much, from where, the event that's set. Its addresses are 4 bytes in a 32 bit program, so it's only used through these.
+pub type Over = usize;
+fn old() -> bool { crate::old::on() }
+unsafe fn how(o: *mut Over) -> usize { if old() { (o as *const u32).read_volatile() as usize } else { (o as *const usize).read_volatile() } }
+unsafe fn set_how(o: *mut Over, v: usize) { if old() { (o as *mut u32).write_volatile(v as u32) } else { o.write_volatile(v) } }
+pub unsafe fn much(o: *mut Over) -> usize { if old() { *(o as *const u32).add(1) as usize } else { *o.add(1) } }
+unsafe fn set_much(o: *mut Over, v: usize) { if old() { *(o as *mut u32).add(1) = v as u32 } else { *o.add(1) = v } }
+pub unsafe fn from(o: *mut Over) -> u64 { ((o as usize + if old() { 8 } else { 16 }) as *const u64).read_unaligned() }
+unsafe fn event(o: *mut Over) -> usize { if old() { *(o as *const u32).add(4) as usize } else { *o.add(3) } }
+/// One of our own, for who waits right here.
+fn own(from: u64) -> [Over; 4] { if old() { [0, from as usize, 0, 0] } else { [0, 0, from as usize, 0] } }
 const GOING_ON: usize = 0x103;
 const WRONG: usize = 0xc007_0000;
 static ON_THE_WAY: Mutex<Vec<(usize, usize, Arc<AtomicBool>)>> = Mutex::new(Vec::new());
 
 /// It's done: written down, the event set, and said at the port.
-pub unsafe fn done(o: *mut usize, r: Result<usize, u32>, port: Option<(Arc<Port>, usize)>) {
+pub unsafe fn done(o: *mut Over, r: Result<usize, u32>, port: Option<(Arc<Port>, usize)>) {
     let (n, e) = match r { Ok(n) => (n, 0), Err(e) => (0, e) };
-    let event = *o.add(3);
-    *o.add(1) = n;
+    let event = event(o);
+    set_much(o, n);
     std::sync::atomic::fence(SeqCst);
-    (o as *mut u64).write_volatile(if e == 0 { 0 } else { (WRONG | e as usize) as u64 });
+    set_how(o, if e == 0 { 0 } else { WRONG | e as usize });
     if event & !1 != 0 { sync::set(event & !1); }
     sync::ring();
     if let (Some((p, key)), 0) = (port, event & 1) { p.say(n as u32, key, o as usize, e); }
 }
 /// Goes on in a thread of our own, which isn't one of the program's: nothing in `f` may ask for the last error.
-pub unsafe fn begin(f: &Open, o: *mut usize, what: impl FnOnce(&AtomicBool) -> Result<usize, u32> + Send + 'static) -> Result<usize, u32> {
-    (o as *mut u64).write_volatile(GOING_ON as u64);
-    let event = *o.add(3) & !1;
+pub unsafe fn begin(f: &Open, o: *mut Over, what: impl FnOnce(&AtomicBool) -> Result<usize, u32> + Send + 'static) -> Result<usize, u32> {
+    set_how(o, GOING_ON);
+    let event = event(o) & !1;
     if event != 0 { sync::ResetEvent(event); }
     let (stop, at, port) = (Arc::new(AtomicBool::new(false)), o as usize, f.port.lock().unwrap().clone());
     ON_THE_WAY.lock().unwrap().push((at, f as *const Open as usize, stop.clone()));
     std::thread::spawn(move || {
         let r = what(&stop);
         ON_THE_WAY.lock().unwrap().retain(|x| !Arc::ptr_eq(&x.2, &stop));
-        unsafe { done(at as *mut usize, r, port) }
+        unsafe { done(at as *mut Over, r, port) }
     });
     Err(997)
 }
@@ -187,17 +197,17 @@ impl Looks {
     }
 }
 
-unsafe fn ex(o: *mut usize, f: usize, r: Result<usize, u32>) -> i32 {
+unsafe fn ex(o: *mut Over, f: usize, r: Result<usize, u32>) -> i32 {
     match r { Ok(k) => { CALLS.with(|c| c.borrow_mut().push_back((f, [0, k, o as usize]))); 1 } Err(e @ (err::PIPE | 38)) => { CALLS.with(|c| c.borrow_mut().push_back((f, [e as usize, 0, o as usize]))); 1 } Err(e) => { set_error(e); 0 } }
 }
 
 win! {
-    fn GetOverlappedResult(h: Handle, o: *mut usize, n: *mut u32, wait: i32) -> i32 { GetOverlappedResultEx(h, o, n, if wait != 0 { u32::MAX } else { 0 }, 0) }
-    fn GetOverlappedResultEx(h: Handle, o: *mut usize, n: *mut u32, ms: u32, alert: i32) -> i32 {
+    fn GetOverlappedResult(h: Handle, o: *mut Over, n: *mut u32, wait: i32) -> i32 { GetOverlappedResultEx(h, o, n, if wait != 0 { u32::MAX } else { 0 }, 0) }
+    fn GetOverlappedResultEx(h: Handle, o: *mut Over, n: *mut u32, ms: u32, alert: i32) -> i32 {
         let t = Instant::now();
         loop {
-            let s = (o as *const u64).read_volatile() as usize;
-            if s != GOING_ON { *n = *o.add(1) as u32; if s != 0 { set_error(if s & 0xffff_0000 == WRONG { s as u32 & 0xffff } else { RtlNtStatusToDosError(s as u32) }); return 0 } return 1 }
+            let s = how(o);
+            if s != GOING_ON { *n = much(o) as u32; if s != 0 { set_error(if s & 0xffff_0000 == WRONG { s as u32 & 0xffff } else { RtlNtStatusToDosError(s as u32) }); return 0 } return 1 }
             if ms != u32::MAX && t.elapsed().as_millis() as u32 >= ms { set_error(if ms == 0 { 996 } else { 258 }); return 0 }
             sync::listen(20);
         }
@@ -212,9 +222,9 @@ win! {
     }
     fn CancelIo(h: Handle) -> i32 { CancelIoEx(h, 0); 1 }
     // (read at once, and said the next time the program waits in a way that lets it be called)
-    fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
-    fn WriteFileEx(h: Handle, from: *const u8, n: u32, o: *mut usize, f: usize) -> i32 { let mut own = [0usize, 0, *o.add(2), 0]; let r = file::write(h, from, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
-    fn QueueUserAPC(f: usize, thread: Handle, with: usize) -> u32 { let id = k32::GetThreadId(thread); if id == run::teb_u32(0x48, None) { CALLS.with(|c| c.borrow_mut().push_back((f, [with, 0, 0]))); } else { FOR_OTHERS.lock().unwrap().push((id, f, with)); sync::ring(); } 1 }
+    fn ReadFileEx(h: Handle, to: *mut u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::read(h, to, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
+    fn WriteFileEx(h: Handle, from: *const u8, n: u32, o: *mut Over, f: Back) -> i32 { let mut own = own(from(o)); let r = file::write(h, from, n as usize, own.as_mut_ptr()); let r = if r == Err(997) { wait_for(own.as_mut_ptr()) } else { r }; ex(o, f, r) }
+    fn QueueUserAPC(f: Back, thread: Handle, with: usize) -> u32 { let id = k32::GetThreadId(thread); if id == run::teb_u32(0x48, None) { CALLS.with(|c| c.borrow_mut().push_back((f, [with, 0, 0]))); } else { FOR_OTHERS.lock().unwrap().push((id, f, with)); sync::ring(); } 1 }
 
     fn CreateIoCompletionPort(h: Handle, port: Handle, key: usize, threads: u32) -> Handle {
         let p = if port != 0 { match k32::other(port, |p: &IsPort| p.0.clone()) { Some(p) => p, None => return 0 } } else { Arc::new(Port { said: Mutex::new(VecDeque::new()), bell: Condvar::new() }) };
@@ -229,18 +239,18 @@ win! {
         if e != 0 { set_error(e); return 0 }
         1
     }
-    fn GetQueuedCompletionStatusEx(port: Handle, to: *mut usize, room: u32, had: *mut u32, ms: u32, alert: i32) -> i32 {
+    fn GetQueuedCompletionStatusEx(port: Handle, to: usize, room: u32, had: *mut u32, ms: u32, alert: i32) -> i32 {
         let Some(p) = k32::other(port, |p: &IsPort| p.0.clone()) else { return 0 };
         *had = 0;
         let mut wait = ms;
-        while *had < room { let Some((k, key, at, e)) = p.next(wait) else { break }; let t = to.add(*had as usize * 4); *t = key; *t.add(1) = at; *t.add(2) = if e == 0 { 0 } else { WRONG | e as usize }; *t.add(3) = k as usize; *had += 1; wait = 0; }
+        while *had < room { let Some((k, key, at, e)) = p.next(wait) else { break }; let all = [key, at, if e == 0 { 0 } else { WRONG | e as usize }, k as usize]; let i = *had as usize; if old() { *(to as *mut [u32; 4]).add(i) = all.map(|v| v as u32) } else { *(to as *mut [usize; 4]).add(i) = all } *had += 1; wait = 0; }
         if *had == 0 { set_error(258); return 0 }
         1
     }
 
     fn CreateNamedPipeW(n: *const u16, open: u32, mode: u32, most: u32, a: u32, b: u32, ms: u32, sec: usize) -> Handle { make_pipe(&wide(n), open, mode, sec) }
     fn CreateNamedPipeA(n: *const u8, open: u32, mode: u32, most: u32, a: u32, b: u32, ms: u32, sec: usize) -> Handle { make_pipe(&narrow(n), open, mode, sec) }
-    fn ConnectNamedPipe(h: Handle, o: *mut usize) -> i32 {
+    fn ConnectNamedPipe(h: Handle, o: *mut Over) -> i32 {
         let t = k32::get(h);
         let Some((f, p)) = (match t.as_deref() { Some(Thing::File(f)) => f.pipe.as_ref().map(|p| (f, p)), _ => None }) else { set_error(err::HANDLE); return 0 };
         if connected(f, false).is_ok() { set_error(535); return 0 }
@@ -257,7 +267,7 @@ win! {
     }
     fn SetNamedPipeHandleState(h: Handle, mode: *const u32, a: usize, b: usize) -> i32 { file::with(h, 0, |f| { if mode.is_null() { return 1 } if *mode & 2 != 0 { set_error(50); return 0 } let fl = libc::fcntl(f.file.as_raw_fd(), libc::F_GETFL); libc::fcntl(f.file.as_raw_fd(), libc::F_SETFL, if *mode & 1 != 0 { fl | libc::O_NONBLOCK } else { fl & !libc::O_NONBLOCK }); 1 }) }
 
-    fn ReadDirectoryChangesW(h: Handle, to: usize, room: u32, deep: i32, filter: u32, n: *mut u32, o: *mut usize, f: usize) -> i32 {
+    fn ReadDirectoryChangesW(h: Handle, to: usize, room: u32, deep: i32, filter: u32, n: *mut u32, o: *mut Over, f: Back) -> i32 {
         let t = k32::get(h);
         let Some(Thing::File(d)) = t.as_deref() else { set_error(err::HANDLE); return 0 };
         let mut l = d.looks.lock().unwrap();
@@ -271,18 +281,19 @@ win! {
     }
 
     // ---- the same underneath, as the kernel's own functions are called
-    fn NtReadFile(h: Handle, event: Handle, f: usize, with: usize, how: *mut usize, to: *mut u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::read(h, to, n as usize, o)) }
-    fn NtWriteFile(h: Handle, event: Handle, f: usize, with: usize, how: *mut usize, what: *const u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::write(h, what, n as usize, o)) }
+    fn NtReadFile(h: Handle, event: Handle, f: usize, with: usize, how: usize, to: *mut u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::read(h, to, n as usize, o)) }
+    fn NtWriteFile(h: Handle, event: Handle, f: usize, with: usize, how: usize, what: *const u8, n: u32, from: *const i64, key: usize) -> u32 { nt(h, event, how, from, |o| file::write(h, what, n as usize, o)) }
     fn RtlNtStatusToDosError(s: u32) -> u32 { match s { 0 => 0, 0x103 => 997, 0xc000_0011 => 38, 0xc000_014b | 0xc000_00b1 => err::PIPE, 0xc000_0008 => err::HANDLE, 0xc000_0022 => err::DENIED, 0xc000_0034 | 0xc000_000f => err::NOT_FOUND, 0xc000_003a => err::PATH, 0xc000_0035 => err::ALREADY, 0xc000_000d => err::PARAMETER, 0xc000_0017 => err::MEMORY, 0xc000_0023 => err::ROOM, 0xc000_007f => err::FULL, 0xc000_0005 => 998, 0xc000_0120 => 995, 0x8000_0005 => 234, 0xc000_0043 => err::SHARING, 0xc000_0101 => err::NOT_EMPTY, 0xc000_00bb => 50, s if s & 0xffff_0000 == WRONG as u32 => s & 0xffff, _ => 317 } }
 }
-unsafe fn wait_for(o: *mut usize) -> Result<usize, u32> { while (o as *const u64).read_volatile() as usize == GOING_ON { sync::listen(20); } match *o { 0 => Ok(*o.add(1)), e => Err(e as u32 & 0xffff) } }
-unsafe fn nt(h: Handle, event: Handle, how: *mut usize, from: *const i64, f: impl FnOnce(*mut usize) -> Result<usize, u32>) -> u32 {
-    let mut own = [0usize, 0, if from.is_null() { 0 } else { *from as usize }, 0];
+unsafe fn wait_for(o: *mut Over) -> Result<usize, u32> { while how(o) == GOING_ON { sync::listen(20); } match how(o) { 0 => Ok(much(o)), e => Err(e as u32 & 0xffff) } }
+unsafe fn nt(h: Handle, event: Handle, place: usize, from: *const i64, f: impl FnOnce(*mut Over) -> Result<usize, u32>) -> u32 {
+    let mut own = own(if from.is_null() { 0 } else { *from as u64 });
     let mut r = f(if from.is_null() && !k32::get(h).is_some_and(|t| matches!(&*t, Thing::File(f) if f.later)) { std::ptr::null_mut() } else { own.as_mut_ptr() });
     if r == Err(997) { r = wait_for(own.as_mut_ptr()); }
     let s = match r { Ok(_) => 0, Err(38) => 0xc000_0011, Err(err::PIPE) => 0xc000_014b, Err(err::HANDLE) => 0xc000_0008, Err(err::DENIED) => 0xc000_0022, Err(err::FULL) => 0xc000_007f, Err(e) => WRONG as u32 | e };
-    *how = s as usize;
-    *how.add(1) = r.unwrap_or(0);
+    // (IO_STATUS_BLOCK begins as an OVERLAPPED does)
+    set_how(place as _, s as usize);
+    set_much(place as _, r.unwrap_or(0));
     if event != 0 { sync::set(event); }
     s
 }

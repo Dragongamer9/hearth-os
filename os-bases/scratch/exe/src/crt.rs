@@ -13,15 +13,20 @@ static mut THREE: [Room; 3] = [Room([0; 6]); 3];
 struct All(Vec<(usize, Stream)>);
 static STREAMS: Mutex<Option<All>> = Mutex::new(None);
 
-fn three() -> usize { &raw mut THREE as usize }
+/// The three that are always open, one after the other. (a 32 bit program needs them where it can reach them, and counts 32 bytes for each)
+fn three() -> usize {
+    static LOW: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    if crate::old::on() { *LOW.get_or_init(|| Box::leak(Box::new([0usize; 32])).as_mut_ptr() as usize) } else { &raw mut THREE as usize }
+}
+pub fn std_stream(n: usize) -> usize { three() + n * if crate::old::on() { 32 } else { 48 } }
 fn new_stream(fd: i32, text: bool, std: bool) -> Stream { Stream { fd, out: Vec::new(), inp: Vec::new(), at: 0, end: false, bad: false, text, screen: fds::screen(fd), std, one: false } }
 fn streams<T>(f: impl FnOnce(&mut Vec<(usize, Stream)>) -> T) -> T {
     let mut s = STREAMS.lock().unwrap();
-    let a = s.get_or_insert_with(|| All((0..3).map(|i| (three() + i * 48, new_stream(i as i32, true, true))).collect()));
+    let a = s.get_or_insert_with(|| All((0..3).map(|i| (std_stream(i), new_stream(i as i32, true, true))).collect()));
     f(&mut a.0)
 }
-/// Some of a FILE a program looks at itself: how it is (24) and its number (28). What it thinks it can take without asking (8) stays nothing.
-unsafe fn shown(f: usize, s: &Stream) { *((f + 8) as *mut i32) = 0; *((f + 24) as *mut u32) = 0x80 | if s.end && s.at >= s.inp.len() { 0x10 } else { 0 } | if s.bad { 0x20 } else { 0 }; *((f + 28) as *mut i32) = s.fd; }
+/// Some of a FILE a program looks at itself: how it is and its number. How much it can take without asking stays nothing. (each place in 64 and 32 bit)
+unsafe fn shown(f: usize, s: &Stream) { let [left, how, fd] = if crate::old::on() { [4, 12, 16] } else { [8, 24, 28] }; *((f + left) as *mut i32) = 0; *((f + how) as *mut u32) = 0x80 | if s.end && s.at >= s.inp.len() { 0x10 } else { 0 } | if s.bad { 0x20 } else { 0 }; *((f + fd) as *mut i32) = s.fd; }
 fn on<T>(f: usize, otherwise: T, go: impl FnOnce(&mut Stream) -> T) -> T { streams(|s| match s.iter_mut().find(|x| x.0 == f) { Some(x) => { let r = go(&mut x.1); unsafe { shown(f, &x.1); } r } None => otherwise }) }
 
 impl Stream {
@@ -98,10 +103,12 @@ macro_rules! many { ($($name:literal => $f:ident),* $(,)?) => {
         None
     }
 } }
-type Args = *const u64;
+pub type Args = *const u64;
+/// A text, kept as the number its address is.
+pub type Text = u64;
 pub unsafe fn a16(p: u64) -> Vec<u16> { let p = p as *const u16; let mut n = 0; while *p.add(n) != 0 { n += 1; } std::slice::from_raw_parts(p, n).to_vec() }
 pub unsafe fn a8(p: u64) -> Vec<u16> { w(&narrow(p as _)) }
-unsafe fn say(f: usize, b: Vec<u8>) -> i32 { let n = b.len() as i32; if on(f, false, |s| s.write(&b)) { n } else { -1 } }
+pub unsafe fn say(f: usize, b: Vec<u8>) -> i32 { let n = b.len() as i32; if on(f, false, |s| s.write(&b)) { n } else { -1 } }
 /// Into a program's own room. `old`: the old way, which doesn't end a text that just fits, and says -1 for one that doesn't.
 pub unsafe fn into8(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
     let to = to as *mut u8;
@@ -115,25 +122,25 @@ pub unsafe fn into16(to: u64, room: usize, b: &[u8], old: bool) -> i32 {
     if !to.is_null() && room > 0 { std::ptr::copy_nonoverlapping(v.as_ptr(), to, room - 1); *to.add(room - 1) = 0; }
     if old { -1 } else { v.len() as i32 }
 }
-unsafe extern "win64" fn v_printf(a: Args) -> i32 { say(three() + 48, fmt::format(&a8(*a), a.add(1), false)) }
+unsafe extern "win64" fn v_printf(a: Args) -> i32 { say(std_stream(1), fmt::format(&a8(*a), a.add(1), false)) }
 unsafe extern "win64" fn v_fprintf(a: Args) -> i32 { say(*a as usize, fmt::format(&a8(*a.add(1)), a.add(2), false)) }
 unsafe extern "win64" fn v_sprintf(a: Args) -> i32 { into8(*a, usize::MAX >> 1, &fmt::format(&a8(*a.add(1)), a.add(2), false), false) }
 unsafe extern "win64" fn v_sprintf_s(a: Args) -> i32 { into8(*a, *a.add(1) as usize, &fmt::format(&a8(*a.add(2)), a.add(3), false), false) }
 unsafe extern "win64" fn v_snprintf(a: Args) -> i32 { into8(*a, *a.add(1) as usize, &fmt::format(&a8(*a.add(2)), a.add(3), false), true) }
 unsafe extern "win64" fn v_snprintf_s(a: Args) -> i32 { into8(*a, *a.add(1) as usize, &fmt::format(&a8(*a.add(3)), a.add(4), false), false) }
 unsafe extern "win64" fn v_scprintf(a: Args) -> i32 { fmt::format(&a8(*a), a.add(1), false).len() as i32 }
-unsafe extern "win64" fn v_wprintf(a: Args) -> i32 { say(three() + 48, fmt::format(&a16(*a), a.add(1), true)) }
+unsafe extern "win64" fn v_wprintf(a: Args) -> i32 { say(std_stream(1), fmt::format(&a16(*a), a.add(1), true)) }
 unsafe extern "win64" fn v_fwprintf(a: Args) -> i32 { say(*a as usize, fmt::format(&a16(*a.add(1)), a.add(2), true)) }
 unsafe extern "win64" fn v_swprintf_s(a: Args) -> i32 { into16(*a, *a.add(1) as usize, &fmt::format(&a16(*a.add(2)), a.add(3), true), false) }
 unsafe extern "win64" fn v_snwprintf(a: Args) -> i32 { into16(*a, *a.add(1) as usize, &fmt::format(&a16(*a.add(2)), a.add(3), true), true) }
-unsafe fn scan(t: &str, f: &str, a: Args) -> i32 {
+pub unsafe fn scan(t: &str, f: &str, a: Args) -> i32 {
     let (t, f) = (keep_c(t), keep_c(&fmt::reads(f)));
-    let p = |i: usize| *a.add(i);
+    let p = |i: usize| if crate::old::on() { *(a as *const u32).add(i) as u64 } else { *a.add(i) };
     libc::sscanf(t.as_ptr(), f.as_ptr(), p(0), p(1), p(2), p(3), p(4), p(5), p(6), p(7))
 }
 fn keep_c(t: &str) -> std::ffi::CString { std::ffi::CString::new(t.replace('\0', "")).unwrap_or_default() }
 unsafe extern "win64" fn v_sscanf(a: Args) -> i32 { scan(&narrow(*a as _), &narrow(*a.add(1) as _), a.add(2)) }
-unsafe fn scan_line(s: usize, f: &str, a: Args) -> i32 { let mut b = Vec::new(); on(s, (), |s| while let Some(c) = s.byte() { if c == b'\n' && !b.is_empty() { break } b.push(c); }); if b.is_empty() { return -1 } scan(&String::from_utf8_lossy(&b), f, a) }
+pub unsafe fn scan_line(s: usize, f: &str, a: Args) -> i32 { let mut b = Vec::new(); on(s, (), |s| while let Some(c) = s.byte() { if c == b'\n' && !b.is_empty() { break } b.push(c); }); if b.is_empty() { return -1 } scan(&String::from_utf8_lossy(&b), f, a) }
 unsafe extern "win64" fn v_scanf(a: Args) -> i32 { scan_line(three(), &narrow(*a as _), a.add(1)) }
 unsafe extern "win64" fn v_fscanf(a: Args) -> i32 { scan_line(*a as usize, &narrow(*a.add(1) as _), a.add(2)) }
 many! { "printf" => v_printf, "fprintf" => v_fprintf, "sprintf" => v_sprintf, "sprintf_s" => v_sprintf_s, "_snprintf" => v_snprintf, "_snprintf_s" => v_snprintf_s, "_scprintf" => v_scprintf, "wprintf" => v_wprintf, "fwprintf" => v_fwprintf, "swprintf_s" => v_swprintf_s, "_snwprintf" => v_snwprintf, "sscanf" => v_sscanf, "scanf" => v_scanf, "fscanf" => v_fscanf }
@@ -155,7 +162,9 @@ extern "C" { fn brackhorn_setjmp(); fn brackhorn_longjmp(); }
 /// What isn't a function one can look up by its own name: the above, and things programs read straight from the library.
 pub fn other(n: &str) -> Option<usize> {
     static mut WORDS: [usize; 8] = [0; 8];
-    let word = |i: usize| (&raw mut WORDS as usize) + i * 8;
+    static LOW: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let words = if crate::old::on() { *LOW.get_or_init(|| Box::leak(Box::new([0usize; 8])).as_mut_ptr() as usize) } else { &raw mut WORDS as usize };
+    let word = |i: usize| words + i * 8;
     match n {
         "_setjmp" | "_setjmpex" | "__intrinsic_setjmp" | "__intrinsic_setjmpex" => Some(brackhorn_setjmp as *const () as usize),
         "longjmp" => Some(brackhorn_longjmp as *const () as usize),
@@ -177,7 +186,7 @@ pub struct Kept { pub argc: i32, pub argv: usize, pub wargv: usize, pub env: usi
 pub fn lists() -> &'static Kept {
     static K: std::sync::OnceLock<Kept> = std::sync::OnceLock::new();
     K.get_or_init(|| {
-        let list = |v: Vec<usize>| { let mut v = v; v.push(0); Box::leak(Box::new(v.into_boxed_slice())).as_mut_ptr() as usize };
+        let list = |v: Vec<usize>| { let mut v = v; v.push(0); if crate::old::on() { return Box::leak(v.iter().map(|p| *p as u32).collect::<Vec<u32>>().into_boxed_slice()).as_mut_ptr() as usize } Box::leak(Box::new(v.into_boxed_slice())).as_mut_ptr() as usize };
         let args = run::apart(&run::about().line);
         let env: Vec<String> = k32::env_all().iter().map(|(k, v)| format!("{k}={v}")).collect();
         Kept { argc: args.len() as i32, argv: list(args.iter().map(|a| keep_a(a) as usize).collect()), wargv: list(args.iter().map(|a| keep_w(a) as usize).collect()), env: list(env.iter().map(|a| keep_a(a) as usize).collect()), wenv: list(env.iter().map(|a| keep_w(a) as usize).collect()) }
@@ -204,9 +213,9 @@ pub unsafe fn heap_sort(p: *mut u8, n: usize, size: usize, less: impl Fn(*const 
 type Compare = extern "win64" fn(*const u8, *const u8) -> i32;
 
 const TM: usize = 36;
-unsafe fn tm(t: i64, local: bool, to: *mut u8) { let mut m: libc::tm = std::mem::zeroed(); if local { libc::localtime_r(&t, &mut m); } else { libc::gmtime_r(&t, &mut m); } std::ptr::copy_nonoverlapping(&m as *const _ as *const u8, to, TM); }
+pub unsafe fn tm(t: i64, local: bool, to: *mut u8) { let mut m: libc::tm = std::mem::zeroed(); if local { libc::localtime_r(&t, &mut m); } else { libc::gmtime_r(&t, &mut m); } std::ptr::copy_nonoverlapping(&m as *const _ as *const u8, to, TM); }
 pub unsafe fn from_tm(p: *const u8) -> libc::tm { let mut m: libc::tm = std::mem::zeroed(); std::ptr::copy_nonoverlapping(p, &mut m as *mut _ as *mut u8, TM); m }
-unsafe fn my_tm() -> *mut u8 { thread_local! { static T: [u8; 40] = const { [0; 40] }; } T.with(|t| t.as_ptr() as *mut u8) }
+pub unsafe fn my_tm() -> *mut u8 { thread_local! { static T: [u8; 40] = const { [0; 40] }; } T.with(|t| t.as_ptr() as *mut u8) }
 
 static RANDOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 unsafe fn pos(f: usize) -> i64 { on(f, -1, |s| { s.flush(); match fds::seek(s.fd, 0, 1) { Ok(p) => p - (s.inp.len() - s.at) as i64, Err(_) => -1 } }) }
@@ -249,6 +258,7 @@ maths! { sin sin, cos cos, tan tan, asin asin, acos acos, atan atan, sinh sinh, 
 mod mf { extern "C" { pub fn sinf(x: f32) -> f32; pub fn cosf(x: f32) -> f32; pub fn tanf(x: f32) -> f32; pub fn sqrtf(x: f32) -> f32; pub fn floorf(x: f32) -> f32; pub fn ceilf(x: f32) -> f32; pub fn expf(x: f32) -> f32; pub fn logf(x: f32) -> f32; pub fn powf(x: f32, y: f32) -> f32; pub fn fmodf(x: f32, y: f32) -> f32; pub fn roundf(x: f32) -> f32; pub fn atan2f(x: f32, y: f32) -> f32; } }
 
 pub fn find(n: &str) -> Option<usize> { main::find(n).or_else(|| maths::find(n)) }
+pub fn sig(n: &str) -> Option<Sig> { main::sig(n).or_else(|| maths::sig(n)) }
 pub use main::*;
 mod main {
     use super::*;
@@ -281,10 +291,10 @@ mod main {
     fn _amsg_exit(n: i32) { run::end(255) }
     fn _initterm(a: *const usize, b: *const usize) { let mut p = a; while p < b { if *p != 0 { let f: extern "win64" fn() = std::mem::transmute(*p); f(); } p = p.add(1); } }
     fn _initterm_e(a: *const usize, b: *const usize) -> i32 { let mut p = a; while p < b { if *p != 0 { let f: extern "win64" fn() -> i32 = std::mem::transmute(*p); let r = f(); if r != 0 { return r } } p = p.add(1); } 0 }
-    fn _onexit(f: usize) -> usize { LAST.lock().unwrap().push(f); f }
-    fn _crt_atexit(f: usize) -> i32 { LAST.lock().unwrap().push(f); 0 }
-    fn atexit(f: usize) -> i32 { LAST.lock().unwrap().push(f); 0 }
-    fn _register_onexit_function(t: usize, f: usize) -> i32 { LAST.lock().unwrap().push(f); 0 }
+    fn _onexit(f: Back) -> usize { LAST.lock().unwrap().push(f); f }
+    fn _crt_atexit(f: Back) -> i32 { LAST.lock().unwrap().push(f); 0 }
+    fn atexit(f: Back) -> i32 { LAST.lock().unwrap().push(f); 0 }
+    fn _register_onexit_function(t: usize, f: Back) -> i32 { LAST.lock().unwrap().push(f); 0 }
     fn _initialize_onexit_table(t: usize) -> i32 { 0 }
     fn _execute_onexit_table(t: usize) -> i32 { at_end(); 0 }
     fn _register_thread_local_exe_atexit_callback(f: usize) {}
@@ -301,11 +311,11 @@ mod main {
     fn __doserrno() -> *mut i32 { errno_at() }
     fn _get_errno(p: *mut i32) -> i32 { *p = *errno_at(); 0 }
     fn _set_errno(e: i32) -> i32 { *errno_at() = e; 0 }
-    fn _assert(a: *const u8, f: *const u8, l: u32) { let t = format!("Assertion failed: {}, file {}, line {l}\n", narrow(a), narrow(f)); say(three() + 96, t.into_bytes()); abort() }
-    fn _wassert(a: *const u16, f: *const u16, l: u32) { let t = format!("Assertion failed: {}, file {}, line {l}\n", wide(a), wide(f)); say(three() + 96, t.into_bytes()); abort() }
-    fn _beginthreadex(s: usize, n: u32, f: usize, a: usize, fl: u32, id: *mut u32) -> usize { k32::CreateThread(s, n as usize, f, a, fl, id) }
+    fn _assert(a: *const u8, f: *const u8, l: u32) { let t = format!("Assertion failed: {}, file {}, line {l}\n", narrow(a), narrow(f)); say(std_stream(2), t.into_bytes()); abort() }
+    fn _wassert(a: *const u16, f: *const u16, l: u32) { let t = format!("Assertion failed: {}, file {}, line {l}\n", wide(a), wide(f)); say(std_stream(2), t.into_bytes()); abort() }
+    fn _beginthreadex(s: usize, n: u32, f: Back, a: usize, fl: u32, id: *mut u32) -> usize { k32::CreateThread(s, n as usize, f, a, fl, id) }
     fn _endthreadex(c: u32) { run::leave(c) }
-    fn _beginthread(f: usize, n: u32, a: usize) -> usize { k32::CreateThread(0, n as usize, f, a, 0, std::ptr::null_mut()) }
+    fn _beginthread(f: Back, n: u32, a: usize) -> usize { k32::CreateThread(0, n as usize, f, a, 0, std::ptr::null_mut()) }
     fn _endthread() { run::leave(0) }
     fn _getpid() -> i32 { std::process::id() as i32 }
     fn _lock(n: i32) {}
@@ -424,7 +434,7 @@ mod main {
     fn wcstombs(to: *mut u8, from: *const u16, n: usize) -> usize { let v = wide(from).into_bytes(); if to.is_null() { return v.len() } let m = v.len().min(n); std::ptr::copy_nonoverlapping(v.as_ptr(), to, m); if m < n { *to.add(m) = 0; } m }
 
     fn __iob_func() -> usize { three() }
-    fn __acrt_iob_func(n: u32) -> usize { three() + n as usize * 48 }
+    fn __acrt_iob_func(n: u32) -> usize { std_stream(n as usize) }
     fn fopen(n: *const u8, m: *const u8) -> usize { open_stream(&narrow(n), &narrow(m)) }
     fn _wfopen(n: *const u16, m: *const u16) -> usize { open_stream(&wide(n), &wide(m)) }
     fn fopen_s(f: *mut usize, n: *const u8, m: *const u8) -> i32 { *f = open_stream(&narrow(n), &narrow(m)); if *f == 0 { *errno_at() } else { 0 } }
@@ -442,13 +452,13 @@ mod main {
     fn ungetc(c: i32, f: usize) -> i32 { if c < 0 { return -1 } on(f, -1, |s| { if s.at > 0 { s.at -= 1; s.inp[s.at] = c as u8; } else { s.inp.insert(0, c as u8); } s.end = false; c }) }
     fn fputc(c: i32, f: usize) -> i32 { if on(f, false, |s| s.write(&[c as u8])) { c & 255 } else { -1 } }
     fn putc(c: i32, f: usize) -> i32 { fputc(c, f) }
-    fn putchar(c: i32) -> i32 { fputc(c, three() + 48) }
+    fn putchar(c: i32) -> i32 { fputc(c, std_stream(1)) }
     fn fputs(t: *const u8, f: usize) -> i32 { let b = std::ffi::CStr::from_ptr(t as _).to_bytes(); if on(f, false, |s| s.write(b)) { 0 } else { -1 } }
-    fn puts(t: *const u8) -> i32 { fputs(t, three() + 48); fputc(10, three() + 48) }
+    fn puts(t: *const u8) -> i32 { fputs(t, std_stream(1)); fputc(10, std_stream(1)) }
     fn fputws(t: *const u16, f: usize) -> i32 { let b = wide(t).into_bytes(); if on(f, false, |s| s.write(&b)) { 0 } else { -1 } }
-    fn _putws(t: *const u16) -> i32 { fputws(t, three() + 48); fputc(10, three() + 48) }
+    fn _putws(t: *const u16) -> i32 { fputws(t, std_stream(1)); fputc(10, std_stream(1)) }
     fn fputwc(c: u16, f: usize) -> i32 { let b = String::from_utf16_lossy(&[c]).into_bytes(); if on(f, false, |s| s.write(&b)) { c as i32 } else { 0xffff } }
-    fn putwchar(c: u16) -> i32 { fputwc(c, three() + 48) }
+    fn putwchar(c: u16) -> i32 { fputwc(c, std_stream(1)) }
     fn feof(f: usize) -> i32 { on(f, 0, |s| (s.end && s.at >= s.inp.len()) as i32) }
     fn ferror(f: usize) -> i32 { on(f, 0, |s| s.bad as i32) }
     fn clearerr(f: usize) { on(f, (), |s| { s.bad = false; s.end = false; }) }
@@ -477,24 +487,24 @@ mod main {
     fn _wstat64(n: *const u16, to: *mut u8) -> i32 { stat(&path::real(&wide(n)), to, true) }
     fn _wstat64i32(n: *const u16, to: *mut u8) -> i32 { stat(&path::real(&wide(n)), to, false) }
     fn _fileno(f: usize) -> i32 { on(f, -1, |s| s.fd) }
-    fn perror(t: *const u8) { let e = narrow(libc::strerror(*errno_at()) as _); say(three() + 96, format!("{}: {e}\n", narrow(t)).into_bytes()); }
+    fn perror(t: *const u8) { let e = narrow(libc::strerror(*errno_at()) as _); say(std_stream(2), format!("{}: {e}\n", narrow(t)).into_bytes()); }
     fn system(c: *const u8) -> i32 { if c.is_null() { return 0 } spawned(&narrow(c)) }
 
-    fn vprintf(f: u64, a: Args) -> i32 { say(three() + 48, fmt::format(&a8(f), a, false)) }
-    fn vfprintf(s: usize, f: u64, a: Args) -> i32 { say(s, fmt::format(&a8(f), a, false)) }
-    fn vsprintf(to: u64, f: u64, a: Args) -> i32 { into8(to, usize::MAX >> 1, &fmt::format(&a8(f), a, false), false) }
-    fn _vsnprintf(to: u64, n: usize, f: u64, a: Args) -> i32 { into8(to, n, &fmt::format(&a8(f), a, false), true) }
-    fn vsnprintf(to: u64, n: usize, f: u64, a: Args) -> i32 { into8(to, n, &fmt::format(&a8(f), a, false), false) }
-    fn _vscprintf(f: u64, a: Args) -> i32 { fmt::format(&a8(f), a, false).len() as i32 }
-    fn vfwprintf(s: usize, f: u64, a: Args) -> i32 { say(s, fmt::format(&a16(f), a, true)) }
-    fn _vsnwprintf(to: u64, n: usize, f: u64, a: Args) -> i32 { into16(to, n, &fmt::format(&a16(f), a, true), true) }
-    fn __stdio_common_vfprintf(o: u64, s: usize, f: u64, l: usize, a: Args) -> i32 { say(s, fmt::format(&a8(f), a, false)) }
-    fn __stdio_common_vfwprintf(o: u64, s: usize, f: u64, l: usize, a: Args) -> i32 { say(s, fmt::format(&a16(f), a, true)) }
-    fn __stdio_common_vsprintf(o: u64, to: u64, n: usize, f: u64, l: usize, a: Args) -> i32 { let b = fmt::format(&a8(f), a, false); let r = into8(to, n, &b, o & 1 != 0); if o & 2 == 0 && o & 1 == 0 && b.len() >= n && n != 0 { -1 } else { r } }
-    fn __stdio_common_vsprintf_s(o: u64, to: u64, n: usize, f: u64, l: usize, a: Args) -> i32 { let b = fmt::format(&a8(f), a, false); if b.len() >= n { *(to as *mut u8) = 0; return -1 } into8(to, n, &b, false) }
-    fn __stdio_common_vsnprintf_s(o: u64, to: u64, n: usize, most: usize, f: u64, l: usize, a: Args) -> i32 { let b = fmt::format(&a8(f), a, false); let r = into8(to, n.min(most.saturating_add(1)), &b, false); if b.len() > most || b.len() >= n { -1 } else { r } }
-    fn __stdio_common_vswprintf(o: u64, to: u64, n: usize, f: u64, l: usize, a: Args) -> i32 { let b = fmt::format(&a16(f), a, true); let r = into16(to, n, &b, o & 1 != 0); if o & 2 == 0 && n != 0 && r as usize >= n { -1 } else { r } }
-    fn __stdio_common_vswprintf_s(o: u64, to: u64, n: usize, f: u64, l: usize, a: Args) -> i32 { let r = into16(to, n, &fmt::format(&a16(f), a, true), false); if r as usize >= n { -1 } else { r } }
+    fn vprintf(f: Text, a: Args) -> i32 { say(std_stream(1), fmt::format(&a8(f), a, false)) }
+    fn vfprintf(s: usize, f: Text, a: Args) -> i32 { say(s, fmt::format(&a8(f), a, false)) }
+    fn vsprintf(to: Text, f: Text, a: Args) -> i32 { into8(to, usize::MAX >> 1, &fmt::format(&a8(f), a, false), false) }
+    fn _vsnprintf(to: Text, n: usize, f: Text, a: Args) -> i32 { into8(to, n, &fmt::format(&a8(f), a, false), true) }
+    fn vsnprintf(to: Text, n: usize, f: Text, a: Args) -> i32 { into8(to, n, &fmt::format(&a8(f), a, false), false) }
+    fn _vscprintf(f: Text, a: Args) -> i32 { fmt::format(&a8(f), a, false).len() as i32 }
+    fn vfwprintf(s: usize, f: Text, a: Args) -> i32 { say(s, fmt::format(&a16(f), a, true)) }
+    fn _vsnwprintf(to: Text, n: usize, f: Text, a: Args) -> i32 { into16(to, n, &fmt::format(&a16(f), a, true), true) }
+    fn __stdio_common_vfprintf(o: u64, s: usize, f: Text, l: usize, a: Args) -> i32 { say(s, fmt::format(&a8(f), a, false)) }
+    fn __stdio_common_vfwprintf(o: u64, s: usize, f: Text, l: usize, a: Args) -> i32 { say(s, fmt::format(&a16(f), a, true)) }
+    fn __stdio_common_vsprintf(o: u64, to: Text, n: usize, f: Text, l: usize, a: Args) -> i32 { let b = fmt::format(&a8(f), a, false); let r = into8(to, n, &b, o & 1 != 0); if o & 2 == 0 && o & 1 == 0 && b.len() >= n && n != 0 { -1 } else { r } }
+    fn __stdio_common_vsprintf_s(o: u64, to: Text, n: usize, f: Text, l: usize, a: Args) -> i32 { let b = fmt::format(&a8(f), a, false); if b.len() >= n { *(to as *mut u8) = 0; return -1 } into8(to, n, &b, false) }
+    fn __stdio_common_vsnprintf_s(o: u64, to: Text, n: usize, most: usize, f: Text, l: usize, a: Args) -> i32 { let b = fmt::format(&a8(f), a, false); let r = into8(to, n.min(most.saturating_add(1)), &b, false); if b.len() > most || b.len() >= n { -1 } else { r } }
+    fn __stdio_common_vswprintf(o: u64, to: Text, n: usize, f: Text, l: usize, a: Args) -> i32 { let b = fmt::format(&a16(f), a, true); let r = into16(to, n, &b, o & 1 != 0); if o & 2 == 0 && n != 0 && r as usize >= n { -1 } else { r } }
+    fn __stdio_common_vswprintf_s(o: u64, to: Text, n: usize, f: Text, l: usize, a: Args) -> i32 { let r = into16(to, n, &fmt::format(&a16(f), a, true), false); if r as usize >= n { -1 } else { r } }
     fn __stdio_common_vsscanf(o: u64, t: *const u8, n: usize, f: *const u8, l: usize, a: Args) -> i32 { scan(&narrow(t), &narrow(f), a) }
     fn __stdio_common_vfscanf(o: u64, s: usize, f: *const u8, l: usize, a: Args) -> i32 { fflush(0); scan_line(s, &narrow(f), a) }
 

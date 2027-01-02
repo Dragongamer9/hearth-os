@@ -69,6 +69,7 @@ unsafe fn make_teb() {
     set(t + 0x60, peb());
     // (gs is free on Linux: threads here use fs)
     libc::syscall(libc::SYS_arch_prctl, 0x1001usize, t);
+    if crate::old::on() { crate::old::make_teb(t, low, high); }
 }
 
 /// What each module keeps per thread, for this one: also after a .dll came later.
@@ -76,7 +77,7 @@ pub unsafe fn thread_rooms() {
     let all = *((teb() + 0x58) as *const usize) as *mut usize;
     for (n, p) in pe::thread_room() {
         let p0 = all.add(n as usize);
-        if n < 512 && *p0 == 0 { *p0 = p; } else { libc::free(p as _); }
+        if n < 512 && *p0 == 0 { *p0 = p; crate::old::thread_room(n as usize, p); } else { libc::free(p as _); }
     }
 }
 
@@ -109,6 +110,7 @@ pub fn thread(what: usize, with: usize, stack: usize, started: impl FnOnce(u32) 
         let code = inside(what, with);
         pe::tell(None, 3);
         ended(code);
+        crate::old::thread_over();
     }).map(|_| ())
 }
 
@@ -131,7 +133,7 @@ pub fn stopped(r: &unwind::Record, ip: usize) -> ! {
     unsafe { libc::_exit(r.code as i32) }
 }
 
-extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
+pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::c_void) {
     unsafe {
         let g = &mut (*(ctx as *mut libc::ucontext_t)).uc_mcontext.gregs;
         let ip = g[libc::REG_RIP as usize] as usize;
@@ -202,8 +204,10 @@ pub fn apart(line: &str) -> Vec<String> {
 }
 
 pub fn start(file: &Path, args: &[String]) -> ! {
+    crate::old::begin(file);
     let mut args = args.to_vec();
     path::set_up(file);
+    crate::old::surroundings();
     args[0] = path::show(file);
     let line = line(&args);
     let _ = ABOUT.set(About { file: file.into(), args, line });
@@ -214,9 +218,9 @@ pub fn start(file: &Path, args: &[String]) -> ! {
         static mut OTHER: [u8; 65536] = [0; 65536];
         let s = libc::stack_t { ss_sp: &raw mut OTHER as _, ss_flags: 0, ss_size: 65536 };
         libc::sigaltstack(&s, std::ptr::null_mut());
-        for sig in [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE] {
+        for sig in [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE].into_iter().chain(crate::old::on().then_some(libc::SIGTRAP)) {
             let mut a: libc::sigaction = std::mem::zeroed();
-            a.sa_sigaction = crashed as *const () as usize;
+            a.sa_sigaction = if crate::old::on() { crate::old::crash_entry() } else { crashed as *const () as usize };
             a.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
             libc::sigaction(sig, &a, std::ptr::null_mut());
         }
@@ -229,6 +233,7 @@ pub fn start(file: &Path, args: &[String]) -> ! {
         set(p + 0x11c, 0u32);
         set(p + 0x120, 22631u16);
         set(p + 0x124, 2u32);
+        crate::old::process(base);
         thread_rooms();
         pe::tell(Some(&new), 1);
         let entry = pe::MODULES.lock().unwrap().iter().find(|m| m.base == base).map_or(0, |m| m.entry);

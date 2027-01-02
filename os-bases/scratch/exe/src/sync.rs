@@ -13,7 +13,7 @@ pub fn listen(ms: u64) { let b = BELL.0.lock().unwrap(); drop(BELL.1.wait_timeou
 /// An event, set by who isn't a thread of the program's and has no last error.
 pub fn set(h: Handle) { if let Some(Thing::Event { on, .. }) = k32::get(h).as_deref() { *on.lock().unwrap() = true; ring(); } }
 
-fn me() -> u32 { run::teb_u32(0x48, None) }
+pub fn me() -> u32 { run::teb_u32(0x48, None) }
 
 /// Whether it can be had now, and takes it when it's one that's taken.
 fn ready(t: &Thing, take: bool) -> bool {
@@ -47,12 +47,12 @@ pub fn wait(all: &[Handle], every: bool, ms: u32) -> u32 {
     }
 }
 
-fn nap(a: &AtomicU32, was: u32, ms: Option<u32>) -> bool {
+pub fn nap(a: &AtomicU32, was: u32, ms: Option<u32>) -> bool {
     let t = ms.filter(|m| *m != u32::MAX).map(|m| libc::timespec { tv_sec: (m / 1000) as _, tv_nsec: (m % 1000) as i64 * 1_000_000 });
     let r = unsafe { libc::syscall(libc::SYS_futex, a as *const _, libc::FUTEX_WAIT | libc::FUTEX_PRIVATE_FLAG, was, t.as_ref().map_or(std::ptr::null(), |t| t as *const _)) };
     !(r == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ETIMEDOUT))
 }
-fn wake(a: *const AtomicU32, n: i32) { unsafe { libc::syscall(libc::SYS_futex, a, libc::FUTEX_WAKE | libc::FUTEX_PRIVATE_FLAG, n); } }
+pub fn wake(a: *const AtomicU32, n: i32) { unsafe { libc::syscall(libc::SYS_futex, a, libc::FUTEX_WAKE | libc::FUTEX_PRIVATE_FLAG, n); } }
 
 /// CRITICAL_SECTION as its header shows it: how often (0xc) and who (0x10). Our own word is where its lock count is.
 #[repr(C)]
@@ -96,7 +96,7 @@ unsafe fn read_unlock(l: *const AtomicU32) { if (*l).fetch_sub(1, Release) == 1 
 unsafe fn write_unlock(l: *const AtomicU32) { (*l).store(0, Release); wake(l, i32::MAX); }
 
 /// A condition variable counts: waiting is until it has counted on.
-unsafe fn until_woken(c: *const AtomicU32, was: u32, ms: u32) -> i32 { if nap(&*c, was, Some(ms)) { 1 } else { set_error(err::TIMEOUT); 0 } }
+pub unsafe fn until_woken(c: *const AtomicU32, was: u32, ms: u32) -> i32 { if nap(&*c, was, Some(ms)) { 1 } else { set_error(err::TIMEOUT); 0 } }
 
 fn event(by_hand: bool, on: bool, name: String) -> Handle { k32::named(name, || Thing::Event { by_hand, on: Mutex::new(on) }) }
 fn lock(mine: bool, name: String) -> Handle { k32::named(name, || Thing::Lock(Mutex::new(if mine { (me(), 1) } else { (0, 0) }))) }
@@ -152,10 +152,6 @@ win! {
     fn CreateEventW(sec: usize, by_hand: i32, on: i32, name: *const u16) -> Handle { k32::with_sec(event(by_hand != 0, on != 0, wide(name)), sec) }
     fn CreateEventA(sec: usize, by_hand: i32, on: i32, name: *const u8) -> Handle { event(by_hand != 0, on != 0, narrow(name)) }
     fn CreateEventExA(sec: usize, name: *const u8, flags: u32, access: u32) -> Handle { event(flags & 1 != 0, flags & 2 != 0, narrow(name)) }
-    fn OpenEventW(access: u32, inherit: i32, name: *const u16) -> Handle { k32::known(&wide(name)) }
-    fn OpenEventA(access: u32, inherit: i32, name: *const u8) -> Handle { k32::known(&narrow(name)) }
-    fn OpenMutexW(access: u32, inherit: i32, name: *const u16) -> Handle { k32::known(&wide(name)) }
-    fn OpenSemaphoreW(access: u32, inherit: i32, name: *const u16) -> Handle { k32::known(&wide(name)) }
     fn CreateEventExW(sec: usize, name: *const u16, flags: u32, access: u32) -> Handle { event(flags & 1 != 0, flags & 2 != 0, wide(name)) }
     fn SetEvent(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Event { on, .. }) => { *on.lock().unwrap() = true; ring(); 1 } _ => { set_error(err::HANDLE); 0 } } }
     fn ResetEvent(h: Handle) -> i32 { match k32::get(h).as_deref() { Some(Thing::Event { on, .. }) => { *on.lock().unwrap() = false; 1 } _ => { set_error(err::HANDLE); 0 } } }

@@ -2,7 +2,7 @@
 
 use std::{fs::{self, File, OpenOptions}, io::{Read, Seek, SeekFrom, Write}, os::{fd::{AsRawFd, FromRawFd, RawFd}, unix::fs::{FileExt, MetadataExt, PermissionsExt}}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, Arc, Mutex}, time::SystemTime};
 
-use crate::{k32::{self, filetime, from_filetime, Thing}, later, path, win::*};
+use crate::{k32::{self, filetime, from_filetime, Thing}, later::{self, Over}, path, win::*};
 
 pub struct Open {
     pub file: File, pub path: PathBuf, append: bool, gone_after: AtomicBool,
@@ -169,8 +169,8 @@ fn temp_name(dir: &str, pre: &str, unique: u32) -> Option<(String, u32)> {
 }
 unsafe fn full<T: Copy + Default>(all: Vec<T>, to: *mut T, n: u32, part: *mut *mut T, last: usize) -> u32 { let r = put(&all, to, n as usize); if !part.is_null() && r as usize == all.len() { *part = if last >= all.len() { std::ptr::null_mut() } else { to.add(last) }; } r }
 /// Where a read or a write with an OVERLAPPED begins.
-unsafe fn at(o: *mut usize) -> Option<u64> { (!o.is_null()).then(|| *(o.add(2) as *const u64)) }
-unsafe fn did(f: &Open, o: *mut usize, n: usize) { if !o.is_null() { later::done(o, Ok(n), f.port.lock().unwrap().clone()); } }
+unsafe fn at(o: *mut Over) -> Option<u64> { (!o.is_null()).then(|| later::from(o)) }
+unsafe fn did(f: &Open, o: *mut Over, n: usize) { if !o.is_null() { later::done(o, Ok(n), f.port.lock().unwrap().clone()); } }
 unsafe fn seek(h: Handle, by: i64, from: u32) -> Option<u64> {
     with(h, None, |o| match (&o.file).seek(match from { 0 => SeekFrom::Start(by as u64), 1 => SeekFrom::Current(by), _ => SeekFrom::End(by) }) { Ok(n) => Some(n), Err(e) => { set_error(if e.raw_os_error() == Some(libc::EINVAL) { 131 } else { from_io(&e) }); None } })
 }
@@ -183,7 +183,7 @@ pub fn space(n: &str) -> Option<(u64, u64)> { unsafe {
 
 fn is_pipe(f: &Open) -> bool { f.pipe.is_some() || f.file.metadata().is_ok_and(|m| m.mode() & libc::S_IFMT == libc::S_IFIFO) }
 /// What ReadFile and the library's reading come to: how much, or what went wrong.
-pub unsafe fn read(h: Handle, to: *mut u8, n: usize, o: *mut usize) -> Result<usize, u32> {
+pub unsafe fn read(h: Handle, to: *mut u8, n: usize, o: *mut Over) -> Result<usize, u32> {
     let t = k32::get(h);
     let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) };
     later::connected(f, false)?;
@@ -199,7 +199,7 @@ unsafe fn some(mut f: &File, to: usize, n: usize, at: Option<u64>, pipe: bool) -
     let b = std::slice::from_raw_parts_mut(to as *mut u8, n);
     loop { match match at { Some(p) => f.read_at(b, p), None => f.read(b) } { Ok(0) if pipe && n > 0 => return Err(err::PIPE), Ok(k) => return Ok(k), Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {} Err(e) => return Err(if e.raw_os_error() == Some(libc::EAGAIN) { 232 } else { from_io(&e) }) } }
 }
-pub unsafe fn write(h: Handle, from: *const u8, n: usize, o: *mut usize) -> Result<usize, u32> {
+pub unsafe fn write(h: Handle, from: *const u8, n: usize, o: *mut Over) -> Result<usize, u32> {
     let t = k32::get(h);
     let Some(Thing::File(f)) = t.as_deref() else { return Err(err::HANDLE) };
     later::connected(f, false)?;
@@ -215,11 +215,11 @@ pub unsafe fn write(h: Handle, from: *const u8, n: usize, o: *mut usize) -> Resu
 win! {
     fn CreateFileW(n: *const u16, access: u32, share: u32, sec: usize, how: u32, flags: u32, like: Handle) -> Handle { k32::with_sec(open(&wide(n), access, how, flags), sec) }
     fn CreateFileA(n: *const u8, access: u32, share: u32, sec: usize, how: u32, flags: u32, like: Handle) -> Handle { k32::with_sec(open(&narrow(n), access, how, flags), sec) }
-    fn ReadFile(h: Handle, to: *mut u8, n: u32, got: *mut u32, o: *mut usize) -> i32 {
+    fn ReadFile(h: Handle, to: *mut u8, n: u32, got: *mut u32, o: *mut Over) -> i32 {
         if !got.is_null() { *got = 0; }
         match read(h, to, n as usize, o) { Ok(k) => { if !got.is_null() { *got = k as u32; } 1 } Err(e) => { set_error(e); 0 } }
     }
-    fn WriteFile(h: Handle, from: *const u8, n: u32, put: *mut u32, o: *mut usize) -> i32 {
+    fn WriteFile(h: Handle, from: *const u8, n: u32, put: *mut u32, o: *mut Over) -> i32 {
         if !put.is_null() { *put = 0; }
         match write(h, from, n as usize, o) { Ok(k) => { if !put.is_null() { *put = k as u32; } 1 } Err(e) => { set_error(e); 0 } }
     }
@@ -316,8 +316,6 @@ win! {
         if !left.is_null() { *left = 0; }
         1
     }) }
-    fn OpenFileMappingW(access: u32, inherit: i32, name: *const u16) -> Handle { k32::known(&wide(name)) }
-    fn OpenFileMappingA(access: u32, inherit: i32, name: *const u8) -> Handle { k32::known(&narrow(name)) }
     // What's said about an open file: its times, its size, its name, whether it's a link.
     fn GetFileInformationByHandleEx(h: Handle, kind: u32, to: *mut u8, n: u32) -> i32 { with(h, 0, |f| {
         let m = match f.file.metadata() { Ok(m) => m, Err(e) => { set_error(from_io(&e)); return 0 } };
