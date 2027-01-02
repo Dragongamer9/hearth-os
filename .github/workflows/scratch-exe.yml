@@ -314,7 +314,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev fonts-inter fonts-liberation fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 pulseaudio pulseaudio-utils gdb >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev fonts-inter fonts-liberation fontconfig sway grim pkg-config unzip mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libwayland-egl1 pulseaudio pulseaudio-utils chocolate-doom gdb >/dev/null
       - uses: actions/cache@v4
         with: { path: os-bases/scratch/exe/target, key: "exe-games-${{ github.sha }}", restore-keys: "exe-games-" }
       - name: Play

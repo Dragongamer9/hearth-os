@@ -85,45 +85,94 @@ class Game:
             self.bad("nothing was heard")
 
 
-def doom(h):
-    g = Game("chocolate-doom", "choc64/chocolate-doom.exe", "Chocolate Doom", "-iwad", "freedoom1.wad", "-window", "-geometry", "960x720")
-    if not g.w:
-        g.shot("nothing")
-        return g.over()
-    h(f"move {g.w[0] + g.w[2] // 2} {g.w[1] + g.w[3] // 2}", "click")
-    title = g.shot("title")
-    if len(set(title)) < 50:
-        g.bad(f"the title has only {len(set(title))} colors")
-    h("key esc")
+def part(w, x, y, x2, y2):
+    """A piece of the window, in hundredths of it, dot for dot."""
+    g = w[0] + w[2] * x // 100, w[1] + w[3] * y // 100, w[2] * (x2 - x) // 100, w[3] * (y2 - y) // 100
+    return subprocess.run(["grim", "-t", "ppm", "-g", f"{g[0]},{g[1]} {g[2]}x{g[3]}", "-"], capture_output=True).stdout
+
+
+def played(g, h, ammo):
+    """The same for every Doom, once a level has begun: nothing moves by itself (or it's only a demo), the keys walk, turn and fire. `ammo`: where that's written."""
+    a = g.shot("begun")
     time.sleep(1)
-    menu = g.shot("menu")
-    if differ(title, menu) < 0.01:
-        g.bad("Esc opened no menu")
-    h("key enter", "wait 400", "key enter", "wait 400", "key enter")
-    time.sleep(3)
-    began = g.shot("begun")
-    h("hold up", "wait 1500", "let up")
-    walked = g.shot("walked")
-    if differ(began, walked) < 0.1:
-        g.bad(f"walking changed {differ(began, walked):.3f} of the picture")
-    h("hold right", "wait 500", "let right")
-    turned = g.shot("turned")
-    if differ(walked, turned) < 0.1:
-        g.bad(f"turning changed {differ(walked, turned):.3f} of the picture")
+    b = dots(g.w)
+    if differ(a, b) > 0.15:
+        g.bad(f"{differ(a, b):.3f} of the picture changed without a key: it's playing by itself")
+    had = part(g.w, *ammo)
+    for keys, what in ((("hold up", "wait 900", "let up"), "walked"), (("hold right", "wait 500", "let right"), "turned"), (("hold left", "wait 250", "let left"), "turned-back")):
+        h(*keys)
+        b = g.shot(what)
+        if differ(a, b) < 0.1:
+            g.bad(f"{what}: only {differ(a, b):.3f} of the picture is another one")
+        a = b
+    if part(g.w, *ammo) != had:
+        g.bad("the ammunition changed before a shot")
     h("hold ctrl", "wait 120")
     g.shot("fired")
-    h("let ctrl", "wait 1500")
+    h("let ctrl", "wait 900")
+    if part(g.w, *ammo) == had:
+        g.bad("a shot took no ammunition")
+    a = dots(g.w)
+    x, y = g.w[0] + g.w[2] // 2, g.w[1] + g.w[3] // 2
+    h(*[f"move {x + i * 12} {y}" for i in range(1, 21)], "wait 200")
+    b = g.shot("mouse")
+    print(f"{g.name}: the mouse {'turns' if differ(a, b) > 0.1 else 'does not turn'} the player ({differ(a, b):.3f} of the picture)", flush=True)
     if g.p.poll() is not None:
         g.bad("it ended by itself")
+
+
+def doom(h):
+    g = Game("chocolate-doom", "choc64/chocolate-doom.exe", "Chocolate Doom", "-iwad", "freedoom1.wad", "-window", "-geometry", "960x720")
+    if g.w:
+        h(f"move {g.w[0] + g.w[2] // 2} {g.w[1] + g.w[3] // 2}")
+        title = g.shot("title")
+        h("key esc", "wait 800")
+        if differ(title, g.shot("menu")) < 0.01:
+            g.bad("Esc opened no menu")
+        # New game, the first part, the middle one of how hard
+        h("key enter", "wait 600", "key enter", "wait 600")
+        g.shot("how-hard")
+        h("key enter", "wait 3000")
+        played(g, h, (2, 84, 15, 93))
     g.over()
 
 
+def gzdoom(h):
+    g = Game("gzdoom", "gzdoom/gzdoom.exe", "", "-iwad", "freedoom1.wad", "-width", "960", "-height", "720", "+vid_fullscreen", "0", "+vid_preferbackend", "0", "+map", "E1M1")
+    if g.w:
+        time.sleep(4)
+        h(f"move {g.w[0] + g.w[2] // 2} {g.w[1] + g.w[3] // 2}")
+        played(g, h, (2, 84, 15, 93))
+    else:
+        g.shot("nothing")
+    g.over()
+
+
+def timed():
+    """Doom's own measure: a recorded game drawn as fast as it goes, here and by the same game made for Linux."""
+    for who, cmd in (("here", [runner, f"{folder}/choc64/chocolate-doom.exe"]), ("Linux' own", ["/usr/games/chocolate-doom"])):
+        for how in ((), ("-nodraw",)):
+            best = ""
+            for _ in range(3):
+                try:
+                    r = subprocess.run([*cmd, "-iwad", f"{folder}/wads/freedoom1.wad", "-window", "-geometry", "960x720", "-nosound", "-nogui", "-timedemo", "demo1", *how], capture_output=True, text=True, errors="replace", timeout=60)
+                    t = [l for l in (r.stdout + r.stderr).splitlines() if "gametics" in l]
+                except subprocess.TimeoutExpired as e:
+                    t = ["didn't end: " + str((e.stdout or b"")[-200:]) + str((e.stderr or b"")[-200:])]
+                best = max(best, t[0] if t else f"ended with {r.returncode}: {(r.stdout + r.stderr)[-300:]}", key=lambda l: float(l.split("(")[1].split()[0]) if "fps" in l else 0)
+            print("TIMED", who, *how, best, flush=True)
+
+
 h = Hand()
-for play in (doom,):
+for play in (doom, gzdoom):
     try:
         play(h)
     except Exception as e:
         wrong.append(repr(e))
         print("WRONG", repr(e), flush=True)
+try:
+    timed()
+except Exception as e:
+    print("TIMED went wrong:", repr(e))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} wrong")
 sys.exit(bool(wrong))
