@@ -30,4 +30,4 @@ jobs:
           mkdir out; mv shots/*.png out/; cd out; git init -q; git config user.name Dragongamer9; git config user.email Dragongamer9@users.noreply.github.com
           git add -A; git commit -qm "The pages of Update to Brackhorn"; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/hearth/update-app-out
           [ $c = 0 ] && [ ! -e /tmp/failed ]
-# try 1
+# try 2
