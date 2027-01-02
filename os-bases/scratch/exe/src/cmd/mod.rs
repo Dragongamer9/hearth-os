@@ -2,11 +2,14 @@
 //! It's our own, inside the runner. In the program's space stands a small file where Windows has cmd.exe; starting that one, or a .bat, comes here.
 //! Written from Microsoft's pages on each command (learn.microsoft.com, "Windows commands") and what .bat files are known to count on.
 //!
-//! `read.rs` takes the text apart, `sum.rs` is `set /a`, `files.rs` the commands for files and folders, and here is the rest.
+//! `read.rs` takes the text apart, `sum.rs` is `set /a`, `files.rs` the commands for files and folders, and here is the rest. `search.rs` and `tools.rs` are
+//! programs of their own beside it (findstr, xcopy, reg…), that stand in System32 the same way.
 
 mod files;
 mod read;
+mod search;
 mod sum;
+mod tools;
 
 use std::{collections::HashMap, path::{Path, PathBuf}, rc::Rc};
 
@@ -14,12 +17,20 @@ use crate::{k32, path, run};
 use read::{gap, Cmd, Is, Kind, To, Turn};
 
 pub const PLACE: &str = "C:\\Windows\\System32\\cmd.exe";
+const STANDS: &str = "Windows has a small program here. Brackhorn has its own, built into what runs Windows programs, and starts that one instead.\r\n";
 const SAYS: &str = "Windows keeps its command prompt here. Brackhorn has its own, built into what runs Windows programs, and starts that one instead.\r\n";
 
 /// So that a program that looks whether there is one finds it. (one that somebody put there themselves stays)
-pub fn put_in(space: &Path) { let p = space.join("C/Windows/System32/cmd.exe"); if !p.exists() { let _ = std::fs::write(p, SAYS); } }
+pub fn put_in(space: &Path) { let d = space.join("C/Windows/System32"); for (n, t) in std::iter::once(("cmd", SAYS)).chain(tools::ALL.iter().map(|n| (*n, STANDS))) { let p = d.join(format!("{n}.exe")); if !p.exists() { let _ = std::fs::write(p, t); } } }
 fn is_batch(p: &Path) -> bool { p.extension().is_some_and(|e| e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd")) }
-fn is_it(p: &Path) -> bool { p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("cmd.exe")) && std::fs::metadata(p).is_ok_and(|m| m.len() == SAYS.len() as u64) && std::fs::read(p).is_ok_and(|t| t == SAYS.as_bytes()) }
+/// Which of ours a file stands for, by what's in it: one of the same name that somebody else made is theirs.
+fn stands_for(p: &Path) -> Option<&'static str> {
+    if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) { return None }
+    let n = p.file_stem()?.to_string_lossy().to_lowercase();
+    let (n, t) = if n == "cmd" { ("cmd", SAYS) } else { (*tools::ALL.iter().find(|x| **x == n)?, STANDS) };
+    (std::fs::metadata(p).ok()?.len() == t.len() as u64 && std::fs::read(p).ok()? == t.as_bytes()).then_some(n)
+}
+fn is_it(p: &Path) -> bool { stands_for(p).is_some() }
 pub fn is_ours(p: &Path) -> bool { is_batch(p) || is_it(p) }
 /// A .bat isn't started by itself: it's the command prompt with a line that names it.
 pub fn line_for(file: &Path, line: &str) -> Option<(PathBuf, String)> { is_batch(file).then(|| (path::real(PLACE), format!("{PLACE} /s /c \"\"{}\"{}\"", path::show(file), first(line).1))) }
@@ -74,6 +85,8 @@ fn words(t: &str) -> Vec<String> {
     if !w.is_empty() { v.push(w); }
     v
 }
+/// The words of a line by the rules most programs go by.
+fn pieces(t: &str) -> Vec<String> { run::apart(&format!("x {t}")).split_off(1) }
 /// The /x ones in small letters, and the others without their quotes.
 fn args(t: &str) -> (Vec<String>, Vec<String>) {
     let (mut how, mut what) = (Vec::new(), Vec::new());
@@ -88,7 +101,7 @@ fn short_clock(m: &libc::tm) -> String { format!("{:02}:{:02} {}", (m.tm_hour + 
 
 const OURS: &[&str] = &["echo", "set", "goto", "call", "exit", "shift", "setlocal", "endlocal", "cd", "chdir", "pushd", "popd", "copy", "move", "del", "erase", "ren", "rename", "md", "mkdir", "rd", "rmdir", "type", "dir", "cls", "ver", "title", "pause", "path", "prompt", "rem", "date", "time", "start", "break", "color", "mklink", "chcp"];
 /// Programs that come with Windows and that .bat files count on: said by name, so that it's clear what's missing.
-const WINDOWS_OWN: &[&str] = &["assoc", "attrib", "certutil", "choice", "cscript", "expand", "fc", "find", "findstr", "ftype", "icacls", "ipconfig", "more", "msiexec", "net", "netsh", "ping", "powershell", "reg", "regedit", "regsvr32", "robocopy", "rundll32", "sc", "schtasks", "sort", "takeown", "taskkill", "tasklist", "timeout", "tree", "verify", "vol", "where", "whoami", "wmic", "wscript", "xcopy"];
+const WINDOWS_OWN: &[&str] = &["assoc", "attrib", "certutil", "choice", "cscript", "expand", "fc", "ftype", "icacls", "ipconfig", "more", "msiexec", "net", "netsh", "ping", "powershell", "regedit", "regsvr32", "robocopy", "rundll32", "sc", "schtasks", "sort", "takeown", "taskkill", "tree", "verify", "vol", "whoami", "wmic", "wscript"];
 
 /// Takes over from the runner: never comes back.
 pub fn start(file: &Path, args: &[String]) -> ! {
@@ -100,7 +113,8 @@ pub fn start(file: &Path, args: &[String]) -> ! {
     std::env::remove_var(run::LINE);
     let all = line_for(file, &all).map_or(all, |l| l.1);
     // (one part of a file can call itself again and again: that takes room)
-    let t = std::thread::Builder::new().stack_size(256 << 20).spawn(move || { let code = Shell::new(&all).begin(); run::tell_code(code); unsafe { libc::_exit(run::for_linux(code)) } });
+    let which = stands_for(file).filter(|n| *n != "cmd");
+    let t = std::thread::Builder::new().stack_size(256 << 20).spawn(move || { unsafe { run::at_home(); } let code = match which { Some(n) => tools::run(n, first(&all).1), None => Shell::new(&all).begin() }; run::tell_code(code); unsafe { libc::_exit(run::for_linux(code)) } });
     if let Ok(t) = t { let _ = t.join(); }
     unsafe { libc::_exit(1) }
 }
