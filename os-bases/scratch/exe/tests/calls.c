@@ -9,8 +9,11 @@ static int __cdecl before(const void *a, const void *b) { asked++; return *(cons
 int main(void) {
     HMODULE k = GetModuleHandleA("kernel32"), m = GetModuleHandleA("msvcrt"); enum { N = 200000 };
     #define HAD(r, how, lib, f, ...) r (how *f##_)(__VA_ARGS__) = (void *)GetProcAddress(lib, #f); if (!f##_) { printf("no %s\n", #f); return 1; }
-    HAD(UINT, WINAPI, k, GetACP, void) HAD(int, WINAPI, k, lstrlenA, const char *) HAD(int, WINAPI, k, MulDiv, int, int, int) HAD(void, WINAPI, k, SetLastError, DWORD) HAD(DWORD, WINAPI, k, GetLastError, void) HAD(LONG, WINAPI, k, InterlockedIncrement, LONG *)
+    HAD(UINT, WINAPI, k, GetACP, void) HAD(int, WINAPI, k, lstrlenA, const char *) HAD(int, WINAPI, k, MulDiv, int, int, int) HAD(void, WINAPI, k, SetLastError, DWORD) HAD(DWORD, WINAPI, k, GetLastError, void)
     HAD(double, __cdecl, m, floor, double) HAD(double, __cdecl, m, pow, double, double) HAD(void *, __cdecl, m, memchr, const void *, int, size_t) HAD(ULONGLONG, WINAPI, k, VerSetConditionMask, ULONGLONG, DWORD, BYTE) HAD(DWORD, WINAPI, k, GetTickCount, void)
+#ifndef _WIN64
+    HAD(LONG, WINAPI, k, InterlockedIncrement, LONG *)
+#endif
     InitializeCriticalSection(&lock); slot = TlsAlloc(); TlsSetValue(slot, (void *)77); LONG c = 0;
     printf("TIMES %d bit, ns each: ", (int)sizeof(void *) * 8);
     COST("GetACP()", N, got += GetACP_()); COST("lstrlenA(1)", N, got += lstrlenA_("four")); COST("MulDiv(3)", N, got += MulDiv_(i, 3, 2)); COST("memchr(3, an address back)", N, got += memchr_("four", 'r', 4) != 0);
