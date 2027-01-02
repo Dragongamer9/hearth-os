@@ -66,10 +66,10 @@ def need():
 
 def devices():
     need()
-    code, out, err = run(['bluetoothctl', '--timeout', '5', 'devices', 'Paired'])
+    code, out, err = run(['bluetoothctl', 'devices', 'Paired'])
     res = []
     for mac, name in parse_list(out):
-        c, info, _ = run(['bluetoothctl', '--timeout', '5', 'info', mac])
+        c, info, _ = run(['bluetoothctl', 'info', mac])
         d = parse_info(info)
         d['mac'] = mac
         d['name'] = d['name'] or name
@@ -83,7 +83,7 @@ def change(what, mac):
     mac = (mac or '').upper()
     if not MAC_RE.match(mac) or what not in ('trust', 'untrust', 'block', 'unblock'):
         raise Fail('not a Bluetooth device')
-    code, out, err = run(['bluetoothctl', '--timeout', '5', what, mac])
+    code, out, err = run(['bluetoothctl', what, mac])
     if code != 0 or 'not available' in out:
         raise Fail((err or out).strip().splitlines()[-1][:160] if (err or out).strip() else "BlueZ said no")
     return {'ok': True}
@@ -158,7 +158,7 @@ class Session:
 
 def info_of(mac):
     """(what bluetoothctl knows about it, low energy's changing kind of address) or (None, False) when it's not seen."""
-    code, out, _ = run(['bluetoothctl', '--timeout', '5', 'info', mac])
+    code, out, _ = run(['bluetoothctl', 'info', mac])
     if code != 0 or not re.search(r'^Device ' + mac, out, re.M):
         return None, False
     return parse_info(out), bool(re.search(r'^Device \S+ \(random\)', out, re.M))
@@ -168,7 +168,7 @@ def other_half(mac, info, random):
     """A device seen twice under one name: its ordinary Bluetooth half when MAC is the low energy one, else None."""
     if not random or not info['name']:
         return None
-    for m, name in parse_list(run(['bluetoothctl', '--timeout', '5', 'devices'])[1]):
+    for m, name in parse_list(run(['bluetoothctl', 'devices'])[1]):
         if m != mac and name == info['name'] and not info_of(m)[1]:
             return m
     return None

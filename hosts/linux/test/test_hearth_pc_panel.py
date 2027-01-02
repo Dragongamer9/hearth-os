@@ -49,7 +49,7 @@ class Pages(unittest.TestCase):
         self.put('proc/sys/kernel/hostname', 'chris-pc\n')
         self.put('os-release', 'NAME="Hearth"\nVERSION="1.0"\nVERSION_ID="1.0"\n')
         self.p.shutil = mock.Mock(which=lambda n: '/bin/' + n)
-        self.p.time = mock.Mock(time=time.time, sleep=lambda s: None, localtime=time.localtime, strftime=time.strftime)
+        self.p.time = mock.Mock(time=time.time, monotonic=time.monotonic, sleep=lambda s: None, localtime=time.localtime, strftime=time.strftime)
 
     def put(self, path, text):
         f = self.d / path
@@ -69,6 +69,7 @@ class Pages(unittest.TestCase):
 
     def page(self, name):
         pg = self.p.PAGES[name](self.said.append)
+        pg.patient = True
         with mock.patch.object(self.p.threading, 'Thread'):
             pg.open()
         for m in ('N', 'B', 'S'):
@@ -1037,7 +1038,7 @@ class Pages(unittest.TestCase):
             'connection show': 'Wired:%s:802-3-ethernet:eth0:yes:yes\nHome:%s:802-11-wireless:--:no:yes\nHome 5G:%s:802-11-wireless:--:no:yes\n' % tuple(UUID % i for i in (1, 2, 3)),
             'uuid ' + UUID % 2: 'Home\ninfrastructure\n', 'uuid ' + UUID % 3: 'Home 5G\ninfrastructure\n', 'WIFI-PROPERTIES.AP': 'yes\n',
             'device wifi list': ' :Home:80:WPA2\n :Home 5G:70:WPA2\n :Coffee shop:40:\n' + (' :Neighbour:30:%s\n' % lock if lock else ''),
-            'tailscale status': '{"BackendState": "Running"}', 'Powered': '', 'bluetoothctl --timeout 3 show': 'Controller x\n\tPowered: yes\n',
+            'tailscale status': '{"BackendState": "Running"}', 'Powered': '', 'bluetoothctl show': 'Controller x\n\tPowered: yes\n',
             'connection add': "Connection 'x' (%s) successfully added.\n" % (UUID % 7)})
         self.put('sys/class/net/eth0/speed', '1000\n')
         self.put('sys/class/net/eth0/address', 'aa:bb\n')
@@ -1077,7 +1078,7 @@ class Pages(unittest.TestCase):
         pg.blocks()
         pg.did('air', {'on': True})
         self.assertIn(['nmcli', 'radio', 'all', 'off'], [c for c, _ in self.ran])
-        self.answers.update({'-f WIFI radio': 'disabled\n', 'bluetoothctl --timeout 3 show': 'Controller x\n\tPowered: no\n'})
+        self.answers.update({'-f WIFI radio': 'disabled\n', 'bluetoothctl show': 'Controller x\n\tPowered: no\n'})
         self.assertTrue(rows(pg.blocks())['Airplane mode']['controls'][0]['on'])
         self.p.sio.merge_json(self.p.AIR, {'bluetooth': False})
         self.ran.clear()
@@ -1105,7 +1106,7 @@ class Pages(unittest.TestCase):
     # ---- Bluetooth
     def bluetooth(self):
         info = lambda name, icon, on, bat: 'Device x\n\tAlias: %s\n\tIcon: %s\n\tPaired: yes\n\tConnected: %s\n%s' % (name, icon, 'yes' if on else 'no', '\tBattery Percentage: 0x01 (%d)\n' % bat if bat else '')
-        self.answers.update({'bluetoothctl --timeout 3 show': 'Controller x\n\tAlias: chris-pc\n\tPowered: yes\n', 'devices Paired': ''.join('Device %s d%d\n' % (MAC % i, i) for i in (1, 2, 3)),
+        self.answers.update({'bluetoothctl show': 'Controller x\n\tAlias: chris-pc\n\tPowered: yes\n', 'devices Paired': ''.join('Device %s d%d\n' % (MAC % i, i) for i in (1, 2, 3)),
                              'info ' + MAC % 1: info('Headphones', 'audio-headphones', True, 80), 'info ' + MAC % 2: info('Xbox controller', 'input-gaming', True, 55), 'info ' + MAC % 3: info('Keyboard', 'input-keyboard', False, 0)})
         usb = self.d / 'sys/devices/usb1/1-5'
         (usb / '1-5:1.0/bluetooth/hci0').mkdir(parents=True)
@@ -1177,6 +1178,54 @@ class Pages(unittest.TestCase):
         with mock.patch.object(self.p.sys, 'stderr', io.StringIO()):
             line.show()
         self.assertEqual(out.getvalue().count('"page"'), 1)
+
+
+class AtOnce(unittest.TestCase):
+    """"The Setting app needs to load the setting when clicked on instantly" (the owner, Jan 1, 2027): Bluetooth took 8 seconds on his laptop, Your devices 7."""
+    def setUp(self):
+        self.p = load(SHELL / 'hearth-pc-panel', 'hearth_pc_panel_once')
+
+    def test_nothing_waits_out_bluetoothctls_own_timeout(self):
+        for f in ('hearth-pc-panel', 'hearth-bt'):
+            self.assertNotIn("'bluetoothctl', '--timeout'", (SHELL / f).read_text())
+
+    def test_what_takes_long_doesnt_hold_the_page_up_and_isnt_asked_over_and_over(self):
+        go, n, woke = self.p.threading.Event(), [], self.p.threading.Event()
+        pg = self.p.Page(lambda v: None)
+        pg.wake = woke.set
+
+        def slow():
+            n.append(1)
+            go.wait(5)
+            return {'a': 1}
+        t = time.monotonic()
+        self.assertIsNone(pg.later('x', slow))
+        self.assertLess(time.monotonic() - t, 0.5)
+        pg.later('x', slow)
+        go.set()
+        self.assertTrue(woke.wait(5))
+        for _ in range(20):
+            self.assertEqual(pg.later('x', slow), {'a': 1})
+        self.assertEqual(len(n), 1)
+
+    def test_every_page_is_said_once_at_first_and_one_that_breaks_takes_nothing_with_it(self):
+        heard, mic = [], []
+
+        class Good(self.p.Page):
+            def hear(self, source):
+                mic.append(source)
+
+            def blocks(self):
+                self.hear('the microphone')
+                return [self.later('x', lambda: 'answered')]
+
+        class Bad(self.p.Page):
+            def blocks(self):
+                raise RuntimeError('no')
+        with mock.patch.dict(self.p.PAGES, {'good': Good, 'bad': Bad}, clear=True):
+            self.p.first(heard.append)
+        self.assertEqual(heard, [{'is': 'first', 'page': 'good', 'blocks': ['answered']}])
+        self.assertEqual(mic, [], 'nobody listens to the microphone for a page that isn\'t open')
 
 
 class Tidy(unittest.TestCase):

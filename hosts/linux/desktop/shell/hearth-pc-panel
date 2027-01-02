@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """hearth-pc-panel PAGE: what's on Settings' System, Sound, Network, Bluetooth, Printers, Apps, Accounts and AI pages, and doing what's asked there.
 
-It runs only while its page is open, and ends when its input does. It says one JSON line at a time:
+It runs only while its page is open, and ends when its input does. (--first: every page once, {"is": "first", "page": NAME, "blocks": [...]} each.) It says one JSON line at a time:
   {"is": "page", "blocks": [{"heading": T} | {"card": [{icon, title, sub, controls: [{id, kind, ...}]}]}]}
   {"is": "meter", "id": ID, "at": 0..1}                a meter on the page moved
   {"is": "say", "text": T}                             something went wrong, or is worth knowing
@@ -136,9 +136,32 @@ def round_gb(n, decimal=False):
 class Page:
     every = 3.0
 
+    patient = False                               # for --first: nothing is left for later
+
     def __init__(self, say):
         self.say = say
         self.wake = lambda: None                  # looks again now
+        self.known, self.asking, self.asked_at = {}, set(), {}
+
+    def later(self, name, ask):
+        """What takes long doesn't hold the page up: it's asked beside it, and the page is said again with the answer. None: no answer yet."""
+        if self.patient:
+            return ask()
+        # (an answer has the page said again, which must not ask all the others anew: each as often as the page looks by itself)
+        if name not in self.asking and time.monotonic() - self.asked_at.get(name, -1e9) > self.every * 0.9:
+            self.asking.add(name)
+            self.asked_at[name] = time.monotonic()
+
+            def go():
+                try:
+                    self.known[name] = ask()
+                except Exception as e:
+                    print('hearth-pc-panel: %s: %r' % (name, e), file=sys.stderr, flush=True)
+                    self.known.setdefault(name, {})
+                self.asking.discard(name)
+                self.wake()
+            threading.Thread(target=go, daemon=True).start()
+        return self.known.get(name)
 
     def open(self):
         pass
@@ -929,8 +952,9 @@ class Network(Page):
 
 
 # ------------------------------------------------------------------ Bluetooth
+# (never bluetoothctl's own --timeout: since BlueZ 5.8x it waits all of it, also when it has answered. Each page was 8 seconds late for that.)
 def blue_show():
-    return run(['bluetoothctl', '--timeout', '3', 'show'], timeout=6)[1] if shutil.which('bluetoothctl') else ''
+    return run(['bluetoothctl', 'show'], timeout=6)[1] if shutil.which('bluetoothctl') else ''
 
 
 def blue_on():
@@ -941,7 +965,7 @@ def blue_power(on):
     if on:
         run(['rfkill', 'unblock', 'bluetooth'], timeout=5)
         time.sleep(0.3)
-    run(['bluetoothctl', '--timeout', '6', 'power', 'on' if on else 'off'], timeout=10)
+    run(['bluetoothctl', 'power', 'on' if on else 'off'], timeout=10)
     return blue_on() == on
 
 
@@ -1011,7 +1035,7 @@ class Bluetooth(Page):
         if self.looking:
             have = {d['mac'] for d in self.mine}
             self.found = []
-            for mac, n in self.B.parse_list(run(['bluetoothctl', '--timeout', '4', 'devices'], timeout=8)[1]):
+            for mac, n in self.B.parse_list(run(['bluetoothctl', 'devices'], timeout=8)[1]):
                 # (one that only says its address can't be told from the neighbours')
                 if mac not in have and n.upper().replace('-', ':') != mac:
                     self.found.append((mac, n, (self.B.info_of(mac)[0] or {}).get('icon', '')))
@@ -1059,12 +1083,12 @@ class Bluetooth(Page):
             finally:
                 self.busy.pop(mac, None)
         elif what == 'off':
-            done(['bluetoothctl', '--timeout', '8', 'disconnect', mac], 'It stayed connected.')
+            done(['bluetoothctl', 'disconnect', mac], 'It stayed connected.')
         elif what == 'forget':
             n = next((d['name'] for d in self.mine if d['mac'] == mac), 'it')
             self.dialog('forget-yes:' + mac, 'Forget %s?' % n, 'To use it here again you pair it again.', 'Forget')
         elif what == 'forget-yes' and m.get('yes'):
-            done(['bluetoothctl', '--timeout', '8', 'remove', mac], 'It wasn\'t forgotten.')
+            done(['bluetoothctl', 'remove', mac], 'It wasn\'t forgotten.')
         elif id == 'better' and self.head[0]:
             try:
                 self.S.profile(self.head[0]['name'], self.head[1 + m['at']])
@@ -1290,7 +1314,49 @@ class Line:
         self.page.close()
 
 
+def first(say, only=None):
+    """Every page once, a few at a time, for Settings to have them before somebody opens one. Nothing is changed, and the microphone isn't listened to."""
+    todo = queue.Queue()
+    for n in only or PAGES:
+        todo.put(n)
+    lock = threading.Lock()
+
+    def work():
+        while True:
+            try:
+                name = todo.get_nowait()
+            except queue.Empty:
+                return
+            page = None
+            try:
+                page = PAGES[name](lambda v: None)
+                page.patient = True
+                if hasattr(page, 'hear'):
+                    page.hear = lambda source: None
+                page.open()
+                b = page.blocks()
+                with lock:
+                    say({'is': 'first', 'page': name, 'blocks': b})
+            except Exception as e:
+                print('hearth-pc-panel: %s, at first: %r' % (name, e), file=sys.stderr, flush=True)
+            try:
+                page and page.close()
+            except Exception:
+                pass
+    t = [threading.Thread(target=work, daemon=True) for _ in range(3)]
+    for x in t:
+        x.start()
+    for x in t:
+        x.join()
+
+
 def main(argv):
+    if argv[1:] == ['--first']:
+        try:
+            first(lambda v: print(json.dumps(v, ensure_ascii=False), flush=True))
+        except OSError:
+            pass
+        os._exit(0)
     if len(argv) != 2 or argv[1] not in PAGES:
         print(__doc__)
         return 2

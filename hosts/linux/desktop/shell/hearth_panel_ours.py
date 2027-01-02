@@ -315,11 +315,12 @@ def pages(p):
             me, s = v.get('me') or {}, v.get('settings') or {}
             code = v.get('pairing') or {}
             shown = code.get('code')
-            net = maybe(tool('hearth-link-settings', 'net-status'), timeout=15)
+            net = self.later('net', lambda: maybe(tool('hearth-link-settings', 'net-status'), timeout=15)) or {}
             out = [card(
                 row(me.get('name') or 'This PC', 'This one. Your other devices can see it.' if s.get('network') else 'This one. Seen on your home network only.', button('name', 'Rename'), switch('net', s.get('network') is True), icon='pc'),
                 row('Add a device', 'Type %s on the other one' % shown if shown else 'A PC, phone, tablet or TV. Both show a code to match.', *([button('stop-add', 'Stop')] if shown else [button('join', 'I have a code'), button('add', 'Add one', True)])))]
-            answers = {d['id']: d.get('status') or {} for d in maybe(tool('hearth-device-status', 'devices'), timeout=25).get('devices') or [] if d.get('id')}
+            # (a device that's asleep doesn't answer, and that takes seconds to be sure of: the page doesn't wait for it)
+            answers = {d['id']: d.get('status') or {} for d in (self.later('devices', lambda: maybe(tool('hearth-device-status', 'devices'), timeout=25)) or {}).get('devices') or [] if d.get('id')}
             rows = []
             for d in v.get('peers') or []:
                 i = d['id']
@@ -330,7 +331,7 @@ def pages(p):
                 if self.more == i:
                     rows.append(row('Games it sends start without asking', '', switch('take:' + i, d.get('alwaysAccept') is True)))
                     rows.append(row('Remove it', 'They stop seeing each other. It can be added again.', button('gone:' + i, 'Remove')))
-            phone = maybe(tool('hearth-phone', 'state'), timeout=10)
+            phone = self.later('phone', lambda: maybe(tool('hearth-phone', 'state'), timeout=10)) or {}
             for d in (phone.get('state') or {}).get('devices') or []:
                 if not d.get('paired'):
                     continue
@@ -341,8 +342,8 @@ def pages(p):
                 if self.more == i:
                     rows.append(row('Remove it', 'They stop seeing each other. It can be added again.', button('phone-gone:' + i, 'Remove')))
             out += [heading('Your devices'), card(*(rows or [row('None yet', 'Add one above. It shows up here on both.', icon='flag')]))]
-            saves = maybe(tool('hearth-link-settings', 'saves-status'), timeout=30)
-            ai = maybe(tool('hearth-ai-share', 'status'), timeout=20).get('settings') or {}
+            asked = self.later('saves', lambda: maybe(tool('hearth-link-settings', 'saves-status'), timeout=30))
+            saves, ai = asked or {}, self.later('ai', lambda: maybe(tool('hearth-ai-share', 'status'), timeout=20))
             files = 2 if s.get('filesReceive') is False else 0 if s.get('filesAsk') else 1
             holder = (saves.get('holder') or {}).get('name')
             last = (saves.get('last') or {}).get('at') if isinstance(saves.get('last'), dict) else None
@@ -352,8 +353,8 @@ def pages(p):
                 row('Files', 'They land in Downloads', choice('files', ['Ask me', 'My devices', 'Off'], files), icon='folder'),
                 row('Copy here, paste there', '', switch('clip', s.get('clipboard') is True)),
                 row('Games', 'Get one from another device instead of downloading it again', switch('games', s.get('copies') is not False)),
-                row('Saves', kept if saves.get('on') else 'Each device keeps its own', button('saves', 'See them'), switch('follow', saves.get('on') is True, bool(saves))),
-                row('This PC\'s AI', 'Your other devices may ask it', switch('ai', ai.get('on') is True), icon='ai'))]
+                row('Saves', kept if saves.get('on') else 'Looking' if asked is None else 'Each device keeps its own', button('saves', 'See them'), switch('follow', saves.get('on') is True, bool(saves))),
+                row('This PC\'s AI', 'Your other devices may ask it', switch('ai', ((ai or {}).get('settings') or {}).get('on') is True, ai is not None), icon='ai'))]
             return out
 
         def did(self, id, m):
