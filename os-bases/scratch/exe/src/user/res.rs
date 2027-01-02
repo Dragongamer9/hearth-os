@@ -234,7 +234,7 @@ pub fn icon_changed(h: usize) {
     for (n, made) in [(256, false), (128, false), (64, false), (48, false), (32, false), (16, false), (48, true)] {
         let to = home.join(format!("icons/hicolor/{n}x{n}/apps/{id}.png"));
         if to.exists() || made && any { any = true; continue }
-        let Some(p) = pic(i).and_then(|p| match &p.from { Some((m, name)) => from_group(*m, name, n, false), None => Some((*p).clone()) }) else { continue };
+        let Some(p) = pic(i).and_then(|p| match &p.from { Some((m, name)) => from_group(*m, name, n, false), None => Some(p.clone()) }) else { continue };
         // (only the sizes it really has: the desktop makes the others out of those)
         let p = if made { resized(&p, n, n) } else { p };
         if p.bits.w != n || p.bits.h != n { continue }
