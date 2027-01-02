@@ -114,12 +114,14 @@ unsafe fn handler(r: &mut Regs) {
             let mark = 0usize;
             let stack = &mark as *const usize as usize;
             NOW.with(|n| { let mut n = n.borrow_mut(); n.retain(|x| x.stack > stack); n.push(Now { stack, object, info, again: false }); });
-            // The catch is a piece of the function, and says where that goes on.
+            // The catch is a piece of the function, and says where that goes on. (while it runs it keeps its own stack where the function's was)
+            let esp = at(f.frame - 4);
             let on = call_with(at(catch + 12), f.ebp(), 0, [0; 2]);
+            put(f.frame - 4, esp);
             let again = NOW.with(|n| { let mut n = n.borrow_mut(); let a = n.iter().any(|x| x.stack == stack && x.again); n.retain(|x| x.stack > stack); a });
             let end = if info == 0 || again { 0 } else { at(info + 4) };
             if end != 0 && object != 0 { call_with(end, 0, object, [0; 2]); }
-            full(&Full { edi: 0, esi: 0, ebp: f.ebp(), ebx: 0, edx: 0, ecx: 0, eax: on, eip: on, flags: 0x202, esp: at(f.frame - 4), fx: 0 })
+            full(&Full { edi: 0, esi: 0, ebp: f.ebp(), ebx: 0, edx: 0, ecx: 0, eax: on, eip: on, flags: 0x202, esp, fx: 0 })
         }
     }
 }
