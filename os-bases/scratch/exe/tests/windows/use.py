@@ -59,6 +59,13 @@ def triangle(p, x, y, w, h):
             p.bad(f"{i} {j} of {w} x {h} is {c}")
 
 
+def until(what, wait=20):
+    end = time.time() + wait
+    while time.time() < end and not what():
+        time.sleep(0.05)
+    return what()
+
+
 class Program:
     def __init__(self, exe, *args, **env):
         self.exe, self.log = exe, open(f"{out}/{os.path.splitext(os.path.basename(exe))[0]}.txt", "w+")
@@ -518,6 +525,38 @@ def putty(h):
     p.end(0)
 
 
+def dragging(h):
+    """Things dragged out of a program, through the desktop, and into one: what's over a part of it is told all the way, and what falls arrives once."""
+    p = Program("drag.exe")
+    w = p.window("Dragging")
+    if w and p.says("ready"):
+        def go(a, b, *more):
+            said = len(p.said())
+            h(f"move {w['x'] + a[0]} {w['y'] + a[1]}", "wait 60", "down", "wait 200", *[f"move {w['x'] + a[0] + (b[0] - a[0]) * i // 10} {w['y'] + a[1] + (b[1] - a[1]) * i // 10}" for i in range(11)], "wait 250", *more)
+            return lambda *all: [x for x in all if not until(lambda: x in p.said()[said:], 5) and not p.bad(f"{x!r} is missing")]
+        file, text, note, taker, lower = (110, 45), (110, 125), (110, 205), (355, 75), (355, 190)
+        says = go(file, taker)
+        says("enter files may 3 keys 1", "over, where the mouse is")
+        if "drop" in p.said():
+            p.bad("it was let go too early")
+        shot("dragging")
+        h("up")
+        says("drop, keys 0", "file C:\\dragged \u00e9.txt with dragged", "dragged 40100 effect 1, looked 1, asked 1, button 0")
+        go(text, taker, "up")("enter text may 3", "text Dragged text, caf\u00e9^$and its second line", "dragged 40100 effect 2, looked 1, asked 1")
+        go(note, taker, "up")("enter ours may 4", "note ours alone", "dragged 40100 effect 4")
+        go(file, lower, "up")("message with 1, in the field", "file C:\\dragged \u00e9.txt with dragged", "dragged 40100 effect 1")
+        # over it and away again
+        says = go(file, taker)
+        says("enter files")
+        h(*[f"move {w['x'] + 355 - i * 24} {w['y'] + 75}" for i in range(11)], "wait 200", "up")
+        says("leave", "dragged 40101 effect 0, looked 1, asked 0")
+        sway(f"[con_id={w['id']}]", "kill")
+        p.says("revoked 0 80040100")
+        if "WRONG" in p.said():
+            p.bad("it says so itself")
+    p.end()
+
+
 def installer(h):
     """7-Zip's own installer, as its maker publishes it: it really installs, what it installed works and is in Start, and it's taken off again."""
     exe = f"{folder}/real/7z-setup.exe"
@@ -625,7 +664,7 @@ def game(h, kind, name):
 
 os.makedirs(out, exist_ok=True)
 h = Hand(1280, 800)
-for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
+for t in (lambda: first(), lambda: draw(h), parts, lambda: sketcher(h), lambda: keys(h), lambda: look(h), lambda: lists(h), lambda: puttygen(h), lambda: veil(h), lambda: putty(h), lambda: dragging(h), lambda: installer(h), lambda: game(h, "d3d11", "A game with Direct3D"), lambda: game(h, "gl", "A game with OpenGL")):
     t()
 open(f"{out}/wrong.txt", "w").write("\n".join(wrong))
 print("ALL RIGHT" if not wrong else f"{len(wrong)} WRONG")

@@ -18,6 +18,8 @@ pub fn hidden() -> bool { let m = M.lock(); m.hidden < 0 || (m.chosen && m.curso
 pub fn show_cursor(off: bool) { let (n, c) = { let m = M.lock(); (m.hidden, m.cursor) }; desk::tell(desk::Do::Cursor(if off || n < 0 { desk::Cursor::None } else { res::cursor_for(c) })); }
 pub fn cues() -> bool { M.lock().cues }
 pub fn show_cues(on: bool) { let was = std::mem::replace(&mut M.lock().cues, on); if was != on { let t = us(|u| u.active); if t != 0 { paint::spoil(t, None, false); w(t, |w| w.frame = true); } } }
+/// The mouse's buttons are let go of without a word: the desktop had them while something was dragged.
+pub fn let_go() { let mut m = M.lock(); for k in [1, 2] { m.keys[k] &= 1; } }
 pub fn held(k: u32) -> bool { M.lock().keys[k as usize & 255] & 0x80 != 0 }
 /// What was typed with the key a message is about.
 pub fn text_of(b: isize) -> String { M.lock().text.get_or_insert_with(HashMap::new).get(&((b as u32) >> 16 & 0x1ff)).cloned().unwrap_or_default() }
@@ -28,7 +30,7 @@ pub fn was_alone(k: u32) -> bool { std::mem::take(&mut M.lock().alone) == k }
 fn buttons() -> usize { let m = M.lock(); [(1, 1), (2, 2), (4, 16), (5, 32), (6, 64), (16, 4), (17, 8)].iter().filter(|x| m.keys[x.0] & 0x80 != 0).map(|x| x.1).sum() }
 
 /// Every window under a point, the front one first and the ones around it after.
-fn under(h: usize, p: Point, out: &mut Vec<usize>) {
+pub fn under(h: usize, p: Point, out: &mut Vec<usize>) {
     us(|u| {
         fn go(u: &super::User, h: usize, p: Point, out: &mut Vec<usize>) {
             let Some(w) = u.wins.get(&h) else { return };
@@ -135,7 +137,7 @@ pub unsafe fn turn(h: usize, r: Raw) {
         Raw::Button(b, down) => {
             let (vk, m, more) = match b { 0x110 => (1, WM_LBUTTONDOWN, 0), 0x111 => (2, WM_RBUTTONDOWN, 0), 0x112 => (4, WM_MBUTTONDOWN, 0), 0x113 => (5, WM_XBUTTONDOWN, 1), 0x114 => (6, WM_XBUTTONDOWN, 2), _ => return };
             { let mut k = M.lock(); k.keys[vk] = if down { 0x80 | (k.keys[vk] & 1 ^ 1) } else { k.keys[vk] & 1 }; k.alone = 0; }
-            if down { super::common::mouse_moved(true); }
+            if down { super::common::mouse_moved(true); } else { super::drop::lifted(); }
             if !super::raw::only(super::raw::MOUSE) { mouse(h, if down { m } else { m + 1 }, more); }
         }
         Raw::Wheel(by, across) => {
@@ -205,16 +207,7 @@ pub unsafe fn turn(h: usize, r: Raw) {
             paint::spoil(h, None, true);
         }
         Raw::Close => { if w(h, |w| w.style & WS_DISABLED == 0 && w.class.style & CS_NOCLOSE == 0).unwrap_or(false) { msg::post(h, WM_SYSCOMMAND, 0xf060, 0); } }
-        Raw::Files(p, files) => {
-            let Some((l, t)) = w(h, |w| (w.rect.l, w.rect.t + w.cap)) else { return };
-            let p = Point { x: l + p.0, y: t + p.1 };
-            let mut all = Vec::new();
-            under(h, p, &mut all);
-            let Some(to) = all.into_iter().find(|h| w(*h, |w| w.ex & WS_EX_ACCEPTFILES != 0).unwrap_or(false)) else { return };
-            let o = super::origin(to);
-            let id = crate::shell::drop_list(&files.iter().map(|f| path::show(f)).collect::<Vec<_>>(), Point { x: p.x - o.x, y: p.y - o.y });
-            msg::post(to, WM_DROPFILES, id, 0);
-        }
+        Raw::Drag(way) => super::drop::turn(h, way),
         Raw::Copied => super::clip::changed(),
         Raw::Colors => {
             let me = me();

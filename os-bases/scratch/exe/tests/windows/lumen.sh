@@ -3,7 +3,7 @@
 r=$1; bin=$2; out=$3; here=$(cd "$(dirname "$0")" && pwd); w=/tmp/windows; g=x86_64-w64-mingw32; mkdir -p $w/real "$out"; cd "$here"
 $g-windres sketcher.rc $w/sketcher.o && $g-gcc -O2 -mwindows -o $w/sketcher.exe sketcher.c $w/sketcher.o -lcomctl32 -lcomdlg32 -lgdi32 || exit 2
 [ -s $w/real/putty.exe ] || curl -fsSL --retry 2 -m 60 -o $w/real/putty.exe https://the.earth.li/~sgtatham/putty/latest/w64/putty.exe || { echo "putty.exe couldn't be had"; exit 2; }
-$g-gcc -O2 -w -o $w/veil.exe veil.c -lgdi32 && $g-gcc -O2 -w -mwindows -o $w/tray.exe tray.c -lgdi32 -lshell32 && $g-gcc -O2 -w -o $w/paste.exe paste.c -lgdi32 -lshell32 || exit 2
+$g-gcc -O2 -w -o $w/veil.exe veil.c -lgdi32 && $g-gcc -O2 -w -mwindows -o $w/tray.exe tray.c -lgdi32 -lshell32 && $g-gcc -O2 -w -o $w/paste.exe paste.c -lgdi32 -lshell32 && $g-gcc -O2 -w -o $w/drag.exe drag.c -lole32 -lshell32 -lgdi32 -luuid || exit 2
 # Its window to open and save, as its installer puts it into a system.
 p=/usr/share/xdg-desktop-portal; sudo mkdir -p $p/portals
 printf '[portal]\nDBusName=org.freedesktop.impl.portal.desktop.brackhorn\nInterfaces=org.freedesktop.impl.portal.FileChooser;\nUseIn=Brackhorn;\n' | sudo tee $p/portals/brackhorn.portal >/dev/null
@@ -14,4 +14,5 @@ unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME WAYLAND_DISPLA
 for i in 'River house.skt' 'Trip plan.txt' 'Costs.csv'; do echo x > "$HOME/Documents/$i"; done
 Xvfb :9 -screen 0 1920x1080x24 >/dev/null 2>&1 & x=$!; sleep 2
 timeout 420 dbus-run-session -- python3 -B "$here/lumen.py" "$r" "$w" "$out"; c=$?
+rm -rf $XDG_RUNTIME_DIR; mkdir -m 700 $XDG_RUNTIME_DIR; echo "-- dragging"; timeout 180 dbus-run-session -- python3 -B "$here/lumen-drop.py" "$r" "$w" "$out" || c=1
 kill $x; exit $c
