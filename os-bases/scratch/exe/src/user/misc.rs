@@ -205,7 +205,7 @@ win! {
     fn AnimateWindow(h: usize, ms: u32, f: u32) -> i32 { crate::user::show(h, if f & 0x10000 != 0 { 0 } else { 5 }); 1 }
     fn CloseWindow(h: usize) -> i32 { crate::user::show(h, 6); 1 }
     fn OpenIcon(h: usize) -> i32 { crate::user::show(h, 9); 1 }
-    fn IsWindow(h: usize) -> i32 { (h == DESKTOP || exists(h)) as i32 }
+    fn IsWindow(h: usize) -> i32 { (h == DESKTOP || exists(h) || crate::user::peers::who(h).is_some()) as i32 }
     fn IsWindowVisible(h: usize) -> i32 { crate::user::seen(h) as i32 }
     fn IsWindowUnicode(h: usize) -> i32 { w(h, |w| w.wide as i32).unwrap_or(0) }
     fn IsIconic(h: usize) -> i32 { w(h, |w| w.is(WS_MINIMIZE) as i32).unwrap_or(0) }
@@ -252,7 +252,7 @@ win! {
     fn EnumWindows(f: Back, with: isize) -> i32 { each(us(|u| u.tops.clone()), f, with) }
     fn EnumThreadWindows(t: u32, f: Back, with: isize) -> i32 { each(us(|u| u.tops.iter().copied().filter(|h| u.wins[h].thread == t).collect()), f, with) }
     fn EnumChildWindows(h: usize, f: Back, with: isize) -> i32 { let mut v = us(|u| { fn go(u: &crate::user::User, h: usize, out: &mut Vec<usize>) { if let Some(w) = u.wins.get(&h) { for k in &w.kids { out.push(*k); go(u, *k, out); } } } let mut v = Vec::new(); go(u, h, &mut v); v }); if h == 0 || h == DESKTOP { v = us(|u| u.tops.clone()); } each(v, f, with); 1 }
-    fn GetWindowThreadProcessId(h: usize, p: *mut u32) -> u32 { let Some(t) = w(h, |w| w.thread) else { set_error(1400); return 0 }; if !p.is_null() { *p = std::process::id(); } t }
+    fn GetWindowThreadProcessId(h: usize, p: *mut u32) -> u32 { let Some(t) = w(h, |w| w.thread) else { let Some((t, who)) = crate::user::peers::who(h) else { set_error(1400); return 0 }; if !p.is_null() { *p = who; } return t }; if !p.is_null() { *p = std::process::id(); } t }
     fn GetWindowRect(h: usize, r: *mut Rect) -> i32 { if h == DESKTOP { let s = look::screen(); *r = Rect::size(s.0, s.1); return 1 } if !exists(h) { set_error(1400); return 0 } *r = crate::user::rect_of(h); 1 }
     fn GetClientRect(h: usize, r: *mut Rect) -> i32 { if h != DESKTOP && !exists(h) { set_error(1400); return 0 } *r = crate::user::size_of(h, false); 1 }
     fn ClientToScreen(h: usize, p: *mut Point) -> i32 { let o = relative(h); (*p).x += o.x; (*p).y += o.y; 1 }

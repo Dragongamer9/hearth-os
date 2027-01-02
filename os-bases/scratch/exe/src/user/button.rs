@@ -16,6 +16,8 @@ pub unsafe fn painted(h: usize, font: usize, m: u32, fill: bool, f: impl FnOnce(
     let brush = msg::send(w(h, |w| w.parent).unwrap_or(0), m, d, h as isize) as usize;
     if fill && brush != 0 { gdi::FillRect(d, &r, brush); }
     let (s, ink) = match gdi::dc(d) { Some(c) => (c.surf(), swap(c.ink)), None => return };
+    // (formatted text can have a ground of its own, and then its letters are what can be read on it)
+    let ink = match super::rich::ground(h) { Some(c) => { s.solid(r, swap(c)); if (c & 255) * 3 + (c >> 8 & 255) * 6 + (c >> 16 & 255) > 1280 { 0 } else { 0xffffff } } None => ink };
     f(d, &s, r, ink);
     gdi::select(d, was);
     paint::EndPaint(h, &p);
