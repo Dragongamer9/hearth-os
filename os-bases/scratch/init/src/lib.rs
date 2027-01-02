@@ -17,6 +17,7 @@ pub mod files;
 pub mod gpt;
 pub mod gpu;
 pub mod graphics;
+pub mod graphics_memory;
 pub mod hardware;
 pub mod home;
 pub mod moving;

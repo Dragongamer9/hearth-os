@@ -1,0 +1,13 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_BRACKHORN_memory",
+    "type": "GLOBAL",
+    "library_path": "/usr/lib/brackhorn/memory/libbrackhorn_memory_layer.so",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "The graphics card's memory and the PC's as one pool, for games it was turned on for",
+    "enable_environment": { "BRACKHORN_GAME_MEMORY": "1" },
+    "disable_environment": { "BRACKHORN_GAME_MEMORY_OFF": "1" }
+  }
+}

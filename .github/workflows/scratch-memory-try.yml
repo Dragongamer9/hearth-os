@@ -1,0 +1,73 @@
+# The graphics card's memory and the PC's (os-bases/scratch/memory) tried on the system of a finished run (RUN), with this branch's programs put
+# over it. The kernel there was built before ublk was switched on, so that one driver is built here beside it. Nothing is published.
+name: Brackhorn OS, memory
+on:
+  push:
+    branches: ['hearth/memory-try']
+    paths: ['os-bases/scratch/memory/**', 'os-bases/scratch/init/**', 'os-bases/scratch/tests.d/77-memory.sh', '.github/workflows/scratch-memory-try.yml']
+permissions: { contents: read, actions: read }
+concurrency: { group: scratch-memory-try, cancel-in-progress: true }
+env: { RUN: "53265841553", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 musl-tools libudev-dev >/dev/null; rustup target add x86_64-unknown-linux-musl >/dev/null 2>&1
+          cat > say.sh <<'S'
+          s() { t="$1"; shift; if "$@" > l 2>&1; then return 0; fi; grep -E '^(error|warning: unused)|^ +-->|panicked|FAILED|assert|left:|right:|^error' -A7 l | head -90 | cut -c1-240 > e; [ -s e ] || tail -40 l > e; awk 'BEGIN{ORS="%0A"} {print}' e | sed "s/^/::error title=$t::/"; echo; return 1; }
+          S
+      - run: . ./say.sh; s "Memory, its own tests" cargo test --manifest-path os-bases/scratch/memory/Cargo.toml --workspace --target-dir t
+      - run: . ./say.sh; s "hearth-init, its own tests" cargo test --manifest-path os-bases/scratch/init/Cargo.toml --target-dir t
+      - run: . ./say.sh; s "hearth-sys" cargo check --manifest-path os-bases/scratch/services/hearth-sys/Cargo.toml --target-dir t
+      - run: |
+          . ./say.sh; s "Memory" cargo build --release --manifest-path os-bases/scratch/memory/Cargo.toml --workspace --target-dir t
+          s "hearth-init" cargo build --release --manifest-path os-bases/scratch/init/Cargo.toml --target x86_64-unknown-linux-musl --target-dir t
+          mkdir -p p; cp t/release/{brackhorn-memory,memory-try,libbrackhorn_memory_layer.so,libpretend_card.so} t/x86_64-unknown-linux-musl/release/{hearth-init,hearth-sleep} p/
+      - name: The layer, with the processor's own Vulkan dressed up as a card of 512 MB
+        run: |
+          mkdir -p l/vulkan/implicit_layer.d x; sed "s#/usr/lib/brackhorn/memory#$PWD/p#" os-bases/scratch/memory/layer/memory-layer.json > l/vulkan/implicit_layer.d/m.json
+          echo "{\"file_format_version\": \"1.2.0\", \"layer\": {\"name\": \"VK_LAYER_TEST_pretend\", \"type\": \"GLOBAL\", \"library_path\": \"$PWD/p/libpretend_card.so\", \"api_version\": \"1.4.0\", \"implementation_version\": \"1\", \"description\": \"x\"}}" > x/p.json
+          export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json VK_ADD_LAYER_PATH=$PWD/x VK_INSTANCE_LAYERS=VK_LAYER_TEST_pretend PRETEND_CARD_MB=512 XDG_DATA_HOME=$PWD/l
+          on='BRACKHORN_GAME_MEMORY=1 BRACKHORN_GAME_MEMORY_SET={"on":true,"sharedGb":2,"keepGb":2}'; bad=0
+          t() { local want=$1 has="$2"; shift 2; "$@" > o 2>&1; c=$?; echo "[$c] $*" | cut -c1-90 >> r; cat o >> r; [ $c = "$want" ] && grep -qE "$has" o || { bad=1; echo "^^^ WRONG: wanted $want and $has" >> r; }; }
+          t 1 'told no at' p/memory-try pool 1024
+          t 0 'got 1024 MB of 1024, told no 0 times, 0 pieces' env $on p/memory-try pool 1024
+          t 0 'late: Err' env $on p/memory-try late
+          t 0 'pretend card: 4[0-9][0-9] MB on the card' env $on p/memory-try frame
+          t 0 'pretend card: 0 MB on the card, 0 MB' env $on p/memory-try threads
+          t 1 'says it has 512 MB' env $on BRACKHORN_GAME_MEMORY_OFF=1 p/memory-try pool 1024
+          for i in 1 2 3; do t 0 speed p/memory-try speed; t 0 speed env $on p/memory-try speed; done
+          awk 'BEGIN{ORS="%0A"} {print}' r | sed 's/^/::notice title=The layer::/'; echo; exit $bad
+      - uses: actions/upload-artifact@v4
+        with: { name: programs, path: p, retention-days: 3 }
+  system:
+    needs: programs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: programs, path: p }
+      - run: SYSTEM_RUN="$RUN" os-bases/scratch/ci-system.sh out > s.log 2>&1 || { tail -30 s.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=The system::/'; exit 1; }
+      - name: This branch's programs over it, and the one driver its kernel misses
+        run: |
+          go() {
+            set -e; S=os-bases/scratch; r=out/root; v="$(cat out/kernel-version)"; chmod +x p/*
+            sudo install -m755 p/hearth-init $r/init; sudo install -m755 p/hearth-sleep p/brackhorn-memory $r/bin/
+            sudo install -Dm755 p/libbrackhorn_memory_layer.so $r/usr/lib/brackhorn/memory/libbrackhorn_memory_layer.so
+            sudo install -Dm644 $S/memory/layer/memory-layer.json $r/usr/share/vulkan/implicit_layer.d/brackhorn_memory.json
+            sudo install -Dm644 $S/memory/brackhorn-memory.rules $r/usr/share/polkit-1/rules.d/49-brackhorn-memory.rules
+            sudo install -m644 $S/services/memory-card.service $r/etc/hearth/services/; sudo install -m644 $S/programs/data/sleep.conf $r/etc/elogind/sleep.conf
+            mkdir u; curl -fsSL --retry 5 -o u/ublk_drv.c "https://raw.githubusercontent.com/gregkh/linux/v$v/drivers/block/ublk_drv.c"; echo 'obj-m := ublk_drv.o' > u/Makefile
+            make -C "$PWD/out/kernel-devel" M="$PWD/u" CC=gcc modules
+            sudo install -Dm644 u/ublk_drv.ko "$r/lib/modules/$v/kernel/drivers/block/ublk_drv.ko"; sudo depmod -b "$PWD/$r" "$v"
+          }
+          (go) > l 2>&1 || { tail -40 l | cut -c1-300 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Put over::/'; exit 1; }
+      - run: |
+          mkdir -p try/pretend; cp p/memory-try try/; cp p/libpretend_card.so try/pretend/
+          c=0; ONLY_PART=${{ matrix.part }} TRY="$PWD/try" bash os-bases/scratch/tests.d/77-memory.sh out > n.log 2>&1 || c=$?
+          tr '\r' '\n' < n.log | tail -75 | cut -c1-420 > e; awk 'BEGIN{ORS="%0A"} {print}' e | sed 's/^/::notice title=Part ${{ matrix.part }}::/'; echo; exit $c

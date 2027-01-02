@@ -19,15 +19,27 @@ fn read(p: &str) -> String {
     std::fs::read_to_string(p).unwrap_or_default().trim().to_string()
 }
 
-fn before() {
+/// What the graphics card lends the PC (../../../memory) is given back first: programs are stopped before the kernel is done with memory, and
+/// the one that answers for it is a program. False: there's no room for it, and the PC mustn't sleep.
+fn lent_back() -> bool {
+    !std::path::Path::new("/run/brackhorn/memory/card.json").exists() || std::process::Command::new("/bin/brackhorn-memory").arg("sleep").stdout(std::process::Stdio::null()).status().map_or(true, |s| s.success())
+}
+
+fn before() -> bool {
+    if !lent_back() {
+        say(Level::Error, "not going to sleep: what the graphics card lends the PC doesn't fit anywhere else");
+        return false;
+    }
     let _ = std::fs::create_dir_all("/run/hearth");
     hardware::State::system().save_lights();
     watchdog::asleep(true);
     say(Level::Info, "going to sleep");
     unsafe { libc::sync() };
+    true
 }
 
 fn after() {
+    let _ = std::fs::remove_file("/run/brackhorn/memory/asleep");
     // When it last woke up, for the power button's handlers: the press that woke it isn't a new one (hearth-buttons).
     let up = read("/proc/uptime").split_whitespace().next().unwrap_or("0").to_string();
     let _ = std::fs::write("/run/hearth-resumed.tmp", format!("{up}\n")).and_then(|()| std::fs::rename("/run/hearth-resumed.tmp", "/run/hearth-resumed"));
@@ -51,7 +63,9 @@ fn sleep(wake: Option<u64>) -> i32 {
         eprintln!("hearth-sleep: this PC can't sleep");
         return 1;
     }
-    before();
+    if !before() {
+        return 1;
+    }
     if let Some(s) = wake {
         let _ = std::fs::write("/sys/class/rtc/rtc0/wakealarm", "0");
         if let Err(e) = std::fs::write("/sys/class/rtc/rtc0/wakealarm", format!("+{s}")) {
@@ -79,10 +93,8 @@ fn sleep(wake: Option<u64>) -> i32 {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let code = match args.get(1).map(String::as_str) {
-        Some("pre") => {
-            before();
-            0
-        }
+        // (an error: logind doesn't put the PC to sleep, sleep.conf's AllowSuspendInterrupts)
+        Some("pre") => !before() as i32,
         Some("post") => {
             after();
             0

@@ -217,7 +217,7 @@ pub fn candidates(skip: &[String]) -> Vec<String> {
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
         let uevent = std::fs::read_to_string(e.path().join("uevent")).unwrap_or_default();
-        if name.starts_with("loop") || name.starts_with("ram") || name.starts_with("zram") {
+        if name.starts_with("loop") || name.starts_with("ram") || name.starts_with("zram") || name.starts_with("ublk") {
             continue;
         }
         let partition = e.path().join("partition").exists();

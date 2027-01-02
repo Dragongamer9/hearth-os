@@ -130,7 +130,7 @@ fn present() -> BTreeMap<String, String> {
     let Ok(rd) = std::fs::read_dir("/sys/class/block") else { return Default::default() };
     rd.flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())
-        .filter(|n| !n.starts_with("ram") && !n.starts_with("zram"))
+        .filter(|n| !n.starts_with("ram") && !n.starts_with("zram") && !n.starts_with("ublk"))
         .filter_map(|n| {
             let size = sysread(&n, "size");
             let back = sysread(&n, "loop/backing_file");

@@ -1,0 +1,14 @@
+# Only for the tests: makes the processor's own Vulkan (lavapipe) look like a small graphics card with memory of its own.
+[package]
+name = "pretend-card"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "pretend_card"
+crate-type = ["cdylib"]
+
+[dependencies]
+ash = { version = "0.38", default-features = false, features = ["std", "debug"] }

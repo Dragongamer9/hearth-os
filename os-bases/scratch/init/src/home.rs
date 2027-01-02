@@ -85,7 +85,7 @@ pub fn device() -> Option<String> {
 
 /// The partition with this btrfs on it.
 pub fn find(uuid: &str) -> Option<String> {
-    let mut names: Vec<String> = std::fs::read_dir("/sys/class/block").ok()?.flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !["loop", "ram", "zram", "sr"].iter().any(|p| n.starts_with(p))).collect();
+    let mut names: Vec<String> = std::fs::read_dir("/sys/class/block").ok()?.flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !["loop", "ram", "zram", "ublk", "sr"].iter().any(|p| n.starts_with(p))).collect();
     names.sort();
     names.into_iter().map(|n| format!("/dev/{n}")).find(|d| drives::read_start(d).as_deref().and_then(drives::probe).is_some_and(|f| f.kind == "btrfs" && f.id == uuid))
 }

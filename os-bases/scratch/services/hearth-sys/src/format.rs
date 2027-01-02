@@ -91,7 +91,7 @@ impl Pc {
         if hearth_init::keep::locked(&disk) {
             return Err("Hearth is running from the USB stick, so this PC's own drives can't be changed. Nothing was changed.".into());
         }
-        if ["loop", "ram", "zram", "dm-", "md", "sr"].iter().any(|p| disk.starts_with(p)) {
+        if ["loop", "ram", "zram", "ublk", "dm-", "md", "sr"].iter().any(|p| disk.starts_with(p)) {
             return Err("Only a real drive can be formatted. Nothing was changed.".into());
         }
         Ok(disk)

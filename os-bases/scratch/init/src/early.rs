@@ -400,6 +400,7 @@ pub fn confirm_when_up(entry: String, now: bool, say: impl Fn(&str) + Send + 'st
             }
         }
         gpu::came_up();
+        crate::graphics_memory::came_up(&say);
         let _ = std::fs::write("/run/log/up", "");
         for l in crate::loader::confirm(dir, &std::fs::read_to_string("/proc/cmdline").unwrap_or_default()) {
             say(&l);

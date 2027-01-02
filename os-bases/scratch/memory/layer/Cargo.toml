@@ -1,0 +1,16 @@
+[package]
+name = "brackhorn-memory-layer"
+version = "0.0.0"
+description = "The Vulkan layer that lets a game use the PC's memory once the graphics card's is nearly full"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "brackhorn_memory_layer"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ash = { version = "0.38", default-features = false, features = ["std", "debug"] }
+libc = "0.2"
+serde_json = "1"

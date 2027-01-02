@@ -1,0 +1,6 @@
+# The graphics card's spare memory as room for what doesn't fit in the PC's. Only when somebody turned it on in Memory; nothing waits for it.
+if = /data/system/memory-card.json
+after = devices, zram
+run = /bin/brackhorn-memory serve
+restart = on-failure
+stop-wait = 90

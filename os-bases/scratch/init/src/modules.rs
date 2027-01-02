@@ -266,6 +266,11 @@ impl Index {
         self.rules.blacklist.contains(name)
     }
 
+    /// One more setting for a driver, after what the files say.
+    pub fn set(&mut self, driver: &str, setting: &str) {
+        self.rules.read(&format!("options {driver} {setting}"));
+    }
+
     pub fn built_in(&self, name: &str) -> bool {
         self.builtin.contains(&name.replace('-', "_"))
     }

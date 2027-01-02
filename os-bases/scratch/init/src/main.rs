@@ -5,7 +5,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{control, crash, early, files, gpu, graphics, layout, modules, services, slots, state, watchdog};
+use hearth_init::{control, crash, early, files, gpu, graphics, graphics_memory, layout, modules, services, slots, state, watchdog};
 
 use std::ffi::CString;
 use std::io::Write;
@@ -191,10 +191,11 @@ fn drivers() {
 }
 
 fn load_drivers() {
-    let Some(ix) = modules::Index::load() else {
+    let Some(mut ix) = modules::Index::load() else {
         say("drivers: this kernel has none to load (all built in)");
         return;
     };
+    graphics_memory::hand_over(&mut ix, &say);
     let t = std::time::Instant::now();
     let r = modules::coldplug(&ix);
     // What's in this PC, for Send logs and devices/parts.
@@ -551,6 +552,10 @@ fn main() {
     unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &libc::rlimit { rlim_cur: 1024, rlim_max: 524288 }) };
     if std::process::id() != 1 {
         say("not started by the kernel (I'm not PID 1): running the checks only");
+    } else {
+        // This one's own memory is never put away on a drive: when that drive stops answering, the kernel would stop with it.
+        // (MCL_ONFAULT, 4: what it uses, as it uses it)
+        unsafe { libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE | 4) };
     }
     mount("proc", "/proc", "proc", 0);
     mount("sysfs", "/sys", "sysfs", 0);

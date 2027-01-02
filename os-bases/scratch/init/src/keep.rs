@@ -143,7 +143,7 @@ pub fn locked(name: &str) -> bool {
 
 /// Must this disk be locked?
 pub fn to_lock(disk: &str, ours: &str, installing: &str) -> bool {
-    let not_a_drive = ["loop", "ram", "zram", "sr", "fd", "nbd"].iter().any(|p| disk.starts_with(p));
+    let not_a_drive = ["loop", "ram", "zram", "ublk", "sr", "fd", "nbd"].iter().any(|p| disk.starts_with(p));
     !(not_a_drive || disk == ours || (!installing.is_empty() && disk == installing))
 }
 
@@ -461,7 +461,7 @@ fn windows_asleep() -> bool {
     let mut any = false;
     for e in std::fs::read_dir("/sys/class/block").into_iter().flatten().flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
-        if on_usb(&n) || ["loop", "ram", "zram", "sr"].iter().any(|p| n.starts_with(p)) {
+        if on_usb(&n) || ["loop", "ram", "zram", "ublk", "sr"].iter().any(|p| n.starts_with(p)) {
             continue;
         }
         let dev = format!("/dev/{n}");

@@ -48,7 +48,7 @@ pub fn found(root: &Path) -> Vec<(bool, String)> {
     for b in dir(blocks.clone()) {
         let at = blocks.join(&b);
         let gb = read(at.join("size")).parse::<u64>().unwrap_or(0) * 512 / 1_000_000_000;
-        if ["loop", "ram", "zram", "dm-", "md", "sr", "fd"].iter().any(|x| b.starts_with(x)) || gb == 0 {
+        if ["loop", "ram", "zram", "ublk", "dm-", "md", "sr", "fd"].iter().any(|x| b.starts_with(x)) || gb == 0 {
             continue;
         }
         out.push((false, format!("drive {b}: {}, {gb} GB{}", Some(read(at.join("device/model"))).filter(|m| !m.is_empty()).unwrap_or("no model".into()), if read(at.join("removable")) == "1" { ", can be taken out" } else { "" })));

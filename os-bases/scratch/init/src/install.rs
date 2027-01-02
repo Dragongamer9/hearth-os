@@ -54,7 +54,7 @@ pub(crate) fn model(disk: &str) -> String {
 
 /// Never a place to put Hearth: not a drive, or one of the small ones inside built-in storage (mmcblk0boot0, mmcblk0rpmb).
 pub(crate) fn not_a_drive(name: &str) -> bool {
-    ["loop", "ram", "zram", "sr", "dm-", "md", "fd", "mtdblock"].iter().any(|p| name.starts_with(p)) || name.contains("boot") || name.contains("rpmb")
+    ["loop", "ram", "zram", "ublk", "sr", "dm-", "md", "fd", "mtdblock"].iter().any(|p| name.starts_with(p)) || name.contains("boot") || name.contains("rpmb")
 }
 
 /// What makes a drive the same drive: what it's called, its serial number and its size. One without a serial number (many USB
