@@ -3,8 +3,8 @@
 
 use crate::{com::{self, guid, Guid, Hr}, k32, win::*};
 
-const FACTORY: Guid = guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369");
-const DEVICE1: Guid = guid("9b7e4c8f-342c-4106-a19f-4f2704f689f0");
+static FACTORY: Guid = guid("7b7166ec-21c7-44ae-b21a-c9ae321ae369");
+static DEVICE1: Guid = guid("9b7e4c8f-342c-4106-a19f-4f2704f689f0");
 
 /// A function of a .dll that's put in memory if it isn't yet.
 unsafe fn theirs(dll: &str, name: &str) -> Option<usize> { let file = com::Low::bytes(format!("{dll}.dll\0").as_bytes()); if k32::LoadLibraryA(file.at() as *const u8) == 0 { return None } com::function(dll, name) }
