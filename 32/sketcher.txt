@@ -1,0 +1,31 @@
+size 1060 630
+open
+press 500 268
+let go 500 268
+wheel -120
+char 97
+char 66
+command 120 0
+command 120 1
+command 301 3
+command 301 7
+command 301 9
+command 301 8
+command 301 1
+command 301 4
+command 302 0
+picked 401
+command 130 0
+dialog 42
+settings name=Mill notes=Two windows//A red door//and a dog color=Roof green layer=2 corner=2 green=0 secret=pass
+ended 1
+command 130 0
+dialog 42
+ended 2
+command 101 1
+answer 7
+command 140 0
+answer 2
+size 898 540
+close
+the end

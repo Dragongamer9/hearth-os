@@ -1,0 +1,3 @@
+nobody has the class {56FDF344-FD6D-11D0-958A-006097C9A090}
+C:\Windows\System32\sfc.dll isn't here
+it says: Internal error: CallSpawnServer: Unexpected response: $0.

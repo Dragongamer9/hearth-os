@@ -1,0 +1,2 @@
+nobody has the class {56FDF344-FD6D-11D0-958A-006097C9A090}
+The program asked for something our runner doesn't have yet: ComboBoxEx32 (a kind of window)

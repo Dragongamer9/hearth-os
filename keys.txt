@@ -1,0 +1,21 @@
+device 13
+device 12
+ready
+moved -244 -110 0
+moved -204 -135 0
+rang
+key 1e down
+key 1e up
+key 2a down
+held 2a yes
+key cd down
+key cd up
+key 2a up
+held 2a no
+button 0 down
+button 0 up
+button 1 down
+button 1 up
+moved -204 -135 -120
+released 0 0
+ALL RIGHT

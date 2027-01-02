@@ -1,0 +1,4 @@
+ready
+pressed
+dragged 40100 effect 1, looked 1, asked 1
+ALL RIGHT

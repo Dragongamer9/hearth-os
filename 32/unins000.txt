@@ -1,0 +1,5 @@
+it says: Are you sure you want to completely remove PuTTY and all of its components?
+C:\Windows\System32\hhctrl.ocx isn't here
+it says: Remove saved sessions and random seed file?  If you hit Yes, ALL Registry entries associated with PuTTY will be removed, as well as the random seed file. THIS PROCESS WILL DESTROY YOUR SAVED SESSIONS. (This only affects the currently logged-in user.)  If you hit No, uninstallation will proceed, but saved sessions etc will be left on the machine.
+nobody has the class {56FDF344-FD6D-11D0-958A-006097C9A090}
+it says: PuTTY was successfully removed from your computer.

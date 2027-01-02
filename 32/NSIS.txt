@@ -1,0 +1,7 @@
+C:\Windows\System32\SETUPAPI.dll isn't here
+C:\Windows\System32\APPHELP.dll isn't here
+C:\Windows\System32\PROPSYS.dll isn't here
+C:\Windows\System32\CRYPTBASE.dll isn't here
+C:\Windows\System32\OLEACC.dll isn't here
+C:\Windows\System32\CLBCATQ.dll isn't here
+C:\Windows\System32\NTMARTA.dll isn't here

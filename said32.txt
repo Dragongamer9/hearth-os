@@ -1,0 +1,22 @@
+dxvk.tgz: OK
+first: everything it asks for is here 
+draw: everything it asks for is here 
+parts: everything it asks for is here 
+files: everything it asks for is here 
+props: everything it asks for is here 
+drag: everything it asks for is here 
+sketcher: everything it asks for is here 
+puttygen needs: everything: it 
+putty needs: comdlg32: ChooseColorA ChooseFontA  | kernel32: ClearCommBreak GetCommState SetCommBreak SetCommState SetCommTimeouts 
+pageant needs: everything: it 
+7z-setup needs: everything: it 
+putty-setup needs: everything: it 
+nsis-setup needs: everything: it 
+7-Zip's shortcuts: ['C/ProgramData/Microsoft/Windows/Start Menu/Programs/7-Zip/7-Zip File Manager.lnk', 'C/ProgramData/Microsoft/Windows/Start Menu/Programs/7-Zip/7-Zip Help.lnk']
+7zFM needs: everything it asks for is here 
+putty-setup.tmp needs: comctl32 ImageList_BeginDrag comctl32 ImageList_DragEnter comctl32 ImageList_DragLeave comctl32 ImageList_DragMove comctl32 ImageList_DragShowNolock comctl32 ImageList_EndDrag comctl32 ImageList_GetDragImage comctl32 ImageList_SetDragCursorImage gdi32 AddFontResourceA gdi32 LineDDA gdi32 RemoveFontResourceA kernel32 TerminateThread kernel32 WriteProfileStringA mpr WNetCloseEnum mpr WNetEnumResourceA mpr WNetGetConnectionA mpr WNetGetUniversalNameA mpr WNetOpenEnumA ole32 CoDisconnectObject oleaut32 GetActiveObject oleaut32 LoadTypeLib oleaut32 RegisterTypeLib user32 DefFrameProcA user32 DefMDIChildProcA user32 TranslateMDISysAccel user32 WinHelpA 
+putty-setup.tmp needs: comctl32 ImageList_BeginDrag comctl32 ImageList_DragEnter comctl32 ImageList_DragLeave comctl32 ImageList_DragMove comctl32 ImageList_DragShowNolock comctl32 ImageList_EndDrag comctl32 ImageList_GetDragImage comctl32 ImageList_SetDragCursorImage gdi32 AddFontResourceA gdi32 LineDDA gdi32 RemoveFontResourceA kernel32 TerminateThread kernel32 WriteProfileStringA mpr WNetCloseEnum mpr WNetEnumResourceA mpr WNetGetConnectionA mpr WNetGetUniversalNameA mpr WNetOpenEnumA ole32 CoDisconnectObject oleaut32 GetActiveObject oleaut32 LoadTypeLib oleaut32 RegisterTypeLib user32 DefFrameProcA user32 DefMDIChildProcA user32 TranslateMDISysAccel user32 WinHelpA 
+PuTTY's shortcuts: ['C/ProgramData/Microsoft/Windows/Start Menu/Programs/PuTTY/PSFTP.lnk', 'C/ProgramData/Microsoft/Windows/Start Menu/Programs/PuTTY/Pageant.lnk', 'C/ProgramData/Microsoft/Windows/Start Menu/Programs/PuTTY/PuTTY Manual.lnk', 'C/ProgramData/Microsoft/Windows/Start Menu/Programs/PuTTY/PuTTY Web Site.lnk', 'C/ProgramData/Microsoft/Windows/Start Menu/Programs/PuTTY/PuTTY.lnk', 'C/ProgramData/Microsoft/Windows/Start Menu/Programs/PuTTY/PuTTYgen.lnk']
+NSIS' shortcuts: ['AppData/Roaming/Microsoft/Windows/Start Menu/Programs/NSIS.lnk']
+makensis needs: msvcp60 ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@ABV01@@Z msvcp60 ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBDABV?$allocator@D@1@@Z msvcp60 ??0?$basic_string@GU?$char_traits@G@std@@V?$allocator@G@2@@std@@QAE@ABV01@@Z msvcp60 ??0?$basic_string@GU?
+ALL RIGHT
