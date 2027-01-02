@@ -5,6 +5,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -49,6 +50,28 @@ class Sources(unittest.TestCase):
             sources.rows = was
         for w in sources.rows('sources/inside.list'):
             self.assertTrue(len(w) == 3 and len(w[0]) == len(w[1]) == 64, w)
+
+    def test_an_archive_packed_wrong_is_made_from_the_tag_and_only_when_its_the_recorded_one(self):
+        """GitLab sent libvdpau and grim with something else in them than what was recorded (Jan 1, 2027)."""
+        with tempfile.TemporaryDirectory() as d:
+            git = ['git', '-C', d + '/r', '-c', 'user.name=Sam', '-c', 'user.email=sam@example.invalid']
+            os.mkdir(d + '/r')
+            open(d + '/r/a.c', 'w').write('int a;')
+            for c in (['init', '-q'], ['add', '-A'], ['commit', '-qm', 'one'], ['tag', '-am', 'one', '1.5'], ['archive', '--format=tar', '--prefix=x-1.5/', '-o', d + '/was.tar', '1.5']):
+                subprocess.run(git + c, check=True)
+            f, url, was, ins = d + '/x-1.5.tar.bz2', 'https://gitlab.example.invalid/g/x/-/archive/1.5/x-1.5.tar.bz2', sources.rows, sources.sha256(d + '/was.tar')
+            open(f, 'wb').write(b'another packing')
+            self.addCleanup(setattr, sources, 'rows', was)
+            self.addCleanup(sources.FROM.clear)
+            sources.FROM['https://gitlab.example.invalid/g/x'] = d + '/r'
+            sources.rows = lambda *p: [['a' * 64, ins, 'x-1.5']] if p == ('sources/inside.list',) else was(*p)
+            self.assertFalse(sources.from_tag(url, f, 'b' * 64), 'nothing was recorded for that one')
+            self.assertTrue(sources.from_tag(url, f, 'a' * 64))
+            self.assertEqual(sources.tar_inside(f), ins)
+            sources.rows = lambda *p: [['a' * 64, 'c' * 64, 'x-1.5']] if p == ('sources/inside.list',) else was(*p)
+            open(f, 'wb').write(b'another packing')
+            self.assertFalse(sources.from_tag(url, f, 'a' * 64), 'a tag that was moved to other source')
+            self.assertEqual(open(f, 'rb').read(), b'another packing')
 
     def test_the_words_of_a_license_are_found_in_an_archive(self):
         import io

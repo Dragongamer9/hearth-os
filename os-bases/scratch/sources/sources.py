@@ -6,6 +6,7 @@
   sources.py stamp             a mark of all those lists: the licenses collected carry it, and the build stops when it isn't today's
   sources.py collect OUT       on the build machines: fetches each source, checks it, and keeps its license texts in
                                OUT/sysroot/usr/share/licenses/NAME, with LIST.txt to read. Stops for a part without one
+  sources.py take FILE URL SHA256  the same, and when it hasn't, FILE is made from the tag's own source if that's the recorded one; cbase.sh asks
   sources.py same FILE SHA256  whether a download that isn't the recorded file has the recorded source in it (inside.list); cbase.sh asks
   sources.py bundle OUT TO     the sources themselves, as they were fetched, with this repo's patches and recipes, SOURCES.txt and SHA256SUMS:
                                what goes up beside an image. Needs collect with KEEP=1 before it
@@ -24,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 import urllib.parse
 import zipfile
@@ -168,6 +170,32 @@ def same_source(f, sha):
     return tar_inside(f) in {w[1] for w in rows('sources/inside.list') if w[0] == sha}
 
 
+def from_tag(url, f, sha):
+    """GitLab's archive of a tag isn't the recorded source this time (another folder's name in it, packed twice: libvdpau and grim, Jan 1, 2027). The archive is made here
+    from the tag itself, as inside.list was, and taken only when it's that to the byte."""
+    m = re.fullmatch(r'(https://[^/]+/.+?)/-/archive/([^/]+)/([^/]+)\.tar\.(?:gz|bz2|xz)', url)
+    want = {w[1] for w in rows('sources/inside.list') if w[0] == sha}
+    if not m or not want:
+        return False
+    repo, tag, name = m.groups()
+    with tempfile.TemporaryDirectory() as d:
+        git = ['git', '-C', d, '-c', 'protocol.version=2']
+        for c in (['init', '-q'], ['fetch', '-q', '--depth', '1', FROM.get(repo, repo + '.git'), tag if re.fullmatch(r'[0-9a-f]{40}', tag) else 'refs/tags/' + tag],
+                  ['archive', '--format=tar', '--prefix=%s/' % name, '-o', os.path.join(d, 'made.tar'), 'FETCH_HEAD^{commit}']):
+            if subprocess.run(git + c, capture_output=True).returncode:
+                return False
+        if sha256(os.path.join(d, 'made.tar')) not in want:
+            return False
+        with open(os.path.join(d, 'made.tar'), 'rb') as s, open(f + '.part', 'wb') as raw, gzip.GzipFile('', 'wb', 6, raw, 0) as t:
+            shutil.copyfileobj(s, t)
+    os.rename(f + '.part', f)
+    return True
+
+
+# (a test's own place for a repository)
+FROM = {}
+
+
 def unwrap(f, sha):
     """A server packed the recorded file once more on its way here (gzip round a .tar.bz2): it's taken out of that again."""
     with open(f, 'rb') as s:
@@ -196,7 +224,7 @@ def fetch(p, to):
         for b in iter(lambda: s.read(1 << 20), b''):
             h.update(b)
     if re.fullmatch(r'[0-9a-f]{64}', p.sha) and h.hexdigest() != p.sha:
-        if not same_source(f, p.sha):
+        if not same_source(f, p.sha) and not from_tag(p.url, f, p.sha):
             with open(f, 'rb') as s:
                 raise OSError("%s %s isn't what was recorded (%s, %d bytes, starts with %r)" % (p.name, p.version, h.hexdigest(), os.path.getsize(f), s.read(8)))
         print('%s %s came packed another way: what is in it is the recorded source' % (p.name, p.version))
@@ -494,6 +522,11 @@ if __name__ == '__main__':
     elif what == 'same':
         yes = same_source(*a)
         print('%s: %s' % (os.path.basename(a[0]), 'packed another way, what is in it is the recorded source' if yes else 'not the recorded source'))
+        sys.exit(0 if yes else 1)
+    elif what == 'take':
+        f, url, sha = a
+        yes = unwrap(f, sha) or same_source(f, sha) or from_tag(url, f, sha)
+        print('%s: %s' % (os.path.basename(f), 'not as it was recorded, and its source is the recorded one' if yes else 'not the recorded source'))
         sys.exit(0 if yes else 1)
     elif what == 'bundle':
         bundle(*a)

@@ -10,3 +10,9 @@ https://github.com/syncthing/syncthing/releases/download/v2.2.0/syncthing-linux-
 https://pkgs.tailscale.com/stable/tailscale_1.106.6_amd64.tgz the Hearth Store's, got from its maker by the person's own PC when they ask for it
 https://x/t.tgz a test's pretend address
 https://example.invalid/bad.tar.gz a test's pretend address
+https://github.com/Dragongamer9/hearth-os/releases/download/developer-tools-1.0.1/developer-tools-1.0.1.tar.gz the Developer tools, got by the person's own PC when they ask for them; their parts and where each is from are in devtools/SOURCES, inside it
+https://distfiles.ariadne.space/pkgconf/pkgconf-2.3.0.tar.xz the Developer tools' (devtools/SOURCES), not the system's
+https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz the Developer tools' (devtools/SOURCES), not the system's
+https://ftpmirror.gnu.org/make/make-4.4.1.tar.gz the Developer tools' (devtools/SOURCES), not the system's
+https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz the Developer tools' (devtools/SOURCES), not the system's
+https://github.com/ninja-build/ninja/archive/refs/tags/v1.12.1.tar.gz the Developer tools' (devtools/SOURCES), not the system's
