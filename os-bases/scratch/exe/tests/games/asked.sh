@@ -25,3 +25,4 @@ curl -fsSL -m 60 -o ags-amd_ags_x64.dll https://raw.githubusercontent.com/GPUOpe
 echo "Looked at: $(ls -- *-* | tr '\n' ' ')"
 echo "Need something: $(cut -d' ' -f2 all.txt | sort | uniq -c | sort -rn | awk '{printf "%s %s, ", $2, $1}')"
 awk '{k = $3 " " $4; if (!s[k " " $1]++) {n[k]++; w[k] = w[k] " " $1}} END {for (k in n) print n[k], k, "(" substr(w[k], 2) ")"}' all.txt | sort -k1,1nr -k2,3 | awk '{printf "%s%s", (NR > 1 ? " | " : ""), $0} END {print ""}' | fold -w 3000
+
