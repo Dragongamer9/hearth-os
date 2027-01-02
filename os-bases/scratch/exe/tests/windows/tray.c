@@ -3,7 +3,7 @@
 #include <shellapi.h>
 #include <stdio.h>
 #include <string.h>
-static NOTIFYICONDATAA d; static int loud = 1, far; static HWND win;
+static NOTIFYICONDATAA d; static int loud = 1, away; static HWND win;
 static HICON picture(COLORREF c) {
     HDC s = GetDC(0), m = CreateCompatibleDC(s); HBITMAP b = CreateCompatibleBitmap(s, 32, 32), k = CreateBitmap(32, 32, 1, 1, 0); HGDIOBJ o = SelectObject(m, k); RECT r = {0, 0, 32, 32}; FillRect(m, &r, GetStockObject(WHITE_BRUSH)); SelectObject(m, GetStockObject(BLACK_BRUSH)); SelectObject(m, GetStockObject(BLACK_PEN));
     POINT p[] = {{16, 2}, {30, 30}, {2, 30}}; Polygon(m, p, 3); SelectObject(m, b); FillRect(m, &r, GetStockObject(BLACK_BRUSH)); HBRUSH h = CreateSolidBrush(c); SelectObject(m, h); Polygon(m, p, 3); SelectObject(m, o); DeleteDC(m); DeleteObject(h); ReleaseDC(0, s);
@@ -15,12 +15,12 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         printf("icon %u %lx\n", (unsigned)w, (long)l);
         if (l == WM_LBUTTONUP) { ShowWindow(h, SW_SHOW); SetForegroundWindow(h); }
         if (l == WM_RBUTTONUP) {
-            HMENU f = CreatePopupMenu(), g = CreatePopupMenu(); AppendMenuA(g, MF_STRING | (far ? 0 : MF_CHECKED), 21, "&Near"); AppendMenuA(g, MF_STRING | (far ? MF_CHECKED : 0), 22, "&Far away");
+            HMENU f = CreatePopupMenu(), g = CreatePopupMenu(); AppendMenuA(g, MF_STRING | (away ? 0 : MF_CHECKED), 21, "&Near"); AppendMenuA(g, MF_STRING | (away ? MF_CHECKED : 0), 22, "&Far away");
             AppendMenuA(f, MF_STRING, 11, "&Open the watcher"); AppendMenuA(f, MF_STRING | (loud ? MF_CHECKED : 0), 12, "Ring && blink"); AppendMenuA(f, MF_POPUP, (UINT_PTR)g, "&Where"); AppendMenuA(f, MF_STRING | MF_GRAYED, 13, "Not today"); AppendMenuA(f, MF_SEPARATOR, 0, 0); AppendMenuA(f, MF_STRING, 19, "E&xit");
             POINT p; GetCursorPos(&p); SetForegroundWindow(h); int got = TrackPopupMenu(f, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, h, 0); printf("picked %d\n", got); DestroyMenu(f);
             if (got == 12) { loud = !loud; d.uFlags = NIF_INFO; strcpy(d.szInfoTitle, "Somebody's at the door"); strcpy(d.szInfo, "It rang < 1 minute ago."); printf("note %d\n", Shell_NotifyIconA(NIM_MODIFY, &d)); }
             if (got == 11) ShowWindow(h, SW_SHOW);
-            if (got == 22) { far = 1; d.uFlags = NIF_ICON | NIF_TIP; strcpy(d.szTip, "Far away"); d.hIcon = picture(RGB(0, 200, 0)); printf("changed %d\n", Shell_NotifyIconA(NIM_MODIFY, &d)); }
+            if (got == 22) { away = 1; d.uFlags = NIF_ICON | NIF_TIP; strcpy(d.szTip, "Far away"); d.hIcon = picture(RGB(0, 200, 0)); printf("changed %d\n", Shell_NotifyIconA(NIM_MODIFY, &d)); }
             if (got == 19) DestroyWindow(h);
         }
         return 0;
