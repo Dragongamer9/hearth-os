@@ -10,6 +10,7 @@ export HOME=/tmp/held XDG_RUNTIME_DIR=/tmp/held-run LIBSEAT_BACKEND=seatd SEATD_
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME WAYLAND_DISPLAY DISPLAY; rm -rf $HOME $XDG_RUNTIME_DIR; mkdir -p $HOME/.config/brackhorn; mkdir -m 700 $XDG_RUNTIME_DIR
 printf '[input]\npointer_accel = 0.0\naccel_profile = "flat"\n' > $HOME/.config/brackhorn/config.toml
 mkdir -p $HOME/Documents; for i in 'River house.skt' 'Trip plan.txt' 'Costs.csv'; do echo x > "$HOME/Documents/$i"; done
-[ "$4" != big ] || printf '[appearance]\naccent = "#F7630C"\ndark = false\n[display.Unknown-1]\nscale = 1.5\nmode = "1920x1080"\n[display.Virtual-1]\nscale = 1.5\nmode = "1920x1080"\n' >> $HOME/.config/brackhorn/config.toml
+# (what such a screen is called differs from machine to machine)
+[ "$4" != big ] || { printf '[appearance]\naccent = "#F7630C"\ndark = false\n'; for n in Unknown-1 Unknown-2 Virtual-1 Virtual-2 Virtual-3; do printf '[display.%s]\nscale = 1.5\nmode = "1920x1080"\n' $n; done; } >> $HOME/.config/brackhorn/config.toml
 timeout 150 dbus-run-session -- python3 -B lumen-$4.py "$r" $w "$out"; c=$?
 sudo pkill seatd; exit $c
