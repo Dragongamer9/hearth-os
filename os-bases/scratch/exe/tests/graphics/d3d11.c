@@ -4,10 +4,16 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
+#include <d3dcompiler.h>
 #include "picture.h"
-#include "vs11.h"
-#include "ps11.h"
 #define OK(x) do { HRESULT r_ = (x); MUST(SUCCEEDED(r_), "gave %#lx", (unsigned long)r_); } while (0)
+
+// Its shaders from their text, as most games do: with a d3dcompiler_47.dll beside them.
+static ID3DBlob *shader(const char *what, const char *how) {
+    static char t[4096]; FILE *f = fopen("triangle.hlsl", "rb"); MUST(f); size_t n = fread(t, 1, sizeof t, f); fclose(f);
+    ID3DBlob *b = 0, *said = 0; HRESULT r = D3DCompile(t, n, "triangle.hlsl", 0, 0, what, how, 0, 0, &b, &said);
+    MUST(SUCCEEDED(r), "%#lx %s", (unsigned long)r, said ? (char *)ID3D10Blob_GetBufferPointer(said) : ""); printf("%s: %u bytes\n", how, (unsigned)ID3D10Blob_GetBufferSize(b)); fflush(stdout); return b;
+}
 
 int main(void) {
     enum { W = 320, H = 240 };
@@ -23,8 +29,9 @@ int main(void) {
     D3D11_TEXTURE2D_DESC td = {W, H, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET, 0, 0}; ID3D11Texture2D *t, *back; OK(ID3D11Device_CreateTexture2D(d, &td, 0, &t));
     td.Usage = D3D11_USAGE_STAGING; td.BindFlags = 0; td.CPUAccessFlags = D3D11_CPU_ACCESS_READ; OK(ID3D11Device_CreateTexture2D(d, &td, 0, &back));
     ID3D11RenderTargetView *rt; OK(ID3D11Device_CreateRenderTargetView(d, (ID3D11Resource *)t, 0, &rt));
-    ID3D11VertexShader *vs; ID3D11PixelShader *ps; OK(ID3D11Device_CreateVertexShader(d, vs11, sizeof vs11, 0, &vs)); OK(ID3D11Device_CreatePixelShader(d, ps11, sizeof ps11, 0, &ps));
-    D3D11_INPUT_ELEMENT_DESC il[] = {{"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0}, {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 8, D3D11_INPUT_PER_VERTEX_DATA, 0}}; ID3D11InputLayout *l; OK(ID3D11Device_CreateInputLayout(d, il, 2, vs11, sizeof vs11, &l));
+    ID3DBlob *vb_ = shader("vs", "vs_4_0"), *pb_ = shader("ps", "ps_4_0"); void *vs11 = ID3D10Blob_GetBufferPointer(vb_), *ps11 = ID3D10Blob_GetBufferPointer(pb_); SIZE_T vn = ID3D10Blob_GetBufferSize(vb_), pn = ID3D10Blob_GetBufferSize(pb_);
+    ID3D11VertexShader *vs; ID3D11PixelShader *ps; OK(ID3D11Device_CreateVertexShader(d, vs11, vn, 0, &vs)); OK(ID3D11Device_CreatePixelShader(d, ps11, pn, 0, &ps));
+    D3D11_INPUT_ELEMENT_DESC il[] = {{"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0}, {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 8, D3D11_INPUT_PER_VERTEX_DATA, 0}}; ID3D11InputLayout *l; OK(ID3D11Device_CreateInputLayout(d, il, 2, vs11, vn, &l));
     float v[3][6] = {{0, .8f, 1, 0, 0, 1}, {.8f, -.8f, 0, 1, 0, 1}, {-.8f, -.8f, 0, 0, 1, 1}}, black[4] = {0}, white[4] = {1, 1, 1, 1}, grey[4] = {.2f, .2f, .2f, 1};
     D3D11_BUFFER_DESC bd = {sizeof v, D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER}; D3D11_SUBRESOURCE_DATA sd = {v}; ID3D11Buffer *vb, *cb; OK(ID3D11Device_CreateBuffer(d, &bd, &sd, &vb));
     bd.ByteWidth = 16; bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER; sd.pSysMem = black; OK(ID3D11Device_CreateBuffer(d, &bd, &sd, &cb));
