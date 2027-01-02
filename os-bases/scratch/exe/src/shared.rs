@@ -5,7 +5,7 @@
 //! Somebody has to keep the time in it right, and a thread that does it all day long for nobody would cost power. So the page is closed until somebody looks: the
 //! processor stops them, the time is written, the page is opened (`touched`), and from then on the thread writes it every millisecond. After fifty of those it's
 //! closed again, to see whether anybody still looks. A program that waits for something costs nothing that way.
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
+use std::sync::atomic::{fence, AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
 
 use crate::win::*;
 
