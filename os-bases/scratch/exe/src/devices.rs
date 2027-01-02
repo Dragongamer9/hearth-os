@@ -53,6 +53,12 @@ win! {
         1
     }
 
+    // dbghelp: where a program's own headers are, and no names for what's in it (games ask when they write down a mistake).
+    fn ImageNtHeader(base: usize) -> usize { if base == 0 || *(base as *const u16) != 0x5a4d { set_error(err::PARAMETER); return 0 } base + *((base + 0x3c) as *const u32) as usize }
+    fn SymInitialize(h: Handle, path: usize, all: i32) -> i32 { set_error(NOT_SUPPORTED); 0 }
+    fn SymCleanup(h: Handle) -> i32 { set_error(err::HANDLE); 0 }
+    fn GetLogicalProcessorInformationEx(what: u32, to: usize, n: *mut u32) -> i32 { set_error(NOT_SUPPORTED); 0 }
+
     // Music played by the sound card itself (MIDI): no card does any more, and there's no stand-in for it yet.
     fn midiOutOpen(h: usize, n: u32, f: usize, with: usize, how: u32) -> u32 { NO_DEVICE }
     fn midiInOpen(h: usize, n: u32, f: usize, with: usize, how: u32) -> u32 { NO_DEVICE }

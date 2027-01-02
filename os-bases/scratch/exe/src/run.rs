@@ -107,6 +107,7 @@ pub unsafe fn leave(code: u32) -> ! {
 pub fn end(code: u32) -> ! {
     crate::crt::flush_all();
     crate::console::put_back();
+    crate::trace::counted();
     unsafe { libc::_exit(code as i32) }
 }
 

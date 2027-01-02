@@ -68,6 +68,9 @@ unsafe fn real(at: At, name: &CStr) -> usize {
 /// Calls Linux' own one, or gives `or` when there is none.
 macro_rules! linux { ($n:ident($($a:expr => $t:ty),*) or $or:expr) => { match real(At::$n, CStr::from_bytes_with_nul_unchecked(concat!(stringify!($n), "\0").as_bytes())) { 0 => $or, f => { let f: unsafe extern "C" fn($($t),*) -> i32 = std::mem::transmute(f); f($($a),*) } } } }
 
+/// For who looks at what's called (trace.rs). A 32 bit program is given something else for it anyway.
+fn counted(name: &str, f: usize) -> usize { if crate::trace::on() && !old::on() { crate::trace::with(name, f) } else { f } }
+
 pub fn find(name: &str) -> Option<usize> {
     if !name.starts_with("vk") { return None }
     if name == "vkCreateWin32SurfaceKHR" || name == "vkGetPhysicalDeviceWin32PresentationSupportKHR" { return mine::find(name) }
@@ -274,7 +277,7 @@ mod mine {
             let r = ask(instance, n);
             if r == 0 { return 0 }
             wide_open(at, r);
-            super::mine::find(t).unwrap_or(f)
+            counted(t, super::mine::find(t).unwrap_or(f))
         }
         fn vkGetDeviceProcAddr(device: u64, name: *const libc::c_char) -> usize {
             if name.is_null() { return 0 }
@@ -288,7 +291,8 @@ mod mine {
             let d = DEVICES.lock().unwrap();
             if WIDE[at].load(Acquire) == 0 { let w = ask(INSTANCE.load(Acquire), n); wide_open(at, if w == 0 { r } else { w }); }
             if d.len() == 1 { NOW[at].store(r, Release); }
-            n.to_str().ok().and_then(super::mine::find).unwrap_or(f)
+            let t = n.to_str().unwrap_or("");
+            counted(t, super::mine::find(t).unwrap_or(f))
         }
         fn vkEnumerateInstanceExtensionProperties(layer: u64, n: *mut u32, to: *mut Ext) -> i32 {
             let all = match instance_exts(layer) { Ok(a) => a, Err(e) => return e };
