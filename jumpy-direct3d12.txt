@@ -1,0 +1,40 @@
+nobody has the class {56FDF344-FD6D-11D0-958A-006097C9A090}
+Windows.Gaming.Input.dll isn't here
+Windows.Gaming.dll isn't here
+Windows.dll isn't here
+[2m2027-01-02T13:38:42.834234Z[0m [31mERROR[0m [2mbevy_gilrs[0m[2m:[0m Failed to start Gilrs. Error 2147746132. (0x80040154)
+warn:  CreateDXGIFactory2: Ignoring flags
+winevulkan.dll isn't here
+wineopenxr.dll isn't here
+warn:  DXGI: Found monitors not associated with any adapter, using fallback
+warn:  DXGI: Found monitors not associated with any adapter, using fallback
+warn:  DxgiFactory::QueryInterface: Unknown interface query
+warn:  41e7d1f2-a591-4f7b-a2e5-fa9c843e1c12
+wineopenxr.dll isn't here
+winevulkan.dll isn't here
+3b76:info:vkd3d_instance_apply_application_workarounds: Program name: "jumpy.exe" (hash: f5467a9711f2df08)
+3b76:info:vkd3d_instance_deduce_config_flags_from_environment: shader_cache is used, global_pipeline_cache is enforced.
+3b76:info:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+3b76:info:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 2.14.1.
+3b76:info:vkd3d_instance_init: vkd3d-proton - build: 0d66699b1b1e250.
+the sound system takes nothing: it has room for 0, 25ms until it's heard, 9600 went
+3b76:info:vkd3d_memory_info_decide_hvv_usage: Topology: UMA-like topology.
+3b76:info:vkd3d_memory_info_upload_hvv_memory_properties: Topology: HVV usage is allowed, using DEVICE_LOCAL | HOST_COHERENT for UPLOAD.
+3b76:info:vkd3d_bindless_state_get_bindless_flags: Enabling fast paths for advanced ExecuteIndirect() graphics and compute (EXT_dgc).
+3b76:info:vkd3d_bindless_state_get_bindless_flags: Device supports VK_EXT_mutable_descriptor_type.
+3b76:info:d3d12_device_determine_ray_tracing_tier: DXR support enabled.
+3b76:info:d3d12_device_determine_ray_tracing_tier: DXR 1.1 support enabled.
+3b76:info:vkd3d_pipeline_library_init_disk_cache: Remapping VKD3D_SHADER_CACHE to: vkd3d-proton.cache.
+3b76:info:vkd3d_pipeline_library_init_disk_cache: Attempting to load disk cache from: vkd3d-proton.cache.
+3b96:info:vkd3d_pipeline_library_disk_thread_main: Performing async setup of stream archive ...
+3b96:info:vkd3d_pipeline_library_disk_cache_merge: No write cache exists. No need to merge any disk caches.
+3b96:info:vkd3d_pipeline_library_disk_cache_initial_setup: Merging pipeline libraries took 0.189 ms.
+3b96:info:vkd3d_pipeline_library_disk_cache_initial_setup: Failed to map read-only cache: vkd3d-proton.cache.
+3b96:info:vkd3d_pipeline_library_disk_thread_main: Done performing async setup of stream archive.
+dxil.dll isn't here
+3b76:info:dxgi_vk_swap_chain_init: Creating swapchain (1280 x 720), BufferCount = 3.
+3b76:info:dxgi_vk_swap_chain_init_sync_objects: Enabling frame latency handles.
+3b76:info:dxgi_vk_swap_chain_init_sleep_state: Timer interval is 0.1 ms.
+warn:  DXGI: MakeWindowAssociation: Ignoring flags
+rax 1 rbx 7f7a87ed0010 rcx 1 rdx 0 rsi 0 rdi 1 r8 0 r12 7f7aa0113790 r13 8cb; 2538b10 f89a3 e7d82 15ca06b 2538b10
+jumpy.exe stopped working: it used memory at 0x1 that isn't there (0x19b91c, in our runner)

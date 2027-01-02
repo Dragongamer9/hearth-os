@@ -1,0 +1,5 @@
+nobody has the class {56FDF344-FD6D-11D0-958A-006097C9A090}
+Windows.Gaming.Input.dll isn't here
+Windows.Gaming.dll isn't here
+Windows.dll isn't here
+[2m2027-01-02T13:38:29.570890Z[0m [31mERROR[0m [2mbevy_gilrs[0m[2m:[0m Failed to start Gilrs. Error 2147746132. (0x80040154)

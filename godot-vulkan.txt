@@ -1,0 +1,8 @@
+Godot Engine v4.6.stable.official.89cea1439 - https://godotengine.org
+Failed to enable screen_keep_on.
+wintab32.dll isn't here
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+cfgmgr32.dll isn't here
+cfgmgr32.dll isn't here
+cfgmgr32.dll isn't here
+shooter.exe asked for something our runner doesn't have yet: _vsnprintf_s (msvcrt.dll)

@@ -1,0 +1,177 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+[New Thread 0x7ffff7e486c0 (LWP 15128)]
+[New Thread 0x7ffff7bff6c0 (LWP 15129)]
+[Detaching after fork from child process 15130]
+free(): invalid pointer
+
+Thread 3 "brackhorn-exe" received signal SIGABRT, Aborted.
+[Switching to Thread 0x7ffff7bff6c0 (LWP 15129)]
+__pthread_kill_implementation (no_tid=0, signo=6, threadid=<optimized out>) at ./nptl/pthread_kill.c:44
+warning: 44	./nptl/pthread_kill.c: No such file or directory
+#0  __pthread_kill_implementation (no_tid=0, signo=6, threadid=<optimized out>) at ./nptl/pthread_kill.c:44
+#1  __pthread_kill_internal (signo=6, threadid=<optimized out>) at ./nptl/pthread_kill.c:78
+#2  __GI___pthread_kill (threadid=<optimized out>, signo=signo@entry=6) at ./nptl/pthread_kill.c:89
+#3  0x00007ffff7c452ae in __GI_raise (sig=sig@entry=6) at ../sysdeps/posix/raise.c:26
+#4  0x00007ffff7c288ff in __GI_abort () at ./stdlib/abort.c:79
+#5  0x00007ffff7c297b6 in __libc_message_impl (fmt=fmt@entry=0x7ffff7dce8f0 "%s\n") at ../sysdeps/posix/libc_fatal.c:134
+#6  0x00007ffff7ca8df5 in malloc_printerr (str=str@entry=0x7ffff7dcc672 "free(): invalid pointer") at ./malloc/malloc.c:5775
+#7  0x00007ffff7cab18c in _int_free (av=<optimized out>, p=<optimized out>, have_lock=0) at ./malloc/malloc.c:4507
+#8  0x00007ffff7cadbce in __GI___libc_free (mem=0x7fffe80244b8) at ./malloc/malloc.c:3398
+#9  0x0000555555fbfc4e in brackhorn_exe::k32::LocalFree ()
+#10 0x00000001805273ee in ?? ()
+#11 0xffe44a7d70ddd34a in ?? ()
+#12 0x0000000180527322 in ?? ()
+#13 0xffe44a7d70ddd34a in ?? ()
+#14 0x0000000180527322 in ?? ()
+#15 0x00007ffff7bee210 in ?? ()
+#16 0x0000000100000002 in ?? ()
+#17 0x0000000000000000 in ?? ()
+rax            0x0                 0
+rbx            0x3b19              15129
+rcx            0x7ffff7c9e92c      140737350592812
+rdx            0x6                 6
+rsi            0x3b19              15129
+rdi            0x3b15              15125
+rbp            0x7ffff7bede60      0x7ffff7bede60
+rsp            0x7ffff7bede20      0x7ffff7bede20
+r8             0xffffffff          4294967295
+r9             0x0                 0
+r10            0x8                 8
+r11            0x246               582
+r12            0x6                 6
+r13            0x7ffff7bedfa0      140737349869472
+r14            0x16                22
+r15            0x7ffff7bedfa0      140737349869472
+rip            0x7ffff7c9e92c      0x7ffff7c9e92c <__GI___pthread_kill+284>
+eflags         0x246               [ PF ZF IF ]
+cs             0x33                51
+ss             0x2b                43
+ds             0x0                 0
+es             0x0                 0
+fs             0x0                 0
+gs             0x0                 0
+k0             0x40000001          1073741825
+k1             0x0                 0
+k2             0x1                 1
+k3             0x0                 0
+k4             0x0                 0
+k5             0x0                 0
+k6             0x0                 0
+k7             0x0                 0
+fs_base        0x7ffff7bff6c0      140737349940928
+gs_base        0x7ffff7fae000      140737353801728
+process 15125
+Mapped address spaces:
+
+          Start Addr           End Addr       Size     Offset  Perms  objfile
+          0x7ffe0000         0x7ffe1000     0x1000        0x0  ---s   /memfd:shared (deleted)
+         0x140000000        0x140001000     0x1000        0x0  r--p   
+         0x140001000        0x14000b000     0xa000        0x0  r-xp   
+         0x14000b000        0x140014000     0x9000        0x0  r--p   
+         0x140014000        0x140016000     0x2000        0x0  rw-p   
+         0x140016000        0x1400a3000    0x8d000        0x0  r--p   
+         0x180000000        0x180001000     0x1000        0x0  r--p   
+         0x180001000        0x181454000  0x1453000        0x0  r-xp   
+         0x181454000        0x181794000   0x340000        0x0  r--p   
+         0x181794000        0x1818b7000   0x123000        0x0  rw-p   
+         0x1818b7000        0x1819db000   0x124000        0x0  r--p   
+      0x555555554000     0x55555583e000   0x2ea000        0x0  r--p   /home/runner/work/hearth-os/hearth-os/os-bases/scratch/exe/target/release/brackhorn-exe
+      0x55555583e000     0x5555563b8000   0xb7a000   0x2e9000  r-xp   /home/runner/work/hearth-os/hearth-os/os-bases/scratch/exe/target/release/brackhorn-exe
+      0x5555563b8000     0x555556456000    0x9e000   0xe62000  r--p   /home/runner/work/hearth-os/hearth-os/os-bases/scratch/exe/target/release/brackhorn-exe
+      0x555556456000     0x55555645c000     0x6000   0xeff000  rw-p   /home/runner/work/hearth-os/hearth-os/os-bases/scratch/exe/target/release/brackhorn-exe
+      0x55555645c000     0x555556476000    0x1a000        0x0  rw-p   
+      0x555556476000     0x555556538000    0xc2000        0x0  rw-p   [heap]
+      0x7ffe68000000     0x7ffe70000000  0x8000000        0x0  ---p   
+      0x7ffe70000000     0x7ffe70402000   0x402000        0x0  rw-p   
+      0x7ffe70402000     0x7ffe87fff000 0x17bfd000        0x0  ---p   
+      0x7ffe88000000     0x7ffe90000000  0x8000000        0x0  ---p   
+      0x7ffe90000000     0x7ffe90400000   0x400000        0x0  rw-p   
+      0x7ffe90400000     0x7ffea7fff000 0x17bff000        0x0  ---p   
+      0x7ffea8000000     0x7ffeb0000000  0x8000000        0x0  ---p   
+      0x7ffeb0000000     0x7ffeb0400000   0x400000        0x0  rw-p   
+      0x7ffeb0400000     0x7ffec7fff000 0x17bff000        0x0  ---p   
+      0x7ffec8000000     0x7ffed0000000  0x8000000        0x0  ---p   
+      0x7ffed0000000     0x7ffed0800000   0x800000        0x0  rw-p   
+      0x7ffed0800000     0x7ffee7fff000 0x177ff000        0x0  ---p   
+      0x7ffee8000000     0x7ffef0000000  0x8000000        0x0  ---p   
+      0x7ffef0000000     0x7ffef0400000   0x400000        0x0  rw-p   
+      0x7ffef0400000     0x7fff07fff000 0x17bff000        0x0  ---p   
+      0x7fff08000000     0x7fff10000000  0x8000000        0x0  ---p   
+      0x7fff10000000     0x7fff10100000   0x100000        0x0  rw-p   
+      0x7fff10100000     0x7fff27fff000 0x17eff000        0x0  ---p   
+      0x7fff28000000     0x7fff30000000  0x8000000        0x0  ---p   
+      0x7fff30000000     0x7fff30401000   0x401000        0x0  rw-p   
+      0x7fff30401000     0x7fff47fff000 0x17bfe000        0x0  ---p   
+      0x7fff48000000     0x7fff50000000  0x8000000        0x0  ---p   
+      0x7fff50000000     0x7fff50102000   0x102000        0x0  rw-p   
+      0x7fff50102000     0x7fff67fff000 0x17efd000        0x0  ---p   
+      0x7fff68000000     0x7fff70000000  0x8000000        0x0  ---p   
+      0x7fff70000000     0x7fff70102000   0x102000        0x0  rw-p   
+      0x7fff70102000     0x7fff87fff000 0x17efd000        0x0  ---p   
+      0x7fff88000000     0x7fff90000000  0x8000000        0x0  ---p   
+      0x7fff90000000     0x7fff90102000   0x102000        0x0  rw-p   
+      0x7fff90102000     0x7fffa7fff000 0x17efd000        0x0  ---p   
+      0x7fffa8000000     0x7fffb0000000  0x8000000        0x0  ---p   
+      0x7fffb0000000     0x7fffb0102000   0x102000        0x0  rw-p   
+      0x7fffb0102000     0x7fffc7fff000 0x17efd000        0x0  ---p   
+      0x7fffc8000000     0x7fffd0000000  0x8000000        0x0  ---p   
+      0x7fffd0000000     0x7fffd0100000   0x100000        0x0  rw-p   
+      0x7fffd0100000     0x7fffe7fff000 0x17eff000        0x0  ---p   
+      0x7fffe8000000     0x7fffe80be000    0xbe000        0x0  rw-p   
+      0x7fffe80be000     0x7fffec000000  0x3f42000        0x0  ---p   
+      0x7fffefca0000     0x7ffff0021000   0x381000        0x0  rw-p   
+      0x7ffff0021000     0x7ffff4000000  0x3fdf000        0x0  ---p   
+      0x7ffff4009000     0x7ffff4089000    0x80000        0x0  rw-p   
+      0x7ffff732b000     0x7ffff735b000    0x30000        0x0  rw-p   
+      0x7ffff73f0000     0x7ffff73f1000     0x1000        0x0  ---p   
+      0x7ffff73f1000     0x7ffff73f2000     0x1000        0x0  rw-p   
+      0x7ffff73f2000     0x7ffff73f3000     0x1000        0x0  ---p   
+      0x7ffff73ff000     0x7ffff7400000     0x1000        0x0  ---p   
+      0x7ffff7400000     0x7ffff7c00000   0x800000        0x0  rw-p   
+      0x7ffff7c00000     0x7ffff7c28000    0x28000        0x0  r--p   /usr/lib/x86_64-linux-gnu/libc.so.6
+      0x7ffff7c28000     0x7ffff7db0000   0x188000    0x28000  r-xp   /usr/lib/x86_64-linux-gnu/libc.so.6
+      0x7ffff7db0000     0x7ffff7dff000    0x4f000   0x1b0000  r--p   /usr/lib/x86_64-linux-gnu/libc.so.6
+      0x7ffff7dff000     0x7ffff7e03000     0x4000   0x1fe000  r--p   /usr/lib/x86_64-linux-gnu/libc.so.6
+      0x7ffff7e03000     0x7ffff7e05000     0x2000   0x202000  rw-p   /usr/lib/x86_64-linux-gnu/libc.so.6
+      0x7ffff7e05000     0x7ffff7e12000     0xd000        0x0  rw-p   
+      0x7ffff7e13000     0x7ffff7e15000     0x2000        0x0  rw-p   
+      0x7ffff7e15000     0x7ffff7e25000    0x10000        0x0  r-xp   
+      0x7ffff7e25000     0x7ffff7e38000    0x13000        0x0  rw-p   
+      0x7ffff7e38000     0x7ffff7e39000     0x1000        0x0  ---p   
+      0x7ffff7e39000     0x7ffff7e49000    0x10000        0x0  rw-p   
+      0x7ffff7e49000     0x7ffff7e4e000     0x5000        0x0  rw-p   
+      0x7ffff7e4e000     0x7ffff7e5e000    0x10000        0x0  r--p   /usr/lib/x86_64-linux-gnu/libm.so.6
+      0x7ffff7e5e000     0x7ffff7edd000    0x7f000    0x10000  r-xp   /usr/lib/x86_64-linux-gnu/libm.so.6
+      0x7ffff7edd000     0x7ffff7f35000    0x58000    0x8f000  r--p   /usr/lib/x86_64-linux-gnu/libm.so.6
+      0x7ffff7f35000     0x7ffff7f36000     0x1000    0xe7000  r--p   /usr/lib/x86_64-linux-gnu/libm.so.6
+      0x7ffff7f36000     0x7ffff7f37000     0x1000    0xe8000  rw-p   /usr/lib/x86_64-linux-gnu/libm.so.6
+      0x7ffff7f37000     0x7ffff7f3b000     0x4000        0x0  r--p   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+      0x7ffff7f3b000     0x7ffff7f5f000    0x24000     0x4000  r-xp   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+      0x7ffff7f5f000     0x7ffff7f63000     0x4000    0x28000  r--p   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+      0x7ffff7f63000     0x7ffff7f64000     0x1000    0x2b000  r--p   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+      0x7ffff7f64000     0x7ffff7f65000     0x1000    0x2c000  rw-p   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+      0x7ffff7f65000     0x7ffff7f6a000     0x5000        0x0  r--p   /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0
+      0x7ffff7f6a000     0x7ffff7f8a000    0x20000     0x5000  r-xp   /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0
+      0x7ffff7f8a000     0x7ffff7fab000    0x21000    0x25000  r--p   /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0
+      0x7ffff7fab000     0x7ffff7fad000     0x2000    0x45000  r--p   /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0
+      0x7ffff7fad000     0x7ffff7fae000     0x1000    0x47000  rw-p   /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0
+      0x7ffff7fae000     0x7ffff7fb1000     0x3000        0x0  rw-p   
+      0x7ffff7fb1000     0x7ffff7fb2000     0x1000        0x0  ---p   
+      0x7ffff7fb2000     0x7ffff7fb4000     0x2000        0x0  rw-p   
+      0x7ffff7fb4000     0x7ffff7fb5000     0x1000        0x0  ---p   
+      0x7ffff7fb5000     0x7ffff7fb7000     0x2000        0x0  rw-p   
+      0x7ffff7fb7000     0x7ffff7fb8000     0x1000        0x0  rw-s   /memfd:shared (deleted)
+      0x7ffff7fb8000     0x7ffff7fb9000     0x1000        0x0  ---p   
+      0x7ffff7fb9000     0x7ffff7fbb000     0x2000        0x0  rw-p   
+      0x7ffff7fbb000     0x7ffff7fbd000     0x2000        0x0  rw-p   
+      0x7ffff7fbd000     0x7ffff7fc1000     0x4000        0x0  r--p   [vvar]
+      0x7ffff7fc1000     0x7ffff7fc3000     0x2000        0x0  r--p   [vvar_vclock]
+      0x7ffff7fc3000     0x7ffff7fc5000     0x2000        0x0  r-xp   [vdso]
+      0x7ffff7fc5000     0x7ffff7fc6000     0x1000        0x0  r--p   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+      0x7ffff7fc6000     0x7ffff7ff1000    0x2b000     0x1000  r-xp   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+      0x7ffff7ff1000     0x7ffff7ffb000     0xa000    0x2c000  r--p   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+      0x7ffff7ffb000     0x7ffff7ffd000     0x2000    0x36000  r--p   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+      0x7ffff7ffd000     0x7ffff7fff000     0x2000    0x38000  rw-p   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+      0x7ffffffdd000     0x7ffffffff000    0x22000        0x0  rw-p   [stack]
+  0xffffffffff600000 0xffffffffff601000     0x1000        0x0  --xp   [vsyscall]
