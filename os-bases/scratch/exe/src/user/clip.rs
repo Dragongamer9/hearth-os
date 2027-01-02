@@ -20,6 +20,12 @@ pub fn bytes(mime: &str) -> Vec<u8> {
         let Some(b) = C.lock().all.iter().find(|x| x.0 == FILES).and_then(|x| x.1.clone()) else { return Vec::new() };
         return unsafe { shell::dropped(b.as_ptr() as usize) }.iter().map(|f| format!("file://{}\r\n", said(&path::real(f)))).collect::<String>().into_bytes()
     }
+    if mime == "image/png" {
+        // (some programs give one themselves, by that name: it may be see-through, which the other kind can't be)
+        if let Some(b) = { let n = registered("PNG"); C.lock().all.iter().find(|x| x.0 == n).and_then(|x| x.1.clone()) } { return b }
+        let Some(b) = C.lock().all.iter().find(|x| x.0 == DIB).and_then(|x| x.1.clone()) else { return Vec::new() };
+        return unsafe { gdi::info(b.as_ptr()).filter(|i| i.len <= b.len()).and_then(|i| i.bits(b.as_ptr() as usize + i.len)).map(|p| as_png(&p)) }.unwrap_or_default()
+    }
     if mime == "image/bmp" {
         let Some(b) = C.lock().all.iter().find(|x| x.0 == DIB).and_then(|x| x.1.clone()) else { return Vec::new() };
         let Some(i) = (unsafe { gdi::info(b.as_ptr()) }) else { return Vec::new() };
@@ -29,6 +35,21 @@ pub fn bytes(mime: &str) -> Vec<u8> {
         return v
     }
     own_text().unwrap_or_default().replace("\r\n", "\n").into_bytes()
+}
+fn as_png(b: &gdi::draw::Bits) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut e = png::Encoder::new(&mut out, b.w as u32, b.h as u32);
+    e.set_color(png::ColorType::Rgb);
+    e.set_depth(png::BitDepth::Eight);
+    let dots: Vec<u8> = (0..b.h).flat_map(|y| (0..b.w).flat_map(move |x| { let p = b.get(x, y); [(p >> 16) as u8, (p >> 8) as u8, p as u8] })).collect();
+    let _ = e.write_header().and_then(|mut w| w.write_image_data(&dots));
+    out
+}
+/// A picture of somebody else's as Windows programs take one. What's see-through in it lies on white: this kind knows nothing of that.
+fn from_png(d: &[u8]) -> Option<Vec<u8>> {
+    let b = res::picture(d)?;
+    for y in 0..b.h { for p in b.line(y, 0, b.w) { let white = 255 - (*p >> 24); let c = |s: u32| ((*p >> s & 255) + white).min(255); *p = 0xff00_0000 | c(16) << 16 | c(8) << 8 | c(0); } }
+    Some(gdi::packed(&b))
 }
 /// A path the way such a list has it: everything that isn't plain as %20.
 fn said(p: &std::path::Path) -> String { use std::os::unix::ffi::OsStrExt; p.as_os_str().as_bytes().iter().map(|b| if b.is_ascii_alphanumeric() || b"/-._~".contains(b) { (*b as char).to_string() } else { format!("%{b:02X}") }).collect() }
@@ -47,6 +68,7 @@ fn offer() {
     let mut names: Vec<String> = Vec::new();
     if all.iter().any(|f| matches!(*f, WIDE | TEXT | OEM)) { names.extend(TEXTS.iter().map(|t| t.to_string())); }
     if all.contains(&FILES) { names.push("text/uri-list".into()); }
+    if all.contains(&DIB) || all.contains(&registered("PNG")) { names.push("image/png".into()); }
     if all.contains(&DIB) { names.push("image/bmp".into()); }
     desk::OURS.store(true, SeqCst);
     desk::COPIED.fetch_add(1, SeqCst);
@@ -64,7 +86,7 @@ fn render(f: u32) { let (o, want) = { let c = C.lock(); (c.owner, c.all.iter().a
 
 /// Every kind there is now.
 fn formats() -> Vec<u32> {
-    let mut v: Vec<u32> = if ours() { C.lock().all.iter().map(|x| x.0).collect() } else { let mut v = Vec::new(); if theirs(TEXTS).is_some() { v.push(WIDE); } if theirs(&["text/uri-list"]).is_some() { v.push(FILES); } if theirs(&["image/bmp"]).is_some() { v.push(DIB); } v };
+    let mut v: Vec<u32> = if ours() { C.lock().all.iter().map(|x| x.0).collect() } else { let mut v = Vec::new(); if theirs(TEXTS).is_some() { v.push(WIDE); } if theirs(&["text/uri-list"]).is_some() { v.push(FILES); } if theirs(&["image/png"]).is_some() { v.push(registered("PNG")); } if theirs(&["image/bmp", "image/png"]).is_some() { v.push(DIB); } v };
     // (one text is as good as another, and so is a picture)
     for (a, b) in [(WIDE, TEXT), (WIDE, OEM), (TEXT, WIDE), (TEXT, OEM), (DIB, PICTURE), (DIB5, DIB)] { if v.contains(&a) && !v.contains(&b) { v.push(b); } }
     v
@@ -84,7 +106,11 @@ unsafe fn data(f: u32) -> usize {
         let b = C.lock().all.iter().find(|x| x.0 == f).and_then(|x| x.1.clone());
         b.map_or(0, |b| res::heap_copy(&b))
     } else if f == FILES { theirs(&["text/uri-list"]).and_then(pasted).map_or(0, |b| shell::drop_list(&desk::from_list(&String::from_utf8_lossy(&b)).iter().map(|p| path::show(p)).collect::<Vec<_>>(), Default::default())) }
-    else if f == DIB { theirs(&["image/bmp"]).and_then(pasted).filter(|b| b.len() > 54 && b.starts_with(b"BM")).map_or(0, |b| res::heap_copy(&b[14..])) }
+    else if f == DIB {
+        let bmp = theirs(&["image/bmp"]).and_then(pasted).filter(|b| b.len() > 54 && b.starts_with(b"BM")).map(|b| b[14..].to_vec());
+        bmp.or_else(|| from_png(&theirs(&["image/png"]).and_then(pasted)?)).map_or(0, |b| res::heap_copy(&b))
+    }
+    else if f == registered("PNG") { theirs(&["image/png"]).and_then(pasted).map_or(0, |b| res::heap_copy(&b)) }
     else { 0 };
     if h != 0 { C.lock().given.push((f, h)); }
     h
@@ -126,4 +152,20 @@ win! {
     fn RegisterClipboardFormatA(n: *const u8) -> u32 { registered(&narrow(n)) }
     fn GetClipboardFormatNameW(f: u32, to: *mut u16, n: i32) -> i32 { let t = C.lock().names.get(f.wrapping_sub(0xc100) as usize).cloned(); match t { Some(t) => convert::put_most(&crate::win::w(&t), to, n.max(0) as usize, true) as i32, None => 0 } }
     fn GetClipboardFormatNameA(f: u32, to: *mut u8, n: i32) -> i32 { let t = C.lock().names.get(f.wrapping_sub(0xc100) as usize).cloned(); match t { Some(t) => convert::put_most(t.as_bytes(), to, n.max(0) as usize, true) as i32, None => 0 } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_goes_out_and_comes_back() {
+        let b = gdi::draw::Bits::screen(3, 2);
+        b.line(0, 0, 3).copy_from_slice(&[0xff0000, 0x00ff00, 0x0000ff]);
+        b.line(1, 0, 3).copy_from_slice(&[0x102030, 0xffffff, 0]);
+        let d = from_png(&as_png(&b)).unwrap();
+        let back = unsafe { let i = gdi::info(d.as_ptr()).unwrap(); i.bits(d.as_ptr() as usize + i.len).unwrap() };
+        assert_eq!((back.w, back.h), (3, 2));
+        for y in 0..2 { for x in 0..3 { assert_eq!(back.get(x, y) & 0xffffff, b.get(x, y) & 0xffffff, "{x} {y}"); } }
+    }
 }
