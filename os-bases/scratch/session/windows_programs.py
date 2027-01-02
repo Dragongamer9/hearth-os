@@ -105,7 +105,7 @@ if check('the Sketcher opens', pc.until('grep -qx open %s/sketcher.log' % ROOMS,
     time.sleep(1)
     shot('3-dialog')
     check('its second window is there', pc.shows('River blue', 'Brick red', 'Layer', 'A red door'), pc.words)
-    pc.key('tab', 'esc')
+    pc.key('esc')
     says('sketcher', 'ended 2')
     pc.key('alt-f4')
     says('sketcher', 'the end')

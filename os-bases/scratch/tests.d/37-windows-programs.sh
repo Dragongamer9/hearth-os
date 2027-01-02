@@ -18,9 +18,11 @@ g=x86_64-w64-mingw32
 ( cd "$here/exe/tests/windows" && $g-windres sketcher.rc "$w/sketcher.o" && $g-gcc -O2 -mwindows -o "$w/d/sketcher.exe" sketcher.c "$w/sketcher.o" -lcomctl32 -lcomdlg32 -lgdi32 ) \
   && $g-gcc -O2 -mwindows -o "$w/d/goes-on.exe" "$here/session/windows/goes-on.c" || { echo "WRONG: the test's own programs couldn't be made"; exit 1; }
 truncate -s 32M windows.two; mkfs.ext4 -q -F -d "$w/d" windows.two || exit 1
-mkdir -p pages; DATA_MIB=4096 "$here/disk.sh" "$out" windows.img 'good=a' empty || exit 1
+# (the other tests' drives leave the built-in Proton out: this one needs it)
+mksquashfs "$out/root" windows.sqfs -all-root -comp zstd -Xcompression-level 3 -noappend -quiet -wildcards -e 'usr/share/hearth/layers/*' || exit 1
+mkdir -p pages; SYSTEM="$PWD/windows.sqfs" DATA_MIB=4096 "$here/disk.sh" "$out" windows.img 'good=a' empty || exit 1
 at=$((2048 * 512)); mcopy -n -i "windows.img@@$at" ::/hearth/a/cmdline windows.cmd || exit 1
 sed 's/hearth.test=1//; s/$/ hearth.test.shell=ttyS1/' windows.cmd | tr -d '\n' > windows.new && mcopy -o -i "windows.img@@$at" windows.new ::/hearth/a/cmdline || exit 1
 cp /usr/share/OVMF/OVMF_VARS_4M.fd windows.vars
 timeout 2400 python3 "$here/session/windows_programs.py" windows.img windows.vars windows.two; c=$?
-rm -f windows.img windows.vars windows.two windows.cmd windows.new qmp.sock; exit $c
+rm -f windows.img windows.vars windows.two windows.cmd windows.new windows.sqfs qmp.sock; exit $c
