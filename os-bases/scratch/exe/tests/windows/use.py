@@ -251,7 +251,7 @@ def keys(h):
 def look(h):
     """Looking around in a game: the mouse goes far beyond the screen, and its pointer nowhere. Each way games do it."""
     for way in ("raw", "middle", "direct", "only"):
-        p = Program("look.exe", way)
+        p = Program("look.exe", way, **({"WAYLAND_DEBUG": "client"} if way == "raw" else {}))
         w = p.window("Looking around")
         if not w:
             p.p.kill()
@@ -282,6 +282,7 @@ def look(h):
         if "WRONG" in p.said():
             p.bad("it found something wrong")
         p.end(77)
+        os.rename(p.log.name, f"{out}/look-{way}.txt")
     p = Program("look.exe", "box")
     w = p.window("Looking around")
     if not w:

@@ -27,6 +27,7 @@ client.focused #19191b #19191b #ececee #19191b #303032
 client.unfocused #19191b #19191b #a3a3a8 #19191b #303032
 for_window [app_id=".*"] floating enable
 focus_follows_mouse no
+seat * pointer_constraint enable
 C
 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman sway -c $w/sway.conf > "$out/sway.txt" 2>&1 & s=$!
 for i in $(seq 50); do export SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.*.sock 2>/dev/null | head -1); [ -n "$SWAYSOCK" ] && swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0.1; done
