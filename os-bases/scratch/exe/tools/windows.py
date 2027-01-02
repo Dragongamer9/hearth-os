@@ -35,6 +35,8 @@ DIDEVICEOBJECTINSTANCEA DIDEVICEOBJECTINSTANCEW DIDEVICEINSTANCEA DIDEVICEINSTAN
 DIDEVICEINSTANCE_DX3W DIDATAFORMAT DIOBJECTDATAFORMAT DIDEVICEOBJECTDATA DIPROPHEADER DIPROPDWORD DIPROPRANGE DIPROPPOINTER DIPROPSTRING
 XINPUT_GAMEPAD XINPUT_STATE XINPUT_VIBRATION XINPUT_CAPABILITIES XINPUT_BATTERY_INFORMATION XINPUT_KEYSTROKE SAFEARRAYBOUND SAFEARRAY MULTI_QI D3DKMT_CREATEDCFROMMEMORY D3DKMT_DESTROYDCFROMMEMORY
 RAWINPUT RAWINPUTHEADER RAWMOUSE RAWMOUSE_0_0 RAWKEYBOARD RAWINPUTDEVICE RAWINPUTDEVICELIST RID_DEVICE_INFO
+NMHDR LVITEMW LVCOLUMNW LVFINDINFOW LVHITTESTINFO NMLISTVIEW NMITEMACTIVATE NMCUSTOMDRAW NMLVCUSTOMDRAW NMLVDISPINFOW NMLVCACHEHINT NMLVFINDITEMW NMLVODSTATECHANGE HDITEMW HDLAYOUT HDHITTESTINFO NMHEADERW
+TCITEMW TCHITTESTINFO TBBUTTON TBBUTTONINFOW TBADDBITMAP NMTOOLBARW NMTBGETINFOTIPW NMTBDISPINFOW NMTBHOTITEM NMTBCUSTOMDRAW TBMETRICS NMTTDISPINFOW NMMOUSE
 PROCESSENTRY32 PROCESSENTRY32W OVERLAPPED OVERLAPPED_ENTRY SECURITY_ATTRIBUTES SECURITY_DESCRIPTOR TOKEN_USER TOKEN_GROUPS TOKEN_PRIVILEGES SID_AND_ATTRIBUTES LUID_AND_ATTRIBUTES ACL ACCESS_ALLOWED_ACE SID
 WSADATA ADDRINFOA ADDRINFOW HOSTENT FD_SET WSABUF WSAPOLLFD LINGER WSANETWORKEVENTS SOCKADDR_IN SOCKADDR_IN6
 TIME_ZONE_INFORMATION DYNAMIC_TIME_ZONE_INFORMATION INPUT_RECORD KEY_EVENT_RECORD MOUSE_EVENT_RECORD CONSOLE_SCREEN_BUFFER_INFO CONSOLE_CURSOR_INFO CHAR_INFO
@@ -161,7 +163,7 @@ def layout(n, long):
         raise SystemExit('no layout of ' + n)
     packed = re.search(r'packed\((\d+)\)', m.group(1))
     most, at, big, out = int(packed.group(1)) if packed else 99, 0, 1, []
-    for f, t in re.findall(r'^\s*pub (\w+): (.+?),$', m.group(3), re.M):
+    for f, t in re.findall(r'^\s*pub (?:r#)?(\w+): (.+?),$', m.group(3), re.M):
         s, a = size(t, long)
         a = min(a, most)
         big = max(big, a)
@@ -198,7 +200,7 @@ def split(t):
 def functions(n):
     body = re.search(r'pub struct %s_Vtbl \{\n(.*?)\n\}' % n, ALL, re.S).group(1)
     out = []
-    for f, t in re.findall(r'^\s*pub (\w+): (.+?),$', body, re.M):
+    for f, t in re.findall(r'^\s*pub (?:r#)?(\w+): (.+?),$', body, re.M):
         if f == 'base__':
             b = last(t)[:-5]
             out += [] if b == 'IUnknown' else functions(b)
@@ -265,5 +267,20 @@ for s in STRUCTS:
         continue
     print('    ("%s", %d, %d, &[%s]),' % (s, a, b, ', '.join('("%s", %d, %d)' % (f, p, dict(y)[f]) for f, p in x)))
 print('];')
+# The controls' own numbers: everything Microsoft's names begin with one of these. All of them as 32 bits: a notice's number is one below 0.
+UI = '''LVS_ LVIF_ LVIS_ LVCF_ LVCFMT_ LVNI_ LVHT_ LVIR_ LVSIL_ LVSCW_ LVSICF_ LVFI_ LVN_ LVM_ LV_VIEW_ HDS_ HDI_ HDF_ HHT_ HDN_ HDM_ TCS_ TCIF_ TCIS_ TCHT_ TCN_ TCM_ TBSTYLE_ BTNS_ TBSTATE_ TBIF_ TBN_
+TB_ TBIMHT_ TBDDRET_ TBMF_ HICF_ NM_ CDDS_ CDRF_ CDIS_ CCS_ IDB_ STD_ VIEW_ HIST_ TTN_ TTM_ TTF_ I_'''.split()
+print('\n/// The numbers of the parts of windows (comctl32).\npub mod ui {')
+seen = set()
+for p in UI:
+    for c, v in re.findall(r'pub const (%s\w*): \w+(?:::\w+)* = (?:\w+\()?(-?\w+?)(?:_[iu]32 as _)?\)?;' % p, TEXT['UI/Controls']):
+        try:
+            n = int(v, 0) & 0xffffffff
+        except ValueError:
+            continue
+        if c not in seen:
+            print('    pub const %s: u32 = %s;' % (c, n))
+        seen.add(c)
+print('}')
 if bad:
     print('missing: ' + ', '.join(bad), file=sys.stderr)

@@ -2,7 +2,7 @@
 # run.sh RUNNER HAND OUT [32]   makes the programs (for 32 bit Windows when that's said), starts a desktop without a screen and uses them on it
 r=$1; hand=$2; out=$3; here=$(cd "$(dirname "$0")" && pwd); w=/tmp/windows$4; mkdir -p $w "$out"; g=x86_64-w64-mingw32; x=x64; site=w64; [ "$4" != 32 ] || { g=i686-w64-mingw32; x=x32; site=w32; }; cd "$here"
 $g-gcc -O2 -o $w/first.exe first.c -lgdi32 && $g-gcc -O2 -o $w/draw.exe draw.c -lgdi32 -lmsimg32 && $g-gcc -O2 -o $w/parts.exe parts.c -lcomctl32 -lgdi32 && $g-gcc -O2 -o $w/files.exe files.c -lcomctl32 -lshell32 -lgdi32 && $g-gcc -O2 -o $w/drag.exe drag.c -lole32 -lshell32 -luuid && $g-windres sketcher.rc $w/sketcher.o && $g-gcc -O2 -mwindows -o $w/sketcher.exe sketcher.c $w/sketcher.o -lcomctl32 -lcomdlg32 -lgdi32 || exit 2
-python3 -I ../graphics/shaders.py $w/shaders.h && $g-gcc -O2 -w -I$w -o $w/game.exe game.c -ld3d11 -ldxgi -lopengl32 -lgdi32 && $g-gcc -O2 -mwindows -o $w/keys.exe keys.c -ldinput8 -ldxguid && $g-gcc -O2 -mwindows -o $w/look.exe look.c -ldinput8 -ldxguid || exit 2
+python3 -I ../graphics/shaders.py $w/shaders.h && $g-gcc -O2 -w -I$w -o $w/game.exe game.c -ld3d11 -ldxgi -lopengl32 -lgdi32 && $g-gcc -O2 -mwindows -o $w/keys.exe keys.c -ldinput8 -ldxguid && $g-gcc -O2 -mwindows -o $w/look.exe look.c -ldinput8 -ldxguid && $g-gcc -O2 -w -o $w/lists.exe lists.c -lcomctl32 -lgdi32 || exit 2
 # DXVK's finished .dlls (zlib license), unchanged, as in the graphics job.
 mkdir -p $w/dlls; ( cd $w && curl -fsSL --retry 3 -o dxvk.tgz https://github.com/doitsujin/dxvk/releases/download/v2.5.3/dxvk-2.5.3.tar.gz && echo "d8e6ef7d1168095165e1f8a98c7d5a4485b080467bb573d2a9ef3e3d79ea1eb8  dxvk.tgz" | sha256sum -c && tar xzf dxvk.tgz && cp dxvk-*/$x/*.dll dlls/ ) || exit 2
 for p in first draw parts files drag sketcher; do echo "$p: $($r --can $w/$p.exe | tr '\n' ' ')"; done
@@ -39,7 +39,7 @@ C
 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman sway -c $w/sway.conf > "$out/sway.txt" 2>&1 & s=$!
 for i in $(seq 50); do export SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.*.sock 2>/dev/null | head -1); [ -n "$SWAYSOCK" ] && swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0.1; done
 export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep '^wayland-[0-9]*$' | head -1)
-timeout 600 python3 use.py "$r" "$hand" $w "$out"; c=$?
+timeout 800 python3 use.py "$r" "$hand" $w "$out"; c=$?
 kill $s
 # What a program was doing when it stopped, in the machine's words.
 for t in "$out"/*.txt; do x=$(grep -o '([^ ()]*\.exe+0x[0-9a-f]*)' "$t" | head -1 | tr -d '()'); [ -n "$x" ] || continue; f=$(find $w -name "${x%+*}" | head -1); b=$(objdump -p "$f" | awk '/^ImageBase/ {print $2}'); a=$((16#$b + ${x#*+})); echo "$x:"; objdump -d -M intel --start-address=$((a - 200)) --stop-address=$((a + 40)) "$f" | tail -n +7; done

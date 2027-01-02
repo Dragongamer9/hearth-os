@@ -7,6 +7,10 @@ pub fn register() {
     ours("msctls_statusbar32", CS_HREDRAW | CS_VREDRAW, status as *const () as usize, 8, 0, 32512);
     ours("msctls_progress32", CS_HREDRAW | CS_VREDRAW, progress as *const () as usize, 8, 0, 32512);
     ours("SysTreeView32", CS_HREDRAW | CS_VREDRAW, super::tree::tree as *const () as usize, 8, 0, 32512);
+    ours("SysHeader32", CS_HREDRAW | CS_VREDRAW, super::header::header as *const () as usize, 8, 0, 32512);
+    ours("SysListView32", CS_HREDRAW | CS_VREDRAW, super::listview::list as *const () as usize, 8, 0, 32512);
+    ours("SysTabControl32", CS_HREDRAW | CS_VREDRAW, super::tabs::tabs as *const () as usize, 8, 0, 32512);
+    ours("ToolbarWindow32", CS_HREDRAW | CS_VREDRAW, super::toolbar::bar as *const () as usize, 8, 0, 32512);
     ours("tooltips_class32", 0, tips as *const () as usize, 8, 0, 32512);
 }
 
@@ -147,12 +151,14 @@ unsafe fn ask_text(h: usize, t: &Tool) -> String {
     (v[0], v[1], v[2]) = (h as u64, id as u64, -530i32 as u32 as u64);
     v[3] = &v[4] as *const u64 as u64;
     msg::send(t.h, WM_NOTIFY, id, v.as_mut_ptr() as isize);
-    let two = wide(v[3] as _);
+    // (or it's the number of one in the program's resources: where those are comes after the room)
+    let text = |v: &[u64], two: bool| if v[3] > 0 && v[3] < 65536 { res::string(v[24] as usize, v[3] as u32).map(String::from_utf16_lossy).unwrap_or_default() } else if two { wide(v[3] as _) } else { narrow(v[3] as _) };
+    let two = text(&v, true);
     if !two.is_empty() { return two }
     v[2] = -520i32 as u32 as u64;
     v[3] = &v[4] as *const u64 as u64;
     msg::send(t.h, WM_NOTIFY, id, v.as_mut_ptr() as isize);
-    narrow(v[3] as _)
+    text(&v, false)
 }
 unsafe fn show_tip(h: usize, k: usize) {
     let Some(t) = TIPS.with(h, |x| x.tools.get(k).cloned()).flatten() else { return };
