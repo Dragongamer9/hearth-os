@@ -154,6 +154,12 @@ pub extern "C" fn crashed(sig: i32, info: *mut libc::siginfo_t, ctx: *mut libc::
         let mut r = unwind::Record { code, flags: 0, next: 0, at: ip as u64, count, info: [0; 15] };
         (r.info[0], r.info[1]) = (one, addr);
         // (in our own runner nobody can be asked: something may be half done)
+        if std::env::var_os("BRACKHORN_EXE_LOG").is_some() && !crate::old::on() {
+            // (for who looks for what went wrong: its registers, and who called whom as far as the stack says)
+            let sp = g[libc::REG_RSP as usize] as *const usize;
+            let calls: Vec<String> = (0..120).map(|i| *sp.add(i)).filter_map(|a| pe::MODULES.try_lock().ok()?.iter().find(|m| a > m.base + 4096 && a < m.base + m.size).map(|m| format!("{:x}", a - m.base))).collect();
+            say(&format!("rax {:x} rbx {:x} rcx {:x} rdx {:x} rsi {:x} rdi {:x} r8 {:x} r12 {:x} r13 {:x}; {}", g[libc::REG_RAX as usize], g[libc::REG_RBX as usize], g[libc::REG_RCX as usize], g[libc::REG_RDX as usize], g[libc::REG_RSI as usize], g[libc::REG_RDI as usize], g[libc::REG_R8 as usize], g[libc::REG_R12 as usize], g[libc::REG_R13 as usize], calls.join(" ")));
+        }
         let theirs = pe::MODULES.try_lock().is_ok_and(|m| m.iter().any(|m| ip >= m.base && ip < m.base + m.size));
         if !theirs { stopped(&r, ip) }
         let mut c = unwind::Context::empty();
